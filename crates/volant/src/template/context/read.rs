@@ -25,16 +25,44 @@ const MAX_RESOLVING: usize = 64;
 
 /// ansible-core's private switch, which the integration tests set to see an untrusted template
 /// met in a render: measured on 2.19.12, `warning` says so, once per text.
+static WARN_UNTRUSTED: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+    std::env::var("_ANSIBLE_TEMPLAR_UNTRUSTED_TEMPLATE_BEHAVIOR").as_deref() == Ok("warning")
+});
+
 fn warn_untrusted(value: &Value) {
-    if let Value::String(text) = value
+    if *WARN_UNTRUSTED
+        && let Value::String(text) = value
         && super::super::Templar::is_template(text)
-        && std::env::var("_ANSIBLE_TEMPLAR_UNTRUSTED_TEMPLATE_BEHAVIOR").as_deref() == Ok("warning")
     {
         crate::render::warn_once(&format!(
             "[WARNING]: {}\n\n{text}\n\n{}\n\n",
             super::super::UNTRUSTED,
             super::super::UNTRUSTED_HELP,
         ));
+    }
+}
+
+/// [`warn_untrusted`] for each string of `value` that `tree` does not trust, as the reference's
+/// templar warns on each one it meets while it renders the value.
+fn warn_untrusted_parts(value: &Value, tree: Option<&TagTree>) {
+    if !*WARN_UNTRUSTED {
+        return;
+    }
+    match value {
+        Value::String(_) if !tree.is_some_and(|t| crate::tags::is_trusted(t.own())) => {
+            warn_untrusted(value);
+        }
+        Value::Array(items) => {
+            for (i, item) in items.iter().enumerate() {
+                warn_untrusted_parts(item, tree.and_then(|t| t.index(i)));
+            }
+        }
+        Value::Object(map) => {
+            for (key, item) in map {
+                warn_untrusted_parts(item, tree.and_then(|t| t.at(key)));
+            }
+        }
+        _ => {}
     }
 }
 
@@ -209,10 +237,14 @@ impl Context {
         }
         if let Some(value) = self.vars.get(key) {
             let tree = self.tree_of(key);
-            if !engine_owned(key) && holds_trusted_template(value, tree) {
-                return Some(self.resolve(key, value, tree));
+            if engine_owned(key) {
+                warn_untrusted(value);
+            } else {
+                warn_untrusted_parts(value, tree);
+                if holds_trusted_template(value, tree) {
+                    return Some(self.resolve(key, value, tree));
+                }
             }
-            warn_untrusted(value);
             let out = to_template_tagged(value, key, self.tags.as_ref(), &self.registry);
             return Some((out, true));
         }

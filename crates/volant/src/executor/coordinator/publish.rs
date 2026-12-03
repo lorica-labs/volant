@@ -141,7 +141,7 @@ impl Coordinator<'_> {
         self.completion.result(event, compiled, &self.elected);
     }
 
-    pub(super) fn publish(&mut self, lost: &HashSet<String>, steps: &[Step]) {
+    pub(super) fn publish(&mut self, lost: &HashSet<String>, steps: &[Arc<Step>]) {
         let staying = |h: &&String| !lost.contains(*h) && !self.removed.contains(*h);
         let (live_hosts, play_hosts_left) = self.frontier.lists(lost, &self.removed, || {
             let current = self.tx.borrow();
@@ -213,7 +213,7 @@ impl Coordinator<'_> {
         let step = settled
             .as_ref()
             .map(|(step, _)| step)
-            .or_else(|| steps.get(at));
+            .or_else(|| steps.get(at).map(|step| &**step));
         if let Some(step) = step
             && step.task.bypasses_host_loop()
             && !self.elected.contains_key(&at)
@@ -489,7 +489,7 @@ impl<'a> Rendering<'a> {
             .find(|(_, yes)| *yes)
             .map(|(host, _)| (*host).clone());
         let mut list = (**self.steps.borrow()).clone();
-        let settled = list.steps.get_mut(at)?;
+        let settled = Arc::make_mut(list.steps.get_mut(at)?);
         settled.task.run_once = Some(runner.is_some());
         let settled = settled.clone();
         self.steps.send_replace(Arc::new(list));

@@ -4,6 +4,8 @@
 //! `run_once` are ignored with a warning, and a task whose action bypasses the host loop ends the
 //! run.
 
+use std::sync::Arc;
+
 use crate::compile::Compiled;
 use crate::playbook::PlayTask;
 
@@ -21,7 +23,7 @@ const RUN_ONCE: &str = "Using run_once with the free strategy is not currently s
 /// own host here, where the reference fails every host of the play.
 pub(super) fn loosen(c: &mut Compiled) -> Vec<String> {
     let mut warnings: Vec<String> = Vec::new();
-    let tasks = c.steps.iter_mut().map(|s| &mut s.task);
+    let tasks = c.steps.iter_mut().map(|s| &mut Arc::make_mut(s).task);
     for task in tasks.chain(c.handlers.iter_mut().map(|h| &mut h.task)) {
         // A template is read as true for `any_errors_fatal`, as the strategy reads it, see
         // `PlayTask::fails_all`. A `run_once` template is cleared without its warning: the

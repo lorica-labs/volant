@@ -29,7 +29,7 @@ fn dump(path: &str) -> Result<Vec<Value>, String> {
     let docs = volant::yaml::load(&text, path).map_err(|e| format!("{e:#}"))?;
     docs.iter()
         .map(|doc| {
-            let mut value = volant::yaml::to_json(doc).map_err(|e| format!("{e:#}"))?;
+            let mut value = volant::yaml::to_tagged_json(doc).map_err(|e| format!("{e:#}"))?;
             volant::yaml::as_reference(&mut value);
             Ok(value)
         })

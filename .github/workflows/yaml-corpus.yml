@@ -11,11 +11,13 @@ on:
     paths:
       - crates/volant/src/yaml.rs
       - crates/volant/src/yaml/**
+      - crates/volant/examples/yaml_dump.rs
       - crates/volant/tests/parity/yaml_corpus*
   pull_request:
     paths:
       - crates/volant/src/yaml.rs
       - crates/volant/src/yaml/**
+      - crates/volant/examples/yaml_dump.rs
       - crates/volant/tests/parity/yaml_corpus*
   workflow_dispatch:
 

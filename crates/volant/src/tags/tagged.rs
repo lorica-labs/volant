@@ -4,7 +4,8 @@
 //! The map is read through `Deref` and written only through the methods here, each of which
 //! updates or drops the written name's tree: a value written without its tree must never keep
 //! the tags of the value it replaced, which may have been trusted. The trees are shared, and
-//! copied only when a layer that shares them is written.
+//! copied only when a layer that shares them is written. So are the values: a layer is cloned
+//! for every host and every task, and a clone that nothing writes is a pointer, not a copy.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -15,7 +16,7 @@ use super::{TagMap, TagTree};
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Tagged {
-    values: Map<String, Value>,
+    values: Arc<Map<String, Value>>,
     tags: Arc<TagMap>,
 }
 
@@ -31,7 +32,7 @@ impl std::ops::Deref for Tagged {
 impl From<Map<String, Value>> for Tagged {
     fn from(values: Map<String, Value>) -> Self {
         Self {
-            values,
+            values: Arc::new(values),
             tags: Arc::default(),
         }
     }
@@ -66,7 +67,7 @@ impl Tagged {
     pub fn new(values: Map<String, Value>, mut tags: TagMap) -> Self {
         tags.retain(|name, _| values.contains_key(name));
         Self {
-            values,
+            values: Arc::new(values),
             tags: Arc::new(tags),
         }
     }
@@ -75,7 +76,7 @@ impl Tagged {
     /// left out.
     pub fn replace_values(&mut self, values: Map<String, Value>, dropped: &[String]) {
         let same_names = values.len() == self.values.len();
-        self.values = values;
+        self.values = Arc::new(values);
         self.drop_trees(dropped);
         if !same_names {
             let values = &self.values;
@@ -91,7 +92,10 @@ impl Tagged {
 
     /// `values` with `tags`, shared rather than copied. Names `values` lacks are never read.
     pub fn with_shared_tags(values: Map<String, Value>, tags: Arc<TagMap>) -> Self {
-        Self { values, tags }
+        Self {
+            values: Arc::new(values),
+            tags,
+        }
     }
 
     /// Whether the value of `name` came from a managed host.
@@ -121,11 +125,14 @@ impl Tagged {
     }
 
     pub fn into_values(self) -> Map<String, Value> {
-        self.values
+        Arc::unwrap_or_clone(self.values)
     }
 
     pub fn into_parts(self) -> (Map<String, Value>, TagMap) {
-        (self.values, Arc::unwrap_or_clone(self.tags))
+        (
+            Arc::unwrap_or_clone(self.values),
+            Arc::unwrap_or_clone(self.tags),
+        )
     }
 
     pub fn tags(&self) -> &Arc<TagMap> {
@@ -145,19 +152,22 @@ impl Tagged {
             }
             None => {}
         }
-        self.values.insert(name, value)
+        Arc::make_mut(&mut self.values).insert(name, value)
     }
 
     pub fn remove(&mut self, name: &str) -> Option<Value> {
         if self.tags.contains_key(name) {
             Arc::make_mut(&mut self.tags).shift_remove(name);
         }
-        self.values.shift_remove(name)
+        if !self.values.contains_key(name) {
+            return None;
+        }
+        Arc::make_mut(&mut self.values).shift_remove(name)
     }
 
     pub fn retain(&mut self, mut keep: impl FnMut(&String, &mut Value) -> bool) {
         let mut dropped = Vec::new();
-        self.values.retain(|name, value| {
+        Arc::make_mut(&mut self.values).retain(|name, value| {
             let kept = keep(name, value);
             if !kept {
                 dropped.push(name.clone());
@@ -178,7 +188,7 @@ impl Tagged {
     }
 
     pub fn clear(&mut self) {
-        self.values.clear();
+        self.values = Arc::default();
         self.tags = Arc::default();
     }
 
@@ -200,7 +210,7 @@ impl Tagged {
 
     /// Replaces each variable `other` holds with its value there, mappings included.
     pub fn overlay(&mut self, other: &Tagged) {
-        for (name, value) in &other.values {
+        for (name, value) in other.values.iter() {
             self.insert(name.clone(), value.clone(), other.tags.get(name).cloned());
         }
     }
@@ -217,7 +227,7 @@ impl Tagged {
     /// replaces ours, and takes its tree, or none, with it.
     pub fn extend_except(&mut self, other: &Tagged, skip: &BTreeSet<String>) {
         if crate::vars::hash_merge() {
-            for (name, value) in &other.values {
+            for (name, value) in other.values.iter() {
                 if !skip.contains(name) {
                     self.combine_one(name, value, other.tags.get(name));
                 }
@@ -225,7 +235,7 @@ impl Tagged {
             return;
         }
         if self.values.is_empty() && skip.is_empty() {
-            self.values.clone_from(&other.values);
+            self.values = Arc::clone(&other.values);
             self.tags = Arc::clone(&other.tags);
             return;
         }
@@ -240,9 +250,14 @@ impl Tagged {
                 .collect();
             self.drop_trees(&stale);
         }
-        for (name, value) in &other.values {
-            if !skip.contains(name) {
-                self.values.insert(name.clone(), value.clone());
+        // Written only when there is something to write: an empty layer laid over a shared map
+        // must not copy it.
+        if !other.values.is_empty() {
+            let values = Arc::make_mut(&mut self.values);
+            for (name, value) in other.values.iter() {
+                if !skip.contains(name) {
+                    values.insert(name.clone(), value.clone());
+                }
             }
         }
         let written: Vec<(&String, &TagTree)> = other

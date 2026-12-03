@@ -205,8 +205,11 @@ def main():
     python = sys.executable
     reference = os.path.dirname(python)
     work = os.path.realpath(args.work)
+    # `volant shims install` keeps a link already there, which an earlier run may have pointed at
+    # another build.
     shims = os.path.join(work, "shims")
-    os.makedirs(shims, exist_ok=True)
+    shutil.rmtree(shims, ignore_errors=True)
+    os.makedirs(shims)
     subprocess.run([args.volant, "shims", "install", "--dir", shims], check=True,
                    stdout=subprocess.DEVNULL)
     engines = {"reference": reference, "volant": shims}

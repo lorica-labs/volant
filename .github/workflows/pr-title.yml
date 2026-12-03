@@ -1,9 +1,9 @@
 name: Conventional PR title
 
-# The title check needs to read pull requests opened from forks. It checks out no
-# code and holds no write permission, so the usual pull_request_target risk does not apply.
-on: # zizmor: ignore[dangerous-triggers]
-  pull_request_target:
+# Reading the title needs no secret and no write permission, so the check runs on pull_request,
+# which also works for pull requests opened from forks.
+on:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:

@@ -197,7 +197,7 @@ impl TagRegistry {
                     Some((name, self.walk(item)?))
                 })
                 .collect();
-            Children::Map(kids)
+            Children::Map(kids.into())
         } else {
             Children::Seq(Vec::new())
         };

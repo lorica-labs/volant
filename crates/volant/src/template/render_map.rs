@@ -165,7 +165,7 @@ impl Templar {
                 }
                 (
                     Value::Object(out),
-                    with_children(leaf(false), Children::Map(kids)),
+                    with_children(leaf(false), Children::Map(kids.into())),
                 )
             }
             Value::Number(_) => (value.clone(), leaf(false)),

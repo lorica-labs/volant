@@ -593,7 +593,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m venv .venv
-          .venv/bin/python -m pip install ansible-core==2.19.12
+          # cryptography 51 makes ansible-core warn that DSA is deprecated, and the tests that compare
+          # with ansible-playbook's output fail on that line: stay on the release before it.
+          .venv/bin/python -m pip install ansible-core==2.19.12 cryptography==50.0.2
           echo "VOLANT_PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
       # The pinned versions are written in this file, so its hash names the set.
       - id: collections
@@ -692,7 +694,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m venv .venv
-          .venv/bin/python -m pip install ansible-core==2.19.12
+          # cryptography 51 makes ansible-core warn that DSA is deprecated, and the tests that compare
+          # with ansible-playbook's output fail on that line: stay on the release before it.
+          .venv/bin/python -m pip install ansible-core==2.19.12 cryptography==50.0.2
           read -ra collections <<<"$COLLECTIONS"
           .venv/bin/ansible-galaxy collection install -p "$PWD/.collections" "${collections[@]}"
           echo "VOLANT_PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"

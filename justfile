@@ -514,7 +514,9 @@ container-test +runtimes:
     failed=()
     for runtime in {{runtimes}}; do
         if [ "$runtime" = chroot ] && [ "$(id -u)" != 0 ]; then
-            as=("$runner=sudo --preserve-env --set-home")
+            # sudo-rs ignores a bare --preserve-env, so the variables the tests read are named.
+            keep=$(compgen -e | grep -E '^(VOLANT|ANSIBLE|NEXTEST|CARGO|RUST)_' | paste -sd, -)
+            as=("$runner=sudo --preserve-env=$keep --set-home")
         else
             as=()
         fi

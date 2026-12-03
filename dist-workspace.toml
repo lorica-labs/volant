@@ -64,3 +64,7 @@ global-artifacts-jobs = ["./release-link-check"]
 # "lorica-labs/homebrew-tap"` (the repository must exist), `publish-jobs = ["homebrew"]`, and a
 # HOMEBREW_TAP_TOKEN repository secret that can push to the tap. Then run `dist generate` and put
 # the hand edit above back.
+
+# dist picks macos-14 for aarch64-apple-darwin, a runner GitHub no longer offers.
+[dist.github-custom-runners]
+aarch64-apple-darwin = "macos-15"

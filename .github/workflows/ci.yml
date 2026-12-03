@@ -157,9 +157,8 @@ jobs:
       # (see .config/nextest.toml); main runs them all.
       #
       # A pull request runs the tests uninstrumented, on Linux too: under llvm-cov the suite took
-      # 39 % longer and half again the CPU. Main runs them once under llvm-cov instead, gated at
-      # the floor, so a dip below it turns main red after the merge rather than holding the pull
-      # request. Main also builds the plain tests, which llvm-cov keeps out of its own target
+      # 39 % longer and half again the CPU. Main runs them once under llvm-cov instead, for the
+      # coverage figure, which is for information and fails nothing. Main also builds the plain tests, which llvm-cov keeps out of its own target
       # directory: the cache a pull request restores then holds the build it runs.
       - if: needs.changes.outputs.code == 'true' && (matrix.os != 'ubuntu-latest' || github.event_name == 'pull_request')
         env:
@@ -185,7 +184,7 @@ jobs:
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
-          # A failed upload is not a reason to fail main: the floor above is the gate.
+          # A failed upload is not a reason to fail main: coverage is for information only.
           fail_ci_if_error: false
 
   # The name the main ruleset requires, for the two macOS shards: it passes when the test job

@@ -28,7 +28,7 @@ just setup
 |---|---|
 | `just check` | Formatting, lints and the test suite. Run it before you push. |
 | `just test-one <crate> <pattern>` | One crate's tests matching a pattern, for the edit-and-retry loop. |
-| `just coverage` | Line coverage, gated at the floor CI enforces. |
+| `just coverage` | Line coverage, for information. |
 | `just ssh-test` | The tests that run a playbook over a real `ssh`, see below. |
 | `just container-test <runtime>...` | The tests that run a playbook over a real container connection, see below. |
 | `just smoke-embedded` | Builds a controller with its agents embedded, as a release does, and runs one task with no agent beside it. |
@@ -39,7 +39,7 @@ just setup
 | `just docs-keywords`, `just docs-modules` | Regenerate the keyword and module reference pages from the source tables. |
 | `just ci-local` | Runs the CI workflow locally. Needs Docker and `gh extension install nektos/gh-act`. |
 
-CI runs more than `just check`: the SSH tests, the container connection tests, the coverage floor (on main, after the merge), a musl build, the link checks of the static and glibc controllers, the controller in a `FROM scratch` container, a build on the minimum supported Rust version, `cargo publish --dry-run`, and the tests again on macOS.
+CI runs more than `just check`: the SSH tests, the container connection tests, line coverage (on main, after the merge, for information), a musl build, the link checks of the static and glibc controllers, the controller in a `FROM scratch` container, a build on the minimum supported Rust version, `cargo publish --dry-run`, and the tests again on macOS.
 
 ### SSH tests
 

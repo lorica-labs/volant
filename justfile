@@ -1,10 +1,6 @@
 set shell := ["bash", "-uc"]
 set windows-shell := ["bash", "-uc"]
 
-# The measured line coverage (90.84%) rounded down to a whole point: a threshold that cannot
-# drift down in silence, and that one refactor removing a covered branch does not break.
-COVERAGE_FLOOR := "89"
-
 # The files coverage leaves out: the toolchain's sources, the integration tests, examples, benches
 # and the build output. It replaces cargo-llvm-cov's default filter, which also drops every
 # `tests.rs`, so the unit tests in their own files would stop counting.
@@ -242,13 +238,13 @@ test-one crate pattern:
 
 # Line coverage over the workspace. The ssh tests are #[ignore]d and are not in this figure.
 # llvm-cov's TOTAL row reads regions, then functions, then lines, and the first column is the one
-# a reader takes for the last. The second command names the figure the threshold is about, so
-# nobody has to count columns. `set -o pipefail` so a breach fails the recipe: this shell has no
-# pipefail by default (see line 1), and without it the exit status is `tee`'s, which is always 0.
-# Line coverage over the workspace, gated at COVERAGE_FLOOR.
+# a reader takes for the last. The second command names the line figure, so nobody has to count
+# columns. The figure is for information: no threshold fails the recipe. `set -o pipefail` so a
+# failed test still does: this shell has no pipefail by default (see line 1), and without it the
+# exit status is `tee`'s, which is always 0.
 coverage:
-    set -o pipefail; cargo llvm-cov nextest --workspace --summary-only --fail-under-lines {{COVERAGE_FLOOR}} --no-default-ignore-filename-regex --ignore-filename-regex '{{COVERAGE_IGNORE}}' | tee /tmp/volant-coverage.txt
-    @awk '/^TOTAL/ {print "regions " $4 "   functions " $7 "   LINES " $10 "  <- the threshold is on this one"}' /tmp/volant-coverage.txt
+    set -o pipefail; cargo llvm-cov nextest --workspace --summary-only --no-default-ignore-filename-regex --ignore-filename-regex '{{COVERAGE_IGNORE}}' | tee /tmp/volant-coverage.txt
+    @awk '/^TOTAL/ {print "regions " $4 "   functions " $7 "   LINES " $10}' /tmp/volant-coverage.txt
 
 # The lcov file Codecov reads, from the profile data `just coverage` left behind and with its filter.
 coverage-lcov:

@@ -4,6 +4,7 @@
 
 mod facts;
 mod host_vars;
+mod hostvars_map;
 mod include_dir;
 mod layers;
 mod listed;
@@ -22,11 +23,7 @@ pub use plugins::{HostGroupVars, answers_at_all};
 
 pub(crate) use host_vars::PENDING_PYTHON;
 
-/// The `hostvars` map: every host's view, each one shared on its own. A host whose variables
-/// changed gets a new entry while a render still holding the previous map keeps it whole, and
-/// that copy is one pointer per host rather than every host's variables: measured on a thousand
-/// local hosts, copying the views themselves on each `set_fact` cost 11 s of a 15 s run.
-pub type HostvarsMap = indexmap::IndexMap<String, Arc<HostEntry>>;
+pub use hostvars_map::HostvarsMap;
 
 /// The two names that carry a host's own name, data when the name came from data.
 const HOST_NAMES: [&str; 2] = ["inventory_hostname", "inventory_hostname_short"];

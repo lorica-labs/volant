@@ -115,8 +115,10 @@ def prepare(src, work, engine, python):
     return integration
 
 
-def commands(integration, target, names, kind, output_dir):
-    """The commands one target runs: its setup targets, then itself, each with its cwd."""
+def commands(integration, target, names, kind, output_dir, verbose):
+    """The commands one target runs: its setup targets, then itself, each with its cwd. `verbose`
+    `-v` flags go to each, as ansible-test hands them to `runme.sh`."""
+    flags = ["-" + "v" * verbose] if verbose else []
     targets = os.path.join(integration, "targets")
     setups = [n.split("/", 2)[2] for n in names if n.startswith(("setup/once/", "setup/always/"))]
     out = []
@@ -130,13 +132,13 @@ def commands(integration, target, names, kind, output_dir):
             text = json.dumps(play, indent=4, sort_keys=True)
             with open(playbook, "w") as handle:
                 handle.write(text)
-            out.append((["ansible-playbook", playbook, "-i", "inventory"], integration))
+            out.append((["ansible-playbook", playbook, "-i", "inventory"] + flags, integration))
         else:
-            out.append((["./runme.sh"], os.path.join(targets, target)))
+            out.append((["./runme.sh"] + flags, os.path.join(targets, target)))
     return out
 
 
-def run_one(src, work, engine, bins, python, target, kind, names, container):
+def run_one(src, work, engine, bins, python, target, kind, names, container, verbose):
     """Pass, fail or timeout for one target under one engine, with the log beside it."""
     integration = os.path.join(work, engine, "integration")
     output_dir = os.path.join(work, engine, "output", target)
@@ -149,7 +151,7 @@ def run_one(src, work, engine, bins, python, target, kind, names, container):
     os.makedirs(os.path.dirname(log), exist_ok=True)
     status = "pass"
     with open(log, "w") as handle:
-        for cmd, cwd in commands(integration, target, names, kind, output_dir):
+        for cmd, cwd in commands(integration, target, names, kind, output_dir, verbose):
             if container:
                 cmd = docker(cmd, cwd, env, work, bins, python, target, engine)
             try:
@@ -197,6 +199,7 @@ def main():
     parser.add_argument("--only", nargs="*", default=[])
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     parser.add_argument("--no-container", action="store_true")
+    parser.add_argument("-v", "--verbose", action="count", default=0)
     args = parser.parse_args()
 
     python = sys.executable
@@ -239,7 +242,8 @@ def main():
     results = {}
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         futures = {
-            pool.submit(run_one, args.src, work, engine, bins, python, target, kind, names, container):
+            pool.submit(run_one, args.src, work, engine, bins, python, target, kind, names, container,
+                        args.verbose):
             (target, engine)
             for target, kind, names, container, engine, bins in runs
             if target not in ALONE
@@ -250,7 +254,7 @@ def main():
     for target, kind, names, container, engine, bins in runs:
         if target in ALONE:
             results.setdefault(target, {})[engine] = run_one(
-                args.src, work, engine, bins, python, target, kind, names, container)
+                args.src, work, engine, bins, python, target, kind, names, container, args.verbose)
 
     new, fixed, counts = [], [], {"both": 0, "differ": 0, "reference fails": 0}
     for target, _, _, container in plan:

@@ -3,7 +3,8 @@ name: Integration targets
 # Runs ansible-core's own integration targets under the reference and under Volant, and fails on a
 # target that passes under ansible-core and fails under Volant unless
 # crates/volant/tests/parity/integration_targets_known.txt lists it, or on a listed one that now
-# passes: weekly, and on a change to the runner or to its list.
+# passes: weekly, and on a change to the runner or to its list. A manual run can name targets and
+# ask for -vvv; it then keeps their output directories beside the logs, to see what they do here.
 on:
   schedule:
     - cron: "11 3 * * 2"
@@ -12,6 +13,14 @@ on:
       - crates/volant/tests/parity/integration_targets*
       - crates/volant/tests/fixtures/integration/**
   workflow_dispatch:
+    inputs:
+      only:
+        description: Targets to run, separated by spaces (all when empty)
+        default: ""
+      verbose:
+        description: Run each target with -vvv
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,7 +43,10 @@ jobs:
           tool: just,uv
       - name: Install the reference ansible-core
         run: uv tool install ansible-core==2.19.12
-      - run: just integration-targets
+      - run: just integration-targets ${ONLY:+--only $ONLY} ${VERBOSE:+-vvv}
+        env:
+          ONLY: ${{ inputs.only }}
+          VERBOSE: ${{ inputs.verbose && 'yes' || '' }}
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -45,4 +57,13 @@ jobs:
           path: |
             target/integration/work/reference/logs/
             target/integration/work/volant/logs/
+          retention-days: 14
+      - name: Keep the output directories of the targets named
+        if: always() && inputs.only != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: integration-targets-output
+          path: |
+            target/integration/work/reference/output/
+            target/integration/work/volant/output/
           retention-days: 14

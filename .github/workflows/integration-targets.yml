@@ -43,6 +43,9 @@ jobs:
           tool: just,uv
       - name: Install the reference ansible-core
         run: uv tool install ansible-core==2.19.12
+      # The Rust cache restores target/ with what an earlier run left of ansible-core's clone, which
+      # the cache prunes: start from a fresh clone.
+      - run: rm -rf target/integration
       - run: just integration-targets ${ONLY:+--only $ONLY} ${VERBOSE:+-vvv}
         env:
           ONLY: ${{ inputs.only }}

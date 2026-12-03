@@ -13,7 +13,7 @@ pub enum TagTree {
     Node(TagSetId, Children),
 }
 
-/// The tagged children of a container, in the container's order.
+/// The tagged children of a container, in the container's order: a list's by ascending index.
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Children {
     Map(Vec<(String, TagTree)>),
@@ -93,10 +93,12 @@ impl TagTree {
 
     pub fn index(&self, i: usize) -> Option<&TagTree> {
         match self {
+            // By halves: a walk over a list asks for every index in turn, and a scan per index
+            // made that walk quadratic in the list's length.
             TagTree::Node(_, Children::Seq(entries)) => entries
-                .iter()
-                .find(|(at, _)| *at == i)
-                .map(|(_, tree)| tree),
+                .binary_search_by_key(&i, |(at, _)| *at)
+                .ok()
+                .map(|k| &entries[k].1),
             _ => None,
         }
     }

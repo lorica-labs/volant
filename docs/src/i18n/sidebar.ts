@@ -153,6 +153,7 @@ export const sidebarLabels: Labels = {
   },
   Project: { fr: 'Projet', de: 'Projekt', es: 'Proyecto', 'zh-cn': '项目' },
   Roadmap: { fr: 'Feuille de route', de: 'Roadmap', es: 'Hoja de ruta', 'zh-cn': '路线图' },
+  Maintenance: { fr: 'Maintenance', de: 'Wartung', es: 'Mantenimiento', 'zh-cn': '维护' },
   Performance: { fr: 'Performances', de: 'Leistung', es: 'Rendimiento', 'zh-cn': '性能' },
   Tests: { fr: 'Tests', de: 'Tests', es: 'Pruebas', 'zh-cn': '测试' },
   Contributing: { fr: 'Contribuer', de: 'Mitwirken', es: 'Contribuir', 'zh-cn': '参与贡献' },

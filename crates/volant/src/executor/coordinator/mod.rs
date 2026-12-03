@@ -35,7 +35,7 @@ use events::{
     unreachable_ask, unreachable_left, verdict,
 };
 use meta::{MetaContext, apply_meta};
-use publish::{Coordinator, Rendering, keep_links, take_links, task_name};
+use publish::{Coordinator, Frontier, Rendering, keep_links, take_links, task_name};
 pub(in crate::executor) use publish::{escalated_links, render_name};
 pub use types::Progress;
 pub(in crate::executor) use types::{
@@ -121,7 +121,7 @@ pub(super) async fn run_batch(
         tx: &progress_tx,
         batch_hosts: &play_hosts,
         all_hosts: all,
-        frontier: HashMap::new(),
+        frontier: Frontier::default(),
         spliced_through: None,
         run_once: BTreeMap::new(),
         elected: BTreeMap::new(),

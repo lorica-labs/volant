@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
 use tokio::sync::watch;
 
-use super::{Coordinator, Event, Progress};
+use super::{Coordinator, Event, Frontier, Progress};
 use crate::compile::{Step, StepKind};
 use crate::playbook::PlayTask;
 use crate::render::{Dump, Renderer};
@@ -20,7 +20,7 @@ fn coordinator<'a>(tx: &'a watch::Sender<Progress>, hosts: &'a [String]) -> Coor
         tx,
         batch_hosts: hosts,
         all_hosts: hosts,
-        frontier: HashMap::new(),
+        frontier: Frontier::default(),
         spliced_through: None,
         run_once: BTreeMap::new(),
         elected: BTreeMap::new(),

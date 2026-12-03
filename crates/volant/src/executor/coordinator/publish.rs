@@ -12,6 +12,9 @@ use crate::compile::{Compiled, IncludeKind, Step, StepKind};
 use crate::template::Templar;
 use crate::vars::VarStore;
 
+mod frontier;
+pub(super) use frontier::Frontier;
+
 use super::arrivals::Completion;
 use super::types::Progress;
 use super::types::shared;
@@ -30,7 +33,7 @@ pub(super) struct Coordinator<'a> {
     /// mentioned: a driver reports the steps it is about to step over as soon as it has decided
     /// to, which is before the batch in front of them has run, so its reports do arrive out of
     /// order. See `finished`.
-    pub(super) frontier: HashMap<String, usize>,
+    pub(super) frontier: Frontier,
     /// The last splice point the coordinator has published a splice for, republished with every
     /// `Progress` so a driver waiting on one reads it whatever else moved.
     pub(super) spliced_through: Option<usize>,
@@ -93,9 +96,13 @@ impl Coordinator<'_> {
     ) {
         done.insert((host.to_string(), index));
         let mut next = self.frontier.get(host).map_or(0, |reached| reached + 1);
+        let mut reached = None;
         while done.contains(&(host.to_string(), next)) {
-            self.frontier.insert(host.to_string(), next);
+            reached = Some(next);
             next += 1;
+        }
+        if let Some(reached) = reached {
+            self.frontier.advance(host, reached);
         }
     }
 
@@ -136,7 +143,7 @@ impl Coordinator<'_> {
 
     pub(super) fn publish(&mut self, lost: &HashSet<String>, steps: &[Step]) {
         let staying = |h: &&String| !lost.contains(*h) && !self.removed.contains(*h);
-        let (live_hosts, play_hosts_left) = {
+        let (live_hosts, play_hosts_left) = self.frontier.lists(lost, &self.removed, || {
             let current = self.tx.borrow();
             (
                 shared(&current.live_hosts, self.batch_hosts.iter().filter(staying)),
@@ -145,7 +152,7 @@ impl Coordinator<'_> {
                     self.all_hosts.iter().filter(staying),
                 ),
             )
-        };
+        });
         // `max_fail_percentage`: once the step a host failed at is finished on every host still
         // live, the batch is lost if more of it failed than the limit allows - strictly more, so
         // one failure in four is within a limit of 25. Decided here, in the publish that would
@@ -171,11 +178,7 @@ impl Coordinator<'_> {
         };
         // `None` sorts below every `Some`, so a live host that has reported nothing yet holds the
         // minimum at `None` and no barrier opens on it.
-        let completed_through = live_hosts
-            .iter()
-            .map(|h| self.frontier.get(h).copied())
-            .min()
-            .flatten();
+        let completed_through = self.frontier.completed_through(&live_hosts);
         // The election, for the one index it can be needed at: `completed_through + 1` is where
         // the slowest live host stands, and `None` is the head of the list, which is how the
         // first call of all - made before a driver exists - decides index 0. The runner is the

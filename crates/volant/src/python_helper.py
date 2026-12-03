@@ -2198,7 +2198,11 @@ def run_action(ident, request):
             value["_volant_display"] = events
             if socket_path:
                 value["_volant_socket"] = socket_path
-        value = without_secrets(value, task_vars, context)
+            # The lines the plugin showed and its message name no secret. The rest is what the
+            # task registers, as the plugin returned it: the reference changes none of it.
+            for key in ("_volant_display", "msg"):
+                if key in value:
+                    value[key] = without_secrets(value[key], task_vars, context)
     return {"value": value}
 
 

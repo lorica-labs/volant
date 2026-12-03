@@ -389,7 +389,7 @@ pub(crate) fn compile_with(
     let mut handlers = builder.handlers;
     let warnings = crate::collection::resolve_all(&mut steps, &mut handlers, search);
     Ok(Compiled {
-        steps,
+        steps: steps.into_iter().map(Arc::new).collect(),
         blocks: builder.blocks,
         roles,
         exported,

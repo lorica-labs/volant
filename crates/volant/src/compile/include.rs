@@ -179,7 +179,7 @@ pub(crate) fn expand_include(
     // place to say it.
     let _ = crate::collection::resolve_all(&mut steps, &mut handlers, &base.search);
     let expanded = Compiled {
-        steps,
+        steps: steps.into_iter().map(Arc::new).collect(),
         blocks: builder.blocks,
         roles: builder.roles,
         exported: RoleVars::default(),
@@ -242,7 +242,8 @@ pub(crate) fn graft(
         let role_offset = base.roles.len();
         let step_offset = at + steps.len();
         let params = Arc::new(params);
-        for mut step in sub.steps {
+        for step in sub.steps {
+            let mut step = Arc::unwrap_or_clone(step);
             step.block = step.block.map(|b| b + block_offset).or(parent.block);
             step.role = step.role.map(|r| r + role_offset).or(parent.role);
             // An `import_role` of the expansion named its parent role already, nearer than any

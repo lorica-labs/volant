@@ -170,7 +170,11 @@ impl Run<'_, '_> {
                             inv.group_mut(&group).priority = Some(p);
                         }
                     } else {
-                        inv.group_mut(&group).vars.insert(var.clone(), value, None);
+                        // The config file is trusted, so a template left in a value renders
+                        // when a play reads it.
+                        let origin = crate::tags::origin_at(&self.file.display().to_string(), 0, 0);
+                        let tree = crate::tags::uniform(&value, origin, true);
+                        inv.group_mut(&group).vars.insert(var.clone(), value, tree);
                     }
                 }
             }

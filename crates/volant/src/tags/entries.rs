@@ -9,7 +9,7 @@ use super::TagTree;
 const SCANNED: usize = 8;
 
 /// The children of a mapping's tree. A walk over a mapping asks for every name in turn, and a
-/// scan per name made that walk quadratic in the mapping's size, so past [`SCANNED`] children
+/// scan per name made that walk quadratic in the mapping's size, so past `SCANNED` children
 /// the first lookup sorts their positions by name once and the next ones search by halves.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(from = "Vec<(String, TagTree)>", into = "Vec<(String, TagTree)>")]

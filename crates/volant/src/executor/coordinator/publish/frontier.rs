@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Where each host of a batch stands, and the two figures a publish reads from it over the live
+//! hosts, kept up to date as reports arrive instead of counted again at every report.
+//!
+//! A publish runs once per report, one per host per step. Counting the live lists and the lowest
+//! frontier over every host at each one made a step cost the square of the batch's size: three
+//! thousand local hosts ran six times slower than a thousand.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+#[derive(Default)]
+pub(in crate::executor::coordinator) struct Frontier {
+    /// The index each host has finished every step through.
+    at: HashMap<String, usize>,
+    /// The two live lists, and the failed and removed sets they were cut with.
+    lists: Option<Lists>,
+    /// The lowest frontier among the live hosts, and how many of them stand at it.
+    low: Option<Low>,
+}
+
+struct Lists {
+    lost: HashSet<String>,
+    removed: HashSet<String>,
+    live: Arc<[String]>,
+    left: Arc<[String]>,
+}
+
+struct Low {
+    /// The live list it was counted over: another list counts again.
+    hosts: Arc<[String]>,
+    /// `None` while a live host has reported nothing, which sorts below every index.
+    min: Option<usize>,
+    count: usize,
+}
+
+impl Frontier {
+    pub(in crate::executor::coordinator) fn get(&self, host: &str) -> Option<&usize> {
+        self.at.get(host)
+    }
+
+    /// Sets a host's frontier outright, which may lower it: the low mark is counted again.
+    pub(in crate::executor::coordinator) fn insert(&mut self, host: String, index: usize) {
+        self.at.insert(host, index);
+        self.low = None;
+    }
+
+    /// Moves a host's frontier forward. A host that stood at the low mark leaves it, and the
+    /// mark is counted again only once nobody stands there. A host that is not live may lower
+    /// the count by mistake, which only counts again sooner.
+    pub(in crate::executor::coordinator) fn advance(&mut self, host: &str, index: usize) {
+        let old = self.at.insert(host.to_string(), index);
+        if let Some(low) = &mut self.low
+            && low.min == old
+        {
+            low.count = low.count.saturating_sub(1);
+            if low.count == 0 {
+                self.low = None;
+            }
+        }
+    }
+
+    /// The live lists for these failed and removed hosts: the ones built for the same two sets
+    /// last time, or what `build` makes of them.
+    pub(in crate::executor::coordinator) fn lists(
+        &mut self,
+        lost: &HashSet<String>,
+        removed: &HashSet<String>,
+        build: impl FnOnce() -> (Arc<[String]>, Arc<[String]>),
+    ) -> (Arc<[String]>, Arc<[String]>) {
+        if let Some(lists) = &self.lists
+            && lists.lost == *lost
+            && lists.removed == *removed
+        {
+            return (Arc::clone(&lists.live), Arc::clone(&lists.left));
+        }
+        let (live, left) = build();
+        self.lists = Some(Lists {
+            lost: lost.clone(),
+            removed: removed.clone(),
+            live: Arc::clone(&live),
+            left: Arc::clone(&left),
+        });
+        (live, left)
+    }
+
+    /// The lowest frontier among `live`, `None` while one of them has reported nothing.
+    pub(in crate::executor::coordinator) fn completed_through(
+        &mut self,
+        live: &Arc<[String]>,
+    ) -> Option<usize> {
+        if let Some(low) = &self.low
+            && Arc::ptr_eq(&low.hosts, live)
+        {
+            return low.min;
+        }
+        let min = live.iter().map(|h| self.at.get(h).copied()).min().flatten();
+        let count = live
+            .iter()
+            .filter(|h| self.at.get(*h).copied() == min)
+            .count();
+        self.low = Some(Low {
+            hosts: Arc::clone(live),
+            min,
+            count,
+        });
+        min
+    }
+}

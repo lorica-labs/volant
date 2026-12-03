@@ -75,7 +75,7 @@ impl Walk<'_> {
                     }
                 }
                 let own = self.set(self.origins.of(map).or(at), false);
-                TagTree::node(own, Children::Map(children))
+                TagTree::node(own, Children::Map(children.into()))
             }
             // The tagged node itself is placed at its tag; its content has no place of its own.
             Yaml::Tagged(tag, inner) if tag.handle == "!" && tag.suffix == "unsafe" => {
@@ -132,7 +132,7 @@ pub(crate) fn unsafe_markers(value: &Value, origin: tags::OriginId) -> (Value, O
                 .collect();
             (
                 Value::Object(out),
-                TagTree::node(set(false), Children::Map(kids)),
+                TagTree::node(set(false), Children::Map(kids.into())),
             )
         }
         Value::Array(items) => {

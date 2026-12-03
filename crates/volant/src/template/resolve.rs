@@ -190,7 +190,10 @@ impl Templar {
                         (k.clone(), out)
                     })
                     .collect();
-                (Value::Object(out), TagTree::node(own, Children::Map(kids)))
+                (
+                    Value::Object(out),
+                    TagTree::node(own, Children::Map(kids.into())),
+                )
             }
             other => (other.clone(), tree.cloned()),
         }

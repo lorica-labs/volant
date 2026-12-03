@@ -97,7 +97,7 @@ pub(super) fn value_tags(result: &TaskResult) -> Vec<(String, TagTree)> {
         .and_then(|kept| serde_json::from_value::<TagTree>(kept.clone()).ok())
         .filter(TagTree::is_known);
     match tree {
-        Some(TagTree::Node(_, Children::Map(kids))) => kids,
+        Some(TagTree::Node(_, Children::Map(kids))) => kids.into(),
         _ => Vec::new(),
     }
 }

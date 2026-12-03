@@ -258,6 +258,7 @@ export default defineConfig({
             { label: 'Roadmap', slug: 'docs/project/roadmap' },
             { label: 'Performance', slug: 'docs/project/performance' },
             { label: 'Tests', slug: 'docs/project/tests' },
+            { label: 'Maintenance', slug: 'docs/project/maintenance' },
             { label: 'Contributing', link: `${repo}/blob/main/CONTRIBUTING.md`, attrs: { target: '_blank' } },
             { label: 'Changelog', link: '/docs/changelog/' },
             { label: 'Security policy', link: `${repo}/blob/main/SECURITY.md`, attrs: { target: '_blank' } },

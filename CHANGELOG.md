@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-alpha.15](https://github.com/lorica-labs/volant/compare/v0.1.0-alpha.14...v0.1.0-alpha.15) - 2026-12-05
+
+### Changed
+
+- *(vars)* copy hostvars by block of hosts, not by host ([#1488](https://github.com/lorica-labs/volant/pull/1488))
+- *(executor)* keep the live lists and lowest frontier between reports ([#1487](https://github.com/lorica-labs/volant/pull/1487))
+- *(vars)* share a variable layer's values until it is written ([#1485](https://github.com/lorica-labs/volant/pull/1485))
+- *(tags)* find a list item's tags by binary search ([#1484](https://github.com/lorica-labs/volant/pull/1484))
+
+### Fixed
+
+- *(template)* warn on an untrusted template inside a read value ([#1496](https://github.com/lorica-labs/volant/pull/1496))
+- *(inventory)* trust the group vars a generator config sets ([#1495](https://github.com/lorica-labs/volant/pull/1495))
+- *(yaml)* compare the corpus on the tagged loader's values ([#1491](https://github.com/lorica-labs/volant/pull/1491))
+
 ## [0.1.0-alpha.14](https://github.com/lorica-labs/volant/compare/v0.1.0-alpha.13...v0.1.0-alpha.14) - 2026-11-30
 
 ### Added

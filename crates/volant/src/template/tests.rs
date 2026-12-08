@@ -235,6 +235,7 @@ fn hostvars_answers_alike_from_a_map_a_view_or_a_bare_map() {
         for (text, want) in hostvars_cases() {
             let vars = Vars {
                 map: &empty,
+                arc: None,
                 tags: None,
                 hostvars: Some(&shared),
                 shared: None,
@@ -279,6 +280,7 @@ fn hostvars_hides_the_unlisted_controller_from_iteration(
     let own = Map::new();
     let vars = Vars {
         map: &own,
+        arc: None,
         tags: None,
         hostvars: Some(&hosts),
         shared: Some(&shared),
@@ -332,6 +334,7 @@ fn hostvars_gives_the_controller_python_to_every_host(
     let own = Map::new();
     let vars = Vars {
         map: &own,
+        arc: None,
         tags: None,
         hostvars: Some(&hosts),
         shared: None,
@@ -366,6 +369,7 @@ fn the_context_hands_out_the_shared_view_and_ranks_inventory_wide_names() {
             &templar(),
             Vars {
                 map: &empty,
+                arc: None,
                 tags: None,
                 hostvars: Some(&shared),
                 shared: None,
@@ -401,6 +405,7 @@ fn the_context_hands_out_the_shared_view_and_ranks_inventory_wide_names() {
         let fact = vars(json!({"groups": "a set_fact wrote this", "own": 1}));
         let vars = Vars {
             map: &fact,
+            arc: None,
             tags: None,
             hostvars: None,
             shared: Some(&shared),
@@ -440,6 +445,7 @@ fn the_context_hands_out_the_shared_view_and_ranks_inventory_wide_names() {
             &templar(),
             Vars {
                 map: &own,
+                arc: None,
                 tags: None,
                 hostvars: None,
                 shared: Some(&shared),
@@ -489,6 +495,7 @@ fn extract_reads_hostvars_by_host_name_and_taints_like_a_bare_read() {
             let map = vars(json!({"server_group": server_group, "agent_group": "agent"}));
             let v = Vars {
                 map: &map,
+                arc: None,
                 tags: None,
                 hostvars: Some(&view),
                 shared: Some(&shared),

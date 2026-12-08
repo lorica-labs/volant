@@ -183,6 +183,7 @@ pub(super) fn render_template_at(
     });
     let vars = Vars {
         map: &map,
+        arc: None,
         tags: Some(map.tags()),
         hostvars,
         shared,

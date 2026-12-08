@@ -84,6 +84,7 @@ impl Hostvars {
             &self.templar,
             Vars {
                 map: view.as_object().unwrap_or(&empty),
+                arc: None,
                 tags: Some(entry.tags()),
                 hostvars: None,
                 shared: self.listed.as_ref(),

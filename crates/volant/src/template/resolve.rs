@@ -62,15 +62,25 @@ impl Templar {
         // Most maps hold no template at all: walking them once is far cheaper than the two
         // clones a pass costs.
         if !holds(vars.map, &tags) {
-            return Tagged::with_shared_tags(vars.map.clone(), tags);
+            return match vars.arc {
+                Some(values) => Tagged::shared(Arc::clone(values), tags),
+                None => Tagged::with_shared_tags(vars.map.clone(), tags),
+            };
         }
-        let mut current = vars.map.clone();
+        // Shared, and copied only where a pass writes into it: a host's map can hold a large
+        // registered result, and copying it at every pass of every task cost more than the
+        // renders.
+        let mut current = match vars.arc {
+            Some(values) => Arc::clone(values),
+            None => Arc::new(vars.map.clone()),
+        };
         // What a `!vault` holds is text from here on: a sibling that reads it must see the text,
         // not the wrapper. The text keeps the tags of the encrypted value, without trust, and
         // `VaultedValue`. A container keeps its wrappers: they render to their text while the
         // rest of the container still renders, and one that does not decrypt stays as it is, to
         // raise when something renders it.
-        for (k, v) in &mut current {
+        let mut revealed = Vec::new();
+        for (k, v) in current.iter() {
             let Some(own) = tags.get(k).map(TagTree::own) else {
                 continue;
             };
@@ -81,10 +91,13 @@ impl Templar {
                 continue;
             };
             if let Ok(text) = crate::vault::reveal(&ciphertext) {
-                *s = text;
                 let tree = TagTree::Leaf(crate::tags::vaulted(own, &ciphertext));
                 Arc::make_mut(&mut tags).insert(k.clone(), tree);
+                revealed.push((k.clone(), Value::String(text)));
             }
+        }
+        if !revealed.is_empty() {
+            Arc::make_mut(&mut current).extend(revealed);
         }
         for _ in 0..5 {
             if !holds(&current, &tags) {
@@ -96,6 +109,7 @@ impl Templar {
                 self,
                 Vars {
                     map: &current,
+                    arc: Some(&current),
                     tags: Some(&tags),
                     hostvars: vars.hostvars,
                     shared: vars.shared,
@@ -104,7 +118,7 @@ impl Templar {
                     base: vars.base,
                 },
             );
-            let mut next = current.clone();
+            let mut written = Vec::new();
             let mut next_tags = Arc::clone(&tags);
             let mut changed = false;
             for (name, tree) in tags.iter() {
@@ -124,7 +138,7 @@ impl Templar {
                 };
                 if rendered != *value || fresh.as_ref() != Some(tree) {
                     changed = true;
-                    next.insert(name.clone(), rendered);
+                    written.push((name.clone(), rendered));
                     let table = Arc::make_mut(&mut next_tags);
                     match fresh {
                         Some(fresh) => _ = table.insert(name.clone(), fresh),
@@ -132,13 +146,17 @@ impl Templar {
                     }
                 }
             }
-            current = next;
+            // The context holds the map: let it go, so the writes land in place.
+            drop(ctx);
+            if !written.is_empty() {
+                Arc::make_mut(&mut current).extend(written);
+            }
             tags = next_tags;
             if !changed {
                 break;
             }
         }
-        Tagged::with_shared_tags(current, tags)
+        Tagged::shared(current, tags)
     }
 
     fn render_value_lenient(

@@ -73,6 +73,14 @@ impl TagRegistry {
         out
     }
 
+    /// Notes that a render read `value`, the variable at `index` of `tags`.
+    fn read(&self, value: &Value, tags: &Arc<TagMap>, index: usize) {
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((value.clone(), Arc::clone(tags), index));
+    }
+
     pub(crate) fn tag(&self, value: &Value, id: TagSetId) {
         self.settle();
         self.hold(value, id);
@@ -353,11 +361,23 @@ pub(crate) fn to_template_tagged(
         return super::bigint::to_template(value);
     };
     let out = built(value, Some(tree));
-    registry
-        .pending
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .push((out.clone(), Arc::clone(tags), index));
+    registry.read(&out, tags, index);
+    out
+}
+
+/// [`to_template_tagged`] for the variable `name` of `layer`, converted once for all the renders
+/// that read it until the layer is written.
+pub(crate) fn to_template_layer(
+    layer: &crate::tags::Tagged,
+    name: &str,
+    value: &serde_json::Value,
+    registry: &TagRegistry,
+) -> Value {
+    let found = layer.tags().get_full(name);
+    let out = layer.converted(name, || built(value, found.map(|(_, _, tree)| tree)));
+    if let Some((index, ..)) = found {
+        registry.read(&out, layer.tags(), index);
+    }
     out
 }
 

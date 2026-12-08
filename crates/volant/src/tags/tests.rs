@@ -191,3 +191,15 @@ fn an_extra_variable_comes_from_the_cli_option_and_is_trusted() {
         "<CLI option 'extra_vars'>"
     );
 }
+
+#[test]
+fn a_conversion_is_kept_until_the_layer_is_written() {
+    let mut layer: Tagged = [("a".to_string(), json!(1))].into_iter().collect();
+    let first = layer.converted("a", || minijinja::Value::from(1));
+    let clone = layer.clone();
+    assert_eq!(clone.converted("a", || unreachable!()), first);
+    layer.insert("a".to_string(), json!(2), None);
+    let fresh = layer.converted("a", || minijinja::Value::from(2));
+    assert_eq!(fresh, minijinja::Value::from(2));
+    assert_eq!(clone.converted("a", || unreachable!()), first);
+}

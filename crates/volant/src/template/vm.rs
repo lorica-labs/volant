@@ -7,14 +7,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use minijinja::machinery::{
-    CodeGenerator, CompiledTemplate, Instruction, Instructions, TemplateConfig, eval,
-    make_string_output, parse_expr,
+    CompiledTemplate, Instruction, Instructions, TemplateConfig, eval, make_string_output,
 };
 use minijinja::syntax::SyntaxConfig;
 use minijinja::{AutoEscape, ErrorKind};
 use serde_json::Value;
 
 mod closure;
+pub(super) mod compiled;
 mod embedded;
 mod expression;
 mod literals;
@@ -239,26 +239,35 @@ pub(super) fn render_counted(
     ctx: &minijinja::Value,
     syntax_config: SyntaxConfig,
 ) -> Result<(String, Emitted), minijinja::Error> {
-    let inlined = embedded::inline_lookup_terms(source, false, syntax_config.clone());
-    let signed = unary::without_unary_plus(&inlined, false, syntax_config.clone());
-    let enclosed = closure::with_includes_enclosed(&signed, syntax_config.clone());
-    let unfolded = literals::unfold_comparisons(&enclosed, false, syntax_config.clone());
-    let config = TemplateConfig {
-        syntax_config,
-        // Never by file name: measured on ansible-core 2.19.12, `index.html.j2` holding
-        // `{{ "<b>" }}` writes `<b>`.
-        default_auto_escape: Arc::new(|_| AutoEscape::None),
-    };
-    let mut compiled = no_panic(|| CompiledTemplate::new(name, &unfolded, &config))?;
-    internal_filter(
-        std::iter::once(&compiled.instructions).chain(compiled.blocks.values()),
-        Some(source),
-    )?;
-    let mutating = mutates(&compiled.instructions) || compiled.blocks.values().any(mutates);
-    let mut captures = route_calls(&mut compiled.instructions, mutating);
-    for block in compiled.blocks.values_mut() {
-        captures |= route_calls(block, mutating);
-    }
+    run(
+        templar,
+        &compiled::template(name, source, syntax_config)?,
+        ctx,
+    )
+}
+
+/// [`render_counted`] for the text of a string, whose syntax is always `syntax_config`: compiled
+/// once per text and kept.
+pub(super) fn render_kept(
+    templar: &Templar,
+    source: &str,
+    ctx: &minijinja::Value,
+    syntax_config: SyntaxConfig,
+) -> Result<(String, Emitted), minijinja::Error> {
+    let template = templar.kept_templates().get_or_compile(source, || {
+        compiled::template("<string>", source, syntax_config)
+    })?;
+    run(templar, &template, ctx)
+}
+
+/// Runs a compiled template over `ctx`.
+fn run(
+    templar: &Templar,
+    template: &compiled::Template,
+    ctx: &minijinja::Value,
+) -> Result<(String, Emitted), minijinja::Error> {
+    let code = template.borrow_dependent();
+    let (compiled, captures) = (&code.template, code.captures);
     let env =
         templar.env_for(std::iter::once(&compiled.instructions).chain(compiled.blocks.values()));
     let mut out = String::with_capacity(compiled.buffer_size_hint);
@@ -274,7 +283,7 @@ pub(super) fn render_counted(
         ctx.clone(),
         &compiled.blocks,
         &mut output,
-        compiled.initial_auto_escape,
+        compiled.initial_auto_escape.clone(),
     );
     let emitted = EMITTED.replace(outer);
     run?;
@@ -348,23 +357,15 @@ pub(super) fn eval_expr(
     expr: &str,
     ctx: &minijinja::Value,
 ) -> Result<minijinja::Value, minijinja::Error> {
-    crate::profile::count(crate::profile::Counter::Compile, 1);
-    let inlined = embedded::inline_lookup_terms(expr, true, SyntaxConfig::default());
-    let signed = unary::without_unary_plus(&inlined, true, SyntaxConfig::default());
-    let unfolded = literals::unfold_comparisons(&signed, true, SyntaxConfig::default());
-    let ast = no_panic(|| parse_expr(&unfolded))?;
-    let mut codegen = CodeGenerator::new("<expression>", &unfolded);
-    codegen.compile_expr(&ast);
-    let (mut instructions, _) = codegen.finish();
-    // A one-expression template reaches here without its braces.
-    internal_filter([&instructions], Some(&format!("{{{{ {} }}}}", expr.trim())))?;
-    let mutating = mutates(&instructions);
-    let _ = route_calls(&mut instructions, mutating);
-    let env = templar.env_for([&instructions]);
+    let expression = templar
+        .kept_expressions()
+        .get_or_compile(expr, || compiled::expression(expr))?;
+    let instructions = expression.borrow_dependent();
+    let env = templar.env_for([instructions]);
     let mut out = String::new();
     let (value, _) = eval(
         &env,
-        &instructions,
+        instructions,
         ctx.clone(),
         &BTreeMap::new(),
         &mut make_string_output(&mut out),

@@ -16,6 +16,7 @@ use super::bridged;
 use super::context::{Vars, begin, context_of, take_failure};
 use super::env::{environment, holds_undefined, truthy, type_name};
 use super::missing::{named, omitting, without_undefined};
+use super::vm::compiled::{Expression, Kept, Template};
 use super::vm::{TemplateReads, convert_error, eval_expr, single_expression, template_reads};
 use super::{Tainted, TemplateError, as_expression, inline_conditional};
 
@@ -31,6 +32,9 @@ struct Shared {
     bridge: Option<Arc<Bridge>>,
     /// What each template text read, found once: a variable's text is analyzed on every task.
     reads: Mutex<HashMap<String, Option<Arc<TemplateReads>>>>,
+    /// The code of each string template and each expression rendered so far.
+    templates: Kept<Template>,
+    expressions: Kept<Expression>,
 }
 
 /// Entries kept before the table starts over. Texts are the playbook's own variables, so a run
@@ -77,6 +81,8 @@ impl Templar {
                 }),
                 bridge,
                 reads: Mutex::new(HashMap::new()),
+                templates: Kept::default(),
+                expressions: Kept::default(),
             }),
         }
     }
@@ -175,6 +181,14 @@ impl Templar {
         self.reads(text).is_none_or(|reads| {
             reads.dynamic || names.iter().any(|name| reads.names.contains(*name))
         })
+    }
+
+    pub(super) fn kept_templates(&self) -> &Kept<Template> {
+        &self.inner.templates
+    }
+
+    pub(super) fn kept_expressions(&self) -> &Kept<Expression> {
+        &self.inner.expressions
     }
 
     fn reads(&self, text: &str) -> Option<Arc<TemplateReads>> {

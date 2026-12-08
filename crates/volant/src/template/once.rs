@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::file::trailing_newlines;
 use super::missing::named;
-use super::vm::{LONG_LINE, Node, convert_error, render_counted, single_expression};
+use super::vm::{LONG_LINE, Node, convert_error, render_kept, single_expression};
 use super::{Templar, TemplateError, take_failure};
 
 impl Templar {
@@ -102,7 +102,7 @@ impl Templar {
             .trim_blocks(true)
             .build()
             .map_err(|err| TemplateError(err.to_string()))?;
-        let counted = render_counted(self, "<string>", body, ctx, syntax).map_err(|e| {
+        let counted = render_kept(self, body, ctx, syntax).map_err(|e| {
             super::jinja_syntax(&e, body).map_or_else(|| convert_error(e), TemplateError)
         });
         // A variable the text read failed to render: that is the error, whatever the undefined

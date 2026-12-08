@@ -2177,3 +2177,20 @@ fn an_undefined_read_names_what_was_missing(#[case] source: &str, #[case] want: 
     assert_eq!(err.0, want, "{source}");
     assert!(err.is_undefined(), "{source}");
 }
+
+/// A variable's render kept for one host is never handed to a host whose values differ, and a
+/// render that could answer differently over the same values is never kept.
+#[test]
+fn a_kept_variable_render_follows_the_values_it_reads() {
+    let t = templar();
+    for (dir, want) in [("/a", "/a/conf"), ("/b", "/b/conf"), ("/a", "/a/conf")] {
+        let resolved = t.resolve_vars(&vars(json!({"dir": dir, "path": "{{ dir }}/conf"})));
+        assert_eq!(resolved["path"], json!(want));
+    }
+    let reads = |text| vm::template_reads(text).expect("it compiles");
+    assert!(reads("{{ dirs | join(',') }}").pure);
+    assert!(!reads("{{ dirs | random }}").pure);
+    assert!(!reads("{{ now() }}").pure);
+    assert!(!reads("{{ dirs.append(1) }}").pure);
+    assert!(reads("{{ lookup('env', 'HOME') }}").dynamic);
+}

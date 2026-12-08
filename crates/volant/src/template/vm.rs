@@ -18,6 +18,7 @@ mod closure;
 mod embedded;
 mod expression;
 mod literals;
+mod pure;
 mod syntax;
 mod unary;
 pub(super) use syntax::{as_expression, as_template, jinja as jinja_syntax};
@@ -79,106 +80,6 @@ pub(super) struct TemplateReads {
     pub(super) pure: bool,
 }
 
-/// Filters that answer the same for the same input, by their short name.
-const PURE_FILTERS: &[&str] = &[
-    "abs",
-    "b64decode",
-    "b64encode",
-    "basename",
-    "bool",
-    "capitalize",
-    "center",
-    "combine",
-    "count",
-    "d",
-    "default",
-    "dict2items",
-    "difference",
-    "dirname",
-    "first",
-    "flatten",
-    "float",
-    "from_json",
-    "from_yaml",
-    "int",
-    "intersect",
-    "items2dict",
-    "join",
-    "last",
-    "length",
-    "list",
-    "lower",
-    "mandatory",
-    "max",
-    "min",
-    "quote",
-    "regex_escape",
-    "regex_findall",
-    "regex_replace",
-    "regex_search",
-    "replace",
-    "reverse",
-    "round",
-    "sort",
-    "split",
-    "splitext",
-    "string",
-    "sum",
-    "symmetric_difference",
-    "ternary",
-    "title",
-    "to_json",
-    "to_nice_json",
-    "to_nice_yaml",
-    "to_yaml",
-    "trim",
-    "union",
-    "unique",
-    "upper",
-    "zip",
-];
-
-/// Tests that answer the same for the same input, by their short name.
-const PURE_TESTS: &[&str] = &[
-    "boolean",
-    "contains",
-    "defined",
-    "divisibleby",
-    "eq",
-    "equalto",
-    "even",
-    "falsy",
-    "float",
-    "ge",
-    "gt",
-    "in",
-    "integer",
-    "iterable",
-    "le",
-    "lower",
-    "lt",
-    "mapping",
-    "match",
-    "ne",
-    "none",
-    "number",
-    "odd",
-    "regex",
-    "sameas",
-    "search",
-    "sequence",
-    "string",
-    "truthy",
-    "undefined",
-    "upper",
-    "version",
-    "version_compare",
-];
-
-fn short(name: &str) -> &str {
-    name.strip_prefix("ansible.builtin.").unwrap_or(name)
-}
-
 /// The names `source` looks up, read off the compiled code. `None` when it does not compile.
 /// Names a `set` or a loop binds inside the template are listed too, which only makes the
 /// answer more careful.
@@ -207,27 +108,7 @@ pub(super) fn template_reads(source: &str) -> Option<TemplateReads> {
                 Instruction::CallFunction(name, _) if matches!(*name, "lookup" | "query" | "q") => {
                     reads.dynamic = true;
                 }
-                Instruction::CallFunction(name, _) if !matches!(*name, "range" | "dict") => {
-                    reads.pure = false;
-                }
-                Instruction::ApplyFilter(name, ..) if !PURE_FILTERS.contains(&short(name)) => {
-                    reads.pure = false;
-                }
-                Instruction::PerformTest(name, ..) if !PURE_TESTS.contains(&short(name)) => {
-                    reads.pure = false;
-                }
-                Instruction::CallMethod(..)
-                | Instruction::CallObject(..)
-                | Instruction::SetAttr(..)
-                | Instruction::CallBlock(..)
-                | Instruction::Include(..)
-                | Instruction::BuildMacro(..)
-                | Instruction::FastSuper
-                | Instruction::FastRecurse
-                | Instruction::LoadBlocks
-                | Instruction::ExportLocals => {
-                    reads.pure = false;
-                }
+                op if !pure::allows(op) => reads.pure = false,
                 _ => {}
             }
             idx += 1;

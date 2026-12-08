@@ -165,6 +165,9 @@ fn number(n: &serde_json::Number) -> Value {
 /// The template value of a JSON value, every integer exact.
 pub(crate) fn to_template(value: &serde_json::Value) -> Value {
     use serde_json::Value as Json;
+    if let Some(text) = json_non_finite(value) {
+        return Value::from(text.parse::<f64>().unwrap_or(f64::NAN));
+    }
     match value {
         Json::Null => Value::from(()),
         Json::Bool(b) => Value::from(*b),
@@ -201,8 +204,8 @@ pub(crate) fn refusal_note(err: &minijinja::Error) -> &'static str {
     }
 }
 
-/// A NaN or an infinity, as Python's `json.dumps` writes it. JSON has no such number; the text
-/// travels as a number all the same and [`to_template`] reads it back.
+/// A NaN or an infinity, as Python's `json.dumps` writes it. JSON has no such number: see
+/// [`non_finite_json`] for how it travels.
 fn non_finite(value: &Value) -> Option<&'static str> {
     if value.kind() != ValueKind::Number || value.is_integer() {
         return None;
@@ -235,9 +238,7 @@ pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Er
         return Ok(Json::Number(big.number()));
     }
     if let Some(text) = non_finite(value) {
-        return Ok(Json::Number(serde_json::Number::from_string_unchecked(
-            text.to_owned(),
-        )));
+        return Ok(non_finite_json(text));
     }
     match value.kind() {
         ValueKind::Seq | ValueKind::Iterable => {
@@ -275,6 +276,40 @@ pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Er
         }
         _ => serde_json::to_value(value),
     }
+}
+
+/// What a NaN or an infinity is held as in a `serde_json::Value`, which has no such number and
+/// builds none: a string no playbook writes, after the engine's own `\u{0}volant:` prefix. The
+/// writers of JSON text put it back as the bare `NaN`, `Infinity` or `-Infinity` Python's
+/// `json.dumps` writes ([`json_text`]), and a read turns it back into the float ([`to_template`]).
+const NON_FINITE_PREFIX: &str = "\u{0}volant:float:";
+
+/// `text`, one of `NaN`, `Infinity` and `-Infinity`, as a `serde_json::Value` holds it.
+pub(crate) fn non_finite_json(text: &str) -> serde_json::Value {
+    serde_json::Value::String(format!("{NON_FINITE_PREFIX}{text}"))
+}
+
+/// `NaN`, `Infinity` or `-Infinity` when `value` holds one: see [`non_finite_json`].
+pub(crate) fn json_non_finite(value: &serde_json::Value) -> Option<&str> {
+    value
+        .as_str()?
+        .strip_prefix(NON_FINITE_PREFIX)
+        .filter(|text| matches!(*text, "NaN" | "Infinity" | "-Infinity"))
+}
+
+/// `value` as JSON text, a NaN or an infinity written as the bare word Python's `json.loads`
+/// reads.
+pub(crate) fn json_text(value: &serde_json::Value) -> String {
+    let text = value.to_string();
+    // serde_json writes the prefix's NUL as `\u0000`.
+    if !text.contains(r"\u0000volant:float:") {
+        return text;
+    }
+    ["NaN", "Infinity", "-Infinity"]
+        .iter()
+        .fold(text, |text, word| {
+            text.replace(&format!(r#""\u0000volant:float:{word}""#), word)
+        })
 }
 
 #[cfg(test)]

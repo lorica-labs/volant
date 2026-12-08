@@ -11,7 +11,7 @@ use volant_protocol::modules::short_name;
 use volant_protocol::{BatchOutcome, TaskResult};
 
 use crate::agent::{AgentLink, AgentSource};
-use crate::compile::{StepKind, after_failure, first, rescue_target};
+use crate::compile::{Step, StepKind, after_failure, first, rescue_target};
 use crate::inventory::Host;
 use crate::profile::{Phase, micros};
 use crate::python::ModulePayload;
@@ -56,7 +56,7 @@ mod timings;
 mod unreachable;
 mod waits;
 
-pub(in crate::executor) use boundaries::{Definitions, mark_boundaries};
+pub(in crate::executor) use boundaries::{Definitions, Marks, mark_boundaries};
 use boundaries::{calls_lookup, meets, strict, writes_facts};
 pub(crate) use boundaries::{expressions, strings, task_strings};
 use host::Driver;
@@ -381,7 +381,7 @@ pub(super) async fn drive_host(
             if plan.steps().steps.len() != n {
                 break;
             }
-            let step = &c.steps[pos];
+            let step: &Step = &c.steps[pos];
             let task = &step.task;
             // A permit kept from the batch before goes back in front of every wait this loop can
             // reach, because a permit held across one is a permit the hosts that have to reach that

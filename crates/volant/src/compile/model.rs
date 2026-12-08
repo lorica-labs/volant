@@ -250,7 +250,7 @@ pub(crate) struct BlockSpan {
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Compiled {
-    pub steps: Vec<Step>,
+    pub steps: Vec<Arc<Step>>,
     pub blocks: Vec<BlockSpan>,
     /// One entry per role instance the play runs, in the order they run. A step naming one
     /// reads its variables from here; a step naming none reads [`Compiled::exported`].

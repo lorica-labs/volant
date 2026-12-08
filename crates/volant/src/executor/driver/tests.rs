@@ -9,7 +9,7 @@ use super::super::run::first_batch_id;
 use super::boundaries::{
     FACT_MODULES, calls_lookup, is_boundary, reads_across_hosts, strict, writes_facts,
 };
-use super::{Definitions, mark_boundaries, plugin_step};
+use super::{Definitions, Marks, mark_boundaries, plugin_step};
 use crate::compile::{Compiled, Step, StepKind};
 use crate::playbook::PlayTask;
 use crate::testing::{scratch, task, write};
@@ -156,10 +156,15 @@ fn step(task: PlayTask) -> Step {
 /// A list of plain steps, marked against no variable definitions at all.
 fn marked(tasks: Vec<PlayTask>) -> Compiled {
     let mut c = Compiled {
-        steps: tasks.into_iter().map(step).collect(),
+        steps: tasks.into_iter().map(step).map(Arc::new).collect(),
         ..Compiled::default()
     };
-    mark_boundaries(&mut c, &Definitions::default(), Path::new("."));
+    mark_boundaries(
+        &mut c,
+        &Definitions::default(),
+        Path::new("."),
+        &mut Marks::default(),
+    );
     c
 }
 
@@ -186,7 +191,7 @@ fn marked_in(dir: &Path, base: &Definitions) -> Vec<(String, bool)> {
         &crate::compile::TagSelection::default(),
     )
     .unwrap_or_else(|e| panic!("{e:#}"));
-    mark_boundaries(&mut c, base, dir);
+    mark_boundaries(&mut c, base, dir, &mut Marks::default());
     (0..c.steps.len())
         .filter(|&pos| c.steps[pos].kind == StepKind::Task)
         .map(|pos| (c.steps[pos].task.name.clone(), is_boundary(&c, pos, false)))
@@ -418,12 +423,12 @@ fn steps_are_marked_where_they_must_wait(
 #[test]
 fn a_dynamic_read_through_a_definition_is_a_boundary() {
     let mut c = Compiled {
-        steps: vec![step(with_arg("debug", "msg", "{{ peer }}"))],
+        steps: vec![Arc::new(step(with_arg("debug", "msg", "{{ peer }}")))],
         ..Compiled::default()
     };
     let mut defs = Definitions::default();
     defs.add(&serde_json::from_value(json!({"peer": "{{ vars[peer_name] }}"})).expect("a map"));
-    mark_boundaries(&mut c, &defs, Path::new("."));
+    mark_boundaries(&mut c, &defs, Path::new("."), &mut Marks::default());
     assert_eq!(boundaries(&c), [true]);
 }
 
@@ -465,7 +470,12 @@ fn a_splice_keeps_the_marks_on_their_steps() {
     assert_eq!(boundaries(&c), [false, true, true, false]);
     c.splice(1, vec![step(task("debug"))]);
     assert_eq!(boundaries(&c), [false, true, true, true, false]);
-    mark_boundaries(&mut c, &Definitions::default(), Path::new("."));
+    mark_boundaries(
+        &mut c,
+        &Definitions::default(),
+        Path::new("."),
+        &mut Marks::default(),
+    );
     assert_eq!(boundaries(&c), [false, false, true, true, false]);
     c.crosses.clear();
     assert_eq!(boundaries(&c), [true; 5]);

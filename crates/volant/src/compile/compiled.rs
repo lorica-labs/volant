@@ -39,7 +39,7 @@ impl Compiled {
         if self.crosses.len() == self.steps.len() {
             self.crosses.splice(at..at, std::iter::repeat_n(true, n));
         }
-        self.steps.splice(at..at, steps);
+        self.steps.splice(at..at, steps.into_iter().map(Arc::new));
     }
 }
 

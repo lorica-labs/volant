@@ -369,7 +369,9 @@ fn built(value: &serde_json::Value, tree: Option<&TagTree>) -> Value {
         return super::bigint::to_template(value);
     };
     match (value, tree) {
-        (Json::String(s), _) if crate::yaml::binary_text(s).is_none() => {
+        (Json::String(s), _)
+            if crate::yaml::binary_text(s).is_none() && super::json_non_finite(value).is_none() =>
+        {
             Value::from(Arc::<str>::from(s.as_str()))
         }
         (Json::Array(items), TagTree::Node(_, Children::Seq(kids))) => {

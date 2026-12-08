@@ -297,14 +297,14 @@ pub(crate) fn python_repr(value: &Value) -> String {
     match value {
         Value::Null => "None".to_string(),
         Value::Bool(b) => if *b { "True" } else { "False" }.to_string(),
-        // The text JSON carries for a NaN or an infinity, as Python's `repr` prints it.
-        Value::Number(n) => match n.as_str() {
-            "NaN" => "nan".into(),
-            "Infinity" => "inf".into(),
-            "-Infinity" => "-inf".into(),
-            _ => n.to_string(),
+        Value::Number(n) => n.to_string(),
+        // A NaN or an infinity, as Python's `repr` prints it.
+        Value::String(s) => match crate::template::json_non_finite(value) {
+            Some("NaN") => "nan".into(),
+            Some("Infinity") => "inf".into(),
+            Some(_) => "-inf".into(),
+            None => python_str_repr(s),
         },
-        Value::String(s) => python_str_repr(s),
         Value::Array(items) => format!(
             "[{}]",
             items.iter().map(python_repr).collect::<Vec<_>>().join(", ")

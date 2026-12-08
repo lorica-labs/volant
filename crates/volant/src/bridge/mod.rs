@@ -457,11 +457,10 @@ impl Bridge {
         *next += 1;
         let id = *next;
         // As in `call`: `json!` would serialize `call` again and refuse a `NaN` in it.
-        let request = Value::Object(Map::from_iter([
+        let request = crate::template::json_text(&Value::Object(Map::from_iter([
             ("id".to_string(), json!(id)),
             ("call".to_string(), call),
-        ]))
-        .to_string();
+        ])));
         if request.len() > MAX_FRAME_LEN {
             return Err(BridgeError::Helper(format!(
                 "the request for the {} plugin '{name}' is {} bytes, over the {MAX_FRAME_LEN} byte limit",

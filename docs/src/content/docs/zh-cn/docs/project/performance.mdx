@@ -1,5 +1,5 @@
 ---
-sourceHash: 05824b579502
+sourceHash: 485b038d523d
 title: 性能
 description: 三个实测的工作负载、背后的配置、复现它们的命令，以及剩余的时间花在了哪里。
 ---
@@ -9,17 +9,17 @@ import BarChart from '../../../../../components/BarChart.astro';
 
 Volant 在三个真实的工作负载上做了测量，每个都由仓库中的一个 recipe 运行。本页的每个数字都来自这些 recipe。
 
-在已经收敛的两台 Ubuntu 24.04 主机上，应用四个 Ansible Galaxy role（`geerlingguy.security`、`nginx`、`git` 和 `pip`），Volant 用 0.529 秒完成，而启用 `pipelining = True` 的 ansible-core 2.19.12 需要 26.435 秒，比值为 49.97。在官方 k3s-ansible 的 `site.yml` 上，针对已安装的集群，Volant 用 23.477 秒，参照版本用 50.519 秒，比值为 2.15。测量日期为 2026-09-27，使用 `just bench` 和 `just bench-k3s`，它们可以复现这些数字。此后没有重新测量过。第三个工作负载是对一个 Galaxy role 完整运行 `molecule test`，见 [Molecule](#molecule)。
+在已经收敛的两台 Ubuntu 24.04 主机上，应用四个 Ansible Galaxy role（`geerlingguy.security`、`nginx`、`git` 和 `pip`），Volant 用 0.481 秒完成，而启用 `pipelining = True` 的 ansible-core 2.19.12 需要 27.647 秒，比值为 57.48。在官方 k3s-ansible 的 `site.yml` 上，针对已安装的集群，Volant 用 23.979 秒，参照版本用 52.736 秒，比值为 2.20。测量日期为 2026-12-08，使用 `just bench` 和 `just bench-k3s`，它们可以复现这些数字。2026-09-27 的首次测量结果为 0.529 秒对 26.435 秒，以及 23.477 秒对 50.519 秒。第三个工作负载是对一个 Galaxy role 完整运行 `molecule test`，见 [Molecule](#molecule)。
 
 <BarChart
   title="两个工作负载，两台已收敛的主机"
-  subtitle="三次计时运行的中位数，2026-09-27。参照版本：ansible-core 2.19.12，<code>pipelining = True</code>。越短越快。"
+  subtitle="三次计时运行的中位数，2026-12-08。参照版本：ansible-core 2.19.12，<code>pipelining = True</code>。越短越快。"
   unit="s"
   decimals={3}
   series={[{ name: 'ansible-core 2.19.12' }, { name: 'Volant', accent: true }]}
   rows={[
-    { label: '四个 Galaxy role', values: [26.435, 0.529] },
-    { label: 'k3s-ansible site.yml', values: [50.519, 23.477] },
+    { label: '四个 Galaxy role', values: [27.647, 0.481] },
+    { label: 'k3s-ansible site.yml', values: [52.736, 23.979] },
   ]}
 />
 
@@ -31,7 +31,7 @@ Volant 在三个真实的工作负载上做了测量，每个都由仓库中的�
 |---|---|
 | 受管主机 | 两台 Ubuntu 24.04 主机，各 4 核，位于 overlay 网络中 |
 | 控制节点 | Ubuntu 26.04，8 核 |
-| Volant | `e57fbe5`（`v0.1.0-alpha.7-74-ge57fbe5`）的发布构建，默认设置：开启原生模块，每台主机一个 ssh 连接，`--facts auto`，关闭批处理 |
+| Volant | `8b664f5a`（`v0.1.0-alpha.14-23-g8b664f5a`）的发布构建，默认设置：开启原生模块，每台主机一个 ssh 连接，`--facts auto`，关闭批处理 |
 | 参照版本 | ansible-core 2.19.12，`pipelining = True`，`forks` 保持默认值 5，其他设置全部使用默认值 |
 | role 工作负载 | `geerlingguy.security` 3.0.2、`geerlingguy.nginx` 3.3.1、`geerlingguy.git` 3.0.1 和 `geerlingguy.pip` 3.1.2 放在同一个 play 中，`become: true`，收集 facts，每台主机 56 个 task |
 | k3s 工作负载 | 固定提交的 k3s-ansible playbook，k3s v1.31.12+k3s1，一台 server 和一台 agent，集群先由参照版本运行一遍来安装 |
@@ -43,8 +43,8 @@ Volant 在三个真实的工作负载上做了测量，每个都由仓库中的�
 
 | 工作负载 | Volant（秒） | ansible-core（秒） |
 |---|---|---|
-| 四个 Galaxy role | 0.530, 0.529, 0.524 | 26.408, 26.438, 26.435 |
-| k3s-ansible | 24.150, 23.448, 23.477 | 51.121, 50.519, 50.505 |
+| 四个 Galaxy role | 0.481, 0.481, 0.466 | 27.647, 28.770, 27.460 |
+| k3s-ansible | 24.490, 23.954, 23.979 | 52.736, 53.255, 52.088 |
 
 ## 复现这些数字
 
@@ -63,7 +63,7 @@ VOLANT_TARGET_HOST=host1 VOLANT_SECOND_HOST=host2 just bench-k3s 3
 
 ## 时间花在哪里
 
-时间按每台主机计，取自 2026-09-27 的中位数运行。同样的工作负载在 2026-09-24（原生模块出现之前）的测量中，role 用了 12.66 秒（参照版本 26.23 秒），k3s 用了 37.53 秒（参照版本 50.19 秒）。那一天的 profile 见[决策记录 0008](/zh-cn/docs/decisions/0008-native-modules-and-speed/)。
+时间按每台主机计，取自 2026-09-27 的中位数运行。2026-12-08 没有重新做这项分解。同样的工作负载在 2026-09-24（原生模块出现之前）的测量中，role 用了 12.66 秒（参照版本 26.23 秒），k3s 用了 37.53 秒（参照版本 50.19 秒）。那一天的 profile 见[决策记录 0008](/zh-cn/docs/decisions/0008-native-modules-and-speed/)。
 
 ### 四个 Galaxy role
 

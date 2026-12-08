@@ -1,5 +1,5 @@
 ---
-sourceHash: b8388572bcb6
+sourceHash: 8c45dee9d8fc
 title: Warum Volant
 description: Was Volant ist, woher die Geschwindigkeit kommt und was es verspricht.
 ---
@@ -61,17 +61,17 @@ Volant zahlt diese Kosten einmal pro Lauf:
 
 ## Gemessen
 
-Diese Zahlen stammen aus zwei realen Workloads gegen zwei Ubuntu-24.04-Hosts. Der erste wendet vier veröffentlichte Galaxy-Rollen an, `geerlingguy.security`, `nginx`, `git` und `pip`, und zwar auf Hosts, die sie bereits angewendet haben. Der zweite ist das offizielle k3s-ansible-Playbook gegen einen installierten Cluster. Jeder Wert ist der Median aus drei Durchläufen, gemessen am 2026-09-27 mit `just bench` und `just bench-k3s`, und beide Engines beendeten jeden Durchlauf mit demselben Recap. Der Vergleich läuft mit ansible-core 2.19.12 und `pipelining = True`.
+Diese Zahlen stammen aus zwei realen Workloads gegen zwei Ubuntu-24.04-Hosts. Der erste wendet vier veröffentlichte Galaxy-Rollen an, `geerlingguy.security`, `nginx`, `git` und `pip`, und zwar auf Hosts, die sie bereits angewendet haben. Der zweite ist das offizielle k3s-ansible-Playbook gegen einen installierten Cluster. Jeder Wert ist der Median aus drei Durchläufen, gemessen am 2026-12-08 mit `just bench` und `just bench-k3s`, und beide Engines beendeten jeden Durchlauf mit demselben Recap. Der Vergleich läuft mit ansible-core 2.19.12 und `pipelining = True`.
 
 <BarChart
   title="Zwei Workloads, zwei konvergierte Hosts"
-  subtitle="Median aus drei Durchläufen, 2026-09-27. Kürzer ist schneller."
+  subtitle="Median aus drei Durchläufen, 2026-12-08. Kürzer ist schneller."
   unit="s"
   decimals={3}
   series={[{ name: 'ansible-core 2.19.12, pipelining' }, { name: 'Volant', accent: true }]}
   rows={[
-    { label: 'Vier Galaxy-Rollen', values: [26.435, 0.529] },
-    { label: 'k3s-ansible', values: [50.519, 23.477] },
+    { label: 'Vier Galaxy-Rollen', values: [27.647, 0.481] },
+    { label: 'k3s-ansible', values: [52.736, 23.979] },
   ]}
 />
 

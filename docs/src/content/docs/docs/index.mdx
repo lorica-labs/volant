@@ -60,17 +60,17 @@ Volant pays those costs once per run:
 
 ## Measured
 
-These numbers come from two real workloads against two Ubuntu 24.04 hosts. The first applies four published Galaxy roles, `geerlingguy.security`, `nginx`, `git` and `pip`, to hosts they have already converged. The second is the official k3s-ansible playbook against an installed cluster. Each figure is the median of three passes, measured on 2026-09-27 with `just bench` and `just bench-k3s`, and both engines ended every pass on the same recap. The comparison runs ansible-core 2.19.12 with `pipelining = True`.
+These numbers come from two real workloads against two Ubuntu 24.04 hosts. The first applies four published Galaxy roles, `geerlingguy.security`, `nginx`, `git` and `pip`, to hosts they have already converged. The second is the official k3s-ansible playbook against an installed cluster. Each figure is the median of three passes, measured on 2026-12-08 with `just bench` and `just bench-k3s`, and both engines ended every pass on the same recap. The comparison runs ansible-core 2.19.12 with `pipelining = True`.
 
 <BarChart
   title="Two workloads, two converged hosts"
-  subtitle="Median of three passes, 2026-09-27. Shorter is faster."
+  subtitle="Median of three passes, 2026-12-08. Shorter is faster."
   unit="s"
   decimals={3}
   series={[{ name: 'ansible-core 2.19.12, pipelining' }, { name: 'Volant', accent: true }]}
   rows={[
-    { label: 'Four Galaxy roles', values: [26.435, 0.529] },
-    { label: 'k3s-ansible', values: [50.519, 23.477] },
+    { label: 'Four Galaxy roles', values: [27.647, 0.481] },
+    { label: 'k3s-ansible', values: [52.736, 23.979] },
   ]}
 />
 

@@ -99,7 +99,10 @@ fn run_once_is_decided_once_and_survives_the_runner_leaving() {
         include_params: None,
         hosts: mask.map(Arc::from),
     };
-    let steps = vec![step(None), step(Some(vec!["h2".into()]))];
+    let steps = vec![
+        Arc::new(step(None)),
+        Arc::new(step(Some(vec!["h2".into()]))),
+    ];
 
     let (tx, rx) = watch::channel(Progress::default());
     let mut co = coordinator(&tx, &hosts);

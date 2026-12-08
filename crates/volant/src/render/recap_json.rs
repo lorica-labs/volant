@@ -27,7 +27,7 @@ pub(crate) fn ansible_json(value: &serde_json::Value) -> String {
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-        other => serde_json::to_string(other).unwrap_or_default(),
+        other => crate::template::json_text(other),
     }
 }
 

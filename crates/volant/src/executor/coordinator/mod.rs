@@ -16,7 +16,7 @@ use crate::render::Renderer;
 use crate::stats::{Outcome, Stats};
 
 use super::debugger;
-use super::driver::{Definitions, drive_host, mark_boundaries};
+use super::driver::{Definitions, Marks, drive_host, mark_boundaries};
 use super::include::IncludeGroup;
 use super::prepare::{PlayPlan, Strategy};
 use super::{RunOptions, RunState};
@@ -90,7 +90,8 @@ pub(super) async fn run_batch(
     definitions.add(&play.vars);
     definitions.add_files(vars_files);
     let mut first = compiled.clone();
-    mark_boundaries(&mut first, &definitions, &playbook_dir);
+    let mut marks = Marks::default();
+    mark_boundaries(&mut first, &definitions, &playbook_dir, &mut marks);
     let (plan_tx, plan_rx) = watch::channel(Arc::new(first));
     let plan = Arc::new(PlayPlan {
         plan: plan_rx,
@@ -659,7 +660,7 @@ pub(super) async fn run_batch(
             }
             // What was spliced in is marked with the rest, and a role it brought carries
             // variables that can change the mark of a step further down.
-            mark_boundaries(&mut next, &definitions, &playbook_dir);
+            mark_boundaries(&mut next, &definitions, &playbook_dir, &mut marks);
             // A step a host that left will pick the play up at moves with the list, if it sits
             // behind the splice.
             let grown = next.steps.len() - plan.steps().steps.len();

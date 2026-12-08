@@ -191,7 +191,8 @@ async fn play_batches(
         let gathers = flags.gather_facts != Some(false);
         (compiled.gathers && (wanting.len() < all.len() || !gathers)).then(|| {
             let mut copy = compiled.clone();
-            copy.steps[0].hosts = Some(if gathers { wanting } else { Vec::new() }.into());
+            Arc::make_mut(&mut copy.steps[0]).hosts =
+                Some(if gathers { wanting } else { Vec::new() }.into());
             copy
         })
     };

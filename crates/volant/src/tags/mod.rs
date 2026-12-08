@@ -98,6 +98,26 @@ fn tables() -> std::sync::RwLockReadGuard<'static, Tables> {
     TABLES.read().unwrap_or_else(PoisonError::into_inner)
 }
 
+thread_local! {
+    /// This thread's copy of the sets. A set is never changed or removed once interned, so a
+    /// copy stays true, and only an id it has not seen yet sends it back to the table. Every
+    /// render asks the table about tags, from every thread, which made its lock the busiest of
+    /// a run on many hosts.
+    static SEEN: std::cell::RefCell<Vec<TagSet>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `read` over the set `id` names, from this thread's copy.
+fn with_set<T>(id: TagSetId, read: impl FnOnce(&TagSet) -> T) -> T {
+    SEEN.with_borrow_mut(|seen| {
+        let at = id.0 as usize;
+        if at >= seen.len() {
+            let known = seen.len();
+            seen.extend_from_slice(&tables().sets[known..]);
+        }
+        read(&seen[at])
+    })
+}
+
 fn tables_mut() -> std::sync::RwLockWriteGuard<'static, Tables> {
     TABLES.write().unwrap_or_else(PoisonError::into_inner)
 }
@@ -201,7 +221,7 @@ pub fn any_deprecated() -> bool {
 
 /// Whether the set `id` names holds `TrustedAsTemplate`.
 pub fn is_trusted(id: TagSetId) -> bool {
-    tables().sets[id.0 as usize].trusted
+    with_set(id, |set| set.trusted)
 }
 
 /// The tags of the text a `!vault` value decrypts to: those of the encrypted value, without
@@ -215,7 +235,7 @@ pub fn vaulted(id: TagSetId, ciphertext: &str) -> TagSetId {
 
 /// Whether the set `id` names says its value came from a managed host.
 pub fn is_from_host(id: TagSetId) -> bool {
-    tables().sets[id.0 as usize].from_host
+    with_set(id, |set| set.from_host)
 }
 
 /// The tree of a value a managed host sent, over the tags it already carries.
@@ -242,7 +262,7 @@ pub fn is_known(id: TagSetId) -> bool {
 }
 
 pub fn get(id: TagSetId) -> TagSet {
-    tables().sets[id.0 as usize].clone()
+    with_set(id, TagSet::clone)
 }
 
 /// The names of the tags in a set, sorted as `ansible._protomatter.tag_names` sorts them.

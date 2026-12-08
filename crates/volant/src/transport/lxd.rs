@@ -11,7 +11,7 @@
 
 use std::path::PathBuf;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::choose::remote_tmp_of;
 use super::defaults::{ConnectionDefaults, ConnectionKeywords};
@@ -70,7 +70,7 @@ impl Flavor {
 pub(super) fn target(
     flavor: Flavor,
     host_name: &str,
-    vars: &Map<String, Value>,
+    vars: &(dyn crate::vars::HostSettings + Sync),
     defaults: &ConnectionDefaults,
     keywords: &ConnectionKeywords,
 ) -> anyhow::Result<ExecTarget> {

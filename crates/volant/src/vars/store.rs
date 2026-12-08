@@ -98,6 +98,7 @@ impl VarStore {
             group_names,
             groups,
             included: BTreeMap::new(),
+            included_halves: BTreeMap::new(),
             facts: BTreeMap::new(),
             gathered: BTreeMap::new(),
             warned_restricted: BTreeSet::new(),

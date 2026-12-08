@@ -10,13 +10,13 @@ use std::sync::Arc;
 use serde_json::{Map, Value};
 
 use super::layers::Layers;
-use super::{Scope, Tagged};
+use super::{Scope, Tagged, VarsFiles};
 
 /// What the store holds for one host, as [`VarStore::host_sources`](super::VarStore) reads it.
 #[derive(Debug)]
 pub struct HostSources {
     pub(super) base: Tagged,
-    pub(super) included: Option<Arc<Tagged>>,
+    pub(super) included: Option<Arc<VarsFiles>>,
     pub(super) facts: Option<Arc<Tagged>>,
     pub(super) extra: Tagged,
     pub(super) magic: Map<String, Value>,
@@ -45,8 +45,13 @@ impl HostSources {
         map.extend(&scope.vars_files.templated);
         map.extend(&scope.role_vars);
         map.extend(&scope.task_vars);
+        // `include_vars` the same way: the half no render changes is read after this map, with
+        // the `vars_files` under it, so a name it holds leaves the layers below it here.
         if let Some(included) = &self.included {
-            map.extend(included);
+            if !included.plain.is_empty() {
+                map.retain(|name, _| !included.plain.contains_key(name));
+            }
+            map.extend(&included.templated);
         }
         if let Some(facts) = &self.facts {
             map.extend(facts);
@@ -64,6 +69,16 @@ impl HostSources {
             crate::profile::Counter::LayersEntries,
             u64::try_from(map.len()).unwrap_or(u64::MAX),
         );
+        let files = match self.included.as_ref().map(|i| &i.plain) {
+            None => files,
+            Some(plain) if plain.is_empty() => files,
+            Some(plain) if files.is_empty() => Arc::clone(plain),
+            Some(plain) => {
+                let mut both = Tagged::clone(&files);
+                both.extend(plain);
+                Arc::new(both)
+            }
+        };
         Layers {
             map,
             shared: self.shared,

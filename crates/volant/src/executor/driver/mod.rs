@@ -1337,9 +1337,7 @@ pub(super) async fn drive_host(
                     let delegate_name = delegate.as_deref().map(|(name, _)| name.clone());
                     let target = delegate_name.clone().unwrap_or_else(|| name.clone());
                     let target_vars = running_host_vars(delegate.as_deref(), &items);
-                    // The host's own map is enough here: every connection setting is a name a
-                    // gather strips, so none of them is ever in the facts layer beside it.
-                    let vars = &*target_vars.own_variables();
+                    let vars = target_vars;
                     let transport = match driver.reach(pos, &target, vars, &options, &connect).await
                     {
                         Ok(transport) => transport.shared(

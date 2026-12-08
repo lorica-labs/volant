@@ -13,7 +13,7 @@ use super::is_data_name;
 #[cfg(test)]
 use super::load::extend;
 use super::load::extend_except;
-use super::{Added, HostEntry, HostFacts, HostSources, Scope, VarStore};
+use super::{Added, HostEntry, HostFacts, HostSources, Scope, VarStore, VarsFiles};
 use crate::tags::Tagged;
 use crate::template::HOSTVARS_KEYS;
 
@@ -28,7 +28,8 @@ pub struct Layers {
     pub facts: Arc<Map<String, Value>>,
     /// Which of `shared` list a name from a managed host.
     pub data_lists: Arc<BTreeSet<String>>,
-    /// The `vars_files` values no render changes, read after `map`: `VarsFiles::plain`.
+    /// The `vars_files` and `include_vars` values no render changes, read after `map`: their
+    /// `VarsFiles::plain`, the second over the first.
     pub files: Arc<Tagged>,
 }
 
@@ -176,7 +177,13 @@ impl VarStore {
         };
         HostSources {
             base: self.host_base(host),
-            included: self.included.get(host).cloned(),
+            included: self.included.get(host).map(|layer| {
+                let halves = self
+                    .included_halves
+                    .entry(host.to_string())
+                    .or_insert_with(|| Arc::new(VarsFiles::new(std::slice::from_ref(layer))));
+                Arc::clone(halves)
+            }),
             facts: self.facts.get(host).cloned(),
             extra: self.extra.clone(),
             data_magic: self.data_magic(host),

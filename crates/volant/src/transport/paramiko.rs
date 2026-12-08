@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::choose::{remote_tmp_of, ssh_address};
 use super::control::SSH_PROGRAM;
@@ -61,7 +61,7 @@ pub struct ParamikoSettings {
 /// The `ssh` target of a host whose connection is `paramiko_ssh`.
 pub(super) fn target(
     host_name: &str,
-    vars: &Map<String, Value>,
+    vars: &(dyn crate::vars::HostSettings + Sync),
     defaults: &ConnectionDefaults,
     keywords: &ConnectionKeywords,
 ) -> anyhow::Result<SshTarget> {

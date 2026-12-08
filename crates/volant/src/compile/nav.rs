@@ -104,7 +104,7 @@ pub(crate) fn start_at_task(c: &mut Compiled, pattern: &str, force_handlers: boo
         return false;
     };
     c.start_at = Some(if at == 0 && c.gathers {
-        let again = c.steps[0].clone();
+        let again = super::model::Step::clone(&c.steps[0]);
         c.splice(1, vec![again]);
         1
     } else if let Some(step) = c

@@ -321,6 +321,18 @@ impl Definitions {
     }
 }
 
+/// What [`step_crosses`] answered for each step, against the names that were crossing then.
+///
+/// The coordinator marks the list again behind every splice, and scanning every step's text
+/// each time made a play of a thousand includes cost the square of its length. A step is the
+/// same as long as its `Arc` is: one that was changed is a new one, and asked again. The steps
+/// are held here so that an address is never reused by another step while it is known.
+#[derive(Default)]
+pub(in crate::executor) struct Marks {
+    crossing: BTreeSet<String>,
+    own: HashMap<*const Step, (Arc<Step>, bool)>,
+}
+
 /// Marks the steps of `c` that read what another host did, so that `is_boundary` stops the
 /// hosts in front of them under `[volant] batching`. Called once the list is laid out and again
 /// behind every splice: no host is past a splice point while it waits for one, so a mark that
@@ -341,10 +353,13 @@ impl Definitions {
 /// behind the reader as well, and so does this: every step a host can go to from a marked one
 /// (the next step, the one past a rescue, the rescue and the `always` a failure leads to) waits
 /// until every host is done with the marked one.
+///
+/// `marks` keeps what earlier calls found for each step, so a new step alone has its text read.
 pub(in crate::executor) fn mark_boundaries(
     c: &mut Compiled,
     base: &Definitions,
     playbook_dir: &Path,
+    marks: &mut Marks,
 ) {
     let mut defs = base.clone();
     for role in c.roles.iter().chain([&c.exported]) {
@@ -353,6 +368,11 @@ pub(in crate::executor) fn mark_boundaries(
         defs.add(&role.params);
     }
     let crossing = defs.crossing();
+    if crossing != marks.crossing {
+        marks.own.clear();
+        marks.crossing = crossing;
+    }
+    let crossing = &marks.crossing;
     // A delegated task with `delegate_facts` writes into another host's variables, and that host
     // reads them as its own, through a name no scan can tie back to the writer. The writer and
     // every step behind it are boundaries, so no host can write before the others have read what
@@ -376,7 +396,13 @@ pub(in crate::executor) fn mark_boundaries(
                 || step.task.barrier()
                 || step.task.delegate_to.is_some()
                 || (controller_written.is_some_and(|w| i > w) && reads_controller_files(&step.task))
-                || step_crosses(step, &crossing, playbook_dir)
+                || marks
+                    .own
+                    .entry(Arc::as_ptr(step))
+                    .or_insert_with(|| {
+                        (Arc::clone(step), step_crosses(step, crossing, playbook_dir))
+                    })
+                    .1
         })
         .collect();
     let mut crosses = marked.clone();

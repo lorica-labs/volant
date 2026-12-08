@@ -44,7 +44,7 @@ pub(super) fn converse(
                 "the Python helper asked something out of shape: {why}"
             ))
         })?;
-        let reply = json!({"id": id, "reply": asks(ask).to_json()}).to_string();
+        let reply = crate::template::json_text(&json!({"id": id, "reply": asks(ask).to_json()}));
         // An answer the helper could not read becomes an error the plugin can.
         let reply = if reply.len() > MAX_FRAME_LEN {
             json!({"id": id, "reply": {"error": format!(

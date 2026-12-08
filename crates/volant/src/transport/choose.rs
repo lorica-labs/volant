@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use anyhow::bail;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tokio::process::Command;
 
 use crate::agent::{AgentLink, AgentSource};
@@ -15,8 +15,8 @@ use crate::vars::host_setting;
 use super::control::{SSH_PROGRAM, control_path_for, user_sets_control};
 use super::defaults::{
     BecomeMethod, ConnectError, ConnectionDefaults, ConnectionFailsTask, ConnectionKeywords,
-    Escalation, HostOwn, KNOWN_CONNECTIONS, PythonTarget, Secret, SshTarget, Transport, as_map,
-    port_of, setting_args, timeout_of,
+    Escalation, HostOwn, KNOWN_CONNECTIONS, PythonTarget, Secret, SshTarget, Transport, port_of,
+    setting_args, timeout_of,
 };
 use super::escalation::{local_su, local_sudo};
 use super::names::{self, first_set, secret_text};
@@ -54,7 +54,7 @@ pub(super) fn ssh_address(
 /// host variable is the one source that reaches here unchecked.
 pub(super) fn remote_tmp_of(
     host_name: &str,
-    vars: &Map<String, Value>,
+    vars: &(dyn crate::vars::HostSettings + Sync),
     defaults: &ConnectionDefaults,
 ) -> anyhow::Result<String> {
     match host_setting(vars, "ansible_remote_tmp")
@@ -110,7 +110,7 @@ impl Transport {
     /// middle of a play is the address the next task connects to.
     pub fn for_vars(
         host_name: &str,
-        vars: &Map<String, Value>,
+        vars: &(dyn crate::vars::HostSettings + Sync),
         defaults: &ConnectionDefaults,
     ) -> anyhow::Result<Transport> {
         Self::for_task(host_name, vars, defaults, &ConnectionKeywords::default())
@@ -120,7 +120,7 @@ impl Transport {
     /// beats the task's keyword, which beats the command line and `ansible.cfg`.
     pub fn for_task(
         host_name: &str,
-        vars: &Map<String, Value>,
+        vars: &(dyn crate::vars::HostSettings + Sync),
         defaults: &ConnectionDefaults,
         keywords: &ConnectionKeywords,
     ) -> anyhow::Result<Transport> {
@@ -231,7 +231,7 @@ impl Transport {
     /// its redirect lines before the play that uses it.
     pub fn is_local_before_run(
         host_name: &str,
-        vars: &Map<String, Value>,
+        vars: &(dyn crate::vars::HostSettings + Sync),
         defaults: &ConnectionDefaults,
     ) -> bool {
         let unasked = ConnectionDefaults {
@@ -251,7 +251,7 @@ impl Transport {
     /// inventory `Host` and were not touched when the resolution moved onto the effective view,
     /// so they are the evidence that the move changed no rule.
     pub fn for_host(host: &Host, defaults: &ConnectionDefaults) -> anyhow::Result<Transport> {
-        Self::for_vars(&host.name, &as_map(&host.vars), defaults)
+        Self::for_vars(&host.name, &host.vars, defaults)
     }
 
     /// This transport with its `ssh` runs sharing one connection per inventory host, the

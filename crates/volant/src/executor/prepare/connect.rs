@@ -121,9 +121,7 @@ fn missing_plugin(
     defaults: &crate::transport::ConnectionDefaults,
 ) -> Option<(volant_protocol::TaskResult, Option<String>)> {
     let keywords = connect_for(task, vars, templar).ok()?;
-    let err =
-        crate::transport::Transport::for_task(host, &vars.own_variables(), defaults, &keywords)
-            .err()?;
+    let err = crate::transport::Transport::for_task(host, vars, defaults, &keywords).err()?;
     let missing = err.downcast_ref::<crate::transport::ConnectionFailsTask>()?;
     let mut result = volant_protocol::TaskResult::failed_with(format!("Task failed: {missing}"));
     if volant_protocol::modules::short_name(&task.module) != "debug" {

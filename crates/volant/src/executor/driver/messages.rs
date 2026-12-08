@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What a host's driver tells the coordinator about a step besides its results.
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 
@@ -107,7 +107,7 @@ impl Driver<'_> {
         &self,
         index: usize,
         target: &str,
-        vars: &Map<String, Value>,
+        vars: &(dyn crate::vars::HostSettings + Sync),
         options: &RunOptions,
         keywords: &ConnectionKeywords,
     ) -> anyhow::Result<Transport> {

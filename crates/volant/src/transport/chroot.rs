@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::choose::remote_tmp_of;
 use super::defaults::{ConnectionDefaults, ConnectionFailsTask};
@@ -35,7 +35,7 @@ pub struct ChrootSettings {
 /// refusal, which fails the task before anything runs.
 pub(super) fn target(
     host_name: &str,
-    vars: &Map<String, Value>,
+    vars: &(dyn crate::vars::HostSettings + Sync),
     defaults: &ConnectionDefaults,
 ) -> anyhow::Result<ExecTarget> {
     let text = |names: &[&str]| {

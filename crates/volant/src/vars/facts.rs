@@ -234,6 +234,7 @@ impl VarStore {
         } else {
             tree
         };
+        self.included_halves.remove(host);
         Arc::make_mut(self.included.entry(host.to_string()).or_default()).insert(
             key.to_string(),
             value,

@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::names::first_set;
 use crate::vars::host_setting;
@@ -425,7 +425,7 @@ pub struct ConnectionKeywords {
 /// inventory asked for can reach a different machine than the operator meant.
 pub(super) fn setting_args(
     host_name: &str,
-    vars: &Map<String, Value>,
+    vars: &(dyn crate::vars::HostSettings + Sync),
     key: &str,
     fallback: &[String],
 ) -> anyhow::Result<Vec<String>> {
@@ -442,16 +442,12 @@ pub(super) fn setting_args(
     })
 }
 
-/// An inventory object's variables in the shape the effective view has. The two sides of the
-/// engine keep different maps - the inventory is ordered by name, a host's merged view is a
-/// JSON object - and only the paths with no effective view in hand pay this copy.
-pub(super) fn as_map(vars: &Map<String, Value>) -> Map<String, Value> {
-    vars.clone()
-}
-
 /// The first of `names` the host sets (`ansible_ssh_port` or `ansible_port` for ssh), whether
 /// the inventory typed it as a number or quoted it as a string.
-pub(super) fn port_of(vars: &Map<String, Value>, names: &[&str]) -> Option<u16> {
+pub(super) fn port_of(
+    vars: &(dyn crate::vars::HostSettings + Sync),
+    names: &[&str],
+) -> Option<u16> {
     let value = first_set(vars, names)?;
     match value {
         Value::Number(_) => value.as_u64().and_then(|p| u16::try_from(p).ok()),
@@ -465,7 +461,7 @@ pub(super) fn port_of(vars: &Map<String, Value>, names: &[&str]) -> Option<u16> 
 /// host by name, the value in the message.
 pub(super) fn timeout_of(
     host_name: &str,
-    vars: &Map<String, Value>,
+    vars: &(dyn crate::vars::HostSettings + Sync),
     names: &[&str],
 ) -> anyhow::Result<Option<Duration>> {
     let Some(value) = first_set(vars, names) else {

@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::choose::remote_tmp_of;
 use super::defaults::{ConnectionDefaults, ConnectionKeywords};
@@ -32,7 +32,7 @@ pub struct PodmanSettings {
 /// The exec target of a host whose connection is `containers.podman.podman`.
 pub(super) fn target(
     host_name: &str,
-    vars: &Map<String, Value>,
+    vars: &(dyn crate::vars::HostSettings + Sync),
     defaults: &ConnectionDefaults,
     keywords: &ConnectionKeywords,
 ) -> anyhow::Result<ExecTarget> {

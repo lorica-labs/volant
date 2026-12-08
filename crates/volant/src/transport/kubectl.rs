@@ -65,7 +65,7 @@ const FLAGS: [(&[&str], &[&str], &str); 9] = [
 /// The exec target of a host whose connection is `kubernetes.core.kubectl`.
 pub(super) fn target(
     host_name: &str,
-    vars: &Map<String, Value>,
+    vars: &(dyn crate::vars::HostSettings + Sync),
     defaults: &ConnectionDefaults,
 ) -> anyhow::Result<ExecTarget> {
     let option = |names: &[&str], env: &[&str]| {

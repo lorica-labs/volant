@@ -274,8 +274,8 @@ pub(crate) fn type_name(v: &Value) -> &'static str {
     match v {
         Value::Null => "NoneType",
         Value::Bool(_) => "bool",
-        // A NaN or an infinity travels as the text `NaN`, `Infinity` or `-Infinity`.
-        Value::Number(n) if n.is_f64() || n.as_str().ends_with(['N', 'y']) => "float",
+        Value::Number(n) if n.is_f64() => "float",
+        Value::String(_) if super::json_non_finite(v).is_some() => "float",
         Value::Number(_) => "int",
         Value::String(_) => "str",
         Value::Array(_) => "list",

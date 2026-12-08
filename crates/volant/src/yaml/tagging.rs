@@ -63,19 +63,20 @@ impl Walk<'_> {
                 TagTree::node(self.set(at, false), Children::Seq(children))
             }
             Yaml::Mapping(map) => {
-                let mut children: Vec<(String, TagTree)> = Vec::new();
+                let mut children: indexmap::IndexMap<String, TagTree> = indexmap::IndexMap::new();
                 for (key, value) in map {
                     let Ok(key) = key_text(unsafe_key(key)) else {
                         continue;
                     };
-                    // A key written twice keeps its last value, and so its last tags.
-                    children.retain(|(k, _)| *k != key);
+                    // A key written twice keeps its last value, and so its last tags, in the
+                    // place of its last writing.
+                    children.shift_remove(&key);
                     if let Some(tree) = self.tree(value, self.origins.of_value(value), trusted) {
-                        children.push((key, tree));
+                        children.insert(key, tree);
                     }
                 }
                 let own = self.set(self.origins.of(map).or(at), false);
-                TagTree::node(own, Children::Map(children))
+                TagTree::node(own, Children::Map(children.into_iter().collect()))
             }
             // The tagged node itself is placed at its tag; its content has no place of its own.
             Yaml::Tagged(tag, inner) if tag.handle == "!" && tag.suffix == "unsafe" => {
@@ -132,7 +133,7 @@ pub(crate) fn unsafe_markers(value: &Value, origin: tags::OriginId) -> (Value, O
                 .collect();
             (
                 Value::Object(out),
-                TagTree::node(set(false), Children::Map(kids)),
+                TagTree::node(set(false), Children::Map(kids.into())),
             )
         }
         Value::Array(items) => {

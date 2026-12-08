@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::TagSetId;
+use super::{Entries, TagSetId};
 
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum TagTree {
@@ -16,7 +16,7 @@ pub enum TagTree {
 /// The tagged children of a container, in the container's order: a list's by ascending index.
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Children {
-    Map(Vec<(String, TagTree)>),
+    Map(Entries),
     Seq(Vec<(usize, TagTree)>),
 }
 
@@ -84,9 +84,7 @@ impl TagTree {
 
     pub fn at(&self, key: &str) -> Option<&TagTree> {
         match self {
-            TagTree::Node(_, Children::Map(entries)) => {
-                entries.iter().find(|(k, _)| k == key).map(|(_, tree)| tree)
-            }
+            TagTree::Node(_, Children::Map(entries)) => entries.get(key),
             _ => None,
         }
     }
@@ -168,5 +166,5 @@ pub fn merge(
         }
     }
     let own = mine.map_or(TagSetId::NONE, TagTree::own);
-    TagTree::node(own, Children::Map(children))
+    TagTree::node(own, Children::Map(children.into()))
 }

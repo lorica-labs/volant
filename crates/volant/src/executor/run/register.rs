@@ -67,7 +67,7 @@ pub(in crate::executor) fn registered_tree(
         })
         .collect();
     let items = TagTree::node(TagSetId::NONE, Children::Seq(items))?;
-    let children = Children::Map(vec![("results".into(), items)]);
+    let children = Children::Map(vec![("results".into(), items)].into());
     TagTree::node(TagSetId::NONE, children)
 }
 

@@ -10,9 +10,11 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
+mod entries;
 mod tagged;
 mod tree;
 
+pub use entries::Entries;
 pub use tagged::{Tagged, top_level};
 
 pub use tree::{Children, TagMap, TagTree, merge, uniform};

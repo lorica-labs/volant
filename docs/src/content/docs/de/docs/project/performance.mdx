@@ -1,5 +1,5 @@
 ---
-sourceHash: 05824b579502
+sourceHash: 485b038d523d
 title: Performance
 description: Drei gemessene Workloads, die Konfiguration dahinter, die Befehle, die sie reproduzieren, und wohin die übrige Zeit geht.
 ---
@@ -9,17 +9,17 @@ import BarChart from '../../../../../components/BarChart.astro';
 
 Volant wird an drei realen Workloads gemessen, die jeweils ein Rezept im Repository ausführt. Jeder Wert auf dieser Seite stammt aus diesen Rezepten.
 
-Bei vier Ansible-Galaxy-Rollen (`geerlingguy.security`, `nginx`, `git` und `pip`), angewendet auf zwei Ubuntu-24.04-Hosts, die bereits konvergiert waren, ist Volant in 0,529 s fertig, während ansible-core 2.19.12 mit `pipelining = True` 26,435 s braucht, ein Verhältnis von 49,97. Beim offiziellen k3s-ansible-`site.yml` gegen einen installierten Cluster braucht Volant 23,477 s und die Referenz 50,519 s, ein Verhältnis von 2,15. Gemessen am 2026-09-27 mit `just bench` und `just bench-k3s`, die diese Werte reproduzieren. Seitdem wurden sie nicht neu gemessen. Der dritte Workload, ein vollständiger `molecule test` einer Galaxy-Rolle, ist unter [Molecule](#molecule) beschrieben.
+Bei vier Ansible-Galaxy-Rollen (`geerlingguy.security`, `nginx`, `git` und `pip`), angewendet auf zwei Ubuntu-24.04-Hosts, die bereits konvergiert waren, ist Volant in 0,481 s fertig, während ansible-core 2.19.12 mit `pipelining = True` 27,647 s braucht, ein Verhältnis von 57,48. Beim offiziellen k3s-ansible-`site.yml` gegen einen installierten Cluster braucht Volant 23,979 s und die Referenz 52,736 s, ein Verhältnis von 2,20. Gemessen am 2026-12-08 mit `just bench` und `just bench-k3s`, die diese Werte reproduzieren. Die erste Messung am 2026-09-27 ergab 0,529 s gegenüber 26,435 s und 23,477 s gegenüber 50,519 s. Der dritte Workload, ein vollständiger `molecule test` einer Galaxy-Rolle, ist unter [Molecule](#molecule) beschrieben.
 
 <BarChart
   title="Zwei Workloads, zwei konvergierte Hosts"
-  subtitle="Median aus drei Messläufen, 2026-09-27. Referenz: ansible-core 2.19.12, <code>pipelining = True</code>. Kürzer ist schneller."
+  subtitle="Median aus drei Messläufen, 2026-12-08. Referenz: ansible-core 2.19.12, <code>pipelining = True</code>. Kürzer ist schneller."
   unit="s"
   decimals={3}
   series={[{ name: 'ansible-core 2.19.12' }, { name: 'Volant', accent: true }]}
   rows={[
-    { label: 'Vier Galaxy-Rollen', values: [26.435, 0.529] },
-    { label: 'k3s-ansible site.yml', values: [50.519, 23.477] },
+    { label: 'Vier Galaxy-Rollen', values: [27.647, 0.481] },
+    { label: 'k3s-ansible site.yml', values: [52.736, 23.979] },
   ]}
 />
 
@@ -31,7 +31,7 @@ Die beiden Verhältnisse liegen weit auseinander, weil die Rollen auf einem konv
 |---|---|
 | Verwaltete Hosts | zwei Ubuntu-24.04-Hosts mit je 4 Kernen, in einem Overlay-Netzwerk |
 | Controller | Ubuntu 26.04, 8 Kerne |
-| Volant | Release-Build von `e57fbe5` (`v0.1.0-alpha.7-74-ge57fbe5`), Standardeinstellungen: native Module an, eine ssh-Verbindung pro Host, `--facts auto`, Batching aus |
+| Volant | Release-Build von `8b664f5a` (`v0.1.0-alpha.14-23-g8b664f5a`), Standardeinstellungen: native Module an, eine ssh-Verbindung pro Host, `--facts auto`, Batching aus |
 | Referenz | ansible-core 2.19.12, `pipelining = True`, `forks` auf dem Standardwert 5, jede andere Einstellung auf dem Standardwert |
 | Rollen-Workload | `geerlingguy.security` 3.0.2, `geerlingguy.nginx` 3.3.1, `geerlingguy.git` 3.0.1 und `geerlingguy.pip` 3.1.2 in einem Play, `become: true`, Facts gesammelt, 56 Tasks pro Host |
 | k3s-Workload | die k3s-ansible-Playbooks an einem festgelegten Commit, k3s v1.31.12+k3s1, ein Server und ein Agent, der Cluster zuvor von einem Durchlauf der Referenz installiert |
@@ -43,8 +43,8 @@ Die einzelnen Durchläufe:
 
 | Workload | Volant (s) | ansible-core (s) |
 |---|---|---|
-| Vier Galaxy-Rollen | 0,530; 0,529; 0,524 | 26,408; 26,438; 26,435 |
-| k3s-ansible | 24,150; 23,448; 23,477 | 51,121; 50,519; 50,505 |
+| Vier Galaxy-Rollen | 0,481; 0,481; 0,466 | 27,647; 28,770; 27,460 |
+| k3s-ansible | 24,490; 23,954; 23,979 | 52,736; 53,255; 52,088 |
 
 ## Die Werte reproduzieren
 
@@ -63,7 +63,7 @@ Jeder gemessene Volant-Durchlauf schreibt außerdem sein Profil über `VOLANT_PR
 
 ## Wohin die Zeit ging
 
-Die Zeiten gelten pro Host und stammen aus dem mittleren Durchlauf vom 2026-09-27. Dieselben Workloads, am 2026-09-24 vor den nativen Modulen gemessen, brauchten 12,66 s für die Rollen (Referenz 26,23 s) und 37,53 s für k3s (Referenz 50,19 s). [Entscheidungsdokument 0008](/de/docs/decisions/0008-native-modules-and-speed/) enthält das Profil dieses Tages.
+Die Zeiten gelten pro Host und stammen aus dem mittleren Durchlauf vom 2026-09-27. Die Aufschlüsselung wurde am 2026-12-08 nicht neu erstellt. Dieselben Workloads, am 2026-09-24 vor den nativen Modulen gemessen, brauchten 12,66 s für die Rollen (Referenz 26,23 s) und 37,53 s für k3s (Referenz 50,19 s). [Entscheidungsdokument 0008](/de/docs/decisions/0008-native-modules-and-speed/) enthält das Profil dieses Tages.
 
 ### Vier Galaxy-Rollen
 

@@ -168,6 +168,10 @@ pub struct VarStore {
     /// task's `vars:` and under `facts`, so a `set_fact` of the same name wins whichever ran last.
     /// Both are shared with the layers of the tasks that read them, and copied on a write.
     included: BTreeMap<String, Arc<Tagged>>,
+    /// `included` split as [`VarsFiles`] splits a play's files, made when a task first reads it
+    /// and dropped on the next write: the half no render changes is read after a task's map
+    /// rather than copied into it.
+    included_halves: BTreeMap<String, Arc<VarsFiles>>,
     facts: BTreeMap<String, Arc<Tagged>>,
     /// What modules returned under `ansible_facts`, flat and namespaced: the reference's host
     /// facts, a layer of their own that ranks over the inventory and under the play. Every name

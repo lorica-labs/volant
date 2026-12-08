@@ -13,7 +13,7 @@ mod shell;
 
 use std::time::Duration;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::agent::{AgentLink, AgentSource};
 
@@ -105,7 +105,7 @@ pub struct SsmTarget {
 /// The exec target of a host whose connection is `amazon.aws.aws_ssm`.
 pub(super) fn target(
     host_name: &str,
-    vars: &Map<String, Value>,
+    vars: &(dyn crate::vars::HostSettings + Sync),
     defaults: &ConnectionDefaults,
 ) -> anyhow::Result<SsmTarget> {
     let text = |names: &[&str], env: &[&str]| {

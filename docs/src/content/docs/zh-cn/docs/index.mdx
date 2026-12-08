@@ -1,5 +1,5 @@
 ---
-sourceHash: b8388572bcb6
+sourceHash: 8c45dee9d8fc
 title: 为什么选择 Volant
 description: Volant 是什么，速度从哪里来，以及它做出了哪些承诺。
 ---
@@ -61,17 +61,17 @@ Volant 把这些开销在一次运行中只付一次：
 
 ## 实测数据
 
-这些数字来自两个真实工作负载，目标是两台 Ubuntu 24.04 主机。第一个工作负载把四个已发布的 Galaxy role（`geerlingguy.security`、`nginx`、`git` 和 `pip`）应用到已经收敛的主机上。第二个是官方的 k3s-ansible playbook，对着一个已安装的集群运行。每个数字都是三轮的中位数，于 2026-09-27 用 `just bench` 和 `just bench-k3s` 测得，两个引擎每一轮都以同样的汇总结束。对比用的是 ansible-core 2.19.12，并设置了 `pipelining = True`。
+这些数字来自两个真实工作负载，目标是两台 Ubuntu 24.04 主机。第一个工作负载把四个已发布的 Galaxy role（`geerlingguy.security`、`nginx`、`git` 和 `pip`）应用到已经收敛的主机上。第二个是官方的 k3s-ansible playbook，对着一个已安装的集群运行。每个数字都是三轮的中位数，于 2026-12-08 用 `just bench` 和 `just bench-k3s` 测得，两个引擎每一轮都以同样的汇总结束。对比用的是 ansible-core 2.19.12，并设置了 `pipelining = True`。
 
 <BarChart
   title="两个工作负载，两台已收敛的主机"
-  subtitle="三轮的中位数，2026-09-27。越短越快。"
+  subtitle="三轮的中位数，2026-12-08。越短越快。"
   unit="s"
   decimals={3}
   series={[{ name: 'ansible-core 2.19.12, pipelining' }, { name: 'Volant', accent: true }]}
   rows={[
-    { label: '四个 Galaxy role', values: [26.435, 0.529] },
-    { label: 'k3s-ansible', values: [50.519, 23.477] },
+    { label: '四个 Galaxy role', values: [27.647, 0.481] },
+    { label: 'k3s-ansible', values: [52.736, 23.979] },
   ]}
 />
 

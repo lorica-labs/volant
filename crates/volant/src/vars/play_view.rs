@@ -31,6 +31,7 @@ impl PlayView {
     pub fn vars_over<'a>(&'a self, map: &'a Tagged) -> Vars<'a> {
         Vars {
             map,
+            arc: Some(map.shared_values()),
             tags: Some(map.tags()),
             hostvars: self.hostvars.as_ref(),
             shared: Some(&self.shared),

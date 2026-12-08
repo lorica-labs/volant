@@ -92,6 +92,9 @@ pub(super) use read::{forgiving, take_failure};
 #[derive(Clone, Copy)]
 pub struct Vars<'a> {
     pub map: &'a Map<String, Value>,
+    /// `map` itself when it is shared, so that a render holds a pointer to it rather than a
+    /// copy: a host carrying a large registered result paid for that copy at every render.
+    pub arc: Option<&'a Arc<Map<String, Value>>>,
     /// The tags of the values of `map`, by name.
     pub tags: Option<&'a Arc<crate::tags::TagMap>>,
     pub hostvars: Option<&'a Arc<crate::vars::HostvarsMap>>,
@@ -116,6 +119,7 @@ impl<'a> From<&'a Map<String, Value>> for Vars<'a> {
     fn from(map: &'a Map<String, Value>) -> Self {
         Vars {
             map,
+            arc: None,
             tags: None,
             hostvars: None,
             shared: None,
@@ -130,6 +134,7 @@ impl<'a> From<&'a crate::tags::Tagged> for Vars<'a> {
     fn from(tagged: &'a crate::tags::Tagged) -> Self {
         Vars {
             map: tagged,
+            arc: Some(tagged.shared_values()),
             tags: Some(tagged.tags()),
             hostvars: None,
             shared: None,
@@ -181,7 +186,7 @@ impl Memo {
 /// all of them up front, and `hostvars` as an object that hands out one host's view on demand.
 #[derive(Debug)]
 pub(super) struct Context {
-    pub(super) vars: Map<String, Value>,
+    pub(super) vars: Arc<Map<String, Value>>,
     /// The tags of `vars` by name. `registry` holds those of the values the render read.
     pub(super) tags: Option<Arc<crate::tags::TagMap>>,
     pub(super) registry: super::tagged::TagRegistry,
@@ -276,7 +281,7 @@ impl Context {
     /// map over it.
     pub(super) fn flat_vars(&self) -> crate::tags::Tagged {
         let mut all = self.base.as_deref().cloned().unwrap_or_default();
-        for (name, value) in &self.vars {
+        for (name, value) in self.vars.iter() {
             let tree = self.tags.as_ref().and_then(|t| t.get(name)).cloned();
             all.insert(name.clone(), value.clone(), tree);
         }
@@ -405,7 +410,9 @@ impl Object for Context {
 pub(super) fn context_of(templar: &Templar, vars: Vars<'_>) -> (minijinja::Value, Tainted) {
     let tainted: Tainted = Arc::new(AtomicBool::new(false));
     let ctx = minijinja::Value::from_object(Context {
-        vars: vars.map.clone(),
+        vars: vars
+            .arc
+            .map_or_else(|| Arc::new(vars.map.clone()), Arc::clone),
         tags: vars.tags.cloned(),
         registry: super::tagged::TagRegistry::default(),
         result: Mutex::new(None),

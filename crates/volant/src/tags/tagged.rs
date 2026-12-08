@@ -92,10 +92,12 @@ impl Tagged {
 
     /// `values` with `tags`, shared rather than copied. Names `values` lacks are never read.
     pub fn with_shared_tags(values: Map<String, Value>, tags: Arc<TagMap>) -> Self {
-        Self {
-            values: Arc::new(values),
-            tags,
-        }
+        Self::shared(Arc::new(values), tags)
+    }
+
+    /// Values and tags both shared with whoever else holds them.
+    pub fn shared(values: Arc<Map<String, Value>>, tags: Arc<TagMap>) -> Self {
+        Self { values, tags }
     }
 
     /// Whether the value of `name` came from a managed host.
@@ -121,6 +123,11 @@ impl Tagged {
     }
 
     pub fn as_map(&self) -> &Map<String, Value> {
+        &self.values
+    }
+
+    /// The values, shared: a copy of this pointer is a copy of the map.
+    pub fn shared_values(&self) -> &Arc<Map<String, Value>> {
         &self.values
     }
 

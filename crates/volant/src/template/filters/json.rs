@@ -138,6 +138,9 @@ pub(crate) fn python_json(
                 .collect();
             format!("[{}{}]", fields.join(sep), pad(depth))
         }
+        serde_json::Value::String(_) if let Some(word) = crate::template::json_non_finite(v) => {
+            word.to_string()
+        }
         serde_json::Value::String(s) => string(s),
         other => serde_json::to_string(other).unwrap_or_default(),
     }

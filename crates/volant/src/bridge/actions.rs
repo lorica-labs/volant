@@ -62,11 +62,10 @@ impl Bridge {
                 call.link.cloned().unwrap_or(Value::Null),
             ),
         ]);
-        let request = Value::Object(Map::from_iter([
+        let request = crate::template::json_text(&Value::Object(Map::from_iter([
             ("id".to_string(), json!(id)),
             ("action".to_string(), Value::Object(action)),
-        ]))
-        .to_string();
+        ])));
         if request.len() > MAX_FRAME_LEN {
             self.lock_actions().idle.push(helper);
             return Err(BridgeError::Helper(format!(

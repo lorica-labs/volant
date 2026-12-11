@@ -18,6 +18,7 @@ pub(super) mod compiled;
 mod embedded;
 mod expression;
 mod literals;
+mod pure;
 mod syntax;
 mod unary;
 pub(super) use syntax::{as_expression, as_template, jinja as jinja_syntax};
@@ -73,6 +74,10 @@ pub(crate) fn holds_template(value: &Value) -> bool {
 pub(super) struct TemplateReads {
     pub(super) names: BTreeSet<String>,
     pub(super) dynamic: bool,
+    /// Whether the code calls nothing that could answer differently over the same values: no
+    /// function but `range` and `dict`, no method, filter or test outside the pure ones, no
+    /// macro, include or block. What decides a render kept by `resolve_vars`.
+    pub(super) pure: bool,
 }
 
 /// The names `source` looks up, read off the compiled code. `None` when it does not compile.
@@ -84,7 +89,10 @@ pub(super) fn template_reads(source: &str) -> Option<TemplateReads> {
         default_auto_escape: Arc::new(|_| AutoEscape::None),
     };
     let compiled = no_panic(|| CompiledTemplate::new("<reads>", source, &config)).ok()?;
-    let mut reads = TemplateReads::default();
+    let mut reads = TemplateReads {
+        pure: true,
+        ..TemplateReads::default()
+    };
     for instructions in std::iter::once(&compiled.instructions).chain(compiled.blocks.values()) {
         let mut idx = 0;
         while let Some(op) = instructions.get(idx) {
@@ -100,6 +108,7 @@ pub(super) fn template_reads(source: &str) -> Option<TemplateReads> {
                 Instruction::CallFunction(name, _) if matches!(*name, "lookup" | "query" | "q") => {
                     reads.dynamic = true;
                 }
+                op if !pure::allows(op) => reads.pure = false,
                 _ => {}
             }
             idx += 1;

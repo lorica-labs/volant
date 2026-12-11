@@ -66,6 +66,21 @@ fn values_keep_their_type_and_text_renders_to_a_string() {
         assert_eq!(resolved["bad"], json!("{{ missing }}"));
     }
     {
+        // A render kept for one map is never handed to a map whose values differ, and one that
+        // could answer differently over the same values is never kept.
+        let t = templar();
+        for (dir, want) in [("/a", "/a/conf"), ("/b", "/b/conf"), ("/a", "/a/conf")] {
+            let resolved = t.resolve_vars(&vars(json!({"dir": dir, "path": "{{ dir }}/conf"})));
+            assert_eq!(resolved["path"], json!(want));
+        }
+        let reads = |text| vm::template_reads(text).expect("it compiles");
+        assert!(reads("{{ dirs | join(',') }}").pure);
+        assert!(!reads("{{ dirs | random }}").pure);
+        assert!(!reads("{{ now() }}").pure);
+        assert!(!reads("{{ dirs.append(1) }}").pure);
+        assert!(reads("{{ lookup('env', 'HOME') }}").dynamic);
+    }
+    {
         let t = templar();
         let none = Map::new();
         assert_eq!(

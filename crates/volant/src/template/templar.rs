@@ -16,6 +16,7 @@ use super::bridged;
 use super::context::{Vars, begin, context_of, take_failure};
 use super::env::{environment, holds_undefined, truthy, type_name};
 use super::missing::{named, omitting, without_undefined};
+use super::resolve::Memo;
 use super::vm::compiled::{Expression, Kept, Template};
 use super::vm::{TemplateReads, convert_error, eval_expr, single_expression, template_reads};
 use super::{Tainted, TemplateError, as_expression, inline_conditional};
@@ -32,6 +33,8 @@ struct Shared {
     bridge: Option<Arc<Bridge>>,
     /// What each template text read, found once: a variable's text is analyzed on every task.
     reads: Mutex<HashMap<String, Option<Arc<TemplateReads>>>>,
+    /// What the variables' templates rendered to: see [`Memo`].
+    memo: Memo,
     /// The code of each string template and each expression rendered so far.
     templates: Kept<Template>,
     expressions: Kept<Expression>,
@@ -81,6 +84,7 @@ impl Templar {
                 }),
                 bridge,
                 reads: Mutex::new(HashMap::new()),
+                memo: Memo::default(),
                 templates: Kept::default(),
                 expressions: Kept::default(),
             }),
@@ -183,6 +187,10 @@ impl Templar {
         })
     }
 
+    pub(super) fn memo(&self) -> &Memo {
+        &self.inner.memo
+    }
+
     pub(super) fn kept_templates(&self) -> &Kept<Template> {
         &self.inner.templates
     }
@@ -191,7 +199,7 @@ impl Templar {
         &self.inner.expressions
     }
 
-    fn reads(&self, text: &str) -> Option<Arc<TemplateReads>> {
+    pub(super) fn reads(&self, text: &str) -> Option<Arc<TemplateReads>> {
         let mut table = self
             .inner
             .reads

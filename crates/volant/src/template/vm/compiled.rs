@@ -130,17 +130,13 @@ impl<T> Kept<T> {
         text: &str,
         compile: impl FnOnce() -> Result<T, minijinja::Error>,
     ) -> Result<Arc<T>, minijinja::Error> {
-        let known = self
-            .table
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(text)
-            .cloned();
-        if let Some(code) = known {
-            return Ok(code);
+        // Compiled under the lock: hosts that start together all ask for the same texts, and each
+        // text is then compiled once, not once per host that missed it.
+        let mut table = self.table.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(code) = table.get(text) {
+            return Ok(Arc::clone(code));
         }
         let code = Arc::new(compile()?);
-        let mut table = self.table.lock().unwrap_or_else(PoisonError::into_inner);
         if table.len() >= MAX_KEPT {
             table.clear();
         }

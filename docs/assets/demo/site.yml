@@ -1,0 +1,45 @@
+# The playbook of the README's demo, run by `just demo` against fresh containers of its own for each engine.
+- name: Prepare the web tier
+  hosts: web
+  become: true
+  vars:
+    app_user: app
+    app_port: 8080
+  tasks:
+    - name: Create the service account
+      ansible.builtin.user:
+        name: "{{ app_user }}"
+        shell: /usr/sbin/nologin
+        system: true
+
+    - name: Create the application directories
+      ansible.builtin.file:
+        path: "/srv/app/{{ item }}"
+        state: directory
+        owner: "{{ app_user }}"
+        mode: "0755"
+      loop: [releases, shared, logs]
+
+    - name: Write the application settings
+      ansible.builtin.copy:
+        dest: /srv/app/shared/app.env
+        content: |
+          PORT={{ app_port }}
+          HOST={{ ansible_facts['hostname'] }}
+        owner: "{{ app_user }}"
+        mode: "0640"
+
+    - name: Write the login banner
+      ansible.builtin.template:
+        src: motd.j2
+        dest: /etc/motd
+        mode: "0644"
+
+    - name: Raise the open file limit
+      ansible.builtin.lineinfile:
+        path: /etc/security/limits.conf
+        line: "{{ app_user }} soft nofile 65536"
+
+    - name: Check the free space
+      ansible.builtin.command: df -h /srv
+      changed_when: false

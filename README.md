@@ -24,7 +24,11 @@
   <a href="https://volant.sh/docs/start/compatibility/">Will my playbook run?</a>
 </p>
 
-<!-- A short demo video goes here once it is recorded. -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/lorica-labs/volant/main/docs/assets/demo.gif" alt="The same playbook run at the same time by ansible-playbook and by Volant, each against eight fresh containers: ansible-playbook finishes in 14.5 s, Volant in 2.1 s, with the same recap.">
+</p>
+
+<p align="center"><sub>One playbook of six tasks, started at the same moment by both engines against eight new containers each. Recorded with <code>just demo</code>.</sub></p>
 
 Volant reads the playbooks, roles and inventories you already have, in Ansible's own formats and with its variable precedence and templating, and runs them against Linux hosts over SSH. You do not convert anything, and the same files keep working with `ansible-playbook`.
 

@@ -1938,3 +1938,81 @@ profile play hosts="local" name="":
     done
     ls -l "$out/$name"*.svg "$out/$name.jsonl"
     exit "$status"
+
+# Record the README's demo, docs/assets/demo.gif: the playbook of docs/assets/demo run at the
+# same time by ansible-playbook and by Volant, each against `hosts` fresh systemd containers,
+# side by side in tmux. Needs docker, tmux, vhs and ansible-core from `uv tool install` (never in
+# CI). Both engines run cold, as on new hosts: ansible-core with pipelining, both with 10 forks.
+# Each container's systemd takes inotify instances, of which a user has 128 by default
+# (`fs.inotify.max_user_instances`): about 19 containers, so 8 hosts per engine leaves room.
+demo hosts="8": _corpus-image
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for tool in docker tmux vhs; do
+      command -v "$tool" > /dev/null || { echo "demo: $tool is not on PATH"; exit 1; }
+    done
+    core="$(uv tool dir)/ansible-core/bin"
+    dir="$PWD/target/demo"
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    cp docs/assets/demo/site.yml docs/assets/demo/motd.j2 "$dir/"
+    printf '[defaults]\nforks = 10\nhost_key_checking = False\n\n[ssh_connection]\npipelining = True\n' > "$dir/ansible.cfg"
+    just agent-musl
+    cargo build --release -p volant
+
+    stamp="$(date -u +%m%d%H%M%S)-$$"
+    net="volant-demo-$stamp"
+    cleanup() {
+      tmux -L volant-demo kill-server 2> /dev/null || true
+      docker ps -aq --filter "name=$net-" | xargs -r docker rm -f > /dev/null 2>&1 || true
+      docker network rm "$net" > /dev/null 2>&1 || true
+    }
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM
+
+    ssh-keygen -q -t ed25519 -N '' -f "$dir/key"
+    docker network create "$net" > /dev/null
+    ports=()
+    for engine in ansible volant; do
+      echo '[web]' > "$dir/$engine.ini"
+      for i in $(seq 1 {{hosts}}); do
+        c="$net-$engine-node$i"
+        docker run -d --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --hostname "node$i" \
+          --network "$net" -p 127.0.0.1::22 --name "$c" volant-corpus:24.04 > /dev/null
+        docker exec -i "$c" sh -c 'install -d -m 700 -o corpus -g corpus /home/corpus/.ssh && cat > /home/corpus/.ssh/authorized_keys && chown corpus:corpus /home/corpus/.ssh/authorized_keys && chmod 600 /home/corpus/.ssh/authorized_keys' < "$dir/key.pub"
+        port="$(docker port "$c" 22/tcp | head -n1 | sed 's/.*://')"
+        ports+=("$port")
+        echo "node$i ansible_host=127.0.0.1 ansible_port=$port ansible_user=corpus ansible_python_interpreter=/usr/bin/python3 ansible_ssh_private_key_file=$dir/key ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes'" >> "$dir/$engine.ini"
+      done
+    done
+    for port in "${ports[@]}"; do
+      for try in $(seq 1 60); do
+        ssh -i "$dir/key" -p "$port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -o ConnectTimeout=3 -o LogLevel=ERROR corpus@127.0.0.1 true 2> /dev/null && break
+        [ "$try" -lt 60 ] || { echo "demo: the container on port $port did not accept ssh within 60 s"; exit 1; }
+        sleep 1
+      done
+    done
+
+    # One pane: the command, held until the tape presses Ctrl+G, then its wall time.
+    run() {
+      local label="$1" start end
+      shift
+      clear
+      printf '\e[1m$ %s\e[0m\n' "$*"
+      tmux -L volant-demo wait-for go
+      start="$(date +%s.%N)"
+      "$@" || true
+      end="$(date +%s.%N)"
+      printf '\n\e[1;32m%s: %s s\e[0m\n' "$label" "$(awk -v a="$start" -v b="$end" 'BEGIN { printf "%.1f", b - a }')"
+      sleep infinity
+    }
+    export -f run
+    export PATH="$core:$PWD/target/release:$PATH" VOLANT_AGENT_DIR="$PWD/target/agents" VOLANT_PYTHON="$core/python"
+    t=(tmux -L volant-demo)
+    (cd "$dir" && "${t[@]}" -f /dev/null new-session -d -s demo -x 200 -y 50 bash -c 'run ansible-playbook ansible-playbook -i ansible.ini site.yml')
+    (cd "$dir" && "${t[@]}" split-window -h -t demo bash -c 'run volant volant playbook -i volant.ini site.yml')
+    "${t[@]}" set -g status off \; set -g pane-border-status top \; set -g pane-border-format ' #T ' \; bind-key -n C-g wait-for -S go
+    "${t[@]}" select-pane -t demo:0.0 -T "$(ansible-playbook --version | head -n1)"
+    "${t[@]}" select-pane -t demo:0.1 -T "$(volant --version | cut -d" " -f1,2)"
+    vhs docs/assets/demo/demo.tape
+    ls -l docs/assets/demo.gif

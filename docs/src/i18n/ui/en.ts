@@ -40,6 +40,7 @@ export const en = {
     license: 'License',
     telemetry: 'Volant collects no telemetry.',
     name: '<i>Volant</i> is French for steering wheel.',
+    trademark: 'Ansible is a registered trademark of Red Hat, Inc. Volant is not affiliated with or endorsed by Red Hat.',
   },
   copy: { copy: 'Copy', copied: 'Copied', manual: 'Select and copy', label: 'Copy the command' },
   lookup: {
@@ -105,6 +106,7 @@ export const en = {
     runtimeLink: 'The managed runtime',
     faster: 'faster on {workload}, measured against ansible-core with pipelining',
     coreShare: 'of ansible-core’s {total} keywords, options and plugins run today',
+    proofCore: 'of ansible-core runs',
     blogTitle: 'From the blog.',
     blogAll: 'Every post',
     promisesTitle: 'What Volant promises.',
@@ -130,7 +132,7 @@ export const en = {
     workloads: {
       roles: {
         name: 'Four Galaxy roles',
-        inSentence: 'four galaxy roles',
+        inSentence: 'four Galaxy roles',
         detail: 'geerlingguy.security, nginx, git and pip on two converged Ubuntu 24.04 hosts, 56 tasks per host',
       },
       k3s: {
@@ -263,7 +265,7 @@ export const en = {
     setupHooks: 'git hooks and the tools the recipes use',
     setupCheck: 'formatting, lints and the test suite',
     nextTitle: 'What comes next.',
-    nextText: 'The releases planned so far, in order. Each one is a milestone on GitHub with its issues.',
+    nextText: 'The work planned so far, in order. Each item is a milestone on GitHub with its issues.',
     nextLink: 'The roadmap',
     license: 'License',
     licenseText:

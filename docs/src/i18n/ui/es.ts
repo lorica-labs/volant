@@ -40,6 +40,7 @@ export const es: Deep<Strings> = {
     license: 'Licencia',
     telemetry: 'Volant no recopila telemetría.',
     name: '<i>Volant</i> es «volante» en francés: la pieza con la que se dirige un coche.',
+    trademark: 'Ansible es una marca registrada de Red Hat, Inc. Volant no está afiliado a Red Hat ni cuenta con su respaldo.',
   },
   copy: { copy: 'Copiar', copied: 'Copiado', manual: 'Seleccionar y copiar', label: 'Copiar el comando' },
   lookup: {
@@ -104,6 +105,7 @@ export const es: Deep<Strings> = {
     runtimeLink: 'El runtime administrado',
     faster: 'más rápido en {workload}, medido contra ansible-core con pipelining',
     coreShare: 'de las {total} palabras clave, opciones y plugins de ansible-core se ejecutan hoy',
+    proofCore: 'de ansible-core funciona',
     blogTitle: 'Del blog.',
     blogAll: 'Todas las entradas',
     promisesTitle: 'Lo que Volant promete.',
@@ -260,7 +262,7 @@ export const es: Deep<Strings> = {
     setupHooks: 'hooks de git y las herramientas que usan las recetas',
     setupCheck: 'formato, lints y la suite de pruebas',
     nextTitle: 'Lo que viene.',
-    nextText: 'Las versiones planificadas hasta ahora, en orden. Cada una es un hito en GitHub con sus issues.',
+    nextText: 'El trabajo planificado hasta ahora, en orden. Cada punto es un hito en GitHub con sus issues.',
     nextLink: 'La hoja de ruta',
     license: 'Licencia',
     licenseText:

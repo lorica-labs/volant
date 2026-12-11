@@ -23,6 +23,12 @@ For each setting, the environment variable beats the file, and the command-line 
 
 A file that exists but cannot be read is skipped, and the run continues with the defaults. Volant prints a warning first, which Ansible does not: a file you wrote that the process cannot open deserves a line, and a warning does not change the exit code.
 
+## [colors]
+
+<Option name="colors" id="colors" env="ANSIBLE_COLOR_*">
+  Each key names the colour of one kind of line: `ok`, `changed`, `skip`, `error`, `unreachable`, `warn`, `debug`, `verbose` and `included`. A value is a colour name (`red`, `bright cyan`, `dark gray`...), `colorN` for the 256-colour palette, `rgbRGB` with each digit from 0 to 5, or `grayN`. The environment variable is `ANSIBLE_COLOR_` and the key in capitals, such as `ANSIBLE_COLOR_OK`. An unknown name leaves the default colour. The `[ERROR]` block takes `error` on every line, and the recap fields take the colour of the line they count.
+</Option>
+
 ## [defaults]
 
 <Option name="inventory" id="defaults-inventory" flag="-i" env="ANSIBLE_INVENTORY">
@@ -75,6 +81,22 @@ A file that exists but cannot be read is skipped, and the run continues with the
 
 <Option name="nocolor" id="defaults-nocolor" default="false" env="ANSIBLE_NOCOLOR">
   Never colour the output. `force_color` wins over it.
+</Option>
+
+<Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
+  Print the `skipping:` lines. With `False`, they are gone, and so is the banner of a task that every host skipped: a banner waits for the first line of its task that shows. The recap still counts the skipped tasks. As in Ansible, `y`, `yes`, `on`, `true`, `t` and `1` read as true in any case, and any other word as false.
+</Option>
+
+<Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
+  Print the `ok:` lines. With `False`, they are gone, and so is the banner of a task whose hosts all said `ok`. The `changed:`, `failed:` and `included:` lines stay. Read the same way as `display_skipped_hosts`.
+</Option>
+
+<Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
+  Put the task's arguments after its name in the banner, `TASK [debug msg=ok1]`, as written in the playbook. A `no_log` task shows none. Ansible adds its own `_ansible_*` keys to the arguments of a task that has already run, so with `display_ok_hosts` or `display_skipped_hosts` off, its banner can list them. Volant never does. Read the same way as `display_skipped_hosts`.
+</Option>
+
+<Option name="verbosity" id="defaults-verbosity" default="0" env="ANSIBLE_VERBOSITY">
+  The verbosity a run starts at. Each `-v` adds one. A value that is not an integer stops the run with exit code 5.
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
@@ -215,6 +237,12 @@ A file that exists but cannot be read is skipped, and the run continues with the
 
 <Option name="fact_caching_prefix" id="defaults-fact-caching-prefix" env="ANSIBLE_CACHE_PLUGIN_PREFIX">
   Put in front of each cache file name.
+</Option>
+
+## [diff]
+
+<Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
+  Show diffs as `--diff` does, without the option. Read the same way as `display_skipped_hosts`.
 </Option>
 
 ## [inventory]

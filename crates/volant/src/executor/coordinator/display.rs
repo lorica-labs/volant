@@ -53,17 +53,8 @@ pub(super) fn header(step: &Step, name: &str, out: &mut Renderer) {
 fn announce(step: &Step, name: &str, once: bool, out: &mut Renderer) {
     out.set_action(&step.task.module);
     out.task_started(name, &step.task.module, step.task.origin.as_ref());
-    match step.kind {
-        StepKind::Handler(_) => out.handler(name),
-        _ => out.task(name),
-    }
-    if let Some(origin) = &step.task.origin {
-        out.task_path(origin);
-    }
-    // `profile_tasks` keys a task by its uuid, which a later `serial` batch runs again: the
-    // step's place in the play stands for it.
-    let path = path_of(step);
-    // `junit` names a task with its arguments as the task wrote them, `k=v` joined by `, `.
+    // `junit` names a task with its arguments as the task wrote them, `k=v` joined by `, `, and
+    // `display_args_to_stdout` puts the same text in the banner.
     let args = (!step.task.censors()).then(|| {
         step.task
             .args
@@ -75,6 +66,17 @@ fn announce(step: &Step, name: &str, once: bool, out: &mut Renderer) {
             .collect::<Vec<_>>()
             .join(", ")
     });
+    out.task_args(args.as_deref());
+    match step.kind {
+        StepKind::Handler(_) => out.handler(name),
+        _ => out.task(name),
+    }
+    if let Some(origin) = &step.task.origin {
+        out.task_path(origin);
+    }
+    // `profile_tasks` keys a task by its uuid, which a later `serial` batch runs again: the
+    // step's place in the play stands for it.
+    let path = path_of(step);
     out.task_began(&crate::render::Begun {
         key: &format!("{}#{name}", path.as_deref().unwrap_or("")),
         name,

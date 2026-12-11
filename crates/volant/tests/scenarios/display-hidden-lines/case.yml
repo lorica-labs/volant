@@ -1,0 +1,5 @@
+# `display_skipped_hosts = false` and `display_ok_hosts = false` in ansible.cfg: no
+# `skipping:` or `ok:` line, and no banner for a task whose lines are all hidden ; a changed line and an
+# item that stays shown keep theirs.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

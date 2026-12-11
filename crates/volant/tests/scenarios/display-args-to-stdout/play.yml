@@ -1,0 +1,19 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - name: skipped everywhere
+      debug:
+        msg: never
+      when: false
+    - name: ok line
+      debug:
+        msg: ok1
+    - name: changed line
+      debug:
+        msg: changed
+      changed_when: true
+    - name: loop with a skipped item
+      debug:
+        msg: "{{ item }}"
+      loop: [a, b]
+      when: item == "a"

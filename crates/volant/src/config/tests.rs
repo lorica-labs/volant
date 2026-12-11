@@ -1126,3 +1126,35 @@ fn the_vars_plugins_found_are_other_names_and_python_files() {
     };
     assert!(none.found(&[]).is_empty(), "the default loads nothing else");
 }
+
+/// The display settings of `[defaults]`, `[diff]` and `[colors]`: the three result switches read
+/// as callback options (an unknown word is false), `verbosity` as an integer, a colour by its
+/// name, `colorN`, `rgbRGB` or `grayN`.
+#[test]
+fn the_display_settings_are_read_from_the_file() {
+    let shown = Config::default().display;
+    assert!(shown.skipped_hosts && shown.ok_hosts && !shown.args_to_stdout);
+    assert_eq!((shown.verbosity, shown.diff_always), (0, false));
+    let c = cfg(
+        "[defaults]\ndisplay_skipped_hosts = no\ndisplay_ok_hosts = maybe\ndisplay_args_to_stdout = yes\nverbosity = 2\n[diff]\nalways = true\n[colors]\nok = bright cyan\nerror = nope\nchanged = rgb123\n",
+        ".",
+    );
+    let shown = c.display;
+    assert!(!shown.skipped_hosts && !shown.ok_hosts && shown.args_to_stdout);
+    assert_eq!((shown.verbosity, shown.diff_always), (2, true));
+    assert_eq!(
+        shown.colors,
+        [
+            ("ok".to_string(), "1;36".to_string()),
+            ("changed".to_string(), "38;5;67".to_string())
+        ]
+    );
+    assert!(
+        parse(
+            "[defaults]\nverbosity = loud\n",
+            Path::new("."),
+            "ansible.cfg"
+        )
+        .is_err()
+    );
+}

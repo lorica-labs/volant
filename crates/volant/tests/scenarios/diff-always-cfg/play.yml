@@ -1,0 +1,11 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - name: new file
+      copy:
+        content: "hello\n"
+        dest: out.txt
+    - name: same file
+      copy:
+        content: "hello\n"
+        dest: out.txt

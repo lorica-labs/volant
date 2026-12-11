@@ -122,8 +122,13 @@ pub(super) fn warn_once() {
 /// The value of `key` in `[defaults]` of the configuration file in use, as written and trimmed;
 /// `None` when there is no file, no such key or an empty value.
 pub(crate) fn defaults_value(key: &str) -> Option<String> {
+    file_value("defaults", key)
+}
+
+/// [`defaults_value`] for a key of any section.
+pub(super) fn file_value(section: &str, key: &str) -> Option<String> {
     let text = std::fs::read_to_string(current().path?).ok()?;
-    value_in(&text, key)
+    value_of(&text, section, key)
 }
 
 /// `INTERPRETER_PYTHON` as the configuration sets it: `ANSIBLE_PYTHON_INTERPRETER`, else
@@ -139,13 +144,19 @@ pub(crate) fn interpreter_python() -> Option<String> {
 }
 
 /// [`defaults_value`] over the text of a file.
+#[cfg(test)]
 fn value_in(text: &str, key: &str) -> Option<String> {
+    value_of(text, "defaults", key)
+}
+
+/// The value of `key` in `wanted` over the text of a file.
+fn value_of(text: &str, wanted: &str, key: &str) -> Option<String> {
     let mut section = "";
     for raw in text.lines() {
         let line = raw.trim();
         if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
             section = name.trim();
-        } else if section == "defaults"
+        } else if section == wanted
             && !line.starts_with(['#', ';'])
             && let Some((name, value)) = line.split_once('=')
             && name.trim() == key

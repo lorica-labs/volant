@@ -1,5 +1,5 @@
 ---
-sourceHash: d050e3999ac7
+sourceHash: 9917b8f2fbc1
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -23,6 +23,12 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 对于每个设置，环境变量优先于文件，命令行选项又优先于两者。Volant 用不到的键会被忽略，就像 Ansible 忽略它用不到的键一样。
 
 存在但无法读取的文件会被跳过，运行使用默认值继续。Volant 会先打印一条警告，这一点 Ansible 不会做：你写的文件进程却打不开，值得提示一行，而警告不会改变退出码。
+
+## [colors]
+
+<Option name="colors" id="colors" env="ANSIBLE_COLOR_*">
+  每个键给一种行指定颜色：`ok`、`changed`、`skip`、`error`、`unreachable`、`warn`、`debug`、`verbose` 和 `included`。值可以是颜色名（`red`、`bright cyan`、`dark gray`……）、256 色调色板的 `colorN`、每位取 0 到 5 的 `rgbRGB`，或 `grayN`。环境变量是 `ANSIBLE_COLOR_` 加大写的键，如 `ANSIBLE_COLOR_OK`。未知的名称保留默认颜色。`[ERROR]` 块的每一行都使用 `error`，汇总中的字段使用它所统计的那种行的颜色。
+</Option>
 
 ## [defaults]
 
@@ -76,6 +82,22 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="nocolor" id="defaults-nocolor" default="false" env="ANSIBLE_NOCOLOR">
   输出从不着色。`force_color` 优先于它。
+</Option>
+
+<Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
+  打印 `skipping:` 行。设为 `False` 时这些行消失，所有主机都跳过的 task 的横幅也一并消失：横幅会等到该 task 的第一行可见输出才打印。汇总仍会统计被跳过的 task。与 Ansible 一样，`y`、`yes`、`on`、`true`、`t` 和 `1` 在任何大小写下都为真，其他任何词为假。
+</Option>
+
+<Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
+  打印 `ok:` 行。设为 `False` 时这些行消失，所有主机都返回 `ok` 的 task 的横幅也一并消失。`changed:`、`failed:` 和 `included:` 行保留。读取方式与 `display_skipped_hosts` 相同。
+</Option>
+
+<Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
+  在横幅中把 task 的参数放在名称之后，如 `TASK [debug msg=ok1]`，与 playbook 中的写法一致。`no_log` 的 task 不显示参数。Ansible 会给已经运行过的 task 的参数加上自己的 `_ansible_*` 键：关闭 `display_ok_hosts` 或 `display_skipped_hosts` 时，它的横幅可能列出这些键，Volant 从不这样做。读取方式与 `display_skipped_hosts` 相同。
+</Option>
+
+<Option name="verbosity" id="defaults-verbosity" default="0" env="ANSIBLE_VERBOSITY">
+  运行开始时的详细程度。每个 `-v` 加一级。不是整数的值会让运行以退出码 5 停止。
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
@@ -216,6 +238,12 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="fact_caching_prefix" id="defaults-fact-caching-prefix" env="ANSIBLE_CACHE_PLUGIN_PREFIX">
   加在每个缓存文件名前面。
+</Option>
+
+## [diff]
+
+<Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
+  不带选项也像 `--diff` 一样显示差异。读取方式与 `display_skipped_hosts` 相同。
 </Option>
 
 ## [inventory]

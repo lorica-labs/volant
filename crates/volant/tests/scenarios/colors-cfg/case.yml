@@ -1,0 +1,5 @@
+# `[colors]` in ansible.cfg changes the colour of its lines, and the recap's fields.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+env:
+  ANSIBLE_FORCE_COLOR: "1"

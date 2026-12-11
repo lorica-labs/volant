@@ -1,5 +1,5 @@
 ---
-sourceHash: 93e42c829631
+sourceHash: 8866142f4eb9
 title: Blocs et handlers
 description: Comment un échec se propage à travers les blocs, ce que font rescue et always, et quand les handlers s'exécutent.
 ---
@@ -26,7 +26,7 @@ L'hôte remonte depuis la tâche en échec à la recherche d'un bloc englobant q
 
 | Un bloc englobant a un rescue | Ce qui se passe |
 |---|---|
-| Oui | L'hôte exécute le rescue le plus proche. Il est compté `rescued` dans le récapitulatif et reste dans le play. |
+| Oui | L'hôte exécute le `always` de chaque bloc situé entre la tâche en échec et le rescue le plus proche, le plus interne d'abord, puis ce rescue. Il est compté `rescued` dans le récapitulatif et reste dans le play. |
 | Non | L'hôte exécute le `always` de chaque bloc englobant, le plus interne d'abord, puis quitte le play. |
 
 Dans ce rescue, deux facts sont définis sur l'hôte : `ansible_failed_task`, la tâche telle qu'elle a été écrite, et `ansible_failed_result`, le résultat qui a échoué. Les deux restent lisibles après le bloc et dans les plays suivants.
@@ -37,9 +37,9 @@ Un échec dans un `rescue` n'est pas attrapé par le même bloc. Il va au rescue
 
 ## always
 
-`always` s'exécute que le corps ait réussi, échoué ou ait été rattrapé. En sortie d'un échec non rattrapé, il s'exécute aussi, le bloc le plus interne d'abord.
+`always` s'exécute que le corps ait réussi, échoué ou ait été rattrapé. En sortie d'un échec, il s'exécute aussi, le bloc le plus interne d'abord, avant tout rescue plus à l'extérieur.
 
-Un échec dans un `always` termine cette section : le reste est sauté, et l'hôte continue vers l'extérieur en exécutant le `always` de chaque bloc qui l'englobe encore.
+Un échec dans un `always` termine cette section : le reste est sauté. L'hôte repart ensuite vers l'extérieur comme pour tout autre échec, vers le rescue le plus proche plus à l'extérieur, ou à travers le `always` de chaque bloc qui l'englobe encore.
 
 ## Ce qui n'est jamais rattrapé
 

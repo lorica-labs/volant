@@ -1,0 +1,10 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - block:
+        - block:
+            - fail: msg=x
+          always:
+            - debug: msg=inner-always
+      rescue:
+        - debug: msg=outer-rescue

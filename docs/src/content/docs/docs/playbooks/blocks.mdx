@@ -25,7 +25,7 @@ The host looks outward from the failed task for an enclosing block that has a no
 
 | An enclosing block has a rescue | What happens |
 |---|---|
-| Yes | The host runs the nearest rescue. It is counted `rescued` in the recap and stays in the play. |
+| Yes | The host runs the `always` of every block between the failed task and the nearest rescue, innermost first, then that rescue. It is counted `rescued` in the recap and stays in the play. |
 | No | The host runs the `always` of each enclosing block, innermost first, then leaves the play. |
 
 Inside that rescue, two facts are set on the host: `ansible_failed_task`, the task as it was written, and `ansible_failed_result`, the result that failed. Both stay readable after the block and in later plays.
@@ -36,9 +36,9 @@ A failure inside a `rescue` is not caught by the same block. It goes to the next
 
 ## always
 
-`always` runs whether the body succeeded, failed or was rescued. On the way out of an unrescued failure it runs too, innermost block first.
+`always` runs whether the body succeeded, failed or was rescued. On the way out of a failure it runs too, innermost block first, before any rescue further out.
 
-A failure inside an `always` ends that section: the rest of it is skipped, and the host keeps going outward, running the `always` of every block that still encloses it.
+A failure inside an `always` ends that section: the rest of it is skipped. The host then goes outward as from any other failure, to the nearest rescue further out or through the `always` of every block that still encloses it.
 
 ## What is never rescued
 

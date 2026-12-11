@@ -6,18 +6,29 @@
 //! the tags of the value it replaced, which may have been trusted. The trees are shared, and
 //! copied only when a layer that shares them is written. So are the values: a layer is cloned
 //! for every host and every task, and a clone that nothing writes is a pointer, not a copy.
+//!
+//! A value a template reads is converted for the template engine once per layer: the conversion
+//! is kept beside the values, shared by the clones made after it, and dropped by any write.
 
-use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use serde_json::{Map, Value};
 
 use super::{TagMap, TagTree};
 
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Default, Clone)]
 pub struct Tagged {
     values: Arc<Map<String, Value>>,
     tags: Arc<TagMap>,
+    converted: OnceLock<Arc<Mutex<HashMap<String, minijinja::Value>>>>,
+}
+
+/// The conversions follow from the values and their trees, so they take no part.
+impl PartialEq for Tagged {
+    fn eq(&self, other: &Self) -> bool {
+        self.values == other.values && self.tags == other.tags
+    }
 }
 
 impl std::ops::Deref for Tagged {
@@ -34,6 +45,7 @@ impl From<Map<String, Value>> for Tagged {
         Self {
             values: Arc::new(values),
             tags: Arc::default(),
+            converted: OnceLock::new(),
         }
     }
 }
@@ -69,12 +81,14 @@ impl Tagged {
         Self {
             values: Arc::new(values),
             tags: Arc::new(tags),
+            converted: OnceLock::new(),
         }
     }
 
     /// Puts `values` in place of these, the trees of `dropped` and of any name `values` lacks
     /// left out.
     pub fn replace_values(&mut self, values: Map<String, Value>, dropped: &[String]) {
+        self.converted.take();
         let same_names = values.len() == self.values.len();
         self.values = Arc::new(values);
         self.drop_trees(dropped);
@@ -97,7 +111,11 @@ impl Tagged {
 
     /// Values and tags both shared with whoever else holds them.
     pub fn shared(values: Arc<Map<String, Value>>, tags: Arc<TagMap>) -> Self {
-        Self { values, tags }
+        Self {
+            values,
+            tags,
+            converted: OnceLock::new(),
+        }
     }
 
     /// Whether the value of `name` came from a managed host.
@@ -115,6 +133,7 @@ impl Tagged {
 
     /// Marks the value of `name` as a managed host's, when there is one.
     pub fn mark_from_host(&mut self, name: &str) {
+        self.converted.take();
         if self.values.contains_key(name) {
             let tags = Arc::make_mut(&mut self.tags);
             let tree = tags.get(name).cloned();
@@ -150,8 +169,33 @@ impl Tagged {
         self.tags.get(name)
     }
 
+    /// The template value of `name`, made by `convert` on the first read since the last write.
+    /// The lock is not held while `convert` runs.
+    pub fn converted(
+        &self,
+        name: &str,
+        convert: impl FnOnce() -> minijinja::Value,
+    ) -> minijinja::Value {
+        let cache = self.converted.get_or_init(Arc::default);
+        let known = cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(name)
+            .cloned();
+        if let Some(value) = known {
+            return value;
+        }
+        let value = convert();
+        cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(name.to_string(), value.clone());
+        value
+    }
+
     /// Writes `value` under `name` with `tree`; no tree leaves the value untagged.
     pub fn insert(&mut self, name: String, value: Value, tree: Option<TagTree>) -> Option<Value> {
+        self.converted.take();
         match tree {
             Some(tree) => _ = Arc::make_mut(&mut self.tags).insert(name.clone(), tree),
             None if self.tags.contains_key(&name) => {
@@ -163,6 +207,7 @@ impl Tagged {
     }
 
     pub fn remove(&mut self, name: &str) -> Option<Value> {
+        self.converted.take();
         if self.tags.contains_key(name) {
             Arc::make_mut(&mut self.tags).shift_remove(name);
         }
@@ -173,6 +218,7 @@ impl Tagged {
     }
 
     pub fn retain(&mut self, mut keep: impl FnMut(&String, &mut Value) -> bool) {
+        self.converted.take();
         let mut dropped = Vec::new();
         Arc::make_mut(&mut self.values).retain(|name, value| {
             let kept = keep(name, value);
@@ -195,6 +241,7 @@ impl Tagged {
     }
 
     pub fn clear(&mut self) {
+        self.converted.take();
         self.values = Arc::default();
         self.tags = Arc::default();
     }
@@ -233,6 +280,7 @@ impl Tagged {
     /// side once instead of looking every name up in both maps of trees: a name of `other`
     /// replaces ours, and takes its tree, or none, with it.
     pub fn extend_except(&mut self, other: &Tagged, skip: &BTreeSet<String>) {
+        self.converted.take();
         if crate::vars::hash_merge() {
             for (name, value) in other.values.iter() {
                 if !skip.contains(name) {

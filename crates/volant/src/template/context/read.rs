@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 
 use serde_json::Value;
 
-use super::super::tagged::to_template_tagged;
+use super::super::tagged::{to_template_layer, to_template_tagged};
 use super::super::vm::holds_trusted_template;
 use super::super::{HOSTVARS_KEYS, RECURSION, TemplateError};
 use super::{ALLITEMS_KEY, Context, Hostvars, LOOP_KEY, LoopView, Memo};
@@ -254,7 +254,7 @@ impl Context {
         let base = self.base.as_ref()?;
         let value = base.get(key)?;
         warn_untrusted(value);
-        let out = to_template_tagged(value, key, Some(base.tags()), &self.registry);
+        let out = to_template_layer(base, key, value, &self.registry);
         Some((out, true))
     }
 }

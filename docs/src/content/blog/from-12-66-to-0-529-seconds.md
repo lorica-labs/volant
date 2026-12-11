@@ -2,7 +2,6 @@
 title: From 12.66 to 0.529 seconds on four Galaxy roles
 description: What a per-step profile showed on 2026-09-24, what changed in the three days after it, and the options that were measured and dropped.
 date: 2026-09-27
-draft: true
 ---
 
 On 2026-09-24, Volant applied four Galaxy roles (`geerlingguy.security`, `nginx`, `git` and `pip`) to two Ubuntu 24.04 hosts that had already converged in 12.66 seconds. ansible-core 2.19.12 with pipelining took 26.23 seconds. Three days later, on the same machines, Volant took 0.529 seconds and ansible-core 26.435. Both engines ended every pass on the same recap. This post goes through what changed.
@@ -38,5 +37,7 @@ Each host gets one OpenSSH connection, shared by every step of the run through `
 ## What was measured and dropped
 
 A Rust SSH client saved 8 milliseconds per new channel, and would have added 115 crates to the agent and lost most of what `~/.ssh/config` can say. Binary frame formats saved about a millisecond on a whole run. Neither was kept.
+
+Later work brought the same workload to 0.481 seconds, against 27.647 for ansible-core, measured on 2026-12-08.
 
 The figures, the configuration and the commands that reproduce them are on the [performance page](/performance/). [Decision record 0008](/docs/decisions/0008-native-modules-and-speed/) has the full reasoning.

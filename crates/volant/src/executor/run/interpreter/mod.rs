@@ -439,6 +439,20 @@ fn sub_job(
 /// A plugin's result that ansible-core shaped as an unreachable host (`unreachable: true` and not
 /// failed: a connection failure the plugin did not catch) ends the item with no result, as a link
 /// that went away does, so the driver reports the host unreachable. The written plugins' own
+/// Moves what the helper's `Display` said into `displays` when `result` ends its host
+/// unreachable, which [`unreachable_ending`] turns into no result to carry it: the caller shows it.
+pub(in crate::executor::run) fn take_unreachable_display(
+    result: &mut TaskResult,
+    displays: &mut Vec<Value>,
+) {
+    if result.0.get("unreachable") == Some(&Value::Bool(true))
+        && !result.failed()
+        && let Some(Value::Array(events)) = result.0.remove("_volant_display")
+    {
+        displays.extend(events);
+    }
+}
+
 /// `gone` results are failed ones and stay results.
 pub(super) fn unreachable_ending(
     result: TaskResult,

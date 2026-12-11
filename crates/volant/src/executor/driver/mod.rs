@@ -28,14 +28,14 @@ use super::prepare::{
 };
 use super::report::report_task;
 use super::run::{
-    Asked, Attempt, DISCOVERED_INTERPRETER, Fallback, Found, ItemRetry, Polled, Relinker, Replayed,
-    RetryLine, announce_retry, asked_interpreter, break_after, broke_before, discovers_interpreter,
-    discovery_due, fact_targets, failed_task_value, fallback, finish, item_by_item, item_link,
-    judge_attempt, legacy_discovery, link_for, local_timed_out, notified_handlers, pause_lines,
-    poll_job, polls, python_for, record_facts, record_inventory_results, record_local_facts,
-    record_registered, refusal, release_at_barrier, replayed, retry_plans, run_agent_batch,
-    run_local, running_host_vars, shown, silent_discovery, stamp_discovery, step_task, step_tasks,
-    take_warnings, task_fails,
+    AgentLook, Asked, Attempt, DISCOVERED_INTERPRETER, Fallback, Found, ItemRetry, Polled,
+    Relinker, Replayed, RetryLine, announce_retry, asked_interpreter, break_after, broke_before,
+    discovers_interpreter, discovery_due, fact_targets, failed_task_value, fallback, finish,
+    item_by_item, item_link, judge_attempt, legacy_discovery, link_for, local_timed_out,
+    notified_handlers, pause_lines, poll_job, polls, python_for, record_facts,
+    record_inventory_results, record_local_facts, record_registered, refusal, release_at_barrier,
+    replayed, retry_plans, run_agent_batch, run_local, running_host_vars, shown, silent_discovery,
+    stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
 };
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
@@ -1497,8 +1497,13 @@ pub(super) async fn drive_host(
                         let asked = asked_interpreter(target_vars, &templar);
                         payloads.insert(pos, (module, asked));
                     }
-                    // A task refused for its raw parameters fails before it is sent anywhere.
-                    if refusal(task).is_none() && discovers_interpreter(&task.module, target_vars) {
+                    // A task refused for its raw parameters fails before it is sent anywhere. A
+                    // connection the helper runs leaves discovery to ansible-core there, which
+                    // finds no interpreter to look for on a Windows host and prints nothing.
+                    if refusal(task).is_none()
+                        && !matches!(batch_transport, Some(Transport::Python(_)))
+                        && discovers_interpreter(&task.module, target_vars)
+                    {
                         let own = fallback(target_vars);
                         discovering.insert(pos, (!silent_discovery(target_vars), own));
                         if discovery_due(&store, &target) {
@@ -1986,9 +1991,12 @@ pub(super) async fn drive_host(
                         let Some(raw) = raw else { continue 'items };
                         let raw = if polls(task) && replayed.is_none() {
                             match poll_job(
-                                link,
+                                &mut AgentLook {
+                                    link,
+                                    host: &name,
+                                    batch_id: &mut batch_id,
+                                },
                                 &name,
-                                &mut batch_id,
                                 task,
                                 item,
                                 raw,

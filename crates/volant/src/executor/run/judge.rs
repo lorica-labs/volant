@@ -392,8 +392,14 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
             && !result.0.contains_key(crate::render::CHAIN_KEY)
         {
             let lead = links.remove(0);
-            let lead =
-                crate::render::task_failed(&crate::render::concat_message(&by_failed, &lead));
+            // An exception the helper caught is already the task's error, `Task failed.`.
+            let raised_here =
+                cause.as_ref().and_then(|c| c.get("raised")) == Some(&Value::Bool(true));
+            let lead = if raised_here {
+                lead
+            } else {
+                crate::render::task_failed(&crate::render::concat_message(&by_failed, &lead))
+            };
             let mut chain = vec![crate::render::lead(&lead)];
             chain.extend(
                 links

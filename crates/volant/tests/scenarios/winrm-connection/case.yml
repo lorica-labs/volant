@@ -1,0 +1,10 @@
+# ansible-core's own winrm connection plugin, run with a stand-in for pywinrm (`fake/`, first on
+# PYTHONPATH) whose `Protocol` refuses every connection with the arguments it was given: what the
+# plugin derives from each host's variables (port, scheme, transports, the keyword arguments),
+# its failure texts, and the password in none of it.
+needs: [ansible-core]
+env:
+  PYTHONPATH: fake
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-vvv, -i, inv.ini, play.yml, --limit, ntlm]

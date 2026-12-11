@@ -522,7 +522,7 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
         assert!(read.contains("t_1"));
         let mut judged = t.clone();
         judged.failed_when = vec!["false".into()];
-        let vars = condition_vars(&judged, &item, &result, &templar);
+        let vars = condition_vars(&judged, &item, &result, &templar, &[&judged.failed_when]);
         assert!(vars.is_from_host("t_1"));
         assert_eq!(
             std::fs::read_to_string(&counter).unwrap().lines().count(),

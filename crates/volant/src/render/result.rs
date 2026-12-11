@@ -250,16 +250,25 @@ impl Renderer {
             return;
         }
         let verbose = verbose_always(result, censored);
-        let body = self.shown_body(result, dump, censored);
-        let json = self.dump_result(body, verbose, None);
         let item = label.map(|l| format!(" => (item={l})")).unwrap_or_default();
         // A censored `debug` still goes through the cleanup above - which is what leaves its
         // body as `{"censored": ...}` with no `changed` - but shows nothing at verbosity 0:
         // measured, `ok: [h1]` alone there and the censored body from `-v` on.
         let show = verbose || self.verbosity > 0;
-        let tail = if show
-            && !(dump == Dump::Setup && matches!(outcome, Outcome::Ok | Outcome::Changed))
-        {
+        let shows_tail =
+            show && !(dump == Dump::Setup && matches!(outcome, Outcome::Ok | Outcome::Changed));
+        let failed = matches!(
+            outcome,
+            Outcome::Failed | Outcome::Rescued | Outcome::Ignored
+        );
+        // Written only for a line that shows it: a result can hold megabytes of output, and the
+        // line of a success at verbosity 0 is the host alone.
+        let json = if shows_tail || failed {
+            self.dump_result(self.shown_body(result, dump, censored), verbose, None)
+        } else {
+            String::new()
+        };
+        let tail = if shows_tail {
             format!(" => {json}")
         } else {
             String::new()

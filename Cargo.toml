@@ -38,6 +38,9 @@ unnested_or_patterns = "warn"
 
 [workspace.dependencies]
 mimalloc = { version = "0.1", default-features = false }
+libmimalloc-sys = { version = "0.1", default-features = false, features = [
+  "extended",
+] }
 anstream = "1"
 aes = "0.8"
 anyhow = "1"

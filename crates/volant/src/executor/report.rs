@@ -14,6 +14,26 @@ use super::run::{
     RetryLine, asks_to_be_hidden, classify, classify_as, empty_loop_result, loops, registered_value,
 };
 
+/// The key an item's result carries the host it was delegated to under, when the task's items
+/// do not agree on one: a string, or null for an item that ran on its own host. Taken off with
+/// the other `_volant_` keys.
+const DELEGATE_KEY: &str = "_volant_delegate";
+
+/// Marks the result `r` of `item` with what its line and registration need of the item: its tags,
+/// and the host it was delegated to when that is its own.
+pub(super) fn mark_item(task: &PlayTask, item: &super::prepare::Item, r: &mut TaskResult) {
+    super::run::keep_item_tags(task, item, r);
+    if let Some(delegate) = &item.delegate {
+        r.0.insert(DELEGATE_KEY.into(), delegate.name.clone().into());
+        // Measured on ansible-core 2.19.12: under `delegate_facts` each item's facts go to its
+        // own delegate.
+        if task.delegates_facts() {
+            let to = delegate.name.as_ref().unwrap_or(&delegate.host);
+            r.0.insert(super::run::FACT_HOST_KEY.into(), to.clone().into());
+        }
+    }
+}
+
 /// Sends the result lines of one task and its `TaskDone`. Returns the result a rescue would be
 /// given as `ansible_failed_result` when the task failed for good, and `None` when it did not:
 /// for a loop that is the aggregate, `results` and all, as the reference hands it over.
@@ -67,6 +87,10 @@ pub(super) async fn report_task(
     } else {
         results
     };
+    // Measured on ansible-core 2.19.12: a task delegated to its own host shows no arrow,
+    // `changed: [h1]` under `delegate_to: h1`, as the default callback's `host_label` compares the
+    // two names.
+    let delegate = delegate.filter(|to| *to != host);
     let is_loop = loops(task, results.first().map(|(element, _)| element)) || raised.is_some();
     let censored = task.censors();
     let ignores = |i: usize| {
@@ -193,7 +217,10 @@ pub(super) async fn report_task(
                 // on its own line whatever the task's `no_log` says. Its error block is not: the
                 // reference words that block from the task's own `no_log` alone.
                 censored: censored || asks_to_be_hidden(r),
-                delegate: delegate.map(str::to_string),
+                delegate: match r.0.get(DELEGATE_KEY) {
+                    Some(to) => to.as_str().filter(|to| *to != host).map(str::to_string),
+                    None => delegate.map(str::to_string),
+                },
                 error,
                 task_origin: task.origin.clone(),
             })

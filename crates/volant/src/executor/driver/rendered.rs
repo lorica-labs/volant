@@ -137,3 +137,27 @@ pub(super) fn with_module(
         ..step.clone()
     })
 }
+
+/// Whether `task` ends the batch it joins. `held` says the batch itself makes it end: it retries,
+/// runs an action plugin or keeps to a `throttle`.
+///
+/// A looping task ends the batch because its items travel with `ignore_errors` set, so the agent
+/// runs all of them the way Ansible does. Only `report_task` may decide the task failed, from the
+/// aggregate, and nothing behind it in the same batch is allowed to run before it has.
+///
+/// A task that writes facts ends it as well: every task behind it in the batch is rendered now,
+/// before those facts exist, and one that reads them would run with nothing or with the values
+/// from before.
+pub(super) fn ends_batch(
+    task: &crate::playbook::PlayTask,
+    held: bool,
+    strategy: super::super::prepare::Strategy,
+) -> bool {
+    held || task.register.is_some()
+        || super::boundaries::writes_facts(task)
+        || task.loop_items.is_some()
+        || !task.changed_when.is_empty()
+        || !task.failed_when.is_empty()
+        || task.ignores_unreachable()
+        || super::super::debugger::may_open(task, super::super::debugger::by_default(strategy))
+}

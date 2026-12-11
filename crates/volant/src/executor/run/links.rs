@@ -202,7 +202,7 @@ pub(in crate::executor) async fn link_for<'a>(
 }
 
 /// The link one item of the task whose batch holds `key` runs over: the batch's, or one of its
-/// own when the item escalates differently ([`crate::executor::prepare::Item::escalation`]). A
+/// own when the item escalates or delegates differently ([`crate::executor::prepare::Item`]). A
 /// link that cannot be had fails that item alone, as a refused escalation fails a task.
 pub(in crate::executor) async fn item_link<'a>(
     (links, checked): (
@@ -219,11 +219,30 @@ pub(in crate::executor) async fn item_link<'a>(
             volant_protocol::TaskResult::failed_with("the batch lost its connection")
         });
     };
-    let key = LinkKey {
+    let mut key = LinkKey {
         become_user: own.as_ref().map(|e| e.user.clone()),
         become_program: own.as_ref().map(Escalation::program),
         ..key.clone()
     };
+    // An item delegated apart from the others runs over a link to its own delegate.
+    if let Some(delegate) = &item.delegate {
+        let transport = match &delegate.transport {
+            Some(Ok(transport)) => transport.clone(),
+            Some(Err(err)) => {
+                return Err(volant_protocol::TaskResult::failed_with(format!(
+                    "Task failed: {err}"
+                )));
+            }
+            None => {
+                return Err(volant_protocol::TaskResult::failed_with(
+                    "the item lost its resolved connection",
+                ));
+            }
+        };
+        let name = delegate.name.as_deref();
+        key.host = name.unwrap_or(&delegate.host).to_string();
+        key.transport = transport.shared(options.control_dir.as_deref(), &delegate.host, name);
+    }
     link_for(links, checked, &key, own.as_ref(), agents, options)
         .await
         .map_err(|err| match err {

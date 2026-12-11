@@ -1,0 +1,22 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - command: echo {{ item }}
+      delegate_to: "{{ item }}"
+      loop: [h2, h3, h1]
+      register: r
+    - debug:
+        msg: "{{ r.results | map(attribute='stdout') | list }}"
+    - debug:
+        msg: "{{ ansible_delegated_vars[item].color }}"
+      delegate_to: "{{ item }}"
+      loop: [h1, h2, h3]
+    - command: echo {{ item }}
+      delegate_to: "{{ item }}"
+      loop: [h2, h3]
+      when: item != 'h3'
+    - command: echo same
+      delegate_to: "{{ item }}"
+      loop: [h2, h2]
+    - command: echo self
+      delegate_to: h1

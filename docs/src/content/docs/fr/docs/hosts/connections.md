@@ -1,5 +1,5 @@
 ---
-sourceHash: b021090ef0e1
+sourceHash: e55f6a3ea0ad
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---
@@ -390,7 +390,7 @@ Sur une connexion `local`, `sudo` tourne comme le lance la connexion `local` d'a
 
 `become_method` vaut `sudo` ou `su`. Toute autre méthode n'est pas encore prise en charge, de même que les écritures qualifiées `ansible.builtin.sudo` et `ansible.builtin.su`. Volant s'arrête avant l'exécution d'une tâche et nomme la méthode, plutôt que d'élever les privilèges par un mécanisme que vous n'avez pas demandé. Quand une exécution élève ses privilèges et que la méthode vient de `--become-method`, d'`ansible.cfg` ou de `ansible_become_method`, l'exécution se termine avec le code 2 avant toute tâche.
 
-`become_user` peut être un modèle comme `{{ app_user }}`. Un modèle qui change à chaque élément de boucle est refusé, parce qu'un lot s'élève vers un seul utilisateur.
+`become_user` peut être un modèle comme `{{ app_user }}`. Un modèle qui change à chaque élément de boucle est rendu pour chaque élément, et un élément qui s'élève vers un autre utilisateur passe par une liaison à lui.
 
 `become_exe` et `become_flags` sont lus depuis le mot-clé et depuis `ansible_become_exe` et `ansible_become_flags`, la variable d'hôte l'emportant. Les deux sont découpés en mots comme le fait un shell, et un guillemet non fermé fait échouer la tâche.
 

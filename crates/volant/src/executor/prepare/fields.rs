@@ -13,7 +13,7 @@ use crate::template::{RenderedArgs, Templar, TemplateError};
 use crate::vars::HostVars;
 
 use super::escalation::remove_omit;
-use super::item::{FINALIZING, check_gather_subset, environment_for};
+use super::item::{FINALIZING, check_gather_subset, environment_for, item_failure};
 use super::keyword::{flag_for, ignore_errors_for};
 use super::plan::PlayPlan;
 
@@ -457,4 +457,18 @@ fn splat_failure(task: &PlayTask, why: &str) -> TemplateError {
         "{FINALIZING}'{}' failed: {why}",
         crate::executor::run::action_fqcn(&task.module)
     ))
+}
+
+/// What an item whose fields failed to render runs with: nothing, and its failure.
+pub(super) fn failed_fields(task: &PlayTask, err: &TemplateError) -> Fields {
+    let mut failed = Fields::failed(item_failure(task, err));
+    // Measured on ansible-core 2.19.12: an item whose `ignore_errors` failed to render counts
+    // as ignored, so the loop prints `...ignoring` unless another item failed for good.
+    if err
+        .0
+        .starts_with("Error processing keyword 'ignore_errors'")
+    {
+        failed.ignore_errors = Some(true);
+    }
+    failed
 }

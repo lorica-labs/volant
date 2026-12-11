@@ -1,5 +1,5 @@
 ---
-sourceHash: a31550e4dcf1
+sourceHash: a23a1bcc9079
 title: Referenz der Template-Sprache
 description: Die Python-Methoden, String-Regeln, regulären Ausdrücke und Grenzen des Jinja2 von Volant, mit jedem Unterschied zu ansible-core.
 ---
@@ -238,7 +238,7 @@ Volant lehnt einen YAML-Text ab, den es nicht ohne Risiko laden kann. Der Fehler
 - `line_statement_prefix` und `line_comment_prefix` in einer `#jinja2:`-Zeile werden mit Namen abgelehnt. Die Template-Engine von Volant und Jinja2 unterscheiden sich bei einer Leerzeile nach einer Zeilenanweisung und beim Zeilenumbruch eines Zeilenkommentars.
 - Ein Begrenzer, der länger als 64 Zeichen ist, und eine `#jinja2:`-Zeile, die länger als 16 KiB ist, werden mit einem Fehler abgelehnt, der die Option nennt. Klammern in einem `#jinja2:`-Wert verschachteln bis 200 Ebenen, wie in Python.
 - Ein `variable_end_string` oder `block_end_string`, das mit Leerraum beginnt, wird mit Namen abgelehnt. Ein leerer Begrenzer wird ebenfalls abgelehnt, wo Jinja2 ihn je nach Template unterschiedlich liest.
-- Ein `output_encoding`, das die Seite [Templates](/de/docs/variables/templating/) nicht nennt, etwa `koi8-r`, `shift_jis` oder `utf-7`, wird mit Namen abgelehnt.
+- Ein `output_encoding`, das die Seite [Templates](/de/docs/variables/templating/) nicht nennt, etwa `koi8-r` oder `utf-7`, wird mit Namen abgelehnt.
 
 ### Lücken bei Bytes
 

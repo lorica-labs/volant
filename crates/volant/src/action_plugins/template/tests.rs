@@ -471,7 +471,7 @@ fn what_cannot_be_rendered_is_refused_before_the_host_is_asked() {
         ),
         (
             json!({"src": "t.j2", "dest": "/x", "output_encoding": "koi8-r"}),
-            "output_encoding 'koi8-r' is not supported yet on 'template': only utf-8, utf-8-sig, latin-1, ascii, cp1252, iso-8859-15, utf-16 and utf-32 are".into(),
+            "output_encoding 'koi8-r' is not supported yet on 'template': only utf-8, utf-8-sig, latin-1, ascii, cp1252, iso-8859-15, shift_jis, utf-16 and utf-32 are".into(),
         ),
         (
             json!({"src": "nope.j2", "dest": "/x"}),

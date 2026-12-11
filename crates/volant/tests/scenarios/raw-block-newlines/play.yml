@@ -1,0 +1,19 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: {msg: "a{% raw %}\n{% endraw %}z"}
+    - debug: {msg: "a\n{% raw %}\n{{ x }}\n{% endraw %}\nb"}
+    - debug: {msg: "  {% raw %}\n  {{ x }}\n  {% endraw %}"}
+    - debug: {msg: "a{%- raw %}\n {{ x }} \n{% endraw -%}\nb\n{% raw -%}\n  c  \n{%- endraw %}\nd"}
+    - debug: {msg: "{{ lookup('template', item) }}"}
+      loop: [t1.j2, t2.j2, t3.j2, t4.j2]
+    - template: {src: "{{ item }}", dest: "{{ playbook_dir }}/out-{{ item }}"}
+      loop: [t1.j2, t2.j2, t3.j2, t4.j2]
+    - template: {src: t3.j2, dest: "{{ playbook_dir }}/out-lstrip", lstrip_blocks: true}
+    - template: {src: t2.j2, dest: "{{ playbook_dir }}/out-notrim", trim_blocks: false}
+    - command: cat out-t1.j2 out-t2.j2 out-t3.j2 out-t4.j2 out-lstrip out-notrim
+      args: {chdir: "{{ playbook_dir }}"}
+      register: r
+    - debug: {var: r.stdout}
+    - file: {path: "{{ playbook_dir }}/{{ item }}", state: absent}
+      loop: [out-t1.j2, out-t2.j2, out-t3.j2, out-t4.j2, out-lstrip, out-notrim]

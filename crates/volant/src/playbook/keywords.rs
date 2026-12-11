@@ -44,8 +44,9 @@ pub(super) fn connect_keywords(yaml: &Yaml, context: &str) -> anyhow::Result<Con
 /// The escalation methods this release implements. `doas`, `pbrun` and the rest are refused by
 /// name: escalating through a different program is not the same operation, and quietly using
 /// `sudo` where the playbook asked for `doas` would run the task under rules the operator never
-/// wrote.
-pub const BECOME_METHODS: [&str; 2] = ["sudo", "su"];
+/// wrote. `runas` escalates only over a connection the helper owns, and fails any other task that
+/// asks for it.
+pub const BECOME_METHODS: [&str; 3] = ["sudo", "su", "runas"];
 
 /// The one name in the module column that is not a module: `meta` asks the engine itself for
 /// something, so it is read here and compiled into a step of its own instead of travelling to

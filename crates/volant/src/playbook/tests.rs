@@ -149,17 +149,9 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
     "- hosts: all\n  become: true\n  become_method: doas\n  tasks: []\n",
     &["doas", "not supported yet"]
 )]
-#[case::become_method_play_runas(
-    "- hosts: all\n  become: true\n  become_method: runas\n  tasks: []\n",
-    &["runas", "not supported yet"]
-)]
 #[case::become_method_task_doas(
     "- hosts: all\n  tasks:\n    - name: T\n      command: id\n      become_method: doas\n",
     &["doas", "T"]
-)]
-#[case::become_method_task_runas(
-    "- hosts: all\n  tasks:\n    - name: T\n      command: id\n      become_method: runas\n",
-    &["runas", "T"]
 )]
 #[case::no_module(
     "- hosts: all\n  tasks:\n    - name: Nothing\n",

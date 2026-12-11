@@ -359,7 +359,8 @@ impl Renderer {
             return;
         }
         self.flush_banner();
-        let mut text = block_text(block);
+        // `Display.display` turns Windows line endings into Unix ones.
+        let mut text = block_text(block).replace("\r\n", "\n");
         if !self.errored.insert(text.clone()) {
             return;
         }

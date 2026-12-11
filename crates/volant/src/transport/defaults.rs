@@ -76,6 +76,9 @@ impl std::fmt::Debug for ConnectionDefaults {
 pub enum BecomeMethod {
     Sudo,
     Su,
+    /// Windows' logon APIs, through ansible-core's own plugin: only a connection the helper owns
+    /// escalates with it.
+    Runas,
 }
 
 impl BecomeMethod {
@@ -84,6 +87,7 @@ impl BecomeMethod {
         match name {
             "sudo" => Some(Self::Sudo),
             "su" => Some(Self::Su),
+            "runas" => Some(Self::Runas),
             _ => None,
         }
     }
@@ -93,6 +97,7 @@ impl BecomeMethod {
         match self {
             Self::Sudo => "sudo",
             Self::Su => "su",
+            Self::Runas => "runas",
         }
     }
 }

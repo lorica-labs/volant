@@ -56,6 +56,7 @@ mod timings;
 mod unreachable;
 mod waits;
 
+use crate::transport::runas_over;
 pub(in crate::executor) use boundaries::{Definitions, Marks, mark_boundaries};
 use boundaries::{calls_lookup, meets, strict};
 pub(crate) use boundaries::{expressions, strings, task_strings};
@@ -1321,8 +1322,8 @@ pub(super) async fn drive_host(
                     let target = delegate_name.clone().unwrap_or_else(|| name.clone());
                     let target_vars = running_host_vars(delegate.as_deref(), &items);
                     let vars = target_vars;
-                    let transport = match driver.reach(pos, &target, vars, &options, &connect).await
-                    {
+                    let reached = driver.reach(pos, &target, vars, &options, &connect).await;
+                    let transport = match reached.and_then(|t| runas_over(t, escalation.as_ref())) {
                         Ok(transport) => transport.shared(
                             options.control_dir.as_deref(),
                             &name,

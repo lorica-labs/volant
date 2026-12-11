@@ -1,5 +1,5 @@
 ---
-sourceHash: da02460d308f
+sourceHash: 1e492168f34d
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -321,7 +321,7 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  La méthode d'élévation : `sudo` ou `su`. Les autres méthodes arrêtent l'exécution avant son début.
+  La méthode d'élévation : `sudo` ou `su`, ou `runas` pour un hôte Windows. Les autres méthodes arrêtent l'exécution avant son début.
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">

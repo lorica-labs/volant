@@ -107,6 +107,7 @@ pub(in crate::executor) fn failure_text(err: &TemplateError) -> String {
     if (err.0.starts_with(KEYWORD_ERROR) && !task_keyword)
         || err.0.starts_with(NOTIFY_FAILED)
         || err.0.starts_with("Task failed: ")
+        || err.0 == super::loops::OMIT_SCALAR
         || is_loop_lookup_failure(err)
     {
         err.0.clone()

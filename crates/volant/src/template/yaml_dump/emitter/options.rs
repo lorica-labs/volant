@@ -20,6 +20,12 @@ pub(in crate::template::yaml_dump) fn dump(
     if crate::template::holds_undefined(value) {
         return Err(Error::from(ErrorKind::UndefinedError));
     }
+    if crate::template::omit::holds(value) {
+        return Err(Error::new(
+            ErrorKind::InvalidOperation,
+            "('cannot represent an object', <<Omit>>)",
+        ));
+    }
     if crate::template::pymethods::bytes::holds(value) {
         return Err(Error::new(
             ErrorKind::InvalidOperation,

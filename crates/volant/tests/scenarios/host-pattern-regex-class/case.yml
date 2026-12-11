@@ -1,0 +1,11 @@
+# A `~regex` pattern is matched as a whole, its `[...]` being a character class and never a
+# subscript, as a host pattern and as a `--limit`.
+program: ansible
+needs: [ansible-core]
+runs:
+  - args: ["~h[12]", -i, inv.ini, -m, ping, --list-hosts]
+  - args: ["~^h[12]$", -i, inv.ini, -m, ping, --list-hosts]
+  - args: ["~web0[12]", -i, inv.ini, -m, ping, --list-hosts]
+  - args: [all, -i, inv.ini, -m, ping, --list-hosts, -l, "~h[34]"]
+  - args: ["db[1]", -i, inv.ini, -m, ping, --list-hosts]
+  - args: ["~h[12]:web[0]", -i, inv.ini, -m, ping, --list-hosts]

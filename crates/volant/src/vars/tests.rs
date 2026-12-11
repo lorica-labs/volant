@@ -908,6 +908,7 @@ fn every_layer_keeps_its_trust_through_the_layered_view() {
     let layers = store.layered_for_host("h1", &scope);
     let vars = Vars {
         map: &layers.map,
+        arc: None,
         tags: Some(layers.map.tags()),
         hostvars: Some(&hostvars),
         shared: Some(&layers.shared),

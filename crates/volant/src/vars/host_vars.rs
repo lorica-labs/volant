@@ -204,6 +204,7 @@ impl<'a> From<&'a HostVars> for Vars<'a> {
     fn from(vars: &'a HostVars) -> Self {
         Vars {
             map: &vars.map,
+            arc: Some(vars.map.shared_values()),
             tags: Some(vars.map.tags()),
             hostvars: Some(&vars.hostvars),
             shared: Some(&vars.shared),

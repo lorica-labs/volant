@@ -290,6 +290,7 @@ pub(super) fn load_play_vars_files(
             .layered_for_host(&host.name, &scope);
         let resolved = state.templar.resolve_vars(Vars {
             map: &layers.map,
+            arc: None,
             tags: Some(layers.map.tags()),
             hostvars: None,
             shared: Some(&layers.shared),
@@ -299,6 +300,7 @@ pub(super) fn load_play_vars_files(
         });
         let vars = Vars {
             map: &resolved,
+            arc: None,
             tags: Some(resolved.tags()),
             hostvars: None,
             shared: Some(&layers.shared),

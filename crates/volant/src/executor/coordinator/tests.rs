@@ -27,6 +27,7 @@ fn coordinator<'a>(tx: &'a watch::Sender<Progress>, hosts: &'a [String]) -> Coor
         fatal: BTreeSet::new(),
         aborted: false,
         aborted_at: None,
+        rescued_at: BTreeMap::new(),
         failed_here: HashSet::new(),
         last_failure: None,
         limit: None,

@@ -165,6 +165,8 @@ pub(super) async fn drive_host(
     // Set when `failed_at` is another host's failure under `any_errors_fatal`: this host has no
     // failed task, so a rescue it enters has no `ansible_failed_task` to read.
     let mut peer_failure = false;
+    // The step this host's own failure sent it to, which it runs in a lost batch. See `aborted`.
+    let mut owed_at: Option<usize> = None;
     // What `failed` was when the current batch began, which `r` at the debugger prompt puts back,
     // and the arguments the operator edited there for the step it runs again.
     let mut failed_before = failed;
@@ -240,6 +242,7 @@ pub(super) async fn drive_host(
             }
         }
         if let Some((index, result)) = failed_at.take() {
+            let own = !peer_failure;
             // `r` at the debugger prompt: the step runs again from where the host stood before it,
             // with the arguments the operator edited, and its first result counts for nothing.
             if let Some(args) = debugger::redo_of(&result) {
@@ -283,6 +286,7 @@ pub(super) async fn drive_host(
                     _ => None,
                 };
                 pos = next + grown;
+                owed_at = own.then_some(pos);
             } else {
                 peer_failure = false;
                 // Measured on ansible-core 2.19.12: a task failing inside a nested block runs
@@ -297,6 +301,7 @@ pub(super) async fn drive_host(
                         };
                         pos = next + grown;
                         driver.cleanup = Some(end + grown);
+                        owed_at = own.then_some(pos);
                     }
                     // Nothing left to clean up. Where the host goes from here is the single test
                     // below, so `force_handlers` changes it in one place rather than two.
@@ -477,9 +482,9 @@ pub(super) async fn drive_host(
                     break 'run;
                 }
                 // The batch lost more hosts than `max_fail_percentage` allows while this host
-                // was waiting: it leaves with the others, and the coordinator has already
-                // counted it among the failed.
-                if driver.progress.borrow().aborted {
+                // was waiting: it leaves with the others, counted among the failed, unless its
+                // own failure sent it to this step (`owed_at`).
+                if driver.progress.borrow().aborted && owed_at != Some(pos) {
                     failed = true;
                     break 'run;
                 }

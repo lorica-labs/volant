@@ -1,0 +1,10 @@
+# Under any_errors_fatal and max_fail_percentage, a failure a rescue takes still loses the
+# batch: the other hosts leave at once, the rescued host runs one more task, and the run exits 2.
+# A failure inside the rescue buys one more task, in the always. Within the limit, or one host
+# per batch, the rescue runs as usual.
+runs:
+  - args: [-i, inv.ini, limit-10.yml]
+  - args: [-i, inv.ini, limit-50.yml]
+  - args: [-i, inv.ini, limit-70.yml]
+  - args: [-i, inv.ini, serial-1.yml]
+  - args: [-i, inv.ini, rescue-fails.yml]

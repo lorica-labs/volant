@@ -178,8 +178,18 @@ impl Templar {
     /// Whether the template `text` may read one of `names`: `true` when that cannot be told.
     /// For the profile, so the cache's own counters leave it out.
     pub fn may_read(&self, text: &str, names: &[&str]) -> bool {
+        self.may_read_via(text, names, |_| false)
+    }
+
+    /// [`Templar::may_read`], counting as well a read of any name `renders` says holds a template
+    /// of its own: that one reads further names when it renders.
+    pub fn may_read_via(&self, text: &str, names: &[&str], renders: impl Fn(&str) -> bool) -> bool {
         self.reads(text).is_none_or(|reads| {
-            reads.dynamic || names.iter().any(|name| reads.names.contains(*name))
+            reads.dynamic
+                || reads
+                    .names
+                    .iter()
+                    .any(|name| names.contains(&name.as_str()) || renders(name))
         })
     }
 

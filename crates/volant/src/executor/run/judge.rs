@@ -88,7 +88,13 @@ pub(super) fn apply_conditions(
     {
         return result;
     }
-    let vars = condition_vars(task, item, &result, templar);
+    let vars = condition_vars(
+        task,
+        item,
+        &result,
+        templar,
+        &[&task.changed_when, &task.failed_when],
+    );
     if !task.changed_when.is_empty() {
         match all_hold(&task.changed_when, &vars, templar) {
             Ok(changed) => result.0.insert("changed".into(), json!(changed)),
@@ -224,11 +230,32 @@ pub(super) fn condition_vars(
     item: &Item,
     result: &TaskResult,
     templar: &Templar,
+    conditions: &[&[String]],
 ) -> HostVars {
     let mut vars = item.vars.clone();
     let delegated =
         task.delegate_to.as_deref().is_some_and(|to| !to.is_empty()) && task.delegates_facts();
     lay_returned_facts(&mut vars, task, item, result, templar, delegated);
+    // A result can hold megabytes of output: it is copied in only for a condition that may read
+    // it, which `changed_when: false` never does.
+    let names = [
+        "result",
+        "vars",
+        "hostvars",
+        task.register.as_deref().unwrap_or("result"),
+    ];
+    let renders = |name: &str| vars.get(name).is_some_and(crate::template::holds_template);
+    let reads = conditions.iter().flat_map(|c| c.iter()).any(|c| {
+        let text = if Templar::is_template(c) {
+            std::borrow::Cow::Borrowed(c.as_str())
+        } else {
+            std::borrow::Cow::Owned(format!("{{{{ {c} }}}}"))
+        };
+        templar.may_read_via(&text, &names, renders)
+    });
+    if !reads {
+        return vars;
+    }
     if let Some(reg) = &task.register {
         vars.insert_from_host(reg.clone(), Value::Object(result.0.clone()));
     }

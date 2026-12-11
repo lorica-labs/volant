@@ -265,7 +265,7 @@ pub(super) fn until_holds(
     }
     match all_hold(
         &retry.until,
-        &condition_vars(task, item, result, templar),
+        &condition_vars(task, item, result, templar, &[&retry.until]),
         templar,
     ) {
         // A condition that reads an unknown value ends at the attempt the recording ended at.

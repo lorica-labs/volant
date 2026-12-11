@@ -1,0 +1,3 @@
+# A bare `1,5` in an INI host line is a tuple for `literal_eval`, and the plugin makes it a list.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

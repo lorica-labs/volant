@@ -1,0 +1,11 @@
+# A usage error: the `usage:` block of the reference, then the error line, exit 2. The reference
+# adds its complete help after the errors argparse raises, and not after a forks count it refuses.
+needs: [ansible-core]
+stderr: true
+forks: null
+runs:
+  - args: []
+  - args: [-i, inv.ini, play.yml, --bogus]
+  - args: [-i, inv.ini, play.yml, -f, "0"]
+  - args: [-i, inv.ini, play.yml, -f, x]
+  - args: [-i, inv.ini, play.yml, -f, "-1"]

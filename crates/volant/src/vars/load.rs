@@ -341,11 +341,10 @@ pub fn parse_extra_vars(items: &[String], base: &Path) -> anyhow::Result<Tagged>
             }
         } else {
             let (options, raw) = crate::splitter::parse_kv(item)?;
-            if let Some(word) = raw {
-                bail!("extra var '{word}' is not key=value");
-            }
+            // Words that are no `key=value` come back as the variable `_raw_params`.
             let map = options
                 .into_iter()
+                .chain(raw.map(|raw| ("_raw_params".to_string(), raw)))
                 .map(|(k, v)| (k, Value::String(yaml::literal_escapes(&v))))
                 .collect();
             inline(&mut out, &map);

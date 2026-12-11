@@ -1,0 +1,5 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - ansible.builtin.debug:
+        msg: "{{ {'v': v, 'w': w, 'x': x, 'y': y, 'z': z} | to_json }}"

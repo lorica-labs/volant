@@ -49,7 +49,7 @@ pub(super) fn drive(args: &PlaybookArgs, plays: &Plays<'_>) -> i32 {
         adhoc.show(&mut out);
     }
     crate::transport::trace::configure(args.verbose, choice);
-    let runtime = match tokio::runtime::Runtime::new() {
+    let runtime = match crate::runtime() {
         Ok(rt) => rt,
         Err(err) => {
             eprintln!("ERROR! {err}");

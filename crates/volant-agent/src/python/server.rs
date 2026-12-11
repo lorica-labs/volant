@@ -369,6 +369,7 @@ impl Server {
             "extensions": payload.extensions,
             "environment": context.environment,
             "rlimit_nofile": context.rlimit_nofile.unwrap_or(payload.rlimit_nofile),
+            "made_tmp": context.made_tmp,
             "preload": !self.abandoned.contains(&payload.module_fqn),
         });
         write_frame(&mut self.stdin, &serde_json::to_vec(&request)?)?;

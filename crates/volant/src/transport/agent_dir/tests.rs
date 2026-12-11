@@ -374,6 +374,13 @@ fn an_ordinary_run_still_caches_and_reuses_the_agent() {
     let payload = good_agent("abc");
     let upload = remote.upload(&payload);
     assert_eq!(upload.status.code(), Some(0), "{:?}", captured(&upload));
+    assert!(
+        !remote
+            .dir()
+            .join(volant_protocol::modules::MADE_TMP_MARKER)
+            .exists(),
+        "remote_tmp was there before"
+    );
     assert_eq!(mode(&remote.dir()) & 0o077, 0, "a new directory is private");
     assert_eq!(
         mode(&remote.agent()) & 0o022,
@@ -451,6 +458,14 @@ fn the_default_remote_tmp_under_home_works() {
         Some(home.path()),
     );
     assert_eq!(upload.status.code(), Some(0), "{:?}", captured(&upload));
+    let dir = home.path().join(format!(
+        ".ansible/tmp/volant-agent-{VERSION}-{}",
+        effective_uid()
+    ));
+    assert!(
+        dir.join(volant_protocol::modules::MADE_TMP_MARKER).exists(),
+        "the upload that made remote_tmp says so"
+    );
     let probe = Remote::sh(&target.probe_command(), b"", Some(home.path()));
     assert!(
         is_this_agent(&captured(&probe), "abc"),

@@ -14,6 +14,9 @@ use super::vm::holds_trusted_template;
 use super::{Tainted, TemplateError};
 use crate::tags::{Children, TagMap, TagSetId, TagTree, Tagged};
 
+mod memo;
+pub(super) use memo::Memo;
+
 /// The tags of what the last render over `ctx` gave, for a string written with `tree`: what it
 /// passed through, or the place the string was written and no trust.
 fn result_tree(ctx: &minijinja::Value, tree: Option<&TagTree>) -> Option<TagTree> {
@@ -105,19 +108,13 @@ impl Templar {
             }
             // One context for the whole pass: every value of the map renders against the same
             // map, so building it per value paid for the same conversion once per variable.
-            let (ctx, tainted) = context_of(
-                self,
-                Vars {
-                    map: &current,
-                    arc: Some(&current),
-                    tags: Some(&tags),
-                    hostvars: vars.hostvars,
-                    shared: vars.shared,
-                    data_lists: vars.data_lists,
-                    facts: vars.facts,
-                    base: vars.base,
-                },
-            );
+            let pass = Vars {
+                map: &current,
+                arc: Some(&current),
+                tags: Some(&tags),
+                ..vars
+            };
+            let (ctx, tainted) = context_of(self, pass);
             let mut written = Vec::new();
             let mut next_tags = Arc::clone(&tags);
             let mut changed = false;
@@ -128,9 +125,7 @@ impl Templar {
                 if !holds_trusted_template(value, Some(tree)) {
                     continue;
                 }
-                let mut any = false;
-                let (rendered, fresh) =
-                    self.render_value_lenient(value, Some(tree), &ctx, &tainted, &mut any);
+                let (rendered, fresh, any) = self.render_var(value, tree, &ctx, &tainted, &pass);
                 let fresh = if any {
                     Some(crate::tags::from_host(fresh))
                 } else {
@@ -157,6 +152,46 @@ impl Templar {
             }
         }
         Tagged::shared(current, tags)
+    }
+
+    /// [`Templar::render_value_lenient`] over one variable of the map `pass` holds, answered from the
+    /// [`Memo`] when it holds the same render. Also says whether the render read what a managed
+    /// host sent.
+    fn render_var(
+        &self,
+        value: &Value,
+        tree: &TagTree,
+        ctx: &minijinja::Value,
+        tainted: &Tainted,
+        pass: &Vars<'_>,
+    ) -> (Value, Option<TagTree>, bool) {
+        let key = match value {
+            Value::String(text) => self
+                .reads(text)
+                .and_then(|reads| self.memo().key(text, Some(tree), &reads, pass)),
+            _ => None,
+        };
+        if let Some(kept) = key.and_then(|key| self.memo().get(key)) {
+            return (kept.value, kept.tree, kept.from_host);
+        }
+        let mut any = false;
+        let (rendered, fresh) =
+            self.render_value_lenient(value, Some(tree), ctx, tainted, &mut any);
+        // A render that failed leaves the value as written: it runs again next time, where its
+        // failure is the reader's.
+        if let Some(key) = key
+            && rendered != *value
+        {
+            self.memo().keep(
+                key,
+                memo::Rendered {
+                    value: rendered.clone(),
+                    tree: fresh.clone(),
+                    from_host: any,
+                },
+            );
+        }
+        (rendered, fresh, any)
     }
 
     fn render_value_lenient(

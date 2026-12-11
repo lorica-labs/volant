@@ -24,6 +24,7 @@ workspace = true
 aes.workspace = true
 # The controller's allocator: see `ALLOCATOR` in lib.rs.
 mimalloc.workspace = true
+libmimalloc-sys.workspace = true
 anstream.workspace = true
 anyhow.workspace = true
 blake3.workspace = true

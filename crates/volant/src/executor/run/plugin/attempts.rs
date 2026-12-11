@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde_json::{Map, Value};
 use tokio::sync::watch;
 use volant_protocol::modules::{
-    CHECK_MODE_ARG, DIFF_ARG, NO_LOG_ARG, RLIMIT_NOFILE_ARG, short_name,
+    CHECK_MODE_ARG, DIFF_ARG, MODULE_TMP_ARG, NO_LOG_ARG, RLIMIT_NOFILE_ARG, short_name,
 };
 use volant_protocol::{BatchOutcome, Task, TaskResult};
 
@@ -274,6 +275,30 @@ pub(in crate::executor) fn protocol_task(
     }
 }
 
+/// The `pipelining` of `ansible.cfg` and the environment, set once before the first play.
+static PIPELINING: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn configured_pipelining(on: bool) {
+    PIPELINING.store(on, Ordering::Relaxed);
+}
+
+/// Whether the host pipelines: `ansible_ssh_pipelining`, then `ansible_pipelining`, then the
+/// configured setting, read as the reference reads a boolean. A templated value is left to the
+/// configured one.
+fn pipelines(vars: &HostVars) -> bool {
+    for name in ["ansible_ssh_pipelining", "ansible_pipelining"] {
+        match crate::vars::host_setting(vars, name) {
+            Some(Value::Bool(on)) => return *on,
+            Some(Value::String(text)) if !Templar::is_template(text) => {
+                return crate::config::callback_flag(text);
+            }
+            Some(Value::Number(n)) => return n.as_f64() == Some(1.0),
+            _ => {}
+        }
+    }
+    PIPELINING.load(Ordering::Relaxed)
+}
+
 /// `args` with what ansible-core's `_update_module_args` adds for the task's check and diff
 /// modes and its `no_log`, sent only when on. Whatever the playbook wrote under those names goes,
 /// as the reference overwrites it: a task cannot talk a module out of check mode through its
@@ -307,6 +332,10 @@ pub(in crate::executor::run) fn with_modes(
                 .filter(|limit| *limit > 0)
     {
         args.insert(RLIMIT_NOFILE_ARG.into(), Value::from(limit));
+    }
+    args.remove(MODULE_TMP_ARG);
+    if pipelines(&item.vars) {
+        args.insert(MODULE_TMP_ARG.into(), Value::Bool(true));
     }
     args
 }

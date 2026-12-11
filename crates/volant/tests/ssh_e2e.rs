@@ -1260,11 +1260,14 @@ fn ssh_a_bridged_plugin_puts_its_file_and_runs_it() {
     let dir = tmp("bridgedscript");
     let inv = inventory(&dir, &[("box", "")]);
     let tmps = home_of(&user()).join(".ansible/tmp");
+    // The controller's own `ansible-local-*` directories are left out: the host is this machine,
+    // and the tests running beside this one keep theirs here while they run.
     let made = || -> Vec<String> {
         let mut names: Vec<String> = std::fs::read_dir(&tmps)
             .map(|d| {
                 d.filter_map(Result::ok)
                     .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .filter(|name| !name.starts_with("ansible-local-"))
                     .collect()
             })
             .unwrap_or_default();

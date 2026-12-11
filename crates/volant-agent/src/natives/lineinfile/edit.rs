@@ -82,6 +82,7 @@ pub(super) fn edit(
     };
 
     let mut backup = String::new();
+    let changed_lines = changed;
     if changed {
         preflight(request, exists, &context.remote_tmp)?;
         check(clock)?;
@@ -140,6 +141,10 @@ pub(super) fn edit(
     result.insert("msg".into(), msg.into());
     result.insert("backup".into(), backup.into());
     result.insert("diff".into(), json!([diff, attr_diff]));
+    // The reference writes the new lines through a file in its temporary directory.
+    if changed_lines && let Some(warning) = &context.made_tmp {
+        result.insert("warnings".into(), json!([warning]));
+    }
     Ok(result)
 }
 

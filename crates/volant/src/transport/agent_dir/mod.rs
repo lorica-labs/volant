@@ -27,6 +27,7 @@ use super::bootstrap::{
 use super::reach::Reach;
 use super::shell::shell_word;
 use std::fmt::Write as _;
+use volant_protocol::modules::MADE_TMP_MARKER;
 
 /// Shell functions, defined once per command line.
 ///
@@ -44,7 +45,8 @@ use std::fmt::Write as _;
 /// the next, and `ent` fails any line that is not about the path it is given. `prepare` makes
 /// the directory for an upload, with `mkdir -m 700`, because a default ACL on `remote_tmp` takes
 /// the place of the umask. It accepts a directory another link of the same account made in the
-/// meantime, which `fit` then judges like any other. `sweep` removes the other versions'
+/// meantime, which `fit` then judges like any other. When it had to create `remote_tmp`, it
+/// leaves [`MADE_TMP_MARKER`] in the directory for the agent to find. `sweep` removes the other versions'
 /// directories that belong to this user and that nobody else can write.
 const CHECKS: &str = concat!(
     r#"ent() { m=; o=; gp=; case "$1" in *" $2"|*" $2 -> "*) set -f; set -- $1; set +f; m=$1; o=$3; gp=$4;; esac; }; "#,
@@ -59,12 +61,13 @@ const CHECKS: &str = concat!(
     r#"bad_file() { say "$a" "it must be a regular file of uid $u with no group or other write bit"; }; "#,
     r#"judge() { ent "$1" "$rt/"; oktmp || { bad_tmp; return 1; }; ent "$2" "$d"; okmode d || { bad_dir; return 1; }; ent "$3" "$a"; okmode - || { bad_file; return 1; }; }; "#,
     r#"verify() { LC_ALL=C ls -ldn -- "$rt/" "$d" "$a" 2>/dev/null | { read -r l1; read -r l2; read -r l3; judge "$l1" "$l2" "$l3"; }; }; "#,
-    r#"prepare() { [ -d "$rt/" ] || mkdir -p -m 700 "$rt" || return 1; ent "$(ls -ldn -- "$rt/" 2>/dev/null)" "$rt/"; oktmp || { bad_tmp; return @UNSAFE@; }; "#,
+    r#"prepare() { mk=; [ -d "$rt/" ] || { mkdir -p -m 700 "$rt" || return 1; mk=1; }; ent "$(ls -ldn -- "$rt/" 2>/dev/null)" "$rt/"; oktmp || { bad_tmp; return @UNSAFE@; }; "#,
     r#"if [ -L "$d" ] || [ -e "$d" ]; then if ! fit d "$d"; then "#,
     r#"case "$m" in d*) [ "$o" = "$u" ] || { bad_dir; return @UNSAFE@; };; *) bad_dir; return @UNSAFE@;; esac; "#,
     r#"rm -f "$d/volant-agent" "$d"/volant-agent.tmp.* "$d/agent.stderr"; "#,
     r#"rmdir "$d" 2>/dev/null || { bad_dir; return @UNSAFE@; }; mkdir -m 700 "$d" 2>/dev/null || [ -d "$d" ] || return 1; fi; "#,
-    r#"else mkdir -m 700 "$d" 2>/dev/null || [ -d "$d" ] || return 1; fi; fit d "$d" || { bad_dir; return @UNSAFE@; }; }; "#,
+    r#"else mkdir -m 700 "$d" 2>/dev/null || [ -d "$d" ] || return 1; fi; fit d "$d" || { bad_dir; return @UNSAFE@; }; "#,
+    r#"[ -z "$mk" ] || : > "$d/@MADE@"; }; "#,
     r#"sweep() { for old in "$rt"/volant-agent-*; do [ "$old" = "$d" ] && continue; "#,
     r#"ent "$(ls -ldn -- "$old" 2>/dev/null)" "$old"; okmode d && rm -rf -- "$old"; done; return 0; }; "#,
 );
@@ -113,7 +116,9 @@ pub(super) trait AgentCommands: Reach {
         format!(
             "{}{}",
             self.agent_vars(),
-            CHECKS.replace("@UNSAFE@", &EXIT_AGENT_DIR_UNSAFE.to_string())
+            CHECKS
+                .replace("@UNSAFE@", &EXIT_AGENT_DIR_UNSAFE.to_string())
+                .replace("@MADE@", MADE_TMP_MARKER)
         )
     }
 

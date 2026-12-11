@@ -49,7 +49,7 @@ pub(super) fn drive(args: &PlaybookArgs, plays: &Plays<'_>) -> i32 {
         adhoc.show(&mut out);
     }
     crate::transport::trace::configure(args.verbose, choice);
-    let runtime = match tokio::runtime::Runtime::new() {
+    let runtime = match crate::runtime() {
         Ok(rt) => rt,
         Err(err) => {
             eprintln!("ERROR! {err}");
@@ -510,6 +510,7 @@ async fn run_all(
         }
     };
     crate::action_plugins::keep_remote_files(config.keep_remote_files);
+    executor::configured_pipelining(config.pipelining.is_some_and(|(_, on)| on));
     let python = python.map(|union| union.armed(config.native_modules, facts));
     let (run_tags, skip_tags) = selection.lists();
     store.set_tags(run_tags, skip_tags);

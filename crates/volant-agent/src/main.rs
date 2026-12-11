@@ -5,6 +5,7 @@ mod blobs;
 mod clock;
 mod interpreter;
 mod jobs;
+mod made_tmp;
 mod modules;
 mod natives;
 #[cfg(unix)]
@@ -68,6 +69,7 @@ fn main() {
     outlive_the_hangup();
     let remote_tmp = blobs::remote_tmp();
     blobs::sweep(&remote_tmp);
+    made_tmp::claim();
     // A link that only text crosses whole, such as a Session Manager shell: the frames travel
     // as base64 lines. See `volant_protocol::lines`.
     let lines = std::env::args().nth(1).as_deref() == Some("--lines");

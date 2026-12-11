@@ -138,6 +138,16 @@ pub const DIFF_ARG: &str = "_ansible_diff";
 pub const RLIMIT_NOFILE_ARG: &str = "_volant_rlimit_nofile";
 pub const NO_LOG_ARG: &str = "_ansible_no_log";
 
+/// Set when the task runs with pipelining, where the reference hands the module no temporary
+/// directory and the module makes one under `remote_tmp` itself, creating `remote_tmp` when it is
+/// missing. The agent takes it out of the arguments with the ones above.
+pub const MODULE_TMP_ARG: &str = "_volant_module_tmp";
+
+/// The file the agent's upload leaves in the agent's directory when it had to create
+/// `remote_tmp`. The agent removes it when it starts, and the first module that would have
+/// created `remote_tmp` in the reference says so as that module does.
+pub const MADE_TMP_MARKER: &str = "remote_tmp.made";
+
 /// The Python modules the agent may run natively instead, by the reference's name. The agent
 /// decides per task: a native answers only inside the subset of arguments it implements and
 /// hands anything else back to the Python payload before it touches the host. Which of these an

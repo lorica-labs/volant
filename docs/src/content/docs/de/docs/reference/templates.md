@@ -10,6 +10,8 @@ Diese Seite führt auf, was ein Template aufrufen kann und wo Volant von ansible
 
 `now(utc=False, fmt=None)` liefert Datum und Uhrzeit auf dem Controller, nie auf einem verwalteten Host. Es gibt ein `datetime` ohne Zeitzone zurück, in UTC, wenn `utc` wahr ist. Ist `fmt` gesetzt, gibt es stattdessen den Text zurück, den `strftime(fmt)` liefert, sodass `{{ now(utc=true, fmt='%Y%m%d') }}` `20261019` ergibt. Das `datetime` hat die Attribute `year`, `month`, `day`, `hour`, `minute`, `second`, `microsecond` und `tzinfo`, die Methoden `strftime`, `isoformat`, `timestamp`, `weekday` und `isoweekday` und lässt sich mit einem anderen `datetime` vergleichen. Als Ergebnis oder über `to_json` wird es als `2026-10-19T23:13:50.741151` ausgegeben. Im Text, über `string` oder nach `~`, wird es wie in Python mit einem Leerzeichen statt des `T` ausgegeben. `strftime` verwendet immer die C-Locale: Tages- und Monatsnamen sind englisch, und `%c` ergibt `Mon Oct 19 23:13:50 2026`. ansible-core verwendet die Locale des Controllers.
 
+`to_datetime`, ein in YAML geschriebenes Datum (ein Playbook, eine Variablendatei, `-e @datei`, `from_yaml`) und `template_run_date` liefern dieselbe Art von Wert. Ein YAML-Datum ohne Uhrzeit ist ein `date`: Es hat `year`, `month` und `day`, die Methoden `strftime`, `isoformat`, `weekday` und `isoweekday`, und wird als `2020-01-02` ausgegeben. Zwei `date`-Werte oder zwei `datetime`-Werte ergeben voneinander abgezogen ein `timedelta` mit `days`, `seconds` und `total_seconds()`. Ein Datum mit Zeitzone bleibt Text.
+
 `lipsum(n=5, html=True, min=20, max=100)` liefert `n` Absätze zufälligen Fülltext, wie Jinja es tut. Jeder hat mindestens `min` und weniger als `max` Wörter. Ist `html` wahr, steht jeder Absatz in `<p>`-Tags, und ein Zeilenumbruch trennt sie, sonst eine Leerzeile. Ein Aufruf erzeugt höchstens 10 Millionen Wörter.
 
 ## Python-Methoden
@@ -234,7 +236,7 @@ Volant lehnt einen YAML-Text ab, den es nicht ohne Risiko laden kann. Der Fehler
 
 ### Lücken bei Template-Dateien
 
-- `template_run_date` und `template_mtime` sind Text in der Form von Pythons `str` eines `datetime`, keine `datetime`-Werte: Sie werden gleich ausgegeben, und `type_debug` liefert `str`.
+- `template_mtime` ist Text in der Form von Pythons `str` eines `datetime`, kein `datetime`-Wert: Er wird gleich ausgegeben, und `type_debug` liefert `str`.
 - `line_statement_prefix` und `line_comment_prefix` in einer `#jinja2:`-Zeile werden mit Namen abgelehnt. Die Template-Engine von Volant und Jinja2 unterscheiden sich bei einer Leerzeile nach einer Zeilenanweisung und beim Zeilenumbruch eines Zeilenkommentars.
 - Ein Begrenzer, der länger als 64 Zeichen ist, und eine `#jinja2:`-Zeile, die länger als 16 KiB ist, werden mit einem Fehler abgelehnt, der die Option nennt. Klammern in einem `#jinja2:`-Wert verschachteln bis 200 Ebenen, wie in Python.
 - Ein `variable_end_string` oder `block_end_string`, das mit Leerraum beginnt, wird mit Namen abgelehnt. Ein leerer Begrenzer wird ebenfalls abgelehnt, wo Jinja2 ihn je nach Template unterschiedlich liest.

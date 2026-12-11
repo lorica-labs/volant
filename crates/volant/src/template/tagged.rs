@@ -391,7 +391,9 @@ fn built(value: &serde_json::Value, tree: Option<&TagTree>) -> Value {
     match (value, tree) {
         (Json::String(s), _) if s == crate::vars::omit_token() => super::omit::value(),
         (Json::String(s), _)
-            if crate::yaml::binary_text(s).is_none() && super::json_non_finite(value).is_none() =>
+            if crate::yaml::binary_text(s).is_none()
+                && crate::yaml::date_text(s).is_none()
+                && super::json_non_finite(value).is_none() =>
         {
             Value::from(Arc::<str>::from(s.as_str()))
         }

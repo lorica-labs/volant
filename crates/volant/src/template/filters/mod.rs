@@ -39,6 +39,10 @@ pub fn register(
             .map(super::pymethods::bytes::Bytes::value)
             .map_err(|e| invalid(format!("Failed to convert base64 data: {e}")))
     });
+    // What a YAML timestamp loads as: its ISO text, read back as a `date` or a `datetime`.
+    env.add_filter("volant_date", |text: String| {
+        super::clock::from_iso(&text).ok_or_else(|| invalid(format!("not a date: {text}")))
+    });
     // What a `!vault` value loads as: its ciphertext, read when the value is rendered. A value
     // nothing renders is never read, so one that cannot be decrypted raises nothing until used.
     env.add_filter("volant_vault", |state: &State, ciphertext: String| {
@@ -260,8 +264,8 @@ pub fn register(
     add_filter(env, "type_debug", |v: Value| {
         if v.is_undefined() {
             "UndefinedMarker"
-        } else if v.downcast_object_ref::<super::clock::DateTime>().is_some() {
-            "datetime"
+        } else if let Some(at) = v.downcast_object_ref::<super::clock::DateTime>() {
+            if at.is_date() { "date" } else { "datetime" }
         } else if v.downcast_object_ref::<super::clock::TimeDelta>().is_some() {
             "timedelta"
         } else if v.is_tuple() {

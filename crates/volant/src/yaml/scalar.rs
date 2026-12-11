@@ -392,8 +392,9 @@ static TIMESTAMP: LazyLock<Regex> = LazyLock::new(|| {
     .expect("a fixed pattern")
 });
 
-/// PyYAML's `construct_yaml_timestamp`. The value model has no date, so the date or the date and
-/// time come out as the string Python's `isoformat` gives, which is what ansible-core prints.
+/// PyYAML's `construct_yaml_timestamp`: a date or a naive date and time in the wrapper a read turns
+/// into a `date` or a `datetime`. One with a time zone, which the engine has no value for, comes out
+/// as the string Python's `isoformat` gives, which is what ansible-core prints.
 fn timestamp(value: &str) -> Result<Scalar<'static>, String> {
     let Some(parts) = TIMESTAMP.captures(value) else {
         return Err("'NoneType' object has no attribute 'groupdict'".into());
@@ -415,7 +416,7 @@ fn timestamp(value: &str) -> Result<Scalar<'static>, String> {
     }
     let mut text = format!("{year:04}-{month:02}-{day:02}");
     if parts.name("hour").is_none() {
-        return Ok(Scalar::String(text.into()));
+        return Ok(Scalar::String(super::date_data(&text).into()));
     }
     let (hour, minute, second) = (number("hour"), number("minute"), number("second"));
     if hour > 23 {
@@ -449,6 +450,8 @@ fn timestamp(value: &str) -> Result<Scalar<'static>, String> {
         _ = write!(text, "{sign}{:02}:{:02}", minutes / 60, minutes % 60);
     } else if parts.name("tz").is_some() {
         text.push_str("+00:00");
+    } else {
+        return Ok(Scalar::String(super::date_data(&text).into()));
     }
     Ok(Scalar::String(text.into()))
 }

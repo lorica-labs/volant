@@ -80,7 +80,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 | 没有安装的 collection | Volant 不会在运行中安装 collection。它会在第一次连接之前，向控制节点的 ansible-core 询问已安装了什么。 | 运行 `volant runtime install --collections NAME`，也就是错误消息给出的命令。见[托管运行时](/zh-cn/docs/reference/runtime/#collection)和 [来自 collection 的模块](/zh-cn/docs/internals/python/#来自-collection-的模块)。 |
 | 控制节点上没有带 ansible-core 的 Python | 首次需要时，Volant 会用 `curl` 或 `wget` 和 `tar` 安装自己的一份。 | 什么都不用做，或者提前运行 `volant runtime install`。没有网络时，使用 `volant runtime pack` 和 `install --from`。 |
 | 在没有 Python 的主机上，`--check` 或 `--diff` 下的 `apt`、`user`、`group` 或 `file` | 当运行要求检查或 diff 时，这些模块要通过主机上的 Python 来应答。 | 在主机上安装 Python，或者不带 `--check` 和 `--diff` 运行这个 play。 |
-| `!!binary`、重复的锚点，以及作为带类型值的日期或集合 | Volant 没有字节、日期或集合的类型。日期按它的 ISO 文本加载，`!!set`、`!!omap` 或 `!!pairs` 按其书写形式加载为映射或列表。`!!binary` 会让加载中止，同名的第二个 `&anchor` 则被接受。 | 把值写成普通字符串、列表或映射，并让每个锚点使用自己的名字。 |
+| `!!binary`、重复的锚点，以及作为带类型值的日期或集合 | Volant 没有字节或集合的类型，也没有带时区日期的类型。这样的日期按它的 ISO 文本加载，`!!set`、`!!omap` 或 `!!pairs` 按其书写形式加载为映射或列表。`!!binary` 会让加载中止，同名的第二个 `&anchor` 则被接受。 | 把值写成普通字符串、列表或映射，并让每个锚点使用自己的名字。 |
 | 对宽于 128 位的整数做算术运算 | 运算符 `+`、`-`、`*`、`/`、`//`、`%` 和 `**`，以及 `abs` 和 `round` 过滤器，会拒绝宽操作数。见[模板](/zh-cn/docs/variables/templating/)。 | 在模块中做运算，或在 `command` 中使用 `python3 -c`，并把宽值保留为文本。 |
 
 ## 目前会拒绝什么

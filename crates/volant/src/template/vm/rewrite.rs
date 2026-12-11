@@ -34,7 +34,9 @@ fn scan(instructions: &Instructions<'_>) -> (bool, bool, bool, Vec<String>, Vec<
             macros.push(name.to_string());
         }
         match op {
-            Instruction::CallFunction("now", _) => clock = true,
+            // A `date` or a `datetime` may come from any variable: every `-` is routed, and the
+            // `+` of a template that subtracts, which is how a `timedelta` is made.
+            Instruction::CallFunction("now", _) | Instruction::Sub => clock = true,
             Instruction::CallMethod("encode", _) => bytes = true,
             Instruction::BeginCapture(..) => open.push(false),
             Instruction::Emit => open.iter_mut().for_each(|printed| *printed = true),

@@ -16,9 +16,11 @@ use minijinja::{Error, ErrorKind, State, Value};
 
 use super::globals::{Callee, bind, python_type};
 
+mod date;
 mod delta;
 mod strftime;
 
+pub(super) use date::{from_iso, from_wrapper, now_data};
 pub(super) use delta::{TimeDelta, container_repr};
 #[cfg(test)]
 mod tests;
@@ -53,6 +55,8 @@ pub(super) struct DateTime {
     minute: u32,
     second: u32,
     microsecond: u32,
+    /// A `date`: the day alone, which prints, compares and subtracts as Python's `date` does.
+    date: bool,
 }
 
 impl DateTime {
@@ -68,6 +72,7 @@ impl DateTime {
             minute: u32::try_from(of_day % 3600 / 60).unwrap_or(0),
             second: u32::try_from(of_day % 60).unwrap_or(0),
             microsecond,
+            date: false,
         }
     }
 
@@ -118,6 +123,9 @@ impl DateTime {
 
     /// `isoformat(sep, timespec)`.
     fn isoformat(&self, sep: char, timespec: Timespec) -> String {
+        if self.date {
+            return format!("{:04}-{:02}-{:02}", self.year, self.month, self.day);
+        }
         let timespec = match timespec {
             Timespec::Auto if self.microsecond == 0 => Timespec::Seconds,
             Timespec::Auto => Timespec::Microseconds,
@@ -145,6 +153,10 @@ impl DateTime {
             "{:04}-{:02}-{:02}{sep}{clock}",
             self.year, self.month, self.day
         )
+    }
+
+    pub(super) fn is_date(&self) -> bool {
+        self.date
     }
 
     /// Python's `str()`: ISO 8601 with a space.
@@ -184,11 +196,6 @@ pub(crate) fn local_now(format: &str) -> String {
 /// Python's `str` of the local `datetime` of an instant.
 pub(super) fn local_python_str(secs: i64, microsecond: u32) -> String {
     DateTime::from_local(secs, microsecond).python_str()
-}
-
-/// Python's `str` of `datetime.now()`.
-pub(super) fn now_python_str() -> String {
-    DateTime::now(false).python_str()
 }
 
 /// The controller's local time as an aware value prints it, `datetime.now().astimezone()`:
@@ -264,6 +271,7 @@ fn local_fields(secs: i64) -> Option<DateTime> {
         minute: field(tm.tm_min)?,
         second: field(tm.tm_sec)?,
         microsecond: 0,
+        date: false,
     })
 }
 
@@ -306,7 +314,11 @@ impl Object for DateTime {
     }
 
     fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
-        Some(match key.as_str()? {
+        let key = key.as_str()?;
+        if self.date && !matches!(key, "year" | "month" | "day") {
+            return None;
+        }
+        Some(match key {
             "year" => Value::from(self.year),
             "month" => Value::from(self.month),
             "day" => Value::from(self.day),
@@ -326,6 +338,7 @@ impl Object for DateTime {
         args: &[Value],
     ) -> Result<Value, Error> {
         match method {
+            "timestamp" | "utcoffset" if self.date => Err(Error::from(ErrorKind::UnknownMethod)),
             "strftime" => self.strftime_method(args),
             "isoformat" => self.isoformat_method(args),
             "timestamp" => {
@@ -419,7 +432,7 @@ impl DateTime {
     }
 }
 
-/// `now()`, the routed `+` and `-` a template that calls it uses, and the `+` and slice of a
+/// `now()`, the routed `+` and `-` a template that calls it or subtracts uses, and the `+` and slice of a
 /// template that makes bytes.
 pub(super) fn register(env: &mut minijinja::Environment<'static>) {
     env.add_function("now", now);

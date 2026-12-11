@@ -1,0 +1,5 @@
+# The files `group_vars/<name>` and `host_vars/<name>` bring, next to the inventory and next to the
+# playbook: a directory holds only files with no extension or a YAML or JSON one, walked into its
+# sub-directories, and wins over a `<name>.yml` beside it, which in turn wins over `<name>.json`.
+needs: [ansible-core]
+args: [-i, inv/hosts.ini, play.yml]

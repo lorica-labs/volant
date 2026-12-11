@@ -1,5 +1,5 @@
 ---
-sourceHash: e36caf7c110c
+sourceHash: 292af00bf209
 title: Inventaires et cache de facts
 description: Le format d'inventaire que Volant lit, d'où viennent les variables de groupe et d'hôte, la grammaire des motifs d'hôtes, et comment les facts sont conservés entre deux exécutions.
 ---
@@ -76,7 +76,7 @@ Quand l'inventaire définit l'un des trois noms, cet hôte répond aussi aux deu
 
 ## Variables de groupe et d'hôte
 
-Volant lit `group_vars/` et `host_vars/` à côté de chaque source, puis à côté du playbook, sous forme de fichiers (`group_vars/web.yml`) ou de répertoires (`group_vars/web/*.yml`). [Priorité et facts](/fr/docs/variables/precedence/) montre où se place chaque couche.
+Volant lit `group_vars/` et `host_vars/` à côté de chaque source, puis à côté du playbook, sous forme de fichiers (`group_vars/web.yml`) ou de répertoires (`group_vars/web/*.yml`). [Priorité et facts](/fr/docs/variables/precedence/) montre où se place chaque couche. Un répertoire apporte les fichiers sans extension ou en `.yml`, `.yaml` ou `.json`, sous-répertoires compris, dans l'ordre des noms. Si `web/` et `web.yml` existent tous deux, seul le répertoire est lu.
 
 Quand un hôte appartient à plusieurs groupes, le groupe le plus profond l'emporte. Entre groupes de même profondeur, `ansible_group_priority` décide (la valeur la plus haute l'emporte), puis le nom du groupe.
 

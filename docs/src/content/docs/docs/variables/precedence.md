@@ -48,9 +48,12 @@ A fixed set of magic variables sits on top of every host's view and always wins:
 | `hostvars` | Every host's variables, see below. |
 | `ansible_play_hosts`, `ansible_play_hosts_all` | The play's live hosts, and all of its hosts. |
 | `ansible_play_batch`, `play_hosts` | The hosts of the current [`serial` batch](/docs/playbooks/how-a-play-runs/#serial-batches). `play_hosts` is deprecated. |
+| `ansible_play_name` | The play's `name`, or its `hosts` pattern when the play has no name. |
+| `ansible_limit` | The `--limit` pattern of the run. Undefined without `--limit`. |
+| `ansible_index_var` | In a loop with `index_var`, the name of that variable. Each item's registered result holds both. |
 | `playbook_dir`, `inventory_dir`, `inventory_file` | Paths of the current run. |
 | `omit` | The placeholder that drops a module argument. |
-| `vars` | Every variable of this host, read by name. `vars['a']`, `vars[name]` and `vars.get('a')` render a template the variable holds, as `{{ a }}` does. `omit` is not in it. |
+| `vars` | Every variable of this host, read by name. `vars['a']`, `vars[name]` and `vars.get('a')` render a template the variable holds, as `{{ a }}` does. `omit` is not in it. It also holds `environment`, the task's `environment` layers as written, outermost first, and lists `ansible_playbook_python`. `ansible_host` and `ansible_search_path` are not in it, as in ansible-core, and listing its keys leaves out `volant_version`. |
 | `ansible_playbook_python` | The Python interpreter that runs ansible-core for Volant. Found when a template reads it, and undefined when none is found. |
 | `ansible_check_mode`, `ansible_diff_mode` | Whether the run has `--check` and `--diff`. A play's or a task's own `check_mode` or `diff` keyword does not change them. |
 | `ansible_run_tags`, `ansible_skip_tags` | The tags the run selects and skips, see [Check mode, diff and listings](/docs/playbooks/check-and-diff/#ansible_run_tags-and-ansible_skip_tags). |
@@ -68,7 +71,7 @@ Every task also gets `ansible_search_path`, and a role's task gets `role_path`. 
 
 ## hostvars
 
-`hostvars` holds what the inventory, `--extra-vars`, `set_fact` and gathered facts produced for each host, with the host's magic variables (`group_names`, `inventory_dir`, `playbook_dir` and the run's options), a host `add_host` made included. It does not include another host's play or task variables. It is rebuilt whenever a fact changes.
+`hostvars` holds what the inventory, `--extra-vars`, `set_fact` and gathered facts produced for each host, with the host's magic variables (`group_names`, `inventory_dir`, `playbook_dir` and the run's options), a host `add_host` made included. It does not include another host's play or task variables. It is rebuilt whenever a fact changes. The play's host lists, such as `ansible_play_hosts`, are not in it, and neither is `volant_version`.
 
 Every host reads one shared map rather than its own copy, so a task that names `hostvars` costs a lookup, not a copy of the inventory.
 

@@ -660,6 +660,7 @@ fn plan() -> PlayPlan {
         queue: Vec::new(),
         turns: crate::executor::driver::Turns::default(),
         play_vars: Tagged::default(),
+        play_name: "all".into(),
         vars_files: HashMap::new(),
         all_play_hosts: Vec::new().into(),
         r#become: (None, None),

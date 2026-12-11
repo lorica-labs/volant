@@ -207,7 +207,7 @@ pub(super) fn switch(value: &str) -> Option<bool> {
 /// `t` in any case are true, and every other word, an empty one included, is false. Measured on
 /// ansible-core 2.19.12 with `show_task_path_on_failure`: `maybe`, `2` and an empty value show
 /// nothing and raise no error.
-pub(super) fn callback_flag(value: &str) -> bool {
+pub(crate) fn callback_flag(value: &str) -> bool {
     matches!(
         value.trim().to_ascii_lowercase().as_str(),
         "y" | "yes" | "on" | "1" | "true" | "t"

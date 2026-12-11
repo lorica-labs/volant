@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use serde_json::{Map, Value};
 use volant_protocol::modules::{
-    ArgStatus, CHECK_MODE_ARG, DIFF_ARG, ModuleSpec, NO_LOG_ARG, RLIMIT_NOFILE_ARG, arg_bool,
-    short_name,
+    ArgStatus, CHECK_MODE_ARG, DIFF_ARG, MODULE_TMP_ARG, ModuleSpec, NO_LOG_ARG, RLIMIT_NOFILE_ARG,
+    arg_bool, short_name,
 };
 use volant_protocol::{ExecPath, Ran, StagedFile, Task, TaskResult};
 
@@ -51,6 +51,9 @@ pub struct Context {
     pub check_mode: bool,
     /// The soft limit on open files the module starts with, when the task asks for one.
     pub rlimit_nofile: Option<u64>,
+    /// The warning the module gives when it needs a temporary directory, as the reference's
+    /// would have made `remote_tmp` to hold it: see [`crate::made_tmp`].
+    pub made_tmp: Option<String>,
 }
 
 impl Context {
@@ -86,6 +89,7 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
     let check_mode = args.remove(CHECK_MODE_ARG) == Some(Value::Bool(true));
     let diff = args.remove(DIFF_ARG) == Some(Value::Bool(true));
     let no_log = args.remove(NO_LOG_ARG) == Some(Value::Bool(true));
+    let pipelined = args.remove(MODULE_TMP_ARG) == Some(Value::Bool(true));
     let rlimit_nofile = args
         .remove(RLIMIT_NOFILE_ARG)
         .and_then(|n| n.as_u64())
@@ -105,6 +109,9 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
     if let Some(payload) = &task.payload {
         context.interpreter = Some(payload.interpreter.clone());
         context.remote_tmp = crate::blobs::remote_tmp();
+        if task.job.is_none() {
+            context.made_tmp = crate::made_tmp::warning(&context.remote_tmp, pipelined);
+        }
         ran.path = ExecPath::Python;
         // The module the payload resolved to, not the name the playbook wrote: a bare `stat`
         // under a play's `collections:` can be another collection's module, and only the
@@ -160,6 +167,7 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
             ran.module_micros = timing.module;
             run
         });
+        crate::made_tmp::settle(&run, context.made_tmp.as_deref());
         return (run, ran);
     }
     if !task.files.is_empty() {

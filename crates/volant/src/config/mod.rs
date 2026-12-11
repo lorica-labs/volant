@@ -29,9 +29,10 @@ pub(crate) use parse::{error_tracebacks, strict_utf8};
 pub(crate) use paths::{configured_async_dir, expand_home};
 use paths::{default_collections_path, default_roles_path};
 pub use settings::HostNamedPaths;
+pub(crate) use settings::callback_flag;
 use settings::{
-    boolean, cache_plugin, callback_flag, forks, gathering, host_named_dest_dirs, host_named_paths,
-    integer, runtime_mode, switch, timeout_secs,
+    boolean, cache_plugin, forks, gathering, host_named_dest_dirs, host_named_paths, integer,
+    runtime_mode, switch, timeout_secs,
 };
 pub use vars_plugins::VarsPlugins;
 
@@ -122,6 +123,10 @@ pub struct Config {
     /// plugin sends without input a terminal (`ssh -tt`). On by default; `ansible_ssh_use_tty`
     /// on a host wins over both.
     pub ssh_usetty: bool,
+    /// The `pipelining` setting, with the rank of the source that set it: `[defaults]` 0,
+    /// `[connection]` 1, `[ssh_connection]` 2, `ANSIBLE_PIPELINING` 3 and `ANSIBLE_SSH_PIPELINING`
+    /// 4. The reference reads every one of them, and the highest set wins. Off by default.
+    pub pipelining: Option<(u8, bool)>,
     /// What the collections' connection plugins read from `ansible.cfg` and the environment.
     pub plugins: crate::transport::PluginSettings,
     /// `[defaults] enable_task_debugger` or `ANSIBLE_ENABLE_TASK_DEBUGGER`: a failed or
@@ -356,6 +361,11 @@ impl Config {
         // The environment wins over the file; an empty or unknown word reads as false, measured.
         if let Ok(flag) = std::env::var("ANSIBLE_SSH_USETTY") {
             config.ssh_usetty = callback_flag(&flag);
+        }
+        for (rank, name) in [(3, "ANSIBLE_PIPELINING"), (4, "ANSIBLE_SSH_PIPELINING")] {
+            if let Ok(flag) = std::env::var(name) {
+                config.pipelining = Some((rank, callback_flag(&flag)));
+            }
         }
         docker::env(&mut config.plugins.docker)?;
         docker::podman_env(&mut config.plugins.podman);

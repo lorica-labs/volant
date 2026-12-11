@@ -20,9 +20,9 @@ env:
   RUSTDOCFLAGS: -D warnings
 
 jobs:
-  # Whether the pull request changes anything but the hand-written documentation. When it does
-  # not, the Rust jobs below are skipped, which the required checks accept, and the Documentation
-  # workflow builds the site. The generated English pages stay out of that set: tests compare
+  # Whether the pull request changes anything but the hand-written documentation and the Markdown
+  # files at the root of the repository. When it does not, the Rust jobs below are skipped, which
+  # the required checks accept, and the Documentation workflow builds the site. The generated English pages stay out of that set: tests compare
   # them with the code.
   #
   # And whether it changes how the release binaries are built or what they carry: the
@@ -57,7 +57,7 @@ jobs:
           # The checkout is the merge commit: its first parent is the base branch.
           changed=$(git diff --name-only HEAD^1 HEAD)
           generated='^docs/src/content/docs/docs/(reference/(keywords|parity|modules)|hosts/connections)\.md$'
-          if grep -Ev '^docs/' <<<"$changed" | grep -q . || grep -Eq "$generated" <<<"$changed"; then
+          if grep -Ev '^(docs/|[^/]+\.md$)' <<<"$changed" | grep -q . || grep -Eq "$generated" <<<"$changed"; then
             echo code=true >> "$GITHUB_OUTPUT"
           else
             echo code=false >> "$GITHUB_OUTPUT"
@@ -126,13 +126,10 @@ jobs:
       fail-fast: false
       # The macOS runner has 3 cores and took about 6 minutes over the suite: two shards, each
       # building from the cache and running half the tests, take it off the path to a merge.
+      # Without a code change only the Linux entry runs, its steps skipped, so a documentation
+      # pull request waits for no macOS runner; `test (macos-latest)` below still reports.
       matrix:
-        include:
-          - os: ubuntu-latest
-          - os: macos-latest
-            shard: 1/2
-          - os: macos-latest
-            shard: 2/2
+        include: ${{ fromJSON(needs.changes.outputs.code == 'true' && '[{"os":"ubuntu-latest"},{"os":"macos-latest","shard":"1/2"},{"os":"macos-latest","shard":"2/2"}]' || '[{"os":"ubuntu-latest"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:

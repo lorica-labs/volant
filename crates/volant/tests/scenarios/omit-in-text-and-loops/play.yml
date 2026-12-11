@@ -9,6 +9,7 @@
     - debug: {msg: "{{ ['a', omit, 'b'] | join(',') }}"}
     - debug: {msg: "{{ omit | type_debug }} {{ omit | string | length }} {{ [1, omit, 2] | length }}"}
     - debug: {msg: "{{ [1, omit, 2] }}"}
+    - debug: {msg: "{{ omit == omit }} {{ x | default(omit) == omit }} {{ indirect == omit }}"}
     - debug: {msg: "{{ [omit] | to_json }}"}
       ignore_errors: true
     - debug: {msg: "{{ {'k': omit} | to_nice_json }}"}

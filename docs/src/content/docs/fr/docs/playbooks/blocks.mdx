@@ -110,7 +110,7 @@ Par défaut, un hôte qui a échoué n'exécute pas les handlers pour lesquels i
 - `force_handlers = true` dans la section `[defaults]` d'`ansible.cfg`
 - `--force-handlers` en ligne de commande
 
-Le mot-clé du play est prioritaire sur les deux autres. Sous `force_handlers`, un hôte en échec parcourt le reste du play, signale chaque tâche et exécute les handlers pour lesquels il a été notifié. Le récapitulatif compte toujours l'échec.
+Le mot-clé du play est prioritaire sur les deux autres. Sous `force_handlers`, un hôte en échec parcourt le reste du play, signale chaque tâche et exécute les handlers pour lesquels il a été notifié. Il les exécute là où se termine la section dans laquelle il a échoué (`pre_tasks`, puis les rôles et `tasks`, puis `post_tasks`), pas à un `meta: flush_handlers` en chemin. Le récapitulatif compte toujours l'échec. Si `meta: end_play`, `end_batch` ou son propre `end_host` l'arrête avant ce point, il n'exécute aucun handler, l'exécution ne le compte plus comme en échec, et il participe au play suivant.
 
 Les handlers n'apparaissent dans aucune liste, pas plus que les trois points de flush automatiques.
 

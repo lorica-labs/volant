@@ -228,6 +228,7 @@ pub(super) async fn run_batch(
                         .send(Event::Finished {
                             host: reported,
                             failed: true,
+                            forgiven: false,
                             silent_failure: false,
                             links: Vec::new(),
                         })
@@ -506,11 +507,16 @@ pub(super) async fn run_batch(
                     Some(Event::Finished {
                         host,
                         failed,
+                        forgiven,
                         silent_failure,
                         links,
                     }) => {
                         if silent_failure {
                             stats.failed_unreported(&host);
+                        }
+                        if forgiven {
+                            stats.clear_errors(&host, true);
+                            state.failed_hosts.remove(&host);
                         }
                         if round.files_failure(&host, failed) {
                             // The host is leaving the run for good: keeping its connection open
@@ -715,11 +721,16 @@ pub(super) async fn run_batch(
             Event::Finished {
                 host,
                 failed,
+                forgiven,
                 silent_failure,
                 links,
             } => {
                 if silent_failure {
                     stats.failed_unreported(&host);
+                }
+                if forgiven {
+                    stats.clear_errors(&host, true);
+                    state.failed_hosts.remove(&host);
                 }
                 if round.files_failure(&host, failed) {
                     state.failed_hosts.insert(host);

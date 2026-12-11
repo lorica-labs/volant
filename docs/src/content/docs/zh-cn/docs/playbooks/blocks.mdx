@@ -110,7 +110,7 @@ play 的 `handlers:` 列表中的 handler，会像 task 一样、也像 role 中
 - `ansible.cfg` 的 `[defaults]` 节中的 `force_handlers = true`
 - 命令行上的 `--force-handlers`
 
-play 关键字的优先级高于另外两项。在 `force_handlers` 下，失败的主机会走完 play 的其余部分，报告每个 task，并运行它被通知过的 handler。汇总仍然统计这次失败。
+play 关键字的优先级高于另外两项。在 `force_handlers` 下，失败的主机会走完 play 的其余部分，报告每个 task，并运行它被通知过的 handler。它在自己失败的那一段结束处运行这些 handler（依次是 `pre_tasks`、角色和 `tasks`、`post_tasks`），而不是在途中的 `meta: flush_handlers` 处。汇总仍然统计这次失败。如果在那之前 `meta: end_play`、`end_batch` 或它自己的 `end_host` 结束了它，它不运行任何 handler，运行不再把它算作失败，并且会参加下一个 play。
 
 Handler 不会出现在任何列表输出中，三个自动的刷新点也不会。
 

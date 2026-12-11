@@ -157,6 +157,8 @@ pub(super) async fn drive_host(
     // The step a terminal failure was raised at, read once the host has finished whatever
     // cleanup it owed: it is where `force_handlers` picks the walk back up.
     let mut failed_index: Option<usize> = None;
+    // A failure under `force_handlers` an end of the play may still forgive. See `Event::Finished`.
+    let (mut forgivable, mut forgiven) = (false, false);
     // The step a failure was just reported at, with the result it failed with. The `always`
     // section this host is draining on its way out is the other half of a failure's state, and
     // it lives on `Driver::cleanup`; the coordinator still knows one thing about a host, that
@@ -290,6 +292,7 @@ pub(super) async fn drive_host(
                 // `cleanup` already in hand is left where it is: a failure raised while
                 // draining one `always` still has to finish leaving through the ones outside.
                 failed_index = Some(index);
+                forgivable = plan.force_handlers;
                 match after_failure(&c, index) {
                     Some((next, end)) => {
                         let Some(grown) = driver.stepped_over(index + 1..next).await else {
@@ -631,6 +634,8 @@ pub(super) async fn drive_host(
                             .await;
                     }
                 }
+                // Measured: a failed host's handlers run where its section ends, not at a `meta`.
+                skipped_flush |= explicit && handlers_only;
                 if !skipped_flush && !masked_out {
                     announce_notified(&tx, &name, pos, &c, &notified).await;
                 }
@@ -652,6 +657,10 @@ pub(super) async fn drive_host(
                 // flush it does reach. A host whose `when` left it out is in the same position,
                 // and walks past the handler steps the splice put behind the flush by reporting
                 // them.
+                forgiven = handlers_only && !explicit && driver.forgives(&mut forgivable);
+                if forgiven {
+                    break 'run;
+                }
                 if skipped_flush {
                     let grown = plan.steps().steps.len() - n;
                     driver.skipped(pos + 1..pos + 1 + grown).await;
@@ -829,6 +838,7 @@ pub(super) async fn drive_host(
                 // play is over for this host as well, and neither its `always` sections nor
                 // its handlers run.
                 if driver.progress.borrow().ending.contains(&pos) {
+                    forgiven = forgivable;
                     break 'run;
                 }
                 // The inventory a `meta: refresh_inventory` read no longer holds this host for the
@@ -1024,6 +1034,7 @@ pub(super) async fn drive_host(
                     }
                     driver.task_done(pos).await;
                     if leaves {
+                        forgiven = forgivable;
                         break 'run;
                     }
                     // The runner of a `refresh_inventory` learns from the verdict, as the others
@@ -2502,7 +2513,8 @@ pub(super) async fn drive_host(
     let _ = tx
         .send(Event::Finished {
             host: name,
-            failed,
+            failed: failed && !forgiven,
+            forgiven,
             silent_failure,
             links: links.into_iter().collect(),
         })

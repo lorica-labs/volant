@@ -39,4 +39,10 @@ impl Driver<'_> {
     pub(super) fn stopped(&self) -> bool {
         *self.stop.borrow()
     }
+
+    /// At the flush point closing the section a failed host walks for its handlers alone: whether
+    /// the play or batch ended before it, which forgives the failure. Past it, nothing can.
+    pub(super) fn forgives(&self, forgivable: &mut bool) -> bool {
+        std::mem::take(forgivable) && !self.progress.borrow().ending.is_empty()
+    }
 }

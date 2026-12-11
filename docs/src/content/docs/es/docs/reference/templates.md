@@ -1,5 +1,5 @@
 ---
-sourceHash: a31550e4dcf1
+sourceHash: cce82d6776ec
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---

@@ -1,5 +1,5 @@
 ---
-sourceHash: a31550e4dcf1
+sourceHash: cce82d6776ec
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---

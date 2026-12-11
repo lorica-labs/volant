@@ -454,3 +454,51 @@ fn no_diff_starts_no_helper(#[case] result: serde_json::Value) {
     assert_eq!(starts.load(std::sync::atomic::Ordering::SeqCst), 0);
     assert!(shown.starts_with("changed: [h]"), "{shown}");
 }
+
+/// With `skipped` or `ok` lines hidden a task's banner waits for the first line that shows, and a
+/// task whose lines all hid never gets one; `display_args_to_stdout` puts the arguments in it.
+#[rstest]
+#[case::all_shown(true, true, "\nTASK [t k=v] ***\nskipping: [h]\nok: [h]\n")]
+#[case::skipped_hidden(false, true, "\nTASK [t k=v] ***\nok: [h]\n")]
+#[case::ok_hidden(true, false, "\nTASK [t k=v] ***\nskipping: [h]\n")]
+#[case::both_hidden(false, false, "")]
+fn a_banner_waits_for_a_line_that_shows(
+    #[case] skipped: bool,
+    #[case] ok: bool,
+    #[case] want: &str,
+) {
+    let out = capture_with_color(false, |r| {
+        r.set_display(skipped, ok, true);
+        r.task_args(Some("k=v"));
+        r.task("t");
+        for outcome in [Outcome::Skipped, Outcome::Ok] {
+            r.result(
+                "h",
+                outcome,
+                &TaskResult(serde_json::Map::new()),
+                None,
+                Dump::No,
+                false,
+                None,
+            );
+        }
+    });
+    // The star run depends on the width: compare it with the stars squeezed.
+    let squeezed = regex::Regex::new(r"\*+").unwrap().replace_all(&out, "***");
+    assert_eq!(squeezed, want);
+}
+
+/// A task that is `no_log` leaves its arguments out of the banner, and one with none keeps the
+/// space the reference's format leaves.
+#[test]
+fn the_banner_arguments_follow_the_task() {
+    let out = capture(|r| {
+        r.set_display(true, true, true);
+        r.task_args(Some(""));
+        r.task("empty");
+        r.task_args(None);
+        r.task("secret");
+    });
+    assert!(out.contains("TASK [empty ] *"), "{out}");
+    assert!(out.contains("TASK [secret] *"), "{out}");
+}

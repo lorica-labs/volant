@@ -1,0 +1,5 @@
+# ANSIBLE_DISPLAY_ARGS_TO_STDOUT puts the task's arguments in its banner.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+env:
+  ANSIBLE_DISPLAY_ARGS_TO_STDOUT: "true"

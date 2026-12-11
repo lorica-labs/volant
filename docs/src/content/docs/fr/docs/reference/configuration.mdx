@@ -1,5 +1,5 @@
 ---
-sourceHash: d050e3999ac7
+sourceHash: 9917b8f2fbc1
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -23,6 +23,12 @@ Volant ignore `./ansible.cfg` quand le répertoire de travail est accessible en 
 Pour chaque paramètre, la variable d'environnement l'emporte sur le fichier, et l'option de ligne de commande l'emporte sur les deux. Les clés que Volant n'utilise pas sont ignorées, comme Ansible ignore celles dont il ne se sert pas.
 
 Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution continue avec les valeurs par défaut. Volant affiche d'abord un avertissement, ce qu'Ansible ne fait pas : un fichier que vous avez écrit et que le processus ne peut pas ouvrir mérite une ligne, et un avertissement ne change pas le code de sortie.
+
+## [colors]
+
+<Option name="colors" id="colors" env="ANSIBLE_COLOR_*">
+  Chaque clé nomme la couleur d'un type de ligne : `ok`, `changed`, `skip`, `error`, `unreachable`, `warn`, `debug`, `verbose` et `included`. Une valeur est un nom de couleur (`red`, `bright cyan`, `dark gray`...), `colorN` pour la palette de 256 couleurs, `rgbRGB` avec chaque chiffre de 0 à 5, ou `grayN`. La variable d'environnement est `ANSIBLE_COLOR_` suivi de la clé en majuscules, comme `ANSIBLE_COLOR_OK`. Un nom inconnu laisse la couleur par défaut. Le bloc `[ERROR]` prend `error` sur chaque ligne, et les champs du récapitulatif prennent la couleur de la ligne qu'ils comptent.
+</Option>
 
 ## [defaults]
 
@@ -76,6 +82,22 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
 
 <Option name="nocolor" id="defaults-nocolor" default="false" env="ANSIBLE_NOCOLOR">
   Ne colore jamais la sortie. `force_color` l'emporte sur lui.
+</Option>
+
+<Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
+  Affiche les lignes `skipping:`. Avec `False`, elles disparaissent, ainsi que la bannière d'une tâche que tous les hôtes ont ignorée : une bannière attend la première ligne de sa tâche qui s'affiche. Le récapitulatif compte toujours les tâches ignorées. Comme dans Ansible, `y`, `yes`, `on`, `true`, `t` et `1` valent vrai quelle que soit la casse, et tout autre mot vaut faux.
+</Option>
+
+<Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
+  Affiche les lignes `ok:`. Avec `False`, elles disparaissent, ainsi que la bannière d'une tâche dont tous les hôtes ont répondu `ok`. Les lignes `changed:`, `failed:` et `included:` restent. Lu comme `display_skipped_hosts`.
+</Option>
+
+<Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
+  Ajoute les arguments de la tâche après son nom dans la bannière, `TASK [debug msg=ok1]`, tels qu'ils sont écrits dans le playbook. Une tâche `no_log` n'en montre aucun. Ansible ajoute ses propres clés `_ansible_*` aux arguments d'une tâche déjà exécutée : avec `display_ok_hosts` ou `display_skipped_hosts` désactivé, sa bannière peut les lister. Volant ne le fait jamais. Lu comme `display_skipped_hosts`.
+</Option>
+
+<Option name="verbosity" id="defaults-verbosity" default="0" env="ANSIBLE_VERBOSITY">
+  La verbosité de départ d'une exécution. Chaque `-v` en ajoute un. Une valeur qui n'est pas un entier arrête l'exécution avec le code de sortie 5.
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
@@ -216,6 +238,12 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
 
 <Option name="fact_caching_prefix" id="defaults-fact-caching-prefix" env="ANSIBLE_CACHE_PLUGIN_PREFIX">
   Placé devant le nom de chaque fichier de cache.
+</Option>
+
+## [diff]
+
+<Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
+  Affiche les différences comme `--diff`, sans l'option. Lu comme `display_skipped_hosts`.
 </Option>
 
 ## [inventory]

@@ -32,6 +32,9 @@ pub(super) fn set_up(
 ) -> anyhow::Result<Result<SetUp, i32>> {
     let config = crate::runtime::resolve::configured(Config::load()?);
     out.set_path_on_failure(config.show_task_path_on_failure);
+    let shows = &config.display;
+    out.set_display(shows.skipped_hosts, shows.ok_hosts, shows.args_to_stdout);
+    crate::render::set_codes(&shows.colors);
     playbook::set_deprecation_warnings(config.deprecation_warnings);
     crate::template::set_allow_broken_conditionals(config.allow_broken_conditionals);
     if let Some(path) = &config.log_path

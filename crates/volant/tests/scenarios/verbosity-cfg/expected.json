@@ -1,0 +1,4 @@
+{
+  "code": 0,
+  "stdout": "Using <golden-tmp>/ansible.cfg as config file\n\nPLAY [h1] **********************************************************************\n\nTASK [skipped everywhere] ******************************************************\nskipping: [h1] => {\"false_condition\": false}\n\nTASK [ok line] *****************************************************************\nok: [h1] => {\n    \"msg\": \"ok1\"\n}\n\nTASK [changed line] ************************************************************\nchanged: [h1] => {\n    \"msg\": \"changed\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   \n\n"
+}

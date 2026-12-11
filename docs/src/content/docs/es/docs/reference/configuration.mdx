@@ -1,5 +1,5 @@
 ---
-sourceHash: d050e3999ac7
+sourceHash: 9917b8f2fbc1
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -23,6 +23,12 @@ Volant omite `./ansible.cfg` cuando otros usuarios pueden escribir en el directo
 En cada ajuste, la variable de entorno gana al archivo y la opción de la línea de comandos gana a ambos. Las claves que Volant no usa se ignoran, como Ansible ignora las que no usa.
 
 Un archivo que existe pero no se puede leer se omite, y la ejecución continúa con los valores por defecto. Volant imprime antes un aviso, cosa que Ansible no hace: un archivo que escribiste y que el proceso no puede abrir merece una línea, y un aviso no cambia el código de salida.
+
+## [colors]
+
+<Option name="colors" id="colors" env="ANSIBLE_COLOR_*">
+  Cada clave nombra el color de un tipo de línea: `ok`, `changed`, `skip`, `error`, `unreachable`, `warn`, `debug`, `verbose` e `included`. Un valor es un nombre de color (`red`, `bright cyan`, `dark gray`...), `colorN` para la paleta de 256 colores, `rgbRGB` con cada dígito de 0 a 5, o `grayN`. La variable de entorno es `ANSIBLE_COLOR_` seguida de la clave en mayúsculas, como `ANSIBLE_COLOR_OK`. Un nombre desconocido deja el color por defecto. El bloque `[ERROR]` usa `error` en cada línea, y los campos del resumen usan el color de la línea que cuentan.
+</Option>
 
 ## [defaults]
 
@@ -76,6 +82,22 @@ Un archivo que existe pero no se puede leer se omite, y la ejecución continúa 
 
 <Option name="nocolor" id="defaults-nocolor" default="false" env="ANSIBLE_NOCOLOR">
   No colorea nunca la salida. `force_color` le gana.
+</Option>
+
+<Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
+  Imprime las líneas `skipping:`. Con `False` desaparecen, igual que el banner de una tarea que todos los hosts omitieron: un banner espera a la primera línea de su tarea que se muestra. El resumen sigue contando las tareas omitidas. Como en Ansible, `y`, `yes`, `on`, `true`, `t` y `1` valen verdadero en cualquier caso, y cualquier otra palabra falso.
+</Option>
+
+<Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
+  Imprime las líneas `ok:`. Con `False` desaparecen, igual que el banner de una tarea cuyos hosts respondieron todos `ok`. Las líneas `changed:`, `failed:` e `included:` se quedan. Se lee igual que `display_skipped_hosts`.
+</Option>
+
+<Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
+  Pone los argumentos de la tarea después de su nombre en el banner, `TASK [debug msg=ok1]`, tal como están escritos en el playbook. Una tarea `no_log` no muestra ninguno. Ansible añade sus propias claves `_ansible_*` a los argumentos de una tarea que ya se ejecutó: con `display_ok_hosts` o `display_skipped_hosts` desactivado, su banner puede listarlas. Volant nunca lo hace. Se lee igual que `display_skipped_hosts`.
+</Option>
+
+<Option name="verbosity" id="defaults-verbosity" default="0" env="ANSIBLE_VERBOSITY">
+  La verbosidad con la que empieza una ejecución. Cada `-v` suma uno. Un valor que no es un entero detiene la ejecución con el código de salida 5.
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
@@ -216,6 +238,12 @@ Un archivo que existe pero no se puede leer se omite, y la ejecución continúa 
 
 <Option name="fact_caching_prefix" id="defaults-fact-caching-prefix" env="ANSIBLE_CACHE_PLUGIN_PREFIX">
   Se antepone al nombre de cada archivo de caché.
+</Option>
+
+## [diff]
+
+<Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
+  Muestra las diferencias como `--diff`, sin la opción. Se lee igual que `display_skipped_hosts`.
 </Option>
 
 ## [inventory]

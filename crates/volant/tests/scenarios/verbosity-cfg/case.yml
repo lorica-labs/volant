@@ -1,0 +1,3 @@
+# `verbosity = 1` in ansible.cfg runs as `-v` does.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

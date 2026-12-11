@@ -1,0 +1,9 @@
+# `ungrouped` is a group even without a host, so a pattern naming it is no unmatched pattern, and
+# a `--limit` given twice keeps the last.
+needs: [ansible-core]
+stderr: true
+runs:
+  - args: [-i, inv.ini, play.yml, -l, "ungrouped:web"]
+  - args: [-i, inv.ini, play.yml, -l, "web:ungrouped"]
+  - args: [-i, inv.ini, play.yml, -l, ungrouped]
+  - args: [-i, inv.ini, play.yml, -l, h1, -l, h2]

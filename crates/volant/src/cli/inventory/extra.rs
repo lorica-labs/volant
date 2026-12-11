@@ -8,7 +8,7 @@ use serde_json::Value;
 
 /// Why `-e` cannot be read, worded as the reference words it: the message, its `Origin:` when it
 /// has one, and the exit code the run ends with.
-pub(super) struct Unreadable {
+pub(in crate::cli) struct Unreadable {
     pub message: String,
     pub origin: Option<String>,
     pub code: i32,
@@ -29,7 +29,7 @@ impl Unreadable {
 
 /// The first `-e` item the reference cannot read, measured on ansible-core 2.19.12: invalid YAML
 /// exits 4, a missing file 1, and a value that is no mapping or a path without `@` exit 5.
-pub(super) fn unreadable(items: &[String], base: &Path) -> Option<Unreadable> {
+pub(in crate::cli) fn unreadable(items: &[String], base: &Path) -> Option<Unreadable> {
     let refused = |message: String| Unreadable {
         message,
         origin: None,

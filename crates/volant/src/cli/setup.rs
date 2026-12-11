@@ -93,8 +93,10 @@ fn load_inventory(
                 false,
             )));
         }
-        eprintln!("ERROR! The number of processes (--forks) must be >= 1");
-        return Ok(Err(2));
+        return Ok(Err(super::playbook_usage::refuse(
+            "The number of processes (--forks) must be >= 1",
+            false,
+        )));
     }
     let sources = inventory_sources(&args.hosts.inventory, &config);
     let bridge = Bridge::late();
@@ -113,6 +115,13 @@ fn load_inventory(
     let vars_plugins = &config.vars_plugins;
     super::vars_plugins::for_inventory(&mut config.inventory_plugins, vars_plugins, &playbook_dirs);
     bridge.set_plugin_dirs(playbook_dirs)?;
+    // Each inventory plugin reads `-e` before its source, so one that cannot be read fails them
+    // all and then ends the run.
+    let unreadable =
+        super::inventory::extra::unreadable(&args.extra_vars, &std::env::current_dir()?);
+    config.inventory_plugins.extra_vars_error = unreadable
+        .as_ref()
+        .map(|u| (u.message.clone(), u.origin.clone()));
     let loaded = load_sources_with(&sources, &config.inventory_plugins, &|| Arc::clone(&bridge));
     for note in &loaded.notes {
         match note {
@@ -128,6 +137,10 @@ fn load_inventory(
         }
         eprintln!("[ERROR]: {}", fatal.message);
         return Ok(Err(fatal.code));
+    }
+    if let Some(unreadable) = unreadable {
+        eprintln!("[ERROR]: {}", unreadable.text());
+        return Ok(Err(unreadable.code));
     }
     let inventory = loaded.inventory;
     // The reference checks the whole inventory, before any `--limit` and any playbook, and the

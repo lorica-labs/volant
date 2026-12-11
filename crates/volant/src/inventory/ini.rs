@@ -8,6 +8,7 @@ use crate::tags::{TagTree, Tagged};
 use regex::Regex;
 use serde_json::Value;
 
+use super::yaml::add_child_checked;
 use super::{Inventory, InventoryError, InventoryPlugin, ParseCx, PluginError, Source, ranges};
 
 static SECTION: LazyLock<Regex> = LazyLock::new(|| {
@@ -111,7 +112,7 @@ fn parse_into(
                 inv.group_mut(&group);
             }
             if state != "vars" {
-                declare(inv, &group, &mut pending);
+                declare(inv, &group, &mut pending).map_err(err)?;
             }
             continue;
         }
@@ -165,7 +166,7 @@ fn parse_into(
                     .ok_or_else(|| err(format!("Expected group name, got: {line}")))?;
                 let child = &child[1];
                 if declared(inv, child) {
-                    inv.add_child(&group, child);
+                    add_child_checked(inv, &group, child).map_err(err)?;
                 } else if let Some(p) = pending.iter_mut().find(|p| p.name == child) {
                     p.parents.push(group.clone());
                 } else {
@@ -214,21 +215,22 @@ struct Pending {
 
 /// A group's declaration settles what naming it before asked for: the parents a `:children`
 /// line gave it get it now, and so do theirs in turn (`_add_pending_children`).
-fn declare(inv: &mut Inventory, group: &str, pending: &mut Vec<Pending>) {
+fn declare(inv: &mut Inventory, group: &str, pending: &mut Vec<Pending>) -> Result<(), String> {
     let Some(pos) = pending.iter().position(|p| p.name == group) else {
-        return;
+        return Ok(());
     };
     if pending[pos].vars {
         pending.remove(pos);
-        return;
+        return Ok(());
     }
     let parents = pending.remove(pos).parents;
     for parent in parents {
-        inv.add_child(&parent, group);
+        add_child_checked(inv, &parent, group)?;
         if pending.iter().any(|p| p.name == parent && !p.vars) {
-            declare(inv, &parent, pending);
+            declare(inv, &parent, pending)?;
         }
     }
+    Ok(())
 }
 
 /// `Group.set_priority(int(value))`: a value `int()` cannot take as a type is ignored, one it

@@ -1,0 +1,22 @@
+[
+  {
+    "code": 0,
+    "stderr": "[WARNING]: Failed to parse inventory with 'ini' plugin: Failed to parse inventory: can't add group to itself\n\nFailed to parse inventory with 'ini' plugin.\n\n<<< caused by >>>\n\nFailed to parse inventory: can't add group to itself\nOrigin: <golden-tmp>/self.ini\n\n[WARNING]: Unable to parse <golden-tmp>/self.ini as an inventory source\n[WARNING]: No inventory was parsed, only implicit localhost is available\n[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'\n",
+    "stdout": "\nPLAY [all] *********************************************************************\nskipping: no hosts matched\n\nPLAY RECAP *********************************************************************\n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "[WARNING]: Failed to parse inventory with 'ini' plugin: Failed to parse inventory: Adding group 'a' as child to 'b' creates a recursive dependency loop.\n\nFailed to parse inventory with 'ini' plugin.\n\n<<< caused by >>>\n\nFailed to parse inventory: Adding group 'a' as child to 'b' creates a recursive dependency loop.\nOrigin: <golden-tmp>/loop.ini\n\n[WARNING]: Unable to parse <golden-tmp>/loop.ini as an inventory source\n[WARNING]: No inventory was parsed, only implicit localhost is available\n[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'\n",
+    "stdout": "\nPLAY [all] *********************************************************************\nskipping: no hosts matched\n\nPLAY RECAP *********************************************************************\n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "[WARNING]: Failed to parse inventory with 'ini' plugin: Failed to parse inventory: Adding group 'a' as child to 'b' creates a recursive dependency loop.\n\nFailed to parse inventory with 'ini' plugin.\n\n<<< caused by >>>\n\nFailed to parse inventory: Adding group 'a' as child to 'b' creates a recursive dependency loop.\nOrigin: <golden-tmp>/later.ini\n\n[WARNING]: Unable to parse <golden-tmp>/later.ini as an inventory source\n[WARNING]: No inventory was parsed, only implicit localhost is available\n[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'\n",
+    "stdout": "\nPLAY [all] *********************************************************************\nskipping: no hosts matched\n\nPLAY RECAP *********************************************************************\n\n"
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Adding group 'web' as child to 'all' creates a recursive dependency loop.\n",
+    "stdout": ""
+  }
+]

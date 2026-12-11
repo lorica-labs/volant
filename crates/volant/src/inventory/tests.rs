@@ -256,11 +256,16 @@ fn groups_are_listed_and_cycles_terminate() {
     assert_eq!(groups["all"], ["lonely", "web1", "web2", "db1"]);
     assert_eq!(groups["ungrouped"], ["lonely"]);
 
-    let inv = Inventory::parse_ini("[a:children]\nb\n\n[b:children]\na\n").unwrap();
-    let res = inv.resolve("a");
-    assert!(res.hosts.is_empty() && res.unmatched.is_empty());
-    let inv = Inventory::parse_ini("[a:children]\nb\n\n[b:children]\na\n\n[a]\ntrapped\n").unwrap();
-    assert_eq!(names(&inv.resolve("all").hosts), ["trapped"]);
+    // An INI file that makes a loop is refused, as ansible-core refuses it.
+    for text in [
+        "[a:children]\nb\n\n[b:children]\na\n",
+        "[a:children]\nb\n\n[b:children]\na\n\n[a]\ntrapped\n",
+    ] {
+        let err = Inventory::parse_ini(text).unwrap_err();
+        assert!(err.message.contains("recursive dependency loop"), "{err}");
+    }
+    let err = Inventory::parse_ini("[a:children]\na\n").unwrap_err();
+    assert_eq!(err.message, "can't add group to itself");
 }
 
 /// Unknown terms are reported, not fatal; a host sharing a group's name means the host and

@@ -1,0 +1,9 @@
+# A group that is its own child, two groups that are children of each other and `all` as a child
+# end the inventory, as ansible-core ends it: the first two as a failed plugin, the last at the end.
+needs: [ansible-core]
+stderr: true
+runs:
+  - args: [-i, self.ini, play.yml]
+  - args: [-i, loop.ini, play.yml]
+  - args: [-i, later.ini, play.yml]
+  - args: [-i, allchild.ini, play.yml]

@@ -35,13 +35,13 @@ pub(super) fn environment(base_dir: PathBuf, bridge: Option<&Arc<Bridge>>) -> En
     // `x {{ [nope] }}` is an undefined read.
     //
     // Inside text, measured on the same version: a list or mapping prints as Python's `repr`
-    // does, and a `none` that is a whole part of the text prints nothing.
+    // does, and a `none` or an `omit` that is a whole part of the text prints nothing.
     env.set_formatter(|out, state, value| {
         if !value.is_undefined() && holds_undefined(value) {
             return Err(minijinja::Error::from(ErrorKind::UndefinedError));
         }
         note_emit(out, value);
-        if value.is_none() {
+        if value.is_none() || super::omit::is(value) {
             return Ok(());
         }
         // Bytes print as the text they hold, as ansible-core joins them into the text.

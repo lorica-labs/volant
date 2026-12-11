@@ -1,0 +1,25 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    indirect: "{{ omit }}"
+  tasks:
+    - debug: {msg: "x{{ omit }}y"}
+    - debug: {msg: "x{{ indirect }}y"}
+    - debug: {msg: "{{ 'a' ~ omit ~ 'b' }}"}
+    - debug: {msg: "{{ ['a', omit, 'b'] | join(',') }}"}
+    - debug: {msg: "{{ omit | type_debug }} {{ omit | string | length }} {{ [1, omit, 2] | length }}"}
+    - debug: {msg: "{{ [1, omit, 2] }}"}
+    - debug: {msg: "{{ [omit] | to_json }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'k': omit} | to_nice_json }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [omit] | to_yaml }}"}
+      ignore_errors: true
+    - debug: {var: item}
+      loop: [1, "{{ omit }}", 2]
+    - debug: {var: item}
+      loop: [{k: "{{ omit }}", j: 1}]
+    - debug: {var: item}
+      loop: "{{ [1, omit] }}"
+    - debug: {var: item}
+      with_items: [1, "{{ omit }}"]

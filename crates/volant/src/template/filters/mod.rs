@@ -266,6 +266,8 @@ pub fn register(
             "timedelta"
         } else if v.is_tuple() {
             "tuple"
+        } else if super::omit::is(&v) {
+            "_OmitType"
         } else if super::pymethods::bytes::of(&v).is_some() {
             "bytes"
         } else {

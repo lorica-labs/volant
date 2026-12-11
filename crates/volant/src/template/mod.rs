@@ -27,6 +27,7 @@ mod lipsum;
 mod lookups;
 mod macros;
 mod missing;
+mod omit;
 mod once;
 mod one_pass;
 mod order;

@@ -1224,7 +1224,7 @@ pub(super) async fn drive_host(
                             }
                         };
                         let mut r = r;
-                        crate::executor::report::mark_item(task, item, &mut r);
+                        crate::executor::report::mark_item(task, item, &mut r, &templar);
                         let broke = break_after(task, item, &mut r, &templar);
                         labels.push(label_after(task, item, &mut r, &templar));
                         results.push((item.element.clone(), r));
@@ -2162,7 +2162,7 @@ pub(super) async fn drive_host(
                             break;
                         }
                     };
-                    crate::executor::report::mark_item(task, item, &mut r);
+                    crate::executor::report::mark_item(task, item, &mut r, &templar);
                     labels.push(label_after(task, item, &mut r, &templar));
                     results.push((item.element.clone(), r));
                 }

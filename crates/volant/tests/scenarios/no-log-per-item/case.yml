@@ -1,0 +1,3 @@
+# A templated `no_log` in a loop hides each item by its own value, and the registered result
+# keeps every item.
+args: [-i, inv.ini, play.yml]

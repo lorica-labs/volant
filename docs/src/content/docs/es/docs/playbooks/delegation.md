@@ -1,5 +1,5 @@
 ---
-sourceHash: fcaa2851eb90
+sourceHash: 8c9217026099
 title: Delegación, tareas meta y environment
 description: Ejecutar una tarea una sola vez para un lote o en otro host, qué hace cada acción meta, y cómo dan forma a una tarea environment y no_log.
 ---
@@ -115,7 +115,7 @@ Los valores pasan a ser lo que `str()` de Python hace de ellos, así que `42` pa
 
 El bloque `[ERROR]:` que se imprime encima de un fallo conserva su prefijo, como `Task failed: Action failed:`, y muestra `<error censored due to no log>` en lugar del mensaje. Aquí Volant se diferencia de `ansible-playbook` 2.19.12, que censura solo el motivo de un host inalcanzable e imprime completo el mensaje de una tarea fallida, de modo que un secreto en el mensaje de un `fail` llega al terminal.
 
-`no_log` puede ser una plantilla. Cada host la renderiza cuando se ejecuta la tarea. En un bucle, un elemento que oculta oculta todos los elementos, mientras que ansible-core oculta cada elemento según su propio valor.
+`no_log` puede ser una plantilla. Cada host la renderiza cuando se ejecuta la tarea. En un bucle, cada elemento también la renderiza y se oculta según su propio valor, como en ansible-core.
 
 El banner de la tarea y su nombre no se ocultan. La variable registrada y el recap conservan el resultado real, así que una tarea posterior todavía puede leerlo.
 

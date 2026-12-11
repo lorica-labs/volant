@@ -121,7 +121,7 @@ This page is generated from the tables the loader and the pre-flight read, so it
 | `any_errors_fatal` | A template counts as true whatever it renders to, as ansible-core 2.19 reads it, and the task then fails on a value that is not a boolean |
 | `debugger` | `p` and a line that is not a command evaluate a subset of Python: names, literals, indexing, attributes, assignments and the calls the prompt needs. `task_vars` edited at the prompt reach a redo through `u` only |
 | `gather_facts` | A template is rendered once, when the play starts, with the play's variables. The play still counts as one that may gather facts, so it needs ansible-core to be there |
-| `no_log` | A template is rendered for each host when its task runs. In a loop, one item that hides hides every item, where ansible-core hides each item by its own value |
+| `no_log` | A template is rendered for each host when its task runs, and for each item in a loop, so each item is hidden by its own value |
 | `run_once` | A template is read for each host of the batch, and the first host it is true for runs the task. A template that is true for some hosts and false for others ends the run, where ansible-core also runs the hosts in front of the first. Under `free` and `host_pinned` a template is ignored without the warning a literal gets |
 
 ## Handlers

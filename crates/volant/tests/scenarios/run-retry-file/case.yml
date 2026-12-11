@@ -1,0 +1,3 @@
+# `retry_files_enabled = true`: a host that failed goes in `<playbook>.retry` and the run prints how to use it, before the recap.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

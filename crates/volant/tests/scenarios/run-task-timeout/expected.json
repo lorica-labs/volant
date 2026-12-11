@@ -1,0 +1,4 @@
+{
+  "code": 2,
+  "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [slow task stays under its own keyword] ***********************************\nchanged: [h1]\n\nTASK [slow task meets the default] *********************************************\n[ERROR]: Task failed: Timed out after 1 second(s).\nOrigin: <golden-tmp>/play.yml:7:7\n\n5       command: sleep 2\n6       timeout: 0\n7     - name: slow task meets the default\n        ^ column 7\n\nfatal: [h1]: FAILED! => {\"changed\": false, \"msg\": \"Task failed: Timed out after 1 second(s).\", \"timedout\": {\"frame\": \"Configure `DISPLAY_TRACEBACK` to see a traceback on timeout errors.\", \"period\": 1}}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=1    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+}

@@ -1,0 +1,10 @@
+- hosts: h1
+  tasks:
+    - name: flat names are gone, namespaced ones stay
+      debug:
+        msg:
+          - "{{ ansible_os_family is defined }}"
+          - "{{ ansible_hostname is defined }}"
+          - "{{ ansible_facts.os_family is defined }}"
+          - "{{ ansible_facts.hostname is defined }}"
+          - "{{ ansible_local is defined }}"

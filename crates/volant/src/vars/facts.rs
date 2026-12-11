@@ -177,10 +177,12 @@ pub(super) fn split_facts(
     let mut flat = Map::new();
     let mut namespaced = Map::new();
     let mut restricted = Vec::new();
+    // `inject_facts_as_vars = false` leaves `ansible_local` as the one fact that lands flat.
+    let inject = crate::config::run().inject_facts;
     for (key, value) in facts {
         if restricted_fact(key) {
             restricted.push(key.clone());
-        } else if !key.starts_with("_ansible_") {
+        } else if !key.starts_with("_ansible_") && (inject || key == "ansible_local") {
             let mut value = value.clone();
             strip_internal_keys(&mut value);
             flat.insert(key.clone(), value);

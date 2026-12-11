@@ -139,6 +139,30 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Run notified handlers even on hosts that failed.
 </Option>
 
+<Option name="task_timeout" id="defaults-task-timeout" default="0" env="ANSIBLE_TASK_TIMEOUT">
+  The `timeout` a task gets when it sets none, in seconds. A task that runs longer fails with the timeout message, the implicit fact gathering included. Zero means no limit, and `timeout: 0` on a task opts that task out.
+</Option>
+
+<Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
+  With it off, gathered facts are only under `ansible_facts`. The `ansible_os_family` form is no longer a variable; `ansible_local` still is, and `set_fact` still writes the names it is given.
+</Option>
+
+<Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">
+  The default of the `any_errors_fatal` play keyword. A play that sets the keyword keeps its own value.
+</Option>
+
+<Option name="error_on_missing_handler" id="defaults-error-on-missing-handler" default="true" env="ANSIBLE_ERROR_ON_MISSING_HANDLER">
+  With it off, a `notify` that names no handler is a warning and the run goes on. By default it fails the task.
+</Option>
+
+<Option name="retry_files_enabled" id="defaults-retry-files-enabled" default="false" env="ANSIBLE_RETRY_FILES_ENABLED">
+  When a host fails or is unreachable, write `<playbook>.retry` with the names of those hosts, one per line, and print `to retry, use: --limit @<file>` before the recap.
+</Option>
+
+<Option name="retry_files_save_path" id="defaults-retry-files-save-path" env="ANSIBLE_RETRY_FILES_SAVE_PATH">
+  The directory of the retry file. Without it, the file goes beside the playbook.
+</Option>
+
 <Option name="duplicate_dict_key" id="defaults-duplicate-dict-key" default="warn" env="ANSIBLE_DUPLICATE_YAML_DICT_KEY">
   What a YAML key written twice in one mapping gets: `warn` keeps the last value and prints where the second key is, `error` refuses the file, `ignore` keeps the last value and says nothing.
 </Option>
@@ -265,6 +289,14 @@ A file that exists but cannot be read is skipped, and the run continues with the
 
 <Option name="any_unparsed_is_failed" id="inventory-any-unparsed-is-failed" default="false" env="ANSIBLE_INVENTORY_ANY_UNPARSED_IS_FAILED">
   Fail the run at the first source no plugin could read.
+</Option>
+
+<Option name="host_pattern_mismatch" id="inventory-host-pattern-mismatch" default="warning" env="ANSIBLE_HOST_PATTERN_MISMATCH">
+  What a host pattern that matches nothing does: `warning` prints it and goes on, `error` ends the run with exit code 1 before any play, `ignore` says nothing. It applies to a play's `hosts`, to `--limit` and to `--host`.
+</Option>
+
+<Option name="inventory_unparsed_warning" id="inventory-inventory-unparsed-warning" default="true" env="ANSIBLE_INVENTORY_UNPARSED_WARNING">
+  Print `No inventory was parsed, only implicit localhost is available` when no source could be read. Off silences that line only.
 </Option>
 
 <Option name="export" id="inventory-export" default="false" env="ANSIBLE_INVENTORY_EXPORT">

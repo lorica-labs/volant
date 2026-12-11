@@ -1158,3 +1158,31 @@ fn the_display_settings_are_read_from_the_file() {
         .is_err()
     );
 }
+
+/// The run settings: the reference's defaults, then every key of `[defaults]` and `[inventory]`
+/// read as the reference's own type, a word that is no boolean and an unknown pattern mode refused.
+#[test]
+fn the_run_settings_are_read_from_the_file() {
+    let shown = Config::default().run;
+    assert_eq!(shown.task_timeout, 0);
+    assert!(shown.inject_facts && shown.error_on_missing_handler && shown.unparsed_warning);
+    assert!(!shown.any_errors_fatal && !shown.retry_files);
+    assert_eq!(shown.host_pattern_mismatch, Mismatch::Warning);
+    let c = cfg(
+        "[defaults]\ntask_timeout = 7\ninject_facts_as_vars = no\nany_errors_fatal = yes\nerror_on_missing_handler = false\nretry_files_enabled = true\nretry_files_save_path = /var/retry\n[inventory]\nhost_pattern_mismatch = error\ninventory_unparsed_warning = off\n",
+        ".",
+    );
+    let shown = c.run;
+    assert_eq!(shown.task_timeout, 7);
+    assert!(!shown.inject_facts && shown.any_errors_fatal && !shown.error_on_missing_handler);
+    assert!(shown.retry_files && !shown.unparsed_warning);
+    assert_eq!(shown.retry_path, Some(PathBuf::from("/var/retry")));
+    assert_eq!(shown.host_pattern_mismatch, Mismatch::Error);
+    for bad in [
+        "[defaults]\nany_errors_fatal = maybe\n",
+        "[defaults]\ntask_timeout = soon\n",
+        "[inventory]\nhost_pattern_mismatch = loud\n",
+    ] {
+        assert!(parse(bad, Path::new("."), "ansible.cfg").is_err(), "{bad}");
+    }
+}

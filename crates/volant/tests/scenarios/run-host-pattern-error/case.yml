@@ -1,0 +1,4 @@
+# `host_pattern_mismatch = error` refuses a pattern that matches nothing before any play runs.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+stderr: true

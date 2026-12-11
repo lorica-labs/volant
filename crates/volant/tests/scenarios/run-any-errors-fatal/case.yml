@@ -1,0 +1,3 @@
+# `any_errors_fatal = true` is the default of the play keyword: a failure on one host ends the play for the others.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

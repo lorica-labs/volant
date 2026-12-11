@@ -22,6 +22,7 @@ mod python;
 mod recap;
 mod recap_json;
 mod result;
+mod retry;
 mod shorten;
 mod shown;
 mod style;
@@ -92,6 +93,8 @@ pub struct Renderer {
     tree: Option<std::path::PathBuf>,
     /// Which result lines show, and the banner held back for them.
     shows: banner::Shows,
+    /// The playbook the run is on, for its retry file.
+    playbook_file: Option<std::path::PathBuf>,
     /// Writing to stderr, which `set_choice` keeps.
     on_stderr: bool,
     /// The callbacks `callbacks_enabled` adds beside the stdout one.
@@ -163,6 +166,7 @@ impl Renderer {
             oneline: false,
             tree: None,
             shows: banner::Shows::default(),
+            playbook_file: None,
             on_stderr: false,
             python: None,
             python_stdout: false,
@@ -206,6 +210,7 @@ impl Renderer {
             oneline: false,
             tree: None,
             shows: banner::Shows::default(),
+            playbook_file: None,
             on_stderr: false,
             python: None,
             python_stdout: false,
@@ -306,6 +311,7 @@ impl Renderer {
     /// What the reference prints when a playbook starts at `-vv`: its banner, at `-vvvv` the
     /// options it was run with, and how many plays it holds.
     pub fn playbook(&mut self, file: &std::path::Path, plays: usize, options: &[String]) {
+        self.playbook_file = Some(file.to_path_buf());
         self.junit(|junit| junit.playbook(file));
         self.hear_playbook(file);
         if self.verbosity < 2 {

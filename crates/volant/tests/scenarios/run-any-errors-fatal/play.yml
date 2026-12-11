@@ -1,0 +1,9 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - name: fails on h1
+      command: /bin/false
+      when: inventory_hostname == 'h1'
+    - name: not reached
+      debug:
+        msg: after

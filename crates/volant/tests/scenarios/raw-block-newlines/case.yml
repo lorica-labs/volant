@@ -1,0 +1,4 @@
+# The newline after `{% raw %}` is kept and the one after `{% endraw %}` goes, in a playbook string
+# and in a template file, with the template module's `trim_blocks` and `lstrip_blocks` too.
+args: [-i, inv.ini, play.yml]
+needs: ["ansible-core"]

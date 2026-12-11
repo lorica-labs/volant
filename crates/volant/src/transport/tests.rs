@@ -985,8 +985,9 @@ fn the_published_host_variables_are_the_ones_this_module_reads() {
         .filter_map(|line| line.split('|').nth(1))
         .flat_map(|cell| cell.split('`').skip(1).step_by(2))
         .filter_map(|name| name.strip_prefix("ansible_"))
+        // The options of ansible-core's own Windows plugins, which ansible-core reads in the helper.
         .filter(|name| {
-            !["become", "sudo_", "su_"]
+            !["become", "sudo_", "su_", "winrm_", "psrp_"]
                 .iter()
                 .any(|own| name.starts_with(own))
         })

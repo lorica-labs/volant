@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lorica-labs/volant/main/docs/assets/demo.gif" alt="The same playbook run at the same time by ansible-playbook and by Volant, each against eight fresh containers: ansible-playbook finishes in 14.5 s, Volant in 2.1 s, with the same recap.">
+  <img src="https://raw.githubusercontent.com/lorica-labs/volant/main/docs/assets/demo.gif" alt="The same playbook run at the same time by ansible-playbook and by Volant, each against eight fresh containers: ansible-playbook finishes in 14.5 s, Volant in 2.0 s, with the same recap.">
 </p>
 
 <p align="center"><sub>One playbook of six tasks, started at the same moment by both engines against eight new containers each. Recorded with <code>just demo</code>.</sub></p>

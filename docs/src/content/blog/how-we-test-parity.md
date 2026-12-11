@@ -2,7 +2,6 @@
 title: How we test that Volant behaves like ansible-core
 description: The recordings, the support matrix, the YAML corpus and ansible-core's own integration targets, and what each of them misses.
 date: 2026-12-03
-draft: true
 ---
 
 Volant claims to run existing playbooks the way `ansible-playbook` runs them. A claim like that is cheap to make, so this post describes how it is checked, with the numbers as of 0.1.0-alpha.14, and where the checks stop.

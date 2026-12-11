@@ -1,0 +1,4 @@
+{
+  "code": 0,
+  "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [ansible.builtin.debug] ***************************************************\nok: [h1] => {\n    \"msg\": \"h1 v=z a=1 c=1 d=- z=1 in_dir=1 in_file=- from_yml=- from_json=- h_dir=1 h_txt=- h_v=a h_file=- p_dir=1 p_file=- ph_dir=1 ph_file=-\"\n}\nok: [h2] => {\n    \"msg\": \"h2 v=z a=1 c=1 d=- z=1 in_dir=- in_file=- from_yml=1 from_json=- h_dir=- h_txt=- h_v=- h_file=- p_dir=- p_file=- ph_dir=- ph_file=-\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \nh2                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+}

@@ -75,7 +75,7 @@ When the inventory defines one of the three names, that host answers to the othe
 
 ## Group and host variables
 
-Volant reads `group_vars/` and `host_vars/` next to each source, then next to the playbook, as files (`group_vars/web.yml`) or directories (`group_vars/web/*.yml`). [Precedence](/docs/variables/precedence/) shows where each layer sits.
+Volant reads `group_vars/` and `host_vars/` next to each source, then next to the playbook, as files (`group_vars/web.yml`) or directories (`group_vars/web/*.yml`). [Precedence](/docs/variables/precedence/) shows where each layer sits. A directory brings the files with no extension or a `.yml`, `.yaml` or `.json` one, sub-directories included, in name order. When both `web/` and `web.yml` exist, only the directory is read.
 
 When a host is in several groups, the deeper group wins. Between groups at the same depth, `ansible_group_priority` decides (the higher value wins), then the group name.
 

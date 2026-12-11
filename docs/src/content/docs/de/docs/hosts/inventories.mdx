@@ -1,5 +1,5 @@
 ---
-sourceHash: e36caf7c110c
+sourceHash: 292af00bf209
 title: Inventories und der Fact-Cache
 description: Das Inventory-Format, das Volant liest, woher Gruppen- und Hostvariablen kommen, die Grammatik der Host-Muster und wie Facts zwischen Läufen erhalten bleiben.
 ---
@@ -76,7 +76,7 @@ Definiert das Inventory einen der drei Namen, hört dieser Host auch auf die bei
 
 ## Variablen von Gruppen und Hosts
 
-Volant liest `group_vars/` und `host_vars/` neben jeder Quelle, dann neben dem Playbook, als Dateien (`group_vars/web.yml`) oder als Verzeichnisse (`group_vars/web/*.yml`). Die [Rangfolge](/de/docs/variables/precedence/) zeigt, wo jede Ebene steht.
+Volant liest `group_vars/` und `host_vars/` neben jeder Quelle, dann neben dem Playbook, als Dateien (`group_vars/web.yml`) oder als Verzeichnisse (`group_vars/web/*.yml`). Die [Rangfolge](/de/docs/variables/precedence/) zeigt, wo jede Ebene steht. Ein Verzeichnis liefert die Dateien ohne Endung oder mit `.yml`, `.yaml` oder `.json`, einschließlich Unterverzeichnissen, in Namensreihenfolge. Gibt es `web/` und `web.yml` zugleich, wird nur das Verzeichnis gelesen.
 
 Gehört ein Host zu mehreren Gruppen, gewinnt die tiefere Gruppe. Zwischen Gruppen gleicher Tiefe entscheidet `ansible_group_priority` (der höhere Wert gewinnt), danach der Gruppenname.
 

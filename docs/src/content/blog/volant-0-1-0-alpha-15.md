@@ -31,8 +31,8 @@ This post covers two releases. The 0.1.0-alpha.14 tag went out on 2026-12-03, bu
 
 ## Closer to ansible-core
 
-0.1.0-alpha.14 lists 175 fixes and 0.1.0-alpha.15 five more. Almost all of them make Volant give the result, the message or the exit code ansible-core gives: variable precedence, role dependencies, handlers, loops, templating corner cases, YAML loading, inventory values and error wording. They were found by the recorded scenarios, ansible-core's own integration targets and real projects; [how we test parity](/blog/how-we-test-parity/) describes those checks.
+0.1.0-alpha.14 lists 175 fixes and 0.1.0-alpha.15 five more. Almost all of them make Volant give the result, the message or the exit code ansible-core gives: variable precedence, role dependencies, handlers, loops, templating corner cases, YAML loading, inventory values and error wording. They were found by the recorded scenarios, ansible-core's own integration targets and real projects; [how we test parity](https://volant.sh/blog/how-we-test-parity/) describes those checks.
 
 0.1.0-alpha.15 also reworks how templates and variables are held in memory: each template text is compiled once, variable layers are shared until written, and freed memory goes back to the system ([#1504](https://github.com/lorica-labs/volant/pull/1504), [#1485](https://github.com/lorica-labs/volant/pull/1485), [#1516](https://github.com/lorica-labs/volant/pull/1516)).
 
-The full list is in the [changelog](/docs/changelog/). If a playbook behaves differently under Volant and `ansible-playbook`, [open a compatibility report](https://github.com/lorica-labs/volant/issues/new?template=compat.yml).
+The full list is in the [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md). If a playbook behaves differently under Volant and `ansible-playbook`, [open a compatibility report](https://github.com/lorica-labs/volant/issues/new?template=compat.yml).

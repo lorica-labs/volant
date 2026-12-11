@@ -40,4 +40,4 @@ A Rust SSH client saved 8 milliseconds per new channel, and would have added 115
 
 Later work brought the same workload to 0.481 seconds, against 27.647 for ansible-core, measured on 2026-12-08.
 
-The figures, the configuration and the commands that reproduce them are on the [performance page](/performance/). [Decision record 0008](/docs/decisions/0008-native-modules-and-speed/) has the full reasoning.
+The figures, the configuration and the commands that reproduce them are on the [performance page](/docs/project/performance/). [Decision record 0008](/docs/decisions/0008-native-modules-and-speed/) has the full reasoning.

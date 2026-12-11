@@ -1,5 +1,5 @@
 ---
-sourceHash: 159c4aca9e0e
+sourceHash: b021090ef0e1
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -196,7 +196,7 @@ agent 用 `buildah run [--user U] <容器> -- <agent>` 启动。Volant 从不运
 
 Volant 用两种方式之一到达主机。对于 `ssh`、`local` 和上面列出的连接，它在主机上运行自己的 agent 并把 task 发给它。对于控制器的 ansible-core 能加载的其他任何连接插件，不运行 agent：每个需要主机的 task 都交给 Volant 的 Python 辅助进程，由它加载连接插件、建立连接、像 `ansible-playbook` 那样通过它运行 task 的 action 插件，task 结束后关闭连接。循环的各个 item 共用一个连接，与 `ansible-playbook` 相同。ansible-core 照常从主机变量、`ansible.cfg` 和环境中读取插件的每个选项。
 
-运行的其他部分都不变：循环、`when`、`register`、`changed_when`、`failed_when`、`until` 和 `retries`、`ignore_errors`、`no_log`、`serial`、`delegate_to`、handler、带 `poll: 0` 的 `async` 和 `async_status`、检查模式以及汇总。在控制器上运行的 task，例如 `debug` 或 `set_fact`，照旧在控制器上运行。
+运行的其他部分都不变：循环、`when`、`register`、`changed_when`、`failed_when`、`until` 和 `retries`、`ignore_errors`、`no_log`、`serial`、`delegate_to`、handler、带 `poll` 的 `async`、带 `poll: 0` 的 `async` 和 `async_status`、检查模式以及汇总。在控制器上运行的 task，例如 `debug` 或 `set_fact`，照旧在控制器上运行。
 
 - 无法连接的插件会让主机不可达，并给出插件自己的消息。
 - 插件在 `-vvv` 下打印的行，例如 `<host> ESTABLISH ... CONNECTION`，会以相同的详细程度打印在 task 下。
@@ -205,6 +205,39 @@ Volant 用两种方式之一到达主机。对于 `ssh`、`local` 和上面列�
 - `become` 使用 task 的提权方法，`sudo` 或 `su`，无论它写在 task、所在的 block 还是 play 上。写成模板时，例如 `become: "{{ item }}"`，会为循环的每个元素分别渲染。
 
 每个 task 都要付出建立插件连接的代价，与 `ansible-playbook` 一样，因此这条路线每个 task 比 agent 的路线慢。
+
+### 通过 WinRM 管理 Windows 主机
+
+`ansible_connection: winrm` 走这条路径，使用 ansible-core 自带的 `ansible.builtin.winrm` 插件，它需要 `pywinrm`：用 `volant runtime install --extras windows` 安装[托管运行时](/zh-cn/docs/reference/runtime/)的 `windows` 组件，或让 `VOLANT_PYTHON` 指向装有它的 Python。`ansible.builtin.winrm`、`-c winrm` 和 `connection:` 关键字指的是同一个插件。
+
+```yaml
+all:
+  hosts:
+    win1:
+      ansible_connection: winrm
+      ansible_user: Administrator
+      ansible_password: "{{ lookup('env', 'WIN_PASSWORD') }}"
+      ansible_winrm_transport: ntlm
+      ansible_winrm_server_cert_validation: ignore
+```
+
+插件按 `ansible-playbook` 的方式读取选项：
+
+| 变量 | 默认值 |
+|---|---|
+| `ansible_host`, `ansible_winrm_host` | 清单中的名称 |
+| `ansible_user`, `ansible_winrm_user` | 无 |
+| `ansible_password`, `ansible_winrm_pass`, `ansible_winrm_password` | 无 |
+| `ansible_port`, `ansible_winrm_port` | 5986 |
+| `ansible_winrm_scheme` | 端口 5985 上为 `http`，其他端口为 `https` |
+| `ansible_winrm_path` | `/wsman` |
+| `ansible_winrm_transport` | 写成 `user@REALM` 的用户为 `kerberos`，否则 `https` 上为 `ssl`，`http` 上为 `plaintext` |
+| `ansible_winrm_connection_timeout` | 无 |
+| `ansible_winrm_kinit_cmd`, `ansible_winrm_kinit_mode`, `ansible_winrm_kinit_args`, `ansible_winrm_kinit_env_vars` | `kinit`，设置了密码时由插件管理 |
+
+其他任何 `ansible_winrm_<name>` 变量，只要 pywinrm 接受该参数，就会传给它：`server_cert_validation`、`ca_trust_path`、`cert_pem`、`cert_key_pem`、`read_timeout_sec`、`operation_timeout_sec`、`message_encryption`、`credssp_disable_tlsv1_2`、`kerberos_delegation` 等。它不接受的名称会打印 ansible-core 的警告 `ansible_winrm_<name> unsupported by pywinrm (is an up-to-date version of pywinrm installed?)`。
+
+列表中的传输方式按顺序尝试。都连不上时，主机不可达，错误合并在一起，例如 `ssl: <error>, ntlm: <error>`；密码被拒时为 `<transport>: the specified credentials were rejected by the server`。连接超时会让 task 以 `the connection attempt timed out` 失败，主机仍视为可达，与 `ansible-playbook` 一致。托管运行时可用的传输方式列在[运行时页面](/zh-cn/docs/reference/runtime/)上。
 
 ### 保留进程的连接
 
@@ -385,7 +418,7 @@ sudo -H <form> -u <user> -- volant-agent
 
 ## 尚未支持
 
-- Windows 主机。
+- `psrp` 连接、`become_method: runas`，以及 Windows collection 的 action plugin，例如 `win_copy` 和 `win_reboot`。
 - `ssh` 和 `local` 之外的连接插件，列在[支持矩阵](/zh-cn/docs/reference/parity/#collection-connection)中。
 - `doas`、`pbrun` 以及其他 become 方法。它们可以作为启动 agent 的其他方式添加，无需更改协议。
 

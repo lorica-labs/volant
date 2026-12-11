@@ -32,18 +32,8 @@ impl Driver<'_> {
                     continue;
                 };
                 for event in events {
-                    let text = event
-                        .get("text")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    let line = match event.get("host").and_then(Value::as_str) {
-                        Some(host) => format!("<{host}> {text}"),
-                        None => text.to_string(),
-                    };
-                    let shade = match event.get("level").and_then(Value::as_u64) {
-                        Some(0) => Shade::Plain,
-                        Some(level) => Shade::Verbose(u8::try_from(level).unwrap_or(u8::MAX)),
-                        None => continue,
+                    let Some((line, shade)) = crate::executor::run::display_line(&event) else {
+                        continue;
                     };
                     let host = self.name.to_string();
                     let event = Event::Display {

@@ -223,7 +223,8 @@ fn an_owned_link_returns_what_display_said_without_the_password() {
 }
 
 /// A refusal to connect is the host's: unreachable, with the plugin's words, the password hidden,
-/// and the connection closed once all the same.
+/// and the connection closed once all the same. The plugin connects on its first command, as
+/// under ansible-core, so that one command is all it was asked.
 #[test]
 fn an_owned_link_that_cannot_connect_is_unreachable() {
     let Some((calls, value)) = ping_over_fake(json!({"ansible_fake_refuse": true})) else {
@@ -233,7 +234,7 @@ fn an_owned_link_that_cannot_connect_is_unreachable() {
     let msg = value["msg"].as_str().unwrap();
     assert!(msg.contains("refused with ********"), "{msg}");
     assert!(!value.to_string().contains(PASSWORD), "{value:#}");
-    assert!(named(&calls, "exec_command").is_empty(), "{calls:?}");
+    assert_eq!(named(&calls, "exec_command").len(), 1, "{calls:?}");
     assert_eq!(named(&calls, "close").len(), 1, "{calls:?}");
 }
 

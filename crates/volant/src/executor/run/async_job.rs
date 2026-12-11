@@ -88,19 +88,65 @@ pub(in crate::executor) enum Polled {
     Ended(Result<BatchOutcome, String>),
 }
 
+/// One look at a started job: the `async_status` task `ask` sent where the job runs, and its
+/// answer. `Err` is the outcome that ended the host's batch instead, the link lost.
+pub(in crate::executor) trait Look {
+    async fn look(
+        &mut self,
+        ask: Task,
+        stop: &mut watch::Receiver<bool>,
+        stop_broken: &mut bool,
+        logs: &mut Vec<String>,
+    ) -> Result<Option<TaskResult>, Result<BatchOutcome, String>>;
+}
+
+/// A look as a batch of one over the agent's link.
+pub(in crate::executor) struct AgentLook<'a, C> {
+    pub(in crate::executor) link: &'a mut C,
+    pub(in crate::executor) host: &'a str,
+    pub(in crate::executor) batch_id: &'a mut u64,
+}
+
+impl<C: AgentChannel> Look for AgentLook<'_, C> {
+    async fn look(
+        &mut self,
+        ask: Task,
+        stop: &mut watch::Receiver<bool>,
+        stop_broken: &mut bool,
+        logs: &mut Vec<String>,
+    ) -> Result<Option<TaskResult>, Result<BatchOutcome, String>> {
+        *self.batch_id += 1;
+        let (mut flat, ended) = run_agent_batch(
+            self.link,
+            self.host,
+            *self.batch_id,
+            vec![ask],
+            None,
+            &[],
+            stop,
+            stop_broken,
+            logs,
+        )
+        .await;
+        match ended {
+            Ok(BatchOutcome::Completed | BatchOutcome::Failed { .. }) => Ok(flat.pop().flatten()),
+            ended => Err(ended),
+        }
+    }
+}
+
 /// A started job, asked about every `poll` seconds until it says it finished or `async` seconds
 /// are spent, then its status file removed: ansible-core 2.19.12's
 /// `TaskExecutor._poll_async_result`, one `async_status` batch per look over the task's own link.
 /// The `ASYNC POLL`, `ASYNC OK` and `ASYNC FAILED` lines go on the queue as they are decided.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the job, the link its looks go over, and the queue its lines go on"
+    reason = "the job, what looks at it, and the queue its lines go on"
 )]
 #[expect(clippy::too_many_lines)]
-pub(in crate::executor) async fn poll_job<C: AgentChannel>(
-    link: &mut C,
+pub(in crate::executor) async fn poll_job(
+    look: &mut impl Look,
     host: &str,
-    batch_id: &mut u64,
     task: &PlayTask,
     item: &Item,
     started: TaskResult,
@@ -167,26 +213,11 @@ pub(in crate::executor) async fn poll_job<C: AgentChannel>(
         {
             return Polled::Stopped;
         }
-        *batch_id += 1;
-        let (mut flat, ended) = run_agent_batch(
-            link,
-            host,
-            *batch_id,
-            vec![ask("status")],
-            None,
-            &[],
-            stop,
-            stop_broken,
-            logs,
-        )
-        .await;
-        if !matches!(
-            ended,
-            Ok(BatchOutcome::Completed | BatchOutcome::Failed { .. })
-        ) {
-            return Polled::Ended(ended);
-        }
-        let Some(status) = flat.pop().flatten() else {
+        let status = match look.look(ask("status"), stop, stop_broken, logs).await {
+            Ok(status) => status,
+            Err(ended) => return Polled::Ended(ended),
+        };
+        let Some(status) = status else {
             return Polled::Done(TaskResult::failed_with(format!(
                 "the agent answered no status for job {jid}"
             )));
@@ -214,19 +245,7 @@ pub(in crate::executor) async fn poll_job<C: AgentChannel>(
     let result = match last {
         Some(status) if truthy(&status, "finished") => {
             // Removed the way the reference removes it, its answer unread.
-            *batch_id += 1;
-            let _ = run_agent_batch(
-                link,
-                host,
-                *batch_id,
-                vec![ask("cleanup")],
-                None,
-                &[],
-                stop,
-                stop_broken,
-                logs,
-            )
-            .await;
+            let _ = look.look(ask("cleanup"), stop, stop_broken, logs).await;
             status
         }
         last => {

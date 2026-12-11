@@ -365,6 +365,29 @@ pub(in crate::executor) fn classify_as(
     }
 }
 
+/// One thing the helper's `Display` said over a link it owns, `{level, host, text}`, as the line
+/// and shade the driver shows: `<host> ` in front when it names one, a verbose line at its level,
+/// a plain one at 0. Warnings and deprecations reach the output through the result instead.
+pub(in crate::executor) fn display_line(
+    event: &Value,
+) -> Option<(String, crate::executor::coordinator::Shade)> {
+    let text = event
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let line = match event.get("host").and_then(Value::as_str) {
+        Some(host) => format!("<{host}> {text}"),
+        None => text.to_string(),
+    };
+    let shade = match event.get("level").and_then(Value::as_u64)? {
+        0 => crate::executor::coordinator::Shade::Plain,
+        level => {
+            crate::executor::coordinator::Shade::Verbose(u8::try_from(level).unwrap_or(u8::MAX))
+        }
+    };
+    Some((line, shade))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

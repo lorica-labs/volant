@@ -1998,6 +1998,25 @@ def without_secrets(value, task_vars, context):
     return scrub(value) if ordered else value
 
 
+def event_fields(event):
+    """An `Event` of ansible-core's error summary, with its chain of causes, as the controller reads
+    one: no traceback, which `display_traceback` alone shows and the result already carries."""
+    fields = {"msg": event.msg}
+    if event.formatted_source_context:
+        fields["formatted_source_context"] = event.formatted_source_context
+    if event.help_text:
+        fields["help_text"] = event.help_text
+    if event.chain is not None:
+        fields["chain"] = {
+            "msg_reason": event.chain.msg_reason,
+            "follow": event.chain.follow,
+            "event": event_fields(event.chain.event),
+        }
+    if event.events:
+        fields["events"] = [event_fields(e) for e in event.events]
+    return fields
+
+
 def run_action(ident, request):
     """One task's action plugin, run as ansible-core's `TaskExecutor` runs it: the plugin
     `action_loader` finds for `name`, given the task, the play context and the stand-in
@@ -2005,7 +2024,7 @@ def run_action(ident, request):
     failed result, shaped by ansible-core; only a request it cannot even start is an error.
 
     With `link.kind` `owned` the connection is a real connection plugin the helper makes
-    ([`owned_connection`]), connected before the plugin runs and closed once after it, on every
+    ([`owned_connection`]), connected by the plugin's first command and closed once after it, on every
     path, unless `link.keep` names it: then it stays open for the task's next item, until
     `release`. What `Display` says comes back in the value as `_volant_display`, and no secret of the
     task's is in the value. A connection that keeps a process of its own starts it first
@@ -2113,10 +2132,9 @@ def run_action(ident, request):
             try:
                 if owned:
                     connection, socket_path = persistent(connection, name, context, task)
-                if owned and socket_path is None:
-                    # Connected before the plugin runs, so a refusal is the host's, unreachable. A
-                    # persistent process that cannot start fails the task instead, as it does there.
-                    connection._connect()
+                # Not connected here: the plugin connects on its first command, as under
+                # `TaskExecutor`, so its `-vvv` lines come in the reference's order and a refusal
+                # still ends as `AnsibleConnectionFailure`, the host's, unreachable.
                 action = plugin_loader.action_loader.get(
                     name,
                     task=task,
@@ -2175,9 +2193,17 @@ def run_action(ident, request):
                     result["_volant_raised_fail"] = True
             # The summary object carries the traceback text only when ansible-core is set to keep it.
             summary = result.pop("exception", None)
-            traceback = getattr(getattr(summary, "event", None), "formatted_traceback", None)
+            event = getattr(summary, "event", None)
+            traceback = getattr(event, "formatted_traceback", None)
             if traceback:
                 result["exception"] = traceback
+            if event is not None and event.chain is not None and "_volant_raised_fail" not in result \
+                    and "_volant_raised_skip" not in result:
+                # The chain of causes the controller's error block words, as the reference's does.
+                # Its first link is the task's own error, whose origin the controller prints.
+                fields = event_fields(event)
+                fields.pop("formatted_source_context", None)
+                result["_volant_cause"] = {"event": fields, "raised": True}
     try:
         # `WorkerProcess` pickles the result to send it back, and replaces one it cannot send.
         pickle.dumps(result)

@@ -125,6 +125,25 @@ def drain(pipes):
     )
 
 
+def warn_on_tmpdir(basic, warning):
+    """Gives `warning` the first time the module asks for its temporary directory.
+
+    The reference's module makes `remote_tmp` at that moment when it is missing, and warns. Here
+    the agent's upload made it, and the agent sends the warning for the module that would have.
+    """
+    cls = getattr(basic, "AnsibleModule", None)
+    if not warning or cls is None:
+        return
+    plain = cls.tmpdir
+
+    def tmpdir(self):
+        if self._tmpdir is None:
+            self.warn(warning)
+        return plain.fget(self)
+
+    cls.tmpdir = property(tmpdir)
+
+
 def timed_module_init(basic, marks):
     """Notes when the module builds its `AnsibleModule`: the end of its import and the start of
     its own work.
@@ -595,6 +614,7 @@ def run_child(request, blob, loader, basic, spec, out_w, err_w, timing_w, forked
             os.environ[key] = value
         set_open_file_limit(request.get("rlimit_nofile") or 0)
         timed_module_init(basic, marks)
+        warn_on_tmpdir(basic, request.get("made_tmp"))
         if spec is not None:
             sys.meta_path.insert(0, KnownSpec(request["module_fqn"], spec))
         running = time.monotonic_ns()

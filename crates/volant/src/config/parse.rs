@@ -182,6 +182,15 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
         if section == "ssh_connection" && key.trim() == "usetty" {
             config.ssh_usetty = callback_flag(value);
         }
+        let rank = ["defaults", "connection", "ssh_connection"]
+            .iter()
+            .position(|name| *name == section);
+        if key.trim() == "pipelining"
+            && let Some(rank) = rank.and_then(|rank| u8::try_from(rank).ok())
+            && config.pipelining.is_none_or(|(set, _)| set <= rank)
+        {
+            config.pipelining = Some((rank, callback_flag(value)));
+        }
         if section == "docker_connection" {
             super::docker::ini(&mut config.plugins.docker, key.trim(), value, origin)?;
         }

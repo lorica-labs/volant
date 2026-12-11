@@ -42,6 +42,7 @@ pub(super) use local::{run_local, set_fact_names};
 pub(super) use output::asks_to_be_hidden;
 pub(crate) use output::{DEPRECATION_TEXT, RAISED_FAIL, RAISED_SKIP, drop_internal_keys};
 pub(super) use output::{classify, classify_as};
+pub(crate) use plugin::configured_pipelining;
 #[cfg(test)]
 pub(super) use plugin::protocol_task;
 pub(super) use plugin::{PluginStart, run_plugin_attempts, run_plugin_group, wait_or_stop};

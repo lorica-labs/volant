@@ -787,3 +787,23 @@ fn a_hung_validate_ends_with_the_timeout_or_the_cancel() {
     assert!(cancelled, "the cancel was not honoured");
     assert_eq!(fs::read_to_string(&path).unwrap(), "a=1\n");
 }
+
+/// The warning for a `remote_tmp` the upload made goes with the write, as the reference's
+/// temporary file does, and not with a run that leaves the lines as they are.
+#[test]
+fn the_made_remote_tmp_warning_goes_with_the_write() {
+    let (scratch, mut context) = scratch("lineinfile-made-tmp");
+    context.made_tmp = Some("made".into());
+    let path = scratch.path("f.conf");
+    write(&path, "a=1\n", 0o644);
+    let args = json!({"path": path, "line": "b=2"});
+    for warnings in [json!(["made"]), Value::Null] {
+        let NativeRun::Done(result) = ask(&args, &context) else {
+            panic!("{args} was handed back");
+        };
+        assert_eq!(
+            result.0.get("warnings").cloned().unwrap_or(Value::Null),
+            warnings
+        );
+    }
+}

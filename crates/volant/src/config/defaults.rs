@@ -40,6 +40,7 @@ impl Default for Config {
             log_path: None,
             log_verbosity: 0,
             ssh_usetty: true,
+            pipelining: None,
             plugins: crate::transport::PluginSettings::default(),
             enable_task_debugger: false,
             roles_path: default_roles_path(),

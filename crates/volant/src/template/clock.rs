@@ -20,7 +20,7 @@ mod date;
 mod delta;
 mod strftime;
 
-pub(super) use date::{from_iso, from_wrapper, now_data};
+pub(super) use date::{from_iso, from_wrapper, kept, now_data};
 pub(super) use delta::{TimeDelta, container_repr};
 #[cfg(test)]
 mod tests;

@@ -12,6 +12,12 @@ impl DateTime {
     /// `2020-01-02` as a `date`, `2020-01-02T03:04:05` and `2020-01-02T03:04:05.000006` as a
     /// naive `datetime`. `None` for anything else, a time zone included.
     fn from_iso(text: &str) -> Option<Self> {
+        if !text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || b"-T:.".contains(&b))
+        {
+            return None;
+        }
         let (day, time) = match text.split_once('T') {
             Some((day, time)) => (day, Some(time)),
             None => (text, None),
@@ -65,6 +71,14 @@ pub(in crate::template) fn from_iso(text: &str) -> Option<Value> {
 /// The value a loader wrapper holding a date stands for.
 pub(in crate::template) fn from_wrapper(text: &str) -> Option<Value> {
     from_iso(&crate::yaml::date_text(text)?)
+}
+
+/// What a `date` or a `datetime` becomes in a loop's items: the wrapper, so the item reads back
+/// as the same value. `None` outside a loop's list, where a result shows its ISO text.
+pub(in crate::template) fn kept(value: &Value) -> Option<String> {
+    let at = value.downcast_object_ref::<DateTime>()?;
+    crate::template::pymethods::bytes::is_keeping()
+        .then(|| crate::yaml::date_data(&at.isoformat('T', Timespec::Auto)))
 }
 
 /// `template_run_date`: the controller's local time now, as the wrapper holds a `datetime`.

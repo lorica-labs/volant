@@ -217,6 +217,18 @@ fn operand_type(value: &Value) -> &'static str {
 
 /// `left - right`, or `left + right` when `add`.
 fn arith(state: &State, left: &Value, right: &Value, add: bool) -> Result<Value, Error> {
+    // Two integers, the common case of a routed `-`, need no detour through minijinja.
+    if left.is_integer()
+        && right.is_integer()
+        && let (Some(a), Some(b)) = (left.as_i64(), right.as_i64())
+        && let Some(n) = if add {
+            a.checked_add(b)
+        } else {
+            a.checked_sub(b)
+        }
+    {
+        return Ok(Value::from(n));
+    }
     let at = |v: &Value| v.downcast_object_ref::<DateTime>().copied();
     let span = |v: &Value| v.downcast_object_ref::<TimeDelta>().map(|d| d.micros());
     // A `date` moves by whole days only, as Python's `date + timedelta` does.

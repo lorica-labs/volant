@@ -17,3 +17,5 @@
     - debug: {msg: "{{ d.isoformat() }} {{ d.weekday() }} {{ d | string }} {{ d == ('2020-01-02' | from_yaml) }}"}
     - debug: {msg: "{{ dt - dt }} {{ dt + (dt - dt) }} {{ (dt - ('2020-01-01 00:00:00' | to_datetime)).total_seconds() }}"}
     - debug: {msg: "{{ lookup('template', 'run_date.j2') }}"}
+    - debug: {msg: "{{ item | type_debug }} {{ item.year }}"}
+      loop: [2020-01-02, "{{ dt }}"]

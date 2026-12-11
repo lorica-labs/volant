@@ -244,6 +244,9 @@ pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Er
     if let Some(text) = non_finite(value) {
         return Ok(non_finite_json(text));
     }
+    if let Some(kept) = super::clock::kept(value) {
+        return Ok(Json::String(kept));
+    }
     if super::omit::is(value) {
         return Ok(Json::String(crate::vars::omit_token().to_string()));
     }

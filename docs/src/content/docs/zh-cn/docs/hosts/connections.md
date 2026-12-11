@@ -1,5 +1,5 @@
 ---
-sourceHash: e55f6a3ea0ad
+sourceHash: 0c2579c54f2d
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -239,6 +239,12 @@ all:
 
 列表中的传输方式按顺序尝试。都连不上时，主机不可达，错误合并在一起，例如 `ssl: <error>, ntlm: <error>`；密码被拒时为 `<transport>: the specified credentials were rejected by the server`。连接超时会让 task 以 `the connection attempt timed out` 失败，主机仍视为可达，与 `ansible-playbook` 一致。托管运行时可用的传输方式列在[运行时页面](/zh-cn/docs/reference/runtime/)上。
 
+### 通过 PSRP 管理 Windows 主机
+
+`ansible_connection: psrp` 以同样方式运行 ansible-core 的 `ansible.builtin.psrp` 插件，使用同一 `windows` 组件中的 `pypsrp`。它通过 PowerShell runspace 池访问与 `winrm` 相同的主机，task 结束时 helper 会关闭该池，无论走哪条路径。其选项是 `ansible-doc -t connection ansible.builtin.psrp` 中的 `ansible_psrp_<name>` 变量，以及 `ansible_host`、`ansible_user`、`ansible_password` 和 `ansible_port`。既没有 `ansible_port` 也没有 `ansible_psrp_protocol` 时，插件在 5986 端口用 `https` 连接；只设端口 5985 表示 `http`；只设 `ansible_psrp_protocol: http` 表示端口 5985。`ansible_psrp_auth` 默认为 `negotiate`，`ansible_psrp_cert_validation: ignore` 关闭证书校验。
+
+密码被拒时主机不可达，消息为 `failed to authenticate with the server: <error>`；无法到达的主机为 `Failed to connect to the host via PSRP: <error>`。`auth: credssp` 而没有密码会让 task 以 `For credssp auth, the password must be specified` 失败，不存在的 `ansible_psrp_ca_cert` 则为 `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`。
+
 ### 保留进程的连接
 
 `network_cli`、`netconf` 和 `httpapi` 像在 `ansible-playbook` 下一样，把与设备的连接保存在单独的进程里。在第一个需要该设备的任务之前，helper 用自己的 Python、插件路径和详细级别运行 ansible-core 的 `ansible-connection` stub。stub 启动该进程，进程在 `~/.ansible/pc` 下的一个 socket 上监听，该目录由 `ANSIBLE_PERSISTENT_CONTROL_PATH_DIR` 或 `[persistent_connection] control_path_dir` 设定。socket 的名字是地址、端口、用户和本次运行的哈希，所以之后同一设备的每个任务都会复用该进程，无论来自哪个 helper。
@@ -418,7 +424,7 @@ sudo -H <form> -u <user> -- volant-agent
 
 ## 尚未支持
 
-- `psrp` 连接、`become_method: runas`，以及 Windows collection 的 action plugin，例如 `win_copy` 和 `win_reboot`。
+- `become_method: runas`，以及 Windows collection 的 action plugin，例如 `win_copy` 和 `win_reboot`。
 - `ssh` 和 `local` 之外的连接插件，列在[支持矩阵](/zh-cn/docs/reference/parity/#collection-connection)中。
 - `doas`、`pbrun` 以及其他 become 方法。它们可以作为启动 agent 的其他方式添加，无需更改协议。
 

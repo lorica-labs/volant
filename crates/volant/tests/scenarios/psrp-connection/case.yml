@@ -1,0 +1,10 @@
+# ansible-core's own psrp connection plugin, run with a stand-in for pypsrp (`fake/`, first on
+# PYTHONPATH) whose runspace refuses to open with the arguments the plugin gave `WSMan`: what the
+# plugin derives from each host's variables (protocol, port, certificate validation, the keyword
+# arguments), its failure texts, and the password in none of it.
+needs: [ansible-core]
+env:
+  PYTHONPATH: fake
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-vvv, -i, inv.ini, play.yml, --limit, ntlm]

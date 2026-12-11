@@ -1,5 +1,5 @@
 ---
-sourceHash: e55f6a3ea0ad
+sourceHash: 0c2579c54f2d
 title: Conexiones y become
 description: Cómo llega Volant a un host, las variables de host y los ajustes de ansible.cfg que lee, y cómo funciona become mediante sudo y su.
 ---
@@ -239,6 +239,12 @@ Cualquier otra variable `ansible_winrm_<name>` se pasa a pywinrm cuando acepta e
 
 Los transportes de una lista se prueban en orden. Cuando ninguno conecta, el host queda inalcanzable con sus errores unidos, como `ssl: <error>, ntlm: <error>`; una contraseña rechazada da `<transport>: the specified credentials were rejected by the server`. Una conexión que agota el tiempo hace fallar la tarea con `the connection attempt timed out` y el host sigue alcanzable, como con `ansible-playbook`. Los transportes que funcionan desde el runtime gestionado aparecen en la [página del runtime](/es/docs/reference/runtime/).
 
+### Hosts Windows por PSRP
+
+`ansible_connection: psrp` ejecuta del mismo modo el plugin `ansible.builtin.psrp` de ansible-core, con `pypsrp` del mismo conjunto `windows`. Llega a los mismos hosts que `winrm` a través de un pool de runspaces de PowerShell, que el helper cierra al terminar la tarea, por cualquier camino. Sus opciones son las variables `ansible_psrp_<name>` de `ansible-doc -t connection ansible.builtin.psrp`, además de `ansible_host`, `ansible_user`, `ansible_password` y `ansible_port`. Sin `ansible_port` ni `ansible_psrp_protocol`, el plugin conecta por `https` en el 5986; el puerto 5985 solo significa `http`; `ansible_psrp_protocol: http` solo significa el puerto 5985. `ansible_psrp_auth` vale `negotiate` por defecto, y `ansible_psrp_cert_validation: ignore` desactiva la validación del certificado.
+
+Una contraseña rechazada deja el host inalcanzable con `failed to authenticate with the server: <error>`, y un host al que no se llega con `Failed to connect to the host via PSRP: <error>`. `auth: credssp` sin contraseña hace fallar la tarea con `For credssp auth, the password must be specified`, y un `ansible_psrp_ca_cert` que no existe con `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`.
+
 ### Conexiones que mantienen un proceso
 
 `network_cli`, `netconf` y `httpapi` mantienen su conexión con el dispositivo en un proceso propio, como bajo `ansible-playbook`. Antes de la primera tarea que necesita el dispositivo, el helper ejecuta el stub `ansible-connection` de ansible-core con el Python, las rutas de plugins y la verbosidad del helper. El stub arranca el proceso, que escucha en un socket bajo `~/.ansible/pc`, fijado por `ANSIBLE_PERSISTENT_CONTROL_PATH_DIR` o `[persistent_connection] control_path_dir`. El nombre del socket es un hash de la dirección, el puerto, el usuario y la ejecución, así que cada tarea posterior para el mismo dispositivo reutiliza el proceso, desde cualquier helper.
@@ -418,7 +424,7 @@ En una conexión `local`, `su` se ejecuta en un terminal propio. Una contraseña
 
 ## Todavía no disponible
 
-- La conexión `psrp`, `become_method: runas` y los action plugins de las colecciones Windows, como `win_copy` y `win_reboot`.
+- `become_method: runas` y los action plugins de las colecciones Windows, como `win_copy` y `win_reboot`.
 - Los plugins de conexión distintos de `ssh` y `local`, enumerados en la [matriz de compatibilidad](/es/docs/reference/parity/#collection-connection).
 - `doas`, `pbrun` y los demás métodos de become. Se pueden añadir como otras formas de iniciar el agente, sin cambiar el protocolo.
 

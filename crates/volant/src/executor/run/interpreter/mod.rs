@@ -469,11 +469,22 @@ pub(super) fn unreachable_ending(
         .get("msg")
         .and_then(Value::as_str)
         .unwrap_or("the plugin reported the host unreachable");
+    // The chain an exception the helper caught came with, behind the task's own error.
+    let mut chained = msg.to_string();
+    if let Some(links) = result
+        .0
+        .get(crate::executor::run::output::CAUSE_KEY)
+        .and_then(crate::executor::run::output::verbose_segments)
+        .filter(|links| links.len() > 1)
+    {
+        chained.push_str(crate::executor::coordinator::CAUSED);
+        chained.push_str(&links[1..].join("\0"));
+    }
     if result.0.get("_volant_returned") == Some(&Value::Bool(true)) {
         return Err(Err(format!(
-            "{}{msg}",
+            "{}{chained}",
             crate::executor::coordinator::RETURNED
         )));
     }
-    Err(Err(msg.to_string()))
+    Err(Err(chained))
 }

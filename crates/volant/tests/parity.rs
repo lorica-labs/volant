@@ -153,14 +153,13 @@ fn row(category: &str, name: &str, status: Status, note: &str) -> Row {
 /// Names outside this milestone, with why. Decided here, never on the page.
 const LATER: &[(&str, &str, &str)] = &[
     ("become", "runas", "Windows"),
-    ("connection", "psrp", "Windows"),
     ("shell", "cmd", "Windows"),
     ("shell", "powershell", "Windows"),
 ];
 
 /// ansible-core's own connections that run as they are in the Python helper, with the libraries
 /// of the runtime's `windows` extras.
-const WINDOWS_CONNECTIONS: [&str; 1] = ["winrm"];
+const WINDOWS_CONNECTIONS: [&str; 2] = ["psrp", "winrm"];
 
 /// The note of a connection in [`WINDOWS_CONNECTIONS`].
 const WINDOWS_NOTE: &str =

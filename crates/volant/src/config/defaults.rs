@@ -42,6 +42,7 @@ impl Default for Config {
             ssh_usetty: true,
             pipelining: None,
             plugins: crate::transport::PluginSettings::default(),
+            display: Display::default(),
             enable_task_debugger: false,
             roles_path: default_roles_path(),
             collections_path: default_collections_path(),

@@ -173,6 +173,7 @@ pub(crate) fn to_template(value: &serde_json::Value) -> Value {
         Json::Bool(b) => Value::from(*b),
         Json::Number(n) => number(n),
         // A `!!binary` value is held as base64 in a wrapper, and read as its bytes.
+        Json::String(s) if s == crate::vars::omit_token() => super::omit::value(),
         Json::String(s) => crate::yaml::binary_text(s)
             .and_then(|data| volant_protocol::encoding::b64_decode(&data).ok())
             .map_or_else(
@@ -240,11 +241,16 @@ pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Er
     if let Some(text) = non_finite(value) {
         return Ok(non_finite_json(text));
     }
+    if super::omit::is(value) {
+        return Ok(Json::String(crate::vars::omit_token().to_string()));
+    }
+    // `omit` inside a list or a mapping takes its place out, at any depth, as the reference
+    // finalizes a template's result.
     match value.kind() {
         ValueKind::Seq | ValueKind::Iterable => {
             let mut items = Vec::new();
             if let Ok(iter) = value.try_iter() {
-                for item in iter {
+                for item in iter.filter(|item| !super::omit::is(item)) {
                     items.push(to_json(&item)?);
                 }
             }
@@ -257,6 +263,9 @@ pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Er
             if let Ok(keys) = value.try_iter() {
                 for key in keys {
                     let item = value.get_item(&key).unwrap_or(Value::UNDEFINED);
+                    if super::omit::is(&item) {
+                        continue;
+                    }
                     let name = match (key.as_str(), crate::template::typed_keys::of_template(&key))
                     {
                         (Some(text), _) => text.to_string(),

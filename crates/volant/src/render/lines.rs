@@ -21,7 +21,8 @@ impl Renderer {
     /// task starts on.
     pub fn task_path(&mut self, origin: &crate::playbook::Origin) {
         if self.verbosity >= 2 && self.minimal.is_none() {
-            self.path_line(origin);
+            let line = self.path_text(origin);
+            self.under_banner(line);
         }
     }
 
@@ -35,15 +36,16 @@ impl Renderer {
             && self.verbosity < 2
             && let Some(origin) = origin
         {
-            self.path_line(origin);
+            let line = self.path_text(origin);
+            let _ = writeln!(self.out, "{line}");
         }
     }
 
-    fn path_line(&mut self, origin: &crate::playbook::Origin) {
+    fn path_text(&self, origin: &crate::playbook::Origin) -> String {
         let path = std::path::absolute(&*origin.path)
             .unwrap_or_else(|_| std::path::PathBuf::from(&*origin.path));
         let line = format!("task path: {}:{}", path.display(), origin.line);
-        let _ = writeln!(self.out, "{}", self.paint(DEBUG, &line));
+        self.paint(DEBUG, &line)
     }
 
     /// Whether `-v` was given `level` times or more.

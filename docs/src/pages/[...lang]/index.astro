@@ -19,6 +19,8 @@ const link = (href: string) => localize(code, href);
 const coreShare = Math.floor((running(core) / total(core)) * 1000) / 10;
 const fastest = workloads.reduce((a, b) => (ratio(a) > ratio(b) ? a : b));
 const latest = (await posts()).slice(0, 3);
+// The measured ratios, as the hero states them: a whole number from ten up, one decimal below.
+const times = (r: number) => (r >= 10 ? Math.round(r) : r.toFixed(1));
 ---
 
 <SiteLayout code={code} title={h.title} description={h.description}>
@@ -28,6 +30,12 @@ const latest = (await posts()).slice(0, 3);
       <div class="hero-text">
         <h1 set:html={h.heading} />
         <p class="lede">{h.lede}</p>
+        <a class="hero-proof" href={link('/performance/')}>
+          {workloads.map((w) => (
+            <span><b class="mono">{times(ratio(w))}×</b> {fill(t.performance.faster, { workload: t.performance.workloads[w.id].inSentence })}</span>
+          ))}
+          <span><b class="mono">{coreShare}%</b> {h.proofCore}</span>
+        </a>
         <div class="install">
           <CopyCommand code={code} command="curl -fsSL https://volant.sh/install.sh | sh" />
           <p class="platforms">{h.platforms}</p>
@@ -254,6 +262,21 @@ const latest = (await posts()).slice(0, 3);
     max-width: 34rem;
     color: var(--fg-2);
     font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+  }
+  .hero-proof {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.25rem;
+    margin-top: 1rem;
+    color: var(--fg-2);
+    font-size: 0.95rem;
+  }
+  .hero-proof b {
+    color: var(--brand-hi);
+    font-weight: 600;
+  }
+  .hero-proof:hover span {
+    color: var(--fg);
   }
   .install {
     margin-top: 2rem;

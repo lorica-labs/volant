@@ -8,8 +8,10 @@ use serde_json::Value;
 use crate::compile::Origin;
 use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};
-use crate::transport::ConnectionKeywords;
+use crate::transport::{ConnectionKeywords, Transport};
 use crate::vars::{HostVars, settled};
+
+use super::item::ItemDelegate;
 
 /// The task's `remote_user`, `port` and `connection`, rendered once for the task against its
 /// variables, for the reason `delegate_for` renders `delegate_to` that way. An empty result is
@@ -121,7 +123,7 @@ fn missing_plugin(
     defaults: &crate::transport::ConnectionDefaults,
 ) -> Option<(volant_protocol::TaskResult, Option<String>)> {
     let keywords = connect_for(task, vars, templar).ok()?;
-    let err = crate::transport::Transport::for_task(host, vars, defaults, &keywords).err()?;
+    let err = Transport::for_task(host, vars, defaults, &keywords).err()?;
     let missing = err.downcast_ref::<crate::transport::ConnectionFailsTask>()?;
     let mut result = volant_protocol::TaskResult::failed_with(format!("Task failed: {missing}"));
     if volant_protocol::modules::short_name(&task.module) != "debug" {
@@ -130,29 +132,100 @@ fn missing_plugin(
     Some((result, missing.warning()))
 }
 
-/// The host a task delegates to, and whether its name is data. Each item reads the delegate's
-/// variables as `ansible_delegated_vars`, under its name, as `VariableManager._get_delegated_vars`
-/// files them: measured on ansible-core 2.19.12, a delegated handler's `ansible_delegated_vars is
-/// defined` holds.
-pub(super) fn delegate_for(
+/// Renders `delegate_to` against one item's variables, and files the delegate's variables in them
+/// as `ansible_delegated_vars`, under its name, as `VariableManager._get_delegated_vars` files
+/// them: measured on ansible-core 2.19.12, a delegated handler's `ansible_delegated_vars is
+/// defined` holds, and an item's arguments read its own delegate's there.
+pub(super) fn delegate_of_item(
     task: &PlayTask,
-    vars: &HostVars,
+    vars: &mut HostVars,
     templar: &Templar,
-    items: &mut [super::Item],
 ) -> Result<Option<(String, bool)>, TemplateError> {
-    let delegate = delegate_named(task, vars, templar)?;
-    if let Some((name, _)) = &delegate {
+    let delegate = delegate_named(task, vars, templar);
+    if let Ok(Some((name, _))) = &delegate {
         let own = vars
             .hostvars
             .get(name)
             .map(|entry| settled(entry).into_owned());
         let value = serde_json::json!({ name: own.unwrap_or_else(|| serde_json::json!({})) });
-        for item in items {
-            item.vars
-                .insert_from_host("ansible_delegated_vars".into(), value.clone());
+        vars.insert_from_host("ansible_delegated_vars".into(), value);
+    }
+    delegate
+}
+
+/// The host a task delegates to, and whether its name is data, from what `delegate_to` rendered
+/// to for each item. A render that failed fails the task, unless its item runs nothing.
+///
+/// Measured on ansible-core 2.19.12: a loop renders `delegate_to` per item, so
+/// `delegate_to: "{{ item }}"` runs each item on its own host. The first item that runs decides
+/// the task's delegate, and an item that names another host carries its own in
+/// [`super::Item::delegate`].
+pub(super) fn delegate_for(
+    host: &str,
+    items: &mut [super::Item],
+    rendered: Vec<Result<Option<(String, bool)>, TemplateError>>,
+) -> Result<Option<(String, bool)>, TemplateError> {
+    let mut chosen: Option<Option<(String, bool)>> = None;
+    for (item, this) in items.iter_mut().zip(rendered) {
+        if item.skipped.is_some() {
+            continue;
+        }
+        let this = this?;
+        match &chosen {
+            None => chosen = Some(this),
+            Some(first) if first.as_ref().map(|d| &d.0) != this.as_ref().map(|d| &d.0) => {
+                item.delegate = Some(Box::new(ItemDelegate {
+                    data: this.as_ref().is_some_and(|(_, data)| *data),
+                    name: this.map(|(name, _)| name),
+                    host: host.to_string(),
+                    transport: None,
+                }));
+            }
+            Some(_) => {}
         }
     }
-    Ok(delegate)
+    Ok(chosen.flatten())
+}
+
+/// Resolves the connection of every item that delegates apart from the task's other items, from
+/// its delegate's own variables (`delegate_vars`) or, for an item that runs on `host` itself,
+/// from the task's. Such an item escalates on its own link, so it carries the task's escalation
+/// when it has none of its own.
+pub(super) fn item_transports(
+    items: &mut [super::Item],
+    (host, own): (&str, &HostVars),
+    (defaults, keywords): (&crate::transport::ConnectionDefaults, &ConnectionKeywords),
+    escalation: Option<&crate::transport::Escalation>,
+    delegate_vars: impl Fn(&str, bool) -> HostVars,
+) {
+    for item in items {
+        let Some(delegate) = item.delegate.as_deref_mut() else {
+            continue;
+        };
+        let resolved = match &delegate.name {
+            Some(name) => Transport::for_task(
+                name,
+                &delegate_vars(name, delegate.data),
+                defaults,
+                keywords,
+            ),
+            None => Transport::for_task(host, own, defaults, keywords),
+        };
+        delegate.transport = Some(resolved.map_err(|err| format!("{err:#}")));
+        item.escalation.get_or_insert_with(|| escalation.cloned());
+    }
+}
+
+/// Fails every item of an action plugin's task that delegates apart from the others: the plugin
+/// runs all of a task's items over one link, so such an item would run on the wrong host.
+pub(super) fn refuse_item_delegates(task: &PlayTask, items: &mut [super::Item]) {
+    for item in items.iter_mut().filter(|item| item.delegate.is_some()) {
+        item.skipped = Some(volant_protocol::TaskResult::failed_with(format!(
+            "Task failed: a 'delegate_to' that changes per loop item is not supported yet for \
+             '{}', which runs every item over one connection",
+            task.module
+        )));
+    }
 }
 
 fn delegate_named(
@@ -166,15 +239,7 @@ fn delegate_named(
     let (name, data) = if Templar::is_template(raw) {
         let (rendered, data) = templar
             .render_value_tainted(&Value::String(raw.clone()), vars)
-            .map_err(|err| {
-                let hint = if task.loop_items.is_some() && raw.contains(&task.loop_var) {
-                    ". A 'delegate_to' that changes per loop item is not supported yet: one batch runs over one link"
-                        .to_string()
-                } else {
-                    String::new()
-                };
-                TemplateError(format!("rendering 'delegate_to' {raw}: {}{hint}", err.0))
-            })?;
+            .map_err(|err| TemplateError(format!("rendering 'delegate_to' {raw}: {}", err.0)))?;
         let name = rendered.as_str().map(str::to_string).ok_or_else(|| {
             TemplateError(format!("'delegate_to' must render to a host name: {raw}"))
         })?;

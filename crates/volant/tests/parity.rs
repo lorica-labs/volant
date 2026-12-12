@@ -154,10 +154,17 @@ fn row(category: &str, name: &str, status: Status, note: &str) -> Row {
 const LATER: &[(&str, &str, &str)] = &[
     ("become", "runas", "Windows"),
     ("connection", "psrp", "Windows"),
-    ("connection", "winrm", "Windows"),
     ("shell", "cmd", "Windows"),
     ("shell", "powershell", "Windows"),
 ];
+
+/// ansible-core's own connections that run as they are in the Python helper, with the libraries
+/// of the runtime's `windows` extras.
+const WINDOWS_CONNECTIONS: [&str; 1] = ["winrm"];
+
+/// The note of a connection in [`WINDOWS_CONNECTIONS`].
+const WINDOWS_NOTE: &str =
+    "ansible-core's plugin, run in the Python helper; needs the windows runtime extras";
 
 /// The note of a collection module or action plugin that needs a network device.
 const DEVICE: &str = "needs a device: runs over ansible-core's persistent connection";
@@ -418,6 +425,9 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
             let (s, note) = match (category, n.as_str(), s) {
                 ("strategy", "debug", Status::Runs) => {
                     (Status::Runs, keywords::DEBUGGER_NOTE.to_string())
+                }
+                ("connection", name, _) if WINDOWS_CONNECTIONS.contains(&name) => {
+                    (Status::Runs, WINDOWS_NOTE.to_string())
                 }
                 ("connection", "paramiko_ssh" | "_paramiko_ssh", Status::Runs) => (
                     Status::Runs,

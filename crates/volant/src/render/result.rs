@@ -226,6 +226,10 @@ impl Renderer {
         } else {
             label
         };
+        let hidden = self.hidden(outcome);
+        if !hidden {
+            self.flush_banner();
+        }
         // The `oneline` callback has no `v2_on_file_diff`.
         if !self.oneline {
             self.print_diff(outcome, result, censored);
@@ -240,6 +244,9 @@ impl Renderer {
             let body = self.shown_body(result, Dump::No, censored);
             let pretty = verbose_always(result, censored);
             self.tree_file(host, event, body, pretty);
+        }
+        if hidden {
+            return;
         }
         if self.oneline {
             self.oneline_line(host, outcome, result, censored);

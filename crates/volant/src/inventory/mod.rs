@@ -201,8 +201,24 @@ impl Inventory {
     }
 
     /// The reference's `reconcile_inventory` for `ungrouped`, once every source is read: a host
-    /// some other group holds leaves it, a host no group holds joins it.
-    fn reconcile(&mut self) {
+    /// some other group holds leaves it, a host no group holds joins it. A group that holds `all`
+    /// as a child is refused when the reference attaches its top group to `all`: the message.
+    fn reconcile(&mut self) -> Option<String> {
+        let top = |g: &&Group| {
+            !matches!(g.name.as_str(), "all" | "ungrouped")
+                && !self.groups.iter().any(|p| p.children.contains(&g.name))
+        };
+        if let Some(g) = self
+            .groups
+            .iter()
+            .filter(top)
+            .find(|g| self.reaches(&g.name, "all"))
+        {
+            return Some(format!(
+                "Adding group '{}' as child to 'all' creates a recursive dependency loop.",
+                g.name
+            ));
+        }
         let grouped: HashSet<String> = self
             .groups
             .iter()
@@ -221,6 +237,25 @@ impl Inventory {
         for name in alone {
             self.add_member(&name, "ungrouped");
         }
+        None
+    }
+
+    /// Whether `target` is a child, at any depth, of the group `from`.
+    fn reaches(&self, from: &str, target: &str) -> bool {
+        let mut seen = vec![from.to_string()];
+        let mut at = 0;
+        while let Some(current) = seen.get(at).cloned() {
+            at += 1;
+            for child in self.group(&current).into_iter().flat_map(|g| &g.children) {
+                if child == target {
+                    return true;
+                }
+                if !seen.contains(child) {
+                    seen.push(child.clone());
+                }
+            }
+        }
+        false
     }
 
     /// An inventory holding the groups `groups` lists, in that order, and `all`'s hosts in the
@@ -321,6 +356,10 @@ impl Inventory {
         }
         if let Some(g) = self.group(term) {
             return self.group_hosts(g);
+        }
+        // `ungrouped` is a group even when no host is in it: it matches nothing and says nothing.
+        if term == "ungrouped" {
+            return Vec::new();
         }
         // `~regex` is matched from the start of the name (`re.match`), hosts first, then groups.
         let regex = match term

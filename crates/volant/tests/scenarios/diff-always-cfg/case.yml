@@ -1,0 +1,3 @@
+# `[diff] always = true` shows the diffs without `--diff`.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

@@ -1,0 +1,10 @@
+# The words of `-e` that are no `key=value` are the variable `_raw_params`, never an error. A file
+# that holds no mapping fails every inventory plugin, then ends the run.
+needs: [ansible-core]
+stderr: true
+runs:
+  - args: [-i, inv.ini, play.yml, -e, "xs=a b"]
+  - args: [-i, inv.ini, play.yml, -e, a]
+  - args: [-i, inv.ini, play.yml, -e, "a: 1"]
+  - args: [-i, inv.ini, play.yml, -e, "k=v w", -e, "xs=2"]
+  - args: [-i, inv.ini, play.yml, -e, "@k.kv"]

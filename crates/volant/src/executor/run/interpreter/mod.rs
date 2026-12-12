@@ -129,22 +129,26 @@ pub(in crate::executor) const DISCOVERY_HELP: &str = "See https://docs.ansible.c
 /// named one. Measured on ansible-core 2.19.12: every module sent to a host does, but not `raw`
 /// and `script` (they hand a line or a file to the shell) and not `fetch`, `reboot` and
 /// `wait_for_connection`, whose result is not a module's. `add_host`, `group_by` and
-/// `set_stats` send no module at all.
+/// `set_stats` send no module at all. A connection the helper `owned` leaves discovery to
+/// ansible-core there, which finds no interpreter to look for on a Windows host and prints nothing.
 pub(in crate::executor) fn discovers_interpreter<V: crate::vars::HostSettings + ?Sized>(
-    module: &str,
+    task: &PlayTask,
     vars: &V,
+    owned: bool,
 ) -> bool {
-    !matches!(
-        short_name(module),
-        "raw"
-            | "script"
-            | "fetch"
-            | "reboot"
-            | "wait_for_connection"
-            | "add_host"
-            | "group_by"
-            | "set_stats"
-    ) && requested_interpreter(vars).is_none()
+    !owned
+        && !matches!(
+            short_name(&task.module),
+            "raw"
+                | "script"
+                | "fetch"
+                | "reboot"
+                | "wait_for_connection"
+                | "add_host"
+                | "group_by"
+                | "set_stats"
+        )
+        && requested_interpreter(vars).is_none()
 }
 
 /// Whether the host asked for discovery without the warning, `auto_silent` or
@@ -439,6 +443,20 @@ fn sub_job(
 /// A plugin's result that ansible-core shaped as an unreachable host (`unreachable: true` and not
 /// failed: a connection failure the plugin did not catch) ends the item with no result, as a link
 /// that went away does, so the driver reports the host unreachable. The written plugins' own
+/// Moves what the helper's `Display` said into `displays` when `result` ends its host
+/// unreachable, which [`unreachable_ending`] turns into no result to carry it: the caller shows it.
+pub(in crate::executor::run) fn take_unreachable_display(
+    result: &mut TaskResult,
+    displays: &mut Vec<Value>,
+) {
+    if result.0.get("unreachable") == Some(&Value::Bool(true))
+        && !result.failed()
+        && let Some(Value::Array(events)) = result.0.remove("_volant_display")
+    {
+        displays.extend(events);
+    }
+}
+
 /// `gone` results are failed ones and stay results.
 pub(super) fn unreachable_ending(
     result: TaskResult,

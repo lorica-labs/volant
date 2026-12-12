@@ -1,0 +1,27 @@
+[
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [ansible.builtin.debug] ***************************************************\nok: [h1] => {\n    \"msg\": \"xs=a raw=b k=-\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [ansible.builtin.debug] ***************************************************\nok: [h1] => {\n    \"msg\": \"xs=- raw=a k=-\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [ansible.builtin.debug] ***************************************************\nok: [h1] => {\n    \"msg\": \"xs=- raw=a: 1 k=-\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [ansible.builtin.debug] ***************************************************\nok: [h1] => {\n    \"msg\": \"xs=2 raw=w k=v\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 5,
+    "stderr": "[WARNING]: Failed to parse inventory with 'ini' plugin: Invalid extra vars data supplied. '@<golden-tmp>/k.kv' could not be made into a dictionary\n\nFailed to parse inventory with 'ini' plugin.\n\n<<< caused by >>>\n\nInvalid extra vars data supplied. '@<golden-tmp>/k.kv' could not be made into a dictionary\nOrigin: <inventory plugin 'ini' with source '<golden-tmp>/inv.ini'>\n\n[WARNING]: Unable to parse <golden-tmp>/inv.ini as an inventory source\n[WARNING]: No inventory was parsed, only implicit localhost is available\n[ERROR]: Invalid extra vars data supplied. '@<golden-tmp>/k.kv' could not be made into a dictionary\n",
+    "stdout": ""
+  }
+]

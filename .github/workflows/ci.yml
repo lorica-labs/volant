@@ -20,9 +20,9 @@ env:
   RUSTDOCFLAGS: -D warnings
 
 jobs:
-  # Whether the pull request changes anything but the hand-written documentation. When it does
-  # not, the Rust jobs below are skipped, which the required checks accept, and the Documentation
-  # workflow builds the site. The generated English pages stay out of that set: tests compare
+  # Whether the pull request changes anything but the hand-written documentation and the Markdown
+  # files at the root of the repository. When it does not, the Rust jobs below are skipped, which
+  # the required checks accept, and the Documentation workflow builds the site. The generated English pages stay out of that set: tests compare
   # them with the code.
   #
   # And whether it changes how the release binaries are built or what they carry: the
@@ -57,7 +57,7 @@ jobs:
           # The checkout is the merge commit: its first parent is the base branch.
           changed=$(git diff --name-only HEAD^1 HEAD)
           generated='^docs/src/content/docs/docs/(reference/(keywords|parity|modules)|hosts/connections)\.md$'
-          if grep -Ev '^docs/' <<<"$changed" | grep -q . || grep -Eq "$generated" <<<"$changed"; then
+          if grep -Ev '^(docs/|[^/]+\.md$)' <<<"$changed" | grep -q . || grep -Eq "$generated" <<<"$changed"; then
             echo code=true >> "$GITHUB_OUTPUT"
           else
             echo code=false >> "$GITHUB_OUTPUT"
@@ -96,7 +96,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: cargo-deny,cargo-machete,typos,taplo,zizmor,just
       - run: cargo fmt --all --check
@@ -126,13 +126,10 @@ jobs:
       fail-fast: false
       # The macOS runner has 3 cores and took about 6 minutes over the suite: two shards, each
       # building from the cache and running half the tests, take it off the path to a merge.
+      # Without a code change only the Linux entry runs, its steps skipped, so a documentation
+      # pull request waits for no macOS runner; `test (macos-latest)` below still reports.
       matrix:
-        include:
-          - os: ubuntu-latest
-          - os: macos-latest
-            shard: 1/2
-          - os: macos-latest
-            shard: 2/2
+        include: ${{ fromJSON(needs.changes.outputs.code == 'true' && '[{"os":"ubuntu-latest"},{"os":"macos-latest","shard":"1/2"},{"os":"macos-latest","shard":"2/2"}]' || '[{"os":"ubuntu-latest"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -149,7 +146,7 @@ jobs:
         with:
           components: llvm-tools-preview
       - if: needs.changes.outputs.code == 'true'
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,cargo-llvm-cov,just
       # Includes `reference.rs`: the template, inventory and scenario goldens, which need no host.
@@ -213,7 +210,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,just
       - name: No golden or snapshot changed
@@ -301,7 +298,7 @@ jobs:
           VOLANT_EMBED_AGENTS_DIR="$agents" cargo build -p volant --release --target x86_64-unknown-linux-musl
           cp target/x86_64-unknown-linux-musl/release/volant dist/
           cp -r tests/runtime-clean tests/command-names dist/
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: just
       - name: The controller and the agent are static
@@ -492,7 +489,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: just
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -530,7 +527,7 @@ jobs:
         with:
           version: 0.15.2
           use-cache: false
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: cargo-zigbuild@0.23.4,just
       - name: Build the controller against glibc 2.17
@@ -563,7 +560,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           target: x86_64-unknown-linux-musl
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,just
       - name: Start an sshd that accepts a throwaway key
@@ -683,7 +680,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           target: x86_64-unknown-linux-musl
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,just
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools

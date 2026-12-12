@@ -5,9 +5,9 @@ use serde_json::Value;
 use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 
-use crate::executor::RunOptions;
 use crate::executor::coordinator::{Event, MetaEffect, Shade};
 use crate::executor::prepare::{Item, render_deferred};
+use crate::executor::{Abort, RunOptions};
 use crate::playbook::PlayTask;
 use crate::render::Dump;
 use crate::stats::Outcome;
@@ -32,18 +32,8 @@ impl Driver<'_> {
                     continue;
                 };
                 for event in events {
-                    let text = event
-                        .get("text")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    let line = match event.get("host").and_then(Value::as_str) {
-                        Some(host) => format!("<{host}> {text}"),
-                        None => text.to_string(),
-                    };
-                    let shade = match event.get("level").and_then(Value::as_u64) {
-                        Some(0) => Shade::Plain,
-                        Some(level) => Shade::Verbose(u8::try_from(level).unwrap_or(u8::MAX)),
-                        None => continue,
+                    let Some((line, shade)) = crate::executor::run::display_line(&event) else {
+                        continue;
                     };
                     let host = self.name.to_string();
                     let event = Event::Display {
@@ -70,6 +60,34 @@ impl Driver<'_> {
                 censored: false,
             })
             .await;
+    }
+
+    /// Opens the `meta` step at `index`: the warning for an action that runs whatever its `when`
+    /// says, then the banner. An action nobody has ends the run at the banner, whatever the
+    /// `when` says: the reference raises it before it reads the condition. Answers false then.
+    pub(super) async fn open_meta(
+        &self,
+        index: usize,
+        task: &PlayTask,
+        ignores_when: bool,
+        abort: &Abort,
+    ) -> bool {
+        let action = crate::compile::meta_action(task);
+        if ignores_when && !task.when.is_empty() {
+            let message = format!("{action} task does not support when conditional");
+            self.warn(index, message).await;
+        }
+        self.banner(index).await;
+        if crate::compile::META_ACTIONS.contains(&action) {
+            return true;
+        }
+        let at = task
+            .origin
+            .as_ref()
+            .map(|o| format!("\n{}", crate::render::source_context(o)))
+            .unwrap_or_default();
+        abort.raise_plain(format!("invalid meta action requested: {action}{at}"));
+        false
     }
 
     /// Loop item `ii` of the step at `index` as the loop reaches it, the rest of its fields

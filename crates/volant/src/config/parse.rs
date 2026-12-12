@@ -67,6 +67,7 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
         let Some((key, value)) = line.split_once('=') else {
             continue;
         };
+        config.display.ini(&section, key.trim(), value, origin)?;
         if section == "galaxy" || section.starts_with("galaxy_server.") {
             config
                 .galaxy

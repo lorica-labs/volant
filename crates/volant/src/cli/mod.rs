@@ -17,6 +17,7 @@ mod inventory;
 #[cfg(unix)]
 mod locale;
 mod passwords;
+mod playbook_usage;
 mod plays;
 mod program;
 mod pull;
@@ -46,6 +47,7 @@ pub use galaxy::{GalaxyArgs, galaxy, implicit_role};
 pub use inventory::{InventoryArgs, inventory};
 #[cfg(unix)]
 pub use locale::check_locale;
+pub use playbook_usage::usage_error as playbook_usage_error;
 pub(crate) use plays::replay;
 pub use plays::run;
 pub use program::{TOOLS, subcommand_for};

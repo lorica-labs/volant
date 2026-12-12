@@ -40,6 +40,7 @@ export const zhCn: Deep<Strings> = {
     license: '许可证',
     telemetry: 'Volant 不收集任何遥测数据。',
     name: '<i>Volant</i> 是法语词，意思是方向盘。',
+    trademark: 'Ansible 是 Red Hat, Inc. 的注册商标。Volant 与 Red Hat 无关联，也未获其认可。',
   },
   copy: { copy: '复制', copied: '已复制', manual: '选中并复制', label: '复制命令' },
   lookup: {
@@ -104,6 +105,7 @@ export const zhCn: Deep<Strings> = {
     runtimeLink: '托管运行时',
     faster: '在 {workload} 上更快，对比启用 pipelining 的 ansible-core',
     coreShare: '的 ansible-core 关键字、选项和插件（共 {total} 个）现已可运行',
+    proofCore: '的 ansible-core 可运行',
     blogTitle: '来自博客。',
     blogAll: '全部文章',
     promisesTitle: 'Volant 的承诺。',
@@ -259,7 +261,7 @@ export const zhCn: Deep<Strings> = {
     setupHooks: 'git hook 和这些脚本用到的工具',
     setupCheck: '格式化、lint 和测试套件',
     nextTitle: '接下来。',
-    nextText: '目前已规划的版本，按顺序排列。每个版本都是 GitHub 上的一个里程碑，附带其 issue。',
+    nextText: '目前已规划的工作，按顺序排列。每一项都是 GitHub 上的一个里程碑，附带其 issue。',
     nextLink: '路线图',
     license: '许可证',
     licenseText:

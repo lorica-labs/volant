@@ -33,6 +33,10 @@
     - name: its status
       async_status:
         jid: "{{ job.ansible_job_id }}"
+    - name: waited for
+      command: echo waited
+      async: 30
+      poll: 1
     - name: on the other host
       command: echo delegated
       delegate_to: "{{ 'h2' if inventory_hostname == 'h1' else 'h1' }}"

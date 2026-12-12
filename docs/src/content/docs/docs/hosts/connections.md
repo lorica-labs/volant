@@ -195,7 +195,7 @@ With `-vvvv` the first line is `ESTABLISH PARAMIKO SSH CONNECTION FOR USER: <use
 
 Volant reaches a host one of two ways. For `ssh`, `local` and the connections listed above, it runs its agent on the host and sends it the tasks. For any other connection plugin the controller's ansible-core can load, no agent runs: each task that needs the host goes to Volant's Python helper, which loads the connection plugin, connects, runs the task's action plugin over it as `ansible-playbook` would, and closes the connection once the task is done. The items of a loop share one connection, as they do under `ansible-playbook`. ansible-core reads every option of the plugin from the host's variables, `ansible.cfg` and the environment, as it always does.
 
-Everything else about the run is unchanged: loops, `when`, `register`, `changed_when`, `failed_when`, `until` and `retries`, `ignore_errors`, `no_log`, `serial`, `delegate_to`, handlers, `async` with `poll: 0` and `async_status`, check mode and the recap. A task that runs on the controller, such as `debug` or `set_fact`, runs there as before.
+Everything else about the run is unchanged: loops, `when`, `register`, `changed_when`, `failed_when`, `until` and `retries`, `ignore_errors`, `no_log`, `serial`, `delegate_to`, handlers, `async` with `poll` or with `poll: 0` and `async_status`, check mode and the recap. A task that runs on the controller, such as `debug` or `set_fact`, runs there as before.
 
 - A plugin that cannot connect makes the host unreachable with the plugin's own message.
 - The lines the plugin prints at `-vvv`, such as `<host> ESTABLISH ... CONNECTION`, are printed under the task at the same verbosity.
@@ -204,6 +204,39 @@ Everything else about the run is unchanged: loops, `when`, `register`, `changed_
 - `become` takes the escalation method of the task, `sudo` or `su`, whether the task, its block or its play asks for it. Written as a template such as `become: "{{ item }}"`, it is rendered for each loop item.
 
 Each task pays for starting the plugin's connection, as `ansible-playbook` does, so this route is slower per task than the agent's.
+
+### Windows hosts over WinRM
+
+`ansible_connection: winrm` takes this route with ansible-core's own `ansible.builtin.winrm` plugin, which needs `pywinrm`: install the `windows` set of the [managed runtime](/docs/reference/runtime/) with `volant runtime install --extras windows`, or point `VOLANT_PYTHON` at a Python that has it. `ansible.builtin.winrm`, `-c winrm` and the `connection:` keyword name the same plugin.
+
+```yaml
+all:
+  hosts:
+    win1:
+      ansible_connection: winrm
+      ansible_user: Administrator
+      ansible_password: "{{ lookup('env', 'WIN_PASSWORD') }}"
+      ansible_winrm_transport: ntlm
+      ansible_winrm_server_cert_validation: ignore
+```
+
+The plugin reads its options as `ansible-playbook` does:
+
+| Variable | Default |
+|---|---|
+| `ansible_host`, `ansible_winrm_host` | the inventory name |
+| `ansible_user`, `ansible_winrm_user` | none |
+| `ansible_password`, `ansible_winrm_pass`, `ansible_winrm_password` | none |
+| `ansible_port`, `ansible_winrm_port` | 5986 |
+| `ansible_winrm_scheme` | `http` on port 5985, `https` on any other |
+| `ansible_winrm_path` | `/wsman` |
+| `ansible_winrm_transport` | `kerberos` for a user written `user@REALM`, else `ssl` over `https` and `plaintext` over `http` |
+| `ansible_winrm_connection_timeout` | none |
+| `ansible_winrm_kinit_cmd`, `ansible_winrm_kinit_mode`, `ansible_winrm_kinit_args`, `ansible_winrm_kinit_env_vars` | `kinit`, managed when a password is set |
+
+Any other `ansible_winrm_<name>` goes to pywinrm when it takes that argument: `server_cert_validation`, `ca_trust_path`, `cert_pem`, `cert_key_pem`, `read_timeout_sec`, `operation_timeout_sec`, `message_encryption`, `credssp_disable_tlsv1_2`, `kerberos_delegation` and the others. A name it does not take prints ansible-core's warning, `ansible_winrm_<name> unsupported by pywinrm (is an up-to-date version of pywinrm installed?)`.
+
+The transports of a list are tried in order. When none connects, the host is unreachable with their errors joined, such as `ssl: <error>, ntlm: <error>`; a refused password reads `<transport>: the specified credentials were rejected by the server`. A connection that times out fails the task with `the connection attempt timed out` and leaves the host reachable, as it does under `ansible-playbook`. The transports that work from the managed runtime are listed on the [runtime page](/docs/reference/runtime/).
 
 ### Connections that keep a process
 
@@ -356,7 +389,7 @@ Over a `local` connection `sudo` runs as ansible-core's local connection runs it
 
 `become_method` is `sudo` or `su`. Any other method is not supported yet, and so are the fully qualified spellings `ansible.builtin.sudo` and `ansible.builtin.su`. Volant stops before a task runs and names the method, rather than escalating through a mechanism you did not ask for. When a run escalates and the method comes from `--become-method`, `ansible.cfg` or `ansible_become_method`, the run ends with exit code 2 before any task.
 
-`become_user` can be a template such as `{{ app_user }}`. One that changes per loop item is refused, because one batch escalates to one user.
+`become_user` can be a template such as `{{ app_user }}`. One that changes per loop item is rendered for each item, and an item that escalates to another user runs over a link of its own.
 
 `become_exe` and `become_flags` are read from the keyword and from `ansible_become_exe` and `ansible_become_flags`, the host variable winning. Both are split into words the way a shell splits them, and an unbalanced quote fails the task.
 
@@ -384,7 +417,7 @@ Over a `local` connection `su` runs on a terminal of its own. A wrong password f
 
 ## Not there yet
 
-- Windows hosts.
+- The `psrp` connection, `become_method: runas` and the action plugins of the Windows collections, such as `win_copy` and `win_reboot`.
 - The connection plugins other than `ssh` and `local`, listed in the [support matrix](/docs/reference/parity/#collection-connection).
 - `doas`, `pbrun` and the other become methods. They can be added as other ways to start the agent, without a protocol change.
 

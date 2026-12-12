@@ -199,9 +199,82 @@ fn walk_failure(c: &Compiled, failed: usize) -> Vec<&str> {
         if !structural(&c.steps[pos]) {
             seen.push(c.steps[pos].task.name.as_str());
         }
-        at = after_pending(c, pos, cleanup);
+        at = after_pending(c, pos, cleanup, None).and_then(|(next, end)| Some((next, end?)));
     }
     seen
+}
+
+/// The order a host walks the play after the step at `failed` has failed and a rescue takes it:
+/// the `always` sections in between, then that rescue and on from there.
+fn walk_rescued(c: &Compiled, failed: usize) -> Vec<&str> {
+    let rescue = rescuer(c, failed).expect("a rescue takes the failure");
+    let mut seen = Vec::new();
+    let mut at = cleanup_before(c, failed, Some(rescue));
+    let mut pos = failed;
+    while let Some((step, cleanup)) = at {
+        seen.push(c.steps[step].task.name.as_str());
+        pos = step;
+        at = after_pending(c, pos, cleanup, Some(rescue)).and_then(|(next, end)| {
+            let Some(end) = end else {
+                pos = next;
+                return None;
+            };
+            Some((next, end))
+        });
+    }
+    if seen.is_empty() {
+        pos = rescue_target(c, failed).expect("a rescue takes the failure");
+    }
+    seen.extend(walk(c, pos));
+    seen
+}
+
+/// Measured on ansible-core 2.19.12: a failure taken by an outer block's rescue leaves each
+/// inner block through its `always`, innermost first, before that rescue runs.
+#[test]
+fn a_rescued_failure_drains_the_inner_always_sections_first() {
+    let c = compiled(
+        r#"
+- hosts: all
+  tasks:
+    - block:
+        - block:
+            - block:
+                - name: fails
+                  command: "false"
+              always:
+                - name: innermost always
+                  command: "true"
+          rescue:
+            - name: middle rescue fails
+              command: "false"
+          always:
+            - name: middle always
+              command: "true"
+      rescue:
+        - name: outer rescue
+          command: "true"
+      always:
+        - name: outer always
+          command: "true"
+    - name: after
+      command: "true"
+"#,
+    );
+    assert_eq!(
+        walk_rescued(&c, index_of(&c, "fails")),
+        [
+            "innermost always",
+            "middle rescue fails",
+            "middle always",
+            "outer always",
+            "after"
+        ]
+    );
+    assert_eq!(
+        walk_rescued(&c, index_of(&c, "middle rescue fails")),
+        ["middle always", "outer rescue", "outer always", "after"]
+    );
 }
 
 const NESTED: &str = r#"

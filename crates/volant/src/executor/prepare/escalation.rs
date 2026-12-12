@@ -220,25 +220,20 @@ pub(super) fn become_for(
             .unwrap_or_else(|| defaults.become_user.clone()),
     };
     // `become_user: "{{ app_user }}"` is ordinary Ansible, and the rendered name keys the link,
-    // so it is resolved before the connection is opened. It renders against the task's variables
-    // and not one loop item's: the reference escalates per item, and this engine diverges there
-    // because one batch is one message to one agent under one user. The hint below names the
-    // keyword, and names the loop variable only on a task that actually loops.
+    // so it is resolved before the connection is opened. A name built from the loop item renders
+    // per item, see `escalation_for`. The hint below names the loop variable on a task that does
+    // not loop.
     let user = if Templar::is_template(&user) {
         templar
             .render(&user, vars)
             .map_err(|err| {
-                let hint = match (task.loop_items.is_some(), user.contains(&task.loop_var)) {
-                    (true, true) => {
-                        ". A 'become_user' that changes per loop item is not supported yet: one \
-                         batch escalates to one user"
-                            .to_string()
-                    }
-                    (false, true) => format!(
+                let hint = if task.loop_items.is_none() && user.contains(&task.loop_var) {
+                    format!(
                         ". '{}' is only defined while a task loops, and this task has no 'loop'",
                         task.loop_var
-                    ),
-                    _ => String::new(),
+                    )
+                } else {
+                    String::new()
                 };
                 TemplateError(format!("rendering 'become_user' {user}: {}{hint}", err.0))
             })?

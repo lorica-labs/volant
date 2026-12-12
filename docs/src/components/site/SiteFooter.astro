@@ -69,6 +69,7 @@ const columns = [
   <div class="wrap legal">
     <span>{f.telemetry}</span>
     <span set:html={f.name} />
+    <span class="trademark">{f.trademark}</span>
   </div>
 </footer>
 
@@ -111,6 +112,7 @@ const columns = [
     letter-spacing: 0;
   }
   nav a {
+    padding-block: 0.15rem;
     transition: color 0.2s var(--ease);
   }
   nav a:hover {
@@ -125,6 +127,9 @@ const columns = [
     padding-top: 1.5rem;
     border-top: 1px solid var(--line);
     font-size: 0.8rem;
+  }
+  .trademark {
+    flex-basis: 100%;
   }
   @media (max-width: 52rem) {
     .grid {

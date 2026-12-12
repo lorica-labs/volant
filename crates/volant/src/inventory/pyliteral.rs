@@ -20,8 +20,24 @@ pub(crate) fn literal_eval(text: &str) -> Option<Value> {
     };
     // `literal_eval` strips leading blanks before it parses.
     parser.blank();
-    let lit = parser.expr()?;
+    let mut lit = parser.expr()?;
     parser.blank();
+    // A bare `1,5` is a tuple, as `1,` is, and the plugin makes it a list.
+    if parser.eat(",") {
+        let mut items = vec![lit];
+        loop {
+            parser.blank();
+            if parser.at == text.len() {
+                break;
+            }
+            items.push(parser.expr()?);
+            parser.blank();
+            if !parser.eat(",") {
+                break;
+            }
+        }
+        lit = Lit::List(items);
+    }
     (parser.at == text.len()).then_some(())?;
     lit.into_json()
 }

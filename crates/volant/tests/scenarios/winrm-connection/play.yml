@@ -1,0 +1,6 @@
+- name: Hosts behind winrm
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: a raw command
+      raw: echo hi

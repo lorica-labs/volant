@@ -150,8 +150,19 @@ pub(crate) fn after(c: &Compiled, pos: usize) -> usize {
 /// (`rescued=2`, exit 0), and a failure raised in a child block's `always` is taken by the
 /// parent's rescue with the rest of that `always` left unrun (`rescued=1`, exit 0).
 pub(crate) fn rescue_target(c: &Compiled, pos: usize) -> Option<usize> {
-    let (id, _) = ancestors(c, pos)
-        .find(|&(id, section)| section == Section::Body && !c.blocks[id].rescue.is_empty())?;
+    rescuer(c, pos).map(|id| rescue_start(c, pos, id))
+}
+
+/// The block whose `rescue` takes a failure at `pos`, as [`rescue_target`] describes it.
+pub(crate) fn rescuer(c: &Compiled, pos: usize) -> Option<usize> {
+    ancestors(c, pos)
+        .find(|&(id, section)| section == Section::Body && !c.blocks[id].rescue.is_empty())
+        .map(|(id, _)| id)
+}
+
+/// The first step of the rescue of block `id` for a host that failed at, or is draining an
+/// `always` on its way from, `pos`.
+pub(crate) fn rescue_start(c: &Compiled, pos: usize, id: usize) -> usize {
     // Entered like any other step: a rescue that opens on a block with an empty `block:` list
     // opens on that block's own rescue, which this failure has not entered. The rescues the
     // host was already inside travel with it, or the recovery of a block written inside one of
@@ -163,7 +174,7 @@ pub(crate) fn rescue_target(c: &Compiled, pos: usize) -> Option<usize> {
     // there, with a `rescue:` of its own - has nothing to run, and the reference still counts
     // `rescued=1` and exits 0, walking straight into whatever comes after. Guarding this the
     // way `after_failure` does would turn that into an unrescued failure instead.
-    Some(seek(c, c.blocks[id].rescue.start, &inside))
+    seek(c, c.blocks[id].rescue.start, &inside)
 }
 
 /// Where a host goes when the task at `pos` has just failed: the `always` section of the
@@ -178,8 +189,23 @@ pub(crate) fn rescue_target(c: &Compiled, pos: usize) -> Option<usize> {
 /// of two tasks in a nested block whose first task fails runs neither the second nor the step
 /// behind the nested block, and the recap reads `failed=2`.
 pub(crate) fn after_failure(c: &Compiled, pos: usize) -> Option<(usize, usize)> {
+    cleanup_before(c, pos, None)
+}
+
+/// The `always` section to drain on the way from `pos` to the block `until`, whose `rescue`
+/// takes the failure, as the pair `after_failure` answers; `None` when the host is at that
+/// rescue's door. Measured on ansible-core 2.19.12: a task failing inside a nested block runs
+/// the inner `always` and only then the rescue of the outer block (`ok=4 rescued=1`), as
+/// `PlayIterator` leaves each child block through its `always` before its parent fails over.
+/// With `until` at `None` the walk goes on to the play's end.
+pub(crate) fn cleanup_before(
+    c: &Compiled,
+    pos: usize,
+    until: Option<usize>,
+) -> Option<(usize, usize)> {
     let inside = entered(c, pos);
     ancestors(c, pos)
+        .take_while(|&(id, _)| Some(id) != until)
         .filter(|&(_, section)| section != Section::Always)
         .map(|(id, _)| {
             let always = &c.blocks[id].always;
@@ -206,10 +232,21 @@ pub(crate) fn after_failure(c: &Compiled, pos: usize) -> Option<(usize, usize)> 
 /// against that. Measured on ansible-core 2.19.12: a cleanup made of a nested block of two
 /// tasks runs both, and a nested block with an `always` of its own runs that too and then the
 /// step behind it, `ok=3 failed=1`.
-pub(crate) fn after_pending(c: &Compiled, pos: usize, cleanup: usize) -> Option<(usize, usize)> {
+///
+/// `rescue` is the block whose rescue takes the failure this drain is on the way to, if any:
+/// once the inner sections are done the host goes there, answered with no end at all.
+pub(crate) fn after_pending(
+    c: &Compiled,
+    pos: usize,
+    cleanup: usize,
+    rescue: Option<usize>,
+) -> Option<(usize, Option<usize>)> {
     let next = after(c, pos);
     if next < cleanup {
-        return Some((next, cleanup));
+        return Some((next, Some(cleanup)));
     }
-    after_failure(c, pos)
+    match cleanup_before(c, pos, rescue) {
+        Some((next, end)) => Some((next, Some(end))),
+        None => rescue.map(|id| (rescue_start(c, pos, id), None)),
+    }
 }

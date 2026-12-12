@@ -1,5 +1,5 @@
 ---
-sourceHash: d050e3999ac7
+sourceHash: 9917b8f2fbc1
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -23,6 +23,12 @@ Volant überspringt `./ansible.cfg`, wenn das Arbeitsverzeichnis für andere Ben
 Für jede Einstellung schlägt die Umgebungsvariable die Datei, und die Kommandozeilenoption schlägt beide. Schlüssel, die Volant nicht verwendet, werden ignoriert, so wie Ansible die ignoriert, die es nicht verwendet.
 
 Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und der Lauf geht mit den Standardwerten weiter. Volant gibt zuvor eine Warnung aus, was Ansible nicht tut: Eine Datei, die Sie geschrieben haben und die der Prozess nicht öffnen kann, verdient eine Zeile, und eine Warnung ändert den Exit-Code nicht.
+
+## [colors]
+
+<Option name="colors" id="colors" env="ANSIBLE_COLOR_*">
+  Jeder Schlüssel nennt die Farbe einer Zeilenart: `ok`, `changed`, `skip`, `error`, `unreachable`, `warn`, `debug`, `verbose` und `included`. Ein Wert ist ein Farbname (`red`, `bright cyan`, `dark gray`...), `colorN` für die 256-Farben-Palette, `rgbRGB` mit je einer Ziffer von 0 bis 5 oder `grayN`. Die Umgebungsvariable heißt `ANSIBLE_COLOR_` plus der Schlüssel in Großbuchstaben, etwa `ANSIBLE_COLOR_OK`. Ein unbekannter Name lässt die Standardfarbe. Der `[ERROR]`-Block nimmt in jeder Zeile `error`, und die Felder der Zusammenfassung nehmen die Farbe der Zeile, die sie zählen.
+</Option>
 
 ## [defaults]
 
@@ -76,6 +82,22 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="nocolor" id="defaults-nocolor" default="false" env="ANSIBLE_NOCOLOR">
   Färbt die Ausgabe nie. `force_color` schlägt es.
+</Option>
+
+<Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
+  Gibt die `skipping:`-Zeilen aus. Mit `False` fehlen sie, und ebenso das Banner eines Tasks, den jeder Host übersprungen hat: Ein Banner wartet auf die erste Zeile seines Tasks, die angezeigt wird. Die Zusammenfassung zählt die übersprungenen Tasks weiterhin. Wie in Ansible gelten `y`, `yes`, `on`, `true`, `t` und `1` in jeder Schreibweise als wahr und jedes andere Wort als falsch.
+</Option>
+
+<Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
+  Gibt die `ok:`-Zeilen aus. Mit `False` fehlen sie, und ebenso das Banner eines Tasks, dessen Hosts alle `ok` meldeten. Die Zeilen `changed:`, `failed:` und `included:` bleiben. Wird wie `display_skipped_hosts` gelesen.
+</Option>
+
+<Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
+  Setzt die Argumente des Tasks hinter seinen Namen im Banner, `TASK [debug msg=ok1]`, so wie sie im Playbook stehen. Ein `no_log`-Task zeigt keine. Ansible hängt eigene `_ansible_*`-Schlüssel an die Argumente eines Tasks an, der schon gelaufen ist: Bei ausgeschaltetem `display_ok_hosts` oder `display_skipped_hosts` kann sein Banner sie auflisten. Volant tut das nie. Wird wie `display_skipped_hosts` gelesen.
+</Option>
+
+<Option name="verbosity" id="defaults-verbosity" default="0" env="ANSIBLE_VERBOSITY">
+  Die Ausführlichkeit, mit der ein Lauf beginnt. Jedes `-v` fügt eine Stufe hinzu. Ein Wert, der keine ganze Zahl ist, beendet den Lauf mit Exit-Code 5.
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
@@ -216,6 +238,12 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="fact_caching_prefix" id="defaults-fact-caching-prefix" env="ANSIBLE_CACHE_PLUGIN_PREFIX">
   Wird jedem Cache-Dateinamen vorangestellt.
+</Option>
+
+## [diff]
+
+<Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
+  Zeigt Diffs wie `--diff`, ohne die Option. Wird wie `display_skipped_hosts` gelesen.
 </Option>
 
 ## [inventory]

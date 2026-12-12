@@ -47,7 +47,12 @@ pub struct PlaybookArgs {
     #[command(flatten)]
     pub connect: ConnectionArgs,
     /// Number of hosts to run at once.
-    #[arg(short = 'f', long = "forks", value_name = "FORKS")]
+    #[arg(
+        short = 'f',
+        long = "forks",
+        value_name = "FORKS",
+        allow_negative_numbers = true
+    )]
     pub forks: Option<usize>,
 
     #[command(flatten)]
@@ -123,7 +128,12 @@ pub struct HostsArgs {
     )]
     pub inventory: Vec<String>,
     /// Limit the run to this host pattern.
-    #[arg(short = 'l', long = "limit", value_name = "SUBSET")]
+    #[arg(
+        short = 'l',
+        long = "limit",
+        value_name = "SUBSET",
+        overrides_with = "limit"
+    )]
     pub limit: Option<String>,
 }
 

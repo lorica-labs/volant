@@ -1,5 +1,5 @@
 ---
-sourceHash: 93e42c829631
+sourceHash: 8866142f4eb9
 title: 块与 handler
 description: 失败如何在块中传递，rescue 和 always 做什么，以及 handler 何时运行。
 ---
@@ -26,7 +26,7 @@ description: 失败如何在块中传递，rescue 和 always 做什么，以及 
 
 | 外层块有 rescue 吗 | 会发生什么 |
 |---|---|
-| 有 | 主机运行最近的那个 rescue。汇总里把它计为 `rescued`，它仍留在 play 中。 |
+| 有 | 主机先由内向外运行失败 task 与最近的 rescue 之间每个块的 `always`，再运行那个 rescue。汇总里把它计为 `rescued`，它仍留在 play 中。 |
 | 没有 | 主机运行每个外层块的 `always`，由内向外，然后离开 play。 |
 
 在这个 rescue 内部，主机上会设置两个 fact：`ansible_failed_task`，即按原样书写的 task；以及 `ansible_failed_result`，即失败的那个结果。两者在块结束之后和后面的 play 中仍然可以读取。
@@ -37,9 +37,9 @@ description: 失败如何在块中传递，rescue 和 always 做什么，以及 
 
 ## always
 
-无论主体是成功、失败还是被 rescue，`always` 都会运行。在退出一个未被 rescue 的失败时它同样会运行，由最内层的块开始。
+无论主体是成功、失败还是被 rescue，`always` 都会运行。在退出一个失败时它同样会运行，由最内层的块开始，并且在更外层的任何 rescue 之前运行。
 
-`always` 内部的失败会结束该部分：其余内容被跳过，主机继续向外走，运行仍然包含它的每个块的 `always`。
+`always` 内部的失败会结束该部分：其余内容被跳过。之后主机像处理其他失败一样向外走，进入更外层最近的 rescue，或者运行仍然包含它的每个块的 `always`。
 
 ## 永远不会被 rescue 的情况
 

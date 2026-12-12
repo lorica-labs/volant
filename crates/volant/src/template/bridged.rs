@@ -393,7 +393,7 @@ fn revived(value: &serde_json::Value) -> Value {
 /// function.
 fn jinja_object(value: &Value) -> bool {
     if matches!(value.kind(), ValueKind::Plain | ValueKind::Invalid) {
-        return !super::bigint::is_big(value);
+        return !super::bigint::is_big(value) && !super::omit::is(value);
     }
     // Both are maps to minijinja, and would be sent as their attributes.
     if let Some(object) = value.as_object() {

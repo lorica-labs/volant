@@ -3,6 +3,8 @@
 import '../styles/site.css';
 import SiteHeader from '../components/site/SiteHeader.astro';
 import SiteFooter from '../components/site/SiteFooter.astro';
+import geist from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
+import { shareAlt } from '../lib/bench';
 import { localeOf, localize, locales, stripLocale, strings } from '../i18n';
 
 interface Props {
@@ -25,16 +27,31 @@ const alternates =
         ...locales.map((l) => ({ lang: l.lang, href: new URL(localize(l.code, page), Astro.site) })),
         { lang: 'x-default', href: new URL(page, Astro.site) },
       ];
-// The name search engines show for the site, read from the English home page only.
+// What search engines show for the site and the program, read from the English home page only.
 const website =
   page === '/' && code === 'en'
-    ? JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'WebSite',
-        name: 'Volant',
-        alternateName: 'Volant for Ansible',
-        url: 'https://volant.sh/',
-      })
+    ? JSON.stringify([
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: 'Volant',
+          alternateName: 'Volant for Ansible',
+          url: 'https://volant.sh/',
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          name: 'Volant',
+          description,
+          url: 'https://volant.sh/',
+          applicationCategory: 'DeveloperApplication',
+          operatingSystem: 'Linux, macOS',
+          softwareVersion: __VOLANT_VERSION__,
+          license: 'https://spdx.org/licenses/GPL-3.0-or-later.html',
+          downloadUrl: 'https://github.com/lorica-labs/volant/releases',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        },
+      ])
     : undefined;
 ---
 
@@ -48,6 +65,7 @@ const website =
     <link rel="canonical" href={canonical} />
     {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href={geist} as="font" type="font/woff2" crossorigin />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="alternate" type="application/rss+xml" title="Volant blog" href="/blog/rss.xml" />
     <meta property="og:title" content={fullTitle} />
@@ -57,7 +75,7 @@ const website =
     <meta property="og:image" content="https://volant.sh/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Volant runs four Galaxy roles in 0.529 s where ansible-core takes 26.435 s." />
+    <meta property="og:image:alt" content={shareAlt} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://volant.sh/og.png" />
     {website && <script type="application/ld+json" set:html={website} />}

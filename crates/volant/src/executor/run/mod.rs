@@ -24,7 +24,7 @@ mod retry;
 mod transfer;
 
 pub(super) use argspec::refusal;
-pub(super) use async_job::{Polled, SHOWN, announce_retry, poll_job, polls, shown};
+pub(super) use async_job::{AgentLook, Polled, SHOWN, announce_retry, poll_job, polls, shown};
 pub(super) use batch::{first_batch_id, run_agent_batch};
 
 pub(super) use channel::Relinker;
@@ -40,6 +40,7 @@ pub use links::LocalPool;
 pub(super) use links::{item_link, link_for, release_at_barrier, reset_host};
 pub(super) use local::{run_local, set_fact_names};
 pub(super) use output::asks_to_be_hidden;
+pub(in crate::executor) use output::display_line;
 pub(crate) use output::{DEPRECATION_TEXT, RAISED_FAIL, RAISED_SKIP, drop_internal_keys};
 pub(super) use output::{classify, classify_as};
 pub(crate) use plugin::configured_pipelining;
@@ -48,8 +49,8 @@ pub(super) use plugin::protocol_task;
 pub(super) use plugin::{PluginStart, run_plugin_attempts, run_plugin_group, wait_or_stop};
 pub(super) use protomatter::DEBUG as PROTOMATTER_DEBUG;
 pub(super) use record::{
-    fact_targets, record_facts, record_inventory_results, record_local_facts, record_registered,
-    record_unrun,
+    FACT_HOST_KEY, fact_targets, record_facts, record_inventory_results, record_local_facts,
+    record_registered, record_unrun,
 };
 pub(super) use register::{
     failed_task_value, keep_item_tags, notified_handlers, registered_value, take_warnings,

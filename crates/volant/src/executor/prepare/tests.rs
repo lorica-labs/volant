@@ -763,7 +763,7 @@ fn become_follows_the_variable_then_the_task_then_the_play() {
     }
 }
 
-/// A per-item `become_user` and an unsupported method are refused by name.
+/// A `become_user` that does not render, and an unsupported method, are refused by name.
 #[test]
 fn a_become_that_cannot_be_honoured_says_why() {
     {
@@ -774,7 +774,7 @@ fn a_become_that_cannot_be_honoured_says_why() {
         t.loop_items = Some(json!(["root", "deploy"]));
         let err = become_for(&t, &plan(), &HostVars::default(), &defaults(), &templar).unwrap_err();
         assert!(
-            err.0.contains("become_user") && err.0.contains("per loop item"),
+            err.0.contains("rendering 'become_user' {{ item }}"),
             "{}",
             err.0
         );
@@ -997,6 +997,33 @@ fn a_delegate_is_the_inventory_s_host_or_an_implicit_one() {
         stranger.get("ansible_host"),
         Some(&json!("nosuch")),
         "an unknown name is an ssh target of that name, not a refusal"
+    );
+}
+
+/// A loop renders `delegate_to` per item: an item naming another host than the first carries its
+/// own delegate and link, and a loop whose items all name one host shares the task's link.
+#[rstest::rstest]
+#[case("[h2, h3, h2]", &[None, Some("h3"), None])]
+#[case("[h2, h2]", &[None, None])]
+#[case("[h2, h1]", &[None, Some("h1")])]
+fn a_loop_delegates_item_by_item(#[case] list: &str, #[case] own: &[Option<&str>]) {
+    let step = loaded(
+        &format!(
+            "- hosts: all\n  tasks:\n    - command: echo\n      delegate_to: \"{{{{ item }}}}\"\n      loop: {list}\n"
+        ),
+        Origin::default(),
+    );
+    let items = prepared(&step, &store_at(Path::new("."))).expect("prepared");
+    let delegates: Vec<Option<&str>> = items
+        .iter()
+        .map(|item| item.delegate.as_ref().and_then(|d| d.name.as_deref()))
+        .collect();
+    assert_eq!(delegates, own);
+    assert!(
+        items
+            .iter()
+            .filter_map(|item| item.delegate.as_ref())
+            .all(|d| matches!(d.transport, Some(Ok(_))))
     );
 }
 

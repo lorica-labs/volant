@@ -1,6 +1,6 @@
 ---
 import SiteLayout from '../../layouts/SiteLayout.astro';
-import { releases } from '../../lib/roadmap';
+import { planned } from '../../lib/roadmap';
 import { repo } from '../../nav';
 import { html, localePaths, localize, strings } from '../../i18n';
 
@@ -69,10 +69,10 @@ just check        # ${c.setupCheck}`;
       </div>
       <ol class="releases">
         {
-          releases.map((release) => (
+          planned.map((milestone) => (
             <li class="reveal">
-              <a class="mono" href={release.milestone}>{release.version}</a>
-              <p>{release.brings}</p>
+              <a href={milestone.milestone}>{milestone.name}</a>
+              <p>{milestone.brings}</p>
             </li>
           ))
         }

@@ -187,7 +187,8 @@ pub(super) enum Subscript {
 }
 
 pub(super) fn split_subscript(term: &str) -> Option<(&str, Subscript)> {
-    if !term.ends_with(']') {
+    // A `~regex` term is never split: its `[...]` is part of the expression.
+    if !term.ends_with(']') || term.starts_with('~') {
         return None;
     }
     let open = term.rfind('[')?;

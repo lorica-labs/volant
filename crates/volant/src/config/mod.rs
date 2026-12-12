@@ -3,7 +3,6 @@
 //! looks for them, with the matching environment variables taking precedence.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::executor::DEFAULT_CONNECT_TIMEOUT;
@@ -11,6 +10,7 @@ use crate::executor::DEFAULT_CONNECT_TIMEOUT;
 mod callbacks;
 mod color;
 mod defaults;
+mod display;
 mod docker;
 mod filters;
 pub(crate) use filters::rejected;
@@ -23,17 +23,19 @@ mod settings;
 mod vars_plugins;
 
 pub use callbacks::Callbacks;
+pub use display::Display;
+pub(crate) use display::cli_defaults;
 pub(crate) use locate::{defaults_value, interpreter_python, is_world_writable};
 use parse::parse;
 pub(crate) use parse::{error_tracebacks, strict_utf8};
 pub(crate) use paths::{configured_async_dir, expand_home};
 use paths::{default_collections_path, default_roles_path};
 pub use settings::HostNamedPaths;
-pub(crate) use settings::callback_flag;
 use settings::{
     boolean, cache_plugin, forks, gathering, host_named_dest_dirs, host_named_paths, integer,
     runtime_mode, switch, timeout_secs,
 };
+pub(crate) use settings::{callback_flag, task_debugger};
 pub use vars_plugins::VarsPlugins;
 
 /// Ansible's own default for `remote_tmp`, where the agent is cached on a host.
@@ -129,6 +131,9 @@ pub struct Config {
     pub pipelining: Option<(u8, bool)>,
     /// What the collections' connection plugins read from `ansible.cfg` and the environment.
     pub plugins: crate::transport::PluginSettings,
+    /// What shows on screen: the result lines, the banner arguments, the verbosity, the diffs and
+    /// the colours.
+    pub display: Display,
     /// `[defaults] enable_task_debugger` or `ANSIBLE_ENABLE_TASK_DEBUGGER`: a failed or
     /// unreachable task with no `debugger` keyword opens the debugger prompt.
     pub enable_task_debugger: bool,
@@ -356,6 +361,7 @@ impl Config {
             config.show_custom_stats = on;
         }
         color::read_env(&mut config)?;
+        config.display.env()?;
         callbacks::env(&mut config.callbacks)?;
         vars_plugins::env(&mut config.vars_plugins);
         // The environment wins over the file; an empty or unknown word reads as false, measured.
@@ -383,7 +389,7 @@ impl Config {
         {
             config.enable_task_debugger = on;
         }
-        TASK_DEBUGGER.store(config.enable_task_debugger, Ordering::Relaxed);
+        settings::set_task_debugger(config.enable_task_debugger);
         let cwd = std::env::current_dir().unwrap_or_default();
         if let Ok(value) = std::env::var("ANSIBLE_CACHE_PLUGIN") {
             config.fact_caching = cache_plugin(&value);
@@ -482,17 +488,6 @@ impl Config {
         paths::set_async_dir(config.async_dir.clone());
         Ok(config)
     }
-}
-
-/// `enable_task_debugger` as the last [`Config::load`] read it. The executor is handed the
-/// options of a run, not its configuration, and this is the one setting the debugger reads.
-/// One value per process: each load overwrites it, so two configurations loaded side by side
-/// share whichever came last, which holds while a process runs one playbook command.
-static TASK_DEBUGGER: AtomicBool = AtomicBool::new(false);
-
-/// Whether `enable_task_debugger` is on; off when no configuration was loaded.
-pub(crate) fn task_debugger() -> bool {
-    TASK_DEBUGGER.load(Ordering::Relaxed)
 }
 
 #[cfg(test)]

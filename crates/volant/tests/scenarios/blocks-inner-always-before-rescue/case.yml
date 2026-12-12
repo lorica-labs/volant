@@ -1,0 +1,7 @@
+# A failure an outer block rescues leaves every inner block through its `always` first, innermost
+# first; a failure inside one of those `always` sections goes straight to the rescue.
+runs:
+  - args: [inner-always.yml]
+  - args: [inner-rescue-fails.yml]
+  - args: [depth-three.yml]
+  - args: [always-fails.yml]

@@ -161,3 +161,43 @@ pub(super) fn ends_batch(
         || task.ignores_unreachable()
         || super::super::debugger::may_open(task, super::super::debugger::by_default(strategy))
 }
+
+/// The `environment` of the task at `step` as `ansible_failed_task` shows it: each layer
+/// rendered for `host`, as the reference's validated copy of a task with no loop holds it. A
+/// layer that does not render stays as written. Empty for a loop, which hands over the task as
+/// written.
+pub(super) fn environment(
+    (step, host, plan, live): (&Step, &str, &PlayPlan, &Progress),
+    templar: &Templar,
+    store: &Mutex<VarStore>,
+) -> Vec<serde_json::Value> {
+    let task = &step.task;
+    if task.environment.is_empty() || task.loop_items.is_some() {
+        return Vec::new();
+    }
+    let playbook_dir = store
+        .lock()
+        .expect("vars lock")
+        .playbook_dir()
+        .to_path_buf();
+    let vars = super::super::prepare::host_vars(
+        host,
+        plan,
+        &task.vars,
+        step.role,
+        step.include_params.as_deref(),
+        live,
+        templar,
+        store,
+        &step.origin,
+        &playbook_dir,
+    );
+    task.environment
+        .iter()
+        .map(|layer| {
+            templar
+                .render_value(layer, &vars)
+                .unwrap_or_else(|_| layer.clone())
+        })
+        .collect()
+}

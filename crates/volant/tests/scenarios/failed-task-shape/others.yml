@@ -1,0 +1,21 @@
+- hosts: hu
+  gather_facts: false
+  tasks:
+    - ping:
+      register: r
+      ignore_unreachable: true
+    - debug:
+        msg: "{{ r.keys() | sort }}"
+
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - fail: msg=no
+      failed_when: false
+      register: r
+    - debug: var=r
+    - block:
+        - include_tasks: nosuch.yml
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_task is defined }} {{ ansible_failed_result is defined }}"

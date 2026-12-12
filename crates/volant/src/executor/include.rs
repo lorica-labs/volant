@@ -368,7 +368,13 @@ pub(super) async fn report_include(
         let (outcome, result) = item.outcome(ignored, rescuable);
         if item.failed {
             if failure.is_none() {
-                failure = Some(item.result.clone());
+                // A file that could not load fails the host from the strategy, as for a loop
+                // below: measured on ansible-core 2.19.12, the rescue reads neither variable.
+                let mut failed = item.result.clone();
+                if item.load_failed {
+                    failed.0.insert(NO_FAILED_VARS.into(), json!(true));
+                }
+                failure = Some(failed);
             }
             any_failed = true;
         }

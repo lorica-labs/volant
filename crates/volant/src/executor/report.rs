@@ -382,7 +382,7 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
 }
 
 /// The `_ansible_` keys of every mapping inside `value`, taken out.
-fn strip_internal(value: &mut Value) {
+pub(super) fn strip_internal(value: &mut Value) {
     match value {
         Value::Object(map) => {
             map.retain(|k, _| !k.starts_with("_ansible_"));

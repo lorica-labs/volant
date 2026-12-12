@@ -10,10 +10,8 @@ use tokio::sync::{Semaphore, mpsc, watch};
 
 use crate::agent::AgentSource;
 use crate::compile::{Compiled, StepKind};
-use crate::inventory::Host;
-use crate::playbook::Play;
-use crate::render::Renderer;
 use crate::stats::{Outcome, Stats};
+use crate::{inventory::Host, playbook::Play, render::Renderer};
 
 use super::debugger;
 use super::driver::{Definitions, Marks, drive_host, mark_boundaries};

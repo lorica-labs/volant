@@ -30,9 +30,9 @@ use super::report::report_task;
 use super::run::{
     AgentLook, Asked, Attempt, DISCOVERED_INTERPRETER, Fallback, Found, ItemRetry, Polled,
     Relinker, Replayed, RetryLine, announce_retry, asked_interpreter, break_after, broke_before,
-    discovers_interpreter, discovery_due, fact_targets, failed_task_value, fallback, finish,
-    item_by_item, item_link, judge_attempt, legacy_discovery, link_for, local_timed_out,
-    notified_handlers, pause_lines, poll_job, polls, python_for, record_facts,
+    discovers_interpreter, discovery_due, fact_targets, failed_result_value, failed_task_value,
+    fallback, finish, item_by_item, item_link, judge_attempt, legacy_discovery, link_for,
+    local_timed_out, notified_handlers, pause_lines, poll_job, polls, python_for, record_facts,
     record_inventory_results, record_local_facts, record_registered, refusal, release_at_barrier,
     replayed, retry_plans, run_agent_batch, run_local, running_host_vars, shown, silent_discovery,
     stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
@@ -268,13 +268,14 @@ pub(super) async fn drive_host(
             if let Some(id) = rescuer(&c, index) {
                 let task = &c.steps[index].task;
                 if !std::mem::take(&mut peer_failure) && !result.0.contains_key(NO_FAILED_VARS) {
+                    let live = driver.progress.borrow().clone();
+                    let step = (&*c.steps[index], name.as_str(), &*plan, &live);
+                    let failed =
+                        failed_task_value(task, rendered::environment(step, &templar, &store));
                     let mut vars = store.lock().expect("vars lock");
-                    vars.set_host_fact(&name, "ansible_failed_task", failed_task_value(task));
-                    vars.set_host_fact(
-                        &name,
-                        "ansible_failed_result",
-                        Value::Object(result.0.clone()),
-                    );
+                    vars.set_host_fact(&name, "ansible_failed_task", failed);
+                    let failed = failed_result_value(task, &result);
+                    vars.set_host_fact(&name, "ansible_failed_result", failed);
                 }
                 let Some(next) = driver.enter_rescue(&c, index, id).await else {
                     break 'run;

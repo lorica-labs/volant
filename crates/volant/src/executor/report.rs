@@ -129,8 +129,8 @@ pub(super) async fn report_task(
         .any(|(i, (_, r))| r.is_failed_among(decided) && !ignores(i))
         || (raised.is_some() && !task.ignores_errors());
     let any_failed = results.iter().any(|(_, r)| r.is_failed_among(decided));
-    let aggregate =
-        (is_loop && raised.is_none()).then(|| aggregate(task, results, dump, any_failed, censored));
+    let aggregate = (is_loop && raised.is_none())
+        .then(|| aggregate(task, results, labels, dump, any_failed, censored));
     // The result the debugger judges: the task's own, or the loop's aggregate.
     let judged = match &aggregate {
         Some((aggregate, _)) => Some(classify_as(
@@ -329,6 +329,7 @@ pub(super) async fn report_task(
 fn aggregate(
     task: &PlayTask,
     results: &[(Option<Value>, TaskResult)],
+    labels: &[Option<String>],
     dump: Dump,
     any_failed: bool,
     censored: bool,
@@ -343,6 +344,9 @@ fn aggregate(
             if let Some(items) = m.remove("results") {
                 m.insert(crate::render::LOOP_RESULTS.into(), items);
             }
+            // The label each item showed, which a rescue reads as `_ansible_item_label`.
+            let labels = serde_json::json!(labels);
+            m.insert(super::run::ITEM_LABELS.into(), labels);
             TaskResult(m)
         }
         _ => TaskResult::default(),

@@ -1,0 +1,30 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    things: [{name: one}, {name: two}]
+  tasks:
+    - block:
+        - fail:
+            msg: boom
+          loop: "{{ things }}"
+          loop_control:
+            label: "{{ item.name }}"
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_result.results | map(attribute='_ansible_item_label') | list }}"
+    - block:
+        - fail:
+            msg: boom
+          loop: [1, 2]
+          loop_control:
+            label: fixed
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_result.results | map(attribute='_ansible_item_label') | list }}"
+    - block:
+        - fail:
+            msg: boom
+          loop: [1, 2]
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_result.results | map(attribute='_ansible_item_label') | list }}"

@@ -1852,6 +1852,8 @@ def owned_connection(link, context, task, task_vars, templar, kept=None, options
         )
     if not connection:
         raise AnsibleError("the connection plugin '%s' was not found" % name)
+    if connection is not kept and getattr(connection, "transport", None) == "psrp":
+        cache_csharp(connection)
     if task_vars.get("ansible_become") is not None:
         becomes = boolean(templar.template(task_vars["ansible_become"]))
     else:
@@ -2017,6 +2019,79 @@ def reconnect_pool_once(connection):
     shell.command = command
     for name in calls:
         setattr(connection, name, first(name))
+
+
+# The lines of ansible-core's `Ansible.ModuleUtils.AddType.psm1` [`cached_add_type`] writes
+# after: the check that a function given no code returns, and the end that returns the assembly.
+ADD_TYPE_START = """    if ($null -eq $References -or $References.Length -eq 0) {
+        return
+    }
+"""
+ADD_TYPE_END = """    # return the compiled assembly if PassThru is set.
+"""
+# What [`cached_add_type`] made of each `AddType.psm1` it read, by its base64 text.
+ADD_TYPES = {}
+
+
+def cache_csharp(connection):
+    """Sends the manifests of a `psrp` connection with [`cached_add_type`]'s `AddType.psm1`. A
+    runspace pool kept from one task to the next ([`linger`]) runs every task in one process,
+    where the C# a task compiled is still loaded when the next one compiles it again: about a
+    quarter of a second for `Ansible.Basic` on each module task."""
+    run = connection.exec_command
+
+    def exec_command(cmd, in_data=None, sudoable=True):
+        return run(cmd, in_data=cached_manifest(in_data), sudoable=sudoable)
+
+    connection.exec_command = exec_command
+
+
+def cached_manifest(in_data):
+    """`in_data` with the `AddType.psm1` of its manifest line made [`cached_add_type`]'s; as it
+    is when it holds no manifest or no `AddType.psm1` this helper knows."""
+    if not in_data or b'"scripts"' not in in_data:
+        return in_data
+    lines = in_data.split(b"\n")
+    for index, line in enumerate(lines):
+        if not line.startswith(b'{"scripts"'):
+            continue
+        manifest = json.loads(line)
+        script = manifest["scripts"].get("Ansible.ModuleUtils.AddType.psm1")
+        if not script:
+            return in_data
+        text = script["script"]
+        if text not in ADD_TYPES:
+            ADD_TYPES[text] = cached_add_type(text)
+        if ADD_TYPES[text] is None:
+            return in_data
+        script["script"] = ADD_TYPES[text]
+        lines[index] = json.dumps(manifest).encode()
+        return b"\n".join(lines)
+    return in_data
+
+
+def cached_add_type(encoded):
+    """The base64 `AddType.psm1` whose `Add-CSharpType` keeps each assembly it compiles in the
+    process, under a SHA-256 of the sources, the symbols and `-IgnoreWarnings`, and hands it back
+    when the same key comes again, in place of compiling it once more. A compile that fails
+    throws before it is kept, and one with warnings fails or keeps them quiet, so the task
+    prints what it would have. `None` for a text this helper does not know."""
+    source = base64.b64decode(encoded).decode("utf-8-sig")
+    if source.count(ADD_TYPE_START) != 1 or source.count(ADD_TYPE_END) != 1:
+        return None
+    source = source.replace(ADD_TYPE_START, ADD_TYPE_START + """    $cacheKey = "volant-csharp-" + [BitConverter]::ToString(
+        [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(
+            ($References -join "`0") + "|" + ($CompileSymbols -join ",") + "|" + $IgnoreWarnings.IsPresent)))
+    $cached = [AppDomain]::CurrentDomain.GetData($cacheKey)
+    if ($null -ne $cached) {
+        if ($PassThru) {
+            return $cached
+        }
+        return
+    }
+""").replace(ADD_TYPE_END, """    [AppDomain]::CurrentDomain.SetData($cacheKey, $compiled_assembly)
+""" + ADD_TYPE_END)
+    return base64.b64encode(source.encode("utf-8")).decode("ascii")
 
 
 def persistent(connection, handler, context, task):
@@ -2524,6 +2599,26 @@ def self_check():
         raise AssertionError("bytes that are not UTF-8 were turned into text")
     check_sources()
     check_reconnect()
+    check_csharp_cache()
+
+
+def check_csharp_cache():
+    """The manifest line gets the `AddType.psm1` that keeps its assemblies; the other lines, a
+    manifest without it and an `AddType.psm1` of another shape are sent as they are."""
+    def manifest(text):
+        script = base64.b64encode(text.encode()).decode()
+        return json.dumps({"scripts": {"Ansible.ModuleUtils.AddType.psm1": {"script": script}}})
+
+    known = "function Add-CSharpType {\n" + ADD_TYPE_START + "    compile\n" + ADD_TYPE_END + "}\n"
+    data = ("{\"name\": \"exec_wrapper\"}\n\0\0\0\0\n" + manifest(known)).encode()
+    sent = cached_manifest(data).split(b"\n")
+    assert sent[:2] == data.split(b"\n")[:2], sent[:2]
+    script = json.loads(sent[2])["scripts"]["Ansible.ModuleUtils.AddType.psm1"]["script"]
+    patched = base64.b64decode(script).decode()
+    assert patched.index("GetData($cacheKey)") < patched.index("compile"), patched
+    assert patched.index("compile") < patched.index("SetData($cacheKey"), patched
+    for unchanged in (manifest("function Add-CSharpType { compile }").encode(), b"raw", None):
+        assert cached_manifest(unchanged) == unchanged, unchanged
 
 
 def check_reconnect():

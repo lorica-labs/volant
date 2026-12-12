@@ -164,6 +164,10 @@ const WINDOWS_NOTE: &str =
 /// The note of the escalation and the shells only a connection in [`WINDOWS_CONNECTIONS`] uses.
 const OVER_WINDOWS: &str = "ansible-core's plugin, over the winrm or psrp connection";
 
+/// The note of a collection's PowerShell module, which ansible-core wraps and sends over the
+/// connection.
+const WINDOWS_HOST: &str = "needs a Windows host: runs over the winrm or psrp connection";
+
 /// The note of a collection module or action plugin that needs a network device.
 const DEVICE: &str = "needs a device: runs over ansible-core's persistent connection";
 
@@ -455,8 +459,12 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
             rows.push(row(&format!("collection {kind}"), name, s, note));
         };
         for m in names(c, &["module"]) {
-            // A module that runs through an action plugin runs on the bridge, as that plugin.
+            // A module that runs through an action plugin runs on the bridge, as that plugin. A
+            // Windows module runs over winrm or psrp unless its action plugin waits.
             match (later(&m), c["module_action"][&m].as_str()) {
+                (Some("Windows"), action) if action.and_then(later).is_none() => {
+                    push("module", &m, Status::Runs, WINDOWS_HOST);
+                }
                 (Some(why), _) => push("module", &m, Status::Later, why),
                 (None, _) if device(&m) => push("module", &m, Status::Runs, DEVICE),
                 (None, Some(_)) => push("module", &m, Status::Runs, "through its action plugin"),
@@ -692,10 +700,10 @@ fn the_probes_classify_what_they_should() {
     ));
 }
 
-/// A Windows or network collection holds its modules and action plugins for later, while its
-/// filters, tests and lookups stay in scope.
+/// A Windows collection's modules run over winrm or psrp, except those behind an action plugin
+/// that waits, and a network collection's filters stay in scope.
 #[test]
-fn a_windows_or_network_collection_waits_only_for_its_modules_and_actions() {
+fn a_windows_collection_waits_only_for_its_action_plugins() {
     let rows = matrix(&probe_dir("traits"));
     let of = |category: &str, prefix: &str| -> Vec<Status> {
         rows.iter()
@@ -704,9 +712,12 @@ fn a_windows_or_network_collection_waits_only_for_its_modules_and_actions() {
             .collect()
     };
     let windows_modules = of("collection module", "ansible.windows.");
-    assert!(!windows_modules.is_empty());
     assert!(
-        windows_modules.iter().all(|s| *s == Status::Later),
+        windows_modules.contains(&Status::Runs),
+        "{windows_modules:?}"
+    );
+    assert!(
+        windows_modules.contains(&Status::Later),
         "{windows_modules:?}"
     );
     let network_filters = of("collection filter", "ansible.netcommon.");

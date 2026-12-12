@@ -1,0 +1,5 @@
+{
+  "code": 4,
+  "stderr": "[ERROR]: Error processing keyword 'name': 'nope' is undefined\nOrigin: <golden-tmp>/play.yml:1:9\n\n1 - name: \"play {{ nope }}\"\n          ^ column 9\n\n",
+  "stdout": ""
+}

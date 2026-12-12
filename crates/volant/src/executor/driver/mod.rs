@@ -506,7 +506,7 @@ pub(super) async fn drive_host(
                 }
                 let label = {
                     let live = driver.progress.borrow().clone();
-                    let shown = render_name(step, &name, &plan, &live, &templar, &store);
+                    let shown = render_name(step, &name, &plan, &live, &templar, &store).0;
                     match step.role.and_then(|i| c.roles.get(i)) {
                         Some(role) => format!("{} : {shown}", role.name),
                         None => shown,

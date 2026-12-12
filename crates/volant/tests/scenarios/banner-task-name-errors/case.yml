@@ -1,0 +1,4 @@
+# A task name that does not render shows each error where it stood, with a warning.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+stderr: true

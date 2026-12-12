@@ -1,5 +1,5 @@
 ---
-sourceHash: 3b8706dcebc7
+sourceHash: f987e71c02e3
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---
@@ -75,6 +75,12 @@ description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、�
 - 带函数的 `sort(key=...)` 不可用。
 
 `.get()`、`.keys()`、`.values()` 和 `.items()` 这类方法，也适用于其他类似映射的值，例如 `hostvars` 和循环变量。
+
+### 数字
+
+`int` 和 `float` 的这些方法与 Python 中一致：`bit_length`、`bit_count`、`to_bytes`、`as_integer_ratio`、`conjugate` 和 `is_integer`，以及 float 的 `hex`。`real`、`imag`、`numerator` 和 `denominator` 可以作为属性读取。`bool` 算作 `int`，所以 `(true).real` 是 `1`。超过 128 位的整数在这里没有这些方法。
+
+重复次数小于一的字符串或列表（`'x' * -1`）为空。超出 float 范围的浮点字面量（例如 `1e400`）会报错 `name 'inf' is not defined`，与 ansible-core 相同。
 
 ### 字节
 

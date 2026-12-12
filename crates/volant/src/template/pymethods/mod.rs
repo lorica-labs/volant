@@ -17,6 +17,7 @@ pub(crate) mod format;
 pub(crate) mod limits;
 mod lists;
 pub(super) mod mutable;
+pub(super) mod numbers;
 mod percent;
 mod search;
 mod text;
@@ -110,6 +111,12 @@ fn call(state: &mut State, value: &Value, method: &str, args: &[Value]) -> Resul
             "object of type '{}' has no attribute '{method}'",
             type_of(value)
         )));
+    }
+    if let Some(answer) = numbers::call(value, method, args) {
+        if super::any_undefined(args) {
+            return Err(Error::from(ErrorKind::UndefinedError));
+        }
+        return answer;
     }
     minijinja_contrib::pycompat::unknown_method_callback(state, value, method, args)
 }

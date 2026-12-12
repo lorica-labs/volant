@@ -223,21 +223,21 @@ pub fn cases() -> Vec<(String, Case)> {
         })
         .collect();
     names.sort();
-    names
-        .into_iter()
-        .map(|dir| {
-            let text = std::fs::read_to_string(dir.join("expected.json")).expect("readable");
-            let name = dir
-                .file_name()
-                .expect("named")
-                .to_string_lossy()
-                .into_owned();
-            (
-                name,
-                serde_json::from_str(&text).expect("expected.json parses"),
-            )
-        })
-        .collect()
+    names.iter().map(|dir| case(dir)).collect()
+}
+
+/// The case recorded in `dir`, with its directory's name.
+pub fn case(dir: &Path) -> (String, Case) {
+    let text = std::fs::read_to_string(dir.join("expected.json")).expect("readable");
+    let name = dir
+        .file_name()
+        .expect("named")
+        .to_string_lossy()
+        .into_owned();
+    (
+        name,
+        serde_json::from_str(&text).expect("expected.json parses"),
+    )
 }
 
 /// `args` with the server's URL and `tmp` in place of their placeholders.

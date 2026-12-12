@@ -139,6 +139,14 @@ A file that exists but cannot be read is skipped, and the run continues with the
   `merge` lays a mapping over a mapping of the same name key by key, between every two variable sources and between two inventory sources. `replace` keeps the value of the higher source whole. The option is deprecated in Ansible, which still honours it and prints no warning for it.
 </Option>
 
+<Option name="precedence" id="defaults-precedence" env="ANSIBLE_PRECEDENCE">
+  The sources of group variables, merged in the order written: `all_inventory`, `groups_inventory`, `all_plugins_inventory`, `all_plugins_play`, `groups_plugins_inventory` and `groups_plugins_play`. A source left out is not read, and an unknown name gets a warning. See [Precedence and facts](/docs/variables/precedence/).
+</Option>
+
+<Option name="yaml_valid_extensions" id="defaults-yaml-valid-extensions" default=".yml, .yaml, .json" env="ANSIBLE_YAML_FILENAME_EXT">
+  The extensions of `group_vars` and `host_vars` files, in the order a name is looked up with them, and of the files the `yaml` and `constructed` inventory plugins accept. Role files and `include_vars` keep their own lists, as in ansible-core.
+</Option>
+
 <Option name="force_handlers" id="defaults-force-handlers" default="false" flag="--force-handlers" env="ANSIBLE_FORCE_HANDLERS">
   Run notified handlers even on hosts that failed.
 </Option>

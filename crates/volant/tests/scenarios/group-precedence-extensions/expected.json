@@ -1,0 +1,6 @@
+[
+  {
+    "code": 0,
+    "stdout": "\nPLAY [web] *********************************************************************\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"inventory_all inventory_group inventory_group cust all unread\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  }
+]

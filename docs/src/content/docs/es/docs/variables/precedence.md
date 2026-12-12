@@ -1,5 +1,5 @@
 ---
-sourceHash: a9661c6c74f2
+sourceHash: 798c17477b87
 title: Precedencia y facts
 description: Qué fuente gana cuando dos definen la misma variable, las variables mágicas, y cómo se recopilan, nombran y guardan en caché los facts.
 ---
@@ -23,6 +23,8 @@ Cuando dos fuentes definen la misma variable, gana la que está más abajo en es
 13. `set_fact` y resultados registrados
 14. Parámetros de rol, y las `vars:` de una sentencia de include dinámico
 15. `--extra-vars`
+
+`precedence` (`ANSIBLE_PRECEDENCE`) reordena los puntos 2 a 4, y una fuente que no nombra no se lee. `yaml_valid_extensions` (`ANSIBLE_YAML_FILENAME_EXT`) fija qué extensiones puede tener un archivo de `group_vars` o `host_vars`.
 
 Un plugin de vars responde para `all`, para cada grupo del host y para el propio host, y se ordena con los ficheros `group_vars` y `host_vars` del mismo directorio: esos ficheros los lee `host_group_vars`, que también es un plugin de vars. Un plugin de un directorio `vars_plugins/` se ejecuta antes que `host_group_vars`, así que los ficheros le ganan. Un plugin que va después de `host_group_vars` en `vars_plugins_enabled` se ejecuta después y gana. Todos los plugins de vars salvo `host_group_vars` se ejecutan mediante ansible-core. Con `run_vars_plugins = start`, los plugins de vars se ejecutan una vez, al leer el inventario: lo que devuelven cuenta como variables del inventario, y no se leen los `group_vars` ni los `host_vars` del directorio del playbook, como en ansible-core.
 

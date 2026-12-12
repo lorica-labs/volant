@@ -60,16 +60,7 @@ impl InventoryPlugin for Constructed {
 
 /// `verify_file` of both plugins that read a config file: no extension, `.config` or YAML's.
 pub(super) fn verify_config(source: &Source) -> bool {
-    super::sources::file_with_extension(
-        source,
-        &[
-            None,
-            Some("config"),
-            Some("yaml"),
-            Some("yml"),
-            Some("json"),
-        ],
-    )
+    super::verify::yaml_file(source, &[".config"])
 }
 
 /// `_read_config_data`: the file as a mapping that names this plugin.

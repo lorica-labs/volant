@@ -1,5 +1,5 @@
 ---
-sourceHash: 4e2f407d4411
+sourceHash: 46b27776c5c8
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -138,6 +138,14 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="hash_behaviour" id="defaults-hash-behaviour" default="replace" env="ANSIBLE_HASH_BEHAVIOUR">
   `merge` 会在任意两个变量来源之间、以及两个 inventory 来源之间，把同名 mapping 按键逐个合并。`replace` 则完整保留优先级更高来源的值。该选项在 Ansible 中已弃用，但仍会生效，且不会给出警告。
+</Option>
+
+<Option name="precedence" id="defaults-precedence" env="ANSIBLE_PRECEDENCE">
+  组变量的来源，按书写顺序合并：`all_inventory`、`groups_inventory`、`all_plugins_inventory`、`all_plugins_play`、`groups_plugins_inventory` 和 `groups_plugins_play`。未列出的来源不会读取，未知名称会给出警告。见 [优先级与 facts](/docs/variables/precedence/)。
+</Option>
+
+<Option name="yaml_valid_extensions" id="defaults-yaml-valid-extensions" default=".yml, .yaml, .json" env="ANSIBLE_YAML_FILENAME_EXT">
+  `group_vars` 和 `host_vars` 文件的扩展名，按名称查找时的顺序排列；`yaml` 和 `constructed` inventory 插件接受的文件也由它决定。与 ansible-core 一样，role 文件和 `include_vars` 使用各自的列表。
 </Option>
 
 <Option name="force_handlers" id="defaults-force-handlers" default="false" flag="--force-handlers" env="ANSIBLE_FORCE_HANDLERS">

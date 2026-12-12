@@ -6,7 +6,7 @@ use std::process::Command;
 
 use serde_json::{Map, Value};
 
-use super::{Inventory, InventoryPlugin, ParseCx, PluginError, Source, ini, sources};
+use super::{Inventory, InventoryPlugin, ParseCx, PluginError, Source, ini, verify};
 
 mod values;
 use values::{script_origin, script_tagged, type_name, vault_not_text};
@@ -19,7 +19,7 @@ impl InventoryPlugin for Script {
     }
 
     fn verify(&self, source: &Source) -> bool {
-        sources::executable(source)
+        verify::executable(source)
     }
 
     /// Groups in the order the script gives them, then each host's variables: from

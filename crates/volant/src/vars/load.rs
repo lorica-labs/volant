@@ -76,8 +76,8 @@ pub(super) fn extend_except(
     }
 }
 
-/// `group_vars/` or `host_vars/`: for each name, the first of `name`, `name.yml`, `name.yaml`,
-/// `name.json` that exists, like `find_vars_files` of ansible-core. A directory contributes its
+/// `group_vars/` or `host_vars/`: for each name, the first of `name`, then `name` with each of
+/// `yaml_valid_extensions` in turn (`.yml`, `.yaml`, `.json` unless set), that exists, like `find_vars_files` of ansible-core. A directory contributes its
 /// files in name order, sub-directories walked in place, and only those with no extension or a
 /// YAML or JSON one. Hidden files and editor backups are ignored.
 pub(crate) fn load_vars_dir(dir: &Path) -> anyhow::Result<BTreeMap<String, Tagged>> {
@@ -92,7 +92,7 @@ pub(crate) fn load_vars_dir(dir: &Path) -> anyhow::Result<BTreeMap<String, Tagge
         if ignored(file_name) {
             continue;
         }
-        let (name, rank) = split_vars_extension(file_name);
+        let (name, rank) = split_vars_extension(file_name, super::yaml_extensions());
         let best = chosen
             .entry(name.to_string())
             .or_insert((rank, path.clone()));
@@ -135,7 +135,13 @@ fn vars_files_in(dir: &Path) -> Vec<PathBuf> {
             if ext.is_none() {
                 out.extend(vars_files_in(&path));
             }
-        } else if path.is_file() && (ext.is_none() || split_vars_extension(file_name).1 > 0) {
+        } else if path.is_file()
+            && ext.is_none_or(|ext| {
+                // Inside a directory the reference wants the extension listed with its dot.
+                let dotted = format!(".{}", ext.to_string_lossy());
+                super::yaml_extensions().contains(&dotted)
+            })
+        {
             out.push(path);
         }
     }
@@ -155,11 +161,21 @@ fn ignored(file_name: &str) -> bool {
     file_name.starts_with('.') || file_name.ends_with('~')
 }
 
-/// The name a variable file answers to and its rank among the spellings: 0 for none, then
-/// `.yml`, `.yaml`, `.json`; any other extension is part of the name.
-fn split_vars_extension(file_name: &str) -> (&str, usize) {
-    for (rank, ext) in [".yml", ".yaml", ".json"].into_iter().enumerate() {
-        if let Some(stem) = file_name.strip_suffix(ext) {
+/// The name a variable file answers to and its rank among the spellings: 0 for none, then each
+/// of `extensions` in order, a dot added to one written without; any other extension is part of
+/// the name.
+fn split_vars_extension<'a>(file_name: &'a str, extensions: &[String]) -> (&'a str, usize) {
+    for (rank, ext) in extensions.iter().enumerate() {
+        if ext.is_empty() {
+            continue;
+        }
+        let cut = file_name.strip_suffix(ext.as_str());
+        let stem = if ext.contains('.') {
+            cut
+        } else {
+            cut.and_then(|s| s.strip_suffix('.'))
+        };
+        if let Some(stem) = stem {
             return (stem, rank + 1);
         }
     }

@@ -1,0 +1,4 @@
+# `precedence` orders the sources of group variables and drops those it does not name, and
+# `yaml_valid_extensions` picks which variable files are read.
+runs:
+  - args: [-i, inv.yml, play.yml]

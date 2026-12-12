@@ -14,6 +14,7 @@ mod play_view;
 mod plugins;
 mod refresh;
 pub(crate) mod reserved;
+mod settings;
 mod shared;
 mod sources;
 mod store;
@@ -46,6 +47,7 @@ pub use load::{
 };
 pub(crate) use load::{hash_merge, load_vars_dir, merge_hash};
 pub use magic::ansible_version;
+pub(crate) use settings::yaml_extensions;
 pub use shared::HostEntry;
 pub use sources::HostSources;
 

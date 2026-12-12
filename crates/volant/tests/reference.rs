@@ -438,6 +438,17 @@ fn normalise(stdout: &str, unordered: &[regex::Regex]) -> String {
     )
     .expect("the pattern compiles");
     let stdout = ids.replace_all(&stdout, r#""id": "<id>""#);
+    // The OpenSSH of Windows words a refused connection its own way, with no address in it.
+    let stdout = if cfg!(windows) {
+        regex::Regex::new(
+            r"ssh: connect to host \S+ port [0-9]+: |banner exchange: Connection to UNKNOWN port -1: ",
+        )
+        .expect("the pattern compiles")
+        .replace_all(&stdout, "<ssh-connect>: ")
+        .into_owned()
+    } else {
+        stdout.into_owned()
+    };
     // The same in a result `result_format = yaml` dumps.
     let timed_yaml =
         regex::Regex::new(r"(?m)^( +)(start|end|delta): '[^']*'$").expect("the pattern compiles");
@@ -697,6 +708,13 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
                         concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/agents-debug").into()
                     }),
                 );
+                // A scenario reads `lookup('env', 'HOME')`, which a Windows shell need not set.
+                #[cfg(windows)]
+                if std::env::var_os("HOME").is_none()
+                    && let Some(home) = std::env::var_os("USERPROFILE")
+                {
+                    command.env("HOME", home);
+                }
                 command
                     .env(
                         "ANSIBLE_CONFIG",

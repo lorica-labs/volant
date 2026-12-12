@@ -89,6 +89,10 @@ pub(super) fn loop_options(
     })
 }
 
+/// A loop that is `omit` as a whole. Measured on ansible-core 2.19.12: no `Task failed: ` in
+/// front, and the error points at the loop's value.
+pub(in crate::executor) const OMIT_SCALAR: &str = "A template was resolved to an Omit scalar.";
+
 /// The items of a loop, each with its tags.
 pub(super) type LoopItems = Vec<(Value, Option<TagTree>)>;
 
@@ -109,9 +113,12 @@ pub(super) fn loop_list(
         .as_str()
         .and_then(crate::template::unknown::reason_in)
         .and_then(|_| crate::shadow::replay::recorded_items(task));
+    if rendered.as_str() == Some(crate::vars::omit_token()) {
+        return Err(TemplateError(OMIT_SCALAR.into()));
+    }
     let list = match (recorded, rendered) {
         (Some(items), _) => items.into_iter().map(|item| (item, None)).collect(),
-        (None, Value::Array(items)) => with_their_tags(items, tree.as_ref()),
+        (None, Value::Array(items)) => without_omit(items, tree.as_ref()),
         // `with_items` takes anything that is not a list as a list of one.
         (None, other) if task.with_items => vec![(other, tree)],
         (None, other) => {
@@ -127,6 +134,35 @@ pub(super) fn loop_list(
         list
     };
     Ok((list, tainted))
+}
+
+/// `items` without those that are `omit`, each kept one without the `omit` inside it at any
+/// depth, as the reference finalizes the loop's template: `[1, '{{ omit }}']` loops once, and
+/// `{k: '{{ omit }}'}` is `{}`. An item that lost a value inside it has tags that no longer line up
+/// with its elements, so it is bound as data.
+fn without_omit(items: Vec<Value>, tree: Option<&TagTree>) -> LoopItems {
+    let omit = crate::vars::omit_token();
+    let tree_of = |i| tree.and_then(|tree| tree.index(i)).cloned();
+    let items = items.into_iter().enumerate();
+    items
+        .filter(|(_, item)| item.as_str() != Some(omit))
+        .map(|(i, mut item)| {
+            if !holds_omit(&item) {
+                return (item, tree_of(i));
+            }
+            super::escalation::remove_omit(&mut item);
+            (item, Some(crate::tags::from_host(None)))
+        })
+        .collect()
+}
+
+fn holds_omit(value: &Value) -> bool {
+    match value {
+        Value::String(s) => s == crate::vars::omit_token(),
+        Value::Array(items) => items.iter().any(holds_omit),
+        Value::Object(map) => map.values().any(holds_omit),
+        _ => false,
+    }
 }
 
 /// `items`, the elements of a list whose tags are `tree`, each with its own.

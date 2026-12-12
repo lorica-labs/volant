@@ -238,7 +238,7 @@ impl Driver<'_> {
     /// asks this before moving on from a step it has queued and not yet run.
     pub(super) fn steps_over_a_splice_point(&self, compiled: &Compiled, pos: usize) -> bool {
         let next = match self.cleanup {
-            Some(end) => match after_pending(compiled, pos, end) {
+            Some(end) => match after_pending(compiled, pos, end, self.rescue.map(|(id, _)| id)) {
                 Some((next, _)) => next,
                 None => return false,
             },
@@ -312,10 +312,20 @@ impl Driver<'_> {
             return Some(pos + 1);
         }
         let next = match self.cleanup {
-            Some(end) => after_pending(&compiled, pos, end).map(|(next, end)| {
-                self.cleanup = Some(end);
-                next
-            }),
+            Some(end) => {
+                let rescue = self.rescue.map(|(id, _)| id);
+                after_pending(&compiled, pos, end, rescue).map(|(next, end)| {
+                    if let Some(end) = end {
+                        self.cleanup = Some(end);
+                    } else {
+                        // At the rescue: the `always` drained before the failure, if the rescue
+                        // sits inside it, is drained again from here on.
+                        let outer = self.rescue.take().and_then(|(_, outer)| outer);
+                        self.cleanup = outer.filter(|&end| next < end);
+                    }
+                    next
+                })
+            }
             None => Some(after(&compiled, pos)),
         };
         let Some(next) = next else {
@@ -325,9 +335,7 @@ impl Driver<'_> {
         // it - this destination, and the end of the section this host may be draining - moves by
         // however much it grew.
         let grown = self.stepped_over(pos + 1..next).await?;
-        if let Some(end) = self.cleanup.as_mut() {
-            *end += grown;
-        }
+        self.grow(grown);
         Some(next + grown)
     }
 
@@ -386,10 +394,8 @@ impl Driver<'_> {
     /// no splice will ever land, so `cleanup` stays where it is and the host carries on with the
     /// list it has, which is what `wait_past_splice` answers `false` for.
     pub(super) async fn wait_for_splice(&mut self, at: usize, before: usize) -> Option<()> {
-        if self.wait_past_splice(at).await?
-            && let Some(end) = self.cleanup.as_mut()
-        {
-            *end += self.plan.steps().steps.len() - before;
+        if self.wait_past_splice(at).await? {
+            self.grow(self.plan.steps().steps.len() - before);
         }
         Some(())
     }

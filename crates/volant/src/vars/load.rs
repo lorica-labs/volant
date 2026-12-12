@@ -76,16 +76,53 @@ pub(super) fn extend_except(
     }
 }
 
-/// `group_vars/` or `host_vars/`: for each entry, a file `name`, `name.yml`, `name.yaml`,
-/// `name.json`, or a directory `name/` whose files are merged in name order. Hidden files,
-/// editor backups and `.retry` files are ignored, like Ansible does.
+/// `group_vars/` or `host_vars/`: for each name, the first of `name`, `name.yml`, `name.yaml`,
+/// `name.json` that exists, like `find_vars_files` of ansible-core. A directory contributes its
+/// files in name order, sub-directories walked in place, and only those with no extension or a
+/// YAML or JSON one. Hidden files and editor backups are ignored.
 pub(crate) fn load_vars_dir(dir: &Path) -> anyhow::Result<BTreeMap<String, Tagged>> {
-    let mut out: BTreeMap<String, Tagged> = BTreeMap::new();
+    let mut chosen: BTreeMap<String, (usize, PathBuf)> = BTreeMap::new();
     let Ok(entries) = std::fs::read_dir(dir) else {
-        return Ok(out);
+        return Ok(BTreeMap::new());
+    };
+    for path in entries.filter_map(Result::ok).map(|e| e.path()) {
+        let Some(file_name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if ignored(file_name) {
+            continue;
+        }
+        let (name, rank) = split_vars_extension(file_name);
+        let best = chosen
+            .entry(name.to_string())
+            .or_insert((rank, path.clone()));
+        if rank < best.0 {
+            *best = (rank, path);
+        }
+    }
+    let mut out = BTreeMap::new();
+    for (name, (_, path)) in chosen {
+        let mut target = Tagged::default();
+        if path.is_dir() {
+            for file in vars_files_in(&path) {
+                target.extend(&load_group_file(&file)?);
+            }
+        } else {
+            target.extend(&load_group_file(&path)?);
+        }
+        out.insert(name, target);
+    }
+    Ok(out)
+}
+
+/// The variable files of a directory, in the order they are read: `_get_dir_vars_files`.
+fn vars_files_in(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
     };
     let mut paths: Vec<PathBuf> = entries.filter_map(Result::ok).map(|e| e.path()).collect();
     paths.sort();
+    let mut out = Vec::new();
     for path in paths {
         let Some(file_name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
@@ -93,29 +130,16 @@ pub(crate) fn load_vars_dir(dir: &Path) -> anyhow::Result<BTreeMap<String, Tagge
         if ignored(file_name) {
             continue;
         }
-        let name = strip_vars_extension(file_name).to_string();
-        let target = out.entry(name).or_default();
+        let ext = Path::new(file_name).extension();
         if path.is_dir() {
-            let mut inner: Vec<PathBuf> = std::fs::read_dir(&path)?
-                .filter_map(Result::ok)
-                .map(|e| e.path())
-                .collect();
-            inner.sort();
-            for file in inner.into_iter().filter(|p| p.is_file()) {
-                if file
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(ignored)
-                {
-                    continue;
-                }
-                target.extend(&load_group_file(&file)?);
+            if ext.is_none() {
+                out.extend(vars_files_in(&path));
             }
-        } else {
-            target.extend(&load_group_file(&path)?);
+        } else if path.is_file() && (ext.is_none() || split_vars_extension(file_name).1 > 0) {
+            out.push(path);
         }
     }
-    Ok(out)
+    out
 }
 
 /// A `group_vars` or `host_vars` file. The reference stops a vaulted one it cannot read with
@@ -128,16 +152,18 @@ fn load_group_file(path: &Path) -> anyhow::Result<Tagged> {
 }
 
 fn ignored(file_name: &str) -> bool {
-    file_name.starts_with('.') || file_name.ends_with('~') || file_name.ends_with(".retry")
+    file_name.starts_with('.') || file_name.ends_with('~')
 }
 
-fn strip_vars_extension(file_name: &str) -> &str {
-    for ext in [".yml", ".yaml", ".json"] {
+/// The name a variable file answers to and its rank among the spellings: 0 for none, then
+/// `.yml`, `.yaml`, `.json`; any other extension is part of the name.
+fn split_vars_extension(file_name: &str) -> (&str, usize) {
+    for (rank, ext) in [".yml", ".yaml", ".json"].into_iter().enumerate() {
         if let Some(stem) = file_name.strip_suffix(ext) {
-            return stem;
+            return (stem, rank + 1);
         }
     }
-    file_name
+    (file_name, 0)
 }
 
 /// A vaulted file that could not be read, with the reference's reason.
@@ -315,11 +341,10 @@ pub fn parse_extra_vars(items: &[String], base: &Path) -> anyhow::Result<Tagged>
             }
         } else {
             let (options, raw) = crate::splitter::parse_kv(item)?;
-            if let Some(word) = raw {
-                bail!("extra var '{word}' is not key=value");
-            }
+            // Words that are no `key=value` come back as the variable `_raw_params`.
             let map = options
                 .into_iter()
+                .chain(raw.map(|raw| ("_raw_params".to_string(), raw)))
                 .map(|(k, v)| (k, Value::String(yaml::literal_escapes(&v))))
                 .collect();
             inline(&mut out, &map);

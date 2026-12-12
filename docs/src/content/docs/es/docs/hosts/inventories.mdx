@@ -1,5 +1,5 @@
 ---
-sourceHash: e36caf7c110c
+sourceHash: 292af00bf209
 title: Inventarios y caché de facts
 description: El formato de inventario que lee Volant, de dónde salen las variables de grupo y de host, la gramática de los patrones de hosts y cómo se conservan los facts entre ejecuciones.
 ---
@@ -76,7 +76,7 @@ Cuando el inventario define uno de los tres nombres, ese host responde también 
 
 ## Variables de grupo y de host
 
-Volant lee `group_vars/` y `host_vars/` junto a cada fuente y después junto al playbook, como archivos (`group_vars/web.yml`) o como directorios (`group_vars/web/*.yml`). [Precedencia](/es/docs/variables/precedence/) muestra dónde se sitúa cada capa.
+Volant lee `group_vars/` y `host_vars/` junto a cada fuente y después junto al playbook, como archivos (`group_vars/web.yml`) o como directorios (`group_vars/web/*.yml`). [Precedencia](/es/docs/variables/precedence/) muestra dónde se sitúa cada capa. Un directorio aporta los archivos sin extensión o con `.yml`, `.yaml` o `.json`, subdirectorios incluidos, por orden de nombre. Si existen `web/` y `web.yml`, solo se lee el directorio.
 
 Cuando un host está en varios grupos, gana el grupo más profundo. Entre grupos de la misma profundidad decide `ansible_group_priority` (gana el valor más alto) y después el nombre del grupo.
 

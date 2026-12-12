@@ -20,7 +20,7 @@ use crate::tags::Tagged;
 use crate::template::{inventory_yaml, yaml_mapping, yaml_node};
 use crate::vars::{ListedOrigin, VarStore};
 
-mod extra;
+pub(super) mod extra;
 mod graph;
 use graph::graph;
 

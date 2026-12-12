@@ -1053,7 +1053,7 @@ fn extra_vars_and_vars_files_are_read_or_refused_by_name() {
     {
         let tmp = tree();
         let dir = tmp.path();
-        write(dir, "play/group_vars/all.yml", "a: [1,\n");
+        write(dir, "play/group_vars/all", "a: [1,\n");
         let inv = Inventory::load(&dir.join("inventory/hosts.ini")).unwrap();
         let err = VarStore::new(
             &inv,
@@ -1062,7 +1062,7 @@ fn extra_vars_and_vars_files_are_read_or_refused_by_name() {
             Tagged::from(Map::new()),
         )
         .unwrap_err();
-        assert!(format!("{err:#}").contains("all.yml"));
+        assert!(format!("{err:#}").contains("group_vars/all"));
     }
     {
         let tmp = scratch();

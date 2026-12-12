@@ -56,9 +56,10 @@ impl Renderer {
                 OK
             };
             let name = if self.color {
+                // `%-37s` of the painted name: the escapes count towards the width, whatever
+                // colour they spell.
                 let painted = self.paint(host_style, host);
-                let width = HOST_COLUMN + (painted.len() - host.len());
-                format!("{painted:<width$}")
+                format!("{painted:<37}")
             } else {
                 format!("{host:<HOST_COLUMN$}")
             };

@@ -1,0 +1,26 @@
+[
+  {
+    "code": 0,
+    "stdout": "  hosts (2):\n    h1\n    h2\n"
+  },
+  {
+    "code": 0,
+    "stdout": "  hosts (2):\n    h1\n    h2\n"
+  },
+  {
+    "code": 0,
+    "stdout": "  hosts (2):\n    web01\n    web02\n"
+  },
+  {
+    "code": 0,
+    "stdout": "  hosts (2):\n    h3\n    h4\n"
+  },
+  {
+    "code": 0,
+    "stdout": "  hosts (1):\n    h2\n"
+  },
+  {
+    "code": 0,
+    "stdout": "  hosts (3):\n    h1\n    h2\n    web01\n"
+  }
+]

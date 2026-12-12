@@ -22,7 +22,10 @@ use crate::splitter::{parse_kv, parse_kv_raw};
 use crate::stats::{Outcome, Refusal};
 
 /// Runs `args` and returns the process exit code.
-pub fn adhoc(args: AdhocArgs) -> i32 {
+pub fn adhoc(mut args: AdhocArgs) -> i32 {
+    let (verbosity, diff) = crate::config::cli_defaults();
+    args.verbose = args.verbose.saturating_add(verbosity);
+    args.diff |= diff;
     // argparse acts on `--version` as it reads it, before the checks that follow the parse.
     if args.version {
         println!("{}", super::version::block("ansible", &[]));

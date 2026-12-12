@@ -1,5 +1,5 @@
 ---
-sourceHash: 93e42c829631
+sourceHash: 8866142f4eb9
 title: Bloques y handlers
 description: Cómo viaja un fallo por los bloques, qué hacen rescue y always, y cuándo se ejecutan los handlers.
 ---
@@ -26,7 +26,7 @@ El host mira hacia fuera desde la tarea fallida en busca de un bloque envolvente
 
 | Un bloque envolvente tiene rescue | Qué ocurre |
 |---|---|
-| Sí | El host ejecuta el rescue más cercano. Se cuenta como `rescued` en el recap y permanece en el play. |
+| Sí | El host ejecuta el `always` de cada bloque situado entre la tarea fallida y el rescue más cercano, del más interno al más externo, y después ese rescue. Se cuenta como `rescued` en el recap y permanece en el play. |
 | No | El host ejecuta el `always` de cada bloque envolvente, del más interno al más externo, y después abandona el play. |
 
 Dentro de ese rescue se definen dos facts en el host: `ansible_failed_task`, la tarea tal como se escribió, y `ansible_failed_result`, el resultado que falló. Ambos siguen siendo legibles después del bloque y en los plays posteriores.
@@ -37,9 +37,9 @@ Un fallo dentro de un `rescue` no lo captura el mismo bloque. Pasa al siguiente 
 
 ## always
 
-`always` se ejecuta tanto si el cuerpo tuvo éxito, falló o fue rescatado. Al salir de un fallo sin rescatar también se ejecuta, empezando por el bloque más interno.
+`always` se ejecuta tanto si el cuerpo tuvo éxito, falló o fue rescatado. Al salir de un fallo también se ejecuta, empezando por el bloque más interno, antes de cualquier rescue más externo.
 
-Un fallo dentro de un `always` termina esa sección: el resto se omite, y el host sigue hacia fuera ejecutando el `always` de cada bloque que aún lo envuelve.
+Un fallo dentro de un `always` termina esa sección: el resto se omite. Después el host sigue hacia fuera como con cualquier otro fallo, hacia el rescue más cercano más externo o a través del `always` de cada bloque que aún lo envuelve.
 
 ## Lo que nunca se rescata
 

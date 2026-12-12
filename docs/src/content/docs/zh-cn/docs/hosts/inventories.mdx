@@ -1,5 +1,5 @@
 ---
-sourceHash: e36caf7c110c
+sourceHash: 292af00bf209
 title: Inventory 与 facts 缓存
 description: Volant 读取的 inventory 格式、组变量和主机变量的来源、主机模式的语法，以及 facts 如何在多次运行之间保留。
 ---
@@ -76,7 +76,7 @@ ansible_ssh_common_args=-o ProxyJump=bastion
 
 ## 组变量与主机变量
 
-Volant 会读取每个来源旁边的 `group_vars/` 和 `host_vars/`，然后是 playbook 旁边的，形式可以是文件（`group_vars/web.yml`）或目录（`group_vars/web/*.yml`）。[优先级](/zh-cn/docs/variables/precedence/)说明了每一层所处的位置。
+Volant 会读取每个来源旁边的 `group_vars/` 和 `host_vars/`，然后是 playbook 旁边的，形式可以是文件（`group_vars/web.yml`）或目录（`group_vars/web/*.yml`）。[优先级](/zh-cn/docs/variables/precedence/)说明了每一层所处的位置。目录提供无扩展名或扩展名为 `.yml`、`.yaml`、`.json` 的文件（包括子目录），按名称顺序读取。`web/` 与 `web.yml` 同时存在时，只读取目录。
 
 当一台主机属于多个组时，层级更深的组优先。同一层级的组之间由 `ansible_group_priority` 决定（值越大越优先），然后是组名。
 

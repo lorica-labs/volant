@@ -9,12 +9,12 @@ import starlightLlmsTxt from 'starlight-llms-txt';
 import starlightScrollToTop from 'starlight-scroll-to-top';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { sep } from 'node:path';
+import { shareAlt } from './src/lib/bench.ts';
 import { locales } from './src/i18n/locales.ts';
 import { translateSidebar } from './src/i18n/sidebar.ts';
 import { anchorMap, staleTranslations } from './src/i18n/source-hash.mjs';
 
 const repo = 'https://github.com/lorica-labs/volant';
-const ogAlt = 'Volant runs four Galaxy roles in 0.529 s where ansible-core takes 26.435 s.';
 // The header shows the release the documentation describes, read from the workspace manifest.
 const version = readFileSync(new URL('../Cargo.toml', import.meta.url), 'utf8').match(/^version = "(.+)"$/m)[1];
 
@@ -117,7 +117,7 @@ export default defineConfig({
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://volant.sh/og.png' } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
         { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
-        { tag: 'meta', attrs: { property: 'og:image:alt', content: ogAlt } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: shareAlt } },
         { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://volant.sh/og.png' } },
       ],
       // Untranslated pages point search engines at the English page they show.

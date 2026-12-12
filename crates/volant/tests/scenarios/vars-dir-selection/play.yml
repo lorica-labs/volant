@@ -1,0 +1,14 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}
+          v={{ v | default('-') }}
+          a={{ from_a | default('-') }} c={{ from_c | default('-') }}
+          d={{ from_d | default('-') }} z={{ from_z | default('-') }}
+          in_dir={{ in_dir | default('-') }} in_file={{ in_file | default('-') }}
+          from_yml={{ from_yml | default('-') }} from_json={{ from_json | default('-') }}
+          h_dir={{ h_dir | default('-') }} h_txt={{ h_txt | default('-') }} h_v={{ h_v | default('-') }} h_file={{ h_file | default('-') }}
+          p_dir={{ p_dir | default('-') }} p_file={{ p_file | default('-') }}
+          ph_dir={{ ph_dir | default('-') }} ph_file={{ ph_file | default('-') }}

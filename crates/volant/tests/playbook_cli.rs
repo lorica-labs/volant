@@ -8402,7 +8402,11 @@ fn a_link_named_ansible_playbook_behaves_as_the_playbook_subcommand() {
     let bad = run(Command::new(&link), &["--no-such-option"]);
     assert_eq!(bad.status.code(), Some(2));
     let text = String::from_utf8_lossy(&bad.stderr);
-    assert!(text.starts_with("ansible-playbook: error:"), "{text}");
+    assert!(text.starts_with("usage: ansible-playbook "), "{text}");
+    assert!(
+        text.contains("ansible-playbook: error: unrecognized arguments: --no-such-option"),
+        "{text}"
+    );
     assert!(!text.contains("ansible-playbook playbook"), "{text}");
 }
 

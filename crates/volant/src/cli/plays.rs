@@ -70,11 +70,14 @@ impl Plays<'_> {
 }
 
 /// Runs the playbooks and returns the process exit code.
-pub fn run(args: PlaybookArgs) -> i32 {
+pub fn run(mut args: PlaybookArgs) -> i32 {
     if args.version {
         println!("{}", super::announce::version_line());
         return 0;
     }
+    let (verbosity, diff) = crate::config::cli_defaults();
+    args.verbose = args.verbose.saturating_add(verbosity);
+    args.diff |= diff;
     super::run::drive(&args, &Plays::Files)
 }
 

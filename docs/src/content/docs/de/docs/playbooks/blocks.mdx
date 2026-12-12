@@ -1,5 +1,5 @@
 ---
-sourceHash: 93e42c829631
+sourceHash: 8866142f4eb9
 title: Blöcke und Handler
 description: Wie ein Fehler durch Blöcke wandert, was rescue und always tun und wann Handler laufen.
 ---
@@ -26,7 +26,7 @@ Der Host sucht vom fehlgeschlagenen Task aus nach außen nach einem umgebenden B
 
 | Ein umgebender Block hat ein rescue | Was geschieht |
 |---|---|
-| Ja | Der Host führt das nächstgelegene rescue aus. Es wird im Recap als `rescued` gezählt, und der Host bleibt im Play. |
+| Ja | Der Host führt das `always` jedes Blocks zwischen dem fehlgeschlagenen Task und dem nächstgelegenen rescue aus, den innersten zuerst, und dann dieses rescue. Es wird im Recap als `rescued` gezählt, und der Host bleibt im Play. |
 | Nein | Der Host führt das `always` jedes umgebenden Blocks aus, den innersten zuerst, und verlässt dann das Play. |
 
 In diesem rescue werden auf dem Host zwei Facts gesetzt: `ansible_failed_task`, der Task so, wie er geschrieben wurde, und `ansible_failed_result`, das Ergebnis, das fehlgeschlagen ist. Beide bleiben nach dem Block und in späteren Plays lesbar.
@@ -37,9 +37,9 @@ Ein Fehler in einem `rescue` wird nicht vom selben Block aufgefangen. Er geht an
 
 ## always
 
-`always` läuft, ob der Rumpf erfolgreich war, fehlgeschlagen ist oder aufgefangen wurde. Auf dem Weg hinaus aus einem nicht aufgefangenen Fehler läuft es ebenfalls, der innerste Block zuerst.
+`always` läuft, ob der Rumpf erfolgreich war, fehlgeschlagen ist oder aufgefangen wurde. Auf dem Weg hinaus aus einem Fehler läuft es ebenfalls, der innerste Block zuerst, vor jedem rescue weiter außen.
 
-Ein Fehler in einem `always` beendet diesen Abschnitt: Der Rest wird übersprungen, und der Host geht weiter nach außen und führt das `always` jedes Blocks aus, der ihn noch umgibt.
+Ein Fehler in einem `always` beendet diesen Abschnitt: Der Rest wird übersprungen. Danach geht der Host wie bei jedem anderen Fehler nach außen, zum nächsten rescue weiter außen oder durch das `always` jedes Blocks, der ihn noch umgibt.
 
 ## Was nie aufgefangen wird
 

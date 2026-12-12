@@ -1,0 +1,6 @@
+# ANSIBLE_DISPLAY_SKIPPED_HOSTS=false hides the `skipping:` lines and the banner of a task that
+# every host skipped; the `ok:` lines stay.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+env:
+  ANSIBLE_DISPLAY_SKIPPED_HOSTS: "false"

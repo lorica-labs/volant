@@ -1,0 +1,14 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - block:
+        - block:
+            - block:
+                - fail: msg=x
+              always:
+                - debug: msg=d3-always
+          always:
+            - debug: msg=d2-always
+      rescue:
+        - debug: msg=outer-rescue
+    - debug: msg=after

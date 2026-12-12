@@ -5,9 +5,11 @@ use std::io::Write;
 
 use anstream::{AutoStream, ColorChoice};
 pub(crate) use style::VERBOSE;
-use style::{CHANGED, DEBUG, FAILED, OK, SKIPPED, Style, UNREACHABLE, WARNING};
+pub(crate) use style::set_codes;
+use style::{CHANGED, DEBUG, FAILED, INCLUDED, OK, SKIPPED, Style, UNREACHABLE, WARNING};
 
 mod aggregate;
+mod banner;
 mod callback;
 mod error;
 mod json_doc;
@@ -88,6 +90,8 @@ pub struct Renderer {
     oneline: bool,
     /// `-t`: the directory the `tree` callback writes one file per host in.
     tree: Option<std::path::PathBuf>,
+    /// Which result lines show, and the banner held back for them.
+    shows: banner::Shows,
     /// Writing to stderr, which `set_choice` keeps.
     on_stderr: bool,
     /// The callbacks `callbacks_enabled` adds beside the stdout one.
@@ -158,6 +162,7 @@ impl Renderer {
             aggregates: Vec::new(),
             oneline: false,
             tree: None,
+            shows: banner::Shows::default(),
             on_stderr: false,
             python: None,
             python_stdout: false,
@@ -200,6 +205,7 @@ impl Renderer {
             aggregates: Vec::new(),
             oneline: false,
             tree: None,
+            shows: banner::Shows::default(),
             on_stderr: false,
             python: None,
             python_stdout: false,
@@ -294,7 +300,7 @@ impl Renderer {
     }
 
     pub fn task(&mut self, name: &str) {
-        self.banner(&format!("TASK [{name}]"));
+        self.task_banner("TASK", name);
     }
 
     /// What the reference prints when a playbook starts at `-vv`: its banner, at `-vvvv` the
@@ -323,7 +329,7 @@ impl Renderer {
     /// `RUNNING HANDLER [second handler]`, and `RUNNING HANDLER [base : base handler]` for one
     /// that came out of a role.
     pub fn handler(&mut self, name: &str) {
-        self.banner(&format!("RUNNING HANDLER [{name}]"));
+        self.task_banner("RUNNING HANDLER", name);
     }
 
     /// The line an include prints once the coordinator knows which hosts asked for what.
@@ -331,7 +337,7 @@ impl Renderer {
     /// Measured on ansible-core 2.19.12: `included: /abs/inc-a.yml for h1, h2` for a file, with
     /// the absolute path and the hosts in the play's own order; `included: base for h1` for a
     /// role, by its bare name; and `=> (item=1)` behind either when a loop asked for it. It is
-    /// painted like an `ok:` line, which is what the reference's own callback does with it.
+    /// painted with the `included` colour, cyan unless `[colors]` says otherwise.
     pub fn included(&mut self, what: &str, hosts: &[String], label: Option<&str>) {
         self.hear_included(what, hosts, label);
         if self.minimal.is_some() {
@@ -342,7 +348,8 @@ impl Renderer {
         }
         let item = label.map(|l| format!(" => (item={l})")).unwrap_or_default();
         let line = format!("included: {what} for {}{item}", hosts.join(", "));
-        let _ = writeln!(self.out, "{}", self.paint(OK, &line));
+        self.flush_banner();
+        let _ = writeln!(self.out, "{}", self.paint(INCLUDED, &line));
     }
 
     /// The ad hoc include's own result, before the first line of `host`. Measured on ansible-core

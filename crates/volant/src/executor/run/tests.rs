@@ -2240,6 +2240,7 @@ async fn plugin_item_on<R: Relink<FakeAgent>>(
             stop,
             &mut stop_broken,
             &mut logs,
+            &mut Vec::new(),
         )
         .await
     };

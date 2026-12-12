@@ -17,7 +17,9 @@ use crate::template::Templar;
 use crate::vars::HostVars;
 
 use super::item::run_plugin_item;
-use crate::executor::run::async_job::{Polled, announce_retry, async_dir, poll_job, polls, shown};
+use crate::executor::run::async_job::{
+    AgentLook, Look, Polled, announce_retry, async_dir, poll_job, polls, shown,
+};
 use crate::executor::run::channel::{AgentChannel, Relink};
 use crate::executor::run::output::TTY_KEY;
 use crate::executor::run::retry::{Attempt, Retry, RetryLine, judge_attempt};
@@ -80,6 +82,153 @@ impl PluginStart<'_> {
     }
 }
 
+/// What the helper's `Display` said for an item that ended its host unreachable, shown under the
+/// step as the driver shows it for a result that came back.
+async fn show_displays(start: &PluginStart<'_>, host: &str, displays: Vec<Value>) {
+    for event in displays {
+        if let Some((line, shade)) = crate::executor::run::display_line(&event) {
+            let _ = start
+                .tx
+                .send(crate::executor::coordinator::Event::Display {
+                    host: host.to_string(),
+                    index: start.index,
+                    line,
+                    shade,
+                    banner: true,
+                })
+                .await;
+        }
+    }
+}
+
+/// Waits for the job an item started, looking at it where it runs: over the agent's link, or
+/// through the helper for a connection it owns.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the item's link and run state, and the job it started"
+)]
+async fn wait_for_job<C: AgentChannel, R: Relink<C>>(
+    link: &mut C,
+    relink: &mut R,
+    host: &str,
+    batch_id: &mut u64,
+    start: &PluginStart<'_>,
+    task: &PlayTask,
+    item: &Item,
+    raw: TaskResult,
+    stop: &mut watch::Receiver<bool>,
+    stop_broken: &mut bool,
+    logs: &mut Vec<String>,
+) -> Polled {
+    if start.link.owned.is_some() {
+        let mut look = OwnedLook {
+            link: &mut *link,
+            relink: &mut *relink,
+            host,
+            batch_id: &mut *batch_id,
+            start,
+            task,
+            item,
+        };
+        poll_job(
+            &mut look,
+            host,
+            task,
+            item,
+            raw,
+            stop,
+            stop_broken,
+            logs,
+            start.tx,
+            start.index,
+        )
+        .await
+    } else {
+        let mut look = AgentLook {
+            link: &mut *link,
+            host,
+            batch_id: &mut *batch_id,
+        };
+        poll_job(
+            &mut look,
+            host,
+            task,
+            item,
+            raw,
+            stop,
+            stop_broken,
+            logs,
+            start.tx,
+            start.index,
+        )
+        .await
+    }
+}
+
+/// A look at a job a connection the helper owns started: ansible-core's own `async_status`, run
+/// there over that connection as `TaskExecutor._poll_async_result` runs it. Its shell plugin
+/// knows where the job's status is kept, so no directory is sent.
+struct OwnedLook<'a, 's, C, R> {
+    link: &'a mut C,
+    relink: &'a mut R,
+    host: &'a str,
+    batch_id: &'a mut u64,
+    start: &'a PluginStart<'s>,
+    task: &'a PlayTask,
+    item: &'a Item,
+}
+
+impl<C: AgentChannel, R: Relink<C>> Look for OwnedLook<'_, '_, C, R> {
+    async fn look(
+        &mut self,
+        ask: Task,
+        stop: &mut watch::Receiver<bool>,
+        stop_broken: &mut bool,
+        logs: &mut Vec<String>,
+    ) -> Result<Option<TaskResult>, Result<BatchOutcome, String>> {
+        let mut args = ask.args;
+        args.remove("_async_dir");
+        let mut status = self.task.clone();
+        status.module = "async_status".into();
+        status.async_val = 0;
+        status.poll = None;
+        let untrusted = std::collections::BTreeSet::new();
+        let mut warnings = Vec::new();
+        let context = crate::action_plugins::Context {
+            args: &args,
+            args_untrusted: &untrusted,
+            async_val: 0,
+            action: &status.module,
+            ..self.start.context(self.task, self.item, &mut warnings)
+        };
+        let mut plugin = crate::action_plugins::start(
+            crate::action_plugins::Kind::Bridged("async_status"),
+            context,
+        );
+        let mut displays = Vec::new();
+        let ran = run_plugin_item(
+            self.link,
+            self.relink,
+            self.host,
+            self.batch_id,
+            plugin.as_mut(),
+            &status,
+            self.item,
+            None,
+            &[],
+            None,
+            stop,
+            stop_broken,
+            logs,
+            &mut displays,
+        )
+        .await
+        .map(Some);
+        show_displays(self.start, self.host, displays).await;
+        ran
+    }
+}
+
 /// One item of a task an action plugin backs, attempt after attempt under `retries`/`until`.
 ///
 /// Each attempt starts the plugin afresh, so the whole sequence of sub-tasks runs again from its
@@ -121,7 +270,8 @@ pub(in crate::executor) async fn run_plugin_attempts<C: AgentChannel, R: Relink<
         attempt += 1;
         // The warnings of the attempt whose result is shown, not one copy per attempt.
         warnings.clear();
-        let raw = {
+        let mut displays = Vec::new();
+        let ran = {
             let mut plugin =
                 crate::action_plugins::start(start.kind, start.context(task, item, warnings));
             run_plugin_item(
@@ -138,26 +288,29 @@ pub(in crate::executor) async fn run_plugin_attempts<C: AgentChannel, R: Relink<
                 stop,
                 stop_broken,
                 logs,
+                &mut displays,
             )
-            .await?
+            .await
         };
+        show_displays(start, host, displays).await;
+        let raw = ran?;
         // A job an action plugin started is waited for as any other, before `until` reads it.
         let raw = if polls(task) {
-            match poll_job(
+            let polled = wait_for_job(
                 link,
+                relink,
                 host,
                 batch_id,
+                start,
                 task,
                 item,
                 raw,
                 stop,
                 stop_broken,
                 logs,
-                start.tx,
-                start.index,
             )
-            .await
-            {
+            .await;
+            match polled {
                 Polled::Done(result) => result,
                 Polled::Stopped => return Ok(None),
                 Polled::Ended(ended) => return Err(ended),

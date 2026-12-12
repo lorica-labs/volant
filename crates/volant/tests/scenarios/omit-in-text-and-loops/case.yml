@@ -1,0 +1,3 @@
+# `omit` prints nothing as a whole part of text and `<<Omit>>` inside an expression, fails the
+# JSON and YAML filters, and is left out of a loop's items.
+args: [-i, inv.ini, play.yml]

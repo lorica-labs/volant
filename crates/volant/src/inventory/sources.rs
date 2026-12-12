@@ -292,7 +292,9 @@ pub fn load_sources_with(
     match result {
         Ok(true) => {
             loaded.parsed = true;
-            loaded.inventory.reconcile();
+            if let Some(message) = loaded.inventory.reconcile() {
+                loaded.error = Some(Fatal { code: 1, message });
+            }
         }
         // What a source that failed part-way added stays, as the reference keeps it, but
         // `reconcile` does not run: the reference attaches groups to `all` once something

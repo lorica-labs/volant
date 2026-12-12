@@ -345,6 +345,7 @@ impl Renderer {
         if self.oneline {
             return;
         }
+        self.flush_banner();
         let mut text = block_text(block);
         if !self.errored.insert(text.clone()) {
             return;
@@ -420,6 +421,7 @@ impl Renderer {
         if self.json_unreachable(host, msg) {
             return;
         }
+        self.flush_banner();
         let results: Vec<serde_json::Value> = items
             .iter()
             .map(|(_, result)| {

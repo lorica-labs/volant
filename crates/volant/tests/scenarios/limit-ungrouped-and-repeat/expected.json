@@ -1,0 +1,22 @@
+[
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [ansible.builtin.debug] ***************************************************\nok: [h1] => {\n    \"msg\": \"h1\"\n}\nok: [h2] => {\n    \"msg\": \"h2\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \nh2                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [ansible.builtin.debug] ***************************************************\nok: [h1] => {\n    \"msg\": \"h1\"\n}\nok: [h2] => {\n    \"msg\": \"h2\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \nh2                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Specified inventory, host pattern and/or --limit leaves us with no hosts to target.\n",
+    "stdout": ""
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [ansible.builtin.debug] ***************************************************\nok: [h2] => {\n    \"msg\": \"h2\"\n}\n\nPLAY RECAP *********************************************************************\nh2                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  }
+]

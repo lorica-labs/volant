@@ -32,6 +32,9 @@ pub(super) fn set_up(
 ) -> anyhow::Result<Result<SetUp, i32>> {
     let config = crate::runtime::resolve::configured(Config::load()?);
     out.set_path_on_failure(config.show_task_path_on_failure);
+    let shows = &config.display;
+    out.set_display(shows.skipped_hosts, shows.ok_hosts, shows.args_to_stdout);
+    crate::render::set_codes(&shows.colors);
     playbook::set_deprecation_warnings(config.deprecation_warnings);
     crate::template::set_allow_broken_conditionals(config.allow_broken_conditionals);
     if let Some(path) = &config.log_path
@@ -90,8 +93,10 @@ fn load_inventory(
                 false,
             )));
         }
-        eprintln!("ERROR! The number of processes (--forks) must be >= 1");
-        return Ok(Err(2));
+        return Ok(Err(super::playbook_usage::refuse(
+            "The number of processes (--forks) must be >= 1",
+            false,
+        )));
     }
     let sources = inventory_sources(&args.hosts.inventory, &config);
     let bridge = Bridge::late();
@@ -110,6 +115,13 @@ fn load_inventory(
     let vars_plugins = &config.vars_plugins;
     super::vars_plugins::for_inventory(&mut config.inventory_plugins, vars_plugins, &playbook_dirs);
     bridge.set_plugin_dirs(playbook_dirs)?;
+    // Each inventory plugin reads `-e` before its source, so one that cannot be read fails them
+    // all and then ends the run.
+    let unreadable =
+        super::inventory::extra::unreadable(&args.extra_vars, &std::env::current_dir()?);
+    config.inventory_plugins.extra_vars_error = unreadable
+        .as_ref()
+        .map(|u| (u.message.clone(), u.origin.clone()));
     let loaded = load_sources_with(&sources, &config.inventory_plugins, &|| Arc::clone(&bridge));
     for note in &loaded.notes {
         match note {
@@ -125,6 +137,10 @@ fn load_inventory(
         }
         eprintln!("[ERROR]: {}", fatal.message);
         return Ok(Err(fatal.code));
+    }
+    if let Some(unreadable) = unreadable {
+        eprintln!("[ERROR]: {}", unreadable.text());
+        return Ok(Err(unreadable.code));
     }
     let inventory = loaded.inventory;
     // The reference checks the whole inventory, before any `--limit` and any playbook, and the

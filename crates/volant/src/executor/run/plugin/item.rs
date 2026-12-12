@@ -17,7 +17,9 @@ use crate::executor::run::async_job::async_dir;
 use crate::executor::run::batch::send_batch;
 use crate::executor::run::blob::{PUT_FILE_WAIT, blob_preflight, put_file_within};
 use crate::executor::run::channel::{AgentChannel, Relink};
-use crate::executor::run::interpreter::{mark_unsent, sub_task, unreachable_ending};
+use crate::executor::run::interpreter::{
+    mark_unsent, sub_task, take_unreachable_display, unreachable_ending,
+};
 use crate::executor::run::judge::timed_out;
 use crate::executor::run::transfer::{get_answer, get_file_within, put_answer};
 
@@ -51,6 +53,7 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
     stop: &mut watch::Receiver<bool>,
     stop_broken: &mut bool,
     logs: &mut Vec<String>,
+    displays: &mut Vec<serde_json::Value>,
 ) -> Result<TaskResult, Result<BatchOutcome, String>> {
     use crate::action_plugins::{Step, Sub, gone};
     use tokio::time::Instant;
@@ -191,6 +194,7 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
                 if !sent {
                     mark_unsent(&mut result);
                 }
+                take_unreachable_display(&mut result, displays);
                 return unreachable_ending(result);
             }
             Step::Wait(ready) => {

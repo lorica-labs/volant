@@ -11,7 +11,7 @@ use volant_protocol::modules::short_name;
 use volant_protocol::{BatchOutcome, TaskResult};
 
 use crate::agent::{AgentLink, AgentSource};
-use crate::compile::{Step, StepKind, after_failure, first, rescue_target};
+use crate::compile::{Step, StepKind, after_failure, first, rescue_target, rescuer};
 use crate::inventory::Host;
 use crate::profile::{Phase, micros};
 use crate::python::ModulePayload;
@@ -28,14 +28,14 @@ use super::prepare::{
 };
 use super::report::report_task;
 use super::run::{
-    Asked, Attempt, DISCOVERED_INTERPRETER, Fallback, Found, ItemRetry, Polled, Relinker, Replayed,
-    RetryLine, announce_retry, asked_interpreter, break_after, broke_before, discovers_interpreter,
-    discovery_due, fact_targets, failed_task_value, fallback, finish, item_by_item, item_link,
-    judge_attempt, legacy_discovery, link_for, local_timed_out, notified_handlers, pause_lines,
-    poll_job, polls, python_for, record_facts, record_inventory_results, record_local_facts,
-    record_registered, refusal, release_at_barrier, replayed, retry_plans, run_agent_batch,
-    run_local, running_host_vars, shown, silent_discovery, stamp_discovery, step_task, step_tasks,
-    take_warnings, task_fails,
+    AgentLook, Asked, Attempt, DISCOVERED_INTERPRETER, Fallback, Found, ItemRetry, Polled,
+    Relinker, Replayed, RetryLine, announce_retry, asked_interpreter, break_after, broke_before,
+    discovers_interpreter, discovery_due, fact_targets, failed_task_value, fallback, finish,
+    item_by_item, item_link, judge_attempt, legacy_discovery, link_for, local_timed_out,
+    notified_handlers, pause_lines, poll_job, polls, python_for, record_facts,
+    record_inventory_results, record_local_facts, record_registered, refusal, release_at_barrier,
+    replayed, retry_plans, run_agent_batch, run_local, running_host_vars, shown, silent_discovery,
+    stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
 };
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
@@ -96,6 +96,7 @@ pub(super) async fn drive_host(
         stop: options.stop.clone(),
         stop_broken: false,
         cleanup: None,
+        rescue: None,
         peer_fatal: None,
         place: pinned::place(&plan, &name),
     };
@@ -261,7 +262,7 @@ pub(super) async fn drive_host(
             // reads are written on the way in, and they outlive the block and the play -
             // measured, a task after the block and a task in the next play both still read
             // `ansible_failed_task`.
-            if let Some(next) = rescue_target(&c, index) {
+            if let Some(id) = rescuer(&c, index) {
                 let task = &c.steps[index].task;
                 if !std::mem::take(&mut peer_failure) && !result.0.contains_key(NO_FAILED_VARS) {
                     let mut vars = store.lock().expect("vars lock");
@@ -272,19 +273,10 @@ pub(super) async fn drive_host(
                         Value::Object(result.0.clone()),
                     );
                 }
-                let Some(grown) = driver.stepped_over(index + 1..next).await else {
+                let Some(next) = driver.enter_rescue(&c, index, id).await else {
                     break 'run;
                 };
-                // A rescue written **inside** the `always` this host was draining leaves the
-                // drain where it is, moved by whatever the splices grew in front of its end;
-                // one written outside ends it. Measured: `rest of the always` runs behind a
-                // rescued block written in a cleanup, and stops as soon as an include between
-                // the failure and that rescue grows the list.
-                driver.cleanup = match driver.cleanup {
-                    Some(end) if next < end => Some(end + grown),
-                    _ => None,
-                };
-                pos = next + grown;
+                pos = next;
             } else {
                 peer_failure = false;
                 // Measured on ansible-core 2.19.12: a task failing inside a nested block runs
@@ -317,7 +309,7 @@ pub(super) async fn drive_host(
             && let Some(index) = failed_index.take()
         {
             handlers_only = true;
-            driver.cleanup = None;
+            driver.recovered();
             let Some(next) = driver.advance(index).await else {
                 break 'run;
             };
@@ -650,6 +642,10 @@ pub(super) async fn drive_host(
                 {
                     break 'run;
                 }
+                forgiven = handlers_only && !explicit && driver.forgives(&mut forgivable);
+                if forgiven {
+                    break 'run;
+                }
                 // A host the flush's own mask leaves out reports the step and waits for the
                 // splice like everyone else, but it has not performed a flush: the handler steps
                 // behind it carry that same mask, so it runs none of them, and the line below
@@ -657,10 +653,6 @@ pub(super) async fn drive_host(
                 // flush it does reach. A host whose `when` left it out is in the same position,
                 // and walks past the handler steps the splice put behind the flush by reporting
                 // them.
-                forgiven = handlers_only && !explicit && driver.forgives(&mut forgivable);
-                if forgiven {
-                    break 'run;
-                }
                 if skipped_flush {
                     let grown = plan.steps().steps.len() - n;
                     driver.skipped(pos + 1..pos + 1 + grown).await;
@@ -1016,7 +1008,8 @@ pub(super) async fn drive_host(
                             // A host draining an `always` on its way out stays in the play.
                             "clear_host_errors" => {
                                 driver.meta(pos, MetaEffect::ClearHostErrors).await;
-                                (driver.cleanup, failed_index, failed) = (None, None, false);
+                                driver.recovered();
+                                (failed_index, failed) = (None, false);
                             }
                             "refresh_inventory" => {
                                 driver.meta(pos, MetaEffect::RefreshInventory).await;
@@ -1065,9 +1058,7 @@ pub(super) async fn drive_host(
                         let Some(grown) = driver.stepped_over(pos + 1..target).await else {
                             break 'run;
                         };
-                        if let Some(end) = driver.cleanup.as_mut() {
-                            *end += grown;
-                        }
+                        driver.grow(grown);
                         pos = target + grown;
                     } else {
                         let Some(next) = driver.advance(pos).await else {
@@ -1508,8 +1499,13 @@ pub(super) async fn drive_host(
                         let asked = asked_interpreter(target_vars, &templar);
                         payloads.insert(pos, (module, asked));
                     }
-                    // A task refused for its raw parameters fails before it is sent anywhere.
-                    if refusal(task).is_none() && discovers_interpreter(&task.module, target_vars) {
+                    // A task refused for its raw parameters fails before it is sent anywhere. A
+                    // connection the helper runs leaves discovery to ansible-core there, which
+                    // finds no interpreter to look for on a Windows host and prints nothing.
+                    if refusal(task).is_none()
+                        && !matches!(batch_transport, Some(Transport::Python(_)))
+                        && discovers_interpreter(&task.module, target_vars)
+                    {
                         let own = fallback(target_vars);
                         discovering.insert(pos, (!silent_discovery(target_vars), own));
                         if discovery_due(&store, &target) {
@@ -1997,9 +1993,12 @@ pub(super) async fn drive_host(
                         let Some(raw) = raw else { continue 'items };
                         let raw = if polls(task) && replayed.is_none() {
                             match poll_job(
-                                link,
+                                &mut AgentLook {
+                                    link,
+                                    host: &name,
+                                    batch_id: &mut batch_id,
+                                },
                                 &name,
-                                &mut batch_id,
                                 task,
                                 item,
                                 raw,

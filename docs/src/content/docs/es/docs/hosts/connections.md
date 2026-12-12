@@ -1,5 +1,5 @@
 ---
-sourceHash: 159c4aca9e0e
+sourceHash: b021090ef0e1
 title: Conexiones y become
 description: Cómo llega Volant a un host, las variables de host y los ajustes de ansible.cfg que lee, y cómo funciona become mediante sudo y su.
 ---
@@ -196,7 +196,7 @@ Con `-vvvv`, la primera línea es `ESTABLISH PARAMIKO SSH CONNECTION FOR USER: <
 
 Volant llega a un host por una de dos vías. Para `ssh`, `local` y las conexiones de la lista anterior, ejecuta su agente en el host y le envía las tareas. Para cualquier otro plugin de conexión que el ansible-core del controlador pueda cargar, no hay agente: cada tarea que necesita el host va al ayudante Python de Volant, que carga el plugin de conexión, se conecta, ejecuta por ella el plugin de acción de la tarea como lo haría `ansible-playbook` y cierra la conexión cuando la tarea termina. Los elementos de un bucle comparten una sola conexión, como con `ansible-playbook`. ansible-core lee cada opción del plugin de las variables del host, de `ansible.cfg` y del entorno, como siempre.
 
-Todo lo demás de la ejecución no cambia: bucles, `when`, `register`, `changed_when`, `failed_when`, `until` y `retries`, `ignore_errors`, `no_log`, `serial`, `delegate_to`, handlers, `async` con `poll: 0` y `async_status`, el modo de comprobación y el recap. Una tarea que se ejecuta en el controlador, como `debug` o `set_fact`, se ejecuta allí como antes.
+Todo lo demás de la ejecución no cambia: bucles, `when`, `register`, `changed_when`, `failed_when`, `until` y `retries`, `ignore_errors`, `no_log`, `serial`, `delegate_to`, handlers, `async` con `poll` o con `poll: 0` y `async_status`, el modo de comprobación y el recap. Una tarea que se ejecuta en el controlador, como `debug` o `set_fact`, se ejecuta allí como antes.
 
 - Un plugin que no puede conectarse deja el host inalcanzable con el mensaje del propio plugin.
 - Las líneas que el plugin imprime con `-vvv`, como `<host> ESTABLISH ... CONNECTION`, se imprimen bajo la tarea con la misma verbosidad.
@@ -205,6 +205,39 @@ Todo lo demás de la ejecución no cambia: bucles, `when`, `register`, `changed_
 - `become` usa el método de escalada de la tarea, `sudo` o `su`, lo pida la tarea, su bloque o su play. Escrito como plantilla, por ejemplo `become: "{{ item }}"`, se renderiza para cada elemento del bucle.
 
 Cada tarea paga el arranque de la conexión del plugin, como en `ansible-playbook`, así que esta vía es más lenta por tarea que la del agente.
+
+### Hosts Windows por WinRM
+
+`ansible_connection: winrm` toma esta vía con el plugin `ansible.builtin.winrm` de ansible-core, que necesita `pywinrm`: instale el conjunto `windows` del [runtime gestionado](/es/docs/reference/runtime/) con `volant runtime install --extras windows`, o haga que `VOLANT_PYTHON` apunte a un Python que lo tenga. `ansible.builtin.winrm`, `-c winrm` y la palabra clave `connection:` nombran el mismo plugin.
+
+```yaml
+all:
+  hosts:
+    win1:
+      ansible_connection: winrm
+      ansible_user: Administrator
+      ansible_password: "{{ lookup('env', 'WIN_PASSWORD') }}"
+      ansible_winrm_transport: ntlm
+      ansible_winrm_server_cert_validation: ignore
+```
+
+El plugin lee sus opciones como lo hace `ansible-playbook`:
+
+| Variable | Valor por defecto |
+|---|---|
+| `ansible_host`, `ansible_winrm_host` | el nombre del inventario |
+| `ansible_user`, `ansible_winrm_user` | ninguno |
+| `ansible_password`, `ansible_winrm_pass`, `ansible_winrm_password` | ninguno |
+| `ansible_port`, `ansible_winrm_port` | 5986 |
+| `ansible_winrm_scheme` | `http` en el puerto 5985, `https` en cualquier otro |
+| `ansible_winrm_path` | `/wsman` |
+| `ansible_winrm_transport` | `kerberos` para un usuario escrito `user@REALM`; si no, `ssl` sobre `https` y `plaintext` sobre `http` |
+| `ansible_winrm_connection_timeout` | ninguno |
+| `ansible_winrm_kinit_cmd`, `ansible_winrm_kinit_mode`, `ansible_winrm_kinit_args`, `ansible_winrm_kinit_env_vars` | `kinit`, gestionado cuando hay una contraseña |
+
+Cualquier otra variable `ansible_winrm_<name>` se pasa a pywinrm cuando acepta ese argumento: `server_cert_validation`, `ca_trust_path`, `cert_pem`, `cert_key_pem`, `read_timeout_sec`, `operation_timeout_sec`, `message_encryption`, `credssp_disable_tlsv1_2`, `kerberos_delegation` y los demás. Un nombre que no acepta muestra el aviso de ansible-core, `ansible_winrm_<name> unsupported by pywinrm (is an up-to-date version of pywinrm installed?)`.
+
+Los transportes de una lista se prueban en orden. Cuando ninguno conecta, el host queda inalcanzable con sus errores unidos, como `ssl: <error>, ntlm: <error>`; una contraseña rechazada da `<transport>: the specified credentials were rejected by the server`. Una conexión que agota el tiempo hace fallar la tarea con `the connection attempt timed out` y el host sigue alcanzable, como con `ansible-playbook`. Los transportes que funcionan desde el runtime gestionado aparecen en la [página del runtime](/es/docs/reference/runtime/).
 
 ### Conexiones que mantienen un proceso
 
@@ -385,7 +418,7 @@ En una conexión `local`, `su` se ejecuta en un terminal propio. Una contraseña
 
 ## Todavía no disponible
 
-- Hosts Windows.
+- La conexión `psrp`, `become_method: runas` y los action plugins de las colecciones Windows, como `win_copy` y `win_reboot`.
 - Los plugins de conexión distintos de `ssh` y `local`, enumerados en la [matriz de compatibilidad](/es/docs/reference/parity/#collection-connection).
 - `doas`, `pbrun` y los demás métodos de become. Se pueden añadir como otras formas de iniciar el agente, sin cambiar el protocolo.
 

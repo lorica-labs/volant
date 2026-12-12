@@ -1,5 +1,5 @@
 ---
-sourceHash: 354f9eb044e6
+sourceHash: 40fd5a4a758b
 title: Plantillas
 description: Jinja2 en el controlador, el modo estricto, las condiciones, los filtros, tests y lookups que ofrece Volant, y cómo se renderizan los archivos de plantilla.
 ---
@@ -148,7 +148,7 @@ La primera línea de un archivo de plantilla puede sobrescribir las opciones. Em
 #jinja2: variable_start_string:'[%', variable_end_string:'%]', trim_blocks: False
 ```
 
-Las claves son los seis delimitadores, `trim_blocks`, `lstrip_blocks`, `newline_sequence` y `keep_trailing_newline`. La línea gana a las opciones de la tarea. Una clave incorrecta, un tipo incorrecto o dos cadenas de inicio iguales hacen fallar el renderizado con el mensaje de ansible-core. La línea se elimina de la salida. Un `#jinja2:` que no está al principio mismo del archivo es texto plano.
+Las claves son los seis delimitadores, `trim_blocks`, `lstrip_blocks`, `newline_sequence`, `keep_trailing_newline`, `line_statement_prefix` y `line_comment_prefix`. La línea gana a las opciones de la tarea. Una clave incorrecta, un tipo incorrecto o dos cadenas de inicio iguales hacen fallar el renderizado con el mensaje de ansible-core. La línea se elimina de la salida. Un `#jinja2:` que no está al principio mismo del archivo es texto plano.
 
 `output_encoding` escribe UTF-8, UTF-8 con firma, Latin-1, ASCII, cp1252, ISO 8859-15, Shift JIS, UTF-16 y UTF-32, con los nombres y alias que conoce Python (`latin-1`, `iso8859_1`, `utf_16_le`, `windows-1252`). UTF-16 y UTF-32 sin orden escriben una marca de orden de bytes y después little-endian. Un carácter que la codificación no puede contener hace fallar la tarea con el mensaje de Python, que nombra el carácter y su posición. Cualquier otra codificación se rechaza por su nombre.
 

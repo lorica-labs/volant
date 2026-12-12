@@ -1,5 +1,5 @@
 ---
-sourceHash: 354f9eb044e6
+sourceHash: 40fd5a4a758b
 title: 模板
 description: 控制节点上的 Jinja2、严格模式、条件、Volant 提供的过滤器、测试器和 lookup，以及模板文件如何渲染。
 ---
@@ -148,7 +148,7 @@ Volant 没有某个名称的 Rust 版本时，这个名称就需要 Python。[�
 #jinja2: variable_start_string:'[%', variable_end_string:'%]', trim_blocks: False
 ```
 
-可用的键是六个分隔符、`trim_blocks`、`lstrip_blocks`、`newline_sequence` 和 `keep_trailing_newline`。这一行优先于 task 的选项。错误的键、错误的类型或两个相同的起始字符串，会让渲染失败，消息与 ansible-core 一致。这一行会从输出中删除。不在文件最开头的 `#jinja2:` 是纯文本。
+可用的键是六个分隔符、`trim_blocks`、`lstrip_blocks`、`newline_sequence`、`keep_trailing_newline`、`line_statement_prefix` 和 `line_comment_prefix`。这一行优先于 task 的选项。错误的键、错误的类型或两个相同的起始字符串，会让渲染失败，消息与 ansible-core 一致。这一行会从输出中删除。不在文件最开头的 `#jinja2:` 是纯文本。
 
 `output_encoding` 可以写出 UTF-8、带签名的 UTF-8、Latin-1、ASCII、cp1252、ISO 8859-15、Shift JIS、UTF-16 和 UTF-32，使用 Python 认识的名称和别名（`latin-1`、`iso8859_1`、`utf_16_le`、`windows-1252`）。没有指定字节序的 UTF-16 和 UTF-32 会写入字节顺序标记，之后使用小端序。编码无法容纳的字符会让 task 失败，消息来自 Python，指出该字符及其位置。其他任何编码都会按名称被拒绝。
 

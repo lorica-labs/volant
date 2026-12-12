@@ -97,6 +97,7 @@ pub(super) fn environment(base_dir: PathBuf, bridge: Option<&Arc<Bridge>>) -> En
             Ok(MutDict::from_entries(entries))
         },
     );
+    env.add_function(super::vm::statements::BARE_INCLUDE, super::include::bare);
     env.add_function(REM_KEY, |l: minijinja::Value, r: minijinja::Value| {
         percent(&l, &r, false)
     });

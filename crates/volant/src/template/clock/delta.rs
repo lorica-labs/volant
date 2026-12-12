@@ -267,8 +267,11 @@ fn arith(state: &State, left: &Value, right: &Value, add: bool) -> Result<Value,
             operand_type(right)
         )));
     }
-    // Neither operand is ours: minijinja's own operator, through an expression of the same
-    // environment, which this rewrite never touches.
+    if let Some(done) = crate::template::pymethods::numbers::plus(left, right, add) {
+        return done.map_err(python_raise);
+    }
+    // Neither operand is Python's or ours: minijinja's own operator, through an expression of the
+    // same environment, which this rewrite never touches.
     let expression = state
         .env()
         .compile_expression(if add { "l + r" } else { "l - r" })?;

@@ -1,0 +1,5 @@
+# `syslog_facility`, `no_target_syslog` and the SELinux special file systems reach a Python
+# module, and the host variables override the first two.
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, play.yml]

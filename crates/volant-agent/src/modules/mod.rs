@@ -14,7 +14,7 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 use volant_protocol::modules::{
     ArgStatus, CHECK_MODE_ARG, DIFF_ARG, MODULE_TMP_ARG, ModuleSpec, NO_LOG_ARG, RLIMIT_NOFILE_ARG,
-    arg_bool, short_name,
+    SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG, arg_bool, short_name,
 };
 use volant_protocol::{ExecPath, Ran, StagedFile, Task, TaskResult};
 
@@ -81,6 +81,33 @@ pub const MODULES: &[Module] = &[
     shell::MODULE,
 ];
 
+/// `args` as a Python module reads them: with the arguments the agent took out for its own
+/// modules put back, and the name `AnsibleModule` calls itself in its messages, `Unsupported
+/// parameters for (ping) module`. The reference's action sets that to the task's action, and
+/// without it the module names its own file, `basic.py`.
+fn for_python(
+    args: &Map<String, Value>,
+    [check_mode, diff, no_log]: [bool; 3],
+    python_only: &[Option<(String, Value)>],
+    module: &str,
+) -> Map<String, Value> {
+    let mut flagged = args.clone();
+    for (key, on) in [
+        (CHECK_MODE_ARG, check_mode),
+        (DIFF_ARG, diff),
+        (NO_LOG_ARG, no_log),
+    ] {
+        if on {
+            flagged.insert(key.into(), Value::Bool(true));
+        }
+    }
+    flagged.extend(python_only.iter().flatten().cloned());
+    flagged
+        .entry(MODULE_NAME_ARG)
+        .or_insert_with(|| Value::String(module.to_string()));
+    flagged
+}
+
 /// Runs a task, and says which code ran it. `Ran::micros` is left at 0 for the caller, which
 /// times the whole of this call.
 pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
@@ -90,6 +117,8 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
     let diff = args.remove(DIFF_ARG) == Some(Value::Bool(true));
     let no_log = args.remove(NO_LOG_ARG) == Some(Value::Bool(true));
     let pipelined = args.remove(MODULE_TMP_ARG) == Some(Value::Bool(true));
+    let python_only = [SYSLOG_FACILITY_ARG, SELINUX_SPECIAL_FS_ARG]
+        .map(|key| args.remove(key).map(|value| (key.to_string(), value)));
     let rlimit_nofile = args
         .remove(RLIMIT_NOFILE_ARG)
         .and_then(|n| n.as_u64())
@@ -145,22 +174,7 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
                     }
                 }
             }
-            let mut flagged = args.clone();
-            for (key, on) in [
-                (CHECK_MODE_ARG, check_mode),
-                (DIFF_ARG, diff),
-                (NO_LOG_ARG, no_log),
-            ] {
-                if on {
-                    flagged.insert(key.into(), Value::Bool(true));
-                }
-            }
-            // The name `AnsibleModule` calls itself in its messages, `Unsupported parameters for
-            // (ping) module`: the reference's action sets it to the task's action, and without it
-            // the module names its own file, `basic.py`.
-            flagged
-                .entry(MODULE_NAME_ARG)
-                .or_insert_with(|| Value::String(task.module.clone()));
+            let flagged = for_python(args, [check_mode, diff, no_log], &python_only, &task.module);
             let (run, timing) = crate::python::run(payload, &flagged, &context, cancelled);
             ran.fork_micros = timing.fork;
             ran.import_micros = timing.import;

@@ -195,12 +195,16 @@ pub(super) fn conditions(yaml: &Yaml, key: &str, context: &str) -> anyhow::Resul
     one_or_many(yaml, key, |node| condition(node, key, context))
 }
 
-/// What a `changed_when` or `failed_when` that is no expression holds: measured on ansible-core
-/// 2.19.12, `changed_when: 1` fails the task when it is judged, with `changed_when_result` set to
-/// [`MUST_BE_STRINGS`], rather than the load.
-/// The value as written follows it, as JSON, for `ansible_failed_task`.
+/// What a `when`, `until`, `changed_when` or `failed_when` that is no expression holds: measured on
+/// ansible-core 2.19.12, `when: 1` fails the task when it runs and `changed_when: 1` when it is
+/// judged, with `changed_when_result` set to [`MUST_BE_STRINGS`], rather than the load.
+/// The value as written follows it, as JSON with where it was written, for `ansible_failed_task`
+/// and the error block: see [`broken_condition`].
 pub(crate) const NOT_A_CONDITION: &str = "\u{1}volant: not a condition ";
 pub(crate) const MUST_BE_STRINGS: &str = "Conditional expressions must be strings.";
+/// The help the reference prints under [`MUST_BE_STRINGS`].
+pub(crate) const MUST_BE_STRINGS_HELP: &str = "Broken conditionals can be temporarily allowed \
+     with the `ALLOW_BROKEN_CONDITIONALS` configuration option.";
 
 pub(super) fn condition(node: &Yaml, key: &str, context: &str) -> anyhow::Result<String> {
     if let Some(data) = unsafe_expression(node) {
@@ -209,13 +213,29 @@ pub(super) fn condition(node: &Yaml, key: &str, context: &str) -> anyhow::Result
     match node {
         Yaml::Value(Scalar::String(s)) => Ok(s.to_string()),
         Yaml::Value(Scalar::Boolean(b)) => Ok(if *b { "True" } else { "False" }.to_string()),
-        other if matches!(key, "changed_when" | "failed_when") => {
-            Ok(format!("{NOT_A_CONDITION}{}", to_json(other)?))
+        other if matches!(key, "when" | "until" | "changed_when" | "failed_when") => {
+            let at = value_origin(other).map(|o| serde_json::json!([&*o.path, o.line, o.col]));
+            let held = serde_json::json!({"value": to_json(other)?, "at": at});
+            Ok(format!("{NOT_A_CONDITION}{held}"))
         }
         other => bail!(
             "{context}'{key}' must be an expression or a list of expressions, found {other:?}"
         ),
     }
+}
+
+/// A condition that is no expression: the value as written, and where it was written.
+pub(crate) fn broken_condition(condition: &str) -> Option<(Value, Option<Origin>)> {
+    let held: Value = serde_json::from_str(condition.strip_prefix(NOT_A_CONDITION)?).ok()?;
+    let at = held["at"].as_array().and_then(|at| {
+        let number = |i: usize| at.get(i)?.as_u64().and_then(|n| usize::try_from(n).ok());
+        Some(Origin {
+            path: at.first()?.as_str()?.into(),
+            line: number(1)?,
+            col: number(2)?,
+        })
+    });
+    Some((held["value"].clone(), at))
 }
 
 /// An expression written under `!unsafe`, kept as data whatever it holds: evaluating it is

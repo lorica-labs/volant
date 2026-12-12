@@ -1,5 +1,5 @@
 ---
-sourceHash: c2f7cefa4dae
+sourceHash: fea4b84f783c
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---
@@ -81,6 +81,8 @@ description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、�
 `int` 和 `float` 的这些方法与 Python 中一致：`bit_length`、`bit_count`、`to_bytes`、`as_integer_ratio`、`conjugate` 和 `is_integer`，以及 float 的 `hex`。`real`、`imag`、`numerator` 和 `denominator` 可以作为属性读取。`bool` 算作 `int`，所以 `(true).real` 是 `1`。超过 128 位的整数在这里没有这些方法。
 
 重复次数小于一的字符串或列表（`'x' * -1`）为空。超出 float 范围的浮点字面量（例如 `1e400`）会报错 `name 'inf' is not defined`，与 ansible-core 相同。
+
+`+` 和 `-` 遵循 Python 的类型规则。`'a' + 1` 会报错 `can only concatenate str (not "int") to str`；把普通文本加到 `escape` 得到的 `Markup` 值上时，会先转义该文本，与 `markupsafe` 相同。ansible-core 在这类错误中写出的是其惰性列表或字典类型名，Volant 则写 `list` 或 `dict`。
 
 ### 字节
 
@@ -240,6 +242,8 @@ Volant 会拒绝无法在没有风险的前提下加载的 YAML 文本。错误�
 - 主体中打印了表达式的 `{% set x %}...{% endset %}` 块会让结果成为字符串，即使其余部分是一个表达式。只含文本的块会保留类型。
 - 单独的 `dict` 和单独的 `dict.fromkeys` 不是结果，与 ansible-core 一致（`Type 'type' is unsupported for variable storage.`），在文本中打印为 `<class 'dict'>` 和 `<built-in method fromkeys of type object>`。
 - `now()` 返回的 `datetime` 只能与另一个 `datetime` 或 `timedelta` 进行 `+` 和 `-` 运算，不参与其他算术运算，并且它缺少方法 `date`、`time`、`astimezone` 和 `timetuple`。
+- 不带 `with context` 的 `{% import %}` 和 `{% from ... import %}` 仍让宏读取渲染时的变量，而 Jinja2 不会。
+- `Markup` 类型的结果（例如 `'<b>' | escape`）以普通文本保存，但不会给出 ansible-core 的警告 `Type 'Markup' is unsupported in variable storage, converting to 'str'.`
 
 ### 模板文件方面的缺口
 

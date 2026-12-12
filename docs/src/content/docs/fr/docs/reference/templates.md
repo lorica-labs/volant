@@ -1,5 +1,5 @@
 ---
-sourceHash: c2f7cefa4dae
+sourceHash: fea4b84f783c
 title: Référence du langage de modèles
 description: Les méthodes Python, les règles sur les chaînes, les expressions régulières et les limites du Jinja2 de Volant, avec chaque différence avec ansible-core.
 ---
@@ -81,6 +81,8 @@ Des méthodes comme `.get()`, `.keys()`, `.values()` et `.items()` fonctionnent 
 Ces méthodes de `int` et `float` fonctionnent comme en Python : `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` et `is_integer`, plus `hex` sur un float. `real`, `imag`, `numerator` et `denominator` se lisent comme attributs. Un `bool` compte comme un `int`, donc `(true).real` vaut `1`. Un entier de plus de 128 bits n'a aucune de ces méthodes ici.
 
 Une chaîne ou une liste répétée moins d'une fois (`'x' * -1`) est vide. Un littéral flottant trop grand pour un float, comme `1e400`, échoue avec `name 'inf' is not defined`, comme dans ansible-core.
+
+`+` et `-` suivent les types de Python. `'a' + 1` échoue avec `can only concatenate str (not "int") to str`, et ajouter un texte simple à une valeur `Markup` issue de `escape` échappe d'abord ce texte, comme le fait `markupsafe`. Là où ansible-core nomme dans une telle erreur son type paresseux de liste ou de dictionnaire, Volant dit `list` ou `dict`.
 
 ### Bytes
 
@@ -239,6 +241,8 @@ Volant refuse un texte YAML qu'il ne peut pas charger sans risque. L'erreur nomm
 - Un bloc `{% set x %}...{% endset %}` dont le corps affiche une expression fait du résultat une chaîne même quand le reste est une seule expression. Un bloc de texte seul garde le type.
 - `dict` seul et `dict.fromkeys` seul ne sont pas un résultat, comme dans ansible-core (`Type 'type' is unsupported for variable storage.`), et s'affichent `<class 'dict'>` et `<built-in method fromkeys of type object>` à l'intérieur d'un texte.
 - Un `datetime` venant de `now()` participe à `+` et `-` avec un autre `datetime` ou un `timedelta`, et à aucune autre arithmétique, et il n'a pas les méthodes `date`, `time`, `astimezone` et `timetuple`.
+- `{% import %}` et `{% from ... import %}` sans `with context` laissent encore les macros lire les variables du rendu. Jinja2 les en tient à l'écart.
+- Un résultat `Markup`, comme `'<b>' | escape`, est stocké en texte simple sans l'avertissement d'ansible-core `Type 'Markup' is unsupported in variable storage, converting to 'str'.`
 
 ### Manques des fichiers modèles
 

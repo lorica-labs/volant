@@ -1,0 +1,6 @@
+# A `when` or `until` that is no expression, `when: 1`: the playbook loads and the task fails
+# when it runs with `Conditional expressions must be strings.` at the value, whichever layer or
+# list item wrote it, with the reference's help line. `ansible_failed_task` keeps the value.
+runs:
+  - args: [-i, inv.ini, tasks.yml]
+  - args: [-i, inv.ini, role.yml]

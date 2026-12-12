@@ -11,6 +11,7 @@ mod callbacks;
 mod color;
 mod connection;
 mod defaults;
+mod deprecated;
 mod display;
 mod docker;
 mod filters;
@@ -22,6 +23,8 @@ mod parse;
 mod paths;
 mod run;
 mod settings;
+mod target;
+pub(crate) use target::target_args;
 mod vars_plugins;
 
 pub use callbacks::Callbacks;

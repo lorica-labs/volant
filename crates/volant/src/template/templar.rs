@@ -362,13 +362,22 @@ impl Templar {
                 expr,
                 ctx,
             );
-            let kept = mark
-                .then(|| marked(&value, &format!("<< error 1 - {} >>", failed.0)))
-                .flatten();
+            let said = if !mark {
+                Vec::new()
+            } else if super::missing::undefined_count(&value) == 1 {
+                vec![failed.0.clone()]
+            } else {
+                super::missing::all_reasons(expr, ctx)
+            };
+            let markers: Vec<String> = (1..)
+                .zip(&said)
+                .map(|(n, why)| format!("<< error {n} - {why} >>"))
+                .collect();
+            let kept = mark.then(|| marked(&value, &markers)).flatten();
             let Some(kept) = kept else {
                 return Err(failed);
             };
-            super::missing::MARKED.with(|m| *m.borrow_mut() = Some(failed.0));
+            super::missing::MARKED.with(|m| *m.borrow_mut() = Some(said));
             value = kept;
         }
         super::tagged::set_result(ctx, Some(&value));

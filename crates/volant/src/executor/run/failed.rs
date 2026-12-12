@@ -9,14 +9,15 @@ use crate::playbook::{Flag, PlayTask};
 
 use super::interpreter::action_fqcn;
 
-/// `changed_when` or `failed_when`, a condition that is no expression as it was written.
+/// A condition, or one that is no expression as it was written.
+fn written(condition: &str) -> Value {
+    crate::playbook::broken_condition(condition)
+        .map_or_else(|| json!(condition), |(value, _)| value)
+}
+
+/// `until`, `changed_when` or `failed_when`, each condition as [`written`] gives it.
 fn conditions(list: &[String]) -> Value {
-    let written = |s: &String| {
-        s.strip_prefix(crate::playbook::NOT_A_CONDITION)
-            .and_then(|raw| serde_json::from_str(raw).ok())
-            .unwrap_or_else(|| json!(s))
-    };
-    Value::Array(list.iter().map(written).collect())
+    Value::Array(list.iter().map(|c| written(c)).collect())
 }
 
 /// `ansible_failed_task`: the task that failed, as a rescue reads it.
@@ -110,7 +111,7 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, environment: Vec<V
             "tags" => strings(&task.tags),
             "throttle" => task.throttle.as_ref().map_or(json!(0), |t| t.value.clone()),
             "timeout" => json!(task.timeout.unwrap_or(0)),
-            "until" => strings(&task.until),
+            "until" => conditions(&task.until),
             "vars" => Value::Object(task.vars.as_map().clone()),
             // A condition written as a YAML boolean stays one, as the reference keeps it.
             "when" => Value::Array(
@@ -119,7 +120,7 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, environment: Vec<V
                     .map(|w| match w.as_str() {
                         "True" => json!(true),
                         "False" => json!(false),
-                        w => json!(w),
+                        w => written(w),
                     })
                     .collect(),
             ),

@@ -4,6 +4,7 @@
 //! `host_pattern_mismatch`, `retry_files_enabled`, `retry_files_save_path` and
 //! `inventory_unparsed_warning`.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
@@ -41,44 +42,11 @@ pub struct Run {
     pub retry_path: Option<PathBuf>,
     /// `[inventory] inventory_unparsed_warning`: warn when no source parsed.
     pub unparsed_warning: bool,
-    /// The [`RETIRED`] settings the file or the environment holds, one bit each.
-    retired: u8,
+    /// The `ansible.cfg` keys the file sets, by section.
+    ini_keys: BTreeSet<(String, String)>,
+    /// The deprecations of the settings the file or the environment sets.
+    deprecated: Vec<String>,
 }
-
-const NO_USE: &str = "Reason: This option is no longer used in the Ansible Core code base.\nAlternatives: There is no alternative at the moment. A different mechanism would have to be implemented in the current code base.";
-
-/// The settings ansible-core 2.19.12 deprecates that change nothing here: section, key, variable,
-/// name and reason, in the order it warns about them.
-const RETIRED: [(&str, &str, &str, &str, &str); 4] = [
-    (
-        "defaults",
-        "jinja2_extensions",
-        "ANSIBLE_JINJA2_EXTENSIONS",
-        "DEFAULT_JINJA2_EXTENSIONS",
-        "Reason: Jinja2 extensions have been deprecated\nAlternatives: Ansible-supported Jinja plugins (tests, filters, lookups).",
-    ),
-    (
-        "defaults",
-        "null_representation",
-        "ANSIBLE_NULL_REPRESENTATION",
-        "DEFAULT_NULL_REPRESENTATION",
-        NO_USE,
-    ),
-    (
-        "defaults",
-        "error_on_undefined_vars",
-        "ANSIBLE_ERROR_ON_UNDEFINED_VARS",
-        "DEFAULT_UNDEFINED_VAR_BEHAVIOR",
-        NO_USE,
-    ),
-    (
-        "jinja2",
-        "dont_type_filters",
-        "ANSIBLE_STRING_TYPE_FILTERS",
-        "STRING_TYPE_FILTERS",
-        "Reason: This option has no effect.\nAlternatives: None; native types returned from filters are always preserved.",
-    ),
-];
 
 impl Default for Run {
     fn default() -> Self {
@@ -91,7 +59,8 @@ impl Default for Run {
             retry_files: false,
             retry_path: None,
             unparsed_warning: true,
-            retired: 0,
+            ini_keys: BTreeSet::new(),
+            deprecated: Vec::new(),
         }
     }
 }
@@ -154,33 +123,25 @@ impl Run {
             }
             _ => {}
         }
-        if let Some(at) = RETIRED.iter().position(|r| (r.0, r.1) == (section, key)) {
-            self.retired |= 1 << at;
-        }
+        self.ini_keys.insert((section.to_string(), key.to_string()));
         Ok(())
     }
 
-    /// The deprecation of each retired setting that is set.
-    pub(crate) fn retired_notices(&self) -> impl Iterator<Item = String> + '_ {
-        RETIRED
-            .iter()
-            .enumerate()
-            .filter(|(at, _)| self.retired & (1 << at) != 0)
-            .map(|(_, (_, _, _, name, reason))| {
-                format!(
-                    "{name} option. {reason} This feature will be removed from ansible-core version 2.23."
-                )
-            })
+    /// The deprecation of each deprecated setting that is set, in the reference's words.
+    pub(crate) fn retired_notices(&self) -> impl Iterator<Item = &String> + '_ {
+        self.deprecated.iter()
     }
 
     /// The environment variables of the same settings, which win over the file. Ends by
     /// publishing the result for [`run`].
     pub(super) fn env(&mut self) -> anyhow::Result<()> {
-        for (at, retired) in RETIRED.iter().enumerate() {
-            if std::env::var_os(retired.2).is_some() {
-                self.retired |= 1 << at;
-            }
-        }
+        self.deprecated = super::deprecated::notices(
+            |var| std::env::var_os(var).is_some(),
+            |section, key| {
+                self.ini_keys
+                    .contains(&(section.to_string(), key.to_string()))
+            },
+        );
         let var = |name: &str| {
             std::env::var(name)
                 .ok()

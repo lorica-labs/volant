@@ -5,7 +5,7 @@
 use minijinja::value::{Tuple, ValueKind};
 use minijinja::{Error, State, Value, context};
 
-use super::args::{Call, index, raise, text};
+use super::args::{Call, index, raise, text, type_of};
 
 /// A number as Python holds it: an `int` (a `bool` included) or a `float`.
 enum Number {
@@ -38,6 +38,127 @@ impl Number {
             Self::Float(f) => Value::from(f),
         }
     }
+
+    #[expect(clippy::cast_precision_loss, reason = "Python's int to float")]
+    fn float(&self) -> f64 {
+        match *self {
+            Self::Int(n) => n as f64,
+            Self::Float(f) => f,
+        }
+    }
+}
+
+/// Python's `left + right`, or `left - right` when not `add`, for the values Python's types hold,
+/// with its `TypeError` sentence for the pairs it refuses. `None` leaves the pair to minijinja: an
+/// undefined value, a big integer, an object of the engine's. A `Markup` operand escapes the plain
+/// text it is added to, as `markupsafe` does.
+pub(in crate::template) fn plus(
+    left: &Value,
+    right: &Value,
+    add: bool,
+) -> Option<Result<Value, String>> {
+    let plain = |v: &Value| match v.kind() {
+        ValueKind::None | ValueKind::Bool | ValueKind::String | ValueKind::Seq | ValueKind::Map => {
+            true
+        }
+        ValueKind::Number => Number::of(v).is_some(),
+        _ => false,
+    };
+    if !plain(left)
+        || !plain(right)
+        || crate::template::bigint::is_big(left)
+        || crate::template::bigint::is_big(right)
+    {
+        return None;
+    }
+    let symbol = if add { '+' } else { '-' };
+    let refused = || {
+        Some(Err(format!(
+            "unsupported operand type(s) for {symbol}: '{}' and '{}'",
+            type_of(left),
+            type_of(right)
+        )))
+    };
+    if let (Some(a), Some(b)) = (Number::of(left), Number::of(right)) {
+        return match (a, b) {
+            (Number::Int(a), Number::Int(b)) => {
+                let n = if add {
+                    a.checked_add(b)
+                } else {
+                    a.checked_sub(b)
+                };
+                n.map(|n| Ok(Value::from(n)))
+            }
+            (a, b) => Some(Ok(Value::from(if add {
+                a.float() + b.float()
+            } else {
+                a.float() - b.float()
+            }))),
+        };
+    }
+    if !add {
+        return refused();
+    }
+    let (lk, rk) = (left.kind(), right.kind());
+    if lk == ValueKind::String && rk == ValueKind::String {
+        let text = |v: &Value, safe: bool| {
+            let s = v.as_str().unwrap_or_default();
+            if safe {
+                s.to_string()
+            } else {
+                markup_escape(s)
+            }
+        };
+        let safe = left.is_safe() || right.is_safe();
+        if !safe {
+            return Some(Ok(Value::from(format!("{left}{right}"))));
+        }
+        let joined = text(left, left.is_safe()) + &text(right, right.is_safe());
+        return Some(Ok(Value::from_safe_string(joined)));
+    }
+    if lk == ValueKind::Seq && rk == ValueKind::Seq && left.is_tuple() == right.is_tuple() {
+        let (Ok(l), Ok(r)) = (left.try_iter(), right.try_iter()) else {
+            return None;
+        };
+        let joined: Vec<Value> = l.chain(r).collect();
+        if let Err(e) = super::limits::check_items(joined.len() as u128) {
+            return Some(Err(e.to_string()));
+        }
+        return Some(Ok(if left.is_tuple() {
+            Value::from(Tuple::from(joined))
+        } else {
+            Value::from(joined)
+        }));
+    }
+    if matches!(lk, ValueKind::String | ValueKind::Seq) {
+        let own = type_of(left);
+        return Some(Err(format!(
+            "can only concatenate {own} (not \"{}\") to {own}",
+            type_of(right)
+        )));
+    }
+    // ansible-core's lazy list answers a number on its left with `NotImplemented`, which its own
+    // `__radd__` then tries to iterate.
+    if Number::of(left).is_some() && rk == ValueKind::Seq && !right.is_tuple() {
+        return Some(Err("'NotImplementedType' object is not iterable".into()));
+    }
+    refused()
+}
+
+/// `markupsafe.escape` of a plain text.
+fn markup_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&#34;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 /// The attribute `name` of a number; `None` when `value` is no number or has no such attribute.

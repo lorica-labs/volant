@@ -1,0 +1,14 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - report_logging:
+      register: configured
+    - debug:
+        msg: "{{ configured.facility }} {{ configured.no_log }} {{ configured.special_fs | join(' ') }}"
+    - report_logging:
+      register: per_host
+      vars:
+        ansible_syslog_facility: LOG_DAEMON
+        ansible_no_target_syslog: false
+    - debug:
+        msg: "{{ per_host.facility }} {{ per_host.no_log }}"

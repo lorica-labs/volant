@@ -295,6 +295,14 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Put in front of each cache file name.
 </Option>
 
+<Option name="syslog_facility" id="defaults-syslog-facility" default="LOG_USER" env="ANSIBLE_SYSLOG_FACILITY">
+  The syslog facility a Python module logs under on the host. `ansible_syslog_facility` overrides it.
+</Option>
+
+<Option name="no_target_syslog" id="defaults-no-target-syslog" default="false" env="ANSIBLE_NO_TARGET_SYSLOG">
+  Runs every module as `no_log` does for the system log, so none writes what it was called with there. `ansible_no_target_syslog` overrides it.
+</Option>
+
 ## [diff]
 
 <Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
@@ -367,6 +375,12 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Escalate even when `become_user` is the user the connection logs in as. Off by default: such a task then runs without escalating, as in ansible-core. A word other than `y`, `yes`, `on`, `true`, `t` and `1` reads as off.
 </Option>
 
+## [selinux]
+
+<Option name="special_context_filesystems" id="selinux-special-context-filesystems" default="fuse, nfs, vboxsf, ramfs, 9p, vfat" env="ANSIBLE_SELINUX_SPECIAL_FS">
+  The file systems, separated by commas, on which a module does not fail when it cannot set an SELinux context.
+</Option>
+
 ## [ssh_connection]
 
 <Option name="usetty" id="ssh-connection-usetty" default="true" env="ANSIBLE_SSH_USETTY">
@@ -387,7 +401,7 @@ A file that exists but cannot be read is skipped, and the run continues with the
 
 These settings of ansible-core change nothing here.
 
-- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` and `[jinja2] dont_type_filters` are deprecated and do nothing. Volant warns about them as ansible-core does.
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` and `[jinja2] dont_type_filters` are deprecated and do nothing. They warn when set, as in ansible-core, and so do the other settings ansible-core deprecates: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed`, `[persistent_connection] ansible_connection_path`, `[selinux] libvirt_lxc_noseclabel`, `[paramiko_connection] host_key_auto_add`, `[paramiko_connection] look_for_keys`, and their environment variables.
 - `action_warnings` and `system_warnings`: ansible-core 2.19.12 printed the same module and inventory warnings with them off.
 - `allow_embedded_templates`, `invalid_task_attribute_failed` and `playbook_vars_root`: ansible-core 2.19.12 gave the same result with them changed, for a template inside a string, an unknown play keyword and an imported playbook.
 - `agnostic_become_prompt` changes the text of the `sudo` prompt, and Volant sets its own.

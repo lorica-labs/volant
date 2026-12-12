@@ -69,7 +69,12 @@ pub(super) fn render_fields(
         crate::profile::count(crate::profile::Counter::RenderWhen, 1);
         at.note(templar, condition, true);
         // A conditional that cannot be evaluated yields to a kept loop error, as there.
-        let (held, read) = crate::template::watch_play_hosts(|| templar.condition(condition, vars));
+        let (held, read) = if condition.starts_with(crate::playbook::NOT_A_CONDITION) {
+            let sentence = crate::playbook::MUST_BE_STRINGS;
+            (Err(TemplateError(sentence.into())), false)
+        } else {
+            crate::template::watch_play_hosts(|| templar.condition(condition, vars))
+        };
         if read && condition.contains("play_hosts") {
             crate::playbook::deprecate_play_hosts(task.value_origins.get("when"));
         }

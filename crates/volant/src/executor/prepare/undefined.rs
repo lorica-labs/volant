@@ -11,13 +11,19 @@ use volant_protocol::TaskResult;
 /// What the reference puts before the sentence of a condition it cannot evaluate.
 pub(in crate::executor) const CONDITIONAL: &str = "Error while evaluating conditional: ";
 
+/// What the reference puts before Python's error in a template, and in a condition.
+const RENDERING: &str = "Error rendering template: ";
+const EXPRESSION: &str = "Error rendering expression: ";
+
 /// What a `when` that fails reports: the error a loop kept, which is the loop's to raise, else
 /// `err`, worded as the reference words a condition that read a missing name.
 pub(super) fn when_error(err: TemplateError, kept: Option<&TemplateError>) -> TemplateError {
     match kept {
         Some(kept) => kept.clone(),
         None if err.is_undefined() => TemplateError(format!("{CONDITIONAL}{}", err.0)),
-        None if err.0 == crate::template::UNTRUSTED => {
+        None if err.0 == crate::template::UNTRUSTED
+            || err.0 == crate::playbook::MUST_BE_STRINGS =>
+        {
             TemplateError(format!("Task failed: {}", err.0))
         }
         // A lookup's failure is the reference's `Task failed: <plugin sentence>`, with the
@@ -25,7 +31,12 @@ pub(super) fn when_error(err: TemplateError, kept: Option<&TemplateError>) -> Te
         None if super::item::is_loop_lookup_failure(&err) => {
             TemplateError(format!("Task failed: {}", err.0))
         }
-        None => err,
+        // A condition is an expression: Python's error in it is worded as one, measured on
+        // ansible-core 2.19.12 for `when: 1 + 'a'`.
+        None => match err.0.strip_prefix(RENDERING) {
+            Some(python) => TemplateError(format!("{EXPRESSION}{python}")),
+            None => err,
+        },
     }
 }
 
@@ -46,23 +57,42 @@ pub(in crate::executor) fn conditional_causes(task: &PlayTask, message: &str) ->
     when_causes(task, message).or_else(|| keyword_causes(task, message))
 }
 
+/// Where the first condition of `list` that is no expression was written, when `sentence` is the
+/// error it raises: the conditions are evaluated in order, so it is the one that failed.
+pub(in crate::executor) fn broken_at(
+    list: &[String],
+    sentence: &str,
+) -> Option<crate::playbook::Origin> {
+    if sentence != crate::playbook::MUST_BE_STRINGS {
+        return None;
+    }
+    list.iter()
+        .find_map(|c| crate::playbook::broken_condition(c))?
+        .1
+}
+
 fn when_causes(task: &PlayTask, message: &str) -> Option<Value> {
     let sentence = message.strip_prefix("Task failed: ").unwrap_or(message);
     // A lookup's sentence without `Task failed: ` is a `with_` loop's, shown with no task around it.
     let lookup = message.starts_with("Task failed: The lookup plugin '");
     // A syntax error in the condition is its own sentence at the condition, as Jinja words it.
     let syntax = sentence.starts_with("Syntax error in ");
+    let help = match sentence {
+        crate::template::UNTRUSTED => Some(crate::template::UNTRUSTED_HELP),
+        crate::playbook::MUST_BE_STRINGS => Some(crate::playbook::MUST_BE_STRINGS_HELP),
+        _ => None,
+    };
     if sentence.starts_with(CONDITIONAL)
+        || sentence.starts_with(EXPRESSION)
         || lookup
         || syntax
-        || sentence == crate::template::UNTRUSTED
+        || help.is_some()
     {
-        let help =
-            (sentence == crate::template::UNTRUSTED).then_some(crate::template::UNTRUSTED_HELP);
+        // A condition that is no expression is placed where it was written, whichever layer.
+        let broken = broken_at(&task.when, sentence);
+        let at = broken.as_ref().or(task.value_origins.get("when"));
         return Some(serde_json::json!([crate::render::cause(
-            sentence,
-            task.value_origins.get("when"),
-            help
+            sentence, at, help
         )]));
     }
     // A plugin's own failure stands as the condition's error, with the causes it has behind it.
@@ -137,6 +167,26 @@ pub(in crate::executor) fn mark_keyword(
     err: &TemplateError,
     result: &mut TaskResult,
 ) {
+    // A loop that renders a value no variable can hold: measured, the message has no `Task
+    // failed: `, the block starts at the loop with `Error rendering template.`, and the refusal
+    // follows with the value.
+    if let Some(reason) = err.0.strip_prefix("Error rendering template: ")
+        && let Some(repr) = unstored_repr(reason)
+        && task.loop_items.as_ref().is_some_and(Value::is_string)
+    {
+        let at = crate::render::cause("", task.value_origins.get("loop"), None);
+        let chain = serde_json::json!([
+            crate::render::lead("Error rendering template."),
+            unknown_cause(reason, &repr)
+        ]);
+        result.0.insert("msg".into(), err.0.clone().into());
+        result
+            .0
+            .insert(crate::render::ERROR_KEY.into(), err.0.clone().into());
+        result.0.insert(crate::render::AT_KEY.into(), at);
+        result.0.insert(crate::render::CHAIN_KEY.into(), chain);
+        return;
+    }
     let not_a_list = err.0.starts_with(super::loops::NOT_A_LIST);
     if err.0 == super::loops::OMIT_SCALAR || not_a_list {
         let help = not_a_list.then_some(super::loops::NOT_A_LIST_HELP);
@@ -161,6 +211,12 @@ pub(in crate::executor) fn mark_keyword(
         result
             .0
             .insert(crate::render::SHOWN_KEY.into(), Value::Bool(true));
+    }
+    // A `when` that is no expression fails the task as an unchanged one, with no traceback.
+    if err.0 == format!("Task failed: {}", crate::playbook::MUST_BE_STRINGS) {
+        result.0.insert("changed".into(), Value::Bool(false));
+        let traceback = "(traceback unavailable)";
+        result.0.insert("exception".into(), traceback.into());
     }
     let Some((key, why, origin)) = loop_keyword(task, err) else {
         return;
@@ -239,6 +295,12 @@ pub(in crate::executor) fn finalization_causes(task: &PlayTask, message: &str) -
                 None,
             )),
         ),
+        // A value no variable can hold: the argument's link ends at `Error rendering template.`,
+        // and the refusal is a link of its own, with the value under `Origin: <unknown>`.
+        Some((before, reason)) if let Some(repr) = unstored_repr(reason) => (
+            format!("{before}: Error rendering template."),
+            Some(unknown_cause(reason, &repr)),
+        ),
         // An include a file of `lookup('template')` asked for: the argument's link ends at its
         // key, and the refusal is a link at that file.
         Some((before, reason))
@@ -296,6 +358,17 @@ pub(in crate::executor) fn finalization_causes(task: &PlayTask, message: &str) -
     chain.extend(inner);
     chain.extend(behind);
     Some(Value::Array(chain))
+}
+
+/// The `repr` of the value the refusal to store `reason` was about, when it is that refusal.
+fn unstored_repr(reason: &str) -> Option<String> {
+    crate::template::unstored(&format!("Error rendering template: {reason}"))
+}
+
+/// A link with no place in a file: its sentence, then `Origin: <unknown>` and `shown`, the way the
+/// reference prints a value it cannot place.
+fn unknown_cause(sentence: &str, shown: &str) -> Value {
+    crate::render::cause(&format!("{sentence}\nOrigin: <unknown>"), None, Some(shown))
 }
 
 /// `text`, a message that ends with the failure of a bridged plugin, as the sentence of its own

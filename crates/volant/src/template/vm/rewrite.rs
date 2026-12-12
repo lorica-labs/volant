@@ -130,8 +130,9 @@ pub(in crate::template) fn route_calls(
             // hands any other operands on.
             Instruction::Add if bytes => *op = Instruction::CallFunction(BYTES_ADD_KEY, Some(2)),
             Instruction::Slice if bytes => *op = Instruction::CallFunction(SLICE_KEY, Some(4)),
-            // A `datetime` takes part in `+` and `-` only through the routed operator.
-            Instruction::Add if clock => *op = Instruction::CallFunction(ADD_KEY, Some(2)),
+            // `+` follows Python's types, and a `datetime` takes part in `+` and `-` only through
+            // the routed operator.
+            Instruction::Add => *op = Instruction::CallFunction(ADD_KEY, Some(2)),
             Instruction::Sub if clock => *op = Instruction::CallFunction(SUB_KEY, Some(2)),
             Instruction::Mul => *op = Instruction::CallFunction(MUL_KEY, Some(2)),
             Instruction::Rem => {

@@ -28,6 +28,7 @@ import struct
 import sys
 import threading
 import time
+import types
 import zipfile
 
 # The wrapper ansible-core emits carries the zip already base64 encoded, and the arguments
@@ -1410,7 +1411,7 @@ PIPES = {}
 # The connection of each owned link `link.keep` names, left open between the items of one task
 # and closed by `release` once the task is done with it.
 KEPT = {}
-# The `winrm` connection the last task run here left open, with the options it was made from and
+# The `winrm` or `psrp` connection the last task run here left open, with the options it was made from and
 # when it was left, for the next task that connects the same way.
 LINGER = {}
 # How long a left connection waits for that task, well under WinRM's own idle shell timeout.
@@ -1820,7 +1821,7 @@ def owned_connection(link, context, task, task_vars, templar, kept=None, options
     plugin and to the same address, it is the one set up again, as `TaskExecutor._execute` reuses
     its connection from one loop item to the next; else it is closed. With `options`, `kept` is
     an earlier task's ([`lingering`]), reused only when the options read for this task are the
-    same, since `winrm` reads them once, as it connects."""
+    same, since `winrm` and `psrp` read them once, as they connect."""
     from ansible import constants as C
     from ansible.errors import AnsibleError, AnsibleValueOmittedError
     from ansible.module_utils.parsing.convert_bool import boolean
@@ -1923,8 +1924,9 @@ def owned_connection(link, context, task, task_vars, templar, kept=None, options
 
 
 def linger(connection):
-    """Leaves a connected `winrm` connection open for the next task in place of closing it, as
-    ansible-core does after each task: that task skips the authentication and the new shell.
+    """Leaves a connected `winrm` or `psrp` connection open for the next task in place of
+    closing it, as ansible-core does after each task: that task skips the authentication and the
+    new shell or runspace pool.
     At `-vvv` and above, where each task shows its `ESTABLISH` line, every task connects anew.
     The connection left before is closed: one at a time."""
     from ansible.utils.display import Display
@@ -1933,7 +1935,7 @@ def linger(connection):
     if left is not None and left is not connection:
         left.close()
     if (
-        getattr(connection, "transport", None) == "winrm"
+        getattr(connection, "transport", None) in ("winrm", "psrp")
         and getattr(connection, "connected", False)
         and Display().verbosity < 3
     ):
@@ -1966,7 +1968,9 @@ def reconnect_once(connection):
     """A shell the host dropped since the last task (WinRM restarted, the host rebooted) fails
     the first command of a reused connection, where ansible-core's new connection would connect
     or be unreachable: that command connects anew, as `reset` does, and starts again. It had not
-    run: the module goes over stdin once the command exists."""
+    run: `winrm` sends the module over stdin once the command exists."""
+    if connection.transport == "psrp":
+        return reconnect_pool_once(connection)
     start = connection._winrm_run_command
 
     def first(*args, **kwargs):
@@ -1978,6 +1982,41 @@ def reconnect_once(connection):
             return start(*args, **kwargs)
 
     connection._winrm_run_command = first
+
+
+def reconnect_pool_once(connection):
+    """[`reconnect_once`] for `psrp`, whose first call (`exec_command`, `put_file` or
+    `fetch_file`) runs again on a new pool only when its pipeline was never created on the old
+    one: a pipeline that was created started, and its failure stands."""
+    calls = {name: getattr(connection, name) for name in ("exec_command", "put_file", "fetch_file")}
+    shell = connection.runspace.shell
+    create = shell.command
+    created = []
+
+    def command(*args, **kwargs):
+        result = create(*args, **kwargs)
+        created.append(True)
+        return result
+
+    def first(name):
+        def call(*args, **kwargs):
+            for each, method in calls.items():
+                setattr(connection, each, method)
+            try:
+                return calls[name](*args, **kwargs)
+            except Exception:
+                if created:
+                    raise
+                connection.reset()
+                return calls[name](*args, **kwargs)
+            finally:
+                shell.command = create
+
+        return call
+
+    shell.command = command
+    for name in calls:
+        setattr(connection, name, first(name))
 
 
 def persistent(connection, handler, context, task):
@@ -2118,8 +2157,9 @@ def run_action(ident, request):
     With `link.kind` `owned` the connection is a real connection plugin the helper makes
     ([`owned_connection`]), connected by the plugin's first command and closed once after it, on every
     path, unless `link.keep` names it: then it stays open for the task's next item, until
-    `release`. A `winrm` one is left for the next task instead ([`linger`]). What `Display` says comes back in the value as `_volant_display`, and no secret of the
-    task's is in the value. A connection that keeps a process of its own starts it first
+    `release`. A `winrm` or `psrp` one is left for the next task instead ([`linger`]). What
+    `Display` says comes back in the value as `_volant_display`, and no secret of the task's is
+    in the value. A connection that keeps a process of its own starts it first
     ([`persistent`]), and its socket comes back as `_volant_socket`."""
     from ansible._internal import _display_utils
     from ansible._internal._errors import _error_utils
@@ -2488,8 +2528,11 @@ def self_check():
 
 def check_reconnect():
     """A reused connection whose first command fails connects anew and starts it once more; the
-    commands after it run as they are, and a left connection past `LINGER_IDLE` is closed."""
+    commands after it run as they are. On `psrp`, a pipeline that was created and failed is not
+    run again. A left connection past `LINGER_IDLE` is closed."""
     class Shell:
+        transport = "winrm"
+
         def __init__(self):
             self.calls, self.resets, self.closed = [], 0, False
 
@@ -2510,6 +2553,38 @@ def check_reconnect():
     assert shell._winrm_run_command("first") == "first" and shell.resets == 1, shell.calls
     assert shell._winrm_run_command("second") == "second" and shell.resets == 1, shell.calls
     assert shell.calls == ["first", "first", "second"], shell.calls
+    class Pool:
+        transport = "psrp"
+
+        def __init__(self, dropped):
+            self.runspace = types.SimpleNamespace(shell=types.SimpleNamespace(command=self.create))
+            self.dropped, self.resets, self.ran = dropped, 0, []
+
+        def create(self):
+            if self.dropped and not self.resets:
+                raise RuntimeError("the shell was not found")
+
+        def exec_command(self, cmd):
+            self.runspace.shell.command()
+            if cmd == "fails":
+                raise RuntimeError("the module failed")
+            self.ran.append(cmd)
+            return cmd
+
+        put_file = fetch_file = exec_command
+
+        def reset(self):
+            self.resets += 1
+
+    for dropped, cmd, resets, ran in ((True, "x", 1, ["x"]), (False, "fails", 0, [])):
+        pool = Pool(dropped)
+        reconnect_once(pool)
+        try:
+            pool.exec_command(cmd)
+        except RuntimeError:
+            pass
+        assert (pool.resets, pool.ran) == (resets, ran), (pool.resets, pool.ran)
+        assert pool.exec_command("y") == "y" and pool.resets == resets
     LINGER.update(connection=shell, options={}, at=time.monotonic() - LINGER_IDLE - 1)
     assert lingering() == (None, None) and shell.closed and not LINGER.get("connection")
 

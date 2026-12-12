@@ -1,5 +1,5 @@
 ---
-sourceHash: f64da9efb7b1
+sourceHash: cf344f4d0636
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -296,6 +296,14 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
   Wird jedem Cache-Dateinamen vorangestellt.
 </Option>
 
+<Option name="syslog_facility" id="defaults-syslog-facility" default="LOG_USER" env="ANSIBLE_SYSLOG_FACILITY">
+  Die Syslog-Facility, unter der ein Python-Modul auf dem Host protokolliert. `ansible_syslog_facility` überschreibt sie.
+</Option>
+
+<Option name="no_target_syslog" id="defaults-no-target-syslog" default="false" env="ANSIBLE_NO_TARGET_SYSLOG">
+  Führt jedes Modul für das Systemprotokoll wie unter `no_log` aus, sodass keines dort seine Argumente schreibt. `ansible_no_target_syslog` überschreibt die Einstellung.
+</Option>
+
 ## [diff]
 
 <Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
@@ -368,6 +376,12 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
   Rechte auch dann erweitern, wenn `become_user` der Benutzer ist, als der sich die Verbindung anmeldet. Standardmäßig aus: ein solcher Task läuft dann ohne Rechteerweiterung, wie in ansible-core. Ein anderes Wort als `y`, `yes`, `on`, `true`, `t` und `1` gilt als aus.
 </Option>
 
+## [selinux]
+
+<Option name="special_context_filesystems" id="selinux-special-context-filesystems" default="fuse, nfs, vboxsf, ramfs, 9p, vfat" env="ANSIBLE_SELINUX_SPECIAL_FS">
+  Die durch Kommas getrennten Dateisysteme, auf denen ein Modul nicht fehlschlägt, wenn es keinen SELinux-Kontext setzen kann.
+</Option>
+
 ## [ssh_connection]
 
 <Option name="usetty" id="ssh-connection-usetty" default="true" env="ANSIBLE_SSH_USETTY">
@@ -388,7 +402,7 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 Diese Einstellungen von ansible-core ändern hier nichts.
 
-- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` und `[jinja2] dont_type_filters` sind veraltet und bewirken nichts. Volant warnt davor wie ansible-core.
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` und `[jinja2] dont_type_filters` sind veraltet und bewirken nichts. Volant warnt wie ansible-core, sobald sie gesetzt sind, ebenso bei den anderen Einstellungen, die ansible-core als veraltet markiert: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed`, `[persistent_connection] ansible_connection_path`, `[selinux] libvirt_lxc_noseclabel`, `[paramiko_connection] host_key_auto_add`, `[paramiko_connection] look_for_keys` und ihren Umgebungsvariablen.
 - `action_warnings` und `system_warnings`: ansible-core 2.19.12 gab auch mit abgeschalteten Einstellungen dieselben Modul- und Inventarwarnungen aus.
 - `allow_embedded_templates`, `invalid_task_attribute_failed` und `playbook_vars_root`: ansible-core 2.19.12 lieferte mit geänderten Werten dasselbe Ergebnis, bei einem Template in einer Zeichenkette, einem unbekannten Play-Schlüsselwort und einem importierten Playbook.
 - `agnostic_become_prompt` ändert den Text der `sudo`-Eingabeaufforderung, und Volant setzt seinen eigenen.

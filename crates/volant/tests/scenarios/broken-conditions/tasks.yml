@@ -1,0 +1,48 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - debug: msg=when
+          when: 1
+      rescue:
+        - debug: var=ansible_failed_task.when
+        - debug: var=ansible_failed_result
+    - block:
+        - debug: msg=whenlist
+          when: [true, 2]
+      rescue:
+        - debug: var=ansible_failed_task.when
+    - block:
+        - debug: msg=whenblock
+      when: 1
+      rescue:
+        - debug: msg=rescued
+    - block:
+        - debug: msg=until
+          until: 1
+          retries: 1
+          delay: 0
+          register: u
+      rescue:
+        - debug: var=ansible_failed_task.until
+        - debug: var=u
+    - debug: msg=ign
+      when: 0.5
+      ignore_errors: true
+    - block:
+        - debug:
+            msg: "{{ item }}"
+          loop: [1, 2]
+          when: 1
+      rescue:
+        - debug:
+            var: ansible_failed_result
+    - block:
+        - debug:
+            msg: until
+          until: [true, 3]
+          retries: 1
+          delay: 0
+      rescue:
+        - debug:
+            var: ansible_failed_task.until

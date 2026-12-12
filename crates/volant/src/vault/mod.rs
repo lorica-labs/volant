@@ -154,6 +154,22 @@ pub fn undecryptable(ciphertext: &str, reason: &str) -> String {
     message
 }
 
+/// Remembers that the failure `message` words is about the value written at `origin`, or at the
+/// place of the `!vault` of `ciphertext` when `origin` is `None`.
+pub fn fail_at(message: &str, origin: Option<Origin>, ciphertext: Option<&str>) {
+    let origin = origin.or_else(|| {
+        let written = WRITTEN_AT.lock().expect("origins lock");
+        ciphertext.and_then(|c| written.get(c).cloned())
+    });
+    if let Some(origin) = origin {
+        FAILED_AT
+            .lock()
+            .expect("origins lock")
+            .entry(message.to_string())
+            .or_insert(origin);
+    }
+}
+
 /// Forgets the failures recorded so far: what fails next is what the render about to start
 /// reads. Measured on ansible-core 2.19.12, a task reading two values that fail with one message
 /// points at the value it read first.

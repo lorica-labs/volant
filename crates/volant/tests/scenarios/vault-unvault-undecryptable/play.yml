@@ -1,0 +1,19 @@
+- hosts: localhost
+  gather_facts: false
+  vars_files: [vault.yml]
+  tasks:
+    - debug: msg="{{ data1_vaulted | unvault('test') }}"
+    - debug: msg="{{ data1_vaulted is vault_encrypted }}"
+    - set_fact: {x: "{{ data1_vaulted | unvault('test') }}"}
+    - debug: var=x
+    - debug: msg="{{ data1_vaulted | unvault('test') ~ data1_vaulted }}"
+      ignore_errors: true
+    - debug: msg="{{ data1_vaulted | unvault('wrong') }}"
+      ignore_errors: true
+    - debug: msg="{{ [data1_vaulted] | first | unvault('test') }}"
+      ignore_errors: true
+    - debug: msg="{{ data1_vaulted | string }}"
+      ignore_errors: true
+    - debug: msg="{{ data1_vaulted_string_with_id | unvault('wrong') }}"
+      ignore_errors: true
+    - debug: msg="{{ data1_vaulted_string_with_id | unvault('test') }}"

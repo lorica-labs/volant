@@ -93,23 +93,28 @@ pub fn register(
     add_filter(
         env,
         "unvault",
-        |vault: String, secret: String, kwargs: Kwargs| {
+        |state: &State, value: Value, secret: String, kwargs: Kwargs| {
             let id: Option<String> = kwargs.get("vault_id")?;
             kwargs.assert_all_used()?;
+            // A `!vault` the run cannot open is opened here with this secret, as the reference
+            // opens an `EncryptedString`.
+            let taken = super::context::take_vault(&value);
+            let vault = taken.clone().unwrap_or_else(|| value.to_string());
             if !crate::vault::is_encrypted(vault.as_bytes()) {
                 return Ok(vault);
             }
             let id = id.unwrap_or_else(|| "filter_default".into());
             let secrets = crate::vault::Secrets::labelled(vec![(id, secret.into_bytes())]);
             crate::vault::decrypt(vault.as_bytes(), &secrets)
-                .map_err(|_| invalid("Unable to decrypt."))
+                .map_err(|e| undecrypted(state, &value, taken.as_deref(), &e.0))
                 .map(|plain| String::from_utf8_lossy(&plain).into_owned())
         },
     );
     add_test(env, "vault_encrypted", |state: &State, value: Value| {
-        crate::tags::get(super::tagged::tags_of(state, &value))
-            .vaulted
-            .is_some()
+        super::context::take_vault(&value).is_some()
+            || crate::tags::get(super::tagged::tags_of(state, &value))
+                .vaulted
+                .is_some()
     });
     add_test(env, "vaulted_file", |path: String| {
         std::fs::File::open(&path)
@@ -430,7 +435,34 @@ fn string(state: &State, value: Value) -> Result<Value, Error> {
             super::env::container_repr(&value).unwrap_or_default(),
         ));
     }
+    // A list or mapping that holds a `!vault` the run cannot open reads it to print it.
+    if matches!(value.kind(), ValueKind::Seq | ValueKind::Map)
+        && let Some(failed) = super::bigint::to_json(&value)
+            .ok()
+            .and_then(|json| crate::vault::unread(&json))
+    {
+        return Err(super::bridged::raise(failed));
+    }
     minijinja::filters::string(state, &value)
+}
+
+/// The failure of `unvault` on `value`, whose ciphertext `secret` does not open: measured on
+/// ansible-core 2.19.12, `Unable to decrypt.` caused by the cipher's reason, at the place the
+/// value is written.
+fn undecrypted(state: &State, value: &Value, taken: Option<&str>, reason: &str) -> Error {
+    let cause = crate::vault::sentence(reason);
+    let origin = crate::tags::get(super::tagged::tags_of(state, value))
+        .origin
+        .and_then(crate::tags::origin_place)
+        .map(|(path, line, col)| crate::playbook::Origin {
+            path,
+            line: line as usize,
+            col: col as usize,
+        });
+    crate::vault::fail_at(&cause, origin, taken);
+    let message = format!("Unable to decrypt: {cause}");
+    crate::bridge::remember_chain(&message, vec!["Unable to decrypt.".into(), cause]);
+    invalid(message)
 }
 
 /// `text`, tagged `VaultedValue` with the ciphertext it was decrypted from or encrypted to.

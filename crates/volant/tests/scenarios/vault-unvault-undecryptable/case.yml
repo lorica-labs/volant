@@ -1,0 +1,4 @@
+# A `!vault` value the run has no secret for still opens with `unvault` and a secret of its own,
+# and fails every other use; a secret that does not open it says why, at the value.
+args: [-i, inv.ini, play.yml]
+stderr: true

@@ -29,6 +29,9 @@ use super::{
 /// test and lookup of the engine; the lookups the engine lacks go to `bridge`.
 pub(super) fn environment(base_dir: PathBuf, bridge: Option<&Arc<Bridge>>) -> Environment<'static> {
     let mut env = Environment::new();
+    // A debug build would read the template's variables again after an error to describe them,
+    // and a read can render a variable: the same template would then fail differently there.
+    env.set_debug(false);
     env.set_undefined_behavior(UndefinedBehavior::Strict);
     // Strict mode refuses to print an undefined value, not a list or mapping holding one,
     // which minijinja prints as `[undefined]`. Measured on ansible-core 2.19.12,

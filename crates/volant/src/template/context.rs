@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 mod hostvars;
 mod read;
 mod vars;
+mod vaulted;
 
 pub(in crate::template) use vars::copied;
 
@@ -81,6 +82,7 @@ impl Object for LoopView {
 
 pub(super) use hostvars::Hostvars;
 pub(super) use read::{forgiving, take_failure};
+pub(super) use vaulted::take as take_vault;
 
 /// What a template renders against: one host's own variables, and — on the path where a host
 /// runs a task — the whole inventory's view behind `hostvars`.
@@ -218,6 +220,9 @@ pub(super) struct Context {
     /// template was written.
     undefined_in: Mutex<HashMap<String, (String, Option<crate::playbook::Origin>)>>,
     failed: AtomicBool,
+    /// The undecryptable `!vault` values read so far, whose failure is the render's unless
+    /// `unvault` took them: see `vaulted`.
+    vaults: Mutex<Vec<Arc<vaulted::Undecryptable>>>,
 }
 
 impl Context {
@@ -439,6 +444,7 @@ pub(super) fn context_of(templar: &Templar, vars: Vars<'_>) -> (minijinja::Value
         failure: Mutex::new(None),
         undefined_in: Mutex::default(),
         failed: AtomicBool::new(false),
+        vaults: Mutex::default(),
     });
     (ctx, tainted)
 }

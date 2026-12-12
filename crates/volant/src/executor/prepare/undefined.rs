@@ -388,7 +388,9 @@ fn split_plugin_failure(text: &str) -> (String, Vec<Value>) {
         sentence,
         behind
             .iter()
-            .map(|block| crate::render::cause(block, None, None))
+            .map(|block| {
+                crate::render::cause(block, crate::vault::failure_origin(block).as_ref(), None)
+            })
             .collect(),
     )
 }

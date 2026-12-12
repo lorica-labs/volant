@@ -31,8 +31,8 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | cache | 2 | 0 | 0 | 0 |
 | callback | 5 | 0 | 0 | 0 |
 | connection | 6 | 0 | 0 | 0 |
-| collection module | 9432 | 0 | 0 | 11 |
-| collection action plugin | 2073 | 0 | 0 | 11 |
+| collection module | 9443 | 0 | 0 | 0 |
+| collection action plugin | 2084 | 0 | 0 | 0 |
 | collection inventory | 50 | 0 | 0 | 0 |
 | collection lookup | 95 | 0 | 0 | 0 |
 | collection connection | 11 | 0 | 0 | 19 |
@@ -785,7 +785,7 @@ For each collection, how many of its rows run, out of the total, for its modules
 | `ansible.netcommon` | 8.2.0 | 16/16 | 9/9 | 0/0 | 0/0 | 11/11 | 0/0 |
 | `ansible.posix` | 2.1.0 | 14/14 | 0/0 | 0/0 | 0/0 | 2/2 | 0/0 |
 | `ansible.utils` | 6.0.0 | 4/4 | 32/32 | 25/25 | 4/4 | 4/4 | 0/0 |
-| `ansible.windows` | 3.3.0 | 59/64 | 1/1 | 0/0 | 0/0 | later | 0/0 |
+| `ansible.windows` | 3.3.0 | 64/64 | 1/1 | 0/0 | 0/0 | 5/5 | 0/0 |
 | `arista.eos` | 12.0.0 | 33/33 | 0/0 | 0/0 | 0/0 | 42/42 | 0/0 |
 | `awx.awx` | 24.6.1 | 47/47 | 0/0 | 0/0 | 3/3 | 0/0 | 1/1 |
 | `azure.azcollection` | 3.12.0 | 391/391 | 0/0 | 0/0 | 2/2 | 1/1 | 2/2 |
@@ -824,7 +824,7 @@ For each collection, how many of its rows run, out of the total, for its modules
 | `community.sap_libs` | 1.5.0 | 9/9 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 | `community.sops` | 2.2.7 | 2/2 | 2/2 | 0/0 | 1/1 | 1/1 | 0/0 |
 | `community.vmware` | 5.10.0 | 176/176 | 0/0 | 0/0 | 0/0 | 0/0 | 2/2 |
-| `community.windows` | 3.1.0 | 54/55 | 0/0 | 0/0 | 1/1 | later | 0/0 |
+| `community.windows` | 3.1.0 | 55/55 | 0/0 | 0/0 | 1/1 | 1/1 | 0/0 |
 | `community.zabbix` | 4.1.1 | 46/46 | 0/0 | 0/0 | 0/0 | 0/0 | 1/1 |
 | `containers.podman` | 1.18.0 | 31/31 | 0/0 | 0/0 | 0/0 | 0/0 | 2/2 |
 | `cyberark.conjur` | 1.3.9 | 0/0 | 0/0 | 0/0 | 1/1 | 0/0 | 0/0 |
@@ -852,7 +852,7 @@ For each collection, how many of its rows run, out of the total, for its modules
 | `kubernetes.core` | 6.2.0 | 20/20 | 1/1 | 0/0 | 2/2 | 16/16 | 0/0 |
 | `kubevirt.core` | 2.2.3 | 3/3 | 0/0 | 0/0 | 0/0 | 0/0 | 1/1 |
 | `lowlydba.sqlserver` | 2.7.0 | 32/32 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
-| `microsoft.ad` | 1.10.0 | 8/13 | 6/6 | 0/0 | 0/0 | later | 1/1 |
+| `microsoft.ad` | 1.10.0 | 13/13 | 6/6 | 0/0 | 0/0 | 5/5 | 1/1 |
 | `microsoft.iis` | 1.1.0 | 8/8 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 | `netapp.cloudmanager` | 21.24.0 | 13/13 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 | `netapp.ontap` | 23.2.0 | 162/162 | 2/2 | 0/0 | 0/0 | 0/0 | 0/0 |

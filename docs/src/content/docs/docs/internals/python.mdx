@@ -74,9 +74,8 @@ A name that is not one of ansible-core's own modules gets one of five answers. T
 |---|---|
 | a module it can build | adds it to the union and runs it |
 | a module its collection runs through an action plugin, directly or through `runtime.yml` routing | runs the action plugin in the Python helper, as ansible-core's own |
-| an action plugin that needs a Windows host or a network connection | stops the run: the module needs an action plugin from its collection, which this release does not run |
 | no module by that name | stops the run with the reference's sentence |
-| a module it cannot run: removed, PowerShell only, or failing to build | stops the run, with the reason |
+| a module it cannot run: removed, or failing to build | stops the run, with the reason |
 
 In the union, a builtin keeps its short name and a collection module is keyed by its full name. Two collections that each ship a module called `sysctl` stay apart, and `community.general.command` is never mistaken for `command`.
 

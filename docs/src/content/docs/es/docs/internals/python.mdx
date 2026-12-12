@@ -1,5 +1,5 @@
 ---
-sourceHash: 43ec0f56208f
+sourceHash: c9ac135dda0f
 title: La ruta de Python en caliente
 description: Cómo Volant ejecuta los módulos de Python de ansible-core sin iniciar un intérprete por cada tarea.
 ---
@@ -75,9 +75,8 @@ Un nombre que no es uno de los módulos propios de ansible-core recibe una de ci
 |---|---|
 | un módulo que puede construir | lo añade a la union y lo ejecuta |
 | un módulo que su colección ejecuta mediante un plugin de acción, directamente o por el enrutado de `runtime.yml` | ejecuta el plugin de acción en el helper de Python, como el propio de ansible-core |
-| un plugin de acción que necesita un host Windows o una conexión de red | detiene la ejecución: el módulo necesita un plugin de acción de su colección, que esta versión no ejecuta |
 | ningún módulo con ese nombre | detiene la ejecución con la frase de la referencia |
-| un módulo que no puede ejecutar: eliminado, solo PowerShell, o que falla al construirse | detiene la ejecución, con el motivo |
+| un módulo que no puede ejecutar: eliminado, o que falla al construirse | detiene la ejecución, con el motivo |
 
 En la union, un módulo incorporado conserva su nombre corto y un módulo de colección se identifica por su nombre completo. Dos colecciones que aportan cada una un módulo llamado `sysctl` quedan separadas, y `community.general.command` nunca se confunde con `command`.
 

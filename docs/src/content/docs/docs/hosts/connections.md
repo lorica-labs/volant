@@ -248,6 +248,8 @@ A refused password makes the host unreachable with `failed to authenticate with 
 
 Over `winrm` and `psrp`, a PowerShell module of a Windows collection runs as ansible-core builds it: the helper wraps the module with its `module_utils` and sends it over the connection, so check mode, `diff`, `no_log`, `environment`, `module_defaults`, `async` and `become` behave as under `ansible-playbook`. A module that exists only as PowerShell, such as `ansible.windows.async_status`, is found before the first connection like any other. `gather_facts` runs `ansible.windows.setup`, the module ansible-core picks for a Windows connection, and `setup` and `slurp` written without a collection run the `ansible.windows` modules as well. A Python module such as `ansible.builtin.ping` sent to a Windows host fails as it does under `ansible-playbook`, with `Module result deserialization failed: No start of json char found`.
 
+The action plugins of the Windows collections run in the helper with the host's connection, as `TaskExecutor` runs them: `win_copy` and `win_template` find `src` on the controller and upload it over the connection, `win_powershell` runs its script with its parameters, and `win_reboot` and `win_updates` wait for the host inside the task. `-vvv` shows the connection's `PUT` lines.
+
 ### runas on Windows hosts
 
 `become_method: runas` runs a task as another Windows user over `winrm` or `psrp`, through ansible-core's `ansible.builtin.runas` plugin. `become_user`, the become password and `become_flags` (`logon_type` and `logon_flags`) reach the plugin as they do under `ansible-playbook`, and its errors fail the task in its own words, such as `become_flags entry 'X' is in an invalid format, must be a key=value pair`. Over any other connection, `runas` fails the task with `become_method 'runas' runs only over the winrm and psrp connections`. The `powershell` and `cmd` shells, chosen with `ansible_shell_type`, work over these two connections as well.
@@ -431,7 +433,6 @@ Over a `local` connection `su` runs on a terminal of its own. A wrong password f
 
 ## Not there yet
 
-- The action plugins of the Windows collections, such as `win_copy` and `win_reboot`.
 - The connection plugins other than `ssh` and `local`, listed in the [support matrix](/docs/reference/parity/#collection-connection).
 - `doas`, `pbrun` and the other become methods. They can be added as other ways to start the agent, without a protocol change.
 

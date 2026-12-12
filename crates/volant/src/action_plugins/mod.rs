@@ -127,15 +127,6 @@ pub(crate) fn takes_raw_params(name: &str) -> bool {
     collection_actions().raw_params.contains(name)
 }
 
-/// Whether the parity page holds this collection plugin or module back for a later release: it
-/// needs Windows or a network device's connection. `later_actions.txt` is written from the same
-/// data (`tests/parity/reference.json`), and `parity.rs` checks it.
-pub(crate) fn waits_for_later(name: &str) -> bool {
-    include_str!("../later_actions.txt")
-        .lines()
-        .any(|line| line == name)
-}
-
 /// The plugin this release runs for a module name, read as the builtin registry reads one.
 ///
 /// Gated on [`ACTION_PLUGINS`], the list the modules page is built from, so a name this match

@@ -1820,9 +1820,11 @@ fn text_from_a_host_is_data_through_a_nested_variable() {
     assert_eq!(t.condition("d | length == 7", vars()), Ok(true));
     let resolved = t.resolve_vars(vars());
     assert_eq!(resolved["e"], json!("{{ C }}"));
-    for name in ["reg", "d", "e", "l", "m"] {
+    for name in ["reg", "d", "e"] {
         assert!(resolved.is_from_host(name), "{name}");
     }
+    // A list or mapping is left as written, its members rendered when they are read.
+    assert_eq!(resolved["l"], json!(["{{ reg }}"]));
     assert!(!resolved.is_from_host("c"));
 }
 

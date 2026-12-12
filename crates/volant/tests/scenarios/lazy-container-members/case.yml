@@ -1,0 +1,4 @@
+# A member of a list or mapping variable renders when something reads it, also through variables
+# that hold the whole value: reading another member runs none of its lookups. Writing the value
+# out reads every member.
+args: [-i, inv, play.yml]

@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A list or mapping variable whose members hold templates, read as ansible-core reads its lazy
+//! containers: a member renders when something reads it. A member nothing reads raises nothing
+//! and runs no lookup; writing the whole value out, as a task's result does, reads every member.
+
+use std::cell::RefCell;
+use std::sync::{Arc, Weak};
+
+use minijinja::value::{Enumerator, Object, ObjectRepr};
+use serde_json::Value;
+
+use super::Context;
+use crate::tags::TagTree;
+
+#[derive(Debug)]
+pub(super) struct Lazy {
+    /// The variable, then the key of each member down to this one: `lowest.key2`.
+    name: String,
+    raw: Value,
+    tree: Option<TagTree>,
+    /// Weak: the render's memo keeps what it read, this value among them.
+    ctx: Weak<Context>,
+}
+
+impl Lazy {
+    pub(super) fn value(
+        ctx: &Arc<Context>,
+        name: &str,
+        raw: &Value,
+        tree: Option<&TagTree>,
+    ) -> minijinja::Value {
+        minijinja::Value::from_object(Lazy {
+            name: name.to_string(),
+            raw: raw.clone(),
+            tree: tree.cloned(),
+            ctx: Arc::downgrade(ctx),
+        })
+    }
+}
+
+impl Object for Lazy {
+    fn repr(self: &Arc<Self>) -> ObjectRepr {
+        if self.raw.is_array() {
+            ObjectRepr::Seq
+        } else {
+            ObjectRepr::Map
+        }
+    }
+
+    fn get_value(self: &Arc<Self>, key: &minijinja::Value) -> Option<minijinja::Value> {
+        let ctx = self.ctx.upgrade()?;
+        let (at, raw, tree) = match &self.raw {
+            Value::Object(map) => {
+                let key = key.as_str()?;
+                let tree = self.tree.as_ref().and_then(|t| t.at(key));
+                (key.to_string(), map.get(key)?, tree)
+            }
+            Value::Array(items) => {
+                let i = key.as_i64()?;
+                let i = usize::try_from(if i < 0 {
+                    i + i64::try_from(items.len()).ok()?
+                } else {
+                    i
+                })
+                .ok()?;
+                (
+                    i.to_string(),
+                    items.get(i)?,
+                    self.tree.as_ref().and_then(|t| t.index(i)),
+                )
+            }
+            _ => return None,
+        };
+        Some(ctx.member(&format!("{}.{at}", self.name), raw, tree))
+    }
+
+    fn enumerate(self: &Arc<Self>) -> Enumerator {
+        match &self.raw {
+            Value::Object(map) => Enumerator::Values(
+                map.keys()
+                    .map(|k| minijinja::Value::from(k.as_str()))
+                    .collect(),
+            ),
+            Value::Array(items) => Enumerator::Seq(items.len()),
+            _ => Enumerator::Empty,
+        }
+    }
+}
+
+thread_local! {
+    /// The render that may hand a lazy value back as it is, by its context and the depth of its
+    /// reads, and the value once it does.
+    static PASSED: RefCell<Option<(usize, usize, Option<minijinja::Value>)>> =
+        const { RefCell::new(None) };
+}
+
+fn place(ctx: &minijinja::Value) -> Option<(usize, usize)> {
+    let root = ctx.downcast_object_ref::<Context>()?;
+    let depth = root.resolving.lock().map_or(0, |stack| stack.len());
+    Some((std::ptr::from_ref(root) as usize, depth))
+}
+
+/// Runs `render`, a render through `ctx` whose result is stored as data, and gives back the lazy
+/// value its one expression evaluated to, if it was one: storing it would render every member.
+pub(in crate::template) fn passing<T>(
+    ctx: &minijinja::Value,
+    render: impl FnOnce() -> T,
+) -> (T, Option<minijinja::Value>) {
+    let Some((root, depth)) = place(ctx) else {
+        return (render(), None);
+    };
+    let outer = PASSED.replace(Some((root, depth, None)));
+    let out = render();
+    let passed = PASSED.replace(outer).and_then(|(_, _, value)| value);
+    (out, passed)
+}
+
+/// Whether `value`, what an expression evaluated to through `ctx`, is a lazy value the render
+/// under [`passing`] takes as it is; it is kept for that render when it is.
+pub(in crate::template) fn pass(ctx: &minijinja::Value, value: &minijinja::Value) -> bool {
+    if value.downcast_object_ref::<Lazy>().is_none() {
+        return false;
+    }
+    let Some((root, depth)) = place(ctx) else {
+        return false;
+    };
+    PASSED.with_borrow_mut(|slot| match slot {
+        Some((r, d, kept)) if *r == root && *d == depth => {
+            *kept = Some(value.clone());
+            true
+        }
+        _ => false,
+    })
+}

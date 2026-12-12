@@ -56,7 +56,7 @@ tasks:
       msg: "{{ url | length }} {{ port | int + 1 }}"   # 25 8081
 ```
 
-Cela vaut pour les `vars` de play, de bloc et de tâche, `group_vars`, les valeurs par défaut des rôles, `vars_files`, `include_vars` et les variables supplémentaires, ainsi que pour une liste ou un mapping qui contient des modèles. Un membre qui ne parvient pas à être rendu ne lève rien tant que quelque chose ne le lit pas.
+Cela vaut pour les `vars` de play, de bloc et de tâche, `group_vars`, les valeurs par défaut des rôles, `vars_files`, `include_vars` et les variables supplémentaires, ainsi que pour une liste ou un mapping qui contient des modèles. Un membre d'une telle liste ou d'un tel mapping n'est rendu que lorsque quelque chose le lit : un membre que rien ne lit ne lève rien et n'exécute aucun lookup, même au travers d'une autre variable qui contient toute la valeur. Écrire la valeur, comme le font `debug: var=` ou les arguments d'une tâche, lit tous les membres.
 
 Une variable qui lit un nom sans valeur n'en a pas non plus : `default` et `is defined` la voient comme non définie. Une variable qui se lit elle-même, directement ou par d'autres, échoue avec `Recursive loop detected in template: maximum recursion depth exceeded`, y compris derrière `default`, comme dans ansible-core.
 

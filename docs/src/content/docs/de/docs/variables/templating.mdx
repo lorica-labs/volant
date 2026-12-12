@@ -56,7 +56,7 @@ tasks:
       msg: "{{ url | length }} {{ port | int + 1 }}"   # 25 8081
 ```
 
-Das gilt für `vars` von Plays, Blöcken und Tasks, `group_vars`, Rollen-Defaults, `vars_files`, `include_vars` und Extra-Variablen sowie für eine Liste oder ein Mapping, die Templates enthalten. Ein Element, das sich nicht rendern lässt, löst nichts aus, bis etwas es liest.
+Das gilt für `vars` von Plays, Blöcken und Tasks, `group_vars`, Rollen-Defaults, `vars_files`, `include_vars` und Extra-Variablen sowie für eine Liste oder ein Mapping, die Templates enthalten. Ein Element einer solchen Liste oder eines solchen Mappings wird erst gerendert, wenn etwas es liest. Ein Element, das nichts liest, löst also nichts aus und führt keinen Lookup aus, auch nicht über eine andere Variable, die den ganzen Wert enthält. Wird der Wert ausgegeben, wie bei `debug: var=` oder in den Argumenten eines Tasks, werden alle Elemente gelesen.
 
 Eine Variable, die einen Namen ohne Wert liest, hat ebenfalls keinen: `default` und `is defined` sehen sie als undefiniert. Eine Variable, die sich selbst liest, direkt oder über andere, schlägt mit `Recursive loop detected in template: maximum recursion depth exceeded` fehl, auch hinter `default`, wie in ansible-core.
 

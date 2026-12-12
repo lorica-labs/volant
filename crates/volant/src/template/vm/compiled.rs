@@ -15,7 +15,9 @@ use minijinja::machinery::{
 };
 use minijinja::syntax::SyntaxConfig;
 
-use super::{closure, embedded, internal_filter, literals, mutates, no_panic, route_calls, unary};
+use super::{
+    closure, embedded, internal_filter, literals, mutates, no_panic, raw, route_calls, unary,
+};
 
 /// Entries kept before a table starts over. The texts are the playbook's own, so a run stays far
 /// below it.
@@ -62,6 +64,7 @@ pub(super) fn template(
     let signed = unary::without_unary_plus(&inlined, false, syntax_config.clone());
     let enclosed = closure::with_includes_enclosed(&signed, syntax_config.clone());
     let unfolded = literals::unfold_comparisons(&enclosed, false, syntax_config.clone());
+    let unfolded = raw::raw_newline_kept(&unfolded, syntax_config.clone());
     let config = TemplateConfig {
         syntax_config,
         // Never by file name: measured on ansible-core 2.19.12, `index.html.j2` holding

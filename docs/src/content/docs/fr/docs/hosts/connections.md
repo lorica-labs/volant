@@ -1,5 +1,5 @@
 ---
-sourceHash: cf13bc1c6d61
+sourceHash: 803bc7015a67
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---
@@ -249,6 +249,8 @@ Un mot de passe refusé rend l'hôte injoignable avec `failed to authenticate wi
 
 Via `winrm` et `psrp`, un module PowerShell d'une collection Windows s'exécute tel qu'ansible-core le construit : le helper l'enveloppe avec ses `module_utils` et l'envoie sur la connexion, si bien que le mode check, `diff`, `no_log`, `environment`, `module_defaults`, `async` et `become` se comportent comme sous `ansible-playbook`. Un module qui n'existe qu'en PowerShell, comme `ansible.windows.async_status`, est trouvé avant la première connexion comme les autres. `gather_facts` exécute `ansible.windows.setup`, le module qu'ansible-core choisit pour une connexion Windows, et `setup` et `slurp` écrits sans collection exécutent eux aussi les modules d'`ansible.windows`. Un module Python comme `ansible.builtin.ping` envoyé à un hôte Windows échoue comme sous `ansible-playbook`, avec `Module result deserialization failed: No start of json char found`.
 
+Les plugins d'action des collections Windows s'exécutent dans le helper avec la connexion de l'hôte, comme `TaskExecutor` les exécute : `win_copy` et `win_template` trouvent `src` sur le contrôleur et l'envoient sur la connexion, `win_powershell` exécute son script avec ses paramètres, et `win_reboot` et `win_updates` attendent l'hôte à l'intérieur de la tâche. `-vvv` affiche les lignes `PUT` de la connexion.
+
 ### runas sur les hôtes Windows
 
 `become_method: runas` exécute une tâche sous un autre utilisateur Windows via `winrm` ou `psrp`, avec le plugin `ansible.builtin.runas` d'ansible-core. `become_user`, le mot de passe d'élévation et `become_flags` (`logon_type` et `logon_flags`) arrivent au plugin comme sous `ansible-playbook`, et ses erreurs font échouer la tâche dans ses propres termes, par exemple `become_flags entry 'X' is in an invalid format, must be a key=value pair`. Sur toute autre connexion, `runas` fait échouer la tâche avec `become_method 'runas' runs only over the winrm and psrp connections`. Les shells `powershell` et `cmd`, choisis avec `ansible_shell_type`, fonctionnent aussi sur ces deux connexions.
@@ -432,7 +434,6 @@ Sur une connexion `local`, `su` s'exécute sur un terminal à part. Un mauvais m
 
 ## Pas encore disponible
 
-- Les action plugins des collections Windows, comme `win_copy` et `win_reboot`.
 - Les plugins de connexion autres que `ssh` et `local`, listés dans la [matrice de prise en charge](/fr/docs/reference/parity/#collection-connection).
 - `doas`, `pbrun` et les autres méthodes become. Elles pourront être ajoutées comme autres façons de démarrer l'agent, sans changer le protocole.
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 605eb2e8f11e
+sourceHash: 6a6429ff9fcd
 title: ¿Se ejecutará mi playbook?
 description: Comprueba un proyecto de Ansible existente contra esta versión en unos segundos, sin tocar ningún host.
 ---
@@ -66,7 +66,7 @@ Un archivo que solo nombra un `include_tasks` o `include_role` dinámico se lee 
 | Bloques | `block`, `rescue`, `always` | |
 | Reutilización | roles y dependencias, `import_tasks`, `import_role`, `import_playbook`, `include_tasks`, `include_role`, `include_vars` | |
 | Delegación | `delegate_to`, `delegate_facts`, `local_action`, `run_once` | |
-| Módulos | los módulos de ansible-core para hosts Linux, incluidos `copy`, `template`, `dnf`, `service`, `uri` y `reboot`, y los módulos de las colecciones instaladas con sus plugins de acción, y los plugins de acción de un `action_plugins/` junto al playbook o en un rol, y los módulos PowerShell de las colecciones Windows por `winrm` o `psrp` | un plugin de acción de una colección que necesite Windows |
+| Módulos | los módulos de ansible-core para hosts Linux, incluidos `copy`, `template`, `dnf`, `service`, `uri` y `reboot`, y los módulos de las colecciones instaladas con sus plugins de acción, y los plugins de acción de un `action_plugins/` junto al playbook o en un rol, y los módulos PowerShell de las colecciones Windows por `winrm` o `psrp` | ninguno |
 | Inventarios | archivos INI, YAML y TOML, directorios, scripts, plugins `constructed`, `generator` y de colecciones, varios `-i`, `group_vars`, `host_vars`, la caché de facts `jsonfile` | ninguno |
 | Conexiones | `ssh` con claves, un ssh-agent o una contraseña (`-k` o `ansible_password`, requiere OpenSSH 8.4 o posterior), `local`, y `network_cli`, `netconf` y `httpapi` para dispositivos de red, y `winrm` y `psrp` para hosts Windows | otros plugins de conexión |
 | Escalado de privilegios | `become` mediante `sudo` o `su`, con o sin contraseña; `runas` en hosts Windows | `doas` y otros métodos |
@@ -96,7 +96,6 @@ La comprobación previa detiene la ejecución antes de la primera conexión, ant
 | `end_role` fuera de un rol | `Cannot execute 'end_role' from outside of a role` | 4 |
 | Un módulo integrado que esta versión no incluye | `module 'x' is not available in this release` | 4 |
 | Un módulo o una colección que no se resuelve, escrito como clave de la tarea (nombrado en `action:` o `local_action:`, hace fallar la tarea cuando se ejecuta, con `Cannot resolve 'x' to an action or module.`) | `couldn't resolve module/action 'x' ...`, con el comando de instalación si falta una colección | 4 |
-| Un módulo de colección que necesita un plugin de acción para Windows | `module 'x' needs an action plugin from its collection, which this release does not run` | 4 |
 | Un `become_method` distinto de `sudo`, `su` y `runas` | `become_method 'x' is not supported yet` | 2 |
 | Un rol en `roles:` o `import_role` que nadie encuentra | `the role 'x' was not found in ...` | 1 |
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 43ec0f56208f
+sourceHash: c9ac135dda0f
 title: Le chemin Python préchauffé
 description: Comment Volant exécute les modules Python d'ansible-core sans démarrer un interpréteur par tâche.
 ---
@@ -75,9 +75,8 @@ Un nom qui n'est pas l'un des modules propres d'ansible-core reçoit l'une de ci
 |---|---|
 | un module qu'il peut construire | l'ajoute à l'union et l'exécute |
 | un module que sa collection exécute par un plugin d'action, directement ou par le routage de `runtime.yml` | exécute le plugin d'action dans l'assistant Python, comme celui d'ansible-core |
-| un plugin d'action qui exige un hôte Windows ou une connexion réseau | arrête l'exécution : le module a besoin d'un plugin d'action de sa collection, que cette version n'exécute pas |
 | aucun module de ce nom | arrête l'exécution avec la phrase de la référence |
-| un module qu'il ne peut pas exécuter : supprimé, PowerShell uniquement, ou dont la construction échoue | arrête l'exécution, en donnant la raison |
+| un module qu'il ne peut pas exécuter : supprimé, ou dont la construction échoue | arrête l'exécution, en donnant la raison |
 
 Dans l'union, un module intégré garde son nom court et un module de collection est identifié par son nom complet. Deux collections qui fournissent chacune un module appelé `sysctl` restent distinctes, et `community.general.command` n'est jamais pris pour `command`.
 

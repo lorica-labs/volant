@@ -110,7 +110,7 @@ Write in American English, one paragraph per line, with sentence-case headings. 
 
 English is the source. The site and the documentation are also in French, German, Spanish and Simplified Chinese: the documentation under `docs/src/content/docs/<lang>/`, the site's strings in `docs/src/i18n/ui/<lang>.ts`, the sidebar labels in `docs/src/i18n/sidebar.ts`. You can change an English page without touching its translations. Each translated page records which English text it came from, and once the English page changes, the translation shows a notice that it may be out of date. `just docs-i18n-check` lists those pages. After you bring a translation up to date, run `just docs-i18n-stamp`. The generated pages stay in English in every language.
 
-The install script is `docs/public/install.sh`, served from the site root. It is POSIX `sh` and must pass `shellcheck -s sh`.
+The install scripts are `docs/public/install.sh` and `docs/public/install.ps1`, served from the site root. `install.sh` is POSIX `sh` and must pass `shellcheck -s sh`. `install.ps1` runs in Windows PowerShell 5.1 and PowerShell 7 and must pass `Invoke-ScriptAnalyzer` from PSScriptAnalyzer with its default rules. The `install-ps1` CI job runs the analyzer, then the script in both versions of PowerShell.
 
 Diagrams are Mermaid code blocks. A tutorial video goes in an MDX page with the `Video` component from `docs/src/components/Video.astro`, either from YouTube (`youtube="<id>"`) or as a file under `docs/public/videos/` (`src="/videos/<name>.mp4"`).
 

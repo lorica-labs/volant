@@ -19,6 +19,7 @@ mod embedded;
 mod expression;
 mod literals;
 mod pure;
+mod raw;
 mod syntax;
 mod unary;
 pub(super) use syntax::{as_expression, as_template, jinja as jinja_syntax};

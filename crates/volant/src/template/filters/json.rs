@@ -16,9 +16,9 @@ use super::{data, from_json_value, invalid};
 pub(super) fn to_json(value: Value, kwargs: Kwargs) -> Result<Value, Error> {
     let options = Dumps::read(&kwargs, None)?;
     not_bytes(&value)?;
-    dumps(&data(&value)?, &options, 0)
-        .map(Value::from)
-        .map_err(invalid)
+    let data = data(&value)?;
+    no_undecryptable(&data)?;
+    dumps(&data, &options, 0).map(Value::from).map_err(invalid)
 }
 
 /// `to_nice_json(a, indent=4, sort_keys=True, **kwargs)`: `to_json` with `(',', ': ')` as the
@@ -26,9 +26,30 @@ pub(super) fn to_json(value: Value, kwargs: Kwargs) -> Result<Value, Error> {
 pub(super) fn to_nice_json(value: Value, kwargs: Kwargs) -> Result<Value, Error> {
     let options = Dumps::read(&kwargs, Some(4))?;
     not_bytes(&value)?;
-    dumps(&data(&value)?, &options, 0)
-        .map(Value::from)
-        .map_err(invalid)
+    let data = data(&value)?;
+    no_undecryptable(&data)?;
+    dumps(&data, &options, 0).map(Value::from).map_err(invalid)
+}
+
+/// A `!vault` inside a container that the run could not decrypt stays as the loader wrote it, to
+/// fail when something reads it; writing the container out as JSON reads it.
+fn no_undecryptable(data: &serde_json::Value) -> Result<(), Error> {
+    match data {
+        serde_json::Value::String(text) => match crate::yaml::vault_text(text) {
+            Some(ciphertext) => crate::vault::reveal(&ciphertext)
+                .map(drop)
+                .map_err(|reason| {
+                    crate::template::bridged::raise(crate::vault::undecryptable(
+                        &ciphertext,
+                        &reason,
+                    ))
+                }),
+            None => Ok(()),
+        },
+        serde_json::Value::Array(items) => items.iter().try_for_each(no_undecryptable),
+        serde_json::Value::Object(map) => map.values().try_for_each(no_undecryptable),
+        _ => Ok(()),
+    }
 }
 
 /// `json.dumps` has no way to write bytes, nor `omit`.

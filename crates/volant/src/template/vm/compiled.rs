@@ -68,6 +68,7 @@ pub(super) fn template(
     let unfolded = raw::raw_newline_kept(&unfolded, syntax_config.clone());
     let unfolded = statements::rewritten(&unfolded, syntax_config.clone());
     literals::no_infinite_literal(&unfolded, false, syntax_config.clone())?;
+    literals::no_repeated_keyword(&unfolded, false, syntax_config.clone())?;
     let config = TemplateConfig {
         syntax_config,
         // Never by file name: measured on ansible-core 2.19.12, `index.html.j2` holding
@@ -103,6 +104,7 @@ pub(super) fn expression(expr: &str) -> Result<Expression, minijinja::Error> {
     let signed = unary::without_unary_plus(&inlined, true, SyntaxConfig::default());
     let unfolded = literals::unfold_comparisons(&signed, true, SyntaxConfig::default());
     literals::no_infinite_literal(&unfolded, true, SyntaxConfig::default())?;
+    literals::no_repeated_keyword(&unfolded, true, SyntaxConfig::default())?;
     Expression::try_new(unfolded.into_owned(), |unfolded| {
         let ast = no_panic(|| parse_expr(unfolded))?;
         let mut codegen = CodeGenerator::new("<expression>", unfolded);

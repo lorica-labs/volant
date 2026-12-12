@@ -1147,6 +1147,22 @@ fn a_vaulted_value_is_text_when_read_and_raises_only_when_used() {
     );
 }
 
+/// A `!vault` deep in a container that the run cannot decrypt fails `to_json`, which reads it.
+#[test]
+fn to_json_fails_on_an_undecryptable_vault_in_a_container() {
+    let cipher = crate::vault::encrypt(b"secret", b"pw", None).unwrap();
+    let map = vars(json!({"d": {"deeper": [crate::yaml::vault_data(&cipher)]}}));
+    let t = templar();
+    crate::vault::install(crate::vault::Secrets::new(vec![b"other".to_vec()]));
+    let resolved = t.resolve_vars(&map);
+    let err = t.render("{{ d | to_json }}", &resolved).unwrap_err();
+    assert!(
+        err.0.contains("Attempt to use undecryptable variable"),
+        "{}",
+        err.0
+    );
+}
+
 /// `vault` returns a value tagged `VaultedValue` only under `wrap_object=True`, and
 /// `vault_encrypted` reads that tag.
 #[test]
@@ -1575,6 +1591,7 @@ fn an_expression_closing_its_own_block_is_a_syntax_error() {
 #[case("a {{ [1, }} b", "unexpected '}', expected ']'")]
 #[case("{{ {'a': 1, }}", "unexpected '}'")]
 #[case("{{ f([1, 2) }}", "unexpected ')', expected ']'")]
+#[case("{{ {{ 1 }} }}", "expected token ':', got '}'")]
 fn an_open_bracket_is_named_as_jinja_names_it(#[case] source: &str, #[case] said: &str) {
     let err = templar().render(source, &Map::new()).unwrap_err();
     assert_eq!(
@@ -1582,6 +1599,25 @@ fn an_open_bracket_is_named_as_jinja_names_it(#[case] source: &str, #[case] said
         format!("Syntax error in template: {said}"),
         "{source}"
     );
+}
+
+/// A keyword given twice to one call fails as Python fails to compile Jinja's code for it; the
+/// same keyword in two calls does not.
+#[test]
+fn a_keyword_repeated_in_one_call_fails() {
+    let t = templar();
+    let err = t
+        .render(
+            "{{ lookup('vars', 'v', default='', default='') }}",
+            &Map::new(),
+        )
+        .unwrap_err();
+    assert_eq!(
+        err.0,
+        "Error rendering template: keyword argument repeated: default"
+    );
+    let out = t.render("{{ dict(a=1).a + dict(a=2).a }}", &Map::new());
+    assert!(out.is_ok(), "{out:?}");
 }
 
 /// Text an expression made, stored as a variable, is read back as it was: a `{#` at its end is

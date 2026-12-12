@@ -93,19 +93,27 @@ fn keyword_causes(task: &PlayTask, message: &str) -> Option<Value> {
         .strip_prefix('\'')?
         .split('\'')
         .next()?;
-    let origin = task.value_origins.get(key)?;
-    // A literal `timeout` that is no number: measured, the keyword's sentence and the value's,
-    // both at the value, as for `retries` (`run::retry`).
-    if key == "timeout"
-        && let Some(value) = sentence.strip_prefix("Error processing keyword 'timeout': ")
+    let origin = match key {
+        "become" => task.deferred.become_origin.as_ref(),
+        _ => task.value_origins.get(key),
+    }?;
+    // A literal `timeout` that is no number, and a `become` that does not convert: measured, the
+    // keyword's sentence and the value's, both at the value, as for `retries` (`run::retry`).
+    let literal_timeout = key == "timeout"
         && task
             .deferred
             .timeout
             .as_deref()
-            .is_some_and(|raw| !Templar::is_template(raw))
+            .is_some_and(|raw| !Templar::is_template(raw));
+    if (literal_timeout || key == "become")
+        && let Some(value) = sentence.strip_prefix(&format!("Error processing keyword '{key}': "))
     {
         return Some(serde_json::json!([
-            crate::render::cause("Error processing keyword 'timeout'.", Some(origin), None),
+            crate::render::cause(
+                &format!("Error processing keyword '{key}'."),
+                Some(origin),
+                None
+            ),
             crate::render::cause(value, Some(origin), None)
         ]));
     }
@@ -134,6 +142,10 @@ pub(in crate::executor) fn mark_keyword(
             .insert(crate::render::ERROR_KEY.into(), err.0.clone().into());
         result.0.insert(crate::render::AT_KEY.into(), at);
         return;
+    }
+    // A `become` that does not convert fails the task as an unchanged one, measured.
+    if err.0.contains("Error processing keyword 'become': ") {
+        result.0.insert("changed".into(), Value::Bool(false));
     }
     let Some((key, why, origin)) = loop_keyword(task, err) else {
         return;

@@ -9,6 +9,16 @@ use crate::playbook::{Flag, PlayTask};
 
 use super::interpreter::action_fqcn;
 
+/// `changed_when` or `failed_when`, a condition that is no expression as it was written.
+fn conditions(list: &[String]) -> Value {
+    let written = |s: &String| {
+        s.strip_prefix(crate::playbook::NOT_A_CONDITION)
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_else(|| json!(s))
+    };
+    Value::Array(list.iter().map(written).collect())
+}
+
 /// `ansible_failed_task`: the task that failed, as a rescue reads it.
 ///
 /// Measured on ansible-core 2.19.12: the dictionary holds one key per task keyword, `action`
@@ -48,12 +58,15 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, environment: Vec<V
             "any_errors_fatal" => json!(task.any_errors_fatal.unwrap_or(false)),
             "args" => Value::Object(task.args.clone()),
             "async" => json!(task.async_val),
-            "become" => json!(task.r#become.unwrap_or(false)),
+            "become" => match &task.deferred.r#become {
+                Some(raw) => json!(raw),
+                None => json!(task.r#become.unwrap_or(false)),
+            },
             "become_user" => json!(task.become_user),
             "become_method" => json!(task.connect.become_method.as_deref().unwrap_or("sudo")),
             "become_exe" => json!(task.connect.become_exe),
             "become_flags" => json!(task.connect.become_flags),
-            "changed_when" => strings(&task.changed_when),
+            "changed_when" => conditions(&task.changed_when),
             "check_mode" => flag(&task.check_mode),
             "collections" => json!(task.collections.clone().unwrap_or_default()),
             "connection" => json!(task.connect.connection.as_deref().unwrap_or("ssh")),
@@ -67,7 +80,7 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, environment: Vec<V
             "environment" if loops => Value::Array(task.environment.clone()),
             "environment" if environment.is_empty() => json!([{}]),
             "environment" => Value::Array(environment.clone()),
-            "failed_when" => strings(&task.failed_when),
+            "failed_when" => conditions(&task.failed_when),
             "ignore_errors" => match &task.ignore_errors {
                 Some(Flag::Fixed(b)) => json!(b),
                 Some(Flag::Template(t)) => json!(t),

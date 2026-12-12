@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-use super::super::bootstrap::{Captured, EXIT_SSH_FAILURE, first_words};
+use super::super::bootstrap::{Captured, first_words, ssh_failed};
 use super::super::defaults::{ConnectError, Escalation, INCORRECT_SU_PASSWORD, SU_PREMATURE_END};
 use super::super::shell::single_quoted;
 use super::probe::{
@@ -260,7 +260,7 @@ pub(in crate::transport) fn su_ended(
     stderr: &str,
     password: Option<&str>,
 ) -> ConnectError {
-    if code == Some(EXIT_SSH_FAILURE) {
+    if ssh_failed(code) {
         return ConnectError::Unreachable(unreachable_message(stderr, password));
     }
     ConnectError::Become(first_words(said, "su exited without starting the command"))

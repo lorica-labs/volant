@@ -374,6 +374,16 @@ Volant 为同一台 inventory 主机发起的所有 `ssh` 运行，共享同一�
 
 每个连接会占用控制节点三个文件描述符。1024 个打开文件的硬限制会让运行在约 330 个连接、或约 169 台提权主机处停止。socket 的位置、保活设置，以及大规模运行之前要做的检查，见[主机上的 agent](/zh-cn/docs/internals/agent/#每台主机一个连接)。
 
+### 从 Windows 控制端连接
+
+在 Windows 上，Volant 运行 Windows 作为可选功能提供的 OpenSSH 客户端。它先从 `PATH` 中找 `ssh.exe`，找不到再用 `%SystemRoot%\System32\OpenSSH\ssh.exe`，除非 `ansible_ssh_executable` 指定了别的程序。如果没有安装客户端，主机会以 `starting ssh: program not found` 报告为不可达，后面给出要添加的功能名称：OpenSSH 客户端，位于“设置 > 系统 > 可选功能”。
+
+这个客户端无法共享连接，所以每次 `ssh` 调用都会建立自己的连接。Volant 会把 `-o ControlMaster=no -o ControlPath=none` 放在你自己的参数之前，因此为 Linux 写的 `~/.ssh/config` 仍然可用。如果你的 `ssh` 参数设置了 `ControlMaster`、`ControlPath` 或 `ControlPersist`，它们会保留在命令行上，Volant 只警告一次：`ControlMaster is not supported by OpenSSH for Windows`。
+
+每次调用都要完整地交换一次密钥，所以一个链接会在一次 `ssh` 调用里检查缓存的 agent，主机上没有时上传它，然后启动它。不使用 `become` 的主机，或 `sudo` 不要求密码的主机，只需要这一次调用。`su` 和要求密码的 `sudo` 会走较长的路径，探测、上传和启动各用一次单独的调用。
+
+密钥可以来自 Windows 的 `ssh-agent` 服务，它默认是关闭的：在管理员 PowerShell 中用 `Set-Service ssh-agent -StartupType Automatic` 和 `Start-Service ssh-agent` 启动它，再用 `ssh-add` 添加你的密钥。通过 `-k`、`--connection-password-file` 或 `ansible_password` 给出的密码会经由 `SSH_ASKPASS` 传给 `ssh.exe`，与 Linux 上相同。
+
 ## Become
 
 `become` 通过 `sudo` 或 `su` 以另一个用户的身份运行 task，在 Windows 主机上则通过 `runas`。

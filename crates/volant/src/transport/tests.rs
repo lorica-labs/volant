@@ -20,6 +20,7 @@ use super::escalation::{
     SudoForm, become_success, escalated_command, escalation_outcome, interactive, preamble,
     settle_form, su_command, su_ended, su_exchange, sudo_prefix, unreachable_message,
 };
+use super::reach::Reach as _;
 use super::shell::shell_word;
 use super::*;
 use crate::inventory::Host;
@@ -1573,7 +1574,7 @@ async fn a_control_path_in_the_ssh_configuration_is_left_alone() {
     let file = dir.join("config");
     let target = ssh_target(
         "web1",
-        json!({"ansible_ssh_common_args": format!("-F {}", file.display())}),
+        json!({"ansible_ssh_common_args": format!("-F '{}'", file.display())}),
         SHARED,
     );
     assert!(target.control_path.is_some());
@@ -1588,7 +1589,13 @@ async fn a_control_path_in_the_ssh_configuration_is_left_alone() {
         "ControlPersist 10m\n",
     ] {
         std::fs::write(&file, text).expect("the configuration file");
-        assert_eq!(target.resolved().await.control_path, None, "{text:?}");
+        let resolved = target.resolved().await;
+        if control::CLIENT_SHARES {
+            assert_eq!(resolved.control_path, None, "{text:?}");
+        } else {
+            // Turned off ahead of the file, so `ssh -G` reads no sharing in it.
+            assert_eq!(resolved.dumped.map(|seen| seen.1), Some(false), "{text:?}");
+        }
     }
 }
 
@@ -1601,7 +1608,7 @@ async fn a_host_moved_in_the_ssh_configuration_gets_a_new_socket() {
     let file = dir.join("config");
     let target = ssh_target(
         "web1",
-        json!({"ansible_ssh_common_args": format!("-F {}", file.display())}),
+        json!({"ansible_ssh_common_args": format!("-F '{}'", file.display())}),
         SHARED,
     );
     let mut paths = Vec::new();
@@ -1742,7 +1749,11 @@ fn a_control_path_too_long_to_bind_is_not_used() {
     let long = format!("/{}", "x".repeat(69));
     let target = ssh_target("web1", json!({}), Some(&long));
     assert_eq!(target.control_path, None);
-    assert!(!target.ssh_argv("true").join(" ").contains("Control"));
+    let argv = target.ssh_argv("true").join(" ");
+    assert!(
+        !argv.contains("ControlMaster=auto") && !argv.contains("ControlPersist"),
+        "{argv}"
+    );
 }
 
 /// Anybody able to put a socket in the directory can hand the next `ssh` a connection of their
@@ -1869,4 +1880,92 @@ fn the_open_file_limit_is_raised_to_the_hard_limit() {
     assert_eq!(open_file_limit().rlim_cur, 256);
     raise_open_file_limit();
     assert_eq!(open_file_limit().rlim_cur, before.rlim_max.min(1 << 20));
+}
+
+/// Where the client shares no connection, every `ssh` turns sharing off ahead of the operator's
+/// words, so a `ControlMaster` in their configuration or arguments cannot fail the call; where
+/// it shares, nothing is added.
+#[test]
+fn a_client_without_sharing_turns_it_off_ahead_of_the_operator() {
+    let target = ssh_target(
+        "web1",
+        json!({"ansible_ssh_common_args": "-o ControlMaster=auto -o ControlPath=/x"}),
+        None,
+    );
+    let argv = target.ssh_argv("true");
+    let block = [
+        "-o".to_string(),
+        "ControlMaster=no".into(),
+        "-o".into(),
+        "ControlPath=none".into(),
+    ];
+    let at = argv.windows(block.len()).position(|w| w == block);
+    if control::CLIENT_SHARES {
+        assert_eq!(at, None, "{argv:?}");
+        return;
+    }
+    let at = at.unwrap_or_else(|| panic!("sharing turned off: {argv:?}"));
+    let theirs = argv
+        .iter()
+        .position(|w| w == "ControlMaster=auto")
+        .expect("the operator's option, left alone");
+    assert!(at < theirs, "{argv:?}");
+}
+
+/// `ssh`'s 255 and the -1 of OpenSSH for Windows are both `ssh` failing, with its stderr in the
+/// same `UNREACHABLE` message; a remote command's own status is not.
+#[test]
+fn an_ssh_exit_of_255_or_minus_one_is_the_same_unreachable_host() {
+    let target = ssh_target("web1", json!({}), None);
+    let message = |code: i32| {
+        let captured = Captured {
+            code: Some(code),
+            stdout: String::new(),
+            stderr: "getsockname failed: Not a socket\n".into(),
+        };
+        target
+            .connection_failure(&captured, None)
+            .map(|err| err.to_string())
+    };
+    let expected =
+        "Task failed: Failed to connect to the host via ssh: getsockname failed: Not a socket";
+    assert_eq!(message(EXIT_SSH_FAILURE).as_deref(), Some(expected));
+    assert_eq!(message(-1).as_deref(), Some(expected));
+    assert_eq!(message(1), None);
+}
+
+/// On Windows the client is `ssh` when `PATH` has one, else the system's OpenSSH client when it is
+/// installed, else `ssh`, which then fails to start with a message naming the feature.
+#[cfg(windows)]
+#[test]
+fn windows_finds_its_ssh_client() {
+    use super::control::{not_started, windows_ssh};
+    let guard = scratch();
+    let (on_path, system) = (guard.path().join("path"), guard.path().join("OpenSSH"));
+    for dir in [&on_path, &system] {
+        std::fs::create_dir(dir).unwrap();
+    }
+    let system_ssh = system.join("ssh.exe");
+    std::fs::write(&system_ssh, "").unwrap();
+    let path = std::env::join_paths([&on_path]).unwrap();
+    assert_eq!(
+        windows_ssh(Some(&path), Some(system_ssh.clone())),
+        system_ssh.display().to_string()
+    );
+    assert_eq!(
+        windows_ssh(None, Some(guard.path().join("missing.exe"))),
+        "ssh"
+    );
+    std::fs::write(on_path.join("ssh.exe"), "").unwrap();
+    assert_eq!(windows_ssh(Some(&path), Some(system_ssh)), "ssh");
+
+    // Looked up on `PATH`, as a bare `ssh` is.
+    let missing = std::process::Command::new("volant-test-no-such-ssh")
+        .spawn()
+        .unwrap_err();
+    let text = not_started(&missing);
+    assert!(
+        text.starts_with("program not found") && text.contains("OpenSSH Client"),
+        "{text}"
+    );
 }

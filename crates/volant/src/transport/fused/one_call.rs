@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A link opened in one `ssh` where `ssh` shares no connection, as with OpenSSH for Windows: the
+//! probe, the upload when the host lacks this controller's agent, and the start, in one command
+//! ([`AgentCommands::link_command`]). Each call there is a full handshake, measured at 1.25 s
+//! over a VPN, so a link that took two calls for a cached agent and four for a first contact
+//! takes one for either.
+//!
+//! The command speaks first, one line: [`START_MARK`] before the agent starts, or
+//! [`UPLOAD_MARK`] and the machine type when it wants the agent sent. The controller reads those
+//! lines a byte at a time, so nothing of the agent's frames is taken with them. What the
+//! bootstrap refuses, it refuses in the same words; a `sudo` that wants a password, and anything
+//! this path does not know, sends the link the long way.
+
+use std::process::Stdio;
+
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::process::{Child, ChildStdout, Command};
+
+use crate::agent::{AgentLink, AgentSource};
+
+use super::super::agent_dir::{AgentCommands, START_MARK, UPLOAD_MARK};
+use super::super::bootstrap::{
+    Captured, EXIT_AGENT_UNRUNNABLE, EXIT_NOT_FUSED, EXIT_UNAME_FAILED, agent_file, cannot_run,
+    first_words, not_sent, space_needed_kib, ssh_failed, upload_refused,
+};
+use super::super::control::not_started;
+use super::super::defaults::{BecomeMethod, ConnectError, Escalation, SshTarget};
+use super::super::escalation::{SudoForm, escalated_command, preparing_for, unreachable_message};
+use super::{Held, expected, lock};
+
+impl SshTarget {
+    /// The link, opened in one `ssh`, or `None` when it has to be opened the long way.
+    pub(in crate::transport) async fn open_in_one(
+        &self,
+        agents: &AgentSource,
+        escalation: Option<&Escalation>,
+    ) -> Result<Option<AgentLink>, ConnectError> {
+        if escalation.is_some_and(|e| e.method != BecomeMethod::Sudo) {
+            return Ok(None);
+        }
+        let key = self.refusal_key(escalation);
+        if lock().contains(&key) {
+            return Ok(None);
+        }
+        let mut child = self.spawn_in_one(agents, escalation).await?;
+        let (Some(mut stdin), Some(mut stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            return Err(ConnectError::Unreachable(
+                "ssh was started without its pipes".to_string(),
+            ));
+        };
+        let held = Held::new(stderr);
+        let mut said = String::new();
+        let mut sent = None;
+        while let Some(line) = read_line(&mut stdout).await {
+            if line == START_MARK {
+                held.forget();
+                child.stdin = Some(stdin);
+                child.stdout = Some(stdout);
+                let started = async {
+                    let mut link = AgentLink::new(child).ok()?;
+                    let shook = tokio::time::timeout(self.connect_timeout, link.handshake()).await;
+                    matches!(shook, Ok(Ok(()))).then_some(link)
+                };
+                let link = started.await;
+                held.release(link.is_some());
+                if link.is_none() {
+                    lock().insert(key);
+                }
+                return Ok(link);
+            }
+            match line
+                .strip_prefix(UPLOAD_MARK)
+                .and_then(|r| r.strip_prefix(' '))
+            {
+                Some(arch) if sent.is_none() => {
+                    let file = match agent_file(agents, arch.trim()).await {
+                        Ok(file) => file,
+                        Err(err) => {
+                            held.release(false);
+                            return Err(preparing_for(err, escalation));
+                        }
+                    };
+                    let size = file.bytes.len() as u64;
+                    let header = format!("{size} {}\n", space_needed_kib(size));
+                    // A host that gives up early closes the pipe; its exit status says why.
+                    let _ = async {
+                        stdin.write_all(header.as_bytes()).await?;
+                        stdin.write_all(&file.bytes).await?;
+                        stdin.flush().await
+                    }
+                    .await;
+                    sent = Some(size);
+                }
+                _ => {
+                    said.push_str(&line);
+                    said.push('\n');
+                }
+            }
+        }
+        drop(stdin);
+        let code = child.wait().await.ok().and_then(|status| status.code());
+        let answer = Captured {
+            code,
+            stdout: said,
+            stderr: held.said().await,
+        };
+        super::super::trace::result(&self.address, &answer);
+        if ssh_failed(code) {
+            return Err(ConnectError::Unreachable(unreachable_message(
+                &answer.stderr,
+                None,
+            )));
+        }
+        if let Some(err) = refused(&answer, sent, self) {
+            return Err(preparing_for(err, escalation));
+        }
+        lock().insert(key);
+        Ok(None)
+    }
+
+    /// The `ssh` that runs [`AgentCommands::link_command`], as the escalated user when the link
+    /// escalates, with its three pipes.
+    async fn spawn_in_one(
+        &self,
+        agents: &AgentSource,
+        escalation: Option<&Escalation>,
+    ) -> Result<Child, ConnectError> {
+        let script = self.link_command(&expected(agents).await);
+        let escalated = escalation.map(|e| (e, SudoForm::NoPrompt));
+        let remote = match escalated {
+            None => script,
+            Some(_) => format!(
+                "{}exec {}",
+                self.login_tmp(),
+                escalated_command(escalated, &script)
+            ),
+        };
+        let argv = self.ssh_argv(&remote);
+        super::super::trace::exec(self, &argv);
+        Command::new(&argv[0])
+            .args(&argv[1..])
+            .envs(self.askpass_environment()?)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .map_err(|e| ConnectError::Unreachable(format!("starting ssh: {}", not_started(&e))))
+    }
+}
+
+/// Why a command that ended before the agent started refused the link, in the bootstrap's
+/// words; `None` for an answer this path does not know, which sends the link the long way.
+/// `sent` is the byte count of the agent sent to it, if one was.
+fn refused(answer: &Captured, sent: Option<u64>, target: &SshTarget) -> Option<ConnectError> {
+    match (answer.code, sent) {
+        (Some(EXIT_UNAME_FAILED), _) => Some(ConnectError::Unreachable(format!(
+            "the remote shell failed: {}",
+            first_words(&answer.stderr, "'uname -m' said nothing")
+        ))),
+        (Some(EXIT_AGENT_UNRUNNABLE), Some(_)) => Some(cannot_run(&answer.stderr)),
+        (Some(EXIT_NOT_FUSED), Some(_)) => {
+            Some(not_sent(answer.stdout.lines().last().unwrap_or("")))
+        }
+        (_, Some(size)) => upload_refused(target, size, answer),
+        (_, None) => None,
+    }
+}
+
+/// One line of `out`, without its end, read a byte at a time so nothing after it is taken from
+/// the agent's frames. `None` at the end of the stream.
+async fn read_line(out: &mut ChildStdout) -> Option<String> {
+    let mut line = Vec::new();
+    loop {
+        match out.read_u8().await {
+            Ok(b'\n') => break,
+            Ok(byte) => line.push(byte),
+            Err(_) if line.is_empty() => return None,
+            Err(_) => break,
+        }
+    }
+    let text = String::from_utf8_lossy(&line);
+    Some(text.strip_suffix('\r').unwrap_or(&text).to_string())
+}

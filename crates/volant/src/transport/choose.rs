@@ -12,7 +12,7 @@ use crate::agent::{AgentLink, AgentSource};
 use crate::inventory::Host;
 use crate::vars::host_setting;
 
-use super::control::{SSH_PROGRAM, control_path_for, user_sets_control};
+use super::control::{control_path_for, ssh_program, user_sets_control, warn_unshared};
 use super::defaults::{
     BecomeMethod, ConnectError, ConnectionDefaults, ConnectionFailsTask, ConnectionKeywords,
     Escalation, HostOwn, KNOWN_CONNECTIONS, PythonTarget, Secret, SshTarget, Transport, port_of,
@@ -169,7 +169,7 @@ impl Transport {
                         })
                         .transpose()?,
                     executable: first_text(&names::EXECUTABLE)
-                        .unwrap_or_else(|| SSH_PROGRAM.to_string()),
+                        .unwrap_or_else(ssh_program),
                     paramiko: false,
                 }),
                 common_args: setting_args(
@@ -264,6 +264,7 @@ impl Transport {
     pub fn shared(self, dir: Option<&Path>, host: &str, delegate: Option<&str>) -> Transport {
         match self {
             Transport::Ssh(mut target) => {
+                warn_unshared(&target.common_args, &target.extra_args);
                 target.control_path = None;
                 if !user_sets_control(&target.common_args, &target.extra_args) {
                     target.control_path =

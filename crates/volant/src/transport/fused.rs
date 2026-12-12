@@ -28,6 +28,8 @@ use super::bootstrap::{EXIT_NOT_FUSED, triple_for};
 use super::defaults::{BecomeMethod, Escalation, SshTarget};
 use super::escalation::{SudoForm, escalated_command};
 
+mod one_call;
+
 /// The machine types the controller ships an agent for, as `case` patterns of `uname -m`, with
 /// the name [`triple_for`] knows each by.
 const MACHINES: [(&str, &str); 2] = [("x86_64|amd64", "x86_64"), ("aarch64|arm64", "aarch64")];
@@ -46,13 +48,7 @@ impl SshTarget {
         if escalation.is_some_and(|e| e.method != BecomeMethod::Sudo) {
             return None;
         }
-        let key = format!(
-            "{}:{}:{}:{}",
-            self.address,
-            self.port.unwrap_or(22),
-            self.user.as_deref().unwrap_or(""),
-            escalation.map_or("", |e| e.user.as_str())
-        );
+        let key = self.refusal_key(escalation);
         if lock().contains(&key) {
             return None;
         }
@@ -93,6 +89,19 @@ impl SshTarget {
     }
 }
 
+impl SshTarget {
+    /// The host, user and escalation an attempt is remembered by in [`REFUSED`].
+    fn refusal_key(&self, escalation: Option<&Escalation>) -> String {
+        format!(
+            "{}:{}:{}:{}",
+            self.address,
+            self.port.unwrap_or(22),
+            self.user.as_deref().unwrap_or(""),
+            escalation.map_or("", |e| e.user.as_str())
+        )
+    }
+}
+
 fn lock() -> std::sync::MutexGuard<'static, BTreeSet<String>> {
     REFUSED
         .lock()
@@ -118,36 +127,86 @@ async fn expected(agents: &AgentSource) -> Vec<(&'static str, String)> {
 }
 
 /// The link's stderr, held back until the handshake says whose it is: the agent's, copied on to
-/// the controller's stderr from then on, or a refusing `sudo`'s, dropped unread.
-struct Held(oneshot::Sender<bool>);
+/// the controller's stderr from then on, or a refusing `sudo`'s, dropped unread, or a failed
+/// command's, read to its end for the reason it gives.
+struct Held(
+    oneshot::Sender<Then>,
+    tokio::task::JoinHandle<()>,
+    std::sync::Arc<Mutex<Vec<u8>>>,
+);
+
+/// What becomes of a held stderr.
+enum Then {
+    Forward,
+    Drop,
+    Keep,
+}
 
 impl Held {
     fn new(mut pipe: ChildStderr) -> Held {
         let (tx, mut rx) = oneshot::channel();
-        tokio::spawn(async move {
-            let mut held = Vec::new();
+        let held = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let (kept, forwarded) = (std::sync::Arc::clone(&held), std::sync::Arc::clone(&held));
+        let keep = move |bytes: &[u8]| {
+            kept.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .extend_from_slice(bytes);
+        };
+        let task = tokio::spawn(async move {
             let mut chunk = [0u8; 4096];
-            let forward = loop {
+            let then = loop {
                 tokio::select! {
-                    decided = &mut rx => break decided.unwrap_or(false),
+                    decided = &mut rx => break decided.unwrap_or(Then::Drop),
                     read = pipe.read(&mut chunk) => match read {
-                        Ok(0) | Err(_) => break (&mut rx).await.unwrap_or(false),
-                        Ok(n) => held.extend_from_slice(&chunk[..n]),
+                        Ok(0) | Err(_) => break (&mut rx).await.unwrap_or(Then::Drop),
+                        Ok(n) => keep(&chunk[..n]),
                     },
                 }
             };
-            if !forward {
-                return;
+            match then {
+                Then::Drop => return,
+                Then::Keep => {
+                    while let Ok(n @ 1..) = pipe.read(&mut chunk).await {
+                        keep(&chunk[..n]);
+                    }
+                    return;
+                }
+                Then::Forward => {}
             }
-            let _ = std::io::stderr().write_all(&held);
+            let _ = std::io::stderr().write_all(&std::mem::take(&mut *lock_held(&forwarded)));
             while let Ok(n @ 1..) = pipe.read(&mut chunk).await {
                 let _ = std::io::stderr().write_all(&chunk[..n]);
             }
         });
-        Held(tx)
+        Held(tx, task, held)
+    }
+
+    /// Drops what was held so far: what `ssh` and the command said before the agent started,
+    /// such as a host key added to a known hosts file, which a link that probes first never
+    /// shows either.
+    fn forget(&self) {
+        lock_held(&self.2).clear();
     }
 
     fn release(self, forward: bool) {
-        let _ = self.0.send(forward);
+        let _ = self
+            .0
+            .send(if forward { Then::Forward } else { Then::Drop });
+    }
+
+    /// Everything the command wrote on its stderr, once it has ended. A descendant that keeps
+    /// the pipe open gets two seconds.
+    async fn said(self) -> String {
+        let _ = self.0.send(Then::Keep);
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(2), self.1).await;
+        String::from_utf8_lossy(&std::mem::take(&mut *lock_held(&self.2))).into_owned()
     }
 }
+
+fn lock_held(held: &Mutex<Vec<u8>>) -> std::sync::MutexGuard<'_, Vec<u8>> {
+    held.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+#[cfg(all(test, unix))]
+mod tests;

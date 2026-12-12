@@ -6,7 +6,7 @@ use std::process::Stdio;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
-use crate::agent::AgentSource;
+use crate::agent::{AgentFile, AgentSource};
 
 use super::agent_dir::AgentCommands;
 use super::defaults::ConnectError;
@@ -33,6 +33,12 @@ pub(super) const EXIT_AGENT_DIR_UNSAFE: i32 = 47;
 pub(super) const EXIT_NOT_FUSED: i32 = 48;
 /// `ssh` reports its own failures with this, whatever the remote command would have returned.
 pub(super) const EXIT_SSH_FAILURE: i32 = 255;
+
+/// Whether `ssh` itself failed: 255, or -1 from OpenSSH for Windows, which ends some failures
+/// with that status (`getsockname failed: Not a socket`, measured with 9.5p2).
+pub(super) fn ssh_failed(code: Option<i32>) -> bool {
+    matches!(code, Some(EXIT_SSH_FAILURE | -1))
+}
 
 /// Whether the bootstrap probe itself answered, which is what an escalation probe has to
 /// establish before anything is written to the link. Every exit the probe script can make is
@@ -102,7 +108,6 @@ pub(super) async fn run_bootstrap<T: Reach + ?Sized>(
 /// no caller can go on to run a missing, stale, foreign or wrong-architecture agent.
 /// `probed` is that first probe already run, which is what the escalation check runs to
 /// settle the `sudo` form.
-#[expect(clippy::too_many_lines)]
 pub(super) async fn bootstrap<T: Reach + ?Sized>(
     target: &T,
     agents: &AgentSource,
@@ -153,29 +158,7 @@ pub(super) async fn bootstrap<T: Reach + ?Sized>(
             uname.stdout.trim().to_string()
         }
     };
-    if arch.is_empty() {
-        return Err(ConnectError::Unreachable(
-            "the host did not say what architecture it is: 'uname -m' printed nothing".to_string(),
-        ));
-    }
-    let triple = triple_for(&arch).ok_or_else(|| {
-        ConnectError::Unreachable(format!(
-            "no agent binary for {arch}: unsupported architecture"
-        ))
-    })?;
-    let local = agents.for_target(triple).map_err(|looked| {
-        ConnectError::Unreachable(format!(
-            "no agent binary for {arch} (looked for volant-agent-{triple} in {looked})"
-        ))
-    })?;
-    // Read and hashed once per run, off the async workers: the file is several megabytes.
-    let file = {
-        let (agents, path) = (agents.clone(), local.clone());
-        tokio::task::spawn_blocking(move || agents.read(&path))
-            .await
-            .unwrap_or_else(|e| Err(std::io::Error::other(e)))
-            .map_err(|e| ConnectError::Unreachable(format!("reading {}: {e}", local.display())))?
-    };
+    let file = agent_file(agents, &arch).await?;
     if is_this_agent(&probe, &file.hash) {
         return Ok(());
     }
@@ -187,30 +170,8 @@ pub(super) async fn bootstrap<T: Reach + ?Sized>(
         Some(&file.bytes),
     )
     .await?;
-    match upload.code {
-        Some(0) => {}
-        Some(EXIT_NO_SPACE) => {
-            return Err(ConnectError::Unreachable(format!(
-                "not enough space in {}: need {} KiB, {} available",
-                target.remote_tmp(),
-                space_needed_kib(size),
-                first_words(&upload.stdout, "an unknown amount")
-            )));
-        }
-        Some(EXIT_SHORT_WRITE) => {
-            return Err(ConnectError::Unreachable(
-                "uploading the agent failed: the transfer was cut short".to_string(),
-            ));
-        }
-        Some(EXIT_AGENT_DIR_UNSAFE) => {
-            return Err(ConnectError::Unreachable(unsafe_dir(target, &upload)));
-        }
-        _ => {
-            return Err(ConnectError::Unreachable(format!(
-                "uploading the agent failed: {}",
-                first_words(&upload.stderr, "the remote shell said nothing")
-            )));
-        }
+    if let Some(refused) = upload_refused(target, size, &upload) {
+        return Err(refused);
     }
     // Ask the host what it now has rather than trusting the write. A persisting 45 names
     // the real cause instead of the generic mismatch message: the freshly uploaded copy is
@@ -222,23 +183,87 @@ pub(super) async fn bootstrap<T: Reach + ?Sized>(
         return Err(ConnectError::Unreachable(unsafe_dir(target, &check)));
     }
     if check.code == Some(EXIT_AGENT_UNRUNNABLE) {
-        return Err(ConnectError::Unreachable(format!(
-            "the cached agent cannot be run: {}",
-            first_words(&check.stderr, "it failed without a message")
-        )));
+        return Err(cannot_run(&check.stderr));
     }
     if !is_this_agent(&check, &file.hash) {
-        return Err(ConnectError::Unreachable(format!(
-            "the uploaded agent is not the binary this controller sent: the host's copy answered '{}'",
-            check.stdout.lines().nth(1).unwrap_or("").trim()
-        )));
+        return Err(not_sent(check.stdout.lines().nth(1).unwrap_or("")));
     }
     Ok(())
 }
 
+/// The agent this controller holds for a host whose `uname -m` is `arch`, read and hashed once
+/// per run, off the async workers: the file is several megabytes.
+pub(super) async fn agent_file(
+    agents: &AgentSource,
+    arch: &str,
+) -> Result<std::sync::Arc<AgentFile>, ConnectError> {
+    if arch.is_empty() {
+        return Err(ConnectError::Unreachable(
+            "the host did not say what architecture it is: 'uname -m' printed nothing".to_string(),
+        ));
+    }
+    let triple = triple_for(arch).ok_or_else(|| {
+        ConnectError::Unreachable(format!(
+            "no agent binary for {arch}: unsupported architecture"
+        ))
+    })?;
+    let local = agents.for_target(triple).map_err(|looked| {
+        ConnectError::Unreachable(format!(
+            "no agent binary for {arch} (looked for volant-agent-{triple} in {looked})"
+        ))
+    })?;
+    let (agents, path) = (agents.clone(), local.clone());
+    tokio::task::spawn_blocking(move || agents.read(&path))
+        .await
+        .unwrap_or_else(|e| Err(std::io::Error::other(e)))
+        .map_err(|e| ConnectError::Unreachable(format!("reading {}: {e}", local.display())))
+}
+
+/// Why an upload of `size` bytes did not land, from what its command answered; `None` when it
+/// landed.
+pub(super) fn upload_refused<T: Reach + ?Sized>(
+    target: &T,
+    size: u64,
+    upload: &Captured,
+) -> Option<ConnectError> {
+    let why = match upload.code {
+        Some(0) => return None,
+        Some(EXIT_NO_SPACE) => format!(
+            "not enough space in {}: need {} KiB, {} available",
+            target.remote_tmp(),
+            space_needed_kib(size),
+            first_words(&upload.stdout, "an unknown amount")
+        ),
+        Some(EXIT_SHORT_WRITE) => "uploading the agent failed: the transfer was cut short".into(),
+        Some(EXIT_AGENT_DIR_UNSAFE) => unsafe_dir(target, upload),
+        _ => format!(
+            "uploading the agent failed: {}",
+            first_words(&upload.stderr, "the remote shell said nothing")
+        ),
+    };
+    Some(ConnectError::Unreachable(why))
+}
+
+/// A freshly uploaded agent that does not run: the fault is the host's (a `noexec` mount,
+/// SELinux, a wrapper script or a foreign architecture), not a stale file.
+pub(super) fn cannot_run(stderr: &str) -> ConnectError {
+    ConnectError::Unreachable(format!(
+        "the cached agent cannot be run: {}",
+        first_words(stderr, "it failed without a message")
+    ))
+}
+
+/// A freshly uploaded agent that answered with another build than the one sent.
+pub(super) fn not_sent(answered: &str) -> ConnectError {
+    ConnectError::Unreachable(format!(
+        "the uploaded agent is not the binary this controller sent: the host's copy answered '{}'",
+        answered.trim()
+    ))
+}
+
 /// Why a directory that holds, or would hold, the agent was refused. The command said which
 /// path and what is wrong with it, on stderr, or on stdout when `su` gave it a terminal.
-fn unsafe_dir<T: Reach + ?Sized>(target: &T, answer: &Captured) -> String {
+pub(super) fn unsafe_dir<T: Reach + ?Sized>(target: &T, answer: &Captured) -> String {
     let said = first_words(&answer.stderr, &answer.stdout);
     format!(
         "the agent directory on {} is not safe to run from, so nothing was run: {}",
@@ -283,9 +308,13 @@ async fn run_capturing<T: Reach + ?Sized>(
         } else {
             Stdio::null()
         });
-    let mut child = command
-        .spawn()
-        .map_err(|e| ConnectError::Unreachable(format!("starting {}: {e}", argv[0])))?;
+    let mut child = command.spawn().map_err(|e| {
+        let why = match target.over_ssh() {
+            Some(_) => super::control::not_started(&e),
+            None => e.to_string(),
+        };
+        ConnectError::Unreachable(format!("starting {}: {why}", argv[0]))
+    })?;
     if let (Some(bytes), Some(mut pipe)) = (stdin, child.stdin.take()) {
         // A remote side that gives up early closes the pipe; the exit code below says
         // what happened, so a broken pipe here is not the error worth reporting.

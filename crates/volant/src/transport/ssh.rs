@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The `ssh` command lines of an `SshTarget`, and what the bootstrap needs of them.
 
-use super::bootstrap::{Captured, EXIT_SSH_FAILURE};
-use super::control::{CONTROL_PERSIST, SERVER_ALIVE_COUNT_MAX, SERVER_ALIVE_INTERVAL};
+use super::bootstrap::{Captured, ssh_failed};
+use super::control::{
+    CLIENT_SHARES, CONTROL_PERSIST, SERVER_ALIVE_COUNT_MAX, SERVER_ALIVE_INTERVAL,
+};
 use super::defaults::{ConnectError, SshTarget};
 use super::escalation::unreachable_message;
 use super::reach::Reach;
@@ -89,6 +91,16 @@ impl SshTarget {
                 ]);
             }
         }
+        if !CLIENT_SHARES {
+            // Ahead of the operator's words, so a configuration written for a client that
+            // shares connections does not fail every call: `ssh` keeps the first value it reads.
+            argv.extend([
+                "-o".into(),
+                "ControlMaster=no".into(),
+                "-o".into(),
+                "ControlPath=none".into(),
+            ]);
+        }
         if !self.host_key_checking {
             argv.extend([
                 "-o".into(),
@@ -146,14 +158,14 @@ impl Reach for SshTarget {
         super::trace::result(&self.address, captured);
     }
 
-    /// `ssh` reports its own failures as 255, and none of the bootstrap commands ever returns it,
-    /// so this cannot swallow a remote command's own status.
+    /// `ssh` reports its own failures as 255, or -1 on Windows, and none of the bootstrap commands
+    /// ever returns either, so this cannot swallow a remote command's own status.
     fn connection_failure(
         &self,
         captured: &Captured,
         offered: Option<&str>,
     ) -> Option<ConnectError> {
-        (captured.code == Some(EXIT_SSH_FAILURE))
+        ssh_failed(captured.code)
             .then(|| ConnectError::Unreachable(unreachable_message(&captured.stderr, offered)))
     }
 

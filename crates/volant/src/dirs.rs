@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Where the controller's own files and Ansible's well-known files are, for the platform it
-//! runs on. Every read of `HOME`, `USERPROFILE`, `LOCALAPPDATA`, `PROGRAMDATA` and the `XDG_*`
+//! runs on. Every read of `HOME`, `USERPROFILE`, `LOCALAPPDATA`, `PROGRAMDATA`, `SystemRoot` and the `XDG_*`
 //! variables, and every `/etc/ansible` or `/usr/share/ansible` the controller names, is here.
 //!
 //! | What | Linux and macOS | Windows |
@@ -69,6 +69,13 @@ pub(crate) fn system_config() -> PathBuf {
 /// `/usr/share/ansible`, which has no Windows counterpart.
 pub(crate) fn system_share() -> Option<PathBuf> {
     (!cfg!(windows)).then(|| PathBuf::from("/usr/share/ansible"))
+}
+
+/// The OpenSSH client Windows installs as an optional feature,
+/// `%SystemRoot%\System32\OpenSSH\ssh.exe`, whether or not it is there.
+#[cfg(windows)]
+pub(crate) fn system_ssh() -> Option<PathBuf> {
+    absolute(&var, "SystemRoot").map(|root| root.join("System32").join("OpenSSH").join("ssh.exe"))
 }
 
 /// `ANSIBLE_HOME`, else `~/.ansible`.

@@ -9,7 +9,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::choose::{remote_tmp_of, ssh_address};
-use super::control::SSH_PROGRAM;
+use super::control::ssh_program;
 use super::defaults::{
     ConnectionDefaults, ConnectionKeywords, HostOwn, Secret, SshTarget, port_of, timeout_of,
 };
@@ -117,7 +117,7 @@ pub(super) fn target(
                     })
                 })
                 .transpose()?,
-            executable: SSH_PROGRAM.to_string(),
+            executable: ssh_program(),
             paramiko: true,
         }),
         common_args: options.ssh_args(),

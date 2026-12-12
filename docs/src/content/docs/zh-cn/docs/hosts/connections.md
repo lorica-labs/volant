@@ -1,5 +1,5 @@
 ---
-sourceHash: d7c33222fff8
+sourceHash: c33b2f71fe40
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -200,7 +200,7 @@ Volant 用两种方式之一到达主机。对于 `ssh`、`local` 和上面列�
 
 - 无法连接的插件会让主机不可达，并给出插件自己的消息。
 - 插件在 `-vvv` 下打印的行，例如 `<host> ESTABLISH ... CONNECTION`，会以相同的详细程度打印在 task 下。
-- `ansible_password`、插件的其他机密变量和 become 密码在每一行和每个结果中都写成 `********`。
+- `ansible_password`、插件的其他机密变量和 become 密码，在插件输出的每一行和结果的 `msg` 中都写成 `********`。已注册结果的其余部分保持插件返回的内容，与 `ansible-playbook` 相同。
 - 同时运行的辅助进程数量不会超过 `forks` 允许的数量。
 - `become` 使用 task 的提权方法，`sudo`、`su`，或经由 `winrm` 和 `psrp` 的 `runas`，无论它写在 task、所在的 block 还是 play 上。写成模板时，例如 `become: "{{ item }}"`，会为循环的每个元素分别渲染。
 

@@ -199,7 +199,7 @@ Everything else about the run is unchanged: loops, `when`, `register`, `changed_
 
 - A plugin that cannot connect makes the host unreachable with the plugin's own message.
 - The lines the plugin prints at `-vvv`, such as `<host> ESTABLISH ... CONNECTION`, are printed under the task at the same verbosity.
-- `ansible_password`, the plugin's other secret variables and the become password are written `********` in every line and every result.
+- `ansible_password`, the plugin's other secret variables and the become password are written `********` in every line the plugin prints and in a result's `msg`. The rest of the registered result is what the plugin returned, as under `ansible-playbook`.
 - No more helper processes run at once than `forks` allows.
 - `become` takes the escalation method of the task, `sudo`, `su` or, over `winrm` and `psrp`, `runas`, whether the task, its block or its play asks for it. Written as a template such as `become: "{{ item }}"`, it is rendered for each loop item.
 

@@ -38,6 +38,46 @@ impl Lazy {
     }
 }
 
+impl Lazy {
+    /// The value as a plain list or mapping, each member read. A member that reads a name with no
+    /// value stays as written, its template kept for whoever writes it out to word: what a
+    /// `debug: var=` marks one undefined member at a time.
+    fn plain(self: &Arc<Self>) -> Option<minijinja::Value> {
+        let ctx = self.ctx.upgrade()?;
+        let member = |key: minijinja::Value, raw: &Value, tree: Option<&TagTree>| {
+            let value = self.get_value(&key).unwrap_or_default();
+            let value = if value.is_undefined() && raw.is_string() {
+                ctx.registry.keeping(raw, tree)
+            } else {
+                value
+            };
+            materialized(&value).unwrap_or(value)
+        };
+        Some(match &self.raw {
+            Value::Object(map) => {
+                let out: indexmap::IndexMap<minijinja::Value, minijinja::Value> = map
+                    .iter()
+                    .map(|(k, raw)| {
+                        let tree = self.tree.as_ref().and_then(|t| t.at(k));
+                        let key = minijinja::Value::from(k.as_str());
+                        (key.clone(), member(key, raw, tree))
+                    })
+                    .collect();
+                minijinja::Value::from_object(out)
+            }
+            Value::Array(items) => items
+                .iter()
+                .enumerate()
+                .map(|(i, raw)| {
+                    let tree = self.tree.as_ref().and_then(|t| t.index(i));
+                    member(minijinja::Value::from(i), raw, tree)
+                })
+                .collect(),
+            _ => return None,
+        })
+    }
+}
+
 impl Object for Lazy {
     fn repr(self: &Arc<Self>) -> ObjectRepr {
         if self.raw.is_array() {
@@ -137,12 +177,14 @@ pub(in crate::template) fn pass(ctx: &minijinja::Value, value: &minijinja::Value
 /// members, which this reads: what leaves the template system is plain data. `None` when `value`
 /// holds no lazy value.
 pub(in crate::template) fn materialized(value: &minijinja::Value) -> Option<minijinja::Value> {
-    let lazy = value.downcast_object_ref::<Lazy>().is_some();
+    if let Some(lazy) = value.downcast_object::<Lazy>() {
+        return lazy.plain();
+    }
     match value.kind() {
         minijinja::value::ValueKind::Seq => {
             let items: Vec<minijinja::Value> = value.try_iter().ok()?.collect();
             let fresh: Vec<Option<minijinja::Value>> = items.iter().map(materialized).collect();
-            (lazy || fresh.iter().any(Option::is_some)).then(|| {
+            fresh.iter().any(Option::is_some).then(|| {
                 fresh
                     .into_iter()
                     .zip(items)
@@ -151,7 +193,7 @@ pub(in crate::template) fn materialized(value: &minijinja::Value) -> Option<mini
             })
         }
         minijinja::value::ValueKind::Map => {
-            let mut changed = lazy;
+            let mut changed = false;
             let mut out = indexmap::IndexMap::new();
             for key in value.try_iter().ok()? {
                 let item = value.get_item(&key).unwrap_or_default();

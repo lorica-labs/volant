@@ -213,6 +213,7 @@ pub(crate) fn compile_with(
     let mut builder = Builder {
         static_vars,
         steps: Vec::new(),
+        unselected: Vec::new(),
         blocks: Vec::new(),
         roles: Vec::new(),
         handlers: Vec::new(),
@@ -393,8 +394,11 @@ pub(crate) fn compile_with(
     let mut steps = builder.steps;
     let mut handlers = builder.handlers;
     let warnings = crate::collection::resolve_all(&mut steps, &mut handlers, search);
+    let mut unselected = builder.unselected;
+    let _ = crate::collection::resolve_all(&mut unselected, &mut [], search);
     Ok(Compiled {
         steps: steps.into_iter().map(Arc::new).collect(),
+        unselected: unselected.into_iter().map(|step| step.task).collect(),
         blocks: builder.blocks,
         roles,
         exported,

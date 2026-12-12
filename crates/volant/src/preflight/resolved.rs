@@ -70,15 +70,65 @@ pub(crate) fn collection_modules(compiled: &crate::compile::Compiled) -> Vec<(St
 }
 
 pub(super) fn set_aside(compiled: &crate::compile::Compiled) -> impl Iterator<Item = &PlayTask> {
-    compiled
-        .steps
-        .iter()
-        .filter(|step| !matches!(step.kind, crate::compile::StepKind::Flush { .. }))
-        .map(|step| &step.task)
-        .chain(compiled.handlers.iter().map(|handler| &handler.task))
+    resolvable(
+        compiled
+            .steps
+            .iter()
+            .filter(|step| !matches!(step.kind, crate::compile::StepKind::Flush { .. }))
+            .map(|step| &step.task)
+            .chain(compiled.handlers.iter().map(|handler| &handler.task)),
+    )
+}
+
+/// The tasks among `tasks` whose module only the controller's ansible-core can answer to.
+fn resolvable<'a>(tasks: impl Iterator<Item = &'a PlayTask>) -> impl Iterator<Item = &'a PlayTask> {
+    tasks
         // A module named by a template is known only once it renders, when the task runs.
         .filter(|task| task.deferred.module.is_none())
         .filter(|task| crate::python::is_resolved_name(&task.module))
+}
+
+/// [`collection_modules`] of the tasks the tag selection dropped, which the reference resolves
+/// all the same.
+pub(crate) fn unselected_modules(compiled: &crate::compile::Compiled) -> Vec<(String, String)> {
+    resolvable(compiled.unselected.iter())
+        .filter(|task| !resolved_at_run(task))
+        .map(|task| (task.name.clone(), task.module.clone()))
+        .collect()
+}
+
+/// [`check_resolved`] for names no union is built for: the tasks of a listing or a syntax check,
+/// and those the tag selection dropped. Asked of `helper` when the run has one, else of one
+/// started here. A controller with no ansible-core has nothing to ask, and the names pass.
+pub(crate) fn check_names(
+    named: &[(String, String)],
+    plugin_dirs: &[std::path::PathBuf],
+    helper: Option<&mut crate::python::PythonBuilder>,
+) -> anyhow::Result<()> {
+    if named.is_empty() {
+        return Ok(());
+    }
+    let mut started = None;
+    let helper = match helper {
+        Some(helper) => helper,
+        None => match crate::python::PythonBuilder::start_installing(false) {
+            Ok(mut helper) => {
+                helper.add_plugin_dirs(plugin_dirs)?;
+                started.insert(helper)
+            }
+            Err(_) => return Ok(()),
+        },
+    };
+    let mut asked: Vec<String> = named.iter().map(|(_, module)| module.clone()).collect();
+    asked.sort();
+    asked.dedup();
+    let answers = helper.resolve(&asked)?;
+    for (task, module) in named {
+        if let Some(answer) = answers.get(module) {
+            check_resolved(task, module, answer)?;
+        }
+    }
+    Ok(())
 }
 
 /// What the controller's ansible-core made of a collection's module a task names, refused
@@ -170,7 +220,7 @@ pub(crate) fn locate_unresolved<'a>(
     };
     if let Some(u) = refusal.unresolved.as_mut().filter(|u| u.origin.is_none()) {
         u.origin = plays
-            .flat_map(set_aside)
+            .flat_map(|play| set_aside(play).chain(resolvable(play.unselected.iter())))
             .find(|t| t.module == u.module && t.name == u.task)
             .and_then(|t| t.origin.clone());
     }

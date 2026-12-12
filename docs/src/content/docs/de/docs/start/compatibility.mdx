@@ -1,5 +1,5 @@
 ---
-sourceHash: d512a49938b4
+sourceHash: 6fd6dbe5c0b5
 title: Läuft mein Playbook?
 description: Prüfen Sie ein bestehendes Ansible-Projekt in wenigen Sekunden gegen dieses Release, ohne einen Host anzufassen.
 ---
@@ -20,7 +20,7 @@ Um herauszufinden, ob ein Playbook läuft, führen Sie im Wurzelverzeichnis des 
 
    Jedes Playbook bekommt ein Urteil: `ready`, `refused` mit Grund, Datei und Zeile, oder `unknown`, wenn nur ein Lauf es zeigen kann. Das ist nicht `volant playbook --check`, das das Playbook im Prüfmodus gegen Hosts ausführt. Siehe [`volant check`](/de/docs/reference/cli/check/).
 
-2. Lesen Sie es, ohne es auszuführen. Auflistungen und `--syntax-check` brechen nie wegen eines nicht unterstützten Moduls oder Keywords ab, sie funktionieren also auch bei einem Playbook, das dieses Release noch nicht ausführen kann:
+2. Lesen Sie es, ohne es auszuführen. Auflistungen und `--syntax-check` brechen nie wegen eines nicht unterstützten Moduls oder Keywords ab, sie funktionieren also auch bei einem Playbook, das dieses Release noch nicht ausführen kann. Ein Modulname, auf den nichts antwortet, etwa ein Tippfehler, stoppt sie wie einen Lauf:
 
    ```sh
    volant playbook -i inventory.ini site.yml --syntax-check

@@ -1,5 +1,5 @@
 ---
-sourceHash: 1b054d891987
+sourceHash: 13bd9612020a
 title: Tests
 description: Wie Volant gegen ansible-core geprüft wird, die Arten aufgezeichneter Antworten und wie Sie ein Szenario hinzufügen.
 ---
@@ -18,15 +18,15 @@ Jede Art von Aufzeichnung hat einen Namen, und `just golden <kind>` erzeugt sie 
 | `shadow` | Ein Lauf eines ausgewählten Szenarios durch den Callback `volant.compat.record`, komprimiert in `crates/volant/tests/golden/shadow`; das eigene Beispiel des Callbacks wird zusätzlich unter jeder unterstützten ansible-core-Version geprüft (`just compat-matrix`) | Jeder Job, mit `shadow_golden.rs`, das jede Aufzeichnung wiederholt und keine Abweichung erwartet |
 | `module` | Was jedes native Modul auf einem echten Rechner geantwortet hat | Im Job `ssh` und mit `just test-reference`, mit `reference_modules.rs` |
 | `galaxy` | Ein `ansible-galaxy`-Befehl gegen einen falschen Galaxy-Server (`golden/reference/galaxy_server.py`): Exit-Code, Standardausgabe und -fehler, die Anfragen, die der Server gesehen hat, und die hinterlassenen Dateien mit ihrem SHA-256, in `crates/volant/tests/golden/galaxy/<case>/expected.json` | Jeder Job, mit `galaxy_golden.rs`, das für den Server Python 3 braucht |
-| `command-names` | Die Ausgabe der Skripte in `tests/command-names`, die `ansible`, `ansible-playbook`, `ansible-vault`, `ansible-inventory`, `ansible-doc`, `ansible-config`, `ansible-galaxy`, `ansible-pull` und `ansible-console` aufrufen | Der Job `command-names` |
+| `command-names` | Die Ausgabe der Skripte in `tests/command-names`, die `ansible`, `ansible-playbook`, `ansible-vault`, `ansible-inventory`, `ansible-doc`, `ansible-config`, `ansible-galaxy`, `ansible-pull` und `ansible-console` aufrufen | Der Job `runtime-binary` |
 
 Nichts in einer Aufzeichnung wird von Hand bearbeitet. Ändern Sie die Eingabe, führen Sie `just golden <kind>` mit installiertem ansible-core 2.19.12 aus und lesen Sie den Diff. Auf einem unveränderten Baum ausgeführt, lässt es die Dateien genau so, wie sie waren. Die Art `module` braucht außerdem `sudo`, systemd, apt und cron, weil sie auf dem Rechner ein Konto und eine Unit anlegt.
 
 Ein `galaxy`-Fall ist eine `case.yml` mit `args`, den Argumenten nach `ansible-galaxy`, in denen `<golden-server>` für die URL des Servers und `<golden-tmp>` für das Arbeitsverzeichnis des Laufs steht. Der Server baut seine Collections und Rollen selbst, mit festen Zeiten und Besitzern, damit ein Archiv überall denselben SHA-256 hat. In einer Aufzeichnung steht für das Arbeitsverzeichnis `<golden-tmp>` und für den Port `<golden-port>`. Jede andere Datei im Verzeichnis des Falls wird in das Arbeitsverzeichnis kopiert, in dem der Befehl läuft, sodass `-r requirements.yml` eine davon nennen kann. `galaxy_golden.rs` spielt jede aufgezeichnete Anfrage gegen den Server ab und führt `volant galaxy` für jeden Fall aus, dessen Unterbefehl nativ ist.
 
-## Der Job command-names
+## Die command-names-Prüfungen
 
-Der Job `command-names` läuft in einem Container `debian:stable-slim` ohne `ansible` und ohne Python. Er verlinkt die Namen `ansible-*` mit `volant shims install` auf das statische `volant` und führt dann die Skripte aus `tests/command-names` genau so aus, wie ein Benutzer sie für ansible schreiben würde. Jedes Skript schreibt seine Ausgabe in eine Datei und vergleicht sie mit `tests/command-names/expected/<script>.out`, einer Aufzeichnung von ansible-core 2.19.12, die `just golden command-names` erstellt hat. Der Job lädt die Ausgabedateien hoch, wenn ein Skript fehlschlägt.
+Der Job `runtime-binary` führt diese Prüfungen in einem Container `debian:stable-slim` ohne `ansible` und ohne Python aus. Er verlinkt die Namen `ansible-*` mit `volant shims install` auf das statische `volant` und führt dann die Skripte aus `tests/command-names` genau so aus, wie ein Benutzer sie für ansible schreiben würde. Jedes Skript schreibt seine Ausgabe in eine Datei und vergleicht sie mit `tests/command-names/expected/<script>.out`, einer Aufzeichnung von ansible-core 2.19.12, die `just golden command-names` erstellt hat. Der Job lädt die Ausgabedateien hoch, wenn ein Skript fehlschlägt.
 
 ## Ein Szenario hinzufügen
 

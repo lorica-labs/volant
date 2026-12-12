@@ -1,5 +1,5 @@
 ---
-sourceHash: 1b054d891987
+sourceHash: 13bd9612020a
 title: Tests
 description: Cómo se comprueba Volant contra ansible-core, los tipos de respuesta grabada y cómo añadir un escenario.
 ---
@@ -18,15 +18,15 @@ Cada tipo de grabación tiene un nombre, y `just golden <kind>` lo regenera.
 | `shadow` | Una ejecución de un escenario elegido a través del callback `volant.compat.record`, comprimida en `crates/volant/tests/golden/shadow`; el ejemplo propio del callback también se comprueba con cada ansible-core que admite (`just compat-matrix`) | Todos los jobs, con `shadow_golden.rs`, que reproduce cada grabación y no espera ninguna divergencia |
 | `module` | Lo que respondió cada módulo nativo en una máquina real | El job `ssh` y `just test-reference`, con `reference_modules.rs` |
 | `galaxy` | Un comando `ansible-galaxy` ejecutado contra un servidor Galaxy falso (`golden/reference/galaxy_server.py`): el código de salida, la salida estándar y la de error, las peticiones que vio el servidor y los archivos que quedaron con su SHA-256, en `crates/volant/tests/golden/galaxy/<case>/expected.json` | Todos los jobs, con `galaxy_golden.rs`, que necesita Python 3 para el servidor |
-| `command-names` | La salida de los scripts de `tests/command-names`, que llaman a `ansible`, `ansible-playbook`, `ansible-vault`, `ansible-inventory`, `ansible-doc`, `ansible-config`, `ansible-galaxy`, `ansible-pull` y `ansible-console` | El job `command-names` |
+| `command-names` | La salida de los scripts de `tests/command-names`, que llaman a `ansible`, `ansible-playbook`, `ansible-vault`, `ansible-inventory`, `ansible-doc`, `ansible-config`, `ansible-galaxy`, `ansible-pull` y `ansible-console` | El job `runtime-binary` |
 
 Nada de una grabación se edita a mano. Cambia la entrada, ejecuta `just golden <kind>` con ansible-core 2.19.12 instalado y lee el diff. Ejecutarlo en un árbol sin cambios deja los archivos exactamente como estaban. El tipo `module` necesita además `sudo`, systemd, apt y cron, porque crea una cuenta y una unidad en la máquina.
 
 Un caso `galaxy` es un `case.yml` con `args`, los argumentos después de `ansible-galaxy`, donde `<golden-server>` representa la URL del servidor y `<golden-tmp>` el directorio de trabajo de la ejecución. El servidor construye él mismo sus colecciones y roles, con horas y propietarios fijos, así que un archivo tiene el mismo SHA-256 en todas partes. En una grabación, el directorio de trabajo se lee `<golden-tmp>` y el puerto `<golden-port>`. Cualquier otro archivo del directorio del caso se copia en el directorio de trabajo, donde se ejecuta el comando, así que `-r requirements.yml` puede nombrar uno de ellos. `galaxy_golden.rs` reproduce cada petición grabada contra el servidor y ejecuta `volant galaxy` en cada caso cuyo subcomando es nativo.
 
-## El job command-names
+## Las comprobaciones command-names
 
-El job `command-names` se ejecuta en un contenedor `debian:stable-slim` sin `ansible` y sin Python. Enlaza los nombres `ansible-*` con el `volant` estático mediante `volant shims install`, y luego ejecuta los scripts de `tests/command-names` exactamente como los escribiría un usuario para ansible. Cada script escribe su salida en un archivo y la compara con `tests/command-names/expected/<script>.out`, una grabación de ansible-core 2.19.12 hecha con `just golden command-names`. El job sube los archivos de salida cuando un script falla.
+El job `runtime-binary` ejecuta estas comprobaciones en un contenedor `debian:stable-slim` sin `ansible` y sin Python. Enlaza los nombres `ansible-*` con el `volant` estático mediante `volant shims install`, y luego ejecuta los scripts de `tests/command-names` exactamente como los escribiría un usuario para ansible. Cada script escribe su salida en un archivo y la compara con `tests/command-names/expected/<script>.out`, una grabación de ansible-core 2.19.12 hecha con `just golden command-names`. El job sube los archivos de salida cuando un script falla.
 
 ## Añadir un escenario
 

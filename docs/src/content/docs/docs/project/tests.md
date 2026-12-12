@@ -14,7 +14,7 @@ Each kind of recording has a name, and `just golden <kind>` regenerates it.
 | `template` | The result of rendering each expression in `crates/volant/tests/golden/cases.yml` | Every job, with `reference.rs` |
 | `inventory` | Hosts, variables and groups of an inventory, and the hosts each pattern selects | Every job, with `reference.rs` |
 | `scenario` | A playbook run: the exit code and the whole standard output | Every job, with `reference.rs` |
-| `command-names` | The output of the scripts in `tests/command-names`, which call `ansible`, `ansible-playbook`, `ansible-vault`, `ansible-inventory`, `ansible-doc`, `ansible-config`, `ansible-galaxy`, `ansible-pull` and `ansible-console` | The `command-names` job |
+| `command-names` | The output of the scripts in `tests/command-names`, which call `ansible`, `ansible-playbook`, `ansible-vault`, `ansible-inventory`, `ansible-doc`, `ansible-config`, `ansible-galaxy`, `ansible-pull` and `ansible-console` | The `runtime-binary` job |
 | `shadow` | A run of a chosen scenario through the `volant.compat.record` callback, gzipped in `crates/volant/tests/golden/shadow`; the callback's own sample under every ansible-core it supports is checked too (`just compat-matrix`) | Every job, with `shadow_golden.rs`, which replays each recording and wants no divergence |
 | `module` | What each native module answered on a real machine | The `ssh` job and `just test-reference`, with `reference_modules.rs` |
 | `galaxy` | An `ansible-galaxy` command run against a fake Galaxy server (`golden/reference/galaxy_server.py`): the exit code, standard output and error, the requests the server saw, and the files left behind with their SHA-256, in `crates/volant/tests/golden/galaxy/<case>/expected.json` | Every job, with `galaxy_golden.rs`, which needs Python 3 for the server |
@@ -23,9 +23,9 @@ Nothing in a recording is edited by hand. Change the input, run `just golden <ki
 
 A `galaxy` case is a `case.yml` holding `args`, the arguments after `ansible-galaxy`, where `<golden-server>` stands for the server's URL and `<golden-tmp>` for the scratch directory of the run. The server builds its collections and roles itself, with fixed times and owners, so an archive has the same SHA-256 everywhere. In a recording the scratch directory reads `<golden-tmp>` and the port `<golden-port>`. Every other file in the case's directory is copied into the scratch directory, where the command runs, so `-r requirements.yml` can name one. `galaxy_golden.rs` replays each recorded request against the server, and runs `volant galaxy` on every case whose subcommand is native.
 
-## The command-names job
+## The command-names checks
 
-The `command-names` job runs on a `debian:stable-slim` container with no `ansible` and no Python. It links the `ansible-*` names to the static `volant` with `volant shims install`, then runs the scripts of `tests/command-names` exactly as a user would write them for ansible. Each script writes its output to a file and compares it with `tests/command-names/expected/<script>.out`, a recording of ansible-core 2.19.12 made by `just golden command-names`. The job uploads the output files when a script fails.
+The `runtime-binary` job runs these checks in a `debian:stable-slim` container with no `ansible` and no Python. It links the `ansible-*` names to the static `volant` with `volant shims install`, then runs the scripts of `tests/command-names` exactly as a user would write them for ansible. Each script writes its output to a file and compares it with `tests/command-names/expected/<script>.out`, a recording of ansible-core 2.19.12 made by `just golden command-names`. The job uploads the output files when a script fails.
 
 ## Add a scenario
 

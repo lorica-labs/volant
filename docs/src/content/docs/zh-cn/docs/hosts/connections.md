@@ -1,5 +1,5 @@
 ---
-sourceHash: 80ab706788fa
+sourceHash: 0fbb56b9b5b9
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -243,7 +243,7 @@ all:
 
 ### 通过 PSRP 管理 Windows 主机
 
-`ansible_connection: psrp` 以同样方式运行 ansible-core 的 `ansible.builtin.psrp` 插件，使用同一 `windows` 组件中的 `pypsrp`。它通过 PowerShell runspace 池访问与 `winrm` 相同的主机，task 结束时 helper 会关闭该池，无论走哪条路径。其选项是 `ansible-doc -t connection ansible.builtin.psrp` 中的 `ansible_psrp_<name>` 变量，以及 `ansible_host`、`ansible_user`、`ansible_password` 和 `ansible_port`。既没有 `ansible_port` 也没有 `ansible_psrp_protocol` 时，插件在 5986 端口用 `https` 连接；只设端口 5985 表示 `http`；只设 `ansible_psrp_protocol: http` 表示端口 5985。`ansible_psrp_auth` 默认为 `negotiate`，`ansible_psrp_cert_validation: ignore` 关闭证书校验。
+`ansible_connection: psrp` 以同样方式运行 ansible-core 的 `ansible.builtin.psrp` 插件，使用同一 `windows` 组件中的 `pypsrp`。它通过 PowerShell runspace 池访问与 `winrm` 相同的主机。和 `winrm` shell 一样，在相同条件下该池会为这台主机的下一个 task 保持打开；从 `-vvv` 起每个 task 打开自己的池，因此 `ESTABLISH PSRP CONNECTION` 每个 task 出现一次。其选项是 `ansible-doc -t connection ansible.builtin.psrp` 中的 `ansible_psrp_<name>` 变量，以及 `ansible_host`、`ansible_user`、`ansible_password` 和 `ansible_port`。既没有 `ansible_port` 也没有 `ansible_psrp_protocol` 时，插件在 5986 端口用 `https` 连接；只设端口 5985 表示 `http`；只设 `ansible_psrp_protocol: http` 表示端口 5985。`ansible_psrp_auth` 默认为 `negotiate`，`ansible_psrp_cert_validation: ignore` 关闭证书校验。
 
 密码被拒时主机不可达，消息为 `failed to authenticate with the server: <error>`；无法到达的主机为 `Failed to connect to the host via PSRP: <error>`。`auth: credssp` 而没有密码会让 task 以 `For credssp auth, the password must be specified` 失败，不存在的 `ansible_psrp_ca_cert` 则为 `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`。
 

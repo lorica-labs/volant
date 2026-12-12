@@ -1,5 +1,5 @@
 ---
-sourceHash: 80ab706788fa
+sourceHash: 0fbb56b9b5b9
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---
@@ -243,7 +243,7 @@ Les transports d'une liste sont essayés dans l'ordre. Quand aucun ne se connect
 
 ### Hôtes Windows via PSRP
 
-`ansible_connection: psrp` exécute de la même façon le plugin `ansible.builtin.psrp` d'ansible-core, avec `pypsrp` du même jeu `windows`. Il atteint les mêmes hôtes que `winrm` à travers un pool de runspaces PowerShell, que le helper ferme à la fin de la tâche, quel que soit le chemin. Ses options sont les variables `ansible_psrp_<name>` de `ansible-doc -t connection ansible.builtin.psrp`, plus `ansible_host`, `ansible_user`, `ansible_password` et `ansible_port`. Sans `ansible_port` ni `ansible_psrp_protocol`, le plugin se connecte en `https` sur 5986 ; le port 5985 seul donne `http` ; `ansible_psrp_protocol: http` seul donne le port 5985. `ansible_psrp_auth` vaut `negotiate` par défaut, et `ansible_psrp_cert_validation: ignore` désactive la validation du certificat.
+`ansible_connection: psrp` exécute de la même façon le plugin `ansible.builtin.psrp` d'ansible-core, avec `pypsrp` du même jeu `windows`. Il atteint les mêmes hôtes que `winrm` à travers un pool de runspaces PowerShell. Comme un shell `winrm`, le pool reste ouvert pour la tâche suivante de l'hôte aux mêmes conditions, et à partir de `-vvv` chaque tâche ouvre le sien, et `ESTABLISH PSRP CONNECTION` apparaît une fois par tâche. Ses options sont les variables `ansible_psrp_<name>` de `ansible-doc -t connection ansible.builtin.psrp`, plus `ansible_host`, `ansible_user`, `ansible_password` et `ansible_port`. Sans `ansible_port` ni `ansible_psrp_protocol`, le plugin se connecte en `https` sur 5986 ; le port 5985 seul donne `http` ; `ansible_psrp_protocol: http` seul donne le port 5985. `ansible_psrp_auth` vaut `negotiate` par défaut, et `ansible_psrp_cert_validation: ignore` désactive la validation du certificat.
 
 Un mot de passe refusé rend l'hôte injoignable avec `failed to authenticate with the server: <error>`, et un hôte hors d'atteinte avec `Failed to connect to the host via PSRP: <error>`. `auth: credssp` sans mot de passe fait échouer la tâche avec `For credssp auth, the password must be specified`, et un `ansible_psrp_ca_cert` qui n'existe pas avec `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`.
 

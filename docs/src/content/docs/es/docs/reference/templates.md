@@ -1,5 +1,5 @@
 ---
-sourceHash: 3b8706dcebc7
+sourceHash: c2f7cefa4dae
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -75,6 +75,12 @@ En qué difiere de ansible-core:
 - `sort(key=...)` con una función no está disponible.
 
 Métodos como `.get()`, `.keys()`, `.values()` y `.items()` funcionan también en otros valores parecidos a diccionarios, como `hostvars` y la variable de bucle.
+
+### Números
+
+Estos métodos de `int` y `float` funcionan como en Python: `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` e `is_integer`, y `hex` en un float. `real`, `imag`, `numerator` y `denominator` se leen como atributos. Un `bool` cuenta como `int`, así que `(true).real` es `1`. Un entero de más de 128 bits no tiene ninguno de estos métodos aquí.
+
+Una cadena o una lista repetida menos de una vez (`'x' * -1`) queda vacía. Un literal flotante demasiado grande para un float, como `1e400`, falla con `name 'inf' is not defined`, como en ansible-core.
 
 ### Bytes
 
@@ -238,7 +244,6 @@ Volant rechaza un texto YAML que no puede cargar sin riesgo. El error nombra el 
 ### Carencias de archivos de plantilla
 
 - `template_mtime` es texto con la forma del `str` de Python de un `datetime`, no un valor `datetime`: se imprime igual, y `type_debug` da `str`.
-- `line_statement_prefix` y `line_comment_prefix` en una línea `#jinja2:` se rechazan por su nombre. El motor de plantillas de Volant y Jinja2 difieren en una línea en blanco después de una sentencia de línea y en el salto de línea de un comentario de línea.
 - Un delimitador de más de 64 caracteres y una línea `#jinja2:` de más de 16 KiB se rechazan con un error que nombra la opción. Los paréntesis en un valor de `#jinja2:` se anidan hasta 200 niveles, como en Python.
 - Un `variable_end_string` o `block_end_string` que empieza por un espacio en blanco se rechaza por su nombre. Un delimitador vacío se rechaza también, donde Jinja2 lo interpreta de una forma que depende de la plantilla.
 - Un `output_encoding` que no está entre los que enumera [Plantillas](/es/docs/variables/templating/), como `koi8-r` o `utf-7`, se rechaza por su nombre.

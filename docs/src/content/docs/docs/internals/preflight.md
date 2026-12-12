@@ -45,7 +45,7 @@ Three cases are no longer pre-flight cases. They fail when the task is reached, 
 
 [Exit codes](/docs/reference/exit-codes/) lists every code Volant uses.
 
-Listings and `--syntax-check` never call the pre-flight, so you can read a playbook before the release that runs it ships.
+Listings and `--syntax-check` never call the pre-flight, so you can read a playbook before the release that runs it ships. They still resolve every module name, as the reference does when it loads a playbook, and a name nothing answers to stops them with exit code 4. A run also resolves the names of the tasks its tags leave out.
 
 ## Differences from Ansible
 

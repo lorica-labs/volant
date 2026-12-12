@@ -175,6 +175,8 @@ const MATTR_KEY: &str = "volant::mattr:";
 /// see [`vm::route_calls`].
 const REM_KEY: &str = "volant::rem";
 const REMT_KEY: &str = "volant::remt";
+/// The name `*` is compiled to call, see [`pymethods::numbers::mul`].
+const MUL_KEY: &str = "volant::mul";
 /// The names `+` and `-` are routed through in a template that calls `now()`.
 const ADD_KEY: &str = "volant::add";
 const SUB_KEY: &str = "volant::sub";

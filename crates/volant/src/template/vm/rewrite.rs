@@ -9,7 +9,7 @@ use super::super::order::OPERATORS;
 use super::super::pymethods::mutable::MUTATORS;
 use super::super::{
     ADD_KEY, BYTES_ADD_KEY, CONCAT_KEY, CONST_KEY, ITEM_KEY, MITEM_KEY, MKLIST_KEY, MKMAP_KEY,
-    QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY, SUB_KEY,
+    MUL_KEY, QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY, SUB_KEY,
 };
 #[cfg(doc)]
 use super::concat;
@@ -133,6 +133,7 @@ pub(in crate::template) fn route_calls(
             // A `datetime` takes part in `+` and `-` only through the routed operator.
             Instruction::Add if clock => *op = Instruction::CallFunction(ADD_KEY, Some(2)),
             Instruction::Sub if clock => *op = Instruction::CallFunction(SUB_KEY, Some(2)),
+            Instruction::Mul => *op = Instruction::CallFunction(MUL_KEY, Some(2)),
             Instruction::Rem => {
                 let key = if tuple_before { REMT_KEY } else { REM_KEY };
                 *op = Instruction::CallFunction(key, Some(2));

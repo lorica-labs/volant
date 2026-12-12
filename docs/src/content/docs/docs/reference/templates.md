@@ -75,6 +75,12 @@ What differs from ansible-core:
 
 Methods such as `.get()`, `.keys()`, `.values()` and `.items()` also work on other mapping-like values, such as `hostvars` and the loop variable.
 
+### Numbers
+
+These `int` and `float` methods run as in Python: `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` and `is_integer`, and `hex` on a float. `real`, `imag`, `numerator` and `denominator` read as attributes. A `bool` counts as an `int`, so `(true).real` is `1`. An integer wider than 128 bits has none of these methods here.
+
+A string or a list repeated fewer than one time (`'x' * -1`) is empty. A float literal too large for a float, such as `1e400`, fails with `name 'inf' is not defined`, as in ansible-core.
+
 ### Bytes
 
 `'text'.encode(encoding='utf-8', errors='strict')` makes a bytes value:
@@ -236,7 +242,6 @@ Volant refuses a YAML text that it cannot load without risk. The error names the
 ### Template file gaps
 
 - `template_mtime` is text in Python's `str` of a `datetime`, not a `datetime` value: it prints the same, and `type_debug` says `str`.
-- `line_statement_prefix` and `line_comment_prefix` in a `#jinja2:` line are refused by name. Volant's template engine and Jinja2 differ on a blank line after a line statement and on the newline of a line comment.
 - A delimiter longer than 64 characters and a `#jinja2:` line longer than 16 KiB are refused with an error that names the option. Parentheses in a `#jinja2:` value nest to 200 levels, as in Python.
 - A `variable_end_string` or `block_end_string` that begins with whitespace is refused by name. An empty delimiter is refused too, where Jinja2 reads it in a way that depends on the template.
 - An `output_encoding` outside the ones [Templating](/docs/variables/templating/) lists, such as `koi8-r` or `utf-7`, is refused by name.

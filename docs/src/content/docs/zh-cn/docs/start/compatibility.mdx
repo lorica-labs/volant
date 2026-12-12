@@ -1,5 +1,5 @@
 ---
-sourceHash: 8ad24fb91efd
+sourceHash: 605eb2e8f11e
 title: 我的 playbook 能运行吗？
 description: 几秒钟内对照当前版本检查现有的 Ansible 项目，不接触任何主机。
 ---
@@ -20,7 +20,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 
    每个 playbook 都得到一个结论：`ready`；`refused`，附带原因、文件和行号；或者 `unknown`，表示只有实际运行才能知道。它不是 `volant playbook --check`，后者以检查模式在主机上运行 playbook。参见 [`volant check`](/zh-cn/docs/reference/cli/check/)。
 
-2. 只读取，不运行。列表输出和 `--syntax-check` 遇到不支持的模块或关键字时从不停止，所以即使是这个版本还不能运行的 playbook，它们也能工作：
+2. 只读取，不运行。列表输出和 `--syntax-check` 遇到不支持的模块或关键字时从不停止，所以即使是这个版本还不能运行的 playbook，它们也能工作。没有任何东西对应的模块名（例如拼写错误）会让它们停止，与正常运行时一样：
 
    ```sh
    volant playbook -i inventory.ini site.yml --syntax-check

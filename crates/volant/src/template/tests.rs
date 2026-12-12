@@ -1245,7 +1245,7 @@ fn text_prints_containers_none_and_chained_undefined_as_the_reference_does() {
     "a dict key of type 'float' is not supported"
 )]
 #[case::infinite_key(
-    "{{ dict([[1e400, 1]]) }}",
+    "{{ dict([[1e308 * 10, 1]]) }}",
     "a dict key of type 'float' is not supported"
 )]
 #[case::endless_iterable(

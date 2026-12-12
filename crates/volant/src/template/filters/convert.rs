@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The filters that turn a value into a boolean, a float or one of two choices.
 
+use minijinja::value::{Kwargs, Rest};
 use minijinja::{Error, Value};
 
 use super::super::truthy;
@@ -26,20 +27,59 @@ pub(super) fn to_bool(value: Value) -> bool {
     }
 }
 
-pub(super) fn to_float(value: Value, default_value: Option<f64>) -> Value {
-    let fallback = default_value.unwrap_or(0.0);
-    Value::from(match json(&value) {
-        serde_json::Value::Number(n) => n.as_f64().unwrap_or(fallback),
-        serde_json::Value::Bool(b) => {
-            if b {
-                1.0
-            } else {
-                0.0
-            }
+/// `float(default=0.0)`, Jinja2's `do_float`: Python's `float()` of the value, or `default`
+/// as it was given when Python refuses the value.
+pub(super) fn to_float(value: Value, args: Rest<Value>, kwargs: Kwargs) -> Result<Value, Error> {
+    // A `none` given by name is a default like any other.
+    let named = if kwargs.has("default") {
+        Some(kwargs.get::<Value>("default")?)
+    } else {
+        None
+    };
+    kwargs.assert_all_used()?;
+    let default = match (args.first(), named) {
+        (Some(_), Some(_)) => {
+            return Err(invalid(
+                "do_float() got multiple values for argument 'default'",
+            ));
         }
-        serde_json::Value::String(s) => s.trim().parse::<f64>().unwrap_or(fallback),
-        _ => fallback,
-    })
+        (Some(given), None) => given.clone(),
+        (None, Some(given)) => given,
+        (None, None) => Value::from(0.0),
+    };
+    if args.len() > 1 {
+        return Err(invalid(format!(
+            "do_float() takes from 1 to 2 positional arguments but {} were given",
+            args.len() + 1
+        )));
+    }
+    let read = match json(&value) {
+        serde_json::Value::Number(n) => n.as_f64(),
+        serde_json::Value::Bool(b) => Some(if b { 1.0 } else { 0.0 }),
+        serde_json::Value::String(s) => python_float(&s),
+        _ => None,
+    };
+    Ok(read.map_or(default, Value::from))
+}
+
+/// Python's `float()` of a text: blanks around it, and `_` between two digits, are allowed.
+fn python_float(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let chars: Vec<char> = text.chars().collect();
+    let mut plain = String::with_capacity(text.len());
+    for (at, c) in chars.iter().enumerate() {
+        if *c == '_' {
+            let between = at > 0
+                && chars[at - 1].is_ascii_digit()
+                && chars.get(at + 1).is_some_and(char::is_ascii_digit);
+            if !between {
+                return None;
+            }
+            continue;
+        }
+        plain.push(*c);
+    }
+    plain.parse::<f64>().ok()
 }
 
 pub(super) fn mandatory(value: Value, msg: Option<String>) -> Result<Value, Error> {

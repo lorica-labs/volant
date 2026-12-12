@@ -1,5 +1,5 @@
 ---
-sourceHash: d512a49938b4
+sourceHash: 8ad24fb91efd
 title: Läuft mein Playbook?
 description: Prüfen Sie ein bestehendes Ansible-Projekt in wenigen Sekunden gegen dieses Release, ohne einen Host anzufassen.
 ---
@@ -66,9 +66,9 @@ Eine Datei, die nur ein dynamisches `include_tasks` oder `include_role` nennt, w
 | Blöcke | `block`, `rescue`, `always` | |
 | Wiederverwendung | Rollen und Abhängigkeiten, `import_tasks`, `import_role`, `import_playbook`, `include_tasks`, `include_role`, `include_vars` | |
 | Delegation | `delegate_to`, `delegate_facts`, `local_action`, `run_once` | |
-| Module | die Module von ansible-core für Linux-Hosts, darunter `copy`, `template`, `dnf`, `service`, `uri` und `reboot`, sowie die Module installierter Collections mit ihren Action-Plugins, sowie Action-Plugins in einem `action_plugins/` neben dem Playbook oder in einer Rolle | das Action-Plugin einer Collection, das Windows braucht |
+| Module | die Module von ansible-core für Linux-Hosts, darunter `copy`, `template`, `dnf`, `service`, `uri` und `reboot`, sowie die Module installierter Collections mit ihren Action-Plugins, sowie Action-Plugins in einem `action_plugins/` neben dem Playbook oder in einer Rolle, sowie die PowerShell-Module der Windows-Collections über `winrm` oder `psrp` | das Action-Plugin einer Collection, das Windows braucht |
 | Inventories | INI-, YAML- und TOML-Dateien, Verzeichnisse, Skripte, `constructed`, `generator` und Collection-Plugins, mehrere `-i`, `group_vars`, `host_vars`, der Fact-Cache `jsonfile` | nichts mehr offen |
-| Verbindungen | `ssh` mit Schlüsseln, einem ssh-agent oder einem Passwort (`-k` oder `ansible_password`, braucht OpenSSH 8.4 oder neuer), `local`, sowie `network_cli`, `netconf` und `httpapi` für Netzwerkgeräte | andere Connection-Plugins, Windows |
+| Verbindungen | `ssh` mit Schlüsseln, einem ssh-agent oder einem Passwort (`-k` oder `ansible_password`, braucht OpenSSH 8.4 oder neuer), `local`, sowie `network_cli`, `netconf` und `httpapi` für Netzwerkgeräte, sowie `winrm` und `psrp` für Windows-Hosts | andere Connection-Plugins |
 | Rechteausweitung | `become` über `sudo` oder `su`, mit oder ohne Passwort; `runas` auf Windows-Hosts | `doas` und andere Methoden |
 | Templating | Jinja2 mit den Filtern, Tests und Lookups von Ansible, `!unsafe`, Filter und Lookups aus Collections | einige Filterargumente, aufgeführt unter [Templating](/de/docs/variables/templating/) |
 | Laufmodi | normale Läufe, [`--check` und `--diff`](/de/docs/playbooks/check-and-diff/), [Vault](/de/docs/variables/vault/), `--start-at-task`, `--step`, die vier Auflistungsbefehle | nichts mehr offen |

@@ -14,7 +14,7 @@ use crate::stats::Refusal;
 
 use super::compiled::{FLUSH_HANDLERS, beside_or_in_role, meta_action};
 use super::flatten::{import_role_entry, unknown_options};
-use super::include::{include_options, include_role_options, include_vars_options};
+use super::include::{include_options, include_role_options};
 use super::inherit::merge;
 use super::model::{
     BlockSpan, Handler, IncludeKind, IncludeParams, Origin, Section, Step, StepKind,
@@ -311,12 +311,6 @@ impl Builder<'_> {
                 "include_role" => {
                     include_role_options(&task.args)?;
                     StepKind::Include(IncludeKind::Role)
-                }
-                // A module like any other, but one whose arguments name work on the controller
-                // rather than on a host, so what it can be told is checked with the statements.
-                "include_vars" => {
-                    include_vars_options(&task.args)?;
-                    StepKind::Task
                 }
                 _ => StepKind::Task,
             },

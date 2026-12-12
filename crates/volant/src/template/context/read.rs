@@ -29,13 +29,18 @@ static WARN_UNTRUSTED: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
     std::env::var("_ANSIBLE_TEMPLAR_UNTRUSTED_TEMPLATE_BEHAVIOR").as_deref() == Ok("warning")
 });
 
-fn warn_untrusted(value: &Value) {
+/// The warning names the value's origin when it has one, as `Origin: <CLI option '-e'>`.
+fn warn_untrusted(value: &Value, tree: Option<&TagTree>) {
     if *WARN_UNTRUSTED
         && let Value::String(text) = value
         && super::super::Templar::is_template(text)
     {
+        let origin = tree
+            .and_then(|t| crate::tags::get(t.own()).origin)
+            .map(|o| format!("\nOrigin: {}", crate::tags::origin_text(o)))
+            .unwrap_or_default();
         crate::render::warn_once(&format!(
-            "[WARNING]: {}\n\n{text}\n\n{}\n\n",
+            "[WARNING]: {}{origin}\n\n{text}\n\n{}\n\n",
             super::super::UNTRUSTED,
             super::super::UNTRUSTED_HELP,
         ));
@@ -50,7 +55,7 @@ fn warn_untrusted_parts(value: &Value, tree: Option<&TagTree>) {
     }
     match value {
         Value::String(_) if !tree.is_some_and(|t| crate::tags::is_trusted(t.own())) => {
-            warn_untrusted(value);
+            warn_untrusted(value, tree);
         }
         Value::Array(items) => {
             for (i, item) in items.iter().enumerate() {
@@ -254,7 +259,7 @@ impl Context {
         if let Some(value) = self.vars.get(key) {
             let tree = self.tree_of(key);
             if engine_owned(key) {
-                warn_untrusted(value);
+                warn_untrusted(value, tree);
             } else {
                 warn_untrusted_parts(value, tree);
                 if holds_trusted_template(value, tree) {
@@ -269,7 +274,7 @@ impl Context {
         // layer has nothing to resolve.
         let base = self.base.as_ref()?;
         let value = base.get(key)?;
-        warn_untrusted(value);
+        warn_untrusted(value, None);
         let out = to_template_layer(base, key, value, &self.registry);
         Some((out, true))
     }

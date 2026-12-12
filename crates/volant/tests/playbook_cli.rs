@@ -4774,9 +4774,8 @@ name = vol
             args.extend(["-i", inventory.as_str()]);
         }
         // The second host is the unreachable one: the `ssh` on `PATH` is the stub that fails the
-        // way a refused connection does, so the row never waits on the machine's network stack.
-        // On macOS runners the real `ssh` to a closed loopback port sometimes did not return
-        // within the probe's deadline, and what this row proves is the keyword, not the network.
+        // way a refused connection does, so the row never waits on the machine's network stack:
+        // what this row proves is the keyword, not the network.
         if probe.kw == "ignore_unreachable" {
             std::fs::write(
                 &inventory,

@@ -17,6 +17,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, ChildStdout, Command};
 
 use crate::agent::{AgentLink, AgentSource};
+use crate::spawn::SpawnAlone as _;
 
 use super::super::agent_dir::{AgentCommands, START_MARK, UPLOAD_MARK};
 use super::super::bootstrap::{
@@ -146,7 +147,7 @@ impl SshTarget {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true)
-            .spawn()
+            .spawn_alone()
             .map_err(|e| ConnectError::Unreachable(format!("starting ssh: {}", not_started(&e))))
     }
 }

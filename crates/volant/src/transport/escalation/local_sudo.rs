@@ -14,6 +14,7 @@ use tokio::io::{
 use tokio::process::Command;
 
 use crate::agent::AgentLink;
+use crate::spawn::SpawnAlone as _;
 
 use super::super::defaults::{ConnectError, Escalation};
 use super::super::shell::single_quoted;
@@ -49,7 +50,7 @@ pub(in crate::transport) async fn local_sudo(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true)
-        .spawn();
+        .spawn_alone();
     let mut child = match spawned {
         Ok(child) => child,
         // The reference's shell says so on stderr and ends, which ends the stream.

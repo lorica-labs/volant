@@ -11,6 +11,7 @@ use volant_protocol::frame::{read_frame, write_frame};
 use super::module_path::module_path;
 use super::types::{HELPER, ModuleFacts, Natives, Resolved, Union, payload_key};
 use crate::runtime::resolve;
+use crate::spawn::SpawnAlone as _;
 
 /// The sentence the pre-flight prints when no candidate has ansible-core, naming what was
 /// tried and the one variable that changes the answer.
@@ -100,7 +101,7 @@ impl PythonBuilder {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
-            .spawn()
+            .spawn_alone()
             .with_context(|| format!("starting the python helper under {python}"))?;
         let stdin = child.stdin.take().expect("stdin was piped");
         let stdout = BufReader::new(child.stdout.take().expect("stdout was piped"));

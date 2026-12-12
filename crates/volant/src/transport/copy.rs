@@ -16,6 +16,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 use crate::agent::{AgentLink, AgentSource};
+use crate::spawn::SpawnAlone as _;
 
 use super::bootstrap::{Captured, first_words, is_this_agent, triple_for};
 use super::defaults::ConnectError;
@@ -109,7 +110,7 @@ impl ExecTarget {
             .stdout(Stdio::piped())
             .stderr(self.link_stderr())
             .kill_on_drop(true)
-            .spawn()
+            .spawn_alone()
             .map_err(|e| ConnectError::Unreachable(format!("starting {}: {e}", argv[0])))?;
         AgentLink::new_with_preamble(child, None)
             .await
@@ -251,7 +252,7 @@ impl ExecTarget {
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .kill_on_drop(true)
-                .spawn()?;
+                .spawn_alone()?;
             if let (Some(bytes), Some(mut pipe)) = (stdin, child.stdin.take()) {
                 let _ = pipe.write_all(bytes).await;
             }

@@ -10,6 +10,7 @@ use tokio::process::Command;
 
 use crate::agent::{AgentLink, AgentSource};
 use crate::inventory::Host;
+use crate::spawn::SpawnAlone as _;
 use crate::vars::host_setting;
 
 use super::control::{control_path_for, ssh_program, user_sets_control, warn_unshared};
@@ -366,7 +367,7 @@ impl Transport {
                     .stdout(Stdio::piped())
                     .stderr(Stdio::inherit())
                     .kill_on_drop(true)
-                    .spawn()
+                    .spawn_alone()
                     .map_err(|e| {
                         ConnectError::Unreachable(format!("starting agent {agent}: {e}"))
                     })?;

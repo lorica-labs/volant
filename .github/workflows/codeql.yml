@@ -1,17 +1,8 @@
 name: CodeQL
 
-# The analysis reads Rust, so a pull request that touches none is not worth two minutes of it.
-# Pushes to main and the weekly scan stay unfiltered, so the analyzed state of main is never partial.
-# This workflow is deliberately absent from the required checks: a filtered required check never
-# reports and would block every pull request it skips.
+# Main and a weekly scan, not pull requests: the analysis takes about seven minutes, gates no
+# merge, and its alerts on main point at the change that brought them.
 on:
-  pull_request:
-    paths:
-      - "crates/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - ".github/workflows/codeql.yml"
   push:
     branches: [main]
   schedule:

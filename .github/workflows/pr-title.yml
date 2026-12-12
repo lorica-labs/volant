@@ -1,17 +1,21 @@
-name: Conventional PR title
+name: Pull request
 
-# Reading the title needs no secret and no write permission, so the check runs on pull_request,
-# which also works for pull requests opened from forks.
+# The title check and the labels. Reading the title needs no secret and no write permission, so
+# the check runs on pull_request, which also works for pull requests opened from forks. GitHub
+# refuses pull_request_target on public repositories by default, so the labels are set here too: a
+# pull request from a fork gets a read-only token and stays unlabelled.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 
-permissions:
-  pull-requests: read
+permissions: {}
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
     steps:
       - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6
         with:
@@ -28,3 +32,13 @@ jobs:
           requireScope: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  label:
+    if: github.event.action != 'edited' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7

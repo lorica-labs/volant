@@ -71,7 +71,11 @@ pub struct Progress {
     /// and no entry knows nobody failed.
     pub fatal: BTreeSet<usize>,
     /// The batch lost more hosts than `max_fail_percentage` allows. Every host still running
-    /// leaves at its next step, and the run ends behind the batch.
+    /// leaves at its next step, and the run ends behind the batch. A host whose own failure sent
+    /// it to a `rescue` or an `always` runs that step first, and one more for each that fails
+    /// there. Measured on ansible-core 2.19.12, three hosts under `any_errors_fatal` and
+    /// `max_fail_percentage: 10`, h2 failing into a rescue: h2 runs the rescue's first task and
+    /// nothing else, h1 and h3 leave at once.
     pub aborted: bool,
     /// The `meta: end_batch` and `meta: end_play` steps whose condition held on the host that
     /// ran them. Written together with that step's `run_once` verdict, so a host that reads the
@@ -220,6 +224,13 @@ pub(in crate::executor) enum Event {
     Finished {
         host: String,
         failed: bool,
+        /// The host failed under `force_handlers`, and `meta: end_play`, `end_batch` or its own
+        /// `end_host` ended it before the flush point closing the section it failed in: the
+        /// failure stops counting for the exit code and the next play runs it. Measured on
+        /// ansible-core 2.19.12: no handler runs for that host, the run exits 0, the recap still
+        /// counts `failed=1`. A failure in an earlier section, whose flush the host has already
+        /// passed, stays a failure (exit 2).
+        forgiven: bool,
         /// This host failed without ever reporting a task: the one runner of a `run_once` step
         /// failed and took the rest of the batch out of the play with it. Measured on
         /// ansible-core 2.19.12: those hosts have no recap line, because they ran nothing, and

@@ -1,5 +1,5 @@
 ---
-sourceHash: a23a1bcc9079
+sourceHash: 3b8706dcebc7
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---
@@ -9,6 +9,8 @@ description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、�
 ## 日期与占位文本
 
 `now(utc=False, fmt=None)` 返回控制节点上的日期和时间，绝不是受管主机上的。它返回一个不带时区的 `datetime`，当 `utc` 为 true 时是 UTC。设置了 `fmt` 时，它返回 `strftime(fmt)` 得到的文本，所以 `{{ now(utc=true, fmt='%Y%m%d') }}` 是 `20261019`。`datetime` 具有属性 `year`、`month`、`day`、`hour`、`minute`、`second`、`microsecond` 和 `tzinfo`，具有方法 `strftime`、`isoformat`、`timestamp`、`weekday` 和 `isoweekday`，并且可以与另一个 `datetime` 比较。作为结果，或通过 `to_json` 输出时，它打印为 `2026-10-19T23:13:50.741151`。在文本中，通过 `string` 或在 `~` 之后，它与 Python 一样用空格代替 `T` 打印。`strftime` 始终使用 C locale：日期和月份名称是英文，`%c` 输出 `Mon Oct 19 23:13:50 2026`。ansible-core 则使用控制节点的 locale。
+
+`to_datetime`、用 YAML 写的日期（playbook、变量文件、`-e @文件`、`from_yaml`）以及 `template_run_date` 给出同一类值。不带时间的 YAML 日期是 `date`：它有 `year`、`month` 和 `day`，有方法 `strftime`、`isoformat`、`weekday` 和 `isoweekday`，打印为 `2020-01-02`。两个 `date` 值或两个 `datetime` 值相减得到 `timedelta`，它有 `days`、`seconds` 和 `total_seconds()`。带时区的日期仍是文本。
 
 `lipsum(n=5, html=True, min=20, max=100)` 与 Jinja 一样，返回 `n` 段随机的占位文本。每段至少有 `min` 个词，少于 `max` 个词。`html` 为 true 时，每段放在 `<p>` 标签中，段与段之间用换行分隔，否则用空行分隔。一次调用最多生成 1000 万个词。
 
@@ -235,7 +237,7 @@ Volant 会拒绝无法在没有风险的前提下加载的 YAML 文本。错误�
 
 ### 模板文件方面的缺口
 
-- `template_run_date` 和 `template_mtime` 是 Python 对 `datetime` 取 `str` 得到的文本，而不是 `datetime` 值：打印结果相同，但 `type_debug` 返回 `str`。
+- `template_mtime` 是 Python 对 `datetime` 取 `str` 得到的文本，而不是 `datetime` 值：打印结果相同，但 `type_debug` 返回 `str`。
 - `#jinja2:` 行中的 `line_statement_prefix` 和 `line_comment_prefix` 会按名字被拒绝。Volant 的模板引擎与 Jinja2 在行语句之后的空行以及行注释的换行符上存在差异。
 - 超过 64 个字符的定界符和超过 16 KiB 的 `#jinja2:` 行会被拒绝，错误消息会点名该选项。`#jinja2:` 值中的括号最多嵌套 200 层，与 Python 一致。
 - 以空白开头的 `variable_end_string` 或 `block_end_string` 会按名字被拒绝。空的定界符同样被拒绝，而 Jinja2 对它的解读取决于模板。

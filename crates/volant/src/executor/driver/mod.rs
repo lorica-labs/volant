@@ -158,6 +158,8 @@ pub(super) async fn drive_host(
     // The step a terminal failure was raised at, read once the host has finished whatever
     // cleanup it owed: it is where `force_handlers` picks the walk back up.
     let mut failed_index: Option<usize> = None;
+    // A failure under `force_handlers` an end of the play may still forgive. See `Event::Finished`.
+    let (mut forgivable, mut forgiven) = (false, false);
     // The step a failure was just reported at, with the result it failed with. The `always`
     // section this host is draining on its way out is the other half of a failure's state, and
     // it lives on `Driver::cleanup`; the coordinator still knows one thing about a host, that
@@ -166,6 +168,8 @@ pub(super) async fn drive_host(
     // Set when `failed_at` is another host's failure under `any_errors_fatal`: this host has no
     // failed task, so a rescue it enters has no `ansible_failed_task` to read.
     let mut peer_failure = false;
+    // The step this host's own failure sent it to, which it runs in a lost batch. See `aborted`.
+    let mut owed_at: Option<usize> = None;
     // What `failed` was when the current batch began, which `r` at the debugger prompt puts back,
     // and the arguments the operator edited there for the step it runs again.
     let mut failed_before = failed;
@@ -241,6 +245,7 @@ pub(super) async fn drive_host(
             }
         }
         if let Some((index, result)) = failed_at.take() {
+            let own = !peer_failure;
             // `r` at the debugger prompt: the step runs again from where the host stood before it,
             // with the arguments the operator edited, and its first result counts for nothing.
             if let Some(args) = debugger::redo_of(&result) {
@@ -275,6 +280,7 @@ pub(super) async fn drive_host(
                     break 'run;
                 };
                 pos = next;
+                owed_at = own.then_some(pos);
             } else {
                 peer_failure = false;
                 // Measured on ansible-core 2.19.12: a task failing inside a nested block runs
@@ -282,6 +288,7 @@ pub(super) async fn drive_host(
                 // `cleanup` already in hand is left where it is: a failure raised while
                 // draining one `always` still has to finish leaving through the ones outside.
                 failed_index = Some(index);
+                forgivable = plan.force_handlers;
                 match after_failure(&c, index) {
                     Some((next, end)) => {
                         let Some(grown) = driver.stepped_over(index + 1..next).await else {
@@ -289,6 +296,7 @@ pub(super) async fn drive_host(
                         };
                         pos = next + grown;
                         driver.cleanup = Some(end + grown);
+                        owed_at = own.then_some(pos);
                     }
                     // Nothing left to clean up. Where the host goes from here is the single test
                     // below, so `force_handlers` changes it in one place rather than two.
@@ -469,9 +477,9 @@ pub(super) async fn drive_host(
                     break 'run;
                 }
                 // The batch lost more hosts than `max_fail_percentage` allows while this host
-                // was waiting: it leaves with the others, and the coordinator has already
-                // counted it among the failed.
-                if driver.progress.borrow().aborted {
+                // was waiting: it leaves with the others, counted among the failed, unless its
+                // own failure sent it to this step (`owed_at`).
+                if driver.progress.borrow().aborted && owed_at != Some(pos) {
                     failed = true;
                     break 'run;
                 }
@@ -623,6 +631,8 @@ pub(super) async fn drive_host(
                             .await;
                     }
                 }
+                // Measured: a failed host's handlers run where its section ends, not at a `meta`.
+                skipped_flush |= explicit && handlers_only;
                 if !skipped_flush && !masked_out {
                     announce_notified(&tx, &name, pos, &c, &notified).await;
                 }
@@ -635,6 +645,10 @@ pub(super) async fn drive_host(
                 if !driver.nothing_to_splice(&c, pos)
                     && driver.wait_for_splice(pos, n).await.is_none()
                 {
+                    break 'run;
+                }
+                forgiven = handlers_only && !explicit && driver.forgives(&mut forgivable);
+                if forgiven {
                     break 'run;
                 }
                 // A host the flush's own mask leaves out reports the step and waits for the
@@ -821,6 +835,7 @@ pub(super) async fn drive_host(
                 // play is over for this host as well, and neither its `always` sections nor
                 // its handlers run.
                 if driver.progress.borrow().ending.contains(&pos) {
+                    forgiven = forgivable;
                     break 'run;
                 }
                 // The inventory a `meta: refresh_inventory` read no longer holds this host for the
@@ -992,6 +1007,7 @@ pub(super) async fn drive_host(
                     }
                     driver.task_done(pos).await;
                     if leaves {
+                        forgiven = forgivable;
                         break 'run;
                     }
                     // The runner of a `refresh_inventory` learns from the verdict, as the others
@@ -2455,7 +2471,8 @@ pub(super) async fn drive_host(
     let _ = tx
         .send(Event::Finished {
             host: name,
-            failed,
+            failed: failed && !forgiven,
+            forgiven,
             silent_failure,
             links: links.into_iter().collect(),
         })

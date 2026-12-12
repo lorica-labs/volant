@@ -1,0 +1,12 @@
+# Under force_handlers, a host that failed and is ended before the flush point closing its
+# section runs no handler and stops counting as failed: the run exits 0 and the next play runs
+# it. A host whose section already closed stays failed. An explicit flush_handlers does not run
+# a failed host's handlers: the section's own flush point does.
+runs:
+  - args: [-i, inv.ini, end-play.yml]
+  - args: [-i, inv.ini, end-batch.yml]
+  - args: [-i, inv.ini, flush-first.yml]
+  - args: [-i, inv.ini, nothing-notified.yml]
+  - args: [-i, inv.ini, earlier-section.yml]
+  - args: [-i, inv.ini, ends-itself.yml]
+  - args: [-i, inv.ini, explicit-flush.yml]

@@ -103,6 +103,13 @@ pub(super) fn book(
     let fatal = sank && step.as_ref().is_some_and(PlayTask::fails_all);
     if fatal {
         coordinator.fatal.insert(at);
+        // A failure a `rescue` takes loses the batch all the same under `max_fail_percentage`:
+        // the reference marks every other host failed at the step and counts them, but not the
+        // host the rescue took.
+        if !lost {
+            *coordinator.rescued_at.entry(at).or_default() += 1;
+            coordinator.last_failure = coordinator.last_failure.max(Some(at));
+        }
     }
     if lost || announced || fatal {
         coordinator.publish(failed_hosts, &plan.steps().steps);

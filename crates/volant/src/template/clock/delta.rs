@@ -83,6 +83,9 @@ impl TimeDelta {
 
 /// Python's `repr` of a `datetime`: its fields, the second and microsecond only when set.
 fn datetime_repr(at: &DateTime) -> String {
+    if at.date {
+        return format!("datetime.date({}, {}, {})", at.year, at.month, at.day);
+    }
     let mut fields = vec![
         at.year.to_string(),
         at.month.to_string(),
@@ -199,8 +202,12 @@ fn at_micros(total: i64) -> DateTime {
 
 /// Python's name for an operand, as `unsupported operand type(s)` writes it.
 fn operand_type(value: &Value) -> &'static str {
-    if value.downcast_object_ref::<DateTime>().is_some() {
-        "datetime.datetime"
+    if let Some(at) = value.downcast_object_ref::<DateTime>() {
+        if at.date {
+            "datetime.date"
+        } else {
+            "datetime.datetime"
+        }
     } else if value.downcast_object_ref::<TimeDelta>().is_some() {
         "datetime.timedelta"
     } else {
@@ -210,16 +217,37 @@ fn operand_type(value: &Value) -> &'static str {
 
 /// `left - right`, or `left + right` when `add`.
 fn arith(state: &State, left: &Value, right: &Value, add: bool) -> Result<Value, Error> {
-    let at = |v: &Value| v.downcast_object_ref::<DateTime>().map(micros_of);
-    let span = |v: &Value| v.downcast_object_ref::<TimeDelta>().map(|d| d.micros());
-    let result = match (at(left), span(left), at(right), span(right)) {
-        (Some(a), _, Some(b), _) if !add => Some(Value::from_object(TimeDelta::from_micros(a - b))),
-        (Some(a), _, _, Some(d)) => Some(Value::from_object(at_micros(if add {
-            a + d
+    // Two integers, the common case of a routed `-`, need no detour through minijinja.
+    if left.is_integer()
+        && right.is_integer()
+        && let (Some(a), Some(b)) = (left.as_i64(), right.as_i64())
+        && let Some(n) = if add {
+            a.checked_add(b)
         } else {
-            a - d
-        }))),
-        (_, Some(d), Some(a), _) if add => Some(Value::from_object(at_micros(a + d))),
+            a.checked_sub(b)
+        }
+    {
+        return Ok(Value::from(n));
+    }
+    let at = |v: &Value| v.downcast_object_ref::<DateTime>().copied();
+    let span = |v: &Value| v.downcast_object_ref::<TimeDelta>().map(|d| d.micros());
+    // A `date` moves by whole days only, as Python's `date + timedelta` does.
+    let shift = |moment: DateTime, by: i64| {
+        let by = if moment.date {
+            by.div_euclid(MICROS_PER_DAY) * MICROS_PER_DAY
+        } else {
+            by
+        };
+        let mut out = at_micros(micros_of(&moment) + by);
+        out.date = moment.date;
+        Value::from_object(out)
+    };
+    let result = match (at(left), span(left), at(right), span(right)) {
+        (Some(a), _, Some(b), _) if !add && a.date == b.date => Some(Value::from_object(
+            TimeDelta::from_micros(micros_of(&a) - micros_of(&b)),
+        )),
+        (Some(a), _, _, Some(d)) => Some(shift(a, if add { d } else { -d })),
+        (_, Some(d), Some(a), _) if add => Some(shift(a, d)),
         (_, Some(a), _, Some(b)) => Some(Value::from_object(TimeDelta::from_micros(if add {
             a + b
         } else {
@@ -327,6 +355,7 @@ impl DateTime {
             minute: field(minute),
             second: field(second),
             microsecond: field(microsecond),
+            date: self.date,
         }))
     }
 }

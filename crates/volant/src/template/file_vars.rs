@@ -27,10 +27,7 @@ pub(crate) fn file_vars(file: &Path) -> [(&'static str, Value); 4] {
         ("template_host", Value::from(node_name())),
         ("template_uid", Value::from(owner(meta.as_ref()))),
         ("template_mtime", mtime.map_or(Value::Null, Value::from)),
-        (
-            "template_run_date",
-            Value::from(super::clock::now_python_str()),
-        ),
+        ("template_run_date", Value::from(super::clock::now_data())),
     ]
 }
 

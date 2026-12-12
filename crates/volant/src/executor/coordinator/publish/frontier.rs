@@ -107,3 +107,33 @@ impl Frontier {
         min
     }
 }
+
+impl super::Coordinator<'_> {
+    /// Files one finished step and moves that host's frontier: the index it has finished every
+    /// step through, which is the only figure a barrier may open on.
+    ///
+    /// The frontier is not the highest index a host has mentioned. A driver collecting a batch
+    /// decides where it goes next before the batch has run, and tells the coordinator about the
+    /// steps it stepped over there and then, so a report for step 9 can arrive while step 7 is
+    /// still on the wire. Counting the highest would open another host's `hostvars` barrier on
+    /// work this one has not started. A gap closes when the batch reports; a gap that never
+    /// closes belongs to a host that failed or went unreachable, and such a host is out of the
+    /// live set, so nothing waits on it.
+    pub(in crate::executor::coordinator) fn finished(
+        &mut self,
+        done: &mut HashSet<(String, usize)>,
+        host: &str,
+        index: usize,
+    ) {
+        done.insert((host.to_string(), index));
+        let mut next = self.frontier.get(host).map_or(0, |reached| reached + 1);
+        let mut reached = None;
+        while done.contains(&(host.to_string(), next)) {
+            reached = Some(next);
+            next += 1;
+        }
+        if let Some(reached) = reached {
+            self.frontier.advance(host, reached);
+        }
+    }
+}

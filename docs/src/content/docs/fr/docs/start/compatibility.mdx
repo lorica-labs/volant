@@ -1,5 +1,5 @@
 ---
-sourceHash: 5526981c261e
+sourceHash: de4fac87381d
 title: Mon playbook va-t-il s'exécuter ?
 description: Vérifiez en quelques secondes un projet Ansible existant par rapport à cette version, sans toucher à un hôte.
 ---
@@ -80,7 +80,7 @@ Un fichier que seul un `include_tasks` ou un `include_role` dynamique nomme est 
 | Une collection qui n'est pas installée | Volant n'en installe pas pendant une exécution. Il demande à l'ansible-core du contrôleur ce qui est installé, avant la première connexion. | Lancez `volant runtime install --collections NAME`, la commande que nomme l'erreur. Voir [Le runtime géré](/fr/docs/reference/runtime/#collections) et [Modules de collections](/fr/docs/internals/python/#modules-de-collections). |
 | Pas de Python avec ansible-core sur le contrôleur | Volant installe le sien au premier besoin, avec `curl` ou `wget` et `tar`. | Rien, ou `volant runtime install` à l'avance. Sans réseau, utilisez `volant runtime pack` puis `install --from`. |
 | `apt`, `user`, `group` ou `file` sous `--check` ou `--diff` sur un hôte sans Python | Ces modules répondent par Python sur l'hôte quand l'exécution demande un check ou un diff. | Installez Python sur l'hôte, ou exécutez le play sans `--check` ni `--diff`. |
-| `!!binary`, une ancre en double, ou une date ou un ensemble comme valeur typée | Volant n'a pas de type pour les octets, les dates ni les ensembles. Une date se charge sous la forme de son texte ISO, un `!!set`, `!!omap` ou `!!pairs` sous la forme du mapping ou de la liste dont il a l'écriture. `!!binary` arrête le chargement, et une seconde `&anchor` de même nom est acceptée. | Écrivez la valeur comme une chaîne, une liste ou un mapping simples, et donnez à chaque ancre son propre nom. |
+| `!!binary`, une ancre en double, ou une date ou un ensemble comme valeur typée | Volant n'a pas de type pour les octets ni les ensembles, ni pour une date avec fuseau horaire. Une telle date se charge sous la forme de son texte ISO, un `!!set`, `!!omap` ou `!!pairs` sous la forme du mapping ou de la liste dont il a l'écriture. `!!binary` arrête le chargement, et une seconde `&anchor` de même nom est acceptée. | Écrivez la valeur comme une chaîne, une liste ou un mapping simples, et donnez à chaque ancre son propre nom. |
 | Une arithmétique sur un entier de plus de 128 bits | Les opérateurs `+`, `-`, `*`, `/`, `//`, `%` et `**` et les filtres `abs` et `round` refusent un opérande large. Voir [Templating](/fr/docs/variables/templating/). | Faites le calcul dans un module ou dans `command` avec `python3 -c`, et gardez la valeur large sous forme de texte. |
 
 ## Ce qui est refusé aujourd'hui

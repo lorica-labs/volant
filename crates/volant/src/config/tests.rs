@@ -1186,3 +1186,29 @@ fn the_run_settings_are_read_from_the_file() {
         assert!(parse(bad, Path::new("."), "ansible.cfg").is_err(), "{bad}");
     }
 }
+
+/// `[defaults] transport` and `ANSIBLE_TRANSPORT` name the connection of a host that names none;
+/// a blank value leaves the default alone.
+#[test]
+fn the_transport_comes_from_the_file_and_the_environment() {
+    assert_eq!(Config::default().transport, None);
+    assert_eq!(
+        cfg("[defaults]\ntransport = local\n", ".")
+            .transport
+            .as_deref(),
+        Some("local")
+    );
+    assert_eq!(cfg("[defaults]\ntransport =\n", ".").transport, None);
+    assert_eq!(
+        cfg("[ssh_connection]\ntransport = local\n", ".").transport,
+        None
+    );
+    unsafe {
+        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+        std::env::set_var("ANSIBLE_TRANSPORT", " local ");
+    }
+    assert_eq!(Config::load().unwrap().transport.as_deref(), Some("local"));
+    unsafe { std::env::set_var("ANSIBLE_TRANSPORT", "") };
+    assert_eq!(Config::load().unwrap().transport, None);
+    unsafe { std::env::remove_var("ANSIBLE_TRANSPORT") };
+}

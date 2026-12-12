@@ -9,6 +9,7 @@ impl Default for Config {
             inventory: Vec::new(),
             inventory_plugins: crate::inventory::PluginConfig::default(),
             timeout: DEFAULT_CONNECT_TIMEOUT,
+            transport: None,
             remote_user: None,
             private_key_file: None,
             host_key_checking: true,

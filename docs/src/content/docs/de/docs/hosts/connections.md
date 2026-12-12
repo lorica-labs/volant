@@ -1,5 +1,5 @@
 ---
-sourceHash: 803bc7015a67
+sourceHash: 05c71f9e36b3
 title: Verbindungen und become
 description: Wie Volant einen Host erreicht, welche Hostvariablen und ansible.cfg-Einstellungen es liest und wie become über sudo und su funktioniert.
 ---
@@ -10,7 +10,7 @@ Volant erreicht einen verwalteten Host, legt dort einen kleinen statischen Agent
 
 ## Verbindungstypen
 
-`ansible_connection` wählt den Transport. Wie in Ansible ist `ssh` der Standard.
+`ansible_connection` wählt den Transport. Ein Host ohne diese Variable nimmt das Schlüsselwort `connection`, dann `-c`, dann `ANSIBLE_TRANSPORT`, dann `[defaults] transport` und zuletzt `ssh`, wie in Ansible.
 
 | Wert | Was er tut |
 |---|---|

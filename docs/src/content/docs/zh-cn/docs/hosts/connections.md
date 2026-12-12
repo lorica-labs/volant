@@ -1,5 +1,5 @@
 ---
-sourceHash: 803bc7015a67
+sourceHash: 05c71f9e36b3
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -10,7 +10,7 @@ Volant 连接到受管主机，在那里放置一个小型静态 agent（运行�
 
 ## 连接类型
 
-`ansible_connection` 选择传输方式。与 Ansible 一样，默认值为 `ssh`。
+`ansible_connection` 选择传输方式。未设置它的主机依次使用 `connection` 关键字、`-c`、`ANSIBLE_TRANSPORT`、`[defaults] transport`，最后是 `ssh`，与 Ansible 一样。
 
 | 值 | 作用 |
 |---|---|

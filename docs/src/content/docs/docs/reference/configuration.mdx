@@ -39,6 +39,10 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Seconds to wait for a connection. It becomes `ConnectTimeout` on the `ssh` command line.
 </Option>
 
+<Option name="transport" id="defaults-transport" default="ssh" flag="-c" env="ANSIBLE_TRANSPORT">
+  The connection of a host that sets no `ansible_connection` and has no `connection` keyword.
+</Option>
+
 <Option name="remote_user" id="defaults-remote-user" flag="-u" env="ANSIBLE_REMOTE_USER">
   The user to log in as. Without it, `ssh` picks one.
 </Option>

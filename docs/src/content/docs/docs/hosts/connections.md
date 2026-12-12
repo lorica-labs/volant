@@ -9,7 +9,7 @@ Volant reaches a managed host, puts a small static agent there (a program that r
 
 ## Connection types
 
-`ansible_connection` picks the transport. It defaults to `ssh`, as in Ansible.
+`ansible_connection` picks the transport. A host that sets none takes the `connection` keyword, then `-c`, then `ANSIBLE_TRANSPORT`, then `[defaults] transport`, then `ssh`, as in Ansible.
 
 | Value | What it does |
 |---|---|

@@ -244,7 +244,7 @@ pub(super) async fn report_task(
                     Some(to) => to.as_str().filter(|to| *to != host).map(str::to_string),
                     None => delegate.map(str::to_string),
                 },
-                error,
+                error: error.map(Box::new),
                 task_origin: task.origin.clone(),
             })
             .await;
@@ -262,11 +262,11 @@ pub(super) async fn report_task(
                 index,
                 label: None,
                 outcome,
-                error: Some(ErrorBlock::of(
+                error: Some(Box::new(ErrorBlock::of(
                     &r,
                     task.origin.as_ref().filter(|_| !task.implicit),
                     censored,
-                )),
+                ))),
                 result: r,
                 dump,
                 show: true,

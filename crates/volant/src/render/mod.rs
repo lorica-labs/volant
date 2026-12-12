@@ -12,6 +12,7 @@ mod aggregate;
 mod banner;
 mod callback;
 mod error;
+mod excerpt;
 mod json_doc;
 pub(crate) use json_doc::uuid_prefix;
 mod junit;

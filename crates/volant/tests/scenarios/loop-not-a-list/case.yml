@@ -1,0 +1,5 @@
+# A `loop` that is no list fails its task with the type it got, at the value, and the reference's
+# help line under the source excerpt. The result has no traceback, and the message is shown under
+# `no_log` too.
+runs:
+  - args: [-i, inv.ini, loops.yml]

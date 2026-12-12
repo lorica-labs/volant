@@ -392,7 +392,7 @@ pub(super) async fn report_include(
                 counts: !is_loop || item.load_failed,
                 censored,
                 delegate: None,
-                error: item_error(item, task, censored),
+                error: item_error(item, task, censored).map(Box::new),
                 task_origin: task.origin.clone(),
             })
             .await;

@@ -68,6 +68,7 @@ pub(super) fn native_checkout(
             unknown: None,
             causes: Vec::new(),
             lead: None,
+            help: None,
             on_stderr: false,
         };
         let text = block_text(&block);

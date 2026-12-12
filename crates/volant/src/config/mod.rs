@@ -40,9 +40,9 @@ pub use run::{Mismatch, Run};
 pub use settings::HostNamedPaths;
 use settings::{
     boolean, cache_plugin, forks, gathering, host_named_dest_dirs, host_named_paths, integer,
-    runtime_mode, switch, timeout_secs,
+    runtime_mode, timeout_secs,
 };
-pub(crate) use settings::{callback_flag, task_debugger};
+pub(crate) use settings::{callback_flag, switch, task_debugger};
 pub use vars_plugins::VarsPlugins;
 
 /// Ansible's own default for `remote_tmp`, where the agent is cached on a host.
@@ -328,7 +328,7 @@ impl Config {
             config.private_key_file = Some(PathBuf::from(key));
         }
         if let Ok(flag) = std::env::var("ANSIBLE_HOST_KEY_CHECKING")
-            && let Some(on) = crate::yaml::bool_from_str(flag.trim())
+            && let Some(on) = switch(&flag)
         {
             config.host_key_checking = on;
         }
@@ -349,18 +349,14 @@ impl Config {
         if let Ok(n) = std::env::var("ANSIBLE_FORKS") {
             config.forks = forks(integer("DEFAULT_FORKS", "env: ANSIBLE_FORKS", &n)?);
         }
-        if let Ok(flag) = std::env::var("ANSIBLE_BECOME")
-            && let Some(on) = crate::yaml::bool_from_str(flag.trim())
-        {
-            config.r#become = on;
+        if let Ok(flag) = std::env::var("ANSIBLE_BECOME") {
+            config.r#become = callback_flag(&flag);
         }
         if let Ok(behaviour) = std::env::var("ANSIBLE_HASH_BEHAVIOUR") {
             crate::vars::set_hash_merge(behaviour.trim() == "merge");
         }
-        if let Ok(flag) = std::env::var("ANSIBLE_FORCE_HANDLERS")
-            && let Some(on) = crate::yaml::bool_from_str(flag.trim())
-        {
-            config.force_handlers = on;
+        if let Ok(flag) = std::env::var("ANSIBLE_FORCE_HANDLERS") {
+            config.force_handlers = callback_flag(&flag);
         }
         if let Ok(flag) = std::env::var("ANSIBLE_LOCALHOST_WARNING") {
             config.localhost_warning =
@@ -373,10 +369,8 @@ impl Config {
         if let Ok(names) = std::env::var("ANSIBLE_FACTS_MODULES") {
             config.facts_modules = tag_list(&names);
         }
-        if let Ok(flag) = std::env::var("ANSIBLE_SHOW_CUSTOM_STATS")
-            && let Some(on) = crate::yaml::bool_from_str(flag.trim())
-        {
-            config.show_custom_stats = on;
+        if let Ok(flag) = std::env::var("ANSIBLE_SHOW_CUSTOM_STATS") {
+            config.show_custom_stats = callback_flag(&flag);
         }
         color::read_env(&mut config)?;
         config.display.env()?;
@@ -403,10 +397,8 @@ impl Config {
         if let Ok(flag) = std::env::var("ANSIBLE_SHOW_TASK_PATH_ON_FAILURE") {
             config.show_task_path_on_failure = callback_flag(&flag);
         }
-        if let Ok(flag) = std::env::var("ANSIBLE_ENABLE_TASK_DEBUGGER")
-            && let Some(on) = crate::yaml::bool_from_str(flag.trim())
-        {
-            config.enable_task_debugger = on;
+        if let Ok(flag) = std::env::var("ANSIBLE_ENABLE_TASK_DEBUGGER") {
+            config.enable_task_debugger = callback_flag(&flag);
         }
         settings::set_task_debugger(config.enable_task_debugger);
         let cwd = std::env::current_dir().unwrap_or_default();

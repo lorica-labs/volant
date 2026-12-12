@@ -82,7 +82,7 @@ impl<'a> Settings<'a> {
 
     fn ignore_certs(&self) -> bool {
         self.get("ANSIBLE_GALAXY_IGNORE", "galaxy", "ignore_certs")
-            .and_then(|v| crate::yaml::bool_from_str(&v))
+            .and_then(|v| crate::config::switch(&v))
             .unwrap_or(false)
     }
 
@@ -138,7 +138,7 @@ impl<'a> Settings<'a> {
                     token: options.token.map(str::to_string).or_else(|| key("token")),
                     validate_certs: validate
                         && key("validate_certs")
-                            .and_then(|v| crate::yaml::bool_from_str(&v))
+                            .and_then(|v| crate::config::switch(&v))
                             .unwrap_or(true),
                     timeout: options
                         .timeout

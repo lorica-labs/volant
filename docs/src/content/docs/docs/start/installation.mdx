@@ -22,7 +22,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
     The script reads `VOLANT_VERSION`, `VOLANT_HOME` and `VOLANT_BIN_DIR`, described under [Options](#options), with the Windows defaults above. Set them in the same session first, for example `$env:VOLANT_VERSION = 'v0.1.0-alpha.14'`. It has no `--shims` option.
 
-    Volant runs two things in WSL: `connection: local` and the commands a playbook runs on the controller. When WSL or a Linux distribution is missing, the script prints the command that installs it, and Volant is installed anyway. [On Windows](#on-windows) lists what a Windows controller does not cover yet.
+    Volant runs three things in WSL: `connection: local`, the commands a playbook runs on the controller, and its Python helper. When WSL or a Linux distribution is missing, the script prints the command that installs it, and Volant is installed anyway. [On Windows](#on-windows) lists what a Windows controller does not cover yet.
 
     To uninstall, delete the release directory and the bin directory, both in `%LOCALAPPDATA%\volant` unless you set `VOLANT_HOME` or `VOLANT_BIN_DIR`. That directory also holds Volant's cache. Then remove the bin directory from your user `Path`: search the Start menu for "Edit environment variables for your account".
 
@@ -140,7 +140,7 @@ A Windows controller covers less than a Linux one for now:
 
 - SSH hosts work with the OpenSSH client that ships with Windows 10 and 11. OpenSSH for Windows cannot share connections: if your `~/.ssh/config` sets `ControlMaster` for a host Volant drives, every `ssh` call to it fails, so remove that setting for those hosts.
 - `connection: local` and `localhost` run in WSL, through the Linux agent built into `volant.exe`. [`local` on a Windows controller](/docs/hosts/connections/#local-on-a-windows-controller) covers it, and [Volant on Windows](/docs/start/windows/) lists the other things that run in WSL. Without WSL, local hosts are unreachable.
-- Python modules and fact gathering do not work yet: Volant cannot start its Python helper on Windows. A playbook works when it has `gather_facts: false` and every task runs in the agent: `command`, `shell`, `raw`, and the modules [Modules](/docs/reference/modules/) shows as running natively, as long as their arguments stay within what the agent implements.
+- Python modules, fact gathering and the filters and lookups only ansible-core has run in WSL, under a Linux Python with ansible-core 2.19.12 that you name with `VOLANT_PYTHON`. [Python modules](/docs/start/windows/#python-modules) describes it.
 
 ### In a container
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: cc10251daf0d
+sourceHash: 1ab93c67f794
 title: Volant sous Windows
 description: Ce qu'un contrôleur Windows lance dans WSL, quelle distribution il choisit, et comment il distingue un script d'un fichier de données.
 ---
@@ -11,8 +11,9 @@ Un contrôleur Windows joint seul les hôtes Linux par `ssh`. Quelques élément
 - `lookup('pipe', ...)`, sous la forme `/bin/sh -c` dans la distribution.
 - Un script d'inventaire, un script de mot de passe vault, et un `--vault-password-file` ou un `--connection-password-file` qui est un script.
 - Un hôte local : `connection: local`, le `localhost` implicite et `delegate_to: localhost`. [`local` sur un contrôleur Windows](/fr/docs/hosts/connections/#local-sur-un-contrôleur-windows) le décrit.
+- Le helper Python, qui construit les modules Python et lance les filtres, lookups et plugins d'action que seul ansible-core possède. [Modules Python](#modules-python) le décrit.
 
-Installez WSL avec `wsl --install`. Sans WSL, ou sans distribution installée, une tâche qui en a besoin échoue avec un message qui nomme ce qui avait besoin de WSL et comment l'installer, et l'exécution se termine avec le code 2. Un hôte local est injoignable à la place.
+Installez WSL avec `wsl --install`. Sans WSL, ou sans distribution installée, une tâche qui en a besoin échoue avec un message qui nomme ce qui avait besoin de WSL et comment l'installer, et l'exécution se termine avec le code 2. Un hôte local est injoignable à la place. Une exécution qui a besoin du helper Python s'arrête avec ce message avant sa première connexion.
 
 ## Quelle distribution
 
@@ -25,3 +26,11 @@ Volant lance un programme avec `wsl.exe -d <distro> --cd <dir> -e <programme>`. 
 Windows n'a pas de bit d'exécution, et WSL montre chaque fichier sous `/mnt/<lecteur>` comme exécutable, donc ni l'un ni l'autre ne distingue un script d'un fichier de données. Sous Windows, un fichier de mot de passe ou une source d'inventaire est exécuté quand ses deux premiers octets sont `#!`, et lu comme donnée sinon. ansible-core sous Linux décide d'après le bit d'exécution. Le script tourne dans la distribution par sa ligne d'interpréteur.
 
 Le répertoire de travail et le chemin du script sont traduits selon les règles de WSL : `C:\Users\me\play` devient `/mnt/c/Users/me/play`, et un chemin sous `\\wsl$\<distro>` ou `\\wsl.localhost\<distro>` est le chemin Linux qu'il contient. Un chemin qu'aucune règle ne couvre est demandé à `wslpath`. Le script voit son chemin traduit comme son propre nom, son code de sortie est rapporté comme sous Linux, et sa sortie standard et sa sortie d'erreur restent séparées.
+
+## Modules Python
+
+ansible-core ne tourne pas sous Windows, donc le helper Python tourne dans la distribution, sous un interpréteur Linux qui a ansible-core 2.19.12. Donnez à `VOLANT_PYTHON` son chemin Linux, par exemple `/home/me/venv/bin/python3`, ou `wsl:<distro>:<path>` pour un interpréteur d'une autre distribution. Sans `VOLANT_PYTHON`, Volant essaie le `python3` de la distribution. Un `python3` du `PATH` Windows n'est jamais utilisé. Le runtime géré ne s'installe pas encore sous Windows, et le Python d'Ubuntu 22.04 est un 3.10, plus ancien que le 3.11 dont ansible-core 2.19 a besoin.
+
+L'interpréteur lit le code du helper depuis un pipe : Windows limite une ligne de commande à 32 767 caractères, et ce code est plus long. Les chemins que lit le helper sont traduits selon les règles ci-dessus : les répertoires du playbook et des rôles avec leurs `library/` et `module_utils/`, `ANSIBLE_CONFIG`, `ANSIBLE_COLLECTIONS_PATH` et toute autre variable `ANSIBLE_*` faite de chemins Windows (une liste entrée par entrée, jointe par `:`), les variables de play qui contiennent un chemin du contrôleur comme `playbook_dir` et `role_path`, et le `src` d'un plugin d'action. Vos variables `ANSIBLE_*` parviennent au helper, et aucune autre variable du contrôleur. Un fichier que le helper renvoie pour l'envoyer à un hôte est lu à travers `\\wsl.localhost\<distro>`.
+
+Le helper lit votre projet à travers `/mnt/<lecteur>`, plus lent que le disque propre de la distribution : sur une machine, lire ainsi 1 500 petits fichiers a pris 68 fois plus de temps que depuis Windows. Gardez l'interpréteur et vos collections dans la distribution. Avec la distribution déjà démarrée, le helper a démarré et construit `ping` en 0,4 à 0,5 seconde sur cette machine. Une exécution suivante vérifie dans la distribution, en un seul appel, les fichiers à partir desquels une [union conservée](/fr/docs/internals/python/#le-cache-de-lunion) a été construite.

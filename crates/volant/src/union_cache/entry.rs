@@ -20,12 +20,13 @@ use crate::python::Union;
 /// hash is not the manifest's.
 #[cfg(test)]
 pub fn load(dir: &Path, key: &CacheKey) -> Option<Entry> {
-    open(dir, key).ok().flatten()
+    open(dir, key, Path::new("python3")).ok().flatten()
 }
 
 /// `load`, telling a directory or a file that cannot be trusted (`Err`, which the run warns
-/// about) from an entry that is merely absent or stale (`Ok(None)`).
-pub fn open(dir: &Path, key: &CacheKey) -> io::Result<Option<Entry>> {
+/// about) from an entry that is merely absent or stale (`Ok(None)`). `interpreter` is the one the
+/// entry was built under, which reads the sources on Windows (see [`unchanged`]).
+pub fn open(dir: &Path, key: &CacheKey, interpreter: &Path) -> io::Result<Option<Entry>> {
     match check_dir(dir) {
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
         checked => checked?,
@@ -40,7 +41,7 @@ pub fn open(dir: &Path, key: &CacheKey) -> io::Result<Option<Entry>> {
     // A deflated form that is missing, unreadable or not the one the manifest names is made
     // again from the zip, which was just checked, and written back: never sent as it was.
     let deflated = read_own(&dir.join(&deflate_path)).ok().flatten();
-    let Some((entry, kept)) = parse(&manifest, &zip, deflated) else {
+    let Some((entry, kept)) = parse(&manifest, &zip, deflated, interpreter) else {
         return Ok(None);
     };
     let deflated = kept.unwrap_or_else(|| {
@@ -104,16 +105,14 @@ fn parse(
     manifest: &[u8],
     zip: &[u8],
     deflated: Option<Vec<u8>>,
+    interpreter: &Path,
 ) -> Option<(Entry, Option<Vec<u8>>)> {
     let manifest: Value = serde_json::from_slice(manifest).ok()?;
     if manifest.get("format")?.as_u64()? != FORMAT {
         return None;
     }
     let sources = sources_from(manifest.get("sources")?)?;
-    if sources
-        .iter()
-        .any(|source| Source::now(&source.path).ok().as_ref() != Some(source))
-    {
+    if !unchanged(&sources, interpreter) {
         return None;
     }
     let hash = manifest.get("hash")?.as_str()?;
@@ -151,6 +150,41 @@ fn parse(
         resolved,
     };
     Some((entry, deflated))
+}
+
+/// Whether every source still has the size and mtime it was read with. On Windows the sources
+/// the helper names are Linux files it read in WSL, and are read there, all in one start of the
+/// interpreter: through `\\wsl.localhost` their links do not resolve and their mtimes are not
+/// the ones Linux reads.
+fn unchanged(sources: &[Source], interpreter: &Path) -> bool {
+    let (linux, here): (Vec<&Source>, Vec<&Source>) = sources.iter().partition(|source| {
+        cfg!(windows)
+            && !crate::python::crossing::is_windows_absolute(&source.path.to_string_lossy())
+    });
+    if !here
+        .iter()
+        .all(|source| Source::now(&source.path).ok().as_ref() == Some(*source))
+    {
+        return false;
+    }
+    if linux.is_empty() {
+        return true;
+    }
+    let (Some(python), Some(paths)) = (
+        interpreter.to_str(),
+        linux
+            .iter()
+            .map(|source| source.path.to_str())
+            .collect::<Option<Vec<_>>>(),
+    ) else {
+        return false;
+    };
+    crate::python::crossing::stat(python, &paths).is_some_and(|found| {
+        found.iter().zip(&linux).all(|(now, source)| {
+            now.as_ref()
+                .is_some_and(|now| now.len == source.len && now.mtime_ns == source.mtime_ns)
+        })
+    })
 }
 
 /// The sources as the helper reports them and the manifest keeps them, or `None` for anything

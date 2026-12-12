@@ -1,5 +1,5 @@
 ---
-sourceHash: 118d6f078919
+sourceHash: 35b0de4312cb
 title: El runtime administrado
 description: El Python y el ansible-core que Volant instala para sí mismo, dónde viven, qué descargan y cómo administrarlos.
 ---
@@ -34,6 +34,8 @@ El primero de estos que se aplique:
 4. Un runtime administrado nuevo, que se instala ahora.
 
 Volant inicia el intérprete con `-P`, así que un archivo del directorio de trabajo, como `ansible.py` o `json.py`, nunca se importa en lugar del módulo real. `-P` necesita Python 3.11 o posterior, que es lo que necesita también ansible-core 2.19. Un intérprete propio conserva `PYTHONPATH` y su user site. [`volant doc`](/es/docs/reference/cli/doc/) también elige su intérprete con esta regla, y ejecuta en él el `ansible-doc` propio de ansible-core.
+
+En un controlador Windows cada candidato es un intérprete en WSL: `VOLANT_PYTHON` es una ruta Linux, o `wsl:<distro>:<path>`, y `python3` es el del `PATH` de la distribución. [Módulos de Python](/es/docs/start/windows/#módulos-de-python) lo describe.
 
 `volant runtime status` muestra la elección que haría la ejecución siguiente, con cada candidato y de dónde salió. El [ajuste `runtime`](/es/docs/reference/configuration/#volant) cambia este orden.
 

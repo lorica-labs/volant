@@ -432,13 +432,13 @@ fn a_file_in_the_working_directory_is_not_imported_by_the_probe() {
     let tmp = scratch();
     fs::write(tmp.path().join("json.py"), "raise SystemExit(7)\n").unwrap();
     // The control: started without the probe's flags, the same directory does shadow the module.
-    let shadowed = Command::new("python3")
-        .args(["-c", "import json"])
+    let python = crate::testing::python3();
+    let shadowed = crate::python::crossing::command(&python, &["-c", "import json"], &[])
         .current_dir(tmp.path())
         .status()
         .expect("python3 is on PATH wherever these tests run");
     assert_eq!(shadowed.code(), Some(7), "the file is not shadowing json");
-    assert!(resolve::imports("python3", "json", Some(tmp.path())).is_some());
+    assert!(resolve::imports(&python, "json", Some(tmp.path())).is_some());
 }
 
 /// The runtime's Python commands do not import a module from

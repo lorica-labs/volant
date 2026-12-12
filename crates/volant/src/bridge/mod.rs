@@ -231,7 +231,10 @@ impl Bridge {
                 ("kwargs".to_string(), Value::Object(kwargs.clone())),
                 (
                     "vars".to_string(),
-                    vars.cloned().map_or(Value::Null, Value::Object),
+                    vars.cloned().map_or(Value::Null, |mut vars| {
+                        crate::python::crossing::vars_in(&mut vars);
+                        Value::Object(vars)
+                    }),
                 ),
             ])),
         );
@@ -371,7 +374,7 @@ impl Bridge {
         self.request(
             PluginKind::Lookup,
             plugin,
-            json!({"kind": "inventory", "name": plugin, "args": [path], "kwargs": {}}),
+            json!({"kind": "inventory", "name": plugin, "args": [crate::python::crossing::path_in(path)], "kwargs": {}}),
         )
     }
 
@@ -381,7 +384,7 @@ impl Bridge {
         self.request(
             PluginKind::Lookup,
             plugin,
-            json!({"kind": "inventory", "name": plugin, "args": [path], "kwargs": {"plugin": plugin}}),
+            json!({"kind": "inventory", "name": plugin, "args": [crate::python::crossing::path_in(path)], "kwargs": {"plugin": plugin}}),
         )
     }
 

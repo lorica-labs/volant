@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::io::{BufReader, Read, Write};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 
 use anyhow::{Context, bail};
 use serde_json::Value;
@@ -21,11 +21,24 @@ pub(super) fn refusal_for(tried: &str) -> String {
     )
 }
 
-/// The interpreter's arguments for the helper: its source is the program text, and everything the
-/// controller sends comes over the pipes. The helper imports the standard library as its first
-/// act, so the working directory stays off its module path.
+/// The program the interpreter is given on its command line: it reads the helper's source from
+/// the first frame on stdin and runs it. The source itself (62 KB) never goes on a command line,
+/// which Windows caps at 32,767 characters. Its reads are unbuffered, so the frames that follow
+/// stay in the pipe for the helper.
+pub(super) const BOOTSTRAP: &str = "import os\n\
+    def r(n, b=b''):\n\
+    \x20   while len(b) < n:\n\
+    \x20       c = os.read(0, n - len(b))\n\
+    \x20       if not c: raise SystemExit(1)\n\
+    \x20       b += c\n\
+    \x20   return b\n\
+    exec(r(int.from_bytes(r(4), 'big')))\n";
+
+/// The interpreter's arguments for the helper: the bootstrap is the program text, and everything
+/// the controller sends, the helper's source first, comes over the pipes. The helper imports the
+/// standard library as its first act, so the working directory stays off its module path.
 pub(super) fn helper_args() -> [&'static str; 3] {
-    [resolve::NO_CWD_IMPORTS, "-c", HELPER]
+    [resolve::NO_CWD_IMPORTS, "-c", BOOTSTRAP]
 }
 
 /// What every helper's ansible-core reads from its environment: the run's collections and its
@@ -86,17 +99,25 @@ impl PythonBuilder {
                 env.push((name, value));
             }
         }
-        PythonBuilder::spawn(python, &helper_args(), &env)
+        let mut builder = PythonBuilder::spawn(python, &helper_args(), &env)?;
+        let stdin = builder.stdin.as_mut().expect("stdin is open until drop");
+        if let Err(err) = write_frame(stdin, HELPER.as_bytes()) {
+            let status = builder.end();
+            bail!(
+                "the python helper under {python} exited before it read its source ({status}): {err}"
+            );
+        }
+        Ok(builder)
     }
 
+    /// `python args` with its stdin and stdout piped to this process, started as
+    /// [`super::crossing::command`] starts an interpreter.
     pub(crate) fn spawn(
         python: &str,
         args: &[&str],
         env: &[(&str, &str)],
     ) -> anyhow::Result<PythonBuilder> {
-        let mut child = Command::new(python)
-            .args(args)
-            .envs(env.iter().copied())
+        let mut child = super::crossing::command(python, args, env)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -132,9 +153,8 @@ impl PythonBuilder {
     /// Adds each directory's plugin directories to the helper's loaders, as ansible-playbook
     /// adds a playbook's and a role's.
     pub fn add_plugin_dirs(&mut self, dirs: &[std::path::PathBuf]) -> anyhow::Result<()> {
-        let dirs: Vec<&str> = dirs.iter().filter_map(|dir| dir.to_str()).collect();
-        let module_path = module_path();
-        let module_path: Vec<&str> = module_path.iter().filter_map(|dir| dir.to_str()).collect();
+        let dirs = super::crossing::paths_in(dirs);
+        let module_path = super::crossing::paths_in(&module_path());
         if !dirs.is_empty() || !module_path.is_empty() {
             let stdin = self.stdin.as_mut().expect("stdin is open until drop");
             ask(
@@ -221,6 +241,14 @@ pub(crate) fn find_python(
     let found = tried.iter().find(|python| resolve::has_ansible(python));
     if let Some(python) = found {
         return Ok(python.clone());
+    }
+    // On Windows every candidate runs in WSL: without it, what is missing is WSL itself.
+    if cfg!(windows) {
+        let distro = tried
+            .first()
+            .and_then(|python| super::crossing::interpreter(python).0);
+        let mut probe = crate::wsl::command(distro.as_deref(), None, "/bin/true", &[], &[]);
+        crate::wsl::output(probe.stdin(Stdio::null()), "the Python helper")?;
     }
     let mode = resolve::mode();
     if install && resolve::may_install(mode, explicit) {

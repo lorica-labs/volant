@@ -109,12 +109,13 @@ impl VarsPluginRun {
                     .iter()
                     .map(|(group, name)| json!([if *group { "group" } else { "host" }, name]))
                     .collect();
-                json!({"stage": stage, "path": path.to_string_lossy(), "entities": entities})
+                let path = crate::python::crossing::path_in(&path.to_string_lossy());
+                json!({"stage": stage, "path": path, "entities": entities})
             })
             .collect();
         self.bridge.vars_plugins(&json!({
             "dirs": [],
-            "basedir": basedir.to_string_lossy(),
+            "basedir": crate::python::crossing::path_in(&basedir.to_string_lossy()),
             "inventory": inventory.plugin_view(),
             "calls": calls,
         }))

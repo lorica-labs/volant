@@ -1,5 +1,5 @@
 ---
-sourceHash: da85f7b7c6fe
+sourceHash: 6d357e2d3201
 title: 安装
 description: 用一条命令安装 Volant，了解控制节点和主机各自需要什么，以及如何保持更新。
 ---
@@ -23,7 +23,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
     脚本读取 `VOLANT_VERSION`、`VOLANT_HOME` 和 `VOLANT_BIN_DIR`，说明见 [选项](#选项)，默认值是上面的 Windows 路径。请先在同一会话中设置它们，例如 `$env:VOLANT_VERSION = 'v0.1.0-alpha.14'`。它没有 `--shims` 选项。
 
-    Volant 在 WSL 中运行两类内容：`connection: local`，以及 playbook 在控制端上运行的命令。缺少 WSL 或 Linux 发行版时，脚本会打印安装它的命令，Volant 仍然会装好。[在 Windows 上](#在-windows-上) 列出了 Windows 控制端目前还不支持的内容。
+    Volant 在 WSL 中运行三类内容：`connection: local`、playbook 在控制端上运行的命令，以及它的 Python 辅助进程。缺少 WSL 或 Linux 发行版时，脚本会打印安装它的命令，Volant 仍然会装好。[在 Windows 上](#在-windows-上) 列出了 Windows 控制端目前还不支持的内容。
 
     卸载时，删除发布目录和 bin 目录；除非你设置了 `VOLANT_HOME` 或 `VOLANT_BIN_DIR`，它们都在 `%LOCALAPPDATA%\volant` 中。这个目录也存放 Volant 的缓存。然后从用户 `Path` 中移除 bin 目录：在开始菜单中搜索“编辑帐户的环境变量”。
 
@@ -141,7 +141,7 @@ Windows 构建是一个 zip，里面有 `volant.exe` 和 `volant-playbook.exe`�
 
 - SSH 主机可以使用 Windows 10 和 11 自带的 OpenSSH 客户端。Windows 版 OpenSSH 不能共享连接：如果你的 `~/.ssh/config` 为 Volant 管理的主机设置了 `ControlMaster`，对它的每次 `ssh` 调用都会失败，所以请为这些主机去掉这个设置。
 - `connection: local` 和 `localhost` 在 WSL 中运行，使用 `volant.exe` 内置的 Linux 版 agent。详见 [Windows 控制端上的 `local`](/zh-cn/docs/hosts/connections/#windows-控制端上的-local)；其他在 WSL 中运行的内容见 [Windows 上的 Volant](/zh-cn/docs/start/windows/)。没有 WSL 时，本地主机不可达。
-- Python 模块和事实收集还不能用：Volant 在 Windows 上无法启动它的 Python 辅助进程。如果 playbook 设置了 `gather_facts: false`，并且每个任务都在 agent 中运行，它就能工作：`command`、`shell`、`raw`，以及 [模块](/zh-cn/docs/reference/modules/) 中标为原生运行的模块，前提是参数不超出 agent 实现的范围。
+- Python 模块、事实收集以及只有 ansible-core 才有的过滤器和 lookup 在 WSL 中运行，使用你通过 `VOLANT_PYTHON` 指定的、装有 ansible-core 2.19.12 的 Linux Python。[Python 模块](/zh-cn/docs/start/windows/#python-模块) 对此有说明。
 
 ### 在容器中
 

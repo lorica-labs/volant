@@ -1,5 +1,5 @@
 ---
-sourceHash: da85f7b7c6fe
+sourceHash: 6d357e2d3201
 title: Installation
 description: Installieren Sie Volant mit einem Befehl, prüfen Sie, was Controller und Hosts brauchen, und halten Sie es aktuell.
 ---
@@ -23,7 +23,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
     Das Skript liest `VOLANT_VERSION`, `VOLANT_HOME` und `VOLANT_BIN_DIR`, beschrieben unter [Optionen](#optionen), mit den Windows-Vorgaben oben. Setzen Sie sie vorher in derselben Sitzung, zum Beispiel `$env:VOLANT_VERSION = 'v0.1.0-alpha.14'`. Eine Option `--shims` hat es nicht.
 
-    Zwei Dinge führt Volant in WSL aus: `connection: local` und die Befehle, die ein Playbook auf dem Controller ausführt. Fehlt WSL oder eine Linux-Distribution, gibt das Skript den Befehl aus, der sie installiert, und installiert Volant trotzdem. [Unter Windows](#unter-windows) nennt, was ein Windows-Controller noch nicht abdeckt.
+    Drei Dinge führt Volant in WSL aus: `connection: local`, die Befehle, die ein Playbook auf dem Controller ausführt, und seinen Python-Helfer. Fehlt WSL oder eine Linux-Distribution, gibt das Skript den Befehl aus, der sie installiert, und installiert Volant trotzdem. [Unter Windows](#unter-windows) nennt, was ein Windows-Controller noch nicht abdeckt.
 
     Zum Deinstallieren löschen Sie das Release-Verzeichnis und das bin-Verzeichnis, beide in `%LOCALAPPDATA%\volant`, sofern Sie `VOLANT_HOME` oder `VOLANT_BIN_DIR` nicht gesetzt haben. Dieses Verzeichnis enthält auch den Cache von Volant. Entfernen Sie dann das bin-Verzeichnis aus Ihrem Benutzer-`Path`: Suchen Sie im Startmenü nach "Umgebungsvariablen für dieses Konto bearbeiten".
 
@@ -141,7 +141,7 @@ Ein Windows-Controller kann vorerst weniger als einer unter Linux:
 
 - SSH-Hosts funktionieren mit dem OpenSSH-Client, der mit Windows 10 und 11 kommt. OpenSSH für Windows kann keine Verbindungen teilen: Setzt Ihre `~/.ssh/config` `ControlMaster` für einen Host, den Volant steuert, schlägt jeder `ssh`-Aufruf dorthin fehl. Entfernen Sie die Einstellung für diese Hosts.
 - `connection: local` und `localhost` laufen in WSL, mit dem Linux-Agenten, der in `volant.exe` eingebaut ist. [`local` auf einem Windows-Controller](/de/docs/hosts/connections/#local-auf-einem-windows-controller) beschreibt das, und [Volant unter Windows](/de/docs/start/windows/) nennt, was sonst noch in WSL läuft. Ohne WSL sind lokale Hosts nicht erreichbar.
-- Python-Module und das Sammeln von Fakten funktionieren noch nicht: Volant kann seinen Python-Helfer unter Windows nicht starten. Ein Playbook funktioniert, wenn es `gather_facts: false` setzt und jede Aufgabe im Agenten läuft: `command`, `shell`, `raw` und die Module, die [Module](/de/docs/reference/modules/) als nativ ausgeführt zeigt, solange ihre Argumente innerhalb dessen bleiben, was der Agent umsetzt.
+- Python-Module, das Sammeln von Fakten und die Filter und Lookups, die nur ansible-core hat, laufen in WSL, unter einem Linux-Python mit ansible-core 2.19.12, das Sie mit `VOLANT_PYTHON` angeben. [Python-Module](/de/docs/start/windows/#python-module) beschreibt es.
 
 ### In einem Container
 

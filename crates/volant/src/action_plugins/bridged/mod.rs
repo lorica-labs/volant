@@ -259,6 +259,7 @@ pub(super) fn start(
         Ok(None) => None,
         Err(msg) => return super::copy::failing(msg),
     };
+    crate::python::crossing::args_in(&mut forwarded);
     task.insert("args".into(), Value::Object(forwarded));
     if let Some(environment) = ctx.environment.filter(|e| !e.is_empty()) {
         task.insert("environment".into(), json!(environment));
@@ -332,6 +333,7 @@ pub(super) fn start(
         .as_str()
         .unwrap_or_default()
         .to_string();
+    crate::python::crossing::vars_in(&mut task_vars);
     let task_vars = Value::Object(task_vars);
     // A host no agent runs on: the helper makes the connection itself, and the plugin's own
     // become plugin when the task escalates.

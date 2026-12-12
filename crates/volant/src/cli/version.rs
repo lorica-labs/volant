@@ -3,7 +3,7 @@
 //! the reference's block of the release and the paths the program works with.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use super::announce::{config_path, py_str};
 
@@ -100,8 +100,7 @@ pub(super) fn block(program: &str, modules: &[PathBuf]) -> String {
 /// The four lines of [`PROBE`], when the controller's interpreter answers it.
 fn python_lines() -> Option<Vec<String>> {
     let python = crate::runtime::resolve::controller_python()?;
-    let output = Command::new(python)
-        .args(["-c", PROBE])
+    let output = crate::python::crossing::command(&python, &["-c", PROBE], &[])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()

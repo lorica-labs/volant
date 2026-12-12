@@ -65,6 +65,11 @@ pub fn remember(dir: &Path, python: &str, ansible: &Path) {
 
 /// `<key>.probe`, or `None` for an interpreter no key can name (a script, a missing file).
 fn name(python: &str) -> Option<String> {
+    // On Windows the interpreter and its ansible-core are in WSL, where a check costs as much as
+    // the probe it would save.
+    if cfg!(windows) {
+        return None;
+    }
     let id = super::key::interpreter_id(python)?;
     let env: Vec<(OsString, OsString)> = std::env::vars_os().collect();
     Some(format!("{}.probe", key(&id, &env)))

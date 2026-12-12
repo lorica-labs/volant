@@ -186,6 +186,17 @@ fn programs(python: &Path) -> (PathBuf, PathBuf) {
     (reference, PathBuf::from(env!("CARGO_BIN_EXE_volant")))
 }
 
+/// The play under `ansible-playbook` and under Volant, each against its own fakes. They run at
+/// the same time: a run is some fifteen seconds of ansible.netcommon's own work, not a wait.
+fn both(python: &Path, args: &[&str]) -> ((Option<i32>, String), (Option<i32>, String)) {
+    let (reference, volant) = programs(python);
+    std::thread::scope(|s| {
+        let want = s.spawn(|| run(python, &[&reference], args));
+        let got = run(python, &[&volant, Path::new("playbook")], args);
+        (want.join().expect("the ansible-playbook run"), got)
+    })
+}
+
 /// A command, a configuration change and the same change again over `network_cli`, then a
 /// RESTCONF write and read over `httpapi`: Volant prints what `ansible-playbook` prints.
 #[test]
@@ -196,10 +207,12 @@ fn a_device_runs_as_under_ansible_playbook() {
     if !ready(&python) {
         return;
     }
-    let (reference, volant) = programs(&python);
-    for args in [&[][..], &["-v"]] {
-        let want = run(&python, &[&reference], args);
-        let got = run(&python, &[&volant, Path::new("playbook")], args);
+    let (quiet, verbose) = std::thread::scope(|s| {
+        let quiet = s.spawn(|| both(&python, &[]));
+        let verbose = both(&python, &["-v"]);
+        (quiet.join().expect("the runs without -v"), verbose)
+    });
+    for (args, (want, got)) in [(&[][..], quiet), (&["-v"][..], verbose)] {
         assert_eq!(got, want, "at {args:?}");
         assert!(want.1.contains("Fake OS 1.0"), "{}", want.1);
         assert!(want.1.contains("changed: [sw1]"), "{}", want.1);
@@ -277,15 +290,13 @@ fn the_chosen_ssh_type_is_said_and_the_password_is_not() {
     if !ready(&python) {
         return;
     }
-    let (reference, volant) = programs(&python);
     let ssh_type = |text: &str| {
         text.lines()
             .filter(|line| line.contains("ssh type is"))
             .map(str::to_string)
             .collect::<Vec<_>>()
     };
-    let want = run(&python, &[&reference], &["-vvvv"]);
-    let got = run(&python, &[&volant, Path::new("playbook")], &["-vvvv"]);
+    let (want, got) = both(&python, &["-vvvv"]);
     assert_eq!(got.0, want.0, "{}", got.1);
     assert!(!ssh_type(&want.1).is_empty(), "{}", want.1);
     assert_eq!(ssh_type(&got.1), ssh_type(&want.1), "{}", got.1);

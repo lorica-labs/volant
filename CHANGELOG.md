@@ -6,6 +6,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-alpha.15](https://github.com/lorica-labs/volant/compare/v0.1.0-alpha.14...v0.1.0-alpha.15) - 2026-12-12
+
+### Added
+
+- run hosts over ansible-core's winrm connection plugin ([#1554](https://github.com/lorica-labs/volant/pull/1554))
+
+### Changed
+
+- *(template)* convert a layer's variable once for all its reads ([#1511](https://github.com/lorica-labs/volant/pull/1511))
+- give freed memory back and copy results only where read ([#1516](https://github.com/lorica-labs/volant/pull/1516))
+- *(template)* keep pure variable renders across hosts and tasks ([#1509](https://github.com/lorica-labs/volant/pull/1509))
+- *(template)* share the variable map with each render ([#1506](https://github.com/lorica-labs/volant/pull/1506))
+- *(template)* compile each template text once ([#1504](https://github.com/lorica-labs/volant/pull/1504))
+- *(tags)* read tag sets from a per-thread copy ([#1508](https://github.com/lorica-labs/volant/pull/1508))
+- *(vars)* read include_vars data after the map instead of copying it ([#1502](https://github.com/lorica-labs/volant/pull/1502))
+- *(executor)* share steps and keep their marks across include splices ([#1493](https://github.com/lorica-labs/volant/pull/1493))
+- *(tags)* find a mapping's tagged child by name without a scan ([#1486](https://github.com/lorica-labs/volant/pull/1486))
+- *(vars)* copy hostvars by block of hosts, not by host ([#1488](https://github.com/lorica-labs/volant/pull/1488))
+- *(executor)* keep the live lists and lowest frontier between reports ([#1487](https://github.com/lorica-labs/volant/pull/1487))
+- *(vars)* share a variable layer's values until it is written ([#1485](https://github.com/lorica-labs/volant/pull/1485))
+- *(tags)* find a list item's tags by binary search ([#1484](https://github.com/lorica-labs/volant/pull/1484))
+
+### Fixed
+
+- *(template)* keep the newline after a raw block's opening tag ([#1558](https://github.com/lorica-labs/volant/pull/1558))
+- *(inventory)* match ansible-core on INI lists, loops and CLI options ([#1556](https://github.com/lorica-labs/volant/pull/1556))
+- *(template)* keep omit out of text, loop items and JSON ([#1549](https://github.com/lorica-labs/volant/pull/1549))
+- run inner always sections before an outer rescue ([#1553](https://github.com/lorica-labs/volant/pull/1553))
+- *(config)* read the display settings of ansible.cfg ([#1551](https://github.com/lorica-labs/volant/pull/1551))
+- *(vars)* read group_vars and host_vars directories like ansible ([#1550](https://github.com/lorica-labs/volant/pull/1550))
+- *(inventory)* match a ~regex host pattern whole, never as a subscript ([#1547](https://github.com/lorica-labs/volant/pull/1547))
+- warn when the upload makes a become user's remote_tmp ([#1517](https://github.com/lorica-labs/volant/pull/1517))
+- *(deps)* update serde_json to 1.0.157 and keep NaN out of its numbers ([#1507](https://github.com/lorica-labs/volant/pull/1507))
+- *(template)* warn on an untrusted template inside a read value ([#1496](https://github.com/lorica-labs/volant/pull/1496))
+- *(inventory)* trust the group vars a generator config sets ([#1495](https://github.com/lorica-labs/volant/pull/1495))
+- *(yaml)* compare the corpus on the tagged loader's values ([#1491](https://github.com/lorica-labs/volant/pull/1491))
+
 ## [0.1.0-alpha.14](https://github.com/lorica-labs/volant/compare/v0.1.0-alpha.13...v0.1.0-alpha.14) - 2026-11-30
 
 ### Added

@@ -29,6 +29,7 @@ fn defaults() -> ConnectionDefaults {
         r#become: false,
         become_user: "root".to_string(),
         become_method: "sudo".to_string(),
+        become_allow_same_user: false,
         become_exe: None,
         become_flags: None,
         become_password: None,

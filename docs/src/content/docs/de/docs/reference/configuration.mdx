@@ -1,5 +1,5 @@
 ---
-sourceHash: f8019bf97511
+sourceHash: 69e4a89ecdf7
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -334,6 +334,10 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="become_flags" id="privilege-escalation-become-flags" env="ANSIBLE_BECOME_FLAGS">
   Die Flags, die diesem Programm übergeben werden, anstelle von `-H` bei `sudo` und von keinen bei `su`. Ein leerer Wert ergibt gar keine Flags.
+</Option>
+
+<Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
+  Rechte auch dann erweitern, wenn `become_user` der Benutzer ist, als der sich die Verbindung anmeldet. Standardmäßig aus: ein solcher Task läuft dann ohne Rechteerweiterung, wie in ansible-core. Ein anderes Wort als `y`, `yes`, `on`, `true`, `t` und `1` gilt als aus.
 </Option>
 
 ## [ssh_connection]

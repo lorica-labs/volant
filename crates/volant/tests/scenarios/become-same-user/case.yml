@@ -1,0 +1,3 @@
+# A task that becomes the user it already connects as runs without `sudo`.
+args: [-i, inv.ini, play.yml]
+needs: ["sudo"]

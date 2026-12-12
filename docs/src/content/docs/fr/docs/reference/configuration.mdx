@@ -1,5 +1,5 @@
 ---
-sourceHash: f8019bf97511
+sourceHash: 69e4a89ecdf7
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -334,6 +334,10 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
 
 <Option name="become_flags" id="privilege-escalation-become-flags" env="ANSIBLE_BECOME_FLAGS">
   Les options données à ce programme, à la place de `-H` pour `sudo` et d'aucune pour `su`. Une valeur vide ne donne aucune option.
+</Option>
+
+<Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
+  Élever les privilèges même quand `become_user` est l'utilisateur sous lequel la connexion se connecte. Désactivé par défaut : une telle tâche s'exécute alors sans élévation, comme dans ansible-core. Un mot autre que `y`, `yes`, `on`, `true`, `t` et `1` vaut désactivé.
 </Option>
 
 ## [ssh_connection]

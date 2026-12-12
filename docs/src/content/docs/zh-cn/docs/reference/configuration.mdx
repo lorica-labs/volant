@@ -1,5 +1,5 @@
 ---
-sourceHash: f8019bf97511
+sourceHash: 69e4a89ecdf7
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -334,6 +334,10 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="become_flags" id="privilege-escalation-become-flags" env="ANSIBLE_BECOME_FLAGS">
   传给该程序的标志，取代 `sudo` 的 `-H`，`su` 则默认没有标志。空值表示完全不带标志。
+</Option>
+
+<Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
+  即使 `become_user` 就是连接登录的用户也照样提权。默认关闭：这样的任务会像在 ansible-core 中一样不提权运行。`y`、`yes`、`on`、`true`、`t` 和 `1` 以外的词都视为关闭。
 </Option>
 
 ## [ssh_connection]

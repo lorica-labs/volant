@@ -20,6 +20,7 @@ impl Default for Config {
             r#become: false,
             become_user: DEFAULT_BECOME_USER.to_string(),
             become_method: DEFAULT_BECOME_METHOD.to_string(),
+            become_allow_same_user: false,
             become_exe: None,
             become_flags: None,
             vault_password_file: None,

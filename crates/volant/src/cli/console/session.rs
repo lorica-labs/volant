@@ -138,7 +138,10 @@ impl Session {
     /// `set_prompt`: `user@cwd (hosts)[f:forks]`, then `# ` under become as root and `$ `
     /// otherwise; in bold white, or red for `# `, when `colored` and the terminal takes colour.
     pub(super) fn prompt(&self, colored: bool) -> String {
-        let user = self.remote_user.clone().unwrap_or_else(login_name);
+        let user = self
+            .remote_user
+            .clone()
+            .unwrap_or_else(crate::transport::login_name);
         let root = self.r#become && self.become_user.as_deref().is_none_or(|u| u == "root");
         let text = format!(
             "{user}@{} ({})[f:{}]{}",
@@ -259,37 +262,4 @@ pub(super) fn is_module(name: &str) -> bool {
             && name.split('.').all(|part| !part.is_empty())
             && !name.starts_with("ansible.builtin.")
             && !name.starts_with("ansible.legacy."))
-}
-
-/// `getpass.getuser()`: `LOGNAME`, `USER`, `LNAME` or `USERNAME`, else the account's name.
-pub(super) fn login_name() -> String {
-    for name in ["LOGNAME", "USER", "LNAME", "USERNAME"] {
-        if let Ok(value) = std::env::var(name)
-            && !value.is_empty()
-        {
-            return value;
-        }
-    }
-    account_name().unwrap_or_default()
-}
-
-#[cfg(unix)]
-fn account_name() -> Option<String> {
-    // SAFETY: `getpwuid` returns a pointer into static storage or null; it is read at once.
-    unsafe {
-        let entry = libc::getpwuid(libc::getuid());
-        if entry.is_null() || (*entry).pw_name.is_null() {
-            return None;
-        }
-        Some(
-            std::ffi::CStr::from_ptr((*entry).pw_name)
-                .to_string_lossy()
-                .into_owned(),
-        )
-    }
-}
-
-#[cfg(not(unix))]
-fn account_name() -> Option<String> {
-    None
 }

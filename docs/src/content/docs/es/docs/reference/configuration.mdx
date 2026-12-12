@@ -1,5 +1,5 @@
 ---
-sourceHash: f8019bf97511
+sourceHash: 69e4a89ecdf7
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -334,6 +334,10 @@ Un archivo que existe pero no se puede leer se omite, y la ejecución continúa 
 
 <Option name="become_flags" id="privilege-escalation-become-flags" env="ANSIBLE_BECOME_FLAGS">
   Las opciones que se pasan a ese programa, en lugar de `-H` para `sudo` y de ninguna para `su`. Un valor en blanco no da ninguna opción.
+</Option>
+
+<Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
+  Escalar incluso cuando `become_user` es el usuario con el que la conexión inicia sesión. Desactivado por defecto: esa tarea se ejecuta entonces sin escalar, como en ansible-core. Una palabra distinta de `y`, `yes`, `on`, `true`, `t` y `1` cuenta como desactivado.
 </Option>
 
 ## [ssh_connection]

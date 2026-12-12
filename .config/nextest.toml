@@ -6,13 +6,13 @@
 # local check. The file groups (`a_file_group_...`) need none of the four.
 [profile.default]
 slow-timeout = { period = "60s", terminate-after = 10 }
-default-filter = "not binary(reference_modules)"
+default-filter = "not test(/^reference_modules::/)"
 
 # A pull request leaves out the tests whose time is a real wait: the async scenarios timed by
 # real jobs, the `host_pinned` scenarios timed by `sleep`, and the askpass runs held open by a
 # sleeping `ssh`. A push to main runs them. The other settings are the default profile's.
 [profile.pr]
-default-filter = "not binary(reference_modules) & not test(/scenarios_(async_poll|async_status|strategy_pinned_[a-z_]+)_case_yml$/) & not (binary(askpass) & (test(/^a_stopped_run_removes_its_password_file/) | test(=an_ignored_hang_up_does_not_stop_the_run)))"
+default-filter = "not test(/^reference_modules::/) & not test(/scenarios_(async_poll|async_status|strategy_pinned_[a-z_]+)_case_yml$/) & not test(/^askpass::a_stopped_run_removes_its_password_file/) & not test(=askpass::an_ignored_hang_up_does_not_stop_the_run)"
 
 # Tests that change the machine they run on (an account, a group, a unit, `/etc/passwd`) must not
 # run beside each other: in the `ssh` job one creating an account made another's setup fail with
@@ -21,5 +21,5 @@ default-filter = "not binary(reference_modules) & not test(/scenarios_(async_pol
 max-threads = 1
 
 [[profile.default.overrides]]
-filter = "(binary(reference_modules) & not test(/^a_file_group/)) | binary(native_user) | binary(native_group) | test(=ssh_natives_match_python_on_a_real_host) | test(=ssh_a_native_falls_back_before_touching_the_host) | test(=ssh_twenty_copies_take_the_native_path) | test(/^ssh_su_/) | test(=ssh_become_to_an_unprivileged_user_reaches_the_agent) | test(=ssh_local_su_runs_the_task_as_the_account)"
+filter = "(test(/^reference_modules::/) & not test(/^reference_modules::a_file_group/)) | binary(native_user) | binary(native_group) | test(=ssh_e2e::ssh_natives_match_python_on_a_real_host) | test(=ssh_e2e::ssh_a_native_falls_back_before_touching_the_host) | test(=ssh_e2e::ssh_twenty_copies_take_the_native_path) | test(/^ssh_e2e::ssh_su_/) | test(=ssh_e2e::ssh_become_to_an_unprivileged_user_reaches_the_agent) | test(=ssh_e2e::ssh_local_su_runs_the_task_as_the_account)"
 test-group = "host-changing"

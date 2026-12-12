@@ -101,6 +101,19 @@ pub(super) fn render_template(
     {
         super::super::include::note_asked_in(&e.0, path);
     }
+    // A read in the file that found nothing is a link of its own, at the file.
+    if let Err(e) = &out
+        && names_missing(e)
+    {
+        super::super::written::set_inner(Some((
+            e.0.clone(),
+            Some(crate::playbook::Origin {
+                path: path.display().to_string().into(),
+                line: 0,
+                col: 0,
+            }),
+        )));
+    }
     TEMPLATE_DEPTH.set(depth);
     // A template that writes nothing at all, a comment alone say, is `None` there: the engine
     // joins no piece of output into no value, and has no output to give the file's last newline
@@ -194,7 +207,17 @@ pub(super) fn render_template_at(
     templar.render_file_node(text, vars, options)
 }
 
+/// Whether `e` names what a read did not find (`'x' is undefined`), rather than being the
+/// engine's own undefined sentence.
+fn names_missing(e: &TemplateError) -> bool {
+    e.is_undefined() && !e.0.starts_with(crate::template::UNDEFINED)
+}
+
 pub(super) fn lookup_error(name: &str, e: &TemplateError) -> Error {
+    // The reference words a read in the file that found nothing as it is.
+    if names_missing(e) {
+        return crate::template::bridged::raise(e.0.clone());
+    }
     // An include the file asked for and the loader did not find is the render's own error, not
     // the lookup's: the reference words it as it is.
     if crate::template::is_not_found(&e.0) {

@@ -1,0 +1,3 @@
+# An undefined value says why, as ansible-core 2.19.12 words it: the name a template file read, an empty list's `first`, `last`, `min` and `max`, a missing key or attribute, and `lookup('vars')`, which `default` replaces. A `debug: var` list or mapping keeps its one undefined item as a marker.
+args: [-i, inv.ini, play.yml]
+needs: ["ansible-core"]

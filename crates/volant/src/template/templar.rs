@@ -15,7 +15,7 @@ use crate::bridge::{Bridge, PluginKind};
 use super::bridged;
 use super::context::{Vars, begin, context_of, take_failure};
 use super::env::{environment, holds_undefined, truthy, type_name};
-use super::missing::{named, omitting, without_undefined};
+use super::missing::{marked, marking, named, omitting, without_undefined};
 use super::resolve::Memo;
 use super::vm::compiled::{Expression, Kept, Template};
 use super::vm::{TemplateReads, convert_error, eval_expr, single_expression, template_reads};
@@ -338,6 +338,8 @@ impl Templar {
 
     fn evaluate_known(&self, expr: &str, ctx: &minijinja::Value) -> Result<Value, TemplateError> {
         let omit = omitting();
+        let mark = marking();
+        let _rendering = super::missing::rendering();
         let value = eval_expr(self, expr, ctx).map_err(|e| {
             super::jinja_syntax(&e, expr).map_or_else(|| convert_error(e), TemplateError)
         });
@@ -355,11 +357,19 @@ impl Templar {
         // or inside a list or mapping, that serde_json would otherwise turn into `null`. Force
         // the same error here.
         if holds_undefined(&value) {
-            return Err(named(
+            let failed = named(
                 convert_error(minijinja::Error::from(ErrorKind::UndefinedError)),
                 expr,
                 ctx,
-            ));
+            );
+            let kept = mark
+                .then(|| marked(&value, &format!("<< error 1 - {} >>", failed.0)))
+                .flatten();
+            let Some(kept) = kept else {
+                return Err(failed);
+            };
+            super::missing::MARKED.with(|m| *m.borrow_mut() = Some(failed.0));
+            value = kept;
         }
         super::tagged::set_result(ctx, Some(&value));
         super::pymethods::bytes::to_json(&value)

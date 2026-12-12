@@ -245,7 +245,8 @@ impl Templar {
         } else {
             super::include::with_search_path(options.include_path.clone(), render)
         }
-        .map_err(convert_error);
+        // A read that found nothing is named as for any render: `'x' is undefined`.
+        .map_err(|e| super::missing::named(convert_error(e), &normalized, &ctx));
         let (mut rendered, emitted) = match take_failure(&ctx) {
             Some(error) => return Err(error),
             None => rendered?,

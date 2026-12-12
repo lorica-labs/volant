@@ -72,3 +72,27 @@ pub(super) fn replace(
         }
     }
 }
+
+/// `first` or `last`, whose undefined value for an empty list says why, as ansible-core's does:
+/// `No first item, sequence was empty.`
+fn end_item(value: Value, which: &str) -> Result<Value, Error> {
+    let item = if which == "first" {
+        f::first(&value)?
+    } else {
+        f::last(value.clone())?
+    };
+    if item.is_undefined() && value.len() == Some(0) {
+        return Ok(super::super::missing::undefined_saying(format!(
+            "No {which} item, sequence was empty."
+        )));
+    }
+    Ok(item)
+}
+
+pub(super) fn first(value: Value) -> Result<Value, Error> {
+    end_item(value, "first")
+}
+
+pub(super) fn last(value: Value) -> Result<Value, Error> {
+    end_item(value, "last")
+}

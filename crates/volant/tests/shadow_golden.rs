@@ -61,6 +61,8 @@ fn every_recorded_scenario_replays_with_no_divergence() {
             .env("VOLANT_AGENT_DIR", dir.path().join("no-agents"))
             .env_remove("ANSIBLE_CONFIG")
             .env_remove("VOLANT_PYTHON")
+            // A fresh HOME holds no runtime, and `auto` would download one for each recording.
+            .env("VOLANT_RUNTIME", "system")
             .stdin(std::process::Stdio::null());
         let out = process::run_within(&mut command, Duration::from_secs(60), None);
         if out.status.code() != Some(0) {

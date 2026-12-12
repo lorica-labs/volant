@@ -42,6 +42,8 @@ fn the_loader_lines_name_the_stdout_callback(
         load_callbacks(&config, &PlaybookArgs::default(), &Plays::Files, &mut out),
         Ok(())
     );
+    // A playbook run holds the `-vv` lines back until its first playbook banner.
+    out.playbook(std::path::Path::new("p.yml"), 1, &[]);
     let mut want = format!(
         "Loading callback plugin {loaded} of type stdout, v2.0 from the built-in callback\n"
     );
@@ -51,10 +53,8 @@ fn the_loader_lines_name_the_stdout_callback(
             "Skipping callback '{name}', as we already have a stdout callback."
         );
     }
-    assert_eq!(
-        String::from_utf8(buf.lock().unwrap().clone()).unwrap(),
-        want
-    );
+    let got = String::from_utf8(buf.lock().unwrap().clone()).unwrap();
+    assert!(got.starts_with(&want), "{got}");
 }
 
 #[test]

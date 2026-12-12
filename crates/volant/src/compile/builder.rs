@@ -74,10 +74,14 @@ pub(super) fn identity_with(entry: &RoleEntry, vars: &Map<String, Value>) -> (St
 }
 
 /// What a static import says from `-vv` up, for a task list and a handlers list alike.
-pub(super) fn statically_imported(path: &Path) {
+pub(crate) fn statically_imported(path: &str) -> String {
+    format!("statically imported: {path}")
+}
+
+/// The path a static import is named by: absolute, as the reference names it.
+pub(super) fn announced(path: &Path) -> String {
     let absolute = std::path::absolute(path);
-    let path = absolute.as_deref().unwrap_or(path);
-    crate::transport::trace::line_from(2, &format!("statically imported: {}", path.display()));
+    absolute.as_deref().unwrap_or(path).display().to_string()
 }
 
 /// A mapping as a value that compares by content rather than by the order the YAML happened to
@@ -144,6 +148,8 @@ pub(super) struct Builder<'a> {
     /// `import_role` are compared with it: measured on ansible-core 2.19.12, a role the play's
     /// `roles:` ran is not run again as a dependency of a role imported in `tasks:`.
     pub(super) played: Seen,
+    /// The files static imports read, in the order they were compiled, for `-vv` to name.
+    pub(super) announced: Vec<String>,
     /// The role a file an include brought in was written in, which an `import_role` in it names
     /// as its parent: the steps of that file carry no role of this compilation's own.
     pub(super) outer_role: Option<String>,
@@ -229,6 +235,8 @@ impl Builder<'_> {
             "import_tasks" => return self.import_tasks(task, inherited, block, section, role),
             "import_role" => {
                 let mut entry = import_role_entry(&self.rendered_flags(task))?;
+                // A role nobody has is refused at its `name`, as a `roles:` entry is at its own.
+                entry.keywords.origin = task.value_origins.get("args.name").cloned();
                 // A templated name renders while the play compiles, as an import's path does:
                 // measured, `import_playbook`'s `vars:` name the role a play of it imports.
                 entry.name = self.import_path(&entry.name, &task.vars)?;
@@ -364,7 +372,7 @@ impl Builder<'_> {
         // writes `import_tasks: file: warning_facts.yml` and means `tasks/warning_facts.yml`,
         // so trying the importer's directory alone refuses a role the reference compiles.
         let path = beside_or_in_role(&self.file_dir, self.role_dir.as_deref(), name);
-        statically_imported(&path);
+        self.announced.push(announced(&path));
         if !path.is_file() {
             // Exit 1, measured, with the reference's three sentences and the blank line that
             // ends a block of several lines. The errno tail is Python's, kept as the include

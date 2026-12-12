@@ -2,7 +2,6 @@
 //! The `adhoc` command: one module run against the hosts of a pattern, as `ansible` of
 //! ansible-core 2.19.12 runs it (`cli/adhoc.py`), its results shown by the `minimal` callback.
 
-use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
@@ -11,11 +10,10 @@ use volant_protocol::TaskResult;
 
 use super::adhoc_options::{deprecated_options, tree_dir};
 use super::adhoc_usage::refuse;
-use super::args::{AdhocArgs, PlaybookArgs};
-use super::hosts::{limit_names, play_hosts};
+use super::args::AdhocArgs;
 use super::plays::Plays;
 use super::run::drive;
-use crate::inventory::{Host, Inventory};
+use crate::inventory::Host;
 use crate::playbook::{self, Origin, Playbook, TaskOrBlock};
 use crate::render::{Cause, Dump, ErrorBlock, Renderer, task_failed};
 use crate::splitter::{parse_kv, parse_kv_raw};
@@ -214,86 +212,6 @@ impl Adhoc {
             .map_or_else(PathBuf::new, |dir| dir.join("<adhoc>"))
     }
 
-    /// What `--limit` names, and what the reference settles once the pattern is resolved, before
-    /// it runs anything. `Err(code)` ends the command. The hosts are listed for `--list-hosts`; a
-    /// pattern that leaves no host is a warning, or the error of a `--limit` that leaves none
-    /// (exit 1), unless the inventory has no host at all; and a command module with no `-a` is
-    /// refused (exit 5).
-    pub(super) fn settle_hosts(
-        &self,
-        args: &PlaybookArgs,
-        playbooks: &[Playbook],
-        inventory: &Inventory,
-        out: &mut Renderer,
-    ) -> anyhow::Result<Result<Option<HashSet<String>>, i32>> {
-        let limit =
-            limit_names(args, inventory, out).map_err(|e| Refusal::plain(1, format!("{e:#}")))?;
-        let Some(play) = playbooks.first().and_then(|pb| pb.plays.first()) else {
-            return Ok(Ok(limit));
-        };
-        let limit_ref = limit.as_ref();
-        Ok(match self.settle(play, inventory, limit_ref, out)? {
-            Some(code) => Err(code),
-            None => Ok(limit),
-        })
-    }
-
-    fn settle(
-        &self,
-        play: &playbook::Play,
-        inventory: &Inventory,
-        limit: Option<&HashSet<String>>,
-        out: &mut Renderer,
-    ) -> anyhow::Result<Option<i32>> {
-        let found = inventory.resolve(&play.hosts);
-        let reaches = |host: &Host| limit.is_none_or(|allowed| allowed.contains(&host.name));
-        let empty = !found.hosts.iter().any(reaches);
-        let runs = !empty && !self.list_hosts && !self.missing_args;
-        if runs && !out.is_oneline() && self.tree.is_none() {
-            return Ok(None);
-        }
-        // Prints the warnings of the pattern, once: the run's own pass has not happened, and with
-        // a callback to load the notices follow them.
-        let hosts = play_hosts(inventory, play, limit, out, &mut HashSet::new(), false)?;
-        if runs {
-            self.deprecate_callbacks(out);
-            return Ok(None);
-        }
-        let bare = inventory.resolve("all").hosts.is_empty();
-        if empty && !bare && limit.is_some() {
-            return Err(Refusal::plain(
-                1,
-                "Specified inventory, host pattern and/or --limit leaves us with no hosts to target."
-                    .into(),
-            ));
-        }
-        if empty && !bare && self.list_hosts {
-            out.warning("No hosts matched, nothing to do", false);
-        }
-        if self.list_hosts {
-            println!("  hosts ({}):", hosts.len());
-            for host in &hosts {
-                println!("    {}", host.name);
-            }
-            return Ok(Some(0));
-        }
-        if self.missing_args {
-            eprintln!("[ERROR]: No argument passed to {} module", self.module);
-            return Ok(Some(5));
-        }
-        if !bare {
-            out.warning("No hosts matched, nothing to do", false);
-        }
-        self.deprecate_callbacks(out);
-        // A template matches no host as it is written, but the play renders it before it runs:
-        // measured on ansible-core 2.19.12, `ansible '{{"localhost"}}'` warns twice, then runs
-        // on `localhost`.
-        if play.hosts.contains("{{") {
-            return Ok(None);
-        }
-        Ok(Some(0))
-    }
-
     pub(super) fn module(&self) -> &str {
         &self.module
     }
@@ -480,5 +398,6 @@ fn repr(text: &str) -> String {
     playbook::python_repr(&Value::String(text.to_string()))
 }
 
+mod settle;
 #[cfg(test)]
 mod tests;

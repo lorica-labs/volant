@@ -1,5 +1,5 @@
 ---
-sourceHash: d6b9c8681a67
+sourceHash: f1faac3479bb
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -293,7 +293,7 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 </Option>
 
 <Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
-  Was geschieht, wenn das `requires_ansible` einer Collection das ansible-core ausschließt, mit dem Volant läuft: `warning`, `ignore` oder `error`. Mit `error` endet ein Play, das eines ihrer Module nennt, vor dem Start mit Exit-Code 1, und eine eingebundene Datei, die eines nennt, lässt das Include fehlschlagen. Ihre Rollen werden trotzdem geladen, während ansible-core sie als nicht gefunden meldet.
+  Was geschieht, wenn das `requires_ansible` einer Collection das ansible-core ausschließt, mit dem Volant läuft: `warning`, `ignore` oder `error`. Mit `error` endet ein Play, das eines ihrer Module nennt, vor dem Start mit Exit-Code 1, und eine eingebundene Datei, die eines nennt, lässt das Include fehlschlagen. Ihre Rollen werden wie in Ansible nicht gefunden. Mit `warning` läuft eine Rolle einer solchen Collection ohne die Warnung, die ansible-core dazu ausgibt.
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">
@@ -460,6 +460,10 @@ Ansible ignoriert diesen Abschnitt, sodass eine `ansible.cfg` ihn enthalten und 
 
 <Option name="locked" id="volant-locked" default="false">
   Lehnt einen Lauf, der von [`volant.lock`](/de/docs/reference/cli/lock/) abweicht, mit Exit 4 ab, wie `--locked`. Ausgeschaltet ergibt ein Unterschied eine Warnung, und der Lauf geht weiter. Ansible ignoriert die Einstellung mit dem Rest von `[volant]`.
+</Option>
+
+<Option name="wsl_distro" id="volant-wsl-distro" default="unset" env="VOLANT_WSL_DISTRO">
+  Die WSL-Distribution, in der ein Windows-Controller seine Linux-Programme startet: `lookup('pipe')`, Inventar- und Passwortskripte sowie den Agenten eines lokalen Hosts. Nicht gesetzt, nimmt Volant die Distribution, die WSL als Standard markiert. Siehe [Volant unter Windows](/de/docs/start/windows/#welche-distribution).
 </Option>
 
 <Option name="host_named_paths" id="volant-host-named-paths" default="allow" env="VOLANT_HOST_NAMED_PATHS">

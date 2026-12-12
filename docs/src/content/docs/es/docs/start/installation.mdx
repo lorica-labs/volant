@@ -1,5 +1,5 @@
 ---
-sourceHash: 9016762ad960
+sourceHash: 8e861ce7189b
 title: Instalación
 description: Instala Volant con un solo comando, comprueba qué necesitan el controlador y los hosts, y mantenlo al día.
 ---
@@ -119,7 +119,7 @@ La compilación de Windows es un zip con `volant.exe` y `volant-playbook.exe`. D
 Por ahora un controlador Windows cubre menos que uno en Linux:
 
 - Los hosts SSH funcionan con el cliente OpenSSH que trae Windows 10 y 11. OpenSSH para Windows no puede compartir conexiones: si tu `~/.ssh/config` define `ControlMaster` para un host que maneja Volant, todas las llamadas a `ssh` hacia él fallan, así que quita ese ajuste para esos hosts.
-- `connection: local` y `localhost` se ejecutan en WSL, con el agente Linux incluido en `volant.exe`. [`local` en un controlador Windows](/es/docs/hosts/connections/#local-en-un-controlador-windows) lo explica. Sin WSL, los hosts locales son inalcanzables.
+- `connection: local` y `localhost` se ejecutan en WSL, con el agente Linux incluido en `volant.exe`. [`local` en un controlador Windows](/es/docs/hosts/connections/#local-en-un-controlador-windows) lo explica, y [Volant en Windows](/es/docs/start/windows/) enumera lo demás que se ejecuta en WSL. Sin WSL, los hosts locales son inalcanzables.
 - Los módulos de Python y la recogida de facts todavía no funcionan: Volant no puede iniciar su helper de Python en Windows. Un playbook funciona si tiene `gather_facts: false` y todas sus tareas se ejecutan en el agente: `command`, `shell`, `raw` y los módulos que [Módulos](/es/docs/reference/modules/) muestra como nativos, siempre que sus argumentos no salgan de lo que implementa el agente.
 
 ### En un contenedor

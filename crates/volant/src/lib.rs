@@ -66,6 +66,7 @@ pub mod transport;
 pub(crate) mod union_cache;
 pub(crate) mod vars;
 pub(crate) mod vault;
+pub mod wsl;
 pub mod yaml;
 
 /// Version string shown by `--version`: semver, git sha and build date.

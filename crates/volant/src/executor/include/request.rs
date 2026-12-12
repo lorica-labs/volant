@@ -101,9 +101,16 @@ pub(super) fn include_request(
             // exit 1 before the first banner a `roles:` entry gets, because by then the play is
             // already running.
             compiled.search.locate(&entry.name).map_err(|err| {
+                let reason = format!("{err:#}");
                 let mut body = Map::new();
                 body.insert("changed".into(), json!(false));
-                body.insert("reason".into(), json!(format!("{err:#}")));
+                body.insert("reason".into(), json!(reason));
+                // Its error block names the place of the role's name.
+                if let Some(at) = task.value_origins.get("args.name") {
+                    body.insert(crate::render::ERROR_KEY.into(), json!(reason));
+                    let at = crate::render::cause(&reason, Some(at), None);
+                    body.insert(crate::render::AT_KEY.into(), at);
+                }
                 TaskResult(body)
             })?;
             // The role this statement is written in heads `ansible_parent_role_names` and

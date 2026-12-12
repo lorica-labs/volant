@@ -312,4 +312,7 @@ pub(crate) struct Compiled {
     /// as the reference's iterator leaves them. The length of the list when the task is in a
     /// later play, so this one runs nothing. The `Gathering Facts` step still runs.
     pub start_at: Option<usize>,
+    /// The files an include's static imports read, which `-vv` names under the statement's
+    /// banner, in front of its `included:` line. Empty for a play, whose lines print as it loads.
+    pub announced: Vec<String>,
 }

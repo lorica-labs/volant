@@ -629,7 +629,7 @@ pub(super) async fn run_batch(
                     expansions,
                 } = arrivals(arrived, &play_hosts, &coordinator.completion);
                 crate::compile::graft(&mut next, index + 1, &step, expansions);
-                for (what, hosts, label) in lines {
+                for (what, hosts, label, announced) in lines {
                     // The banner goes in front of the first line this step shows, and for an
                     // include that is often this one: every host resolved its file, so none
                     // of them printed a result.
@@ -653,6 +653,7 @@ pub(super) async fn run_batch(
                         prompt!((debugger::Kind::Passed, Map::new()), &host, index);
                     }
                     // Under `free` each host's include is a result of its own, with its line.
+                    out.statically_imported(&announced);
                     for those in hosts.chunks(if free { 1 } else { hosts.len().max(1) }) {
                         out.included(&what, those, label.as_deref());
                     }

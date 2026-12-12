@@ -11,7 +11,7 @@ use crate::playbook::{Play, PlayTask};
 use crate::roles::{RoleEntry, RoleKind, RoleSearch, RoleVars};
 use crate::template::Templar;
 
-use super::builder::{Builder, Seen};
+use super::builder::{Builder, Seen, statically_imported};
 use super::include::role_flag;
 use super::inherit::{extend, lay_under};
 use super::model::{Compiled, Section, Step, StepKind};
@@ -230,6 +230,7 @@ pub(crate) fn compile_with(
         outer_role: None,
         exports: Vec::new(),
         played: Vec::new(),
+        announced: Vec::new(),
     };
     // The play's own tags are the outermost layer of the merge, so every task under it - in a
     // role, in an imported file, at any block depth - carries them for the selection and for
@@ -351,6 +352,7 @@ pub(crate) fn compile_with(
     builder.items(&play.pre_tasks, &empty, None, Section::Body, None)?;
     builder.flush_point(mark);
     mark = builder.steps.len();
+    let pre_tasks_read = builder.announced.len();
     let mut seen: Seen = Vec::new();
     for entry in &play.roles {
         builder.role(
@@ -362,6 +364,7 @@ pub(crate) fn compile_with(
             RoleKind::Entry,
         )?;
     }
+    let roles_read = builder.announced.len();
     builder.items(&play.tasks, &empty, None, Section::Body, None)?;
     builder.flush_point(mark);
     mark = builder.steps.len();
@@ -372,7 +375,20 @@ pub(crate) fn compile_with(
     // role: `no_log`, `environment`, `timeout`, the play's check and diff modes (`--check` and
     // `--diff` among them: a handler that ran for real under `--check` would change the host)
     // and the rest.
+    let tasks_read = builder.announced.len();
     builder.push_handlers(&play.handlers, &empty, &play.dir, None)?;
+    // `-vv` names the files the static imports read in the reference's load order, measured on
+    // ansible-core 2.19.12: the `roles:` list, each role's tasks then its handlers, then the
+    // play's handlers, then `pre_tasks`, `tasks` and `post_tasks`.
+    let files = &builder.announced;
+    for file in files[pre_tasks_read..roles_read]
+        .iter()
+        .chain(&files[tasks_read..])
+        .chain(&files[..pre_tasks_read])
+        .chain(&files[roles_read..tasks_read])
+    {
+        crate::transport::trace::line_from(2, &statically_imported(file));
+    }
 
     // Every role lends its `defaults` and its `vars` to the whole play, so the two layers are
     // folded once here rather than accumulated as the list is walked, and each role's own values
@@ -412,5 +428,6 @@ pub(crate) fn compile_with(
         resolved: Arc::default(),
         warnings,
         start_at: None,
+        announced: Vec::new(),
     })
 }

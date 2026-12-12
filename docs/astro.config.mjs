@@ -203,6 +203,7 @@ export default defineConfig({
           items: [
             { label: 'Why Volant', slug: 'docs' },
             { label: 'Installation', slug: 'docs/start/installation' },
+            { label: 'Volant on Windows', slug: 'docs/start/windows' },
             { label: 'Quickstart', slug: 'docs/start/quickstart' },
             { label: 'Will my playbook run?', slug: 'docs/start/compatibility' },
             { label: 'Switch without risk', slug: 'docs/start/switch-without-risk' },

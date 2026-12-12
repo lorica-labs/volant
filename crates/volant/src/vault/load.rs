@@ -70,10 +70,10 @@ fn is_executable(path: &Path) -> bool {
         .is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
 }
 
-/// Controllers run on Unix; elsewhere every password file is read as text.
+/// On Windows, a file that starts with an interpreter line, run in WSL.
 #[cfg(not(unix))]
-fn is_executable(_path: &Path) -> bool {
-    false
+fn is_executable(path: &Path) -> bool {
+    crate::wsl::starts_with_interpreter(path)
 }
 
 /// The exit status as the reference prints it: the code, or minus the signal.
@@ -114,11 +114,11 @@ fn file_secret(label: &str, path: &Path) -> Result<Vec<u8>, LoadError> {
         )));
     }
     let (secret, kind) = if is_executable(&path) {
-        let out = std::process::Command::new(&path)
+        let mut command = crate::wsl::program(&path, &[]);
+        command
             .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::inherit())
-            .output()
-            .map_err(|e| {
+            .stderr(std::process::Stdio::inherit());
+        let out = crate::wsl::output(&mut command, "a vault password script").map_err(|e| {
                 loading(format!(
                     "Problem running vault password script {} ({e}). If this is not a script, remove the executable bit from the file.",
                     path.display()

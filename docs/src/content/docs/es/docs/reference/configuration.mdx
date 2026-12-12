@@ -1,5 +1,5 @@
 ---
-sourceHash: d6b9c8681a67
+sourceHash: f1faac3479bb
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -293,7 +293,7 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
-  Qué ocurre cuando el `requires_ansible` de una colección excluye el ansible-core con el que se ejecuta Volant: `warning`, `ignore` o `error`. Con `error`, un play que nombra uno de sus módulos termina con el código 1 antes de empezar, y un archivo incluido que nombra uno hace fallar la inclusión. Sus roles se cargan igualmente, mientras que ansible-core los da por no encontrados.
+  Qué ocurre cuando el `requires_ansible` de una colección excluye el ansible-core con el que se ejecuta Volant: `warning`, `ignore` o `error`. Con `error`, un play que nombra uno de sus módulos termina con el código 1 antes de empezar, y un archivo incluido que nombra uno hace fallar la inclusión. Sus roles no se encuentran, como en Ansible. Con `warning`, un rol de esa colección se ejecuta sin la advertencia que ansible-core muestra para él.
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">
@@ -460,6 +460,10 @@ Ansible ignora esta sección, así que un mismo `ansible.cfg` puede llevarla y s
 
 <Option name="locked" id="volant-locked" default="false">
   Rechaza con la salida 4 una ejecución que difiere de [`volant.lock`](/es/docs/reference/cli/lock/), como `--locked`. Desactivado, una diferencia es un aviso y la ejecución sigue. Ansible ignora el ajuste junto con el resto de `[volant]`.
+</Option>
+
+<Option name="wsl_distro" id="volant-wsl-distro" default="unset" env="VOLANT_WSL_DISTRO">
+  La distribución de WSL en la que un controlador Windows ejecuta sus programas Linux: `lookup('pipe')`, los scripts de inventario y de contraseña, y el agente de un host local. Sin definir, Volant usa la distribución que WSL marca como predeterminada. Consulta [Volant en Windows](/es/docs/start/windows/#qué-distribución).
 </Option>
 
 <Option name="host_named_paths" id="volant-host-named-paths" default="allow" env="VOLANT_HOST_NAMED_PATHS">

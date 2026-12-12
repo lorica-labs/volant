@@ -278,6 +278,7 @@ pub(super) fn resolve_include(
                         None => load_reason(&format!("{err:#}")),
                     };
                     body.insert("reason".into(), json!(reason));
+                    shown::chain_unsupported(&err, &mut body);
                     TaskResult(body)
                 }
             },

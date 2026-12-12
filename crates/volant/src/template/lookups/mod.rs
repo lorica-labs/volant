@@ -344,10 +344,7 @@ fn lookup(
                     Some(soft) => format!("ulimit -Sn {soft} 2>/dev/null; {term_text}"),
                     None => term_text.clone(),
                 };
-                let out = std::process::Command::new("sh")
-                    .arg("-c")
-                    .arg(&script)
-                    .output()
+                let out = crate::wsl::output(&mut crate::wsl::shell(&script), "lookup('pipe')")
                     .map_err(|e| invalid(format!("lookup pipe: {e}")))?;
                 if !out.status.success() {
                     return Err(invalid(format!(

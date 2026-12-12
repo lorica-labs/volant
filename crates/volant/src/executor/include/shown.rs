@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The line an include item shows, and what it counts as.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use volant_protocol::TaskResult;
 
 use crate::playbook::PlayTask;
@@ -66,8 +66,31 @@ pub(super) fn item_error(
 /// no `ansible_failed_task`.
 pub(in crate::executor) const NO_FAILED_VARS: &str = "_volant_no_failed_vars";
 
+/// Measured on ansible-core 2.19.12: a module of a collection that does not support this release
+/// fails the include with the sentence, then a chain that repeats it and ends at the module's
+/// place in the file.
+pub(super) fn chain_unsupported(err: &anyhow::Error, body: &mut Map<String, Value>) {
+    if let Some(u) = err.downcast_ref::<crate::preflight::Unsupported>() {
+        body.insert(crate::render::ERROR_KEY.into(), u.why.clone().into());
+        let causes = vec![
+            crate::render::lead(&u.why),
+            crate::render::cause(&u.why, u.origin.as_ref(), None),
+        ];
+        body.insert(crate::render::CHAIN_KEY.into(), causes.into());
+    }
+}
+
 /// The `[ERROR]` block of a file an include could not load: its reason, and no place.
 fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
+    if [crate::render::CHAIN_KEY, crate::render::AT_KEY]
+        .iter()
+        .any(|key| result.0.contains_key(*key))
+    {
+        return crate::render::ErrorBlock {
+            on_stderr: true,
+            ..crate::render::ErrorBlock::of(result, None, false)
+        };
+    }
     crate::render::ErrorBlock {
         message: result
             .0

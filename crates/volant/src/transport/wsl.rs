@@ -18,27 +18,13 @@ const AGENT_HOME: &str = "~/.cache/volant/agents";
 /// local link waits longer than a remote one for its first answer.
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// The command line that runs a program in the WSL distribution: `VOLANT_WSL_DISTRO` when set,
-/// else the one WSL marks as default.
-fn prefix(distro: Option<&str>) -> Vec<String> {
-    let mut argv = vec!["wsl.exe".to_string()];
-    if let Some(distro) = distro {
-        argv.extend(["-d".to_string(), distro.to_string()]);
-    }
-    argv.push("-e".to_string());
-    argv
-}
-
 /// The exec target a local link of `host` runs through.
 pub(super) fn local_target(host: &str) -> ExecTarget {
-    let distro = std::env::var("VOLANT_WSL_DISTRO")
-        .ok()
-        .filter(|d| !d.is_empty());
-    target(host, distro.as_deref())
+    target(host, crate::wsl::distro().as_deref())
 }
 
 fn target(host: &str, distro: Option<&str>) -> ExecTarget {
-    let prefix = prefix(distro);
+    let prefix = crate::wsl::exec_prefix(distro, None);
     let mut user_probe = prefix.clone();
     user_probe.extend(["id".to_string(), "-un".to_string()]);
     let which = distro.map_or_else(
@@ -56,13 +42,15 @@ fn target(host: &str, distro: Option<&str>) -> ExecTarget {
         unavailable: None,
         copy: None,
         quiet_stderr: false,
-        failures: vec![(
-            "has no installed distributions".to_string(),
-            "a local host runs in WSL, which has no Linux distribution here: install one with `wsl --install`".to_string(),
-        )],
+        failures: ["WSL_E_DEFAULT_DISTRO_NOT_FOUND", "WSL_E_DISTRO_NOT_FOUND"]
+            .into_iter()
+            .filter_map(|said| {
+                let why = crate::wsl::refusal(said)?;
+                Some((said.to_string(), format!("a local host runs in WSL: {why}")))
+            })
+            .collect(),
         info: Some(format!("starting {which} if it is not running yet")),
-        // `wsl.exe` writes its own messages in UTF-16 unless told otherwise.
-        env: vec![("WSL_UTF8".to_string(), "1".to_string())],
+        env: crate::wsl::launcher_env(&[]),
         secrets: Vec::new(),
         kept: None,
         remote_tmp: AGENT_HOME.to_string(),
@@ -87,12 +75,6 @@ pub fn check_local_agent(agents: &AgentSource) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_distribution_is_named_only_when_one_is_chosen() {
-        assert_eq!(prefix(None), ["wsl.exe", "-e"]);
-        assert_eq!(prefix(Some("Debian")), ["wsl.exe", "-d", "Debian", "-e"]);
-    }
 
     #[test]
     fn a_local_link_runs_the_agent_in_the_distribution() {

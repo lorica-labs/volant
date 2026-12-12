@@ -292,7 +292,7 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
-  What happens when a collection's `requires_ansible` excludes the ansible-core Volant runs with: `warning`, `ignore` or `error`. With `error`, a play that names one of its modules ends with exit 1 before it starts, and an included file that names one fails the include. Its roles still load, where ansible-core reports them as not found.
+  What happens when a collection's `requires_ansible` excludes the ansible-core Volant runs with: `warning`, `ignore` or `error`. With `error`, a play that names one of its modules ends with exit 1 before it starts, and an included file that names one fails the include. Its roles are not found, as in Ansible. With `warning`, a role of such a collection runs without the warning ansible-core prints for it.
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">
@@ -459,6 +459,10 @@ Ansible ignores this section, so one `ansible.cfg` can carry it and still drive 
 
 <Option name="locked" id="volant-locked" default="false">
   Refuse a run that differs from [`volant.lock`](/docs/reference/cli/lock/) with exit code 4, as `--locked` does. Off, a difference is a warning and the run goes on. Ansible ignores the setting with the rest of `[volant]`.
+</Option>
+
+<Option name="wsl_distro" id="volant-wsl-distro" default="unset" env="VOLANT_WSL_DISTRO">
+  The WSL distribution a Windows controller runs its Linux programs in: `lookup('pipe')`, inventory and password scripts, and the agent of a local host. Unset, Volant uses the distribution WSL marks as default. See [Volant on Windows](/docs/start/windows/#which-distribution).
 </Option>
 
 <Option name="host_named_paths" id="volant-host-named-paths" default="allow" env="VOLANT_HOST_NAMED_PATHS">

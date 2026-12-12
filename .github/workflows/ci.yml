@@ -819,3 +819,48 @@ jobs:
         with:
           channel: 5.21/stable
       - run: just container-test ${{ matrix.runtimes }}
+
+  # The one check the main ruleset needs from this workflow: it passes when every job above passed
+  # or was skipped, and fails otherwise. A job added above has to be added to `needs` too, which
+  # its first step checks.
+  ci:
+    needs:
+      - changes
+      - signoff
+      - site
+      - lint
+      - test
+      - macos
+      - refactor-guard
+      - musl
+      - msrv
+      - publish-dry-run
+      - runtime-binary
+      - runtime-clean
+      - runtime-musl
+      - command-names
+      - setup-action
+      - scratch
+      - glibc-floor
+      - ssh-tests
+      - ssh
+      - containers
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+      - name: Every other job of the workflow is in needs
+        run: |
+          set -euo pipefail
+          diff <(yq '.jobs | keys | .[] | select(. != "ci")' .github/workflows/ci.yml | sort) \
+            <(yq '.jobs.ci.needs[]' .github/workflows/ci.yml | sort)
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" > /dev/null

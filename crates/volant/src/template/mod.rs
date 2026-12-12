@@ -92,6 +92,16 @@ pub(crate) const RESOLVING: &str = "Error while resolving value for ";
 pub const UNTRUSTED: &str = "Encountered untrusted template or expression.";
 pub const UNTRUSTED_HELP: &str = "Templates and expressions must be defined by trusted sources such as playbooks or roles, not untrusted sources such as module results.";
 
+/// How the sentence of a condition whose result is no boolean starts.
+pub(crate) const NOT_BOOLEAN: &str = "Conditional result (";
+
+/// The reference's help under the cause of such a condition, none for any other sentence.
+pub(crate) fn broken_help(sentence: &str) -> Option<&'static str> {
+    sentence.starts_with(NOT_BOOLEAN).then_some(
+        "Broken conditionals can be temporarily allowed with the `ALLOW_BROKEN_CONDITIONALS` configuration option.",
+    )
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateError(pub String);
 

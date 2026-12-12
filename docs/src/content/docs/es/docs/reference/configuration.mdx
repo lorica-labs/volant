@@ -1,5 +1,5 @@
 ---
-sourceHash: 3c5c31035886
+sourceHash: e132acacfa0b
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -137,7 +137,7 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="allow_broken_conditionals" id="defaults-allow-broken-conditionals" default="false" env="ANSIBLE_ALLOW_BROKEN_CONDITIONALS">
-  Una condición cuyo resultado no es un booleano falla por defecto. Con `True` cuenta el valor de verdad de su resultado y se imprime un `[DEPRECATION WARNING]`.
+  Una condición cuyo resultado no es un booleano falla por defecto. Con `True` cuenta el valor de verdad de su resultado y se imprime un `[DEPRECATION WARNING]`. El error y el aviso no indican el archivo, la línea y la columna del valor, como sí hace ansible-core.
 </Option>
 
 <Option name="log_path" id="defaults-log-path" default="unset" env="ANSIBLE_LOG_PATH">

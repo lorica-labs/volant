@@ -386,7 +386,12 @@ pub(super) fn conditional_error(err: &TemplateError) -> String {
 
 /// The sentence of a condition that cannot be evaluated, without `Task failed: `.
 pub(super) fn conditional_sentence(err: &TemplateError) -> String {
-    if err.0 == crate::template::UNTRUSTED || err.0 == crate::playbook::MUST_BE_STRINGS {
+    // Jinja's syntax error and a result that is no boolean are sentences of their own too.
+    if err.0 == crate::template::UNTRUSTED
+        || err.0 == crate::playbook::MUST_BE_STRINGS
+        || err.0.starts_with("Syntax error in ")
+        || err.0.starts_with(crate::template::NOT_BOOLEAN)
+    {
         err.0.clone()
     } else {
         format!("Error while evaluating conditional: {}", err.0)
@@ -402,7 +407,7 @@ pub(super) fn conditional_cause(
     let help = match err.0.as_str() {
         crate::template::UNTRUSTED => Some(crate::template::UNTRUSTED_HELP),
         crate::playbook::MUST_BE_STRINGS => Some(crate::playbook::MUST_BE_STRINGS_HELP),
-        _ => None,
+        text => crate::template::broken_help(text),
     };
     crate::render::cause(&conditional_sentence(err), origin, help)
 }

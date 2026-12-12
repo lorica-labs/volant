@@ -1,0 +1,27 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - assert: {that: "undefinedvar == 1"}
+      ignore_errors: true
+      register: a
+    - debug: var=a
+    - assert: {that: ["true", "nope.x == 1"], quiet: true}
+      ignore_errors: true
+    - assert: {that: "a +"}
+      ignore_errors: true
+    - assert: {}
+      ignore_errors: true
+      register: a
+    - debug: var=a
+    - set_fact: {}
+      ignore_errors: true
+      register: a
+    - debug: var=a
+    - unarchive: {src: x.tar}
+      ignore_errors: true
+      register: a
+    - debug: var=a
+    - assert: {that: "1 == 2", fail_msg: [line1, "line2 {{ 5 }}"]}
+      ignore_errors: true
+      register: a
+    - debug: var=a

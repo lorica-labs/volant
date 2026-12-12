@@ -65,12 +65,13 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
     } else {
         task.args.get("that")
     }) else {
-        return TaskResult::failed_with("missing required arguments: that");
+        return unchanged_failure("missing required arguments: that");
     };
     // Measured on ansible-core 2.19.12: a `that` written as nothing is an empty conditional.
     if that.is_null() {
-        return TaskResult::failed_with(
+        return super::retry::raised(
             "Task failed: Empty conditional expressions are not allowed.",
+            Vec::new(),
         );
     }
     let conditions = match that {
@@ -123,22 +124,7 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
         deprecate_one_template(task, item, templar, condition);
         crate::profile::count(crate::profile::Counter::RenderWhen, 1);
         match templar.condition(&text, &item.vars) {
-            // Measured on ansible-core 2.19.12: an untrusted `that` is refused with a cause at
-            // the `that` value.
-            Err(e) if e.0 == crate::template::UNTRUSTED => {
-                return super::retry::raised(
-                    &conditional_error(&e),
-                    vec![super::retry::conditional_cause(
-                        &e,
-                        task.value_origins.get(&if listed {
-                            format!("args.that.{i}")
-                        } else {
-                            "args.that".to_string()
-                        }),
-                    )],
-                );
-            }
-            Err(e) => return TaskResult::failed_with(conditional_error(&e)),
+            Err(e) => return condition_raised(task, &e, listed.then_some(i)),
             Ok(true) => {}
             Ok(false) => {
                 let msg = item.args.get("fail_msg").or_else(|| item.args.get("msg"));
@@ -161,6 +147,19 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
             .unwrap_or_else(|| json!("All assertions passed")),
     );
     TaskResult(r)
+}
+
+/// Measured on ansible-core 2.19.12: a condition of `that` that cannot be evaluated is raised,
+/// with a cause at the `that` value, the item of it when it is written as a list.
+fn condition_raised(task: &PlayTask, err: &TemplateError, item: Option<usize>) -> TaskResult {
+    let at = item.map_or_else(|| "args.that".to_string(), |i| format!("args.that.{i}"));
+    super::retry::raised(
+        &conditional_error(err),
+        vec![super::retry::conditional_cause(
+            err,
+            task.value_origins.get(&at),
+        )],
+    )
 }
 
 /// How long a `pause` waits and in which unit it was asked, `None` for a prompt with no

@@ -1,0 +1,4 @@
+# How assert, set_fact and unarchive fail: changed false, no `Action failed:` before a refused
+# argument, and a condition that cannot be evaluated as the cause of its task's error.
+args: [-i, inv.ini, play.yml]
+needs: [ansible-core]

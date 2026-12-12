@@ -1,5 +1,5 @@
 ---
-sourceHash: 3c5c31035886
+sourceHash: e132acacfa0b
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -137,7 +137,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="allow_broken_conditionals" id="defaults-allow-broken-conditionals" default="false" env="ANSIBLE_ALLOW_BROKEN_CONDITIONALS">
-  结果不是布尔值的条件默认会失败。设为 `True` 时，按结果的真值判断，并打印 `[DEPRECATION WARNING]`。
+  结果不是布尔值的条件默认会失败。设为 `True` 时，按结果的真值判断，并打印 `[DEPRECATION WARNING]`。ansible-core 会在错误和警告中指出该值所在的文件、行和列，这里不会。
 </Option>
 
 <Option name="log_path" id="defaults-log-path" default="unset" env="ANSIBLE_LOG_PATH">

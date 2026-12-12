@@ -340,7 +340,8 @@ fn parsed_json(value: &Value) -> Result<serde_json::Value, Error> {
 }
 
 /// One YAML document read by the engine's own reader; anything that is not a string, `None`
-/// included, comes back as it is.
+/// included, comes back as it is. Its strings are data, never rendered, so the backslashes of
+/// their template literals stay as written (see `yaml::written_strings`).
 pub(super) fn from_yaml(value: Value) -> Result<Value, Error> {
     let Some(text) = value.as_str() else {
         return Ok(value);
@@ -356,7 +357,10 @@ pub(super) fn from_yaml(value: Value) -> Result<Value, Error> {
     match docs.first() {
         None => Ok(Value::from(())),
         Some(doc) => crate::yaml::to_json(doc)
-            .map(from_json_value)
+            .map(|mut value| {
+                crate::yaml::written_strings(&mut value);
+                from_json_value(value)
+            })
             .map_err(|e| invalid(format!("from_yaml: {e:#}"))),
     }
 }

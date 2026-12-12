@@ -534,13 +534,44 @@ jobs:
             just link-check "$target=target/$target/release/volant" "$target=target/$target/release/volant-playbook"
           done
 
+  # The tests and agents of the ssh and container jobs, built once for all of them: those jobs
+  # run the archive with `just --no-deps`, with no Rust toolchain and no build of their own.
+  build-tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          target: x86_64-unknown-linux-musl
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+        with:
+          tool: nextest,just
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - run: just test-archive
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tests
+          path: |
+            tests.tar.zst
+            target/agents
+            target/agents-debug
+            target/test-natives
+          retention-days: 1
+          if-no-files-found: error
+
   # Three runners, each with the same sshd, Python and collections: the tests over ssh, and the
   # goldens and scenarios that need sudo, systemd or the recorded ansible-core, split in two. Those
   # keep eight threads busy for over three minutes on one runner, and sixteen threads made every
   # test twice as slow: they are short of CPU, not of threads.
   ssh-tests:
     name: ssh (${{ matrix.part }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
-    needs: changes
+    needs: [changes, build-tests]
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
@@ -556,17 +587,20 @@ jobs:
     env:
       # As in the test job: most of these tests wait on sshd, sudo or a child process.
       NEXTEST_TEST_THREADS: 8
+      VOLANT_TEST_ARCHIVE: tests.tar.zst
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
-        with:
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-          target: x86_64-unknown-linux-musl
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,just
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tests
+      # An artifact keeps no file modes, so the agents are made executable again; the archive
+      # keeps its own.
+      - run: chmod +x target/agents/* target/agents-debug/* target/test-natives/*
       # The runner image keeps 800 MB of toolchains in /etc/skel, and the tests here create
       # accounts with home directories: the first copy of it, from a cold disk, took 20 to 60
       # seconds. The files every Ubuntu skeleton has stay.
@@ -575,7 +609,7 @@ jobs:
       - name: Start an sshd that accepts a throwaway key
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends musl-tools openssh-server
+          sudo apt-get install -y --no-install-recommends openssh-server
           sudo ssh-keygen -A
           sudo mkdir -p /run/sshd
           # A log, because sshd exits 0 even when it cannot bind the port; the smoke test below
@@ -641,7 +675,7 @@ jobs:
             exit 1
           fi
           echo "host python has no ansible-core, as required"
-      - run: just ssh-test-${{ matrix.part }}
+      - run: just --no-deps ssh-test-${{ matrix.part }}
         env:
           # The native module tests create an account, a group and a unit on the machine they
           # run on. This runner is thrown away with the job, so they may use its localhost.
@@ -650,7 +684,7 @@ jobs:
 
   containers:
     name: containers (${{ matrix.runtimes }})
-    needs: changes
+    needs: [changes, build-tests]
     if: needs.changes.outputs.containers == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -671,18 +705,20 @@ jobs:
       ALPINE: docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
       NO_SHELL: gcr.io/distroless/static-debian12:debug-nonroot@sha256:d5563cc7f2f44313f332e91138cc8c6a158899afeeeab2fce3b0f9ccdb3cf9ee
       POD_IMAGE: docker.io/library/python:3.12-alpine@sha256:b658b05ce9c4eb97ec6fc19424818a1f31993659c2b505a532f470e83807815d
+      VOLANT_TEST_ARCHIVE: tests.tar.zst
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
-        with:
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-          target: x86_64-unknown-linux-musl
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,just
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tests
+      # An artifact keeps no file modes, so the agents are made executable again; the archive
+      # keeps its own.
+      - run: chmod +x target/agents/* target/agents-debug/* target/test-natives/*
       - name: Install the controller Python and the plugins' collections
         env:
           COLLECTIONS: ${{ matrix.collections }}
@@ -725,7 +761,7 @@ jobs:
         if: matrix.runtimes == 'lxd'
         with:
           channel: 5.21/stable
-      - run: just container-test ${{ matrix.runtimes }}
+      - run: just --no-deps container-test ${{ matrix.runtimes }}
 
   # The one check the main ruleset needs from this workflow: it passes when every job above passed
   # or was skipped, and fails otherwise. A job added above has to be added to `needs` too, which
@@ -733,6 +769,7 @@ jobs:
   ci:
     needs:
       - changes
+      - build-tests
       - signoff
       - site
       - lint

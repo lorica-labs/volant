@@ -335,6 +335,32 @@ remote +recipe:
     set -o pipefail; dir="${VOLANT_REMOTE_DIR:-volant}"; prune='cd "$1" && find . -path ./target -prune -o -type f -print0 | sed -z "s|^\./||" | LC_ALL=C sort -z | LC_ALL=C comm -z -23 - <(LC_ALL=C sort -z .volant-files) | grep -zv -e "^\.volant-describe\$" -e "^\.volant-changed\$" -e "^\.volant-files\$" | xargs -0 -r rm -f --; find . -mindepth 1 -type d -empty -not -path ./target -not -path "./target/*" -delete'; tar -C . --null --files-from=.volant-files -czf - | ssh "$VOLANT_DEV_HOST" "mkdir -p '$dir' && tar -xzf - -C '$dir' && bash -c '$prune' _ '$dir'"
     dir="${VOLANT_REMOTE_DIR:-volant}"; ssh "$VOLANT_DEV_HOST" ". ~/.profile && cd '$dir' && just {{recipe}}"
 
+# The test runner of the ssh, container and facts recipes. With VOLANT_TEST_ARCHIVE naming the
+# archive `just test-archive` made, they run its prebuilt tests instead of building them: CI builds
+# once and runs the archive on other runners, with `just --no-deps` so the agents are not built
+# again either.
+test_archive := env("VOLANT_TEST_ARCHIVE", "")
+nextest := if test_archive == "" { "cargo nextest run --workspace" } else { "cargo-nextest nextest run --archive-file " + test_archive + " --workspace-remap . --extract-to . --extract-overwrite" }
+
+# The tests of the workspace in tests.tar.zst, and the three agents the ssh and container recipes
+# use under target/: what CI's archive jobs need, built once.
+test-archive: agent-musl agent-musl-debug test-natives-agent
+    cargo nextest archive --workspace --archive-file tests.tar.zst
+
+# An unoptimised static agent for the container tests: they check the connection, and the release
+# build takes longer than a runtime's tests.
+agent-musl-debug:
+    cargo build -p volant-agent --target x86_64-unknown-linux-musl
+    mkdir -p target/agents-debug
+    cp target/x86_64-unknown-linux-musl/debug/volant-agent target/agents-debug/volant-agent-x86_64-unknown-linux-musl
+
+# The agent with `test-natives`, kept apart from the agent every other test runs. Built before
+# anything else in target/debug, since the next plain build puts the ordinary agent back there.
+test-natives-agent:
+    cargo build -p volant-agent --features test-natives
+    mkdir -p target/test-natives
+    cp target/debug/volant-agent target/test-natives/volant-agent
+
 # Build the agent as a static musl binary, the only form that can be uploaded to another host
 agent-musl:
     cargo build -p volant-agent --release --target x86_64-unknown-linux-musl
@@ -494,7 +520,7 @@ scratch-test controller busybox="/bin/busybox":
 # the runtimes installed here: docker, podman, buildah, chroot, kubectl or lxd. CONTRIBUTING lists
 # what each one needs. The chroot tests run as root, through sudo when you are not; kubectl's ten
 # idle minutes are left to a run by hand. A runtime that fails does not stop the next one.
-container-test +runtimes:
+container-test +runtimes: agent-musl-debug
     #!/usr/bin/env bash
     set -euo pipefail
     for runtime in {{runtimes}}; do
@@ -506,13 +532,10 @@ container-test +runtimes:
         command -v "$program" >/dev/null || { echo "the $runtime tests need $program, which is not on PATH"; exit 1; }
     done
     "${VOLANT_PYTHON:-}" -c 'import ansible' 2>/dev/null || { echo "VOLANT_PYTHON must name a python with ansible-core"; exit 1; }
-    # An unoptimised agent: these tests check the connection, and the release build's fat LTO
-    # takes longer than a runtime's tests.
-    cargo build -p volant-agent --target x86_64-unknown-linux-musl
-    mkdir -p target/agents-debug
-    cp target/x86_64-unknown-linux-musl/debug/volant-agent target/agents-debug/volant-agent-x86_64-unknown-linux-musl
     export VOLANT_AGENT_DIR="$PWD/target/agents-debug"
-    runner="CARGO_TARGET_$(rustc -vV | sed -n 's/^host: //p' | tr 'a-z-' 'A-Z_')_RUNNER"
+    # The host's target runner, named without rustc, which a runner of the archive does not have.
+    # The chroot tests run on Linux only.
+    runner="CARGO_TARGET_$(uname -m | tr 'a-z' 'A-Z')_UNKNOWN_LINUX_GNU_RUNNER"
     failed=()
     for runtime in {{runtimes}}; do
         if [ "$runtime" = chroot ] && [ "$(id -u)" != 0 ]; then
@@ -522,7 +545,7 @@ container-test +runtimes:
         else
             as=()
         fi
-        env "${as[@]}" cargo nextest run -p volant --test integration --run-ignored ignored-only --no-tests=fail --test-threads 1 -E "test(/^${runtime}_e2e::${runtime}_/) - test(/ten_idle_minutes/)" || failed+=("$runtime")
+        env "${as[@]}" {{nextest}} --run-ignored ignored-only --no-tests=fail --test-threads 1 -E "test(/^${runtime}_e2e::${runtime}_/) - test(/ten_idle_minutes/)" || failed+=("$runtime")
     done
     [ ${#failed[@]} = 0 ] || { echo "failed: ${failed[*]}"; exit 1; }
 
@@ -537,10 +560,10 @@ ssh-test: ssh-test-e2e ssh-test-needs
 ssh-test-e2e: agent-musl
     test -n "${VOLANT_SSH_TEST_KEY:-}" || { echo "VOLANT_SSH_TEST_KEY is not set"; exit 1; }
     "${VOLANT_PYTHON:-}" -c 'import ansible' 2>/dev/null || { echo "VOLANT_PYTHON must name a python with ansible-core"; exit 1; }
-    VOLANT_REQUIRE_REFERENCE=1 VOLANT_AGENT_DIR="$PWD/target/agents" cargo nextest run --workspace --run-ignored ignored-only --no-tests=fail -E '(test(/^ssh_/) - binary(integration)) | test(/^ssh_e2e::ssh_/)'
+    VOLANT_REQUIRE_REFERENCE=1 VOLANT_AGENT_DIR="$PWD/target/agents" {{nextest}} --run-ignored ignored-only --no-tests=fail -E '(test(/^ssh_/) - binary(integration)) | test(/^ssh_e2e::ssh_/)'
 
 # The second half of `ssh-test`: what needs the recorded ansible-core, sudo or systemd.
-ssh-test-needs: agent-musl
+ssh-test-needs: agent-musl test-natives-agent
     test -n "${VOLANT_SSH_TEST_KEY:-}" || { echo "VOLANT_SSH_TEST_KEY is not set"; exit 1; }
     "${VOLANT_PYTHON:-}" -c 'import ansible' 2>/dev/null || { echo "VOLANT_PYTHON must name a python with ansible-core"; exit 1; }
     # The module goldens (`reference_modules`) and the two collection resolution tests of
@@ -559,11 +582,8 @@ ssh-test-needs: agent-musl
     # A new test that needs ansible-core has to be added to this list, or it skips in every job.
     # VOLANT_TEST_PARTITION, such as `count:1/2`, runs one share of them, for CI to split the list
     # across runners; the first share also compares the facts.
-    cargo build -p volant-agent --features test-natives
-    mkdir -p target/test-natives
-    cp target/debug/volant-agent target/test-natives/volant-agent
-    VOLANT_REQUIRE_REFERENCE=1 VOLANT_SCENARIOS_WITH_NEEDS=1 VOLANT_TEST_NATIVES_AGENT_DIR="$PWD/target/test-natives" cargo nextest run --workspace --ignore-default-filter --no-tests=fail ${VOLANT_TEST_PARTITION:+--partition "$VOLANT_TEST_PARTITION"} -E 'test(/^reference_modules::/) | test(/^compat_record::/) | test(/^host_named_paths::/) | test(/^fetch_dest::/) | test(/^reference::a_scenario_matches_the_reference::/) | test(=python::tests::a_collection_the_controller_cannot_run_is_answered_name_by_name) | test(=python::tests::the_controller_resolves_what_its_collections_hold) | test(=bridge::connections::tests::the_controller_resolves_connection_names) | test(=playbook_cli::a_task_an_action_plugin_backs_retries_through_the_driver) | test(=playbook_cli::every_runs_keyword_changes_something_observable) | test(=playbook_cli::retries_are_rendered_per_item) | test(=playbook_cli::a_host_name_read_through_a_filter_stays_text) | test(=playbook_cli::a_group_named_from_a_host_value_reads_through_variables) | test(/^playbook_cli::a_name_a_host_printed_stays_text_on_every_route/) | test(=playbook_cli::a_lookup_reads_the_controller_after_the_tasks_in_front_of_it) | test(=playbook_cli::a_task_behind_a_fact_writing_module_renders_the_new_facts) | test(=playbook_cli::a_module_in_the_playbook_s_library_or_a_role_s_runs) | test(=playbook_cli::a_module_written_in_the_playbook_s_library_rebuilds_a_kept_union) | test(=playbook_cli::a_warning_repeated_by_two_items_prints_once) | test(=playbook_cli::library_directories_join_the_search_in_the_reference_s_order) | test(=playbook_cli::a_library_module_answers_its_short_name_and_never_ansible_builtin) | test(=playbook_cli::a_task_an_action_plugin_backs_leaves_the_link_for_the_next_task) | test(=python::tests::dropping_the_builder_leaves_no_ansible_local_directory) | test(=python::tests::only_ansible_core_s_own_module_is_core) | test(/^bridge::tests::owned::/) | test(/^owned_cli::/) | test(/^aggregate_cli::/) | test(/^persistent_cli::/) | test(/^network_cli::/) | test(=python::tests::the_helper_names_the_files_a_union_came_from) | test(/^vault_cli::a_file_one_tool_encrypts_the_other_decrypts/) | test(=vault_cli::a_file_one_tool_rekeys_the_other_reads_under_the_new_secret) | test(=vault_cli::a_block_one_tool_wrote_the_other_opens)'
-    case "${VOLANT_TEST_PARTITION:-}" in "" | *:1/*) just facts-compare ;; esac
+    VOLANT_REQUIRE_REFERENCE=1 VOLANT_SCENARIOS_WITH_NEEDS=1 VOLANT_TEST_NATIVES_AGENT_DIR="$PWD/target/test-natives" {{nextest}} --ignore-default-filter --no-tests=fail ${VOLANT_TEST_PARTITION:+--partition "$VOLANT_TEST_PARTITION"} -E 'test(/^reference_modules::/) | test(/^compat_record::/) | test(/^host_named_paths::/) | test(/^fetch_dest::/) | test(/^reference::a_scenario_matches_the_reference::/) | test(=python::tests::a_collection_the_controller_cannot_run_is_answered_name_by_name) | test(=python::tests::the_controller_resolves_what_its_collections_hold) | test(=bridge::connections::tests::the_controller_resolves_connection_names) | test(=playbook_cli::a_task_an_action_plugin_backs_retries_through_the_driver) | test(=playbook_cli::every_runs_keyword_changes_something_observable) | test(=playbook_cli::retries_are_rendered_per_item) | test(=playbook_cli::a_host_name_read_through_a_filter_stays_text) | test(=playbook_cli::a_group_named_from_a_host_value_reads_through_variables) | test(/^playbook_cli::a_name_a_host_printed_stays_text_on_every_route/) | test(=playbook_cli::a_lookup_reads_the_controller_after_the_tasks_in_front_of_it) | test(=playbook_cli::a_task_behind_a_fact_writing_module_renders_the_new_facts) | test(=playbook_cli::a_module_in_the_playbook_s_library_or_a_role_s_runs) | test(=playbook_cli::a_module_written_in_the_playbook_s_library_rebuilds_a_kept_union) | test(=playbook_cli::a_warning_repeated_by_two_items_prints_once) | test(=playbook_cli::library_directories_join_the_search_in_the_reference_s_order) | test(=playbook_cli::a_library_module_answers_its_short_name_and_never_ansible_builtin) | test(=playbook_cli::a_task_an_action_plugin_backs_leaves_the_link_for_the_next_task) | test(=python::tests::dropping_the_builder_leaves_no_ansible_local_directory) | test(=python::tests::only_ansible_core_s_own_module_is_core) | test(/^bridge::tests::owned::/) | test(/^owned_cli::/) | test(/^aggregate_cli::/) | test(/^persistent_cli::/) | test(/^network_cli::/) | test(=python::tests::the_helper_names_the_files_a_union_came_from) | test(/^vault_cli::a_file_one_tool_encrypts_the_other_decrypts/) | test(=vault_cli::a_file_one_tool_rekeys_the_other_reads_under_the_new_secret) | test(=vault_cli::a_block_one_tool_wrote_the_other_opens)'
+    case "${VOLANT_TEST_PARTITION:-}" in "" | *:1/*) just --no-deps facts-compare ;; esac
 
 # Gather facts twice on one host, through the native setup and through the Python one, and
 # compare them key by key. Without a host it is localhost over the ssh-test key; with one, the
@@ -571,7 +591,7 @@ ssh-test-needs: agent-musl
 # either way: it names the machine, and a native that hands back says why and compares nothing.
 facts-compare host="": agent-musl
     "${VOLANT_PYTHON:-}" -c 'import ansible' 2>/dev/null || { echo "VOLANT_PYTHON must name a python with ansible-core"; exit 1; }
-    VOLANT_FACTS_HOST='{{host}}' VOLANT_AGENT_DIR="$PWD/target/agents" cargo nextest run -p volant --run-ignored ignored-only --no-tests=fail --no-capture -E 'test(=facts::native_facts_equal_python_facts_on_this_machine)'
+    VOLANT_FACTS_HOST='{{host}}' VOLANT_AGENT_DIR="$PWD/target/agents" {{nextest}} --run-ignored ignored-only --no-tests=fail --no-capture -E 'test(=facts::native_facts_equal_python_facts_on_this_machine)'
 
 # The commit the bench corpus is pinned to, so the thing being timed cannot change under the
 # recipe. Refreshed by hand with `git ls-remote https://github.com/ansible-lockdown/UBUNTU22-CIS

@@ -209,6 +209,9 @@ pub struct Config {
     pub shadow_coverage: u32,
     /// `[volant] locked`: a run that differs from `volant.lock` is refused with exit 4.
     pub locked: bool,
+    /// `[volant] wsl_distro`: the WSL distribution a Windows controller runs its Linux programs
+    /// in; `VOLANT_WSL_DISTRO` speaks over it (see `wsl::distro`).
+    pub wsl_distro: Option<String>,
     /// `fact_caching` (`ANSIBLE_CACHE_PLUGIN`): `memory`, the default, `jsonfile`, or a Python plugin.
     pub fact_caching: String,
     /// `fact_caching_connection`: the directory `jsonfile` keeps its files in.
@@ -479,6 +482,7 @@ impl Config {
             crate::runtime::collections::active_dir(),
         );
         paths::set_async_dir(config.async_dir.clone());
+        crate::wsl::set_configured_distro(config.wsl_distro.clone());
         Ok(config)
     }
 }

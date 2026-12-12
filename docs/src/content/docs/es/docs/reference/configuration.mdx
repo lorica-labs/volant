@@ -1,5 +1,5 @@
 ---
-sourceHash: d6b9c8681a67
+sourceHash: 55b972a8aaaf
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -460,6 +460,10 @@ Ansible ignora esta sección, así que un mismo `ansible.cfg` puede llevarla y s
 
 <Option name="locked" id="volant-locked" default="false">
   Rechaza con la salida 4 una ejecución que difiere de [`volant.lock`](/es/docs/reference/cli/lock/), como `--locked`. Desactivado, una diferencia es un aviso y la ejecución sigue. Ansible ignora el ajuste junto con el resto de `[volant]`.
+</Option>
+
+<Option name="wsl_distro" id="volant-wsl-distro" default="unset" env="VOLANT_WSL_DISTRO">
+  La distribución de WSL en la que un controlador Windows ejecuta sus programas Linux: `lookup('pipe')`, los scripts de inventario y de contraseña, y el agente de un host local. Sin definir, Volant usa la distribución que WSL marca como predeterminada. Consulta [Volant en Windows](/es/docs/start/windows/#qué-distribución).
 </Option>
 
 <Option name="host_named_paths" id="volant-host-named-paths" default="allow" env="VOLANT_HOST_NAMED_PATHS">

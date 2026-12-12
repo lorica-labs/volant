@@ -60,6 +60,7 @@ impl Default for Config {
             shadow_runs: 5,
             shadow_coverage: 900,
             locked: false,
+            wsl_distro: None,
             fact_caching: "memory".to_string(),
             fact_caching_connection: None,
             fact_caching_timeout: 86400,

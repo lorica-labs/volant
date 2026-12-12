@@ -8,6 +8,12 @@ export const sidebarLabels: Labels = {
   'Start here': { fr: 'Pour commencer', de: 'Erste Schritte', es: 'Para empezar', 'zh-cn': '入门' },
   'Why Volant': { fr: 'Pourquoi Volant', de: 'Warum Volant', es: 'Por qué Volant', 'zh-cn': '为什么选择 Volant' },
   Installation: { fr: 'Installation', de: 'Installation', es: 'Instalación', 'zh-cn': '安装' },
+  'Volant on Windows': {
+    fr: 'Volant sous Windows',
+    de: 'Volant unter Windows',
+    es: 'Volant en Windows',
+    'zh-cn': 'Windows 上的 Volant',
+  },
   Quickstart: { fr: 'Démarrage rapide', de: 'Schnellstart', es: 'Inicio rápido', 'zh-cn': '快速开始' },
   'Will my playbook run?': {
     fr: 'Mon playbook tournera-t-il ?',

@@ -1,5 +1,5 @@
 ---
-sourceHash: 07a29757962b
+sourceHash: 77becf77d972
 title: 安装
 description: 用一条命令安装 Volant，了解控制节点和主机各自需要什么，以及如何保持更新。
 ---
@@ -12,7 +12,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 curl -fsSL https://volant.sh/install.sh | sh
 ```
 
-这个脚本支持 Linux 和 macOS，架构为 x86_64 和 arm64。在 Linux 上它使用静态构建。它需要 `curl`、`tar`，以及 `sha256sum` 或 `shasum`，Linux 上还需要 `xz`。脚本会为你的机器下载最新发布版本，校验它的 SHA-256 校验和，解压到 `~/.local/share/volant` 下，并把 `volant` 和 `volant-playbook` 链接到 `~/.local/bin`。脚本不要求 root 权限，也不会在这两个目录之外写入任何内容。Volant 之后运行时会写入什么，列在 [Volant 会在你的机器上留下什么](/zh-cn/docs/#volant-会在你的机器上留下什么)里。运行之前，你可以先[阅读这个脚本](https://volant.sh/install.sh)。目前还不支持 Windows，Windows 控制节点在[路线图](/zh-cn/docs/project/roadmap/)上。
+这个脚本支持 Linux 和 macOS，架构为 x86_64 和 arm64。在 Linux 上它使用静态构建。它需要 `curl`、`tar`，以及 `sha256sum` 或 `shasum`，Linux 上还需要 `xz`。脚本会为你的机器下载最新发布版本，校验它的 SHA-256 校验和，解压到 `~/.local/share/volant` 下，并把 `volant` 和 `volant-playbook` 链接到 `~/.local/bin`。脚本不要求 root 权限，也不会在这两个目录之外写入任何内容。Volant 之后运行时会写入什么，列在 [Volant 会在你的机器上留下什么](/zh-cn/docs/#volant-会在你的机器上留下什么)里。运行之前，你可以先[阅读这个脚本](https://volant.sh/install.sh)。目前还没有 Windows 发布版本。[Windows 上的 Volant](/zh-cn/docs/start/windows/) 说明 Windows 控制端在 WSL 中运行什么。
 
 你不需要安装 Ansible。第一次运行需要 Python 时，Volant 会下载自己的 Python 和 ansible-core，大约 155 MB，保存在 `~/.local/share/volant/runtime`。下载时它会打印一行提示。[Volant 会在你的机器上留下什么](/zh-cn/docs/#volant-会在你的机器上留下什么)列出了它写入的全部内容。
 

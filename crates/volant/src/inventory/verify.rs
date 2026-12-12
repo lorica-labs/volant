@@ -28,7 +28,8 @@ pub(super) fn executable(source: &Source) -> bool {
         && std::fs::metadata(source.path()).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
 }
 
+/// On Windows, a source that starts with an interpreter line, run in WSL.
 #[cfg(not(unix))]
-pub(super) fn executable(_source: &Source) -> bool {
-    false
+pub(super) fn executable(source: &Source) -> bool {
+    source.readable_file() && crate::wsl::starts_with_interpreter(source.path())
 }

@@ -1,5 +1,5 @@
 ---
-sourceHash: 07a29757962b
+sourceHash: 77becf77d972
 title: Installation
 description: Installieren Sie Volant mit einem Befehl, prüfen Sie, was Controller und Hosts brauchen, und halten Sie es aktuell.
 ---
@@ -12,7 +12,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 curl -fsSL https://volant.sh/install.sh | sh
 ```
 
-Das Skript läuft unter Linux und macOS, auf x86_64 und arm64. Unter Linux nimmt es den statischen Build. Es braucht `curl`, `tar` und `sha256sum` oder `shasum`, unter Linux zusätzlich `xz`. Es lädt das neueste Release für Ihren Rechner herunter, prüft dessen SHA-256-Prüfsumme, entpackt es unter `~/.local/share/volant` und verlinkt `volant` und `volant-playbook` nach `~/.local/bin`. Das Skript verlangt keinen Root-Zugriff und schreibt nichts außerhalb dieser beiden Verzeichnisse. Was Volant später beim Ausführen schreibt, steht unter [Was Volant auf Ihren Rechnern ablegt](/de/docs/#was-volant-auf-ihren-rechnern-ablegt). Sie können das [Skript lesen](https://volant.sh/install.sh), bevor Sie es ausführen. Windows wird noch nicht unterstützt: Ein Windows-Controller steht auf der [Roadmap](/de/docs/project/roadmap/).
+Das Skript läuft unter Linux und macOS, auf x86_64 und arm64. Unter Linux nimmt es den statischen Build. Es braucht `curl`, `tar` und `sha256sum` oder `shasum`, unter Linux zusätzlich `xz`. Es lädt das neueste Release für Ihren Rechner herunter, prüft dessen SHA-256-Prüfsumme, entpackt es unter `~/.local/share/volant` und verlinkt `volant` und `volant-playbook` nach `~/.local/bin`. Das Skript verlangt keinen Root-Zugriff und schreibt nichts außerhalb dieser beiden Verzeichnisse. Was Volant später beim Ausführen schreibt, steht unter [Was Volant auf Ihren Rechnern ablegt](/de/docs/#was-volant-auf-ihren-rechnern-ablegt). Sie können das [Skript lesen](https://volant.sh/install.sh), bevor Sie es ausführen. Ein Release für Windows gibt es noch nicht. [Volant unter Windows](/de/docs/start/windows/) beschreibt, was ein Windows-Controller in WSL startet.
 
 Sie brauchen kein installiertes Ansible. Beim ersten Lauf, der Python benötigt, lädt Volant eine eigene Kopie von Python und ansible-core herunter, etwa 155 MB, und legt sie in `~/.local/share/volant/runtime` ab. Dabei gibt es eine einzelne Zeile aus. [Was Volant auf Ihren Rechnern ablegt](/de/docs/#was-volant-auf-ihren-rechnern-ablegt) listet alles auf, was es schreibt.
 

@@ -2,8 +2,6 @@
 //! The `script` inventory plugin: an executable run with `--list`, and with `--host` for each
 //! host when it gives no `_meta.hostvars`.
 
-use std::process::Command;
-
 use serde_json::{Map, Value};
 
 use super::{Inventory, InventoryPlugin, ParseCx, PluginError, Source, ini, verify};
@@ -163,7 +161,8 @@ fn with_stderr(path: &str, message: String, stderr: &str) -> PluginError {
 
 /// `run_command`: the script's standard output as text, or the reference's words for why not.
 fn run_command(path: &str, args: &[&str]) -> Result<(String, String), PluginError> {
-    let output = Command::new(path).args(args).output().map_err(|err| {
+    let mut command = crate::wsl::program(std::path::Path::new(path), args);
+    let output = crate::wsl::output(&mut command, "an inventory script").map_err(|err| {
         let words: Vec<String> = std::iter::once(path)
             .chain(args.iter().copied())
             .map(shell_quote)
@@ -176,7 +175,8 @@ fn run_command(path: &str, args: &[&str]) -> Result<(String, String), PluginErro
             Some(13) => format!(": [Errno 13] Permission denied: {}", py_repr(path)),
             // An executable file the kernel cannot run, such as an ini file with the bit set.
             Some(8) => format!(": [Errno 8] Exec format error: {}", py_repr(path)),
-            _ => ".".to_string(),
+            Some(_) => ".".to_string(),
+            None => format!(": {err}"),
         };
         failure(format!(
             "Failed to execute inventory script command {}{reason}",

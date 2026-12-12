@@ -1,0 +1,5 @@
+# `ansible_failed_result` of a failed loop gives each item's `_ansible_item_label` as its line
+# showed it: a templated `loop_control.label` rendered, a literal one as written, and the item
+# itself when no label is written.
+runs:
+  - args: [-i, inv.ini, labels.yml]

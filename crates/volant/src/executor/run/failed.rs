@@ -183,26 +183,34 @@ fn task_uuid(task: &PlayTask, object: &str) -> String {
     format!("{}-{n:012}", crate::render::uuid_prefix())
 }
 
+/// The key a loop's aggregate keeps the label of each item under, as its line showed it, or
+/// `null` for an item with no label.
+pub(in crate::executor) const ITEM_LABELS: &str = "_volant_item_labels";
+
 /// `ansible_failed_result`: the failed result as the reference's strategy holds it, which keeps
 /// the `_ansible_` keys a registered result loses. Measured on ansible-core 2.19.12: every result
 /// carries `_ansible_no_log`, a module's `_ansible_parsed`, a `debug`'s `_ansible_verbose_always`,
 /// and a loop's items theirs and the item keys: `_ansible_item_result`,
 /// `_ansible_ignore_unreachable` and `_ansible_item_label`. A module's result is told by its
-/// `invocation`. An item label written as a template reads as the item.
+/// `invocation`. An item's label is the one its line showed, rendered.
 pub(in crate::executor) fn failed_result_value(task: &PlayTask, result: &TaskResult) -> Value {
     let items = result.0.get(crate::render::LOOP_RESULTS).cloned();
+    let labels = result
+        .0
+        .get(ITEM_LABELS)
+        .and_then(Value::as_array)
+        .filter(|_| task.loop_label.is_some());
     let mut out = crate::executor::report::without_error(result).0;
     match items {
         Some(Value::Array(items)) => {
             let items = items
                 .into_iter()
-                .map(|mut item| {
+                .enumerate()
+                .map(|(i, mut item)| {
                     if let Value::Object(item) = &mut item {
                         engine_keys(task, item);
-                        let label = match &task.loop_label {
-                            Some(label) if !crate::template::Templar::is_template(label) => {
-                                json!(label)
-                            }
+                        let label = match labels.and_then(|l| l.get(i)) {
+                            Some(Value::String(label)) => json!(label),
                             _ => item.get(&task.loop_var).cloned().unwrap_or(Value::Null),
                         };
                         item.insert("_ansible_item_label".into(), label);

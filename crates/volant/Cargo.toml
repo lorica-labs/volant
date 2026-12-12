@@ -24,6 +24,10 @@ workspace = true
 aes.workspace = true
 # The controller's allocator: see `ALLOCATOR` in lib.rs.
 mimalloc.workspace = true
+# Not used by the code. insta, a dev-dependency, turns on once_cell's `default` feature; without
+# that feature here as well, `cargo build` and `cargo test` see two different once_cell builds and
+# compile rustls, ureq and this crate twice.
+once_cell.workspace = true
 libmimalloc-sys.workspace = true
 anstream.workspace = true
 anyhow.workspace = true
@@ -62,9 +66,20 @@ fancy-regex.workspace = true
 insta.workspace = true
 rstest.workspace = true
 
+# Neither binary holds a test: without `test = false`, `cargo test` still links a harness for each.
+[[bin]]
+name = "volant"
+path = "src/main.rs"
+test = false
+
 [[bin]]
 name = "volant-playbook"
 path = "src/bin/volant-playbook.rs"
+test = false
+
+[package.metadata.cargo-machete]
+# See the comment on the dependency.
+ignored = ["once_cell"]
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.tar.xz"

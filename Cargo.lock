@@ -1354,6 +1354,7 @@ dependencies = [
  "minijinja",
  "minijinja-contrib",
  "miniz_oxide",
+ "once_cell",
  "pbkdf2",
  "regex",
  "rstest",

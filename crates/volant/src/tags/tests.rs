@@ -38,6 +38,7 @@ fn names_come_sorted_as_tag_names_sorts_them() {
         trusted: true,
         source_encrypted: true,
         from_host: false,
+        masked: None,
         vaulted: Some(Arc::from("$ANSIBLE_VAULT;1.1;AES256")),
         deprecated: Some(Arc::new(Deprecated {
             msg: "old".into(),

@@ -1356,16 +1356,23 @@ def call(request):
             # Called by Jinja as it is (`_DirectCall`): through the usual path, a marker given to
             # a function is its answer, and the render would raise on it.
             marks = _DirectCall.mark(lambda value: without_markers(value, sent))
-        value = templar.evaluate_expression(
-            trust_as_template(expression),
-            local_variables={
-                "volant_args__": args,
-                "volant_kwargs__": kwargs,
-                "volant_name__": name,
-                "volant_marks__": marks,
-            },
-        )
-        return {"value": plain(value, dates=True)}
+        # What the plugin says through `Display` is shown as it would be, and its deprecations
+        # also go back with the answer: ansible-core registers them in the result of the task
+        # whose templating raised them.
+        with plugin_messages(variables) as said:
+            value = templar.evaluate_expression(
+                trust_as_template(expression),
+                local_variables={
+                    "volant_args__": args,
+                    "volant_kwargs__": kwargs,
+                    "volant_name__": name,
+                    "volant_marks__": marks,
+                },
+            )
+        answer = {"value": plain(value, dates=True)}
+        if said:
+            answer["deprecations"] = said
+        return answer
     except Exception as failure:
         # Named rather than imported: the class lives in ansible-core's private templating
         # package, and its name is what 2.19 keeps stable.
@@ -1773,6 +1780,29 @@ def result_compat(result, warning_ctx):
             display.warning(
                 f"Task result `deprecations` was {type(deprecations)} instead of {list}."
             )
+
+
+@contextlib.contextmanager
+def plugin_messages(variables):
+    """Captures the warnings and deprecations a plugin raises through `Display` while it runs,
+    shows them when it ends, as they would have been shown, and fills the list it yields with
+    each deprecation in the shape a registered result holds it."""
+    from ansible._internal import _display_utils
+    from ansible.utils.display import Display
+
+    deprecations = []
+    warning_ctx = _display_utils.DeferredWarningContext(variables=variables)
+    try:
+        with warning_ctx:
+            yield deprecations
+    finally:
+        # Shown once the context is left, which would capture them again.
+        display = Display()
+        for warning in warning_ctx.get_warnings():
+            display._warning(warning)
+        for summary in warning_ctx.get_deprecation_warnings():
+            display._deprecated(summary)
+            deprecations.append(summary_shown(summary))
 
 
 def captured_messages(result, warning_ctx):

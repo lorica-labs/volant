@@ -6,7 +6,7 @@ use volant_protocol::TaskResult;
 use crate::compile::Compiled;
 use crate::executor::prepare::{Item, display};
 use crate::playbook::PlayTask;
-use crate::tags::{Children, TagSetId, TagTree};
+use crate::tags::{Children, TagSet, TagSetId, TagTree};
 use crate::template::Templar;
 
 use super::judge::{empty_loop_result, loops, task_fails};
@@ -213,6 +213,7 @@ pub(in crate::executor) fn take_warnings(
         // A bridged plugin's deprecation, after its warnings: measured on ansible-core 2.19.12.
         // A module's own are drawn from its result, one line each, unless deprecations are off.
         if let Some(Value::String(text)) = result.0.remove(super::DEPRECATION_TEXT) {
+            let text = crate::playbook::deprecation_header_once(&text);
             out.push(format!("{}{text}", crate::render::RAW_WARNING));
         } else {
             out.extend(super::deprecation::module_deprecation_warnings(result));
@@ -251,4 +252,55 @@ pub(super) fn warning_text(warning: &Value) -> String {
         };
     }
     message
+}
+
+/// `tree` with the masks of the objects ansible-core keeps in a registered result: each item of
+/// `warnings` is a `WarningSummary` and each of `deprecations` a `DeprecationSummary` with a
+/// `PluginInfo` as its `deprecator`, which a template reads as a string and as mappings.
+pub(in crate::executor) fn with_masks(value: &Value, tree: Option<TagTree>) -> Option<TagTree> {
+    let mask = |class| {
+        crate::tags::intern(TagSet {
+            masked: Some(class),
+            ..TagSet::default()
+        })
+    };
+    let list = |key| value.get(key).and_then(Value::as_array);
+    let mut masks = Vec::new();
+    if let Some(warnings) = list("warnings") {
+        let items = (0..warnings.len())
+            .filter(|i| warnings[*i].is_string())
+            .map(|i| (i, TagTree::Leaf(mask("WarningSummary"))))
+            .collect();
+        masks.extend(TagTree::node(TagSetId::NONE, Children::Seq(items)).map(|t| ("warnings", t)));
+    }
+    if let Some(deprecations) = list("deprecations") {
+        let items = deprecations
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| item.is_object())
+            .map(|(i, item)| {
+                let deprecator = item
+                    .get("deprecator")
+                    .filter(|d| d.is_object())
+                    .map(|_| ("deprecator".to_string(), TagTree::Leaf(mask("PluginInfo"))));
+                let own = mask("DeprecationSummary");
+                let tree = TagTree::node(own, Children::Map(deprecator.into_iter().collect()));
+                (i, tree.unwrap_or(TagTree::Leaf(own)))
+            })
+            .collect();
+        masks.extend(
+            TagTree::node(TagSetId::NONE, Children::Seq(items)).map(|t| ("deprecations", t)),
+        );
+    }
+    if masks.is_empty() {
+        return tree;
+    }
+    let (own, mut children) = match tree {
+        Some(TagTree::Node(own, Children::Map(entries))) => (own, entries.into_iter().collect()),
+        Some(tree) => (tree.own(), Vec::new()),
+        None => (TagSetId::NONE, Vec::new()),
+    };
+    children.retain(|(key, _): &(String, TagTree)| masks.iter().all(|(masked, _)| key != masked));
+    children.extend(masks.into_iter().map(|(key, tree)| (key.to_string(), tree)));
+    TagTree::node(own, Children::Map(children.into()))
 }

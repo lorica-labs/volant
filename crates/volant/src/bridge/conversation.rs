@@ -146,6 +146,10 @@ fn outcome(mut reply: Value) -> Result<Value, BridgeError> {
             )),
         });
     }
+    // The deprecations a plugin raised while it ran, for the result of the task under way.
+    if let Some(Value::Array(said)) = reply.get_mut("deprecations") {
+        crate::playbook::note_shown_deprecations(std::mem::take(said));
+    }
     match reply.get_mut("value") {
         Some(value) => Ok(value.take()),
         None => Err(BridgeError::Helper(

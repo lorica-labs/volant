@@ -52,6 +52,10 @@ pub struct TagSet {
     /// cannot say this, as a string a playbook builds from its own values is untrusted too. It has
     /// no counterpart in ansible-core, so no tag name shows it.
     pub from_host: bool,
+    /// The ansible-core object a registered result holds here, which a template sees as a plain
+    /// value and `ansible._protomatter.unmask` gives back: `WarningSummary`, `DeprecationSummary`
+    /// or `PluginInfo`. A mask, not a tag, so no tag name shows it.
+    pub masked: Option<&'static str>,
 }
 
 /// The `Deprecated` tag a module puts on a value it returns.
@@ -201,6 +205,9 @@ pub fn intern(set: TagSet) -> TagSetId {
     if set.deprecated.is_some() {
         ANY_DEPRECATED.store(true, std::sync::atomic::Ordering::Relaxed);
     }
+    if set.masked.is_some() {
+        ANY_MASKED.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     let mut tables = tables_mut();
     if let Some(&id) = tables.set_ids.get(&set) {
         return TagSetId(id);
@@ -217,6 +224,13 @@ static ANY_DEPRECATED: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 /// Whether this process has interned a set with `Deprecated`.
 pub fn any_deprecated() -> bool {
     ANY_DEPRECATED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+static ANY_MASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether this process has interned a set with a mask.
+pub fn any_masked() -> bool {
+    ANY_MASKED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Whether the set `id` names holds `TrustedAsTemplate`.

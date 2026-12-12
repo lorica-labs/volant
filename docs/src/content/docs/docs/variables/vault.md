@@ -15,7 +15,9 @@ Volant reads and writes the vault 1.1 and 1.2 formats of ansible-core 2.19.12. T
 | `[defaults] vault_password_file`, `vault_identity_list` | The same, from `ansible.cfg`. |
 | `ANSIBLE_VAULT_PASSWORD_FILE`, `ANSIBLE_VAULT_IDENTITY_LIST` | The same, from the environment. |
 
-Every password is tried on every vaulted value, whatever its label.
+Every password is tried on every vaulted value, whatever its label. `vault_id_match` (`ANSIBLE_VAULT_ID_MATCH`) changes that: only the password under the value's own label is tried. As in ansible-core, any value but an empty one turns it on, `0` and `False` included.
+
+A password given without a label, and a `1.1` header, are under the label in `vault_identity` (`ANSIBLE_VAULT_IDENTITY`), `default` unless set.
 
 ## What is decrypted
 
@@ -39,10 +41,11 @@ A value that came back from a managed host is never decrypted with the run's sec
 `volant vault encrypt`, `decrypt` and `view` work on the same files as `ansible-vault`: a file encrypted by one is read by the other, with the default id and with a label.
 
 - `encrypt` replaces each file with its vault text and `decrypt` with its plaintext. Both leave the result at mode `0600` and print nothing; on a terminal they say `Encryption successful` or `Decryption successful` on standard error. A file without a final newline comes back without one.
-- The header is `$ANSIBLE_VAULT;1.1;AES256` for the default id and `$ANSIBLE_VAULT;1.2;AES256;LABEL` for another. `--vault-id LABEL@SOURCE` sets the label. With more than one `--vault-id`, `--encrypt-vault-id` (or `vault_encrypt_identity`, `ANSIBLE_VAULT_ENCRYPT_IDENTITY`) picks the one that encrypts; without it the command exits 5.
+- The header is `$ANSIBLE_VAULT;1.1;AES256` for the id `default` and `$ANSIBLE_VAULT;1.2;AES256;LABEL` for another. `--vault-id LABEL@SOURCE` sets the label, and `vault_identity` sets it for a password given none. With more than one `--vault-id`, `--encrypt-vault-id` (or `vault_encrypt_identity`, `ANSIBLE_VAULT_ENCRYPT_IDENTITY`) picks the one that encrypts; without it the command exits 5.
 - `--output FILE` writes there and leaves the source alone, `--output -` writes to standard output, and no file name, or `-`, reads standard input.
 - `view` prints each file's plaintext. On a terminal it goes through the pager: `PAGER`, else `ANSIBLE_PAGER`, else `[defaults] pager`, else `less`.
 - Without any password source the command asks for it. `encrypt` asks twice, as `New Vault password: ` and `Confirm New Vault password: `.
+- Each encryption draws a random salt. `vault_encrypt_salt` (`ANSIBLE_VAULT_ENCRYPT_SALT`) fixes it, for `edit`, `rekey`, `encrypt_string` and the `vault` filter too.
 - `-v` prints the configuration file in use and `-vv` the version. The extra lines of `-vvvv` are not printed.
 
 ## Creating, editing and rekeying files

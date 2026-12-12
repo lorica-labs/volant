@@ -1,5 +1,5 @@
 ---
-sourceHash: 816a7dc4848a
+sourceHash: 4e2f407d4411
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -226,6 +226,18 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="vault_encrypt_identity" id="defaults-vault-encrypt-identity" flag="--encrypt-vault-id" env="ANSIBLE_VAULT_ENCRYPT_IDENTITY">
   未给出 `--encrypt-vault-id` 时，`volant vault encrypt` 使用的 vault id。见 [Vault](/zh-cn/docs/variables/vault/#加密和查看文件)。
+</Option>
+
+<Option name="vault_identity" id="defaults-vault-identity" default="default" env="ANSIBLE_VAULT_IDENTITY">
+  未给出标签的密码（例如 `--vault-password-file` 给出的密码）以及 `1.1` 头部所用的标签。见 [Vault](/docs/variables/vault/)。
+</Option>
+
+<Option name="vault_id_match" id="defaults-vault-id-match" env="ANSIBLE_VAULT_ID_MATCH">
+  设为任何非空值时，只有与加密值标签相同的密码才能打开它。
+</Option>
+
+<Option name="vault_encrypt_salt" id="defaults-vault-encrypt-salt" env="ANSIBLE_VAULT_ENCRYPT_SALT">
+  每次加密用它代替随机盐，因此相同的文本和密码得到相同的密文。
 </Option>
 
 <Option name="editor" id="defaults-editor" env="ANSIBLE_EDITOR, EDITOR">

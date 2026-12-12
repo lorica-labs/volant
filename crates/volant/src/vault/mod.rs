@@ -12,8 +12,9 @@ use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
 mod format;
 mod load;
+mod policy;
 
-pub use format::{decrypt, encrypt, encrypt_with_salt};
+pub use format::{decrypt, encrypt, encrypt_with_salt, label_of};
 pub use load::{Request, absolute, load, load_labelled, normalize};
 
 const HEADER: &[u8] = b"$ANSIBLE_VAULT";
@@ -30,14 +31,26 @@ impl fmt::Display for VaultError {
 
 impl std::error::Error for VaultError {}
 
-/// The passwords of a run. Every one is tried on every piece of data, whatever its label: the
-/// reference does not match labels strictly (measured).
+/// The passwords of a run, each with its label. Every one is tried on every piece of data,
+/// whatever its label, unless `vault_id_match` is set.
 #[derive(Default, Clone)]
-pub struct Secrets(Vec<Vec<u8>>);
+pub struct Secrets(Vec<(String, Vec<u8>)>);
 
 impl Secrets {
+    /// Passwords given no label: they take `vault_identity`.
+    #[cfg(test)]
     pub fn new(passwords: Vec<Vec<u8>>) -> Self {
-        Self(passwords)
+        let identity = &policy::policy().identity;
+        Self(
+            passwords
+                .into_iter()
+                .map(|p| (identity.clone(), p))
+                .collect(),
+        )
+    }
+
+    pub fn labelled(secrets: Vec<(String, Vec<u8>)>) -> Self {
+        Self(secrets)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -47,7 +60,7 @@ impl Secrets {
     /// The first secret, the one the `vault` filter and `encrypt` use when none is named.
     #[cfg(test)]
     pub fn first(&self) -> Option<&[u8]> {
-        self.0.first().map(Vec::as_slice)
+        self.0.first().map(|(_, secret)| secret.as_slice())
     }
 }
 

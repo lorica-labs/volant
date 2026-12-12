@@ -71,8 +71,7 @@ pub(crate) fn status(runtimes: &Path, manifest: &manifest::Manifest) -> String {
             crate::python::crossing::distro_name().unwrap_or_else(|| "the default".to_owned())
         ));
     }
-    // The extras a Windows controller would need are not installed there yet.
-    if let Some(done) = installed.as_ref().filter(|_| !cfg!(windows)) {
+    if let Some(done) = &installed {
         let sets = extras::installed_sets(&done.dir);
         lines.push(if sets.is_empty() {
             "  extras: none (`volant runtime install --extras windows,network` adds them)"

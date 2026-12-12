@@ -1,5 +1,5 @@
 ---
-sourceHash: 5f9a6ab732b2
+sourceHash: 83e6041eb39b
 title: Volant unter Windows
 description: Was ein Windows-Controller in WSL startet, welche Distribution er wählt und wie er ein Skript von einer Datendatei unterscheidet.
 ---
@@ -39,6 +39,6 @@ Der Helfer liest Ihr Projekt über `/mnt/<Laufwerk>`, was langsamer ist als die 
 
 `volant runtime` arbeitet mit der Runtime in der Distribution. Sie liegt dort in `~/.local/share/volant/runtime`, oder in `$XDG_DATA_HOME/volant/runtime`, wenn die Distribution es setzt, und belegt etwa 155 MB auf der Platte der Distribution. Die Downloads, die Hash-Prüfungen, das Entpacken, die pip-Installation und die Installationssperre laufen alle in der Distribution, mit deren `curl` oder `wget`, `tar` und `sha256sum`: Windows lädt nichts herunter. Der Build passt zur C-Bibliothek der Distribution, glibc oder musl, und zu ihrer Architektur, mit denselben Pins wie unter Linux. Auf einem Rechner mit bereits laufender Distribution dauerte eine frische Installation 5,4 Sekunden.
 
-`volant runtime pack` schreibt das Archiv an den Windows-Pfad, den Sie angeben, und `volant runtime install --from` liest eines von einem Windows-Pfad. `volant runtime status` nennt die Distribution und zeigt die Pfade darin. `--extras` und `--collections` gibt es unter Windows noch nicht.
+`volant runtime pack` schreibt das Archiv an den Windows-Pfad, den Sie angeben, und `volant runtime install --from` liest eines von einem Windows-Pfad. `volant runtime status` nennt die Distribution und zeigt die Pfade darin. `--extras` installiert seine Wheel-Sets in die Laufzeit in der Distribution, also braucht ein WinRM- oder PSRP-Host auch hier `volant runtime install --extras windows`. `--collections` installiert in das Verzeichnis `collections` der Laufzeit in der Distribution: Volant liest es über `\\wsl.localhost\<distro>`, der Helfer liest es an Ort und Stelle. Unter Windows wird ein Link im Archiv einer Collection als Kopie der Datei installiert, auf die er zeigt, und ein Link auf ein Verzeichnis wird ausgelassen.
 
 Eine Distribution ohne `curl` oder `wget`, ohne `tar`, mit einem Home, das sie nicht beschreiben kann, oder mit voller Platte schlägt mit der Meldung des Programms fehl, das gescheitert ist, und mit dem Namen der Distribution. Um die Runtime zu entfernen, führen Sie `volant runtime remove --all` aus, oder löschen Sie `~/.local/share/volant/runtime` in der Distribution.

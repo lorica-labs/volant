@@ -162,6 +162,42 @@ install-from) # id archive ansible-core: prints the record between `record` and 
     fi
     printf 'installed %s\n' "$D"
     ;;
+extras) # id set modules entry [name version url sha256 file]...: entry is the set's record, as JSON
+    R=$(root) ID=$1
+    D=$R/$ID
+    P=$D/python/bin/python3
+    installed "$D" || fail "$ID is not installed: run \`volant runtime install\` first"
+    lock
+    set=$2 modules=$3 entry=$4
+    shift 4
+    has='import json, sys; sys.exit(sys.argv[2] not in json.load(open(sys.argv[1])).get("extras", {}))'
+    if py "$P" -c "$has" "$D/RUNTIME.json" "$set" 2>/dev/null; then exit 0; fi
+    work
+    say "Installing the \"$set\" runtime extras into $ID ..."
+    list=$W/requirements.txt
+    : > "$list" || fail "sh could not write $list: check the free disk space"
+    while [ $# -ge 5 ]; do
+        fetch "$3" "$4" "$W/$5"
+        printf '%s==%s --hash=sha256:%s\n' "$1" "$2" "$4" >> "$list"
+        shift 5
+    done
+    py "$P" -m pip install --isolated --no-cache-dir --no-index --find-links "$W" \
+        --require-hashes --only-binary :all: --no-deps --no-warn-script-location --quiet \
+        --requirement "$list" 2>"$W/pip.err" \
+        || fail "pip could not install the \"$set\" extras into the runtime: $(cat "$W/pip.err"); check the free disk space, then run \`volant runtime install --extras $set\` again"
+    py "$P" -c "import $modules" 2>"$W/probe.err" \
+        || fail "the runtime does not import $modules after the \"$set\" extras were installed: $(cat "$W/probe.err")"
+    add='import json, os, sys
+path, name, entry = sys.argv[1:]
+with open(path) as f:
+    record = json.load(f)
+record.setdefault("extras", {})[name] = json.loads(entry)
+with open(path + ".partial", "w") as f:
+    f.write(json.dumps(record, indent=2) + "\n")
+os.replace(path + ".partial", path)'
+    py "$P" -c "$add" "$D/RUNTIME.json" "$set" "$entry" 2>"$W/record.err" \
+        || fail "the runtime could not add the \"$set\" extras to $D/RUNTIME.json: $(cat "$W/record.err"); check the free disk space"
+    ;;
 pack) # id file
     R=$(root) ID=$1
     installed "$R/$ID" || fail "$ID is not installed: run \`volant runtime install\` first, then pack it"

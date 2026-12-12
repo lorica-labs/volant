@@ -237,8 +237,22 @@ impl Tarball {
         }
         #[cfg(unix)]
         std::os::unix::fs::symlink(&link, target).map_err(io)?;
+        // Without links, a link to a file is a copy of that member, taken from the archive since
+        // the member may come later in it. A link to a directory is left out.
         #[cfg(not(unix))]
-        std::fs::copy(&resolved, target).map_err(io)?;
+        {
+            let base = Path::new(name).parent().unwrap_or(Path::new(""));
+            let key = folded(&base.join(&link))
+                .to_string_lossy()
+                .replace('\\', "/");
+            if let Some(file) = self
+                .members
+                .get(&key)
+                .filter(|m| m.kind != tar::EntryType::Directory)
+            {
+                std::fs::write(target, &file.data).map_err(io)?;
+            }
+        }
         Ok(())
     }
 }

@@ -1,5 +1,5 @@
 ---
-sourceHash: 5f9a6ab732b2
+sourceHash: 83e6041eb39b
 title: Windows 上的 Volant
 description: Windows 控制端在 WSL 中运行什么、选择哪个发行版，以及如何区分脚本和数据文件。
 ---
@@ -39,6 +39,6 @@ ansible-core 不能在 Windows 上运行，所以 Python 辅助进程在发行�
 
 `volant runtime` 操作发行版中的运行时。它位于发行版里的 `~/.local/share/volant/runtime`，发行版设置了 `$XDG_DATA_HOME` 时则位于 `$XDG_DATA_HOME/volant/runtime`，占用发行版磁盘约 155 MB。下载、哈希校验、解包、pip 安装和安装锁都在发行版中运行，使用它的 `curl` 或 `wget`、`tar` 和 `sha256sum`：Windows 不下载任何东西。构建与发行版的 C 库（glibc 或 musl）和架构相匹配，固定的版本与 Linux 上相同。在一台机器上，发行版已经运行时，一次全新安装用了 5.4 秒。
 
-`volant runtime pack` 把归档写到你给出的 Windows 路径，`volant runtime install --from` 从 Windows 路径读取归档。`volant runtime status` 会给出发行版的名字，并显示发行版中的路径。`--extras` 和 `--collections` 在 Windows 上暂不可用。
+`volant runtime pack` 把归档写到你给出的 Windows 路径，`volant runtime install --from` 从 Windows 路径读取归档。`volant runtime status` 会给出发行版的名字，并显示发行版中的路径。`--extras` 把它的 wheel 集安装进发行版中的运行时，所以 WinRM 或 PSRP 主机在这里同样需要 `volant runtime install --extras windows`。`--collections` 安装到发行版中运行时的 `collections` 目录：Volant 通过 `\\wsl.localhost\<distro>` 读取它，助手则在原处读取。在 Windows 上，集合归档中的链接会安装为其指向文件的副本，指向目录的链接会被略过。
 
 发行版缺少 `curl` 和 `wget`、缺少 `tar`、home 无法写入或磁盘已满时，会以失败程序的消息和发行版的名字报错。要删除运行时，运行 `volant runtime remove --all`，或删除发行版中的 `~/.local/share/volant/runtime`。

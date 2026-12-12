@@ -18,13 +18,14 @@ fn tarball(
     let mut listed = vec![
         serde_json::json!({"name": ".", "ftype": "dir", "chksum_type": null, "chksum_sha256": null, "format": 1}),
     ];
+    // Links first: a link may come before the file it points to, as in `ansible.posix`.
+    for (name, _) in links {
+        listed.push(serde_json::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": "", "format": 1}));
+    }
     for (name, _, data) in files {
         listed.push(serde_json::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": format!("{:x}", Sha256::digest(data)), "format": 1}));
     }
     for name in extra_listed {
-        listed.push(serde_json::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": "", "format": 1}));
-    }
-    for (name, _) in links {
         listed.push(serde_json::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": "", "format": 1}));
     }
     let files_json =
@@ -141,6 +142,26 @@ fn a_link_that_leaves_the_collection_is_refused() {
         ))
     );
     assert!(!dest.exists());
+}
+
+/// A link listed before the file it points to reads as that file once installed: a link where
+/// the system has them, a copy on Windows.
+#[test]
+fn a_link_before_its_target_reads_as_the_target() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let path = tarball(
+        dir.path(),
+        &[("tests/remote.sh", 0o644, b"echo remote\n")],
+        &[],
+        &[("tests/aix.sh", "remote.sh")],
+    );
+    let (tar, _) = Tarball::open(&path).expect("opens");
+    let dest = dir.path().join("cols/ansible_collections/acme/demo");
+    tar.install(&dest).expect("installs");
+    assert_eq!(
+        std::fs::read_to_string(dest.join("tests/aix.sh")).expect("there"),
+        "echo remote\n"
+    );
 }
 
 #[test]

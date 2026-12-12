@@ -1,5 +1,5 @@
 ---
-sourceHash: 5f9a6ab732b2
+sourceHash: 83e6041eb39b
 title: Volant en Windows
 description: Qué ejecuta un controlador Windows en WSL, qué distribución elige y cómo distingue un script de un archivo de datos.
 ---
@@ -39,6 +39,6 @@ El helper lee tu proyecto a través de `/mnt/<unidad>`, que es más lento que el
 
 `volant runtime` actúa sobre el runtime de la distribución. Vive allí en `~/.local/share/volant/runtime`, o en `$XDG_DATA_HOME/volant/runtime` cuando la distribución lo define, y ocupa unos 155 MB del disco de la distribución. Las descargas, las comprobaciones de hash, el desempaquetado, la instalación con pip y el bloqueo de instalación se ejecutan todos en la distribución, con sus `curl` o `wget`, `tar` y `sha256sum`: Windows no descarga nada. La compilación corresponde a la biblioteca C de la distribución, glibc o musl, y a su arquitectura, con los mismos pines que en Linux. En una máquina, con la distribución ya en marcha, una instalación nueva tardó 5,4 segundos.
 
-`volant runtime pack` escribe el archivo en la ruta de Windows que indiques, y `volant runtime install --from` lee uno desde una ruta de Windows. `volant runtime status` nombra la distribución y muestra las rutas que contiene. `--extras` y `--collections` todavía no están disponibles en Windows.
+`volant runtime pack` escribe el archivo en la ruta de Windows que indiques, y `volant runtime install --from` lee uno desde una ruta de Windows. `volant runtime status` nombra la distribución y muestra las rutas que contiene. `--extras` instala sus conjuntos de wheels en el runtime de la distribución, así que un host WinRM o PSRP también necesita `volant runtime install --extras windows` aquí. `--collections` instala en el directorio `collections` del runtime, dentro de la distribución: Volant lo lee a través de `\\wsl.localhost\<distro>` y el helper lo lee en su sitio. En Windows, un enlace del archivo de una colección se instala como copia del fichero al que apunta, y un enlace a un directorio se omite.
 
 Una distribución sin `curl` ni `wget`, sin `tar`, con un home en el que no puede escribir o con el disco lleno falla con el mensaje del programa que falló y el nombre de la distribución. Para eliminar el runtime, ejecuta `volant runtime remove --all`, o borra `~/.local/share/volant/runtime` dentro de la distribución.

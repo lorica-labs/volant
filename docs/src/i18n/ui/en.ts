@@ -92,7 +92,7 @@ export const en = {
       'Volant checks the whole playbook before it connects. Most of what this release cannot run is named there, with the play or task it is in, and the run stops with code 4. Nothing has changed on any host.',
     refusalCheck:
       '<code>--syntax-check</code> and the listings never stop on what is not supported, and <code>--check</code> with <code>--diff</code> shows what a real run would change. <a class="text-link" href="/docs/start/compatibility/">Check a project</a>',
-    refusalCaption: 'Real output of Volant 0.1.0-alpha.10, for a play that asks for a strategy this release does not have.',
+    refusalCaption: 'Real output of Volant 0.1.0-alpha.14, for a task that uses a keyword this release does not support there yet.',
     runtime: [
       ['What it fetches', 'its own Python and ansible-core, about 155 MB, the first time a playbook needs Python'],
       ['How it checks it', 'every file against a hash pinned in the release'],

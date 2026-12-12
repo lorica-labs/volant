@@ -7,6 +7,7 @@ import starlightChangelogs from 'starlight-changelogs';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
 import starlightScrollToTop from 'starlight-scroll-to-top';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { sep } from 'node:path';
 import { shareAlt } from './src/lib/bench.ts';
@@ -63,6 +64,31 @@ const fallbacks = locales
       .filter((file) => !existsSync(new URL(`./src/content/docs/${l.code}/docs/${file}`, import.meta.url)))
       .map((file) => `/${l.code}/docs/${file.replace(/(index)?\.mdx?$/, '')}`.replace(/\/?$/, '/')),
   );
+// When each documentation page and blog post last changed, from git, for the sitemap's lastmod.
+// The site job checks out the whole history; without git the sitemap simply has no dates.
+const changed = new Map();
+try {
+  let date;
+  const log = execFileSync('git', ['log', '--format=%cI', '--name-only', '--', 'src/content'], {
+    cwd: new URL('.', import.meta.url),
+    encoding: 'utf8',
+  });
+  for (const line of log.split('\n')) {
+    if (/^\d{4}-\d\d-\d\dT/.test(line)) date = line;
+    else if (line && !changed.has(line)) changed.set(line, date);
+  }
+} catch {}
+const lastChange = (path) => {
+  const doc = path.match(/^\/(?:([a-z-]+)\/)?docs\/(.*?)\/?$/);
+  const post = path.match(/^\/blog\/([^/]+)\/$/);
+  const dir = doc && `docs/src/content/docs/${doc[1] ? `${doc[1]}/` : ''}docs/`;
+  const stems = doc ? [`${dir}${doc[2] || 'index'}`, `${dir}${doc[2]}/index`] : post ? [`docs/src/content/blog/${post[1]}`] : [];
+  for (const stem of stems) {
+    const date = changed.get(`${stem}.md`) ?? changed.get(`${stem}.mdx`);
+    if (date) return date;
+  }
+};
+
 const inSitemap = (page) => {
   const path = new URL(page).pathname;
   return !path.includes('...latest') && !/^\/[^/]+\/docs\/changelog\//.test(path) && !fallbacks.includes(path);
@@ -100,6 +126,10 @@ export default defineConfig({
         locales: Object.fromEntries(locales.map((l) => [l.code === 'en' ? 'root' : l.code, l.lang])),
       },
       filter: inSitemap,
+      serialize: (item) => {
+        const date = lastChange(new URL(item.url).pathname);
+        return date ? { ...item, lastmod: date } : item;
+      },
     }),
     starlight({
       title: 'Volant',

@@ -1,7 +1,7 @@
-// A real run, recorded with `volant playbook -i inventory.ini site.yml` on Volant 0.1.0-alpha.10,
+// A real run, recorded with `volant playbook -i inventory.ini site.yml` on Volant 0.1.0-alpha.14,
 // five hosts over a local connection. The output below is what it printed, trailing spaces aside; the console
 // on the home page replays it at reading speed. Record it again if the output format changes.
-export const recordedWith = 'Volant 0.1.0-alpha.10';
+export const recordedWith = 'Volant 0.1.0-alpha.14';
 
 export const hosts = ['web1', 'web2', 'web3', 'db1', 'db2'];
 

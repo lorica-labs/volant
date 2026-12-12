@@ -335,6 +335,10 @@ A file that exists but cannot be read is skipped, and the run continues with the
   The flags given to that program, in place of `-H` for `sudo` and of none for `su`. A blank value gives no flags at all.
 </Option>
 
+<Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
+  Escalate even when `become_user` is the user the connection logs in as. Off by default: such a task then runs without escalating, as in ansible-core. A word other than `y`, `yes`, `on`, `true`, `t` and `1` reads as off.
+</Option>
+
 ## [ssh_connection]
 
 <Option name="usetty" id="ssh-connection-usetty" default="true" env="ANSIBLE_SSH_USETTY">

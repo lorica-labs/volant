@@ -1,0 +1,4 @@
+# `ANSIBLE_BECOME_ALLOW_SAME_USER` escalates even to the user the task already connects as.
+args: [-i, inv.ini, play.yml]
+env: {"ANSIBLE_BECOME_ALLOW_SAME_USER": "1"}
+needs: ["sudo"]

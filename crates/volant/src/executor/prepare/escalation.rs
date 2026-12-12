@@ -5,7 +5,9 @@ use serde_json::Value;
 
 use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};
-use crate::transport::{BecomeMethod, ConnectionDefaults, Escalation, first_set, secret_text};
+use crate::transport::{
+    BecomeMethod, ConnectionDefaults, Escalation, Transport, first_set, secret_text,
+};
 use crate::vars::{HostVars, host_setting, omit_token};
 
 use super::late::keyword_bool;
@@ -56,6 +58,21 @@ pub(super) fn escalation_for(
         }
     }
     Ok(chosen.flatten())
+}
+
+/// No escalation in place of one to the user `transport` already logs in as. Measured on
+/// ansible-core 2.19.12: such a task runs without `sudo`, so `SUDO_USER` is unset and a host where
+/// that user needs a `sudo` password asks for none. `become_allow_same_user` escalates anyway.
+/// A connection whose user nobody configured, or that did not resolve, escalates.
+pub(super) fn unless_logged_in(
+    escalation: Option<Escalation>,
+    transport: Option<&Transport>,
+    defaults: &ConnectionDefaults,
+) -> Option<Escalation> {
+    let escalation = escalation?;
+    let login = transport.and_then(Transport::login_user);
+    let same = !escalation.user.is_empty() && login.as_deref() == Some(escalation.user.as_str());
+    (defaults.become_allow_same_user || !same).then_some(escalation)
 }
 
 /// The plugin that runs `task` on this host. Pipelining turned off in the host's variables asks for

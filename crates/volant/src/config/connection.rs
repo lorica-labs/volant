@@ -30,4 +30,8 @@ pub(super) fn env(config: &mut Config) {
     if let Some(flags) = word("ANSIBLE_BECOME_FLAGS") {
         config.become_flags = Some(flags);
     }
+    // A word the reference does not know reads as false, as an empty one does.
+    if let Ok(flag) = std::env::var("ANSIBLE_BECOME_ALLOW_SAME_USER") {
+        config.become_allow_same_user = super::settings::callback_flag(&flag);
+    }
 }

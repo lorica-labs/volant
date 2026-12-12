@@ -393,6 +393,8 @@ sudo -H <form> -u <user> -- volant-agent
 
 The escalated agent is kept until the end of the play, so a play of escalated tasks pays for `sudo` once per host.
 
+A task that would become the user the connection already logs in as runs without escalating, as under ansible-core. That user is `ansible_user`, the `remote_user` keyword or `-u` for a remote connection, and the controller's own user over `local`. A connection with no user set still escalates. `become_allow_same_user` escalates in every case.
+
 Over a `local` connection `sudo` runs as ansible-core's local connection runs it. There is no probe: the agent starts behind a shell that first prints a success line, as ansible-core's command prints its `BECOME-SUCCESS-<random>`, so nothing a `become_exe` wrapper prints first is read as the agent's output. With a password, `sudo` gets `-S -p "[sudo via ansible, key=<random>] password:"`, and the password goes out when that prompt shows on stdout or stderr. Without one it gets `-S -n`. `ansible_local_become_success_timeout` limits the wait for the success line, 10 seconds by default. A `raw` task that escalates through that agent shows in its `stderr` what `sudo` printed there after the prompt. With `ansible_local_become_strip_preamble: false` it shows everything both streams said before the agent started, prompt and success line included, and such tasks get an agent of their own.
 
 ### Which setting wins

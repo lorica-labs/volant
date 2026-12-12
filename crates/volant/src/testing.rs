@@ -112,6 +112,7 @@ pub(crate) fn defaults() -> ConnectionDefaults {
         connect_timeout: Duration::from_secs(10),
         r#become: false,
         become_user: "root".into(),
+        become_allow_same_user: false,
         become_method: "sudo".into(),
         become_exe: None,
         become_flags: None,

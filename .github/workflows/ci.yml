@@ -161,6 +161,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        # Only main saves the Rust caches, in every job below too: the caches of pull request
+        # refs filled the 10 GB the repository gets and pushed out the ones main had saved.
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: cargo-deny,cargo-machete,typos,taplo,zizmor,just
@@ -185,16 +189,17 @@ jobs:
   # The steps are skipped, not the job: a skipped matrix job reports as `test`, never as
   # `test (ubuntu-latest)` or `test (macos-latest)`, the names the required checks wait for.
   test:
-    name: test (${{ matrix.os }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
+    name: test (${{ matrix.name }})
     needs: changes
     strategy:
       fail-fast: false
-      # The macOS runner has 3 cores and took about 6 minutes over the suite: two shards, each
-      # building from the cache and running half the tests, take it off the path to a merge.
-      # Without a code change only the Linux entry runs, its steps skipped, so a documentation
-      # pull request waits for no macOS runner; `test (macos-latest)` below still reports.
+      # One macOS job: its tests take under two minutes, and a second shard only repeated the setup
+      # and the build while holding a second macOS runner, of which an account gets five at once.
+      # The macOS entry is named `macos` so that `test (macos-latest)` below stays the one check of
+      # that name. Without a code change only the Linux entry runs, its steps skipped, so a
+      # documentation pull request waits for no macOS runner; `test (macos-latest)` still reports.
       matrix:
-        include: ${{ fromJSON(needs.changes.outputs.code == 'true' && '[{"os":"ubuntu-latest"},{"os":"macos-latest","shard":"1/2"},{"os":"macos-latest","shard":"2/2"}]' || '[{"os":"ubuntu-latest"}]') }}
+        include: ${{ fromJSON(needs.changes.outputs.code == 'true' && '[{"os":"ubuntu-latest","name":"ubuntu-latest"},{"os":"macos-latest","name":"macos"}]' || '[{"os":"ubuntu-latest","name":"ubuntu-latest"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -209,6 +214,9 @@ jobs:
       - if: needs.changes.outputs.code == 'true'
         uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Shared with refactor-guard, which runs on pull requests only and so never saves.
+          cache-shared-key: test-${{ matrix.os }}
           components: llvm-tools-preview
       - if: needs.changes.outputs.code == 'true'
         uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
@@ -225,9 +233,8 @@ jobs:
       - if: needs.changes.outputs.code == 'true' && (matrix.os != 'ubuntu-latest' || github.event_name == 'pull_request')
         env:
           NEXTEST_PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'default' }}
-          SHARD: ${{ matrix.shard }}
-        run: cargo nextest run --workspace --no-tests=fail ${SHARD:+--partition "count:$SHARD"}
-      - if: needs.changes.outputs.code == 'true' && matrix.shard == '1/2'
+        run: cargo nextest run --workspace --no-tests=fail
+      - if: needs.changes.outputs.code == 'true' && matrix.os == 'macos-latest'
         name: The windows extras install into the runtime
         run: |
           set -euo pipefail
@@ -275,6 +282,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-shared-key: test-ubuntu-latest
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,just
@@ -303,6 +313,7 @@ jobs:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           target: x86_64-unknown-linux-musl
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
       - run: cargo build --workspace --target x86_64-unknown-linux-musl
@@ -320,6 +331,7 @@ jobs:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           toolchain: "1.99"
       - run: cargo check --workspace --all-targets
 
@@ -333,6 +345,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo publish --dry-run --workspace
 
   # The controller as a release builds it: static, with the agent inside.
@@ -341,12 +355,19 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Fat LTO over one codegen unit took the build to nearly four minutes. What the jobs below
+      # check, a static binary with the agent inside, does not depend on it; the release builds
+      # keep it.
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           target: x86_64-unknown-linux-musl
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
       - name: Build the static controller with the agent embedded
@@ -586,6 +607,7 @@ jobs:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           target: ${{ matrix.arch }}-unknown-linux-gnu
           rustflags: ""
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
@@ -618,12 +640,16 @@ jobs:
         part: [e2e, needs]
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # As in the test job: most of these tests wait on sshd, sudo or a child process.
+      NEXTEST_TEST_THREADS: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           target: x86_64-unknown-linux-musl
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
@@ -744,6 +770,7 @@ jobs:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           target: x86_64-unknown-linux-musl
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:

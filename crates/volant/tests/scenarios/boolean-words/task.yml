@@ -1,0 +1,45 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - debug:
+            msg: no_log
+          no_log: maybe
+      rescue:
+        - debug:
+            var: ansible_failed_task.no_log
+    - block:
+        - debug:
+            msg: run_once
+          run_once: maybe
+      rescue:
+        - debug:
+            var: ansible_failed_task.run_once
+    - block:
+        - debug:
+            msg: any_errors_fatal
+          any_errors_fatal: maybe
+      rescue:
+        - debug:
+            var: ansible_failed_task.any_errors_fatal
+    - block:
+        - debug:
+            msg: ignore_unreachable
+          ignore_unreachable: maybe
+      rescue:
+        - debug:
+            var: ansible_failed_task.ignore_unreachable
+    - block:
+        - debug:
+            msg: delegate_facts
+          delegate_facts: maybe
+      rescue:
+        - debug:
+            var: ansible_failed_task.delegate_facts
+    - block:
+        - debug:
+            msg: inner
+      rescue:
+        - debug:
+            msg: the rescue reads the word too
+      no_log: maybe

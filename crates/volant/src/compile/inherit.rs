@@ -65,6 +65,20 @@ fn layered_keyword<T: Copy>(
     (value, template.clone())
 }
 
+/// Whether `task` writes the boolean keyword `key`, as a literal or as text that waits.
+fn writes(task: &PlayTask, key: &str) -> bool {
+    let literal = match key {
+        "become" => task.r#become,
+        "no_log" => task.no_log,
+        "run_once" => task.run_once,
+        "any_errors_fatal" => task.any_errors_fatal,
+        "ignore_unreachable" => task.ignore_unreachable,
+        "delegate_facts" => task.delegate_facts,
+        _ => None,
+    };
+    literal.is_some() || task.deferred.text(key).is_some()
+}
+
 /// One task with the keywords of everything above it folded in. The inner value wins wherever it
 /// says anything, and `when` concatenates outer first: measured on ansible-core 2.19.12, a block
 /// with a false `when` and a task with a true one skips reporting the **block's** condition as
@@ -149,15 +163,16 @@ pub(super) fn merge(outer: &PlayTask, inner: &PlayTask) -> PlayTask {
         .clone()
         .or_else(|| outer.collections.clone());
     task.connect = inner.connect.over(&outer.connect);
-    if inner.r#become.is_none() && inner.deferred.r#become.is_none() {
-        task.deferred
-            .become_origin
-            .clone_from(&outer.deferred.become_origin);
-    }
     (task.r#become, task.deferred.r#become) = layered_keyword(
         (inner.r#become, &inner.deferred.r#become),
         (outer.r#become, &outer.deferred.r#become),
     );
+    // A keyword the inner layer does not write keeps the place the outer layer wrote it at.
+    for (key, origin) in &outer.deferred.origins {
+        if !writes(inner, key) {
+            task.deferred.origins.insert(key, origin.clone());
+        }
+    }
     task.become_user = inner
         .become_user
         .clone()

@@ -88,24 +88,19 @@ fn when_causes(task: &PlayTask, message: &str) -> Option<Value> {
 /// `notify`). A keyword whose value has no recorded place has no chain.
 fn keyword_causes(task: &PlayTask, message: &str) -> Option<Value> {
     let sentence = message.strip_prefix("Task failed: ").unwrap_or(message);
-    let key = sentence
-        .strip_prefix(super::item::KEYWORD_ERROR)?
-        .strip_prefix('\'')?
-        .split('\'')
-        .next()?;
-    let origin = match key {
-        "become" => task.deferred.become_origin.as_ref(),
-        _ => task.value_origins.get(key),
-    }?;
-    // A literal `timeout` that is no number, and a `become` that does not convert: measured, the
-    // keyword's sentence and the value's, both at the value, as for `retries` (`run::retry`).
+    let key = keyword_named(sentence)?;
+    let flag = task.deferred.origins.get(key);
+    let origin = flag.or_else(|| task.value_origins.get(key))?;
+    // A literal `timeout` that is no number, and a boolean keyword such as `become` or `no_log`
+    // that does not convert: measured, the keyword's sentence and the value's, both at the value,
+    // as for `retries` (`run::retry`).
     let literal_timeout = key == "timeout"
         && task
             .deferred
             .timeout
             .as_deref()
             .is_some_and(|raw| !Templar::is_template(raw));
-    if (literal_timeout || key == "become")
+    if (literal_timeout || flag.is_some())
         && let Some(value) = sentence.strip_prefix(&format!("Error processing keyword '{key}': "))
     {
         return Some(serde_json::json!([
@@ -122,6 +117,15 @@ fn keyword_causes(task: &PlayTask, message: &str) -> Option<Value> {
         Some(origin),
         None
     )]))
+}
+
+/// The keyword an `Error processing keyword '...'` sentence names.
+fn keyword_named(sentence: &str) -> Option<&str> {
+    sentence
+        .strip_prefix(super::item::KEYWORD_ERROR)?
+        .strip_prefix('\'')?
+        .split('\'')
+        .next()
 }
 
 /// Makes `result` the error of a `loop_control` keyword that read a missing name or rendered a
@@ -146,6 +150,17 @@ pub(in crate::executor) fn mark_keyword(
     // A `become` that does not convert fails the task as an unchanged one, measured.
     if err.0.contains("Error processing keyword 'become': ") {
         result.0.insert("changed".into(), Value::Bool(false));
+    }
+    // A boolean keyword's word that does not convert is shown under `no_log` too, measured: the
+    // message holds the word the playbook wrote, nothing a template or a module produced.
+    let sentence = err.0.strip_prefix("Task failed: ").unwrap_or(&err.0);
+    if keyword_named(sentence)
+        .and_then(|key| task.deferred.text(key))
+        .is_some_and(|raw| !Templar::is_template(raw))
+    {
+        result
+            .0
+            .insert(crate::render::SHOWN_KEY.into(), Value::Bool(true));
     }
     let Some((key, why, origin)) = loop_keyword(task, err) else {
         return;

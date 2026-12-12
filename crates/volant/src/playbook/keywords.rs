@@ -62,22 +62,7 @@ pub(super) fn escalation(
     context: &str,
     deferred: &mut Deferred,
 ) -> anyhow::Result<(Option<bool>, Option<String>)> {
-    // Measured on ansible-core 2.19.12: `become: maybe` fails the task when it runs, which
-    // `ignore_errors` and `rescue` take. The text goes where a template goes, and the conversion
-    // that fails a template's value fails it there.
-    let flag = match (
-        boolean_or_template(yaml, "become", &mut deferred.r#become),
-        field(yaml, "become"),
-    ) {
-        (Err(_), Some(Yaml::Value(Scalar::String(text)))) => {
-            deferred.r#become = Some(text.to_string());
-            None
-        }
-        (flag, _) => flag?,
-    };
-    if deferred.r#become.is_some() {
-        deferred.become_origin = field(yaml, "become").and_then(value_origin);
-    }
+    let flag = boolean_or_template(yaml, "become", deferred)?;
     let user = match field(yaml, "become_user") {
         None | Some(Yaml::Value(Scalar::Null)) => None,
         Some(Yaml::Value(Scalar::String(s))) => Some(s.to_string()),
@@ -310,7 +295,7 @@ pub(super) fn delegation(
     context: &str,
     deferred: &mut Deferred,
 ) -> anyhow::Result<(Option<bool>, Option<String>)> {
-    let facts = boolean_or_template(yaml, "delegate_facts", &mut deferred.delegate_facts)?;
+    let facts = boolean_or_template(yaml, "delegate_facts", deferred)?;
     let to = match field(yaml, "delegate_to") {
         None | Some(Yaml::Value(Scalar::Null)) => None,
         Some(Yaml::Value(Scalar::String(s))) => Some(s.to_string()),

@@ -65,12 +65,10 @@ fn block_keywords(yaml: &Yaml, name: &str) -> anyhow::Result<PlayTask> {
     let (r#become, become_user) = escalation(yaml, &context, &mut deferred)?;
     let (delegate_facts, delegate_to) = delegation(yaml, &context, &mut deferred)?;
     let timeout = timeout(yaml, &context, &mut deferred)?;
-    let no_log = boolean_or_template(yaml, "no_log", &mut deferred.no_log)?;
-    let run_once = boolean_or_template(yaml, "run_once", &mut deferred.run_once)?;
-    let any_errors_fatal =
-        boolean_or_template(yaml, "any_errors_fatal", &mut deferred.any_errors_fatal)?;
-    let ignore_unreachable =
-        boolean_or_template(yaml, "ignore_unreachable", &mut deferred.ignore_unreachable)?;
+    let no_log = boolean_or_template(yaml, "no_log", &mut deferred)?;
+    let run_once = boolean_or_template(yaml, "run_once", &mut deferred)?;
+    let any_errors_fatal = boolean_or_template(yaml, "any_errors_fatal", &mut deferred)?;
+    let ignore_unreachable = boolean_or_template(yaml, "ignore_unreachable", &mut deferred)?;
     Ok(PlayTask {
         name: name.to_string(),
         tags: tags(yaml, &context)?,
@@ -348,12 +346,10 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
     let (r#become, become_user) = escalation(yaml, &context, &mut deferred)?;
     let apply = apply_of(&module, value, yaml)?;
     let (delegate_facts, mut delegate_to) = delegation(yaml, &context, &mut deferred)?;
-    let no_log = boolean_or_template(yaml, "no_log", &mut deferred.no_log)?;
-    let run_once = boolean_or_template(yaml, "run_once", &mut deferred.run_once)?;
-    let any_errors_fatal =
-        boolean_or_template(yaml, "any_errors_fatal", &mut deferred.any_errors_fatal)?;
-    let ignore_unreachable =
-        boolean_or_template(yaml, "ignore_unreachable", &mut deferred.ignore_unreachable)?;
+    let no_log = boolean_or_template(yaml, "no_log", &mut deferred)?;
+    let run_once = boolean_or_template(yaml, "run_once", &mut deferred)?;
+    let any_errors_fatal = boolean_or_template(yaml, "any_errors_fatal", &mut deferred)?;
+    let ignore_unreachable = boolean_or_template(yaml, "ignore_unreachable", &mut deferred)?;
     // `local_action` runs on the controller whatever `delegate_to` says: measured, the line reads
     // `h1 -> localhost` with both written.
     if local {

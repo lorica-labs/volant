@@ -1,0 +1,6 @@
+# A boolean task keyword written as a word that is no boolean, `no_log: maybe` and its kind: the
+# playbook loads and the task fails when it runs, which `rescue` takes, at the task, block or
+# play that wrote it. `ansible_failed_task` holds the word, and a `no_log` word warns first.
+runs:
+  - args: [-i, inv.ini, task.yml]
+  - args: [-i, inv.ini, play.yml]

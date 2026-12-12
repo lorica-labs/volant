@@ -65,6 +65,11 @@ pub const UNKNOWN_KEY: &str = "_volant_unknown";
 /// one [`cause`], whose message is not read. Taken off with [`ERROR_KEY`].
 pub const AT_KEY: &str = "_volant_at";
 
+/// The key the executor leaves on a failure whose message holds only a word the playbook wrote,
+/// which the reference shows with its chain under `no_log` too: a boolean keyword's word that
+/// does not convert. Taken off with [`ERROR_KEY`].
+pub const SHOWN_KEY: &str = "_volant_shown";
+
 /// One cause as [`CHAIN_KEY`] holds it.
 pub fn cause(
     msg: &str,
@@ -139,6 +144,7 @@ impl ErrorBlock {
             .get(ERROR_KEY)
             .and_then(serde_json::Value::as_str)
             .map_or_else(|| task_failed(&message_of(result)), str::to_string);
+        let censored = censored && !result.0.contains_key(SHOWN_KEY);
         let unknown = result
             .0
             .get(UNKNOWN_KEY)

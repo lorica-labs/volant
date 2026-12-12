@@ -1,0 +1,3 @@
+# `to_json` and `to_nice_json` take every keyword `json.dumps` takes and write floats as Python
+# does; `from_json` reads NaN and Infinity.
+args: [-i, inv.ini, play.yml]

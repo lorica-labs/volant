@@ -1,5 +1,5 @@
 ---
-sourceHash: da02460d308f
+sourceHash: 1e492168f34d
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -321,7 +321,7 @@ Un archivo que existe pero no se puede leer se omite, y la ejecución continúa 
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  El método de escalado: `sudo` o `su`. Otros métodos detienen la ejecución antes de empezar.
+  El método de escalado: `sudo` o `su`, o `runas` para un host Windows. Otros métodos detienen la ejecución antes de empezar.
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">

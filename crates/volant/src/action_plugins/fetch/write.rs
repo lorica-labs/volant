@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Map, Value};
 use volant_protocol::TaskResult;
-use volant_protocol::encoding::{sha1_hex, sha1_hex_of};
+use volant_protocol::encoding::{md5_hex_of, sha1_hex, sha1_hex_of};
 
 use super::Fetch;
 use super::paths::walk;
@@ -19,14 +19,13 @@ impl Fetch {
         if local.as_deref() != Some(remote) {
             return None;
         }
-        // Measured: `changed: false`, the local sum, and no remote one.
+        // Measured: `changed: false`, the local sums, and no remote one.
         let mut out = Map::new();
         out.insert("changed".into(), Value::Bool(false));
         out.insert("checksum".into(), Value::String(remote.to_string()));
         out.insert("dest".into(), Value::String(path.display().to_string()));
         out.insert("file".into(), Value::String(self.source.clone()));
-        out.insert("md5sum".into(), Value::Null);
-        out.insert("remote_checksum".into(), Value::Null);
+        out.insert("md5sum".into(), md5_of(path));
         Some(TaskResult(out))
     }
 
@@ -96,6 +95,8 @@ impl Fetch {
     /// `tmp`, whose bytes sum to `new`, checked against the host's sum and renamed over `path`.
     pub(super) fn finish(&self, path: &Path, tmp: &Path, new: String, remote: &str) -> TaskResult {
         let dest = Value::String(path.display().to_string());
+        // Read before the rename, while the bytes are still at `tmp`.
+        let md5 = md5_of(tmp);
         let mut out = Map::new();
         if self.validate_checksum && new != remote {
             // Unlike the reference, which leaves the mismatched file in place, nothing is written.
@@ -111,10 +112,17 @@ impl Fetch {
         }
         out.insert("checksum".into(), Value::String(new));
         out.insert("dest".into(), dest);
-        // No MD5 here; the reference too reports `None` where it cannot compute one.
-        out.insert("md5sum".into(), Value::Null);
+        out.insert("md5sum".into(), md5);
         out.insert("remote_checksum".into(), Value::String(remote.to_string()));
         out.insert("remote_md5sum".into(), Value::Null);
         TaskResult(out)
     }
+}
+
+/// The MD5 of the file at `path`, or null where it cannot be read: ansible-core reports `None`
+/// as well where it cannot compute one.
+fn md5_of(path: &Path) -> Value {
+    std::fs::File::open(path)
+        .and_then(md5_hex_of)
+        .map_or(Value::Null, Value::String)
 }

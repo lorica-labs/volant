@@ -28,7 +28,7 @@ The host looks outward from the failed task for an enclosing block that has a no
 | Yes | The host runs the `always` of every block between the failed task and the nearest rescue, innermost first, then that rescue. It is counted `rescued` in the recap and stays in the play. |
 | No | The host runs the `always` of each enclosing block, innermost first, then leaves the play. |
 
-Inside that rescue, two facts are set on the host: `ansible_failed_task`, the task as it was written, and `ansible_failed_result`, the result that failed. Both stay readable after the block and in later plays.
+Inside that rescue, two facts are set on the host: `ansible_failed_task`, the task as it was written, and `ansible_failed_result`, the result that failed. Both stay readable after the block and in later plays. An include whose file cannot be loaded sets neither.
 
 Only a failure that nobody rescued removes a host from the set of live hosts.
 
@@ -115,7 +115,6 @@ Handlers do not appear in any listing, and neither do the three automatic flush 
 
 ## Differences from Ansible
 
-- In `ansible_failed_task`, a keyword this release does not execute reads as `null` rather than as ansible-core's default. A default such as `connection: "ssh"` would describe something Volant does not honor.
 - The `args` of `ansible_failed_task` holds what the playbook wrote, without the nineteen `_ansible_*` keys that ansible-core adds.
 - A host whose `ansible_connection` names a transport this release does not have is reported unreachable, so a rescue does not catch it. Ansible treats that as an ordinary task failure and rescues it.
 - A `notify` and a handler `name` can be templates. They are rendered for each host when the task reports `changed`, and a template that renders to a list notifies every name in it. `listen` is always the literal text. A `notify` that cannot be rendered fails the task before it runs, as in Ansible, and a rescue or `ignore_errors` can take that failure. In a loop, Volant fails the whole task where Ansible fails the item.

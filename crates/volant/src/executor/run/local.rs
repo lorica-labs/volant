@@ -42,7 +42,7 @@ pub(in crate::executor) async fn run_local(
     verbosity: u8,
     stop: &mut watch::Receiver<bool>,
 ) -> Option<TaskResult> {
-    let mut result = if short_name(&task.module) == "pause" {
+    let result = if short_name(&task.module) == "pause" {
         pause(
             &task.module,
             &task.name,
@@ -54,15 +54,18 @@ pub(in crate::executor) async fn run_local(
     } else if crate::action_plugins::controller_side(&task.module) {
         let mut result = controller_side(task, item, step, templar, stop).await?;
         super::record::foresee_inventory(&mut result, task, item, store);
+        // An ansible-core plugin's result goes through the reference's `_parse_returned_data`,
+        // which turns the `exception` it sent into a summary.
+        summarise_exception(&mut result);
         result
     } else {
         super::deprecation::noting_reads(|| {
             local_result(task, item, step, templar, store, verbosity)
         })
     };
-    // The reference's `maybe_raise_on_result` normalises every task's final result, wherever it
-    // ran, the way `run_agent_batch` normalises an agent's.
-    summarise_exception(&mut result);
+    // The other actions get their `exception` from `settle_failure` once `failed_when` has
+    // spoken, as the reference's `maybe_raise_on_result` adds it to the final result. Measured on
+    // ansible-core 2.19.12: `fail` under `failed_when: false` registers no exception of any kind.
     Some(result)
 }
 
@@ -165,7 +168,7 @@ pub(in crate::executor) fn set_fact_names<'a>(
             let (name, tainted) = templar
                 .render_value_tainted(&Value::String(key.clone()), &item.vars)
                 .map_err(|e| TaskResult::failed_with(format!("Task failed: {}", e.0)))?;
-            if let Some(why) = invalid_variable_name(&name) {
+            if let Some(why) = crate::playbook::invalid_variable_name(&name) {
                 return Err(TaskResult::failed_with(format!("Task failed: {why}")));
             }
             let Value::String(name) = name else {
@@ -262,33 +265,6 @@ fn vaulted_fact(task: &PlayTask, item: &Item, key: &str) -> Option<String> {
     }
     let ciphertext = crate::tags::get(item.vars.tree(name)?.own()).vaulted?;
     Some(crate::yaml::vault_data(&ciphertext))
-}
-
-/// ansible-core's `validate_variable_name`: why this value cannot name a variable, or `None`.
-fn invalid_variable_name(name: &Value) -> Option<String> {
-    let valid = |s: &str| {
-        s.chars()
-            .next()
-            .is_some_and(|c| c == '_' || c.is_ascii_alphabetic())
-            && s.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
-            && !["true", "false", "none", "True", "False", "None", "not"].contains(&s)
-    };
-    let (shown, kind) = match name {
-        Value::String(s) if valid(s) => return None,
-        Value::String(s) => (format!(" '{s}'"), ""),
-        Value::Number(n) if n.is_f64() => (format!(" '{n}'"), "float"),
-        Value::Number(n) => (format!(" '{n}'"), "int"),
-        Value::Bool(b) => (format!(" '{}'", if *b { "True" } else { "False" }), "bool"),
-        Value::Null => (" 'None'".to_string(), "NoneType"),
-        Value::Array(_) => (String::new(), "list"),
-        Value::Object(_) => (String::new(), "dict"),
-    };
-    let of = if kind.is_empty() {
-        String::new()
-    } else {
-        format!(" of type '{kind}'")
-    };
-    Some(format!("Invalid variable name{shown}{of}."))
 }
 
 /// Every controller-side module but `pause`, none of which waits.
@@ -484,6 +460,10 @@ fn local_result(
                         .unwrap_or_else(|| json!("Hello world!")),
                 );
             }
+            // The reference's callback strips the `_ansible_` keys at every depth of what it shows,
+            // and `register` does too: a `var` naming `ansible_failed_result` shows none.
+            r.values_mut()
+                .for_each(crate::executor::report::strip_internal);
             // The callback never prints these for a `debug`, but `register` stores them, so a
             // later `when: reg.changed` or `when: not reg.failed` has something to read. The
             // renderer drops them again on the way out.

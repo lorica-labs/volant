@@ -44,8 +44,9 @@ pub(super) fn connect_keywords(yaml: &Yaml, context: &str) -> anyhow::Result<Con
 /// The escalation methods this release implements. `doas`, `pbrun` and the rest are refused by
 /// name: escalating through a different program is not the same operation, and quietly using
 /// `sudo` where the playbook asked for `doas` would run the task under rules the operator never
-/// wrote.
-pub const BECOME_METHODS: [&str; 2] = ["sudo", "su"];
+/// wrote. `runas` escalates only over a connection the helper owns, and fails any other task that
+/// asks for it.
+pub const BECOME_METHODS: [&str; 3] = ["sudo", "su", "runas"];
 
 /// The one name in the module column that is not a module: `meta` asks the engine itself for
 /// something, so it is read here and compiled into a step of its own instead of travelling to
@@ -61,7 +62,22 @@ pub(super) fn escalation(
     context: &str,
     deferred: &mut Deferred,
 ) -> anyhow::Result<(Option<bool>, Option<String>)> {
-    let flag = boolean_or_template(yaml, "become", &mut deferred.r#become)?;
+    // Measured on ansible-core 2.19.12: `become: maybe` fails the task when it runs, which
+    // `ignore_errors` and `rescue` take. The text goes where a template goes, and the conversion
+    // that fails a template's value fails it there.
+    let flag = match (
+        boolean_or_template(yaml, "become", &mut deferred.r#become),
+        field(yaml, "become"),
+    ) {
+        (Err(_), Some(Yaml::Value(Scalar::String(text)))) => {
+            deferred.r#become = Some(text.to_string());
+            None
+        }
+        (flag, _) => flag?,
+    };
+    if deferred.r#become.is_some() {
+        deferred.become_origin = field(yaml, "become").and_then(value_origin);
+    }
     let user = match field(yaml, "become_user") {
         None | Some(Yaml::Value(Scalar::Null)) => None,
         Some(Yaml::Value(Scalar::String(s))) => Some(s.to_string()),

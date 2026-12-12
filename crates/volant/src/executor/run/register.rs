@@ -2,7 +2,6 @@
 
 use serde_json::{Map, Value, json};
 use volant_protocol::TaskResult;
-use volant_protocol::modules::short_name;
 
 use crate::compile::Compiled;
 use crate::executor::prepare::{Item, display};
@@ -10,7 +9,6 @@ use crate::playbook::PlayTask;
 use crate::tags::{Children, TagSetId, TagTree};
 use crate::template::Templar;
 
-use super::interpreter::action_fqcn;
 use super::judge::{empty_loop_result, loops, task_fails};
 
 /// The key a result of a loop holds the tags of its item under, as JSON: a `_volant_` key, taken
@@ -121,99 +119,6 @@ pub(in crate::executor) fn registered_value(
     };
     agg.insert("msg".into(), json!(msg));
     Value::Object(agg)
-}
-
-/// `ansible_failed_task`: the task that failed, as a rescue reads it.
-///
-/// Measured on ansible-core 2.19.12 with a `command` carrying `register`, `when`, `tags` and
-/// `vars`: the dictionary holds one key per task keyword, `action` holding the module's short
-/// name, plus six keys of the engine's own: `_resolved_action` (the action's full name),
-/// `async_val`, `finalized` and `squashed` (both `true` by then), `loop_with` (the `with_` lookup,
-/// or `null`) and `uuid`, which here names the task by where it was written, the same for the
-/// whole run. The `_ansible_*` keys the reference adds to `args` on its way to the module are
-/// not reproduced.
-///
-/// The keys come from the keyword table itself rather than from a list written here, so a
-/// keyword added to the grammar appears in this dictionary too. Two families are left out
-/// because the reference has already resolved them by the time it builds it: `local_action`,
-/// which is folded into `action`, and the `with_*` lookups, which are folded into `loop`.
-///
-/// A keyword this release parks reads `null` here rather than the reference's default. The
-/// default would describe something nothing in this engine honours, and a rescue reading
-/// `ansible_failed_task.diff` is better told nothing than told `false` by an engine that
-/// never looked at the keyword. `connection`, `port` and `remote_user` read what the task, its
-/// block or its play wrote, and `null` when none did.
-///
-/// `become_method`, `become_exe` and `become_flags` read the same way: what the task, its block
-/// or its play wrote, and `null` when none did.
-pub(in crate::executor) fn failed_task_value(task: &PlayTask) -> Value {
-    let mut out = Map::new();
-    let strings = |list: &[String]| Value::Array(list.iter().map(|s| json!(s)).collect());
-    for kw in crate::keywords::TASK_KEYWORDS {
-        if kw.name == "local_action" || kw.name.starts_with("with_") {
-            continue;
-        }
-        let value = match kw.name {
-            "action" => json!(short_name(&task.module)),
-            "args" => Value::Object(task.args.clone()),
-            "become" => json!(task.r#become),
-            "become_user" => json!(task.become_user),
-            "become_method" => json!(task.connect.become_method),
-            "become_exe" => json!(task.connect.become_exe),
-            "become_flags" => json!(task.connect.become_flags),
-            "changed_when" => strings(&task.changed_when),
-            "connection" => json!(task.connect.connection),
-            "failed_when" => strings(&task.failed_when),
-            "ignore_errors" => match &task.ignore_errors {
-                Some(crate::playbook::Flag::Fixed(b)) => json!(b),
-                Some(crate::playbook::Flag::Template(t)) => json!(t),
-                None => Value::Null,
-            },
-            "loop" => task.loop_items.clone().unwrap_or(Value::Null),
-            "loop_control" => json!({"loop_var": task.loop_var, "label": task.loop_label}),
-            "name" => json!(task.name),
-            "port" => match &task.connect.port {
-                Some(port) => port
-                    .parse::<u16>()
-                    .map_or_else(|_| json!(port), |n| json!(n)),
-                None => Value::Null,
-            },
-            "register" => json!(task.register),
-            "remote_user" => json!(task.connect.remote_user),
-            "tags" => strings(&task.tags),
-            "timeout" => json!(task.timeout),
-            "vars" => Value::Object(task.vars.as_map().clone()),
-            "when" => strings(&task.when),
-            _ => Value::Null,
-        };
-        out.insert(kw.name.to_string(), value);
-    }
-    let loop_with = match (&task.loop_with, task.with_items) {
-        (Some(lookup), _) => json!(lookup),
-        (None, true) => json!("items"),
-        (None, false) => Value::Null,
-    };
-    out.insert("_resolved_action".into(), json!(action_fqcn(&task.module)));
-    out.insert("async_val".into(), json!(task.async_val));
-    out.insert("finalized".into(), json!(true));
-    out.insert("loop_with".into(), loop_with);
-    out.insert("squashed".into(), json!(true));
-    out.insert("uuid".into(), json!(task_uuid(task)));
-    Value::Object(out)
-}
-
-/// A uuid for the task, the same wherever the run asks for it: the run's prefix, then a number
-/// drawn from where the task was written.
-fn task_uuid(task: &PlayTask) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    task.origin
-        .as_ref()
-        .map(|o| (&o.path, o.line, o.col))
-        .hash(&mut hasher);
-    task.name.hash(&mut hasher);
-    let n = hasher.finish() % 1_000_000_000_000;
-    format!("{}-{n:012}", crate::render::uuid_prefix())
 }
 
 /// The handlers one finished task asks for, if it changed anything and did not fail, and the

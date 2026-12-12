@@ -23,10 +23,10 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | filter | 122 | 0 | 0 | 0 |
 | test | 82 | 0 | 0 | 0 |
 | lookup | 25 | 0 | 0 | 0 |
-| become | 2 | 0 | 0 | 1 |
+| become | 3 | 0 | 0 | 0 |
 | strategy | 4 | 0 | 0 | 0 |
 | inventory | 9 | 0 | 0 | 0 |
-| shell | 1 | 0 | 0 | 2 |
+| shell | 3 | 0 | 0 | 0 |
 | vars | 1 | 0 | 0 | 0 |
 | cache | 2 | 0 | 0 | 0 |
 | callback | 5 | 0 | 0 | 0 |
@@ -627,7 +627,7 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 
 | Name | Status | Note |
 |---|---|---|
-| `runas` | <span class="kw kw-no">later</span> | Windows |
+| `runas` | <span class="kw kw-runs">runs</span> | ansible-core's plugin, over the winrm or psrp connection |
 | `su` | <span class="kw kw-runs">runs</span> |  |
 | `sudo` | <span class="kw kw-runs">runs</span> |  |
 
@@ -669,8 +669,8 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 
 | Name | Status | Note |
 |---|---|---|
-| `cmd` | <span class="kw kw-no">later</span> | Windows |
-| `powershell` | <span class="kw kw-no">later</span> | Windows |
+| `cmd` | <span class="kw kw-runs">runs</span> | ansible-core's plugin, over the winrm or psrp connection |
+| `powershell` | <span class="kw kw-runs">runs</span> | ansible-core's plugin, over the winrm or psrp connection |
 | `sh` | <span class="kw kw-runs">runs</span> |  |
 
 ## vars

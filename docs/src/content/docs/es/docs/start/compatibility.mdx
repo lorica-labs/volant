@@ -1,5 +1,5 @@
 ---
-sourceHash: de4fac87381d
+sourceHash: d512a49938b4
 title: ¿Se ejecutará mi playbook?
 description: Comprueba un proyecto de Ansible existente contra esta versión en unos segundos, sin tocar ningún host.
 ---
@@ -54,7 +54,7 @@ Un archivo que solo nombra un `include_tasks` o `include_role` dinámico se lee 
 | ¿Funciona `copy`? | Sí. El controlador lee el archivo, o toma `content:`, y lo envía al host. También funciona un directorio como `src`. Consulta [Módulos](/es/docs/reference/modules/). |
 | ¿Funciona `async`? | Sí: `async`, `poll` y `poll: 0` con `async_status`. Un módulo que ansible-core no puede ejecutar bajo `async` falla en cada host con `This action (<name>) does not support async.` Consulta [Ejecución de plays](/es/docs/playbooks/how-a-play-runs/#tareas-asíncronas). |
 | ¿Funciona `--diff`? | Sí, con `--check` o solo. Un host necesita Python para `apt`, `user`, `group`, `file`, `lineinfile` y `systemd` cuando una ejecución pide una comprobación o un diff. Consulta [Modo check, diff y listados](/es/docs/playbooks/check-and-diff/). |
-| ¿Funcionan `become`, vault y `ansible.cfg`? | `become` mediante `sudo` o `su`, vault y `ansible.cfg` funcionan. `doas` y otros métodos no. Consulta [Conexiones y become](/es/docs/hosts/connections/). |
+| ¿Funcionan `become`, vault y `ansible.cfg`? | `become` mediante `sudo` o `su` (`runas` en hosts Windows), vault y `ansible.cfg` funcionan. `doas` y otros métodos no. Consulta [Conexiones y become](/es/docs/hosts/connections/). |
 | ¿Funcionan mis propios plugins? | En parte. Los plugins de acción, de conexión, de inventario, de callback, de caché y de vars junto al playbook o en un rol se ejecutan mediante ansible-core. Consulta las [carencias conocidas](#carencias-conocidas). |
 
 ## De un vistazo
@@ -69,7 +69,7 @@ Un archivo que solo nombra un `include_tasks` o `include_role` dinámico se lee 
 | Módulos | los módulos de ansible-core para hosts Linux, incluidos `copy`, `template`, `dnf`, `service`, `uri` y `reboot`, y los módulos de las colecciones instaladas con sus plugins de acción, y los plugins de acción de un `action_plugins/` junto al playbook o en un rol | un plugin de acción de una colección que necesite Windows |
 | Inventarios | archivos INI, YAML y TOML, directorios, scripts, plugins `constructed`, `generator` y de colecciones, varios `-i`, `group_vars`, `host_vars`, la caché de facts `jsonfile` | ninguno |
 | Conexiones | `ssh` con claves, un ssh-agent o una contraseña (`-k` o `ansible_password`, requiere OpenSSH 8.4 o posterior), `local`, y `network_cli`, `netconf` y `httpapi` para dispositivos de red | otros plugins de conexión, Windows |
-| Escalado de privilegios | `become` mediante `sudo` o `su`, con o sin contraseña | `doas` y otros métodos |
+| Escalado de privilegios | `become` mediante `sudo` o `su`, con o sin contraseña; `runas` en hosts Windows | `doas` y otros métodos |
 | Plantillas | Jinja2 con los filtros, tests y lookups de Ansible, `!unsafe`, filtros y lookups de colecciones | algunos argumentos de filtros, enumerados en [Plantillas](/es/docs/variables/templating/) |
 | Modos de ejecución | ejecuciones normales, [`--check` y `--diff`](/es/docs/playbooks/check-and-diff/), [vault](/es/docs/variables/vault/), `--start-at-task`, `--step`, los cuatro comandos de listado | ninguno |
 
@@ -97,7 +97,7 @@ La comprobación previa detiene la ejecución antes de la primera conexión, ant
 | Un módulo integrado que esta versión no incluye | `module 'x' is not available in this release` | 4 |
 | Un módulo o una colección que no se resuelve, escrito como clave de la tarea (nombrado en `action:` o `local_action:`, hace fallar la tarea cuando se ejecuta, con `Cannot resolve 'x' to an action or module.`) | `couldn't resolve module/action 'x' ...`, con el comando de instalación si falta una colección | 4 |
 | Un módulo de colección que necesita un plugin de acción para Windows | `module 'x' needs an action plugin from its collection, which this release does not run` | 4 |
-| Un `become_method` distinto de `sudo` y `su` | `become_method 'x' is not supported yet` | 2 |
+| Un `become_method` distinto de `sudo`, `su` y `runas` | `become_method 'x' is not supported yet` | 2 |
 | Un rol en `roles:` o `import_role` que nadie encuentra | `the role 'x' was not found in ...` | 1 |
 
 El rechazo de `pause` solo se aplica a un paso que se ejecuta siempre. Un `when`, un `loop` o un `rescue` a su alrededor dejan la comprobación para el momento en que se llega al `pause`. Una ejecución que detiene la comprobación termina con el código 4, el que usa Ansible para un playbook que no puede cargar. [Códigos de salida](/es/docs/reference/exit-codes/) enumera todos los códigos.

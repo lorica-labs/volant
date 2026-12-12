@@ -1,5 +1,5 @@
 ---
-sourceHash: de4fac87381d
+sourceHash: d512a49938b4
 title: 我的 playbook 能运行吗？
 description: 几秒钟内对照当前版本检查现有的 Ansible 项目，不接触任何主机。
 ---
@@ -54,7 +54,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 | `copy` 能用吗？ | 能。控制节点读取文件，或使用 `content:`，再把它发送到主机。`src` 是目录也可以。见[模块](/zh-cn/docs/reference/modules/)。 |
 | `async` 能用吗？ | 能：`async`、`poll`，以及 `poll: 0` 搭配 `async_status`。ansible-core 无法在 `async` 下运行的模块，会在每台主机上失败，并给出 `This action (<name>) does not support async.`。见[运行 play](/zh-cn/docs/playbooks/how-a-play-runs/#异步任务)。 |
 | `--diff` 能用吗？ | 能，可以和 `--check` 一起用，也可以单独用。当运行要求检查或 diff 时，`apt`、`user`、`group`、`file`、`lineinfile` 和 `systemd` 需要主机上有 Python。见[检查模式、diff 与列表输出](/zh-cn/docs/playbooks/check-and-diff/)。 |
-| `become`、vault 和 `ansible.cfg` 能用吗？ | 通过 `sudo` 或 `su` 的 `become`、vault 和 `ansible.cfg` 都能用。`doas` 和其他方式不能。见[连接与 become](/zh-cn/docs/hosts/connections/)。 |
+| `become`、vault 和 `ansible.cfg` 能用吗？ | 通过 `sudo` 或 `su`（Windows 主机上为 `runas`）的 `become`、vault 和 `ansible.cfg` 都能用。`doas` 和其他方式不能。见[连接与 become](/zh-cn/docs/hosts/connections/)。 |
 | 我自己写的插件能用吗？ | 部分能用。playbook 旁边或角色中的 action、connection、inventory、callback、cache 和 vars 插件通过 ansible-core 运行。见[已知缺口](#已知缺口)。 |
 
 ## 一览
@@ -69,7 +69,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 | 模块 | ansible-core 面向 Linux 主机的模块，包括 `copy`、`template`、`dnf`、`service`、`uri` 和 `reboot`，以及已安装 collection 的模块和它们的 action 插件，还有 playbook 旁边或角色中 `action_plugins/` 里的 action 插件 | 需要 Windows 的 collection action 插件 |
 | Inventory | INI、YAML 和 TOML 文件，目录，脚本，`constructed`、`generator` 和 collection 插件，多个 `-i`，`group_vars`，`host_vars`，`jsonfile` facts 缓存 | 无 |
 | 连接 | `ssh`（密钥、ssh-agent 或密码：`-k` 或 `ansible_password`，需要 OpenSSH 8.4 或更高版本），`local`，以及用于网络设备的 `network_cli`、`netconf` 和 `httpapi` | 其他连接插件，Windows |
-| 提权 | 通过 `sudo` 或 `su` 的 `become`，带密码或不带密码 | `doas` 和其他方式 |
+| 提权 | 通过 `sudo` 或 `su` 的 `become`，带密码或不带密码；Windows 主机上为 `runas` | `doas` 和其他方式 |
 | 模板 | Jinja2 加上 Ansible 的过滤器、测试器和 lookup，`!unsafe`，来自 collection 的过滤器和 lookup | 部分过滤器参数，列在[模板](/zh-cn/docs/variables/templating/)中 |
 | 运行方式 | 普通运行，[`--check` 和 `--diff`](/zh-cn/docs/playbooks/check-and-diff/)，[vault](/zh-cn/docs/variables/vault/)，`--start-at-task`，`--step`，四个列表命令 | 无 |
 
@@ -97,7 +97,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 | 这个版本不带的内置模块 | `module 'x' is not available in this release` | 4 |
 | 无法解析的模块或 collection，写作任务的键（写在 `action:` 或 `local_action:` 里时，任务在运行时才失败，报 `Cannot resolve 'x' to an action or module.`） | `couldn't resolve module/action 'x' ...`，缺少 collection 时还会附上安装命令 | 4 |
 | 需要 Windows action 插件的 collection 模块 | `module 'x' needs an action plugin from its collection, which this release does not run` | 4 |
-| `become_method` 不是 `sudo` 和 `su` | `become_method 'x' is not supported yet` | 2 |
+| `become_method` 不是 `sudo`、`su` 和 `runas` | `become_method 'x' is not supported yet` | 2 |
 | `roles:` 或 `import_role` 中没有人能找到的 role | `the role 'x' was not found in ...` | 1 |
 
 `pause` 的拒绝只适用于总会运行的步骤。如果它外面包着 `when`、`loop` 或 `rescue`，检查会推迟到执行到该 `pause` 的时候。被预检停止的运行以退出码 4 结束，这是 Ansible 在无法加载 playbook 时使用的退出码。[退出码](/zh-cn/docs/reference/exit-codes/)列出了所有退出码。

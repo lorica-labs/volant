@@ -1,5 +1,5 @@
 ---
-sourceHash: 0c2579c54f2d
+sourceHash: 170f06b3f640
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -202,7 +202,7 @@ Volant 用两种方式之一到达主机。对于 `ssh`、`local` 和上面列�
 - 插件在 `-vvv` 下打印的行，例如 `<host> ESTABLISH ... CONNECTION`，会以相同的详细程度打印在 task 下。
 - `ansible_password`、插件的其他机密变量和 become 密码在每一行和每个结果中都写成 `********`。
 - 同时运行的辅助进程数量不会超过 `forks` 允许的数量。
-- `become` 使用 task 的提权方法，`sudo` 或 `su`，无论它写在 task、所在的 block 还是 play 上。写成模板时，例如 `become: "{{ item }}"`，会为循环的每个元素分别渲染。
+- `become` 使用 task 的提权方法，`sudo`、`su`，或经由 `winrm` 和 `psrp` 的 `runas`，无论它写在 task、所在的 block 还是 play 上。写成模板时，例如 `become: "{{ item }}"`，会为循环的每个元素分别渲染。
 
 每个 task 都要付出建立插件连接的代价，与 `ansible-playbook` 一样，因此这条路线每个 task 比 agent 的路线慢。
 
@@ -245,6 +245,10 @@ all:
 
 密码被拒时主机不可达，消息为 `failed to authenticate with the server: <error>`；无法到达的主机为 `Failed to connect to the host via PSRP: <error>`。`auth: credssp` 而没有密码会让 task 以 `For credssp auth, the password must be specified` 失败，不存在的 `ansible_psrp_ca_cert` 则为 `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`。
 
+### Windows 主机上的 runas
+
+`become_method: runas` 通过 `winrm` 或 `psrp`，借助 ansible-core 的 `ansible.builtin.runas` 插件，以另一个 Windows 用户的身份运行 task。`become_user`、提权密码和 `become_flags`（`logon_type` 和 `logon_flags`）与在 `ansible-playbook` 下一样传给插件，插件的错误会以其原文让 task 失败，例如 `become_flags entry 'X' is in an invalid format, must be a key=value pair`。在其他任何连接上，`runas` 会让 task 以 `become_method 'runas' runs only over the winrm and psrp connections` 失败。用 `ansible_shell_type` 选择的 `powershell` 和 `cmd` shell 也能在这两种连接上使用。
+
 ### 保留进程的连接
 
 `network_cli`、`netconf` 和 `httpapi` 像在 `ansible-playbook` 下一样，把与设备的连接保存在单独的进程里。在第一个需要该设备的任务之前，helper 用自己的 Python、插件路径和详细级别运行 ansible-core 的 `ansible-connection` stub。stub 启动该进程，进程在 `~/.ansible/pc` 下的一个 socket 上监听，该目录由 `ANSIBLE_PERSISTENT_CONTROL_PATH_DIR` 或 `[persistent_connection] control_path_dir` 设定。socket 的名字是地址、端口、用户和本次运行的哈希，所以之后同一设备的每个任务都会复用该进程，无论来自哪个 helper。
@@ -284,7 +288,7 @@ Volant 为每台主机从 inventory 或任何其他变量来源读取这些变�
 | `ansible_remote_tmp` | 该主机上存放 agent 缓存的目录 |
 | `ansible_become` | 是否提权，覆盖 `become` 关键字 |
 | `ansible_become_user`、`ansible_sudo_user`、`ansible_su_user` | 提权的目标用户 |
-| `ansible_become_method` | `sudo` 或 `su` |
+| `ansible_become_method` | `sudo` 或 `su`；经由 `winrm` 和 `psrp` 时为 `runas` |
 | `ansible_become_password`、`ansible_become_pass`、`ansible_sudo_pass`、`ansible_su_pass` | 提权密码 |
 | `ansible_become_exe`、`ansible_sudo_exe`、`ansible_su_exe` | 提权所用的程序 |
 | `ansible_become_flags`、`ansible_sudo_flags`、`ansible_su_flags` | 它的标志 |
@@ -356,7 +360,7 @@ Volant 为同一台 inventory 主机发起的所有 `ssh` 运行，共享同一�
 
 ## Become
 
-`become` 通过 `sudo` 或 `su` 以另一个用户的身份运行 task。
+`become` 通过 `sudo` 或 `su` 以另一个用户的身份运行 task，在 Windows 主机上则通过 `runas`。
 
 ```yaml
 - hosts: web
@@ -394,7 +398,7 @@ sudo -H <form> -u <user> -- volant-agent
 2. task 的关键字优先于 play 的关键字。
 3. `ansible.cfg` 的默认值以及 `-b`、`--become-user` 和 `--become-method` 最后生效。
 
-`become_method` 是 `sudo` 或 `su`。其他任何方法目前都不支持，完全限定写法 `ansible.builtin.sudo` 和 `ansible.builtin.su` 也一样。Volant 会在 task 运行之前停止并点出这个方法，而不是通过你没有要求的机制提权。当运行需要提权，而方法来自 `--become-method`、`ansible.cfg` 或 `ansible_become_method` 时，运行会在任何 task 之前以退出码 2 结束。
+`become_method` 是 `sudo` 或 `su`，通过 `winrm` 或 `psrp` 访问的主机上也可以是 `runas`。其他任何方法目前都不支持，完全限定写法 `ansible.builtin.sudo` 和 `ansible.builtin.su` 也一样。Volant 会在 task 运行之前停止并点出这个方法，而不是通过你没有要求的机制提权。当运行需要提权，而方法来自 `--become-method`、`ansible.cfg` 或 `ansible_become_method` 时，运行会在任何 task 之前以退出码 2 结束。
 
 `become_user` 可以是 `{{ app_user }}` 这样的模板。随循环项变化的会为每个 item 分别渲染，提权到另一个用户的 item 使用自己的连接。
 
@@ -424,7 +428,7 @@ sudo -H <form> -u <user> -- volant-agent
 
 ## 尚未支持
 
-- `become_method: runas`，以及 Windows collection 的 action plugin，例如 `win_copy` 和 `win_reboot`。
+- Windows collection 的 action plugin，例如 `win_copy` 和 `win_reboot`。
 - `ssh` 和 `local` 之外的连接插件，列在[支持矩阵](/zh-cn/docs/reference/parity/#collection-connection)中。
 - `doas`、`pbrun` 以及其他 become 方法。它们可以作为启动 agent 的其他方式添加，无需更改协议。
 

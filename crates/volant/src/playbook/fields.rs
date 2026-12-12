@@ -195,6 +195,13 @@ pub(super) fn conditions(yaml: &Yaml, key: &str, context: &str) -> anyhow::Resul
     one_or_many(yaml, key, |node| condition(node, key, context))
 }
 
+/// What a `changed_when` or `failed_when` that is no expression holds: measured on ansible-core
+/// 2.19.12, `changed_when: 1` fails the task when it is judged, with `changed_when_result` set to
+/// [`MUST_BE_STRINGS`], rather than the load.
+/// The value as written follows it, as JSON, for `ansible_failed_task`.
+pub(crate) const NOT_A_CONDITION: &str = "\u{1}volant: not a condition ";
+pub(crate) const MUST_BE_STRINGS: &str = "Conditional expressions must be strings.";
+
 pub(super) fn condition(node: &Yaml, key: &str, context: &str) -> anyhow::Result<String> {
     if let Some(data) = unsafe_expression(node) {
         return Ok(data);
@@ -202,6 +209,9 @@ pub(super) fn condition(node: &Yaml, key: &str, context: &str) -> anyhow::Result
     match node {
         Yaml::Value(Scalar::String(s)) => Ok(s.to_string()),
         Yaml::Value(Scalar::Boolean(b)) => Ok(if *b { "True" } else { "False" }.to_string()),
+        other if matches!(key, "changed_when" | "failed_when") => {
+            Ok(format!("{NOT_A_CONDITION}{}", to_json(other)?))
+        }
         other => bail!(
             "{context}'{key}' must be an expression or a list of expressions, found {other:?}"
         ),
@@ -363,4 +373,56 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
         other => bail!("module arguments must be a mapping or a string, found {other:?}"),
     }
     Ok(args)
+}
+
+/// `register`: the name a task's result is stored under. Measured on ansible-core 2.19.12, exit 4
+/// before the first play: a value that cannot name a variable is refused at the value, with the
+/// rule for variable names under its cause.
+pub(super) fn register(yaml: &Yaml<'_>, label: &str) -> anyhow::Result<Option<String>> {
+    let Some(node) = field(yaml, "register") else {
+        return Ok(None);
+    };
+    let value = to_json(node).unwrap_or_default();
+    let Some(cause) = invalid_variable_name(&value) else {
+        return Ok(value.as_str().map(str::to_string));
+    };
+    match value_origin(node) {
+        Some(origin) => Err(super::origin::chained_refusal(
+            &format!("Invalid 'register' specified: {cause}"),
+            "Invalid 'register' specified.",
+            &cause,
+            Some(
+                "Variable names must be strings starting with a letter or underscore character, and contain only letters, numbers and underscores.",
+            ),
+            origin,
+        )),
+        None => bail!("task '{label}': Invalid 'register' specified: {cause}"),
+    }
+}
+
+/// ansible-core's `validate_variable_name`: why this value cannot name a variable, or `None`.
+pub(crate) fn invalid_variable_name(name: &Value) -> Option<String> {
+    let valid = |s: &str| {
+        s.chars()
+            .next()
+            .is_some_and(|c| c == '_' || c.is_ascii_alphabetic())
+            && s.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
+            && !["true", "false", "none", "True", "False", "None", "not"].contains(&s)
+    };
+    let (shown, kind) = match name {
+        Value::String(s) if valid(s) => return None,
+        Value::String(s) => (format!(" '{s}'"), ""),
+        Value::Number(n) if n.is_f64() => (format!(" '{n}'"), "float"),
+        Value::Number(n) => (format!(" '{n}'"), "int"),
+        Value::Bool(b) => (format!(" '{}'", if *b { "True" } else { "False" }), "bool"),
+        Value::Null => (" 'None'".to_string(), "NoneType"),
+        Value::Array(_) => (String::new(), "list"),
+        Value::Object(_) => (String::new(), "dict"),
+    };
+    let of = if kind.is_empty() {
+        String::new()
+    } else {
+        format!(" of type '{kind}'")
+    };
+    Some(format!("Invalid variable name{shown}{of}."))
 }

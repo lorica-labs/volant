@@ -1,5 +1,5 @@
 ---
-sourceHash: cce82d6776ec
+sourceHash: 3b8706dcebc7
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -241,7 +241,7 @@ Volant rechaza un texto YAML que no puede cargar sin riesgo. El error nombra el 
 - `line_statement_prefix` y `line_comment_prefix` en una línea `#jinja2:` se rechazan por su nombre. El motor de plantillas de Volant y Jinja2 difieren en una línea en blanco después de una sentencia de línea y en el salto de línea de un comentario de línea.
 - Un delimitador de más de 64 caracteres y una línea `#jinja2:` de más de 16 KiB se rechazan con un error que nombra la opción. Los paréntesis en un valor de `#jinja2:` se anidan hasta 200 niveles, como en Python.
 - Un `variable_end_string` o `block_end_string` que empieza por un espacio en blanco se rechaza por su nombre. Un delimitador vacío se rechaza también, donde Jinja2 lo interpreta de una forma que depende de la plantilla.
-- Un `output_encoding` que no está entre los que enumera [Plantillas](/es/docs/variables/templating/), como `koi8-r`, `shift_jis` o `utf-7`, se rechaza por su nombre.
+- Un `output_encoding` que no está entre los que enumera [Plantillas](/es/docs/variables/templating/), como `koi8-r` o `utf-7`, se rechaza por su nombre.
 
 ### Carencias de bytes
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: da02460d308f
+sourceHash: 1e492168f34d
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -321,7 +321,7 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  Die Methode der Rechteausweitung: `sudo` oder `su`. Andere Methoden stoppen den Lauf vor dem Start.
+  Die Methode der Rechteausweitung: `sudo` oder `su`, für einen Windows-Host `runas`. Andere Methoden stoppen den Lauf vor dem Start.
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">

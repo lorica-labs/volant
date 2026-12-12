@@ -195,6 +195,7 @@ pub(crate) fn task_strings(task: &PlayTask) -> (Vec<&str>, Vec<&str>) {
         .chain(&task.failed_when)
         .chain(&task.until)
         .map(String::as_str)
+        .filter(|c| !c.starts_with(crate::playbook::NOT_A_CONDITION))
         .collect();
     // A templated `ignore_errors` renders per item like a condition.
     if let Some(crate::playbook::Flag::Template(text)) = &task.ignore_errors {

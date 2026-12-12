@@ -1,0 +1,9 @@
+# What a rescue reads of the failure it took: `ansible_failed_task` with the reference's defaults,
+# plain and in a loop, and `ansible_failed_result` with its `_ansible_` keys and a loop's
+# `results`. Also a registered unreachable result, `fail` under `failed_when: false`, and an
+# include whose file is missing, which leaves both variables undefined.
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, rescue.yml]
+  - args: [-i, inv.ini, results.yml]
+  - args: [-i, inv.ini, others.yml]

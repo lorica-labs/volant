@@ -320,7 +320,7 @@ A file that exists but cannot be read is skipped, and the run continues with the
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  The escalation method: `sudo` or `su`. Other methods stop the run before it starts.
+  The escalation method: `sudo` or `su`, or `runas` for a Windows host. Other methods stop the run before it starts.
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">

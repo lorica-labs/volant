@@ -101,9 +101,14 @@ pub(crate) fn native_text(path: &str) -> String {
     native(path).display().to_string()
 }
 
-/// A directory removed when it goes out of scope, however the test ends.
+/// A directory removed when it goes out of scope, however the test ends. Only its owner may use
+/// it, as `mkdtemp` makes it on Unix: on Windows it would otherwise take the access list of the
+/// temporary directory, which on a drive other than the system's lets every account write.
 pub(crate) fn scratch() -> tempfile::TempDir {
-    tempfile::tempdir().expect("a scratch directory")
+    let dir = tempfile::tempdir().expect("a scratch directory");
+    #[cfg(windows)]
+    crate::owner_only::restrict(dir.path()).expect("a private scratch directory");
+    dir
 }
 
 /// `rel`, written with `/`, under `dir`, each part joined as the platform joins it.

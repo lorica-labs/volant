@@ -215,17 +215,12 @@ pub fn label_of(data: &[u8]) -> String {
 /// Encrypts `plain` with `vault_encrypt_salt`, else a fresh random salt. An `id` that is neither
 /// empty nor `default` gives a 1.2 header.
 pub fn encrypt(plain: &[u8], secret: &[u8], id: Option<&str>) -> Result<String, VaultError> {
-    use std::io::Read as _;
     if let Some(salt) = &policy().salt {
         return Ok(encrypt_with_salt(plain, secret, id, salt.as_bytes()));
     }
-    let mut random = Vec::with_capacity(32);
-    std::fs::File::open("/dev/urandom")
-        .and_then(|f| f.take(32).read_to_end(&mut random))
+    let mut salt = [0u8; 32];
+    getrandom::fill(&mut salt)
         .map_err(|e| VaultError(format!("could not get a random salt: {e}")))?;
-    let salt: [u8; 32] = random
-        .try_into()
-        .map_err(|_| VaultError("could not get a random salt: short read".into()))?;
     Ok(encrypt_with_salt(plain, secret, id, &salt))
 }
 

@@ -54,7 +54,13 @@ pub(super) fn check_dir(dir: &Path) -> io::Result<()> {
                 dir.display()
             )));
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        if forbidden == 0o022 {
+            crate::owner_only::check(dir)?;
+        } else {
+            crate::owner_only::check_not_public(dir)?;
+        }
+        #[cfg(not(any(unix, windows)))]
         let _ = forbidden;
         #[cfg(unix)]
         {

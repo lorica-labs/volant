@@ -1,0 +1,4 @@
+# A read with no value inside a file a template imports or includes fails with that read
+# named, `'x' is undefined`, under template and lookup('template') alike, at any depth.
+args: [-i, inv.ini, site.yml]
+needs: [ansible-core]

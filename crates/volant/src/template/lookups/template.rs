@@ -101,6 +101,19 @@ pub(super) fn render_template(
     {
         super::super::include::note_asked_in(&e.0, path);
     }
+    // A read the file named is a link of its own in the error chain, at the file the lookup
+    // rendered: measured on ansible-core 2.19.12, whichever file it included held the read.
+    if let Err(e) = &out
+        && e.is_undefined()
+        && !e.0.starts_with(crate::template::UNDEFINED)
+    {
+        let at = crate::playbook::Origin {
+            path: path.display().to_string().into(),
+            line: 0,
+            col: 0,
+        };
+        super::super::written::set_inner(Some((e.0.clone(), Some(at))));
+    }
     TEMPLATE_DEPTH.set(depth);
     // A template that writes nothing at all, a comment alone say, is `None` there: the engine
     // joins no piece of output into no value, and has no output to give the file's last newline
@@ -198,6 +211,11 @@ pub(super) fn lookup_error(name: &str, e: &TemplateError) -> Error {
     // An include the file asked for and the loader did not find is the render's own error, not
     // the lookup's: the reference words it as it is.
     if crate::template::is_not_found(&e.0) {
+        return crate::template::bridged::raise(e.0.clone());
+    }
+    // A read the file's render named: measured on ansible-core 2.19.12, the lookup fails with
+    // that sentence alone, `'x' is undefined`, in the file or in one it includes.
+    if e.is_undefined() && !e.0.starts_with(crate::template::UNDEFINED) {
         return crate::template::bridged::raise(e.0.clone());
     }
     if e.is_undefined() {

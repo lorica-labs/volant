@@ -439,7 +439,6 @@ fn copy_gets_the_template_s_name_and_none_of_its_options() {
 
 /// What is refused before any sub-task, each in the reference's words where it has some.
 #[test]
-#[expect(clippy::too_many_lines)]
 fn what_cannot_be_rendered_is_refused_before_the_host_is_asked() {
     let dir = with_template("t.j2", "x\n");
     std::fs::write(dir.join("templates/undefined.j2"), "{{ nope }}\n").unwrap();
@@ -533,19 +532,9 @@ fn what_cannot_be_rendered_is_refused_before_the_host_is_asked() {
     }
 
     // A render that fails is the task's failure, before the host is asked anything, and
-    // says what failed.
+    // names the read that found nothing, as ansible-core 2.19.12 does.
     let mut plugin = start_plain(&dir, json!({"src": "undefined.j2", "dest": "/x"}));
-    let msg = refused(plugin.as_mut());
-    assert!(
-        msg.starts_with("could not render undefined.j2: ") && msg.contains("undefined"),
-        "{msg}"
-    );
-    // The error names the file and its line, not minijinja's `<string>`: a template that
-    // includes others has more than one place the undefined name could be.
-    assert!(
-        msg.contains("(in undefined.j2:") && !msg.contains("<string>"),
-        "{msg}"
-    );
+    assert_eq!(refused(plugin.as_mut()), "Task failed: 'nope' is undefined");
     let mut plugin = start_plain(&dir, json!({"src": "include.j2", "dest": "/x"}));
     let msg = refused(plugin.as_mut());
     assert!(msg.contains("other.j2"), "{msg}");

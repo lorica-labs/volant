@@ -1,0 +1,14 @@
+- hosts: localhost
+  gather_facts: false
+  vars:
+    known: here
+  tasks:
+    - template:
+        src: "{{ item }}"
+        dest: "{{ playbook_dir }}/out.txt"
+      loop: [import.j2, include.j2, include2.j2, nested.j2, direct.j2]
+      ignore_errors: true
+    - debug:
+        msg: "{{ lookup('template', item) }}"
+      loop: [include.j2, direct.j2, import.j2]
+      ignore_errors: true

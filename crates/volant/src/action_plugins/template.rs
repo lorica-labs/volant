@@ -280,8 +280,11 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
         .templar
         .render_file(&text, Vars::from(&vars), &options)
         .map_err(|err| {
+            // A read with no value is raised the same way, measured on ansible-core 2.19.12:
+            // `Task failed: 'x' is undefined`, caused at the template file.
             if (err.0.starts_with("The ") && crate::template::is_plugin_failure(&err.0))
                 || crate::template::is_not_found(&err.0)
+                || err.is_undefined()
             {
                 *lookup_in = Some(found.clone());
                 err.0

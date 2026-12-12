@@ -385,6 +385,12 @@ pub(super) fn eval_expr(
 }
 
 pub(super) fn convert_error(err: minijinja::Error) -> TemplateError {
+    convert(super::include::innermost(&err))
+}
+
+/// `err` in ansible-core's words. A failure inside an included or imported file is that
+/// failure: the reference reports it as it is, with no word about the include around it.
+fn convert(err: &minijinja::Error) -> TemplateError {
     // An operator given an undefined operand is an undefined read (`nope | int + 1` fails
     // `'nope' is undefined`, measured on ansible-core 2.19.12), worded as any other; minijinja
     // names the operand's kind in its message and has no other way to tell it.
@@ -395,9 +401,9 @@ pub(super) fn convert_error(err: minijinja::Error) -> TemplateError {
                     || d.ends_with(" and undefined"))
         });
     if undefined_operand {
-        return convert_error(minijinja::Error::from(ErrorKind::UndefinedError));
+        return convert(&minijinja::Error::from(ErrorKind::UndefinedError));
     }
-    if let Some(python) = zero_division(&err) {
+    if let Some(python) = zero_division(err) {
         return TemplateError(format!("Error rendering template: {python}"));
     }
     // Python's `TypeError` for an ordering, worded by `order::compare` in its words already.
@@ -414,10 +420,10 @@ pub(super) fn convert_error(err: minijinja::Error) -> TemplateError {
         return TemplateError(format!("Error rendering template: {said}"));
     }
     // A bridged call's failure is worded in full where it is raised, as the reference words it.
-    if let Some(said) = bridged::said(&err) {
+    if let Some(said) = bridged::said(err) {
         return TemplateError(said.to_string());
     }
-    let text = err.to_string() + super::bigint::refusal_note(&err);
+    let text = err.to_string() + super::bigint::refusal_note(err);
     if err.kind() == ErrorKind::UndefinedError {
         return TemplateError(format!("{UNDEFINED} The error was: {text}"));
     }

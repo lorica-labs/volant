@@ -240,16 +240,21 @@ impl Templar {
         }
         let (ctx, _tainted) = context_of(self, vars.into());
         let name = options.name.as_deref().unwrap_or("<string>");
-        let render = || render_counted(self, name, &normalized, &ctx, syntax);
+        // The text a failure was raised in is read while the search path still finds it.
+        let render = || {
+            render_counted(self, name, &normalized, &ctx, syntax)
+                .map_err(|e| (super::include::failed_in(&e), convert_error(e)))
+        };
         let rendered = if options.include_path.is_empty() {
             render()
         } else {
             super::include::with_search_path(options.include_path.clone(), render)
-        }
-        .map_err(convert_error);
+        };
         let (mut rendered, emitted) = match take_failure(&ctx) {
             Some(error) => return Err(error),
-            None => rendered?,
+            None => rendered.map_err(|(inside, e)| {
+                super::missing::named(e, inside.as_deref().unwrap_or(&normalized), &ctx)
+            })?,
         };
         let node = match emitted.single(&rendered) {
             Node::Value(value) => Some(value),

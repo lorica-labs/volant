@@ -161,7 +161,7 @@ fn a_template_lookup_fails_on_an_undefined_name_and_a_missing_file() {
         .render("{{ lookup('template', 'u.j2') }}", &role.vars())
         .unwrap_err();
     assert!(err.is_undefined(), "{err}");
-    assert!(err.0.contains("in the template u.j2"), "{err}");
+    assert_eq!(err.0, "'nobody_set_this' is undefined");
     let err = t
         .render("{{ lookup('template', 'none.j2') }}", &role.vars())
         .unwrap_err();

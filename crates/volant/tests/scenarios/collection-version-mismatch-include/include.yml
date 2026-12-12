@@ -1,0 +1,7 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_tasks: tasks.yml
+      ignore_errors: true
+    - debug:
+        msg: after

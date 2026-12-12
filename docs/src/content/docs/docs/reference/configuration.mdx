@@ -275,6 +275,10 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Also read as `collections_paths`, and from `ANSIBLE_COLLECTIONS_PATHS`, which wins over `ANSIBLE_COLLECTIONS_PATH`. Where a three-part role name such as `acme.demo.hello` is looked for. A collection's modules are found by the controller's ansible-core, in the paths it is configured with: see [Modules from collections](/docs/internals/python/#modules-from-collections).
 </Option>
 
+<Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
+  What happens when a collection's `requires_ansible` excludes the ansible-core Volant runs with: `warning`, `ignore` or `error`. With `error`, a play that names one of its modules ends with exit 1 before it starts, and an included file that names one fails the include. Its roles still load, where ansible-core reports them as not found.
+</Option>
+
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">
   `implicit`, `explicit` or `smart`. See [The fact cache](/docs/hosts/inventories/#gathering).
 </Option>

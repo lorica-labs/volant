@@ -1,5 +1,5 @@
 ---
-sourceHash: cf344f4d0636
+sourceHash: e38ef2d6754c
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -274,6 +274,10 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="collections_path" id="defaults-collections-path" default="~/.ansible/collections:/usr/share/ansible/collections" env="ANSIBLE_COLLECTIONS_PATH">
   Wird auch als `collections_paths` gelesen und aus `ANSIBLE_COLLECTIONS_PATHS`, das `ANSIBLE_COLLECTIONS_PATH` schlägt. Wo nach einem dreiteiligen Rollennamen wie `acme.demo.hello` gesucht wird. Die Module einer Collection findet das ansible-core des Controllers in den Pfaden, mit denen es konfiguriert ist: siehe [Module aus Collections](/de/docs/internals/python/#module-aus-collections).
+</Option>
+
+<Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
+  Was geschieht, wenn das `requires_ansible` einer Collection das ansible-core ausschließt, mit dem Volant läuft: `warning`, `ignore` oder `error`. Mit `error` endet ein Play, das eines ihrer Module nennt, vor dem Start mit Exit-Code 1, und eine eingebundene Datei, die eines nennt, lässt das Include fehlschlagen. Ihre Rollen werden trotzdem geladen, während ansible-core sie als nicht gefunden meldet.
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">

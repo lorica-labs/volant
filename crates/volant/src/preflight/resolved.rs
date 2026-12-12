@@ -29,6 +29,7 @@ pub(super) fn rejected(task: &PlayTask) -> anyhow::Error {
             task: task.name.clone(),
             module: task.module.clone(),
             collection: None,
+            said: None,
             origin: task.origin.clone(),
         },
     )
@@ -146,17 +147,24 @@ pub(crate) fn check_resolved(
     let Some(why) = refusal_of(module, answer) else {
         return Ok(());
     };
+    let unresolved = |collection, said| Unresolved {
+        task: task.to_string(),
+        module: module.to_string(),
+        collection,
+        said,
+        origin: None,
+    };
+    // `collections_on_ansible_version_mismatch=error` ends the run with exit 1.
+    if mismatched(answer).is_some() {
+        let unresolved = unresolved(None, Some(why.clone()));
+        return Err(Refusal::unresolved(1, why, unresolved));
+    }
     let message = format!("task '{task}': {why}");
     match answer {
         crate::python::Resolved::Missing { collection } => Err(Refusal::unresolved(
             CODE,
             message,
-            Unresolved {
-                task: task.to_string(),
-                module: module.to_string(),
-                collection: collection.clone(),
-                origin: None,
-            },
+            unresolved(collection.clone(), None),
         )),
         _ => Err(Refusal::at(CODE, message)),
     }
@@ -169,18 +177,26 @@ pub struct Unresolved {
     task: String,
     module: String,
     collection: Option<String>,
+    /// The sentence said of a module that is there and kept from running, in place of the one
+    /// for a name nothing holds.
+    said: Option<String>,
     origin: Option<crate::playbook::Origin>,
 }
 
 impl Unresolved {
     /// Whether this is `module`, a name that points at no collection.
     pub fn is_plain(&self, module: &str) -> bool {
-        self.module == module && self.collection.is_none()
+        self.module == module && self.collection.is_none() && self.said.is_none()
     }
 
     /// The warning, when the name points at a collection, and the error block. The install hint
     /// goes last, on its own line, so the first line stays the reference's.
     pub fn report(&self) -> (Option<String>, String) {
+        if let Some(said) = &self.said {
+            let place = self.origin.as_ref().map(crate::render::source_context);
+            let error = place.map_or_else(|| said.clone(), |p| format!("{said}\n{p}\n"));
+            return (None, error);
+        }
         let warning = match &self.collection {
             Some(collection) => Some(load_warning(&self.module, collection)),
             // `ns.name` is not a collection reference, which the reference says before it fails.
@@ -227,11 +243,25 @@ pub(crate) fn locate_unresolved<'a>(
     anyhow::Error::new(refusal)
 }
 
+/// The reference's sentence for a module whose collection does not support its version, when
+/// `collections_on_ansible_version_mismatch` is `error`.
+fn mismatched(answer: &crate::python::Resolved) -> Option<&str> {
+    match answer {
+        crate::python::Resolved::Unusable { reason } => {
+            reason.strip_prefix("AnsibleCollectionUnsupportedVersionError: ")
+        }
+        _ => None,
+    }
+}
+
 /// Why a collection's module the controller resolved cannot run, as the refusal says it after
 /// the task's name, or `None` for a module the union can hold. Kept in [`crate::python::Union`]
 /// for the names a play does not name itself, so an include reaching one says the same.
 pub(crate) fn refusal_of(module: &str, answer: &crate::python::Resolved) -> Option<String> {
     use crate::python::Resolved;
+    if let Some(said) = mismatched(answer) {
+        return Some(said.to_string());
+    }
     match answer {
         // A collection's action plugin runs in the Python helper, as ansible-core's own.
         Resolved::Module { .. } | Resolved::ActionPlugin { .. } => None,
@@ -284,6 +314,7 @@ pub(crate) fn check_built(
                         task: name.clone(),
                         module: module.clone(),
                         collection,
+                        said: None,
                         origin: task.origin.clone(),
                     }
                     .report();
@@ -296,6 +327,10 @@ pub(crate) fn check_built(
             // What the controller made of a name it set aside, as the pre-flight says it for one
             // a play names.
             if let Some(why) = union.and_then(|u| u.refused.get(module)) {
+                // A version mismatch is the reference's whole sentence.
+                if why.starts_with("Collection ") {
+                    bail!("{why}");
+                }
                 bail!("task '{name}': {why}");
             }
             bail!(

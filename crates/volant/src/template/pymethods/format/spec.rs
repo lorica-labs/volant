@@ -155,7 +155,7 @@ fn text(s: &str, spec: Spec) -> Result<String, Error> {
 fn pad(body: &str, prefix: &str, width: usize, fill: char, align: char) -> String {
     let len = prefix.chars().count() + body.chars().count();
     let extra = width.saturating_sub(len);
-    let fill_of = |n: usize| std::iter::repeat_n(fill, n).collect::<String>();
+    let fill_of = |n: usize| fill.to_string().repeat(n);
     match align {
         '>' => format!("{}{prefix}{body}", fill_of(extra)),
         '^' => format!(

@@ -213,31 +213,19 @@ pub struct Case {
     pub tree: std::collections::BTreeMap<String, String>,
 }
 
-/// Every recorded case, by name.
-pub fn cases() -> Vec<(String, Case)> {
-    let mut names: Vec<_> = std::fs::read_dir(CASES)
-        .expect("the galaxy cases are there")
-        .filter_map(|e| {
-            let path = e.ok()?.path();
-            path.join("expected.json").is_file().then_some(path)
-        })
-        .collect();
-    names.sort();
-    names
-        .into_iter()
-        .map(|dir| {
-            let text = std::fs::read_to_string(dir.join("expected.json")).expect("readable");
-            let name = dir
-                .file_name()
-                .expect("named")
-                .to_string_lossy()
-                .into_owned();
-            (
-                name,
-                serde_json::from_str(&text).expect("expected.json parses"),
-            )
-        })
-        .collect()
+/// The recorded case whose `expected.json` this is, with its name.
+pub fn case(expected: &Path) -> (String, Case) {
+    let text = std::fs::read_to_string(expected).expect("readable");
+    let name = expected
+        .parent()
+        .and_then(Path::file_name)
+        .expect("a case sits in its directory")
+        .to_string_lossy()
+        .into_owned();
+    (
+        name,
+        serde_json::from_str(&text).expect("expected.json parses"),
+    )
 }
 
 /// `args` with the server's URL and `tmp` in place of their placeholders.

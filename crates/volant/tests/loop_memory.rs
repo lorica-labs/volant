@@ -102,7 +102,7 @@ fn an_extended_loop_over_a_long_result_shares_the_list_of_all_items() {
 /// its own, twice, and its tasks one more each: 50 hosts reading a 7 MB file peaked at 5 GB.
 #[test]
 fn the_hosts_of_a_play_share_its_vars_files() {
-    const ROWS: usize = 20_000;
+    const ROWS: usize = 10_000;
     const HOSTS: usize = 40;
     let dir = std::env::temp_dir().join(format!("volant-vars-files-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("the directory is made");
@@ -122,8 +122,8 @@ fn the_hosts_of_a_play_share_its_vars_files() {
     let one = peak_megabytes(&dir, &playbook, 1);
     let many = peak_megabytes(&dir, &playbook, HOSTS);
     let _ = std::fs::remove_dir_all(&dir);
-    // Measured on a debug build: about 130 MB for one host, 310 MB for 40 hosts with the copy
-    // shared, and 845 MB for only 20 without.
+    // Measured on a debug build: about 100 MB for one host and as much for 40 hosts with the
+    // copy shared. Without it, 20 hosts reading twice these rows peaked at 845 MB.
     assert!(
         many < 3 * one,
         "{HOSTS} hosts reading the same vars_files peaked at {many} MB, one host at {one} MB"

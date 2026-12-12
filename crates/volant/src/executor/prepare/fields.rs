@@ -172,6 +172,8 @@ pub(super) fn render_rest(
     // Per item, against the item's own variables: the reference evaluates the conditional
     // before it renders the task's keywords.
     let ignore_errors = match &task.ignore_errors {
+        // An `omit` leaves the keyword unset, measured.
+        Some(Flag::Template(raw)) if super::keyword::omitted(raw, vars, templar) => None,
         Some(Flag::Template(raw)) => Some(ignore_errors_for(raw, vars, templar)?),
         _ => None,
     };

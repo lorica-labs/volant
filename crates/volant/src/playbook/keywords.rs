@@ -280,6 +280,14 @@ pub(super) fn flag(yaml: &Yaml, key: &str) -> anyhow::Result<Option<Flag>> {
         Some(node @ Yaml::Value(Scalar::String(s))) if as_bool(node).is_none() => {
             Ok(Some(Flag::Template(s.to_string())))
         }
+        // A number that is no boolean waits as a template that renders to it, measured:
+        // `ignore_errors: 2` fails its task with `The value 2`, unquoted.
+        Some(node @ Yaml::Value(Scalar::Integer(n))) if as_bool(node).is_none() => {
+            Ok(Some(Flag::Template(format!("{{{{ {n} }}}}"))))
+        }
+        Some(node @ Yaml::Value(Scalar::FloatingPoint(n))) if as_bool(node).is_none() => {
+            Ok(Some(Flag::Template(format!("{{{{ {n} }}}}"))))
+        }
         _ => Ok(boolean(yaml, key)?.map(Flag::Fixed)),
     }
 }

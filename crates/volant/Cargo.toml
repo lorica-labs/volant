@@ -13,6 +13,8 @@ homepage.workspace = true
 documentation = "https://volant.sh"
 authors.workspace = true
 build = "build.rs"
+# The files in tests/ are modules of the one test target below, not targets of their own.
+autotests = false
 # The scenario fixtures hold symlinks, some dangling on purpose, that `cargo package` cannot archive;
 # integration tests are not part of the published crate.
 exclude = ["tests/scenarios/"]
@@ -85,3 +87,7 @@ ignored = ["once_cell"]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.tar.xz"
 bin-dir = "{ name }-{ target }/{ bin }{ binary-ext }"
 pkg-fmt = "txz"
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"

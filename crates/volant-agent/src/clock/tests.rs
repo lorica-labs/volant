@@ -26,3 +26,12 @@ fn the_offset_follows_tz_and_its_summer_time() {
     assert_eq!(utc_offset(1_765_494_509), 3_600);
     assert_eq!(utc_offset(1_788_698_096), 7_200);
 }
+
+#[cfg(unix)]
+#[test]
+fn reads_the_offset_date_writes() {
+    assert_eq!(parse_offset("+0530"), Some(19_800));
+    assert_eq!(parse_offset("-0330"), Some(-12_600));
+    assert_eq!(parse_offset("+0000"), Some(0));
+    assert_eq!(parse_offset(""), None);
+}

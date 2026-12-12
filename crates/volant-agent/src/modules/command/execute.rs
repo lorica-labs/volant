@@ -268,7 +268,8 @@ pub(crate) fn execute(
         None
     };
 
-    let start = clock::now();
+    let tz = ctx.environment.get("TZ").map(String::as_str);
+    let start = clock::now(tz);
     let started = Instant::now();
     let mut command = Command::new(&argv[0]);
     command
@@ -479,8 +480,10 @@ pub(crate) fn execute(
     result.insert("stdout_lines".into(), lines(&stdout));
     result.insert("stderr_lines".into(), lines(&stderr));
     result.insert("start".into(), json!(start));
-    result.insert("end".into(), json!(clock::now()));
-    result.insert("delta".into(), json!(clock::delta(started.elapsed())));
+    // Read before `end`, which may start a process to learn the task's zone.
+    let delta = clock::delta(started.elapsed());
+    result.insert("end".into(), json!(clock::now(tz)));
+    result.insert("delta".into(), json!(delta));
     result.insert("changed".into(), json!(true));
     result.insert(
         "msg".into(),

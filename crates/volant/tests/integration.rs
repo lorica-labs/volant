@@ -46,6 +46,7 @@ mod shadow_golden;
 mod shadow_replay;
 mod shims;
 mod ssh_e2e;
+mod ssh_windows_e2e;
 mod tools_cli;
 mod vault_cli;
 mod version;

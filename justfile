@@ -24,7 +24,8 @@ insta-accept:
 # only those module cases (their group still runs whole). Reproducible: running this on
 # a correct tree leaves the template, inventory and scenario recordings byte for byte as they were,
 # so an empty diff afterwards is a check and not a coincidence. The `module` kind needs sudo,
-# systemd, apt and cron.
+# systemd, apt and cron. `windows` runs only when named, against a Windows host with WinRM (see
+# crates/volant/tests/golden/reference/windows.py); `windows:<connection>` records one connection.
 golden *kinds:
     "$(uv tool dir)/ansible-core/bin/python" crates/volant/tests/golden/generate.py {{kinds}}
 

@@ -662,6 +662,19 @@ jobs:
             exit 1
           fi
           echo "host python has no ansible-core, as required"
+      - name: Probe useradd
+        run: |
+          set -x
+          grep -E '^(UID_MAX|SUB_UID|SUB_GID|USERGROUPS)' /etc/login.defs || true
+          wc -l /etc/subuid /etc/subgid /etc/passwd /etc/group || true
+          sudo du -sh /etc/skel; ls -la /etc/skel
+          time sudo useradd -m -s /bin/sh probe1
+          time sudo useradd -m -s /bin/sh -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0 probe2
+          time sudo useradd -m -s /bin/sh -N -g users probe3
+          time sudo useradd -s /bin/sh probe4
+          time sudo useradd -m -s /bin/sh -N -g users -u 61900 probe5
+          tail -3 /etc/subuid
+          time sudo userdel -r probe1
       - run: just ssh-test-${{ matrix.part }}
         env:
           NEXTEST_SUCCESS_OUTPUT: final

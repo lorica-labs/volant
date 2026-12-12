@@ -393,6 +393,38 @@ exit {code}
     assert_eq!(resolve::pick(&list(&[&without]), || None), None);
 }
 
+/// Started as `ansible-playbook`, the implicit localhost's Python is the one on the `#!` line of
+/// the next `ansible-playbook` on `PATH`, past Volant's own link; a `#!/usr/bin/env` line or a
+/// missing interpreter gives none.
+#[test]
+fn the_playbook_python_is_read_from_the_program_the_link_hides() {
+    let tmp = scratch();
+    let python = tmp.path().join("python3");
+    fs::write(&python, "").unwrap();
+    let dirs = ["links", "venv", "env", "gone"].map(|dir| {
+        fs::create_dir(tmp.path().join(dir)).unwrap();
+        tmp.path().join(dir)
+    });
+    let own_link = dirs[0].join("tool");
+    fs::write(&own_link, "").unwrap();
+    fs::write(
+        dirs[1].join("tool"),
+        format!("#!{}\nimport x\n", python.display()),
+    )
+    .unwrap();
+    fs::write(dirs[2].join("tool"), "#!/usr/bin/env python3\n").unwrap();
+    fs::write(dirs[3].join("tool"), "#!/nowhere/python3\n").unwrap();
+    let shadowed = |own: &Path, list: &[&PathBuf]| {
+        let path = std::env::join_paths(list).unwrap();
+        resolve::shadowed("tool".as_ref(), &own.canonicalize().unwrap(), &path)
+    };
+    let found = python.display().to_string();
+    assert_eq!(shadowed(&own_link, &[&dirs[0], &dirs[1]]), Some(found));
+    assert_eq!(shadowed(&own_link, &[&dirs[0], &dirs[2], &dirs[1]]), None);
+    assert_eq!(shadowed(&own_link, &[&dirs[3]]), None);
+    assert_eq!(shadowed(&own_link, &[&dirs[0]]), None);
+}
+
 /// A `json.py` or `ansible.py` in the working directory does not decide the probe's answer, which
 /// `python -c` alone would let it do by putting that directory first on the module path.
 #[test]

@@ -194,7 +194,7 @@ pub(crate) fn check(
         return Ok(());
     }
     let (Some(python), Ok(runtimes), Ok(manifest)) = (
-        super::resolve::controller_python(),
+        super::resolve::helper_python(),
         super::runtimes_dir(),
         super::resolve::pinned(),
     ) else {

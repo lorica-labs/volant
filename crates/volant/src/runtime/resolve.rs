@@ -164,11 +164,57 @@ pub(super) fn pick(
         .or_else(install_to)
 }
 
-/// What the implicit localhost's `ansible_python_interpreter` is: the interpreter the helper
-/// runs or will run under, the reference's `sys.executable`. Resolved once per process, on first
-/// need; nothing is installed.
+/// What the implicit localhost's `ansible_python_interpreter` and `ansible_playbook_python` are,
+/// the reference's `sys.executable`. Started through a link named like an ansible-core program
+/// and without `VOLANT_PYTHON`, that is the Python of the program the link hides on `PATH`, the
+/// one the same command would have started: a tool that installs its Python libraries next to
+/// ansible-core, as Molecule does, finds them there. Otherwise it is [`helper_python`].
 #[cfg(not(test))]
 pub(crate) fn controller_python() -> Option<String> {
+    static SHADOWED: OnceLock<Option<String>> = OnceLock::new();
+    SHADOWED
+        .get_or_init(|| {
+            if std::env::var_os("VOLANT_PYTHON").is_some() {
+                return None;
+            }
+            let program = std::env::args_os().next()?;
+            crate::cli::subcommand_for(&program)?;
+            let own = std::env::current_exe().ok()?.canonicalize().ok()?;
+            shadowed(
+                Path::new(&program).file_name()?,
+                &own,
+                &std::env::var_os("PATH")?,
+            )
+        })
+        .clone()
+        .or_else(helper_python)
+}
+
+/// The interpreter on the `#!` line of the first file named `name` on `path` that is not
+/// `own`, when that line names one interpreter that exists.
+pub(crate) fn shadowed(
+    name: &std::ffi::OsStr,
+    own: &Path,
+    path: &std::ffi::OsStr,
+) -> Option<String> {
+    use std::io::BufRead;
+    let script = std::env::split_paths(path)
+        .map(|dir| dir.join(name))
+        .filter(|file| file.is_file())
+        .find(|file| file.canonicalize().ok().as_deref() != Some(own))?;
+    let mut line = String::new();
+    std::io::BufReader::new(std::fs::File::open(script).ok()?)
+        .read_line(&mut line)
+        .ok()?;
+    let python = line.strip_prefix("#!")?.trim();
+    (!python.contains(char::is_whitespace) && Path::new(python).is_file())
+        .then(|| python.to_owned())
+}
+
+/// The interpreter the helper runs or will run under. Resolved once per process, on first need;
+/// nothing is installed.
+#[cfg(not(test))]
+pub(crate) fn helper_python() -> Option<String> {
     CONTROLLER_PYTHON
         .get_or_init(|| {
             let explicit = std::env::var("VOLANT_PYTHON").ok();
@@ -197,6 +243,11 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn controller_python() -> Option<String> {
     TEST_PYTHON.with_borrow(Clone::clone)
+}
+
+#[cfg(test)]
+pub(crate) fn helper_python() -> Option<String> {
+    controller_python()
 }
 
 #[cfg(test)]

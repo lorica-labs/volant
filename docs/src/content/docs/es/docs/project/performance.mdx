@@ -183,7 +183,7 @@ Casi todo el tiempo que queda con Volant se pasa fuera del motor:
 - Docker arranca el contenedor durante create y lo detiene y elimina durante destroy. El motor solo lo espera.
 - Un primer `molecule test` en una máquina nueva también descarga la imagen, 268,904,562 bytes. La receta la descarga antes de las pasadas cronometradas, así que las cifras de arriba no incluyen esa descarga. Lo que tarde depende de tu red.
 
-Dos diferencias aparecen en los registros y no en los resúmenes. Volant consulta `async_status` antes que ansible-core, así que destroy puede mostrar una línea `FAILED - RETRYING` más mientras espera a docker. Y las pasadas de Volant definen `VOLANT_RUNTIME=system`: sin ello, el localhost implícito ejecuta los módulos del driver docker con el Python gestionado de Volant, que no tiene la biblioteca `docker`, mientras que ansible-core usa el Python del entorno virtual ([#1422](https://github.com/lorica-labs/volant/issues/1422)).
+Dos diferencias aparecen en los registros y no en los resúmenes. Volant consulta `async_status` antes que ansible-core, así que destroy puede mostrar una línea `FAILED - RETRYING` más mientras espera a docker. Y las pasadas de Volant definen `VOLANT_RUNTIME=system`: sin ello, el localhost implícito ejecuta los módulos del driver docker con el Python gestionado de Volant, que no tiene la biblioteca `docker`, mientras que ansible-core usa el Python del entorno virtual ([#1422](https://github.com/lorica-labs/volant/issues/1422)). El enlace `ansible-playbook` usa ahora también el Python del entorno virtual.
 
 ### Reproducir las cifras de Molecule
 

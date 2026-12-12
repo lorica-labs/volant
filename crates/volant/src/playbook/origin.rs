@@ -159,6 +159,7 @@ impl Located {
             unknown: None,
             causes: Vec::new(),
             lead: None,
+            help: None,
             on_stderr: true,
         };
         let text = crate::render::block_text(&block);
@@ -216,6 +217,7 @@ pub(super) fn chained_refusal(
             help: help.map(str::to_string),
         }],
         lead: Some(lead.to_string()),
+        help: None,
         on_stderr: true,
     };
     let text = crate::render::block_text(&block);

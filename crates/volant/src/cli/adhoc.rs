@@ -423,6 +423,7 @@ impl Adhoc {
                 help: None,
             }],
             lead: None,
+            help: None,
             on_stderr: false,
         };
         let mut result = TaskResult::failed_with(message);

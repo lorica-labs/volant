@@ -1,0 +1,19 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - debug: msg={{ item }}
+          loop: 5
+      rescue:
+        - debug: var=ansible_failed_result
+    - block:
+        - debug: msg={{ item }}
+          loop: "{{ 'abc' }}"
+      rescue:
+        - debug: msg=two
+    - block:
+        - debug: msg={{ item }}
+          loop: "{{ {'a': 1} }}"
+          no_log: true
+      rescue:
+        - debug: msg=three

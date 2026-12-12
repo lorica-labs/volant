@@ -336,7 +336,7 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
         outcome,
         &result,
         censored,
-        error.as_ref(),
+        error.as_deref(),
         label.is_some(),
     );
     // `minimal` and `oneline` print every result the task hands over, a loop's aggregate too.

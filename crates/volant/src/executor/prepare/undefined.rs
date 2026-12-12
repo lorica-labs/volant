@@ -195,6 +195,15 @@ pub(in crate::executor) fn mark_keyword(
             .0
             .insert(crate::render::ERROR_KEY.into(), err.0.clone().into());
         result.0.insert(crate::render::AT_KEY.into(), at);
+        // Measured: the result has no traceback, and the message, which names only a type, is
+        // shown under `no_log` too.
+        if not_a_list {
+            let traceback = "(traceback unavailable)";
+            result.0.insert("exception".into(), traceback.into());
+            result
+                .0
+                .insert(crate::render::SHOWN_KEY.into(), Value::Bool(true));
+        }
         return;
     }
     // A `become` that does not convert fails the task as an unchanged one, measured.

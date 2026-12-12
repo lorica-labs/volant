@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::error::annotated_lines;
+use super::excerpt::annotated_lines;
 use super::*;
 use crate::stats::{CustomStats, Outcome, Stats};
 use rstest::rstest;

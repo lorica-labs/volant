@@ -76,6 +76,7 @@ fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
         unknown: None,
         causes: Vec::new(),
         lead: None,
+        help: None,
         on_stderr: true,
     }
 }

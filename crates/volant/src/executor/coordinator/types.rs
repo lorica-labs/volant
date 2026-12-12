@@ -114,7 +114,7 @@ pub(in crate::executor) enum Event {
         /// and h2 delegating to h3 recaps h1 and h2 and shows no h3 line at all.
         delegate: Option<String>,
         /// The `[ERROR]:` block printed in front of a failure's line, when it has one.
-        error: Option<crate::render::ErrorBlock>,
+        error: Option<Box<crate::render::ErrorBlock>>,
         /// Where the task is written, for the `task path:` line that `show_task_path_on_failure`
         /// puts in front of a failure's line. `None` for a task no file holds.
         task_origin: Option<crate::playbook::Origin>,

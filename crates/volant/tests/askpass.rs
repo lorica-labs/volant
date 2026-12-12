@@ -28,13 +28,16 @@ fn the_binary_answers_as_an_askpass() {
 
 /// What `ssh` does with an askpass, as a script: it runs the program `SSH_ASKPASS` names with the
 /// password prompt, takes the answer from its standard output, and then either waits (a host
-/// that connects and keeps the run busy) or gives up (a host that cannot be reached).
+/// that connects and keeps the run busy) or gives up (a host that cannot be reached). The wait
+/// lasts ten seconds, or until the test writes `release`.
 const FAKE_SSH: &str = r#"#!/bin/sh
 answer=$("$SSH_ASKPASS" "box@host's password: ") || exit 255
 printf '%s' "$answer" > "$HERE/answer.tmp" && mv "$HERE/answer.tmp" "$HERE/answer"
 if [ "$ENDING" = unreachable ]; then exit 255; fi
 echo $$ > "$HERE/pid.tmp" && mv "$HERE/pid.tmp" "$HERE/pid"
-exec sleep 10
+i=0
+while [ $i -lt 100 ] && [ ! -e "$HERE/release" ]; do sleep 0.1; i=$((i + 1)); done
+exit 255
 "#;
 
 const PASSWORD: &str = "sek ret";
@@ -299,6 +302,7 @@ fn an_ignored_hang_up_does_not_stop_the_run() {
         child.try_wait().unwrap().is_none(),
         "the run ended on a signal it was told to ignore"
     );
+    std::fs::write(sandbox.path("release"), "").unwrap();
     let code = finish(child).code();
     assert!(code.is_some() && code != Some(99), "{code:?}");
 }

@@ -1,0 +1,17 @@
+all:
+  vars:
+    ansible_host: "{{ lookup('env', 'VOLANT_WIN_ADDRESS') | default('localhost', true) }}"
+    ansible_user: volanttest
+    ansible_password: "{{ lookup('env', 'VOLANT_WIN_PASSWORD') }}"
+    ansible_connection: winrm
+    ansible_port: 5986
+    ansible_winrm_transport: ssl
+    ansible_winrm_server_cert_validation: ignore
+  hosts:
+    windows:
+    badpass:
+      ansible_user: volantnobody
+      ansible_password: not-the-password
+    closed:
+      ansible_host: 127.0.0.1
+      ansible_port: 5999

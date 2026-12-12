@@ -8,6 +8,8 @@ use minijinja::value::{Kwargs, ValueKind};
 use minijinja::{Environment, Error, ErrorKind, State, Value};
 
 use super::tagged::{tag, tags_of};
+
+mod masked;
 use crate::tags::{TagSet, TagSetId};
 
 const NAMESPACE: &str = "ansible._protomatter";
@@ -97,40 +99,23 @@ pub(super) fn register(env: &mut Environment<'static>) {
             ),
         }
     });
-    filter(env, "unmask", |_, value, args| {
-        let names: Value = args
-            .get("type_names")
-            .map_err(|_| Error::new(ErrorKind::MissingArgument, "missing argument 'type_names'"))?;
-        let _ = args.assert_all_used();
-        let listed: Vec<String> = match names.kind() {
-            ValueKind::String => vec![names.to_string()],
-            ValueKind::Seq => names
-                .try_iter()?
-                .map(|n| n.as_str().map_or_else(|| n.to_string(), str::to_string))
-                .collect(),
-            _ => {
-                return Err(Error::new(
-                    ErrorKind::InvalidOperation,
-                    format!(
-                        "The 'type_names' argument must be of type 'str' or 'list', not '{}'.",
-                        true_type(&names, false)
-                    ),
-                ));
+    env.add_filter(
+        format!("{NAMESPACE}.unmask"),
+        |state: &State, value: Value, names: Option<Value>, args: Kwargs| {
+            let names = match names {
+                Some(names) => names,
+                None => args.get("type_names").map_err(|_| {
+                    Error::new(ErrorKind::MissingArgument, "missing argument 'type_names'")
+                })?,
+            };
+            args.assert_all_used()?;
+            if value.is_undefined() {
+                return Ok(Value::UNDEFINED);
             }
-        };
-        let unknown: Vec<&str> = listed
-            .iter()
-            .map(String::as_str)
-            .filter(|n| !MASKED.contains(n))
-            .collect();
-        if !unknown.is_empty() {
-            return Err(Error::new(
-                ErrorKind::InvalidOperation,
-                format!("Unknown type name(s): {}", unknown.join(", ")),
-            ));
-        }
-        Ok(value)
-    });
+            let listed = type_names(&names)?;
+            Ok(masked::unmask(state, &value, &listed))
+        },
+    );
     env.add_test(
         format!("{NAMESPACE}.tagged"),
         |state: &State, value: Value| !tags_of(state, &value).is_none(),
@@ -202,6 +187,38 @@ fn true_type(value: &Value, tagged: bool) -> String {
     format!("_AnsibleTagged{first}{}", chars.as_str())
 }
 
+/// The type names `unmask` is given, a name or a list of them, each one it knows.
+fn type_names(names: &Value) -> Result<Vec<String>, Error> {
+    let listed: Vec<String> = match names.kind() {
+        ValueKind::String => vec![names.to_string()],
+        ValueKind::Seq => names
+            .try_iter()?
+            .map(|n| n.as_str().map_or_else(|| n.to_string(), str::to_string))
+            .collect(),
+        _ => {
+            return Err(Error::new(
+                ErrorKind::InvalidOperation,
+                format!(
+                    "The 'type_names' argument must be of type 'str' or 'list', not '{}'.",
+                    true_type(names, false)
+                ),
+            ));
+        }
+    };
+    let unknown: Vec<&str> = listed
+        .iter()
+        .map(String::as_str)
+        .filter(|n| !MASKED.contains(n))
+        .collect();
+    if !unknown.is_empty() {
+        return Err(Error::new(
+            ErrorKind::InvalidOperation,
+            format!("Unknown type name(s): {}", unknown.join(", ")),
+        ));
+    }
+    Ok(listed)
+}
+
 /// A set with only `origin`: what a value an engine source made carries.
 pub(crate) fn origin_only(origin: crate::tags::OriginId) -> TagSetId {
     crate::tags::intern(TagSet {
@@ -231,8 +248,8 @@ impl minijinja::value::Object for PluginInfo {
         };
         write!(
             f,
-            "PluginInfo(resolved_name='{}', type={kind})",
-            field("resolved_name")
+            "PluginInfo(resolved_name={}, type={kind})",
+            masked::python_repr(&field("resolved_name"))
         )
     }
 }
@@ -263,6 +280,8 @@ impl minijinja::value::Object for Exception {
 pub(super) fn object_type(value: &Value) -> Option<&'static str> {
     if value.downcast_object_ref::<PluginInfo>().is_some() {
         Some("PluginInfo")
+    } else if let Some(masked) = value.downcast_object_ref::<masked::Masked>() {
+        Some(masked.class)
     } else {
         value.downcast_object_ref::<Exception>().map(|e| e.class)
     }

@@ -66,6 +66,7 @@ pub(in crate::executor) fn record_registered(
             map.insert("warnings".into(), json!(warnings));
         }
     }
+    let tree = super::register::with_masks(&value, tree);
     for target in targets {
         vars.set_registered(target, reg, value.clone(), tree.clone());
     }

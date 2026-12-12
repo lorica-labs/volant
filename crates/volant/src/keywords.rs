@@ -85,7 +85,7 @@ pub const RUN_ONCE_NOTE: &str = "A template is read for each host of the batch, 
 pub const ANY_ERRORS_FATAL_NOTE: &str = "A template counts as true whatever it renders to, as ansible-core 2.19 reads it, and the task then fails on a value that is not a boolean";
 
 /// The limit of the `no_log` rows: a loop hides every item or none.
-pub const NO_LOG_NOTE: &str = "A template is rendered for each host when its task runs. In a loop, one item that hides hides every item, where ansible-core hides each item by its own value";
+pub const NO_LOG_NOTE: &str = "A template is rendered for each host when its task runs, and for each item in a loop, so each item is hidden by its own value";
 
 /// The limit of the `gather_facts` row: a template is read when the play starts.
 pub const GATHER_FACTS_NOTE: &str = "A template is rendered once, when the play starts, with the play's variables. The play still counts as one that may gather facts, so it needs ansible-core to be there";

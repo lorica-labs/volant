@@ -130,6 +130,19 @@ fn task_failed(err: TemplateError) -> TemplateError {
     TemplateError(format!("Task failed: {}", err.0))
 }
 
+/// The `no_log` one item of a loop renders to, when the task's `no_log` is a template: measured on
+/// ansible-core 2.19.12, `no_log: "{{ item == 1 }}"` over `[1, 2]` censors the first item's line
+/// alone. A value that is not a boolean hides the item, as it hides the task.
+pub(in crate::executor) fn item_no_log(
+    task: &PlayTask,
+    item: &super::Item,
+    templar: &Templar,
+) -> Option<bool> {
+    let raw = task.deferred.no_log.as_deref()?;
+    item.element.as_ref()?;
+    Some(boolean_keyword("no_log", raw, &item.vars, templar).unwrap_or(true))
+}
+
 /// Renders the templated keywords of `step` for one host. `items` holds the variables of each loop
 /// item that runs, or of the task itself when it has no loop; the caller has already evaluated the
 /// task's `when` and holds no skipped item.

@@ -19,10 +19,21 @@ use super::run::{
 /// the other `_volant_` keys.
 const DELEGATE_KEY: &str = "_volant_delegate";
 
+/// The key an item's result carries its own `no_log` under, when the task's is a template.
+const NO_LOG_KEY: &str = "_volant_no_log";
+
 /// Marks the result `r` of `item` with what its line and registration need of the item: its tags,
-/// and the host it was delegated to when that is its own.
-pub(super) fn mark_item(task: &PlayTask, item: &super::prepare::Item, r: &mut TaskResult) {
+/// its own `no_log`, and the host it was delegated to when that is its own.
+pub(super) fn mark_item(
+    task: &PlayTask,
+    item: &super::prepare::Item,
+    r: &mut TaskResult,
+    templar: &crate::template::Templar,
+) {
     super::run::keep_item_tags(task, item, r);
+    if let Some(hidden) = super::prepare::item_no_log(task, item, templar) {
+        r.0.insert(NO_LOG_KEY.into(), hidden.into());
+    }
     if let Some(delegate) = &item.delegate {
         r.0.insert(DELEGATE_KEY.into(), delegate.name.clone().into());
         // Measured on ansible-core 2.19.12: under `delegate_facts` each item's facts go to its
@@ -158,6 +169,10 @@ pub(super) async fn report_task(
     }
     let mut first_failure: Option<TaskResult> = None;
     for (i, (element, r)) in results.iter().enumerate() {
+        let censored =
+            r.0.get(NO_LOG_KEY)
+                .and_then(Value::as_bool)
+                .unwrap_or(censored);
         let unsent = |(_, attempt): &&RetryLine| !attempt.0.contains_key(super::run::SHOWN);
         for (left, attempt) in retries.get(i).into_iter().flatten().filter(unsent) {
             let _ = tx

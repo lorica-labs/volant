@@ -68,7 +68,7 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | `max_fail_percentage` | <span class="kw kw-runs">runs</span> |  |
 | `module_defaults` | <span class="kw kw-runs">runs</span> |  |
 | `name` | <span class="kw kw-runs">runs</span> |  |
-| `no_log` | <span class="kw kw-runs">runs</span> | A template is rendered for each host when its task runs. In a loop, one item that hides hides every item, where ansible-core hides each item by its own value |
+| `no_log` | <span class="kw kw-runs">runs</span> | A template is rendered for each host when its task runs, and for each item in a loop, so each item is hidden by its own value |
 | `order` | <span class="kw kw-runs">runs</span> |  |
 | `port` | <span class="kw kw-runs">runs</span> |  |
 | `post_tasks` | <span class="kw kw-runs">runs</span> |  |
@@ -110,7 +110,7 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | `ignore_unreachable` | <span class="kw kw-runs">runs</span> |  |
 | `module_defaults` | <span class="kw kw-runs">runs</span> |  |
 | `name` | <span class="kw kw-runs">runs</span> |  |
-| `no_log` | <span class="kw kw-runs">runs</span> | A template is rendered for each host when its task runs. In a loop, one item that hides hides every item, where ansible-core hides each item by its own value |
+| `no_log` | <span class="kw kw-runs">runs</span> | A template is rendered for each host when its task runs, and for each item in a loop, so each item is hidden by its own value |
 | `notify` | <span class="kw kw-runs">runs</span> |  |
 | `port` | <span class="kw kw-runs">runs</span> |  |
 | `remote_user` | <span class="kw kw-runs">runs</span> |  |
@@ -153,7 +153,7 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | `loop_control` | <span class="kw kw-runs">runs</span> |  |
 | `module_defaults` | <span class="kw kw-runs">runs</span> |  |
 | `name` | <span class="kw kw-runs">runs</span> |  |
-| `no_log` | <span class="kw kw-runs">runs</span> | A template is rendered for each host when its task runs. In a loop, one item that hides hides every item, where ansible-core hides each item by its own value |
+| `no_log` | <span class="kw kw-runs">runs</span> | A template is rendered for each host when its task runs, and for each item in a loop, so each item is hidden by its own value |
 | `notify` | <span class="kw kw-runs">runs</span> |  |
 | `poll` | <span class="kw kw-runs">runs</span> |  |
 | `port` | <span class="kw kw-runs">runs</span> |  |

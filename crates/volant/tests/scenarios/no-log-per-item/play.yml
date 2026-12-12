@@ -1,0 +1,12 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: msg={{ item }}
+      loop: [1, 2]
+      no_log: "{{ item == 1 }}"
+      register: r
+    - debug:
+        msg: "{{ r.results | map(attribute='msg') | list }}"
+    - command: echo {{ item }}
+      loop: [1, 2]
+      no_log: "{{ item == 2 }}"

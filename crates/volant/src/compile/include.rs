@@ -132,6 +132,7 @@ pub(crate) fn expand_include(
         outer_role: None,
         exports: Vec::new(),
         played: Vec::new(),
+        announced: Vec::new(),
     };
     // `block` and `role` are seeded empty and rebased by `graft`: a sub-compilation that mixed
     // the running play's absolute indices with its own relative ones would be a list where the
@@ -174,6 +175,7 @@ pub(crate) fn expand_include(
             )?;
         }
     }
+    let announced = std::mem::take(&mut builder.announced);
     let mut steps = builder.steps;
     let mut handlers = builder.handlers;
     // Warned about by the compilation of the play; an include read while it runs has no
@@ -197,6 +199,7 @@ pub(crate) fn expand_include(
         resolved: Arc::clone(&base.resolved),
         warnings: Vec::new(),
         start_at: None,
+        announced,
     };
     // The pre-flight ran once, over the compilation, and none of this was in it. Refused here,
     // before anything is spliced, so what a file this release cannot execute gets is the

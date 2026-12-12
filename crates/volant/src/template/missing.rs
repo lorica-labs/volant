@@ -13,6 +13,9 @@ use regex::Regex;
 
 use super::{TemplateError, UNDEFINED, take_failure};
 
+mod marking;
+pub(super) use marking::{MARKED, marked, marking, undefined_count};
+
 /// The words that look like a name in an expression and are not one.
 const WORDS: [&str; 17] = [
     "and",
@@ -124,7 +127,18 @@ fn element(value: &minijinja::Value, i: i64) -> Result<minijinja::Value, Option<
 /// and still missing is worded by the earlier one only when that one is not guarded, so the
 /// reading can miss, and then the engine's sentence stands.
 fn reason(source: &str, ctx: &minijinja::Value) -> Option<String> {
-    let blocks: Vec<&str> = if source.contains("{{") || source.contains("{%") {
+    reasons(source, ctx, false).pop()
+}
+
+/// What every read in `source` that finds nothing in `ctx` says, in order: one sentence per
+/// undefined item of a `debug: var` list or mapping.
+pub(super) fn all_reasons(source: &str, ctx: &minijinja::Value) -> Vec<String> {
+    reasons(source, ctx, true)
+}
+
+/// The code of `source`: each `{{ }}` and `{% %}` of a template, or all of an expression.
+fn code_blocks(source: &str) -> Vec<&str> {
+    if source.contains("{{") || source.contains("{%") {
         BLOCK
             .captures_iter(source)
             .filter_map(|c| c.get(1).or_else(|| c.get(2)))
@@ -132,8 +146,12 @@ fn reason(source: &str, ctx: &minijinja::Value) -> Option<String> {
             .collect()
     } else {
         vec![source]
-    };
-    let mut bound: HashSet<String> = HashSet::new();
+    }
+}
+
+/// The names `source` binds itself: `for` loop variables and `set` targets.
+fn bound_names(source: &str) -> HashSet<String> {
+    let mut bound = HashSet::new();
     for c in BOUND.captures_iter(source) {
         for m in [c.get(1), c.get(2)].into_iter().flatten() {
             bound.extend(
@@ -144,8 +162,15 @@ fn reason(source: &str, ctx: &minijinja::Value) -> Option<String> {
             );
         }
     }
-    for code in blocks {
-        for c in NAME.captures_iter(code) {
+    bound
+}
+
+/// The reads of [`reason`]: the first, or with `all` every one.
+fn reasons(source: &str, ctx: &minijinja::Value, all: bool) -> Vec<String> {
+    let mut found = Vec::new();
+    let bound = bound_names(source);
+    for code in code_blocks(source) {
+        'names: for c in NAME.captures_iter(code) {
             if c.get(1).is_some() {
                 continue;
             }
@@ -188,7 +213,11 @@ fn reason(source: &str, ctx: &minijinja::Value) -> Option<String> {
                 // A variable whose template handed back an undefined value that says why, an
                 // `undef(hint)`: measured on ansible-core 2.19.12, the hint is the failure.
                 if let Some(said) = HANDED.with(|h| h.borrow_mut().take()) {
-                    return Some(said);
+                    found.push(said);
+                    if !all {
+                        return found;
+                    }
+                    continue 'names;
                 }
                 // A variable whose own template read a name with no value: that read is named.
                 let inner = ctx
@@ -196,29 +225,43 @@ fn reason(source: &str, ctx: &minijinja::Value) -> Option<String> {
                     .and_then(|c| c.undefined_in(root));
                 let said = inner.as_ref().map(|(said, _)| said.clone());
                 super::written::set_inner(inner);
-                return Some(said.unwrap_or_else(|| format!("'{root}' is undefined")));
+                found.push(said.unwrap_or_else(|| format!("'{root}' is undefined")));
+                if !all {
+                    return found;
+                }
+                continue 'names;
             }
             for segment in segments {
                 value = match segment {
                     Segment::Key(key) => {
                         let next = value.get_attr(&key).unwrap_or(minijinja::Value::UNDEFINED);
                         if next.is_undefined() {
-                            return Some(format!(
+                            found.push(format!(
                                 "object of type '{}' has no attribute '{key}'",
                                 py_type(&value)
                             ));
+                            if !all {
+                                return found;
+                            }
+                            continue 'names;
                         }
                         next
                     }
                     Segment::Index(i) => match element(&value, i) {
                         Ok(next) => next,
-                        Err(said) => return said,
+                        Err(said) => {
+                            found.extend(said);
+                            if !all {
+                                return found;
+                            }
+                            continue 'names;
+                        }
                     },
                 };
             }
         }
     }
-    None
+    found
 }
 
 thread_local! {
@@ -302,11 +345,34 @@ pub(super) fn note_missed_read(parent: &minijinja::Value, key: &minijinja::Value
     }
 }
 
+/// What reading `key` of `parent` that found nothing says, as ansible-core words it; a key that
+/// is no name and no index is Jinja2's own `... object has no element ...`.
+pub(super) fn missed_saying(parent: &minijinja::Value, key: &minijinja::Value) -> String {
+    let named = match (key.as_str(), key.as_i64()) {
+        (Some(name), _) => Some(format!(
+            "object of type '{}' has no attribute '{name}'",
+            py_type(parent)
+        )),
+        (None, Some(i)) => element(parent, i).err().flatten(),
+        _ => None,
+    };
+    named.unwrap_or_else(|| {
+        let lazy = "ansible._internal._templating._lazy_containers._AnsibleLazyTemplate";
+        let owner = match parent.kind() {
+            ValueKind::Seq if !parent.is_tuple() => format!("{lazy}List"),
+            ValueKind::Map => format!("{lazy}Dict"),
+            _ => py_type(parent).to_string(),
+        };
+        format!(
+            "{owner} object has no element {}",
+            super::pymethods::format::repr(key)
+        )
+    })
+}
+
 thread_local! {
     /// How deep the renders running on this thread nest.
     static DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// Set for the next expression this thread evaluates: see [`super::Templar::evaluate_marked`].
-    static MARK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Held while a render runs. The outermost one forgets what the reads of an earlier render
@@ -326,75 +392,6 @@ impl Drop for Rendering {
     fn drop(&mut self) {
         DEPTH.set(DEPTH.get().saturating_sub(1));
     }
-}
-
-/// Whether the expression that starts now marks the one undefined value inside its result.
-pub(super) fn marking() -> bool {
-    MARK.replace(false)
-}
-
-/// `value` with its one undefined item, at any depth, replaced by `marker`; `None` when it holds
-/// more than one, whose sentences the engine cannot tell apart.
-pub(super) fn marked(value: &minijinja::Value, marker: &str) -> Option<minijinja::Value> {
-    fn count(value: &minijinja::Value) -> usize {
-        if value.is_undefined() {
-            return 1;
-        }
-        match value.kind() {
-            ValueKind::Seq | ValueKind::Map => value.try_iter().map_or(0, |items| {
-                items
-                    .map(|key| match value.kind() {
-                        ValueKind::Map => value.get_item(&key).map_or(0, |v| count(&v)),
-                        _ => count(&key),
-                    })
-                    .sum()
-            }),
-            _ => 0,
-        }
-    }
-    fn replace(value: &minijinja::Value, marker: &str) -> minijinja::Value {
-        if value.is_undefined() {
-            return minijinja::Value::from(marker);
-        }
-        let Ok(items) = value.try_iter() else {
-            return value.clone();
-        };
-        match value.kind() {
-            ValueKind::Seq => minijinja::Value::from_iter(items.map(|i| replace(&i, marker))),
-            ValueKind::Map => minijinja::Value::from_object(
-                items
-                    .map(|key| {
-                        let item = value.get_item(&key).unwrap_or_default();
-                        (key, replace(&item, marker))
-                    })
-                    .collect::<indexmap::IndexMap<_, _>>(),
-            ),
-            _ => value.clone(),
-        }
-    }
-    (count(value) == 1).then(|| replace(value, marker))
-}
-
-impl super::Templar {
-    /// `evaluate_tagged` of a `debug: var` expression whose value holds one undefined item: that
-    /// item written as `<< error 1 - why >>`, as ansible-core 2.19.12 keeps it. `None` when the
-    /// value is undefined itself, or holds more than one.
-    pub fn evaluate_marked<'a>(
-        &self,
-        expr: &str,
-        vars: impl Into<super::Vars<'a>>,
-    ) -> Option<serde_json::Value> {
-        MARK.set(true);
-        let out = self.evaluate_tagged(expr, vars);
-        MARK.set(false);
-        let value = out.ok()?.0;
-        MARKED.with(|m| m.borrow_mut().take()).map(|_| value)
-    }
-}
-
-thread_local! {
-    /// What the item [`marked`] replaced said, for [`super::Templar::evaluate_marked`].
-    pub(super) static MARKED: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 /// What `undef()` says with no hint of its own.

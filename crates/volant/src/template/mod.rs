@@ -33,7 +33,7 @@ mod one_pass;
 mod order;
 mod protomatter;
 mod pymethods;
-pub(crate) use pymethods::bytes::{keeping as keeping_bytes, kept_repr, kept_text};
+pub(crate) use pymethods::bytes::{keeping as keeping_bytes, kept_repr, kept_text, unstored};
 mod register;
 mod render_map;
 mod resolve;

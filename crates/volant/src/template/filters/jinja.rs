@@ -41,17 +41,6 @@ fn no_kwargs() -> Kwargs {
     Kwargs::from_iter(std::iter::empty::<(&str, Value)>())
 }
 
-/// `value[attribute]`, a dotted path read part by part and a number read as an index, as Jinja2's
-/// `make_attrgetter` reads it.
-pub(super) fn attribute_of(value: &Value, path: &str) -> Value {
-    path.split('.').fold(value.clone(), |at, part| {
-        let key = part
-            .parse::<i64>()
-            .map_or_else(|_| Value::from(part), Value::from);
-        at.get_item(&key).unwrap_or(Value::UNDEFINED)
-    })
-}
-
 /// `replace(s, old, new, count=None)`: Python's `str.replace`, where a negative count replaces
 /// every match.
 pub(super) fn replace(

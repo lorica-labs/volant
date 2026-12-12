@@ -1,5 +1,5 @@
 ---
-sourceHash: c2f7cefa4dae
+sourceHash: fea4b84f783c
 title: Referenz der Template-Sprache
 description: Die Python-Methoden, String-Regeln, regulären Ausdrücke und Grenzen des Jinja2 von Volant, mit jedem Unterschied zu ansible-core.
 ---
@@ -81,6 +81,8 @@ Methoden wie `.get()`, `.keys()`, `.values()` und `.items()` funktionieren auch 
 Diese Methoden von `int` und `float` laufen wie in Python: `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` und `is_integer`, dazu `hex` auf einem Float. `real`, `imag`, `numerator` und `denominator` lassen sich als Attribute lesen. Ein `bool` zählt als `int`, also ist `(true).real` gleich `1`. Eine Ganzzahl mit mehr als 128 Bit hat hier keine dieser Methoden.
 
 Ein String oder eine Liste, die weniger als einmal wiederholt wird (`'x' * -1`), ist leer. Ein Float-Literal, das für einen Float zu groß ist, etwa `1e400`, scheitert mit `name 'inf' is not defined`, wie in ansible-core.
+
+`+` und `-` folgen den Typen von Python. `'a' + 1` scheitert mit `can only concatenate str (not "int") to str`, und einfacher Text, der zu einem `Markup`-Wert aus `escape` addiert wird, wird zuerst maskiert, wie bei `markupsafe`. Wo ansible-core in einem solchen Fehler seinen Lazy-Typ für Listen oder Dictionaries nennt, sagt Volant `list` oder `dict`.
 
 ### Bytes
 
@@ -239,6 +241,8 @@ Volant lehnt einen YAML-Text ab, den es nicht ohne Risiko laden kann. Der Fehler
 - Ein Block `{% set x %}...{% endset %}`, dessen Inhalt einen Ausdruck ausgibt, macht das Ergebnis zu einem String, auch wenn der Rest ein einziger Ausdruck ist. Ein Block nur aus Text behält den Typ.
 - `dict` allein und `dict.fromkeys` allein sind kein Ergebnis, wie in ansible-core (`Type 'type' is unsupported for variable storage.`), und werden in einem Text als `<class 'dict'>` und `<built-in method fromkeys of type object>` ausgegeben.
 - Ein `datetime` aus `now()` nimmt an `+` und `-` mit einem anderen `datetime` oder einem `timedelta` teil und an keiner anderen Arithmetik, und ihm fehlen die Methoden `date`, `time`, `astimezone` und `timetuple`.
+- `{% import %}` und `{% from ... import %}` ohne `with context` lassen die Makros weiterhin die Variablen des Renderns lesen. Jinja2 hält sie davon fern.
+- Ein Ergebnis vom Typ `Markup`, etwa `'<b>' | escape`, wird als einfacher Text gespeichert, ohne die Warnung von ansible-core `Type 'Markup' is unsupported in variable storage, converting to 'str'.`
 
 ### Lücken bei Template-Dateien
 

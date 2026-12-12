@@ -72,12 +72,23 @@ pub(super) fn pprint(value: &Value) -> String {
     super::super::pymethods::format::repr(value)
 }
 
-/// `sum(attribute=None, start=0)`: Python's `sum`, which adds with `+`, so lists join.
-pub(super) fn sum(values: Value, kwargs: Kwargs) -> Result<Value, Error> {
-    let attribute = kwargs.get::<Option<String>>("attribute")?;
-    let start = kwargs
-        .get::<Option<Value>>("start")?
-        .unwrap_or(Value::from(0));
+/// `sum(attribute=None, start=0)`: Python's `sum`, which adds with `+`, so lists join. An item
+/// with no such attribute is an undefined read, worded as ansible-core words it.
+pub(super) fn sum(values: Value, args: Rest<Value>, kwargs: Kwargs) -> Result<Value, Error> {
+    if args.len() > 2 {
+        return Err(invalid(format!(
+            "sync_do_sum() takes from 2 to 4 positional arguments but {} were given",
+            args.len() + 2
+        )));
+    }
+    let given = |at: usize, name: &str| -> Result<Option<Value>, Error> {
+        Ok(match args.get(at) {
+            Some(value) => Some(value.clone()),
+            None => kwargs.get::<Option<Value>>(name)?,
+        })
+    };
+    let attribute = given(0, "attribute")?.filter(|a| !a.is_none());
+    let start = given(1, "start")?.unwrap_or(Value::from(0));
     kwargs.assert_all_used()?;
     if start.kind() == ValueKind::String {
         return Err(invalid(
@@ -90,60 +101,47 @@ pub(super) fn sum(values: Value, kwargs: Kwargs) -> Result<Value, Error> {
     let mut total = start;
     for item in values.try_iter()? {
         let item = match &attribute {
-            Some(path) => super::jinja::attribute_of(&item, path),
+            Some(path) => attribute_or_missing(&item, path)?,
             None => item,
         };
-        if item.is_undefined() {
-            continue;
-        }
-        total = add(&total, &item)?;
+        total = match super::super::pymethods::numbers::plus(&total, &item, true) {
+            Some(sum) => sum.map_err(invalid)?,
+            None => {
+                return Err(invalid(format!(
+                    "unsupported operand type(s) for +: '{}' and '{}'",
+                    type_of(&total),
+                    type_of(&item)
+                )));
+            }
+        };
     }
     Ok(total)
 }
 
-/// `left + right` as Python adds two numbers or two lists.
-fn add(left: &Value, right: &Value) -> Result<Value, Error> {
-    let number = |v: &Value| matches!(v.kind(), ValueKind::Number | ValueKind::Bool);
-    let list = |v: &Value| v.kind() == ValueKind::Seq && !v.is_tuple();
-    if number(left) && number(right) {
-        let as_number = |v: &Value| {
-            if v.kind() == ValueKind::Bool {
-                Value::from(i64::from(v.is_true()))
-            } else {
-                v.clone()
-            }
-        };
-        return sum_two(&as_number(left), &as_number(right));
+/// Jinja2's `make_attrgetter`: a text is a dotted path whose digits are indexes, anything else
+/// one key. A read that finds nothing is an undefined read that says which.
+fn attribute_or_missing(item: &Value, path: &Value) -> Result<Value, Error> {
+    let keys: Vec<Value> = match path.as_str() {
+        Some(text) => text
+            .split('.')
+            .map(|part| {
+                part.parse::<i64>()
+                    .map_or_else(|_| Value::from(part), Value::from)
+            })
+            .collect(),
+        None => vec![path.clone()],
+    };
+    let mut at = item.clone();
+    for key in keys {
+        let next = at.get_item(&key).unwrap_or(Value::UNDEFINED);
+        if next.is_undefined() {
+            let why = super::super::missing::missed_saying(&at, &key);
+            super::super::missing::undefined_saying(why);
+            return Err(Error::from(minijinja::ErrorKind::UndefinedError));
+        }
+        at = next;
     }
-    if list(left) && list(right) {
-        let joined: Vec<Value> = left.try_iter()?.chain(right.try_iter()?).collect();
-        super::super::pymethods::limits::check_items(joined.len() as u128)?;
-        return Ok(Value::from(joined));
-    }
-    // ansible-core's lazy list answers a number on its left with `NotImplemented`, which its
-    // own `__radd__` then tries to iterate.
-    if number(left) && list(right) {
-        return Err(invalid("'NotImplementedType' object is not iterable"));
-    }
-    Err(invalid(format!(
-        "unsupported operand type(s) for +: '{}' and '{}'",
-        type_of(left),
-        type_of(right)
-    )))
-}
-
-/// Two numbers added: integers exactly, anything else as floats.
-fn sum_two(left: &Value, right: &Value) -> Result<Value, Error> {
-    if let (Ok(a), Ok(b)) = (i128::try_from(left.clone()), i128::try_from(right.clone()))
-        && left.is_integer()
-        && right.is_integer()
-        && let Some(n) = a.checked_add(b)
-    {
-        return Ok(Value::from(n));
-    }
-    let a = f64::try_from(left.clone())?;
-    let b = f64::try_from(right.clone())?;
-    Ok(Value::from(a + b))
+    Ok(at)
 }
 
 /// `indent(width=4, first=False, blank=False)`, Jinja2's `do_indent`: a text `width` is the

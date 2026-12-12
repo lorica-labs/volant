@@ -329,6 +329,23 @@ pub(crate) fn holds(value: &Value) -> bool {
 /// How ansible-core opens the refusal to store a type or a function as a result.
 const UNSTORABLE: &str = "Error rendering template: ";
 
+thread_local! {
+    /// The last refusal to store a value on this thread, and Python's `repr` of that value.
+    static UNSTORED: std::cell::RefCell<Option<(String, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Python's `repr` of the value the refusal `said` was about, when it was the last one on this
+/// thread: the reference shows it under `Origin: <unknown>` in the error's last link.
+pub(crate) fn unstored(said: &str) -> Option<String> {
+    UNSTORED.with(|u| {
+        u.borrow()
+            .as_ref()
+            .filter(|(last, _)| last == said)
+            .map(|(_, repr)| repr.clone())
+    })
+}
+
 /// The message of a result that cannot become JSON: the refusal to store a type is worded as
 /// ansible-core words it, any other failure as a conversion.
 pub(crate) fn result_error(error: &str) -> String {
@@ -342,10 +359,10 @@ pub(crate) fn result_error(error: &str) -> String {
 /// `bigint::to_json`, with every bytes value in `value` read as its text first. A type or a
 /// function is no result: it fails as ansible-core's refusal to store one.
 pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, String> {
-    if let Some(kind) = super::super::globals::unstorable(value) {
-        return Err(format!(
-            "{UNSTORABLE}Type '{kind}' is unsupported for variable storage."
-        ));
+    if let Some((kind, repr)) = super::super::globals::unstorable(value) {
+        let said = format!("{UNSTORABLE}Type '{kind}' is unsupported for variable storage.");
+        UNSTORED.with(|u| *u.borrow_mut() = Some((said.clone(), repr)));
+        return Err(said);
     }
     let json = if holds(value) {
         super::super::bigint::to_json(&settle(value)?)

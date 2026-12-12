@@ -71,6 +71,21 @@ pub(super) fn undecryptable_in(
     }
 }
 
+/// The reference's warning for the template errors a `debug: var` value holds, each sentence
+/// numbered in order.
+pub(super) fn encountered(said: &[String]) -> String {
+    let lines: Vec<String> = (1..)
+        .zip(said)
+        .map(|(n, why)| format!("error {n} - {why}"))
+        .collect();
+    let errors = if said.len() == 1 { "error" } else { "errors" };
+    format!(
+        "Encountered {} template {errors}.\n{}",
+        said.len(),
+        lines.join("\n")
+    )
+}
+
 /// What ansible-core 2.19.12 says of a `debug: var` whose value is the `omit` placeholder.
 pub(super) const OMITTED: &str =
     "The result of the `var` expression could not be omitted; a placeholder was used instead.";

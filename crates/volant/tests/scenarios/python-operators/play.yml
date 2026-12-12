@@ -1,0 +1,96 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    l: [1]
+    d: {a: 1}
+  tasks:
+    - debug: {msg: x}
+      when: 1 + 'a'
+      ignore_errors: true
+    - debug: {msg: x}
+      when: nope.x
+      ignore_errors: true
+    - debug: {msg: "{{ range(3) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ dict }}"}
+      ignore_errors: true
+    - set_fact: {r: "{{ [range(2)] }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ item }}"}
+      loop: "{{ range(2) }}"
+      ignore_errors: true
+    - debug: {msg: "{{ [1] | sum([]) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [[1]] | sum([]) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ ['a'] | sum }}"}
+      ignore_errors: true
+    - debug: {var: "[nope, nope2]"}
+    - debug: {var: "{'a': nope, 'b': [nope2]}"}
+    - debug: {msg: "{{ [1, }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 1 + 'a' }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 'a' + 1 }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [1] + 1 }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ l + 1 }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 1 + l }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {} + {} }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ (1, 2) + [3] }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ (1, 2) + (3,) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ none + 1 }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ true + 1 }}"}
+    - debug: {msg: "{{ 1.5 + 1 }}"}
+    - debug: {msg: "{{ 'a' + 'b' }}"}
+    - debug: {msg: "{{ l + [2] }}"}
+    - debug: {msg: "{{ [2] + l }}"}
+    - debug: {msg: "{{ l + 'a' }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 1 - 'a' }}"}
+      ignore_errors: true
+    - debug: {msg: x}
+      when: "'a' + 1"
+      ignore_errors: true
+    - debug: {msg: "{{ [{'a': 1}, {'a': 2}] | sum('a') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [{'a': 1}, {'a': 2}] | sum('a', 5) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [{'a': 1}, {'b': 2}] | sum(attribute='a') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [1] | sum('x') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [{'a': {'b': 3}}] | sum('a.b') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [[1, 2]] | sum(1) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [1] | sum(none, 2) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [1] | sum(none, 2, 3) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [1] | sum('a', start=2) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [1] | sum({}) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [1, }}"}
+      ignore_errors: true
+    - debug: {msg: "a {{ [1, }} b"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1, }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ (1, }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ f([1, 2) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 1 + }}"}
+      ignore_errors: true
+    - debug: {msg: x}
+      when: "[1,"
+      ignore_errors: true

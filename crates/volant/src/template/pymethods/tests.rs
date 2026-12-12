@@ -586,3 +586,57 @@ fn bytes_refuse_as_python_does(#[case] template: &'static str, #[case] said: &st
     let err = render(template).unwrap_err();
     assert!(err.contains(said), "{template}: {err}");
 }
+
+/// `+` and `-` add as Python does and refuse in its words, and plain text added to `Markup` is
+/// escaped first.
+#[rstest::rstest]
+#[case("{{ 1 + 2.5 }}", Ok(json!(3.5)))]
+#[case("{{ true + 1 }}", Ok(json!(2)))]
+#[case("{{ (1, 2) + (3,) }}", Ok(json!([1, 2, 3])))]
+#[case("{{ ('x' | escape) + '<i>' }}", Ok(json!("x&lt;i&gt;")))]
+#[case("{{ '<i>' + ('x' | escape) }}", Ok(json!("&lt;i&gt;x")))]
+#[case(
+    "{{ 1 + 'a' }}",
+    Err("unsupported operand type(s) for +: 'int' and 'str'")
+)]
+#[case("{{ 'a' + 1 }}", Err("can only concatenate str (not \"int\") to str"))]
+#[case(
+    "{{ (1,) + [2] }}",
+    Err("can only concatenate tuple (not \"list\") to tuple")
+)]
+#[case(
+    "{{ none - 1 }}",
+    Err("unsupported operand type(s) for -: 'NoneType' and 'int'")
+)]
+fn plus_and_minus_follow_python(#[case] template: &'static str, #[case] want: Result<Json, &str>) {
+    match (render(template), want) {
+        (Ok(got), Ok(want)) => assert_eq!(got, want, "{template}"),
+        (Err(got), Err(want)) => assert!(got.ends_with(want), "{template}: {got}"),
+        (got, want) => panic!("{template}: {got:?}, wanted {want:?}"),
+    }
+}
+
+/// `sum` takes `attribute` and `start` by position too, and an item without the attribute is an
+/// undefined read that says which.
+#[rstest::rstest]
+#[case("{{ [{'a': 1}, {'a': 2}] | sum('a', 5) }}", Ok(json!(8)))]
+#[case("{{ [[1, 2]] | sum(1) }}", Ok(json!(2)))]
+#[case(
+    "{{ [{'a': 1}, {'b': 2}] | sum('a') }}",
+    Err("object of type 'dict' has no attribute 'a'")
+)]
+#[case("{{ [1] | sum({}) }}", Err("int object has no element {}"))]
+#[case(
+    "{{ [1] | sum(none, 2, 3) }}",
+    Err("sync_do_sum() takes from 2 to 4 positional arguments but 5 were given")
+)]
+fn sum_reads_its_attribute_as_jinja_does(
+    #[case] template: &'static str,
+    #[case] want: Result<Json, &str>,
+) {
+    match (render(template), want) {
+        (Ok(got), Ok(want)) => assert_eq!(got, want, "{template}"),
+        (Err(got), Err(want)) => assert!(got.ends_with(want), "{template}: {got}"),
+        (got, want) => panic!("{template}: {got:?}, wanted {want:?}"),
+    }
+}

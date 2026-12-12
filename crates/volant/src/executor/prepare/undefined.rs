@@ -21,7 +21,9 @@ pub(super) fn when_error(err: TemplateError, kept: Option<&TemplateError>) -> Te
     match kept {
         Some(kept) => kept.clone(),
         None if err.is_undefined() => TemplateError(format!("{CONDITIONAL}{}", err.0)),
-        None if err.0 == crate::template::UNTRUSTED => {
+        None if err.0 == crate::template::UNTRUSTED
+            || err.0 == crate::playbook::MUST_BE_STRINGS =>
+        {
             TemplateError(format!("Task failed: {}", err.0))
         }
         // A lookup's failure is the reference's `Task failed: <plugin sentence>`, with the
@@ -55,24 +57,42 @@ pub(in crate::executor) fn conditional_causes(task: &PlayTask, message: &str) ->
     when_causes(task, message).or_else(|| keyword_causes(task, message))
 }
 
+/// Where the first condition of `list` that is no expression was written, when `sentence` is the
+/// error it raises: the conditions are evaluated in order, so it is the one that failed.
+pub(in crate::executor) fn broken_at(
+    list: &[String],
+    sentence: &str,
+) -> Option<crate::playbook::Origin> {
+    if sentence != crate::playbook::MUST_BE_STRINGS {
+        return None;
+    }
+    list.iter()
+        .find_map(|c| crate::playbook::broken_condition(c))?
+        .1
+}
+
 fn when_causes(task: &PlayTask, message: &str) -> Option<Value> {
     let sentence = message.strip_prefix("Task failed: ").unwrap_or(message);
     // A lookup's sentence without `Task failed: ` is a `with_` loop's, shown with no task around it.
     let lookup = message.starts_with("Task failed: The lookup plugin '");
     // A syntax error in the condition is its own sentence at the condition, as Jinja words it.
     let syntax = sentence.starts_with("Syntax error in ");
+    let help = match sentence {
+        crate::template::UNTRUSTED => Some(crate::template::UNTRUSTED_HELP),
+        crate::playbook::MUST_BE_STRINGS => Some(crate::playbook::MUST_BE_STRINGS_HELP),
+        _ => None,
+    };
     if sentence.starts_with(CONDITIONAL)
         || sentence.starts_with(EXPRESSION)
         || lookup
         || syntax
-        || sentence == crate::template::UNTRUSTED
+        || help.is_some()
     {
-        let help =
-            (sentence == crate::template::UNTRUSTED).then_some(crate::template::UNTRUSTED_HELP);
+        // A condition that is no expression is placed where it was written, whichever layer.
+        let broken = broken_at(&task.when, sentence);
+        let at = broken.as_ref().or(task.value_origins.get("when"));
         return Some(serde_json::json!([crate::render::cause(
-            sentence,
-            task.value_origins.get("when"),
-            help
+            sentence, at, help
         )]));
     }
     // A plugin's own failure stands as the condition's error, with the causes it has behind it.
@@ -191,6 +211,12 @@ pub(in crate::executor) fn mark_keyword(
         result
             .0
             .insert(crate::render::SHOWN_KEY.into(), Value::Bool(true));
+    }
+    // A `when` that is no expression fails the task as an unchanged one, with no traceback.
+    if err.0 == format!("Task failed: {}", crate::playbook::MUST_BE_STRINGS) {
+        result.0.insert("changed".into(), Value::Bool(false));
+        let traceback = "(traceback unavailable)";
+        result.0.insert("exception".into(), traceback.into());
     }
     let Some((key, why, origin)) = loop_keyword(task, err) else {
         return;

@@ -77,6 +77,7 @@ impl Templar {
         for (key, value) in map {
             let mut any = false;
             let tagging = origin_of.map(|of| Tagging { origin: of(key) });
+            super::markup::take();
             let (rendered, tree) = self
                 .render_value_in(value, &ctx, &tainted, &mut any, tagging)
                 .map_err(|err| {
@@ -102,6 +103,9 @@ impl Templar {
                         err
                     }
                 })?;
+            if super::markup::take() {
+                super::markup::note_key(key);
+            }
             out.insert(key.clone(), rendered);
             if let Some(tree) = tree {
                 tags.insert(key.clone(), tree);

@@ -1,5 +1,5 @@
 ---
-sourceHash: 2ded6b83d7e3
+sourceHash: b65180d75894
 title: Référence du langage de modèles
 description: Les méthodes Python, les règles sur les chaînes, les expressions régulières et les limites du Jinja2 de Volant, avec chaque différence avec ansible-core.
 ---
@@ -241,8 +241,7 @@ Volant refuse un texte YAML qu'il ne peut pas charger sans risque. L'erreur nomm
 - Un bloc `{% set x %}...{% endset %}` dont le corps affiche une expression fait du résultat une chaîne même quand le reste est une seule expression. Un bloc de texte seul garde le type.
 - `dict` seul et `dict.fromkeys` seul ne sont pas un résultat, comme dans ansible-core (`Type 'type' is unsupported for variable storage.`), et s'affichent `<class 'dict'>` et `<built-in method fromkeys of type object>` à l'intérieur d'un texte.
 - Un `datetime` venant de `now()` participe à `+` et `-` avec un autre `datetime` ou un `timedelta`, et à aucune autre arithmétique, et il n'a pas les méthodes `date`, `time`, `astimezone` et `timetuple`.
-- `{% import %}` et `{% from ... import %}` sans `with context` laissent encore les macros lire les variables du rendu. Jinja2 les en tient à l'écart.
-- Un résultat `Markup`, comme `'<b>' | escape`, est stocké en texte simple sans l'avertissement d'ansible-core `Type 'Markup' is unsupported in variable storage, converting to 'str'.`
+- `{% import %}` et `{% from ... import %}` sans `with context` laissent encore les macros lire les variables du rendu. Jinja2 les en tient à l'écart. Le moteur de modèles de Volant lie une macro au rendu qui l'a définie : une macro importée ne peut donc pas s'exécuter avec un ensemble de variables vide.
 
 ### Manques des fichiers modèles
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 2ded6b83d7e3
+sourceHash: b65180d75894
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -242,8 +242,7 @@ Volant rechaza un texto YAML que no puede cargar sin riesgo. El error nombra el 
 - Un bloque `{% set x %}...{% endset %}` cuyo cuerpo imprime una expresión hace que el resultado sea una cadena aunque el resto sea una sola expresión. Un bloque solo de texto conserva el tipo.
 - `dict` solo y `dict.fromkeys` solo no son un resultado, como en ansible-core (`Type 'type' is unsupported for variable storage.`), y se imprimen como `<class 'dict'>` y `<built-in method fromkeys of type object>` dentro de un texto.
 - Un `datetime` de `now()` participa en `+` y `-` con otro `datetime` o un `timedelta` y en ninguna otra aritmética, y le faltan los métodos `date`, `time`, `astimezone` y `timetuple`.
-- `{% import %}` y `{% from ... import %}` sin `with context` siguen dejando que las macros lean las variables del renderizado. Jinja2 las deja fuera.
-- Un resultado `Markup`, como `'<b>' | escape`, se guarda como texto simple sin el aviso de ansible-core `Type 'Markup' is unsupported in variable storage, converting to 'str'.`
+- `{% import %}` y `{% from ... import %}` sin `with context` siguen dejando que las macros lean las variables del renderizado. Jinja2 las deja fuera. El motor de plantillas de Volant ata una macro al renderizado que la definió, así que una macro importada no puede ejecutarse con un conjunto de variables vacío.
 
 ### Carencias de archivos de plantilla
 

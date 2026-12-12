@@ -4,11 +4,10 @@
 //! `--yaml`, `--export` and the two, and for the `cli` cases `--host nosuch` and `--output`.
 //! Regenerate with `just golden inventory`.
 #![cfg(unix)]
-use std::num::NonZeroUsize;
 use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
+use rstest::rstest;
 use serde_json::Value;
 
 #[path = "common/process.rs"]
@@ -95,8 +94,15 @@ fn compare_dumps(root: &Path, name: &str, case: &Value, failures: &mut Vec<Strin
     dumps.len()
 }
 
-#[test]
-fn the_command_prints_the_bytes_the_reference_printed() {
+/// How many tests the cases are shared out among, by their place in the recording.
+const SHARES: usize = 8;
+
+/// Over a thousand runs of the binary, each waiting on its own process: eight tests share the
+/// cases, so nextest runs them beside the rest of the suite instead of one test that ends last.
+#[rstest]
+fn the_command_prints_the_bytes_the_reference_printed(
+    #[values(0, 1, 2, 3, 4, 5, 6, 7)] share: usize,
+) {
     let expected: Value =
         serde_json::from_str(include_str!("golden/expected_inventory.json")).unwrap();
     let tmp = tempfile::tempdir().unwrap();
@@ -106,40 +112,21 @@ fn the_command_prints_the_bytes_the_reference_printed() {
         &root,
     );
     std::fs::create_dir(root.join("empty")).unwrap();
+    let mut failures = Vec::new();
+    let mut compared = 0;
     // A collection plugin runs in ansible-core's own Python.
-    let cases: Vec<(&String, &Value)> = expected["sources"]
+    for (_, (name, case)) in expected["sources"]
         .as_object()
         .unwrap()
         .iter()
         .filter(|(_, case)| case["needs"].as_array().unwrap().is_empty())
-        .collect();
-    // Over a thousand runs of the binary, each waiting on its own process: the cases are shared
-    // out among one thread per core.
-    let next = AtomicUsize::new(0);
-    let threads = std::thread::available_parallelism().map_or(4, NonZeroUsize::get);
-    let (compared, mut failures) = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads)
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut failures = Vec::new();
-                    let mut compared = 0;
-                    while let Some((name, case)) = cases.get(next.fetch_add(1, Ordering::Relaxed)) {
-                        compared += compare_case(&root, name, case, &mut failures);
-                    }
-                    (compared, failures)
-                })
-            })
-            .collect();
-        workers
-            .into_iter()
-            .fold((0, Vec::new()), |(total, mut all), worker| {
-                let (compared, failures) = worker.join().unwrap();
-                all.extend(failures);
-                (total + compared, all)
-            })
-    });
+        .enumerate()
+        .filter(|(index, _)| index % SHARES == share)
+    {
+        compared += compare_case(&root, name, case, &mut failures);
+    }
     failures.sort();
-    assert!(compared > 100, "only {compared} comparisons ran");
+    assert!(compared > 100 / SHARES, "only {compared} comparisons ran");
     assert!(failures.is_empty(), "{}", failures.join("\n---\n"));
 }
 

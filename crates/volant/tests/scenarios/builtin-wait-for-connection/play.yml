@@ -20,3 +20,8 @@
       register: lost
       ignore_unreachable: true
     - debug: var=lost.msg
+# A host that is down and names its interpreter is waited for like any other.
+- hosts: named
+  gather_facts: false
+  tasks:
+    - wait_for_connection: {timeout: 3, delay: 0, sleep: 1}

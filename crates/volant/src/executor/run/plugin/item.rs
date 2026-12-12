@@ -400,6 +400,12 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
             }
         };
         tries = None;
+        // A host that was down from the start has no link to put the ping on: the plugin's own
+        // loop goes on to reconnect, and names the interpreter once the host answers.
+        if dropping && link.stand_in() {
+            last = Some(gone("the host has not answered yet"));
+            continue;
+        }
         let built = match sub_task(task, item, &sub, union, interpreters, asked) {
             Ok(mut built) if job.is_some() => {
                 let check_mode = built.args.remove(CHECK_MODE_ARG).is_some();
@@ -411,12 +417,6 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
                 built
             }
             Ok(built) => built,
-            // The ping of a host that was down from the start: the plugin's own loop goes on to
-            // reconnect, and names the interpreter once the host answers.
-            Err(_) if dropping && link.stand_in() => {
-                last = Some(gone("the host has not answered yet"));
-                continue;
-            }
             Err(failure) => return Ok(failure),
         };
         *batch_id += 1;

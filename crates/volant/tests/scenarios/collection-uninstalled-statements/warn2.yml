@@ -1,0 +1,9 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - include_role: {name: local}
+      collections: [x.y]
+    - block:
+        - include_tasks: inc.yml
+      collections: [x.y]

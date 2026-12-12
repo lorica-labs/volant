@@ -1,0 +1,17 @@
+- hosts: h1
+  gather_facts: false
+  collections: [ansible.builtin, x.y]
+  tasks:
+    - include_tasks: inc2.yml
+    - meta: noop
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - include_role: {name: local}
+          when: false
+        - meta: flush_handlers
+      collections: [n.z]
+    - include_tasks: inc.yml
+      collections: [x.y]
+      when: false

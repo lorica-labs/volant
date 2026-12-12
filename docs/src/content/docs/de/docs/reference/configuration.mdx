@@ -1,5 +1,5 @@
 ---
-sourceHash: d6b9c8681a67
+sourceHash: 248ee48059cb
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -293,7 +293,7 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 </Option>
 
 <Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
-  Was geschieht, wenn das `requires_ansible` einer Collection das ansible-core ausschließt, mit dem Volant läuft: `warning`, `ignore` oder `error`. Mit `error` endet ein Play, das eines ihrer Module nennt, vor dem Start mit Exit-Code 1, und eine eingebundene Datei, die eines nennt, lässt das Include fehlschlagen. Ihre Rollen werden trotzdem geladen, während ansible-core sie als nicht gefunden meldet.
+  Was geschieht, wenn das `requires_ansible` einer Collection das ansible-core ausschließt, mit dem Volant läuft: `warning`, `ignore` oder `error`. Mit `error` endet ein Play, das eines ihrer Module nennt, vor dem Start mit Exit-Code 1, und eine eingebundene Datei, die eines nennt, lässt das Include fehlschlagen. Ihre Rollen werden wie in Ansible nicht gefunden. Mit `warning` läuft eine Rolle einer solchen Collection ohne die Warnung, die ansible-core dazu ausgibt.
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">

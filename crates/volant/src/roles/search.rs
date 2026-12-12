@@ -106,7 +106,7 @@ impl RoleSearch {
                     .join(collection)
                     .join("roles")
                     .join(role);
-                if candidate.is_dir() {
+                if candidate.is_dir() && !unsupported(&candidate) {
                     return Ok(candidate);
                 }
             }
@@ -127,4 +127,34 @@ impl RoleSearch {
             ),
         ))
     }
+}
+
+/// Whether `collections_on_ansible_version_mismatch=error` hides a collection role: measured on
+/// ansible-core 2.19.12, a role of a collection whose `meta/runtime.yml` says a `requires_ansible`
+/// this release does not meet is not found. A specifier this engine cannot read (`~=`) hides
+/// nothing.
+fn unsupported(role: &Path) -> bool {
+    if !crate::config::run().collections_mismatch_error {
+        return false;
+    }
+    let Some(collection) = role.parent().and_then(Path::parent) else {
+        return false;
+    };
+    let path = collection.join("meta").join("runtime.yml");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return false;
+    };
+    let Some(Ok(runtime)) = crate::yaml::load(&text, &path.display().to_string())
+        .ok()
+        .and_then(|docs| docs.first().map(crate::yaml::to_json))
+    else {
+        return false;
+    };
+    let Some(spec) = runtime["requires_ansible"].as_str() else {
+        return false;
+    };
+    let spec = spec.replace(' ', "");
+    let release = crate::vars::ansible_version();
+    let release = release["full"].as_str().unwrap_or_default();
+    !spec.contains('~') && !crate::galaxy::version::meets(release, &spec)
 }

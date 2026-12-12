@@ -557,7 +557,9 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
         .into_owned();
     let text = std::fs::read_to_string(&case).expect("case.yml is readable");
     let docs = yaml::load(&text, &case.display().to_string()).expect("case.yml parses");
-    let doc = yaml::to_json(&docs[0]).expect("case.yml is JSON-shaped");
+    let mut doc = yaml::to_json(&docs[0]).expect("case.yml is JSON-shaped");
+    // The text PyYAML reads, which the recorder gets: no backslash doubled in a template literal.
+    yaml::as_reference(&mut doc);
     let spec = Case::parse(&name, &doc);
     // The `ssh` job sets this: a scenario that needs nothing has already run in the `test` job.
     if spec.needs.is_empty() && std::env::var_os("VOLANT_SCENARIOS_WITH_NEEDS").is_some() {

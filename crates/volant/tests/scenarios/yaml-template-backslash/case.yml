@@ -1,0 +1,3 @@
+# A backslash in the string literal of a template that `from_yaml` reads stays as written: the
+# strings it returns are data, never rendered.
+args: [-i, inv.ini, play.yml]

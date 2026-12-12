@@ -110,7 +110,13 @@ fn text(s: &mut String) -> Result<(), String> {
         .into_iter()
         .map(|c| if surrogate(c).is_some() { '?' } else { c })
         .collect();
-    // Said once, as the reference's display drops a warning it has already shown.
+    warn_replaced();
+    Ok(())
+}
+
+/// The reference's warning for text that is not UTF-8, shown as `?`. Said once, as its display
+/// drops a warning it has already shown.
+pub(in crate::template) fn warn_replaced() {
     static SHOWN: Mutex<bool> = Mutex::new(false);
     let mut shown = SHOWN
         .lock()
@@ -121,7 +127,6 @@ fn text(s: &mut String) -> Result<(), String> {
             "[WARNING]: Non UTF-8 encoded data replaced with \"?\" while displaying text to stdout/stderr."
         );
     }
-    Ok(())
 }
 
 #[cfg(test)]

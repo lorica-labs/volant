@@ -1,5 +1,5 @@
 ---
-sourceHash: fea4b84f783c
+sourceHash: 2ded6b83d7e3
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---
@@ -256,5 +256,5 @@ Volant 会拒绝无法在没有风险的前提下加载的 YAML 文本。错误�
 
 - 变量持有的 bytes 值（`set_fact`、`vars:`）以它的文本形式存储：它的 `| length` 统计字符，`.decode()` 会失败。
 - `fromhex`、`maketrans` 和 `translate` 会以其名字失败。
-- 不是 UTF-8 的 bytes 值不能作为结果，也不能在文本中打印：ansible-core 会在它们的位置打印 `?`。`to_yaml`、`dict2items`、`flatten`、`hash`、`checksum`、`md5`、`sha1`，以及每个在 Python 中运行的过滤器，都会按名字拒绝 bytes。
+- 不是 UTF-8 的 bytes 值会变成文本，每个无效字节换成一个 `?`，与 ansible-core 打印的结果相同。ansible-core 会保留这些字节直到打印时，而 Volant 在生成文本时就给出警告，即使该值从未被打印。`to_yaml`、`dict2items`、`flatten`、`hash`、`checksum`、`md5`、`sha1`，以及每个在 Python 中运行的过滤器，都会按名字拒绝 bytes。
 - `encode` 和 `decode` 会按名字拒绝上面列出的编码以外的编码（`cp1252`、`shift_jis`）、`utf-16` 和 `utf-32` 的 `decode`，以及 `decode` 上的错误处理方式 `namereplace`、`surrogateescape` 和 `surrogatepass`。

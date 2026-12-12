@@ -393,18 +393,6 @@ fn what_bytes_lack_is_refused_by_name() {
             "decoding with 'utf-16' is not supported",
         ),
         (
-            "{{ 'é'.encode('latin-1') }}",
-            "bytes that are not UTF-8 cannot be a result",
-        ),
-        (
-            "x {{ 'é'.encode('latin-1') }}",
-            "bytes that are not UTF-8 cannot be a result",
-        ),
-        (
-            "{{ ['é'.encode('latin-1')] }}",
-            "bytes that are not UTF-8 cannot be a result",
-        ),
-        (
             "{{ 'a'.encode() | to_json }}",
             "Object of type 'bytes' is not JSON serializable",
         ),
@@ -639,4 +627,19 @@ fn sum_reads_its_attribute_as_jinja_does(
         (Err(got), Err(want)) => assert!(got.ends_with(want), "{template}: {got}"),
         (got, want) => panic!("{template}: {got:?}, wanted {want:?}"),
     }
+}
+
+/// Bytes that are not UTF-8 become text with a `?` for each byte that is not, as ansible-core
+/// shows the result.
+#[rstest::rstest]
+#[case("{{ 'é'.encode('latin-1') }}", json!("?"))]
+#[case("x {{ 'é'.encode('latin-1') }}", json!("x ?"))]
+#[case("{{ ['é'.encode('latin-1')] }}", json!(["?"]))]
+#[case("{{ {'k': 'aé'.encode('latin-1')} }}", json!({"k": "a?"}))]
+#[case("{{ (255).to_bytes(2, 'big') }}", json!("\u{0}?"))]
+fn bytes_that_are_not_utf8_show_a_question_mark(
+    #[case] template: &'static str,
+    #[case] want: Json,
+) {
+    assert_eq!(render(template).unwrap(), want, "{template}");
 }

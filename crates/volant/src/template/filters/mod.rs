@@ -145,8 +145,8 @@ pub fn register(
         add_filter(env, "round", jinja::round);
         add_filter(env, "abs", f::abs);
         add_filter(env, "attr", f::attr);
-        add_filter(env, "first", f::first);
-        add_filter(env, "last", f::last);
+        add_filter(env, "first", jinja::first);
+        add_filter(env, "last", jinja::last);
         add_filter(env, "min", ordering::min);
         add_filter(env, "max", ordering::max);
         add_filter(env, "sort", ordering::sort);

@@ -445,9 +445,13 @@ fn local_result(
                         let text = format!("Encountered 1 template error.\nerror 1 - {}", e.0);
                         let at = inner.as_ref().or(task.value_origins.get("var"));
                         r.insert("warnings".into(), json!([placed_warning(&text, at)]));
+                        // A list or mapping that holds the one undefined value keeps it, marked.
+                        let marked = templar.evaluate_marked(var, &item.vars);
                         r.insert(
                             var.to_string(),
-                            Value::String(format!("<< error 1 - {} >>", e.0)),
+                            marked.unwrap_or_else(|| {
+                                Value::String(format!("<< error 1 - {} >>", e.0))
+                            }),
                         )
                     }
                 };

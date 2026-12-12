@@ -146,6 +146,9 @@ pub(super) fn chained_attr(name: String) -> minijinja::Value {
                 return Ok(read);
             }
             let read = parent.get_attr(&name).map(known)?;
+            if read.is_undefined() {
+                super::missing::note_missed_read(&parent, &minijinja::Value::from(name.as_str()));
+            }
             Ok(super::unknown::censored_read(&parent, read))
         },
     )
@@ -160,6 +163,9 @@ fn chained_item(
         return Ok(minijinja::Value::UNDEFINED);
     }
     let read = super::keys::item(&parent, &key).map(known)?;
+    if read.is_undefined() {
+        super::missing::note_missed_read(&parent, &key);
+    }
     Ok(super::unknown::censored_read(&parent, read))
 }
 

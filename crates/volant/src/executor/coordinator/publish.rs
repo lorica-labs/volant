@@ -306,7 +306,7 @@ pub(super) fn task_name(
 ) -> String {
     let name = match spoken {
         Some(name) => name.clone(),
-        None => render_name(step, host, plan, live, &state.templar, &state.vars),
+        None => render_name(step, host, plan, live, &state.templar, &state.vars).0,
     };
     // `IncludeRole.get_name` is `self.name or "action : role"`: unlike a task's, it never opens
     // with the name of the role the statement is written in.
@@ -329,7 +329,8 @@ pub(super) fn task_name(
 }
 
 /// A step's own name, rendered against `host`'s variables as they stand now when it is a
-/// template, and as written otherwise. A name that does not render is shown as written.
+/// template, and as written otherwise. A name that does not render is shown with its errors marked,
+/// and comes with the warning that lists them.
 pub(in crate::executor) fn render_name(
     step: &Step,
     host: &str,
@@ -337,11 +338,11 @@ pub(in crate::executor) fn render_name(
     live: &Progress,
     templar: &Templar,
     store: &Mutex<VarStore>,
-) -> String {
+) -> (String, Option<String>) {
     let task = &step.task;
     // A task with no name is called after its action as written, a template left as it is.
     if !task.named || !Templar::is_template(&task.name) {
-        return task.name.clone();
+        return (task.name.clone(), None);
     }
     let playbook_dir = store
         .lock()
@@ -360,11 +361,8 @@ pub(in crate::executor) fn render_name(
         &step.origin,
         &playbook_dir,
     );
-    templar
-        .render(&task.name, &vars)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_string))
-        .unwrap_or_else(|| task.name.clone())
+    let (shown, errors) = crate::render::marked(&task.name, &|text| templar.render(text, &vars));
+    (shown, crate::render::name_warning(&task.name, &errors))
 }
 
 /// What the coordinator needs to render a template for a host: the same pieces a driver renders

@@ -1,0 +1,30 @@
+- name: "play {{ tgt }}"
+  hosts: "{{ tgt }}"
+  gather_facts: false
+  vars:
+    tgt: "grp:!h1"
+  tasks:
+    - name: ""
+      debug:
+        msg: unnamed task
+- name: ""
+  hosts: h1
+  gather_facts: false
+  tasks:
+    - name: templated self
+      debug:
+        msg: self
+      delegate_to: "{{ inventory_hostname }}"
+    - name: literal self
+      debug:
+        msg: self
+      delegate_to: h1
+    - name: other
+      debug:
+        msg: other
+      delegate_to: h2
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: local action on localhost
+      local_action: debug msg=local

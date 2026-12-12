@@ -1,0 +1,4 @@
+# A play name that does not render ends the run at exit 4 before the banner.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+stderr: true

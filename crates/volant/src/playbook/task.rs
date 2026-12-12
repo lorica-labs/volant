@@ -143,7 +143,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
         .as_mapping()
         .ok_or_else(|| anyhow!("a task must be a mapping"))?;
     let name = field(yaml, "name")
-        .and_then(Yaml::as_str)
+        .and_then(|name| name.as_str().filter(|name| !name.is_empty()))
         .map(str::to_string);
     let label = name.clone().unwrap_or_else(|| "unnamed".to_string());
     let mut module: Option<(String, &Yaml)> = None;

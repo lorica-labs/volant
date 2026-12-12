@@ -277,13 +277,13 @@ fn a_huge_subscript_selects_what_it_covers(#[case] hosts: &str, #[case] ran: &st
     assert!(stdout.contains(ran), "{stdout}");
 }
 
-/// A play named with an empty string prints the banner the engine always printed for it.
+/// A play named with an empty string is named by its hosts, as in ansible-core 2.19.12.
 #[test]
-fn an_empty_name_keeps_its_banner() {
+fn an_empty_name_prints_the_hosts() {
     let playbook = "- name: \"\"\n  hosts: s1\n  gather_facts: false\n  tasks: []\n";
     let (code, stdout, stderr) = run("empty-name", playbook, &[]);
     assert_eq!(code, 0, "{stdout}\n{stderr}");
-    assert!(stdout.contains("PLAY [] ***"), "{stdout}");
+    assert!(stdout.contains("PLAY [s1] ***"), "{stdout}");
 }
 
 /// Variables that name each other in a ring never settle: the reference refuses the play.

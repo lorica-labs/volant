@@ -178,7 +178,7 @@ fn render_with<'a>(
     limit: Option<&HashSet<String>>,
     with_hostvars: bool,
 ) -> anyhow::Result<Cow<'a, playbook::Play>> {
-    if !executor::is_templated(play) {
+    if !executor::needs_render(play) {
         return Ok(Cow::Borrowed(play));
     }
     let all_hosts: Vec<String> = inventory
@@ -235,7 +235,7 @@ impl<'a> ListingHosts<'a> {
         compiled: &Compiled,
         inventory: &Inventory,
     ) -> anyhow::Result<Cow<'p, playbook::Play>> {
-        if !executor::is_templated(play) {
+        if !executor::needs_render(play) {
             return Ok(Cow::Borrowed(play));
         }
         if self.store.is_none() {

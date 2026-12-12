@@ -1,5 +1,5 @@
 ---
-sourceHash: 05c71f9e36b3
+sourceHash: dafb40f7eefe
 title: Conexiones y become
 description: Cómo llega Volant a un host, las variables de host y los ajustes de ansible.cfg que lee, y cómo funciona become mediante sudo y su.
 ---
@@ -238,6 +238,8 @@ El plugin lee sus opciones como lo hace `ansible-playbook`:
 Cualquier otra variable `ansible_winrm_<name>` se pasa a pywinrm cuando acepta ese argumento: `server_cert_validation`, `ca_trust_path`, `cert_pem`, `cert_key_pem`, `read_timeout_sec`, `operation_timeout_sec`, `message_encryption`, `credssp_disable_tlsv1_2`, `kerberos_delegation` y los demás. Un nombre que no acepta muestra el aviso de ansible-core, `ansible_winrm_<name> unsupported by pywinrm (is an up-to-date version of pywinrm installed?)`.
 
 Los transportes de una lista se prueban en orden. Cuando ninguno conecta, el host queda inalcanzable con sus errores unidos, como `ssl: <error>, ntlm: <error>`; una contraseña rechazada da `<transport>: the specified credentials were rejected by the server`. Una conexión que agota el tiempo hace fallar la tarea con `the connection attempt timed out` y el host sigue alcanzable, como con `ansible-playbook`. Los transportes que funcionan desde el runtime gestionado aparecen en la [página del runtime](/es/docs/reference/runtime/).
+
+`ansible-playbook` abre un shell WinRM nuevo para cada tarea. Volant mantiene abierta la conexión de un host para su siguiente tarea cuando esa tarea se conecta de la misma forma, con el mismo plugin, la misma dirección y las mismas opciones, en menos de cinco minutos: la tarea se ahorra la autenticación y el shell nuevo. Un shell que el host perdió entre tanto, tras un reinicio del host o de WinRM, se vuelve a abrir antes del primer comando de la tarea. A partir de `-vvv` cada tarea se conecta de nuevo, así que la línea `ESTABLISH WINRM CONNECTION` aparece una vez por tarea, como con `ansible-playbook`.
 
 ### Hosts Windows por PSRP
 

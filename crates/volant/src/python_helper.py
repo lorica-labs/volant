@@ -1277,7 +1277,7 @@ def call(request):
     if kind == "release":
         connection = KEPT.pop(request["args"][0], None)
         if connection is not None:
-            connection.close()
+            linger(connection)
         return {"value": connection is not None}
     if kind == "connections":
         return {"value": connections(request["args"])}
@@ -1407,6 +1407,11 @@ PIPES = {}
 # The connection of each owned link `link.keep` names, left open between the items of one task
 # and closed by `release` once the task is done with it.
 KEPT = {}
+# The `winrm` connection the last task run here left open, with the options it was made from and
+# when it was left, for the next task that connects the same way.
+LINGER = {}
+# How long a left connection waits for that task, well under WinRM's own idle shell timeout.
+LINGER_IDLE = 300
 # One question at a time: a plugin that asks from two threads would interleave the frames.
 ASKING = threading.Lock()
 
@@ -1801,7 +1806,7 @@ def handler_for(action):
     return "ansible.legacy.normal"
 
 
-def owned_connection(link, context, task, task_vars, templar, kept=None):
+def owned_connection(link, context, task, task_vars, templar, kept=None, options=None):
     """The connection plugin `link` names, made as `TaskExecutor._get_connection` and
     `_set_connection_options` make it: loaded with the play context, its become plugin set when
     the task becomes (the one `link` names, else the task's method), and the options of the
@@ -1810,7 +1815,9 @@ def owned_connection(link, context, task, task_vars, templar, kept=None):
 
     `kept` is the connection an earlier item of the same task left: still connected, of the same
     plugin and to the same address, it is the one set up again, as `TaskExecutor._execute` reuses
-    its connection from one loop item to the next; else it is closed."""
+    its connection from one loop item to the next; else it is closed. With `options`, `kept` is
+    an earlier task's ([`lingering`]), reused only when the options read for this task are the
+    same, since `winrm` reads them once, as it connects."""
     from ansible import constants as C
     from ansible.errors import AnsibleError, AnsibleValueOmittedError
     from ansible.module_utils.parsing.convert_bool import boolean
@@ -1904,7 +1911,70 @@ def owned_connection(link, context, task, task_vars, templar, kept=None):
             except KeyError:
                 pass
         context.prompt = connection.become.prompt
+    if options is not None and connection is kept:
+        if connection._options != options:
+            connection.close()
+            return owned_connection(link, context, task, task_vars, templar)
+        reconnect_once(connection)
     return connection
+
+
+def linger(connection):
+    """Leaves a connected `winrm` connection open for the next task in place of closing it, as
+    ansible-core does after each task: that task skips the authentication and the new shell.
+    At `-vvv` and above, where each task shows its `ESTABLISH` line, every task connects anew.
+    The connection left before is closed: one at a time."""
+    from ansible.utils.display import Display
+
+    left = LINGER.pop("connection", None)
+    if left is not None and left is not connection:
+        left.close()
+    if (
+        getattr(connection, "transport", None) == "winrm"
+        and getattr(connection, "connected", False)
+        and Display().verbosity < 3
+    ):
+        LINGER.update(connection=connection, options=dict(connection._options), at=time.monotonic())
+    else:
+        connection.close()
+
+
+def lingering():
+    """The connection [`linger`] left and its options, unless it waited longer than
+    `LINGER_IDLE`: then it is closed. `(None, None)` when there is none."""
+    connection = LINGER.pop("connection", None)
+    if connection is None:
+        return None, None
+    if time.monotonic() - LINGER["at"] > LINGER_IDLE:
+        connection.close()
+        return None, None
+    return connection, LINGER["options"]
+
+
+def close_lingering():
+    """Closes the connection [`linger`] left, as the helper ends."""
+    connection = LINGER.pop("connection", None)
+    if connection is not None:
+        with contextlib.suppress(Exception):
+            connection.close()
+
+
+def reconnect_once(connection):
+    """A shell the host dropped since the last task (WinRM restarted, the host rebooted) fails
+    the first command of a reused connection, where ansible-core's new connection would connect
+    or be unreachable: that command connects anew, as `reset` does, and starts again. It had not
+    run: the module goes over stdin once the command exists."""
+    start = connection._winrm_run_command
+
+    def first(*args, **kwargs):
+        connection._winrm_run_command = start
+        try:
+            return start(*args, **kwargs)
+        except Exception:
+            connection.reset()
+            return start(*args, **kwargs)
+
+    connection._winrm_run_command = first
 
 
 def persistent(connection, handler, context, task):
@@ -2045,7 +2115,7 @@ def run_action(ident, request):
     With `link.kind` `owned` the connection is a real connection plugin the helper makes
     ([`owned_connection`]), connected by the plugin's first command and closed once after it, on every
     path, unless `link.keep` names it: then it stays open for the task's next item, until
-    `release`. What `Display` says comes back in the value as `_volant_display`, and no secret of the
+    `release`. A `winrm` one is left for the next task instead ([`linger`]). What `Display` says comes back in the value as `_volant_display`, and no secret of the
     task's is in the value. A connection that keeps a process of its own starts it first
     ([`persistent`]), and its socket comes back as `_volant_socket`."""
     from ansible._internal import _display_utils
@@ -2144,7 +2214,13 @@ def run_action(ident, request):
                     delegated = task_vars.get("ansible_delegated_vars") or {}
                     connection_vars = delegated.get(task.delegate_to) or {}
                 kept = KEPT.pop(keep, None) if keep else None
-                connection = owned_connection(link, context, task, connection_vars, templar, kept)
+                if kept is None:
+                    kept, options = lingering()
+                else:
+                    options = None
+                connection = owned_connection(
+                    link, context, task, connection_vars, templar, kept, options
+                )
             else:
                 connection = parts["Link"](ident, shell, context, ssh_options)
                 connection.wrapped = wrapped
@@ -2205,6 +2281,8 @@ def run_action(ident, request):
             finally:
                 if owned and keep and socket_path is None:
                     KEPT[keep] = connection
+                elif owned and socket_path is None:
+                    linger(connection)
                 elif owned:
                     connection.close()
         except Exception as failure:
@@ -2300,6 +2378,7 @@ def main():
     while True:
         request = read_frame(requests)
         if request is None:
+            close_lingering()
             return
         if "call" in request or "action" in request:
             try:
@@ -2401,6 +2480,35 @@ def self_check():
     else:
         raise AssertionError("bytes that are not UTF-8 were turned into text")
     check_sources()
+    check_reconnect()
+
+
+def check_reconnect():
+    """A reused connection whose first command fails connects anew and starts it once more; the
+    commands after it run as they are, and a left connection past `LINGER_IDLE` is closed."""
+    class Shell:
+        def __init__(self):
+            self.calls, self.resets, self.closed = [], 0, False
+
+        def _winrm_run_command(self, command):
+            self.calls.append(command)
+            if self.resets == 0:
+                raise RuntimeError("no shell")
+            return command
+
+        def reset(self):
+            self.resets += 1
+
+        def close(self):
+            self.closed = True
+
+    shell = Shell()
+    reconnect_once(shell)
+    assert shell._winrm_run_command("first") == "first" and shell.resets == 1, shell.calls
+    assert shell._winrm_run_command("second") == "second" and shell.resets == 1, shell.calls
+    assert shell.calls == ["first", "first", "second"], shell.calls
+    LINGER.update(connection=shell, options={}, at=time.monotonic() - LINGER_IDLE - 1)
+    assert lingering() == (None, None) and shell.closed and not LINGER.get("connection")
 
 
 def check_sources():

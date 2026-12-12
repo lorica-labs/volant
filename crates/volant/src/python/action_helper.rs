@@ -13,6 +13,8 @@ pub(crate) type Frame = std::io::Result<Option<Vec<u8>>>;
 pub(crate) struct ActionHelper {
     helper: PythonBuilder,
     frames: std::sync::mpsc::Receiver<Frame>,
+    /// The host of the last action it ran, whose connection it may still hold.
+    pub(crate) host: Option<String>,
 }
 
 /// Why no frame came from an [`ActionHelper`].
@@ -40,7 +42,11 @@ impl ActionHelper {
                 }
             }
         });
-        ActionHelper { helper, frames }
+        ActionHelper {
+            helper,
+            frames,
+            host: None,
+        }
     }
 
     pub(crate) fn send(&mut self, frame: &[u8]) -> std::io::Result<()> {

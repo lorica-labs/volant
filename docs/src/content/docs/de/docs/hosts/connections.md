@@ -1,5 +1,5 @@
 ---
-sourceHash: 05c71f9e36b3
+sourceHash: dafb40f7eefe
 title: Verbindungen und become
 description: Wie Volant einen Host erreicht, welche Hostvariablen und ansible.cfg-Einstellungen es liest und wie become über sudo und su funktioniert.
 ---
@@ -238,6 +238,8 @@ Das Plugin liest seine Optionen wie `ansible-playbook`:
 Jede andere Variable `ansible_winrm_<name>` geht an pywinrm, wenn es dieses Argument annimmt: `server_cert_validation`, `ca_trust_path`, `cert_pem`, `cert_key_pem`, `read_timeout_sec`, `operation_timeout_sec`, `message_encryption`, `credssp_disable_tlsv1_2`, `kerberos_delegation` und die übrigen. Ein Name, den es nicht annimmt, gibt die Warnung von ansible-core aus, `ansible_winrm_<name> unsupported by pywinrm (is an up-to-date version of pywinrm installed?)`.
 
 Die Transporte einer Liste werden der Reihe nach versucht. Verbindet sich keiner, ist der Host unerreichbar, mit ihren Fehlern zusammengefügt, etwa `ssl: <error>, ntlm: <error>`; ein abgelehntes Passwort lautet `<transport>: the specified credentials were rejected by the server`. Eine Verbindung, die in eine Zeitüberschreitung läuft, lässt den Task mit `the connection attempt timed out` fehlschlagen, und der Host bleibt erreichbar, wie unter `ansible-playbook`. Welche Transporte aus der verwalteten Laufzeit funktionieren, steht auf der [Laufzeit-Seite](/de/docs/reference/runtime/).
+
+`ansible-playbook` öffnet für jeden Task eine neue WinRM-Shell. Volant hält die Verbindung eines Hosts für dessen nächsten Task offen, wenn dieser Task sich innerhalb von fünf Minuten auf dieselbe Weise verbindet, mit demselben Plugin, derselben Adresse und denselben Optionen: Der Task spart sich die Authentifizierung und die neue Shell. Eine Shell, die der Host dazwischen verloren hat, nach einem Neustart des Hosts oder von WinRM, wird vor dem ersten Befehl des Tasks neu geöffnet. Ab `-vvv` verbindet sich jeder Task neu, sodass die Zeile `ESTABLISH WINRM CONNECTION` wie bei `ansible-playbook` einmal pro Task erscheint.
 
 ### Windows-Hosts über PSRP
 

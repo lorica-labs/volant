@@ -29,7 +29,7 @@ Most of what Volant does not support is named before it connects to a host, and 
 
 ## When to stay on ansible-playbook
 
-- Your hosts are Windows machines, or the play needs a connection or callback the support matrix marks as later.
+- The play needs a callback that the support matrix marks as partial or not yet.
 - Your plays escalate with a `become_method` other than `sudo` and `su`, such as `doas`.
 - You need a support contract from a vendor. Volant is pre-alpha and has none.
 

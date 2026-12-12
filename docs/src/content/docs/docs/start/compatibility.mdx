@@ -19,7 +19,7 @@ To find out whether a playbook runs, run `volant check .` at the root of the rep
 
    Each playbook gets a verdict: `ready`, `refused` with the reason, file and line, or `unknown` when only a run can tell. `volant playbook --check` is a different command: it runs the playbook in check mode against hosts. See [`volant check`](/docs/reference/cli/check/).
 
-2. Read it without running it. Listings and `--syntax-check` never stop on an unsupported module or keyword, so they work even on a playbook this release cannot run yet:
+2. Read it without running it. Listings and `--syntax-check` never stop on an unsupported module or keyword, so they work even on a playbook this release cannot run yet. A module name nothing answers to, such as a typo, stops them as it stops a run:
 
    ```sh
    volant playbook -i inventory.ini site.yml --syntax-check

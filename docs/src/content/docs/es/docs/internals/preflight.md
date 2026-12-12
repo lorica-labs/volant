@@ -1,5 +1,5 @@
 ---
-sourceHash: c4b1f2254acc
+sourceHash: 33d0f547ba84
 title: La comprobación previa
 description: Cómo funciona la comprobación que nombra lo que esta versión todavía no admite, cuándo se ejecuta y en qué se diferencia de ansible-core.
 ---
@@ -46,7 +46,7 @@ Tres casos ya no son casos de la comprobación previa. Fallan cuando se llega a 
 
 [Códigos de salida](/es/docs/reference/exit-codes/) enumera todos los códigos que usa Volant.
 
-Los listados y `--syntax-check` nunca llaman a la comprobación previa, así que puedes leer un playbook antes de que se publique la versión que lo ejecuta.
+Los listados y `--syntax-check` nunca llaman a la comprobación previa, así que puedes leer un playbook antes de que se publique la versión que lo ejecuta. Aun así resuelven cada nombre de módulo, como hace la referencia al cargar un playbook, y un nombre al que nada responde los detiene con el código de salida 4. Una ejecución también resuelve los nombres de las tareas que sus tags dejan fuera.
 
 ## Diferencias con Ansible
 

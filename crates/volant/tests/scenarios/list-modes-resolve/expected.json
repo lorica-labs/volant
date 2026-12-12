@@ -1,0 +1,34 @@
+[
+  {
+    "code": 4,
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stdout": ""
+  },
+  {
+    "code": 0,
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"hi\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stdout": "\nplaybook: library.yml\n\n  play #1 (localhost): localhost\tTAGS: []\n    tasks:\n      debug\tTAGS: []\n"
+  }
+]

@@ -1,5 +1,5 @@
 ---
-sourceHash: c4b1f2254acc
+sourceHash: 33d0f547ba84
 title: 预检
 description: 预检如何指出这个版本尚不支持的内容，它在何时运行，以及它与 ansible-core 有何不同。
 ---
@@ -46,7 +46,7 @@ flowchart TB
 
 [退出码](/zh-cn/docs/reference/exit-codes/)列出了 Volant 使用的每个退出码。
 
-列表输出和 `--syntax-check` 从不调用预检，所以你可以在能运行某个 playbook 的版本发布之前，先读一读它。
+列表输出和 `--syntax-check` 从不调用预检，所以你可以在能运行某个 playbook 的版本发布之前，先读一读它。不过它们仍会像参考实现加载 playbook 时那样解析每个模块名，没有任何东西对应的名字会让它们以退出码 4 停止。正常运行时，标签排除掉的任务的模块名也会被解析。
 
 ## 与 Ansible 的差异
 

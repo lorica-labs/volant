@@ -26,7 +26,7 @@ mod display;
 mod events;
 mod meta;
 mod publish;
-mod reason;
+pub(in crate::executor) mod reason;
 mod types;
 
 use arrivals::{Arrivals, arrivals};
@@ -38,10 +38,8 @@ use events::{
 use meta::{MetaContext, apply_meta};
 use publish::{Coordinator, Frontier, Rendering, keep_links, take_links, task_name};
 pub(in crate::executor) use publish::{escalated_links, render_name};
-pub(in crate::executor) use reason::{CAUSED, RETURNED, returned};
 pub use types::Progress;
 pub(in crate::executor) use types::{BatchEnd, Event, LostItem, MetaEffect, Shade, already_ran};
-use types::{Round, Unreached};
 
 /// Plays one batch of hosts: the coordinator, its drivers, and everything the play's step list
 /// does between them. Without `serial` a play is one batch and this is the whole of it.
@@ -141,9 +139,9 @@ pub(super) async fn run_batch(
         completion: arrivals::Completion::default(),
         rendering: Some(Rendering::new(&plan, &plan_tx, state, options)),
     };
-    let mut round = Round {
+    let mut round = types::Round {
         dormant: dormant.to_vec(),
-        ..Round::default()
+        ..types::Round::default()
     };
     if resumed.is_some() {
         // Nothing is spliced in a round that brings hosts back: the list already holds what the
@@ -257,7 +255,7 @@ pub(super) async fn run_batch(
     // What a host that could not be reached owes the terminal, by host and the step its batch
     // began at. The host leaves the play on arrival; its block and line print where the host
     // stands in the step's order, like a result, instead of in front of the hosts before it.
-    let mut unreached: HashMap<(String, usize), Unreached> = HashMap::new();
+    let mut unreached: HashMap<(String, usize), types::Unreached> = HashMap::new();
     // The results a driver holds at the debugger prompt, by host and step, until the operator
     // answers. See `Event::Debug`.
     let mut held: HashMap<(String, usize), Held> = HashMap::new();
@@ -559,7 +557,7 @@ pub(super) async fn run_batch(
                         }
                     }
                     Some(left @ Event::Unreachable { .. }) => {
-                        let (host, at, blame) = Unreached::of(left);
+                        let (host, at, blame) = types::Unreached::of(left);
                         // A host its driver holds at the prompt leaves the play only once the
                         // operator keeps the result: `r` tries to reach it again.
                         let waiting = at.and_then(|at| held.remove(&(host.clone(), at)));
@@ -700,7 +698,7 @@ pub(super) async fn run_batch(
     }
     // A block the step loop never reached for a host that left: it still prints, in the order it
     // would have, in front of what the drain below finds.
-    let mut missed: Vec<((String, usize), Unreached)> = unreached.into_iter().collect();
+    let mut missed: Vec<((String, usize), types::Unreached)> = unreached.into_iter().collect();
     missed.sort_by_key(|((host, at), _)| (*at, play_hosts.iter().position(|h| h == host)));
     for ((host, at), blame) in missed {
         header_for(at, &plan, &play_hosts, &progress_tx, state, &names, out);
@@ -715,7 +713,7 @@ pub(super) async fn run_batch(
     while let Some(event) = rx.recv().await {
         match event {
             left @ Event::Unreachable { .. } => {
-                let (host, at, blame) = Unreached::of(left);
+                let (host, at, blame) = types::Unreached::of(left);
                 blame.show(&host, out);
                 if let Some(at) = at {
                     prompt!(unreachable_ask(), &host, at);

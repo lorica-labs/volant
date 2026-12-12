@@ -1345,6 +1345,7 @@ dependencies = [
  "encoding_rs",
  "fancy-regex",
  "flate2",
+ "getrandom 0.4.3",
  "hmac",
  "indexmap",
  "insta",
@@ -1374,6 +1375,7 @@ dependencies = [
  "toml_edit",
  "ureq",
  "volant-protocol",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

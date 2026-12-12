@@ -57,6 +57,17 @@ hmac = "0.12"
 indexmap = "2"
 insta = { version = "1", features = ["filters"] }
 libc = "0.2"
+# The operating system's random source; tempfile already depends on it.
+getrandom = "0.4"
+# Windows means for what libc gives on Unix; tokio and anstream already depend on it.
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_Threading",
+] }
 miniz_oxide = "0.9.1"
 minijinja = { version = "=3.0.5", features = [
   "preserve_order",

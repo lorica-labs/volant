@@ -10,6 +10,7 @@ mod agent_frames;
 mod aggregate_cli;
 mod ask_pass;
 mod askpass;
+mod askpass_windows;
 mod aws_ssm_e2e;
 mod buildah_e2e;
 mod check_cli;

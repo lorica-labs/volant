@@ -11,10 +11,12 @@ use rstest::rstest;
 #[case::dead_pid(Some("2147483000\n"), true)]
 #[case::negative_pid(Some("-1\n"), true)]
 #[case::no_pid(Some("garbage"), true)]
-#[case::live_pid(Some("1\n"), false)]
+#[case::live_pid(Some("self"), false)]
 fn a_lock_is_taken_over_only_from_a_dead_holder(#[case] held: Option<&str>, #[case] taken: bool) {
     let dir = scratch();
     let path = dir.path().join(".id.lock");
+    let me = std::process::id().to_string();
+    let held = held.map(|held| if held == "self" { me.as_str() } else { held });
     if let Some(held) = held {
         fs::write(&path, held).unwrap();
     }
@@ -28,10 +30,29 @@ fn a_lock_is_taken_over_only_from_a_dead_holder(#[case] held: Option<&str>, #[ca
         }
         Err(e) => {
             assert!(!taken, "{e}");
-            assert!(e.contains("pid 1") && e.contains("still installing"), "{e}");
+            assert!(
+                e.contains(&format!("pid {me}")) && e.contains("still installing"),
+                "{e}"
+            );
             assert_eq!(fs::read_to_string(&path).unwrap(), held.unwrap());
         }
     }
+}
+
+/// A process is alive while it runs, and not once it has exited or when it never existed.
+#[test]
+fn a_process_is_alive_only_while_it_runs() {
+    assert!(alive(i32::try_from(std::process::id()).unwrap()));
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .arg("--list")
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = i32::try_from(child.id()).unwrap();
+    child.wait().unwrap();
+    assert!(!alive(pid), "an exited child");
+    assert!(!alive(2_147_483_000), "a pid that never existed");
+    assert!(!alive(0) && !alive(-1));
 }
 
 /// What a killed install left is deleted before the next one; other runtimes' files stay.

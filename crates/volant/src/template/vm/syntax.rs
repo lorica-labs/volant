@@ -108,6 +108,11 @@ fn looking_for(text: &str) -> String {
 
 /// The closing bracket of the innermost bracket left open in `expr`.
 fn closing(expr: &str) -> char {
+    left_open(expr).unwrap_or(')')
+}
+
+/// The closing bracket of the innermost bracket left open in `expr`, if one is.
+fn left_open(expr: &str) -> Option<char> {
     let mut open = Vec::new();
     for c in expr.chars() {
         match c {
@@ -118,11 +123,29 @@ fn closing(expr: &str) -> char {
             _ => {}
         }
     }
-    match open.pop() {
-        Some('[') => ']',
-        Some('{') => '}',
+    open.pop().map(|c| match c {
+        '[' => ']',
+        '{' => '}',
         _ => ')',
+    })
+}
+
+/// What Jinja's lexer says of the closing bracket `got` after `before`, an expression with a
+/// bracket left open: `}}` closes a mapping and leaves its second `}` unexpected.
+fn bracket_said(before: &str, got: char) -> Option<String> {
+    match left_open(before)? {
+        '}' if got == '}' => Some("unexpected '}'".to_string()),
+        close if close != got => Some(format!("unexpected '{got}', expected '{close}'")),
+        _ => None,
     }
+}
+
+/// The text of the `{{` block of `source` that byte `at` stands in, up to `at`.
+fn block_before(source: &str, at: usize) -> &str {
+    let before = source.get(..at).unwrap_or(source);
+    before
+        .rfind("{{")
+        .map_or(before, |open| &before[open + 2..])
 }
 
 /// The token of `source` that starts at byte `at`, as Jinja names it in `got '...'`.
@@ -153,7 +176,8 @@ pub(in crate::template) fn jinja(err: &minijinja::Error, source: &str) -> Option
     let said = match (detail, expected, offset) {
         // A template that is one expression, evaluated as that expression: its end of input is
         // the `}}` that closes it.
-        (_, Some("expression"), Some(_)) => "unexpected 'end of print statement'".to_string(),
+        (_, Some("expression"), Some(_)) => bracket_said(source, '}')
+            .unwrap_or_else(|| "unexpected 'end of print statement'".to_string()),
         (_, Some("identifier"), Some(_)) => {
             "expected token 'name', got 'end of print statement'".to_string()
         }
@@ -164,9 +188,27 @@ pub(in crate::template) fn jinja(err: &minijinja::Error, source: &str) -> Option
             "expected token 'end of print statement', got '{}'",
             token_at(source, start)
         ),
-        // A whole template.
+        // A whole template. Jinja's lexer reads the `}}` of a block with a bracket left open as
+        // two `}`, the first of them unexpected.
         ("unexpected end of variable block", _, None) => {
-            "unexpected 'end of print statement'".to_string()
+            bracket_said(block_before(source, start), '}')
+                .unwrap_or_else(|| "unexpected 'end of print statement'".to_string())
+        }
+        // A closing bracket that is not the one the innermost open bracket wants.
+        _ if let Some(said) = detail
+            .strip_prefix("unexpected `")
+            .and_then(|rest| rest.chars().next())
+            .filter(|c| matches!(c, ')' | ']' | '}'))
+            .and_then(|got| {
+                let before = if offset.is_some() {
+                    source.get(..start).unwrap_or(source)
+                } else {
+                    block_before(source, start)
+                };
+                bracket_said(before, got)
+            }) =>
+        {
+            said
         }
         (_, Some("end of variable block"), None) => {
             "unexpected end of template, expected 'end of print statement'.".to_string()

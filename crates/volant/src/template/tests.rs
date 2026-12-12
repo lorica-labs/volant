@@ -1569,6 +1569,21 @@ fn an_expression_closing_its_own_block_is_a_syntax_error() {
     }
 }
 
+/// A `}}` or a closing bracket met while a bracket is open is worded as Jinja's lexer words it.
+#[rstest::rstest]
+#[case("{{ [1, }}", "unexpected '}', expected ']'")]
+#[case("a {{ [1, }} b", "unexpected '}', expected ']'")]
+#[case("{{ {'a': 1, }}", "unexpected '}'")]
+#[case("{{ f([1, 2) }}", "unexpected ')', expected ']'")]
+fn an_open_bracket_is_named_as_jinja_names_it(#[case] source: &str, #[case] said: &str) {
+    let err = templar().render(source, &Map::new()).unwrap_err();
+    assert_eq!(
+        err.0,
+        format!("Syntax error in template: {said}"),
+        "{source}"
+    );
+}
+
 /// Text an expression made, stored as a variable, is read back as it was: a `{#` at its end is
 /// not an open comment to cut once more. A complete comment in a variable is still rendered.
 #[test]

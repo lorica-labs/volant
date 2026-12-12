@@ -168,14 +168,15 @@ impl Object for FromKeys {
 }
 
 /// The Python type name of a template value that is a type or a function, which no result can
-/// hold: ansible-core refuses to store one.
-pub(super) fn unstorable(value: &Value) -> Option<&'static str> {
+/// hold: ansible-core refuses to store one. With it, Python's `repr` of that value, which may be
+/// an item of `value`.
+pub(super) fn unstorable(value: &Value) -> Option<(&'static str, String)> {
     if value.downcast_object_ref::<DictType>().is_some() {
-        Some("type")
+        Some(("type", value.to_string()))
     } else if value.downcast_object_ref::<FromKeys>().is_some() {
-        Some("builtin_function_or_method")
-    } else if value.downcast_object_ref::<super::env::Range>().is_some() {
-        Some("range")
+        Some(("builtin_function_or_method", value.to_string()))
+    } else if let Some(range) = value.downcast_object_ref::<super::env::Range>() {
+        Some(("range", range.to_string()))
     } else if super::env::RANGE_MADE.load(Ordering::Relaxed) {
         match value.kind() {
             ValueKind::Seq => value.try_iter().ok()?.find_map(|item| unstorable(&item)),

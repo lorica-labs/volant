@@ -1,5 +1,5 @@
 ---
-sourceHash: c2f7cefa4dae
+sourceHash: fea4b84f783c
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -81,6 +81,8 @@ Métodos como `.get()`, `.keys()`, `.values()` y `.items()` funcionan también e
 Estos métodos de `int` y `float` funcionan como en Python: `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` e `is_integer`, y `hex` en un float. `real`, `imag`, `numerator` y `denominator` se leen como atributos. Un `bool` cuenta como `int`, así que `(true).real` es `1`. Un entero de más de 128 bits no tiene ninguno de estos métodos aquí.
 
 Una cadena o una lista repetida menos de una vez (`'x' * -1`) queda vacía. Un literal flotante demasiado grande para un float, como `1e400`, falla con `name 'inf' is not defined`, como en ansible-core.
+
+`+` y `-` siguen los tipos de Python. `'a' + 1` falla con `can only concatenate str (not "int") to str`, y sumar texto simple a un valor `Markup` de `escape` escapa primero ese texto, como hace `markupsafe`. Donde ansible-core nombra en ese error su tipo perezoso de lista o de diccionario, Volant dice `list` o `dict`.
 
 ### Bytes
 
@@ -240,6 +242,8 @@ Volant rechaza un texto YAML que no puede cargar sin riesgo. El error nombra el 
 - Un bloque `{% set x %}...{% endset %}` cuyo cuerpo imprime una expresión hace que el resultado sea una cadena aunque el resto sea una sola expresión. Un bloque solo de texto conserva el tipo.
 - `dict` solo y `dict.fromkeys` solo no son un resultado, como en ansible-core (`Type 'type' is unsupported for variable storage.`), y se imprimen como `<class 'dict'>` y `<built-in method fromkeys of type object>` dentro de un texto.
 - Un `datetime` de `now()` participa en `+` y `-` con otro `datetime` o un `timedelta` y en ninguna otra aritmética, y le faltan los métodos `date`, `time`, `astimezone` y `timetuple`.
+- `{% import %}` y `{% from ... import %}` sin `with context` siguen dejando que las macros lean las variables del renderizado. Jinja2 las deja fuera.
+- Un resultado `Markup`, como `'<b>' | escape`, se guarda como texto simple sin el aviso de ansible-core `Type 'Markup' is unsupported in variable storage, converting to 'str'.`
 
 ### Carencias de archivos de plantilla
 

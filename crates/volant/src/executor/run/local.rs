@@ -19,7 +19,8 @@ use super::argspec::{action_name, unchanged_failure, unknown_args, validate_argu
 use super::controller::{assert_module, pause};
 use super::include_vars::run_include_vars;
 use super::marked::{
-    OMITTED, debug_refusal, literal_only, mark_failed, placed_warning, undecryptable_in,
+    OMITTED, debug_refusal, encountered, literal_only, mark_failed, placed_warning,
+    undecryptable_in,
 };
 use super::output::summarise_exception;
 
@@ -440,19 +441,20 @@ fn local_result(
                         return failed;
                     }
                     Err(e) => {
+                        // A list or mapping keeps its undefined items, each marked.
+                        let (shown, said) =
+                            templar.evaluate_marked(var, &item.vars).unwrap_or_else(|| {
+                                let marker = format!("<< error 1 - {} >>", e.0);
+                                (Value::String(marker), vec![e.0.clone()])
+                            });
                         // A failure inside a variable's template is placed at that template.
                         let inner = crate::template::inner_origin(&e.0).flatten();
-                        let text = format!("Encountered 1 template error.\nerror 1 - {}", e.0);
                         let at = inner.as_ref().or(task.value_origins.get("var"));
-                        r.insert("warnings".into(), json!([placed_warning(&text, at)]));
-                        // A list or mapping that holds the one undefined value keeps it, marked.
-                        let marked = templar.evaluate_marked(var, &item.vars);
                         r.insert(
-                            var.to_string(),
-                            marked.unwrap_or_else(|| {
-                                Value::String(format!("<< error 1 - {} >>", e.0))
-                            }),
-                        )
+                            "warnings".into(),
+                            json!([placed_warning(&encountered(&said), at)]),
+                        );
+                        r.insert(var.to_string(), shown)
                     }
                 };
             } else {

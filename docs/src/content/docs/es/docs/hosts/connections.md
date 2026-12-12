@@ -1,5 +1,5 @@
 ---
-sourceHash: 0fbb56b9b5b9
+sourceHash: d7c33222fff8
 title: Conexiones y become
 description: Cómo llega Volant a un host, las variables de host y los ajustes de ansible.cfg que lee, y cómo funciona become mediante sudo y su.
 ---
@@ -243,7 +243,7 @@ Los transportes de una lista se prueban en orden. Cuando ninguno conecta, el hos
 
 ### Hosts Windows por PSRP
 
-`ansible_connection: psrp` ejecuta del mismo modo el plugin `ansible.builtin.psrp` de ansible-core, con `pypsrp` del mismo conjunto `windows`. Llega a los mismos hosts que `winrm` a través de un pool de runspaces de PowerShell. Como un shell de `winrm`, el pool sigue abierto para la siguiente tarea del host en las mismas condiciones, y a partir de `-vvv` cada tarea abre el suyo, así que `ESTABLISH PSRP CONNECTION` aparece una vez por tarea. Sus opciones son las variables `ansible_psrp_<name>` de `ansible-doc -t connection ansible.builtin.psrp`, además de `ansible_host`, `ansible_user`, `ansible_password` y `ansible_port`. Sin `ansible_port` ni `ansible_psrp_protocol`, el plugin conecta por `https` en el 5986; el puerto 5985 solo significa `http`; `ansible_psrp_protocol: http` solo significa el puerto 5985. `ansible_psrp_auth` vale `negotiate` por defecto, y `ansible_psrp_cert_validation: ignore` desactiva la validación del certificado.
+`ansible_connection: psrp` ejecuta del mismo modo el plugin `ansible.builtin.psrp` de ansible-core, con `pypsrp` del mismo conjunto `windows`. Llega a los mismos hosts que `winrm` a través de un pool de runspaces de PowerShell. Como un shell de `winrm`, el pool sigue abierto para la siguiente tarea del host en las mismas condiciones, y a partir de `-vvv` cada tarea abre el suyo, así que `ESTABLISH PSRP CONNECTION` aparece una vez por tarea. En un pool mantenido así, la primera tarea compila el C# que carga un módulo (`Ansible.Basic` y los demás module utils en C#) y las siguientes lo reutilizan, donde ansible-core lo vuelve a compilar en cada tarea. Sus opciones son las variables `ansible_psrp_<name>` de `ansible-doc -t connection ansible.builtin.psrp`, además de `ansible_host`, `ansible_user`, `ansible_password` y `ansible_port`. Sin `ansible_port` ni `ansible_psrp_protocol`, el plugin conecta por `https` en el 5986; el puerto 5985 solo significa `http`; `ansible_psrp_protocol: http` solo significa el puerto 5985. `ansible_psrp_auth` vale `negotiate` por defecto, y `ansible_psrp_cert_validation: ignore` desactiva la validación del certificado.
 
 Una contraseña rechazada deja el host inalcanzable con `failed to authenticate with the server: <error>`, y un host al que no se llega con `Failed to connect to the host via PSRP: <error>`. `auth: credssp` sin contraseña hace fallar la tarea con `For credssp auth, the password must be specified`, y un `ansible_psrp_ca_cert` que no existe con `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`.
 

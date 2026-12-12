@@ -1,5 +1,5 @@
 ---
-sourceHash: cf344f4d0636
+sourceHash: e38ef2d6754c
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -274,6 +274,10 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="collections_path" id="defaults-collections-path" default="~/.ansible/collections:/usr/share/ansible/collections" env="ANSIBLE_COLLECTIONS_PATH">
   也可以写作 `collections_paths`，以及通过 `ANSIBLE_COLLECTIONS_PATHS` 设置，后者优先于 `ANSIBLE_COLLECTIONS_PATH`。查找 `acme.demo.hello` 这类由三段组成的 role 名的位置。collection 中的模块由控制节点的 ansible-core 在它所配置的路径中查找：见[来自 collection 的模块](/zh-cn/docs/internals/python/#来自-collection-的模块)。
+</Option>
+
+<Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
+  当某个集合的 `requires_ansible` 不包含 Volant 所用的 ansible-core 版本时的处理方式：`warning`、`ignore` 或 `error`。设为 `error` 时，引用该集合模块的 play 会在开始前以退出码 1 结束，引用该模块的被包含文件会使 include 失败。该集合的角色仍会加载，而 ansible-core 会报告找不到它们。
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">

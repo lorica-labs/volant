@@ -1,0 +1,5 @@
+# `collections_on_ansible_version_mismatch = error`: an included file naming a module of the
+# collection fails the include, not the run.
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, include.yml]

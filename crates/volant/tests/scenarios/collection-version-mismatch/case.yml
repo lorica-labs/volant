@@ -1,0 +1,6 @@
+# `collections_on_ansible_version_mismatch = error`: a play naming a module of the collection
+# ends the run with exit 1 at its task, before it starts.
+needs: [ansible-core]
+stderr: true
+runs:
+  - args: [-i, inv.ini, play.yml]

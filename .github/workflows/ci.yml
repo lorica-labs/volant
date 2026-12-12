@@ -567,22 +567,28 @@ jobs:
             just link-check "$target=target/$target/release/volant" "$target=target/$target/release/volant-playbook"
           done
 
-  # Two halves on two runners, each with the same sshd, Python and collections: the tests over
-  # ssh, and the goldens and scenarios that need sudo, systemd or the recorded ansible-core.
+  # Three runners, each with the same sshd, Python and collections: the tests over ssh, and the
+  # goldens and scenarios that need sudo, systemd or the recorded ansible-core, split in two. Those
+  # keep eight threads busy for over three minutes on one runner, and sixteen threads made every
+  # test twice as slow: they are short of CPU, not of threads.
   ssh-tests:
-    name: ssh (${{ matrix.part }})
+    name: ssh (${{ matrix.part }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        part: [e2e, needs]
+        include:
+          - part: e2e
+          - part: needs
+            shard: 1/2
+          - part: needs
+            shard: 2/2
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      # Twice the test job's: most of these tests wait on sshd, sudo or a child process, and at
-      # eight the needs half kept every thread busy for over three minutes.
-      NEXTEST_TEST_THREADS: 16
+      # As in the test job: most of these tests wait on sshd, sudo or a child process.
+      NEXTEST_TEST_THREADS: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -673,6 +679,7 @@ jobs:
           # The native module tests create an account, a group and a unit on the machine they
           # run on. This runner is thrown away with the job, so they may use its localhost.
           VOLANT_NATIVE_TESTS_ON_LOCALHOST: "1"
+          VOLANT_TEST_PARTITION: ${{ matrix.shard && format('count:{0}', matrix.shard) || '' }}
 
   containers:
     name: containers (${{ matrix.runtimes }})

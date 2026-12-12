@@ -560,6 +560,7 @@ fn ssh_become_to_an_unprivileged_user_reaches_the_agent() {
     // the guard that undoes it.
     let home = home_of(&user());
     let mode = std::fs::metadata(&home).unwrap().permissions().mode() & 0o777;
+    let probe = std::time::Instant::now();
     let added = Command::new("sudo")
         .args(["-n", "useradd", "-m", "-s", "/bin/sh", &target])
         .output()
@@ -601,19 +602,24 @@ fn ssh_become_to_an_unprivileged_user_reaches_the_agent() {
         ),
     )
     .unwrap();
+    eprintln!("probe: useradd and setup done at {:?}", probe.elapsed());
     let out = volant(&[
         "playbook",
+        "-vvvv",
         "-i",
         &inv.display().to_string(),
         &play.display().to_string(),
     ]);
+    eprintln!("probe: playbook done at {:?}", probe.elapsed());
     let text = both(&out);
+    eprintln!("{text}");
     // The machine goes back to what it was before anything is asserted: a failure here must
     // leave neither the account behind nor the invoking user's own home at 0700.
     let removed = restore
         .now()
         .expect("the restore runs here rather than in Drop")
         .unwrap();
+    eprintln!("probe: userdel done at {:?}", probe.elapsed());
     assert_eq!(out.status.code(), Some(0), "{text}");
     assert!(
         text.contains(&format!(r#""msg": "{target}""#)),

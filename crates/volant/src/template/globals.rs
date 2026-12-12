@@ -175,6 +175,8 @@ pub(super) fn unstorable(value: &Value) -> Option<(&'static str, String)> {
         Some(("type", value.to_string()))
     } else if value.downcast_object_ref::<FromKeys>().is_some() {
         Some(("builtin_function_or_method", value.to_string()))
+    } else if let Some(class) = super::protomatter::object_type(value) {
+        Some((class, value.to_string()))
     } else if let Some(range) = value.downcast_object_ref::<super::env::Range>() {
         Some(("range", range.to_string()))
     } else if super::env::RANGE_MADE.load(Ordering::Relaxed) {
@@ -367,8 +369,9 @@ pub(super) fn cycler(items: Rest<Value>) -> Result<Value, Error> {
 
 /// `undef(hint=none, name=none)`: a value that is undefined, so that reading it fails and
 /// `default` and `is defined` see it as missing. The failure says the hint, or `Mandatory
-/// variable has not been overridden`, measured on ansible-core 2.19.12.
-pub(super) fn undef(args: Rest<ValueOrKwargs>) -> Value {
+/// variable has not been overridden`, measured on ansible-core 2.19.12. A hint that is not text
+/// fails as Python's `TypeError`.
+pub(super) fn undef(state: &State, args: Rest<ValueOrKwargs>) -> Result<Value, Error> {
     let args = args.into_values();
     let hint = args
         .iter()
@@ -380,9 +383,21 @@ pub(super) fn undef(args: Rest<ValueOrKwargs>) -> Value {
                 .and_then(|kw| kw.get_item(&Value::from("hint")).ok())
                 .filter(|v| !v.is_undefined())
         })
-        .filter(|v| !v.is_none())
-        .and_then(|v| v.as_str().map(str::to_string));
-    super::missing::undefined_saying(hint.unwrap_or_else(|| super::missing::MANDATORY.to_string()))
+        .filter(|v| !v.is_none());
+    if let Some(wrong) = hint.as_ref().filter(|v| v.as_str().is_none()) {
+        let said = format!(
+            "Error rendering template: The 'hint' argument must be of type 'str' or 'NoneType', \
+             not '{}'.",
+            python_type(wrong)
+        );
+        let json = serde_json::to_value(wrong).unwrap_or_default();
+        super::pymethods::bytes::note_unstored(&said, crate::playbook::python_repr(&json));
+        return super::context::capture(state, "AnsibleTypeError", super::bridged::raise(said));
+    }
+    let hint = hint.and_then(|v| v.as_str().map(str::to_string));
+    Ok(super::missing::undefined_saying(
+        hint.unwrap_or_else(|| super::missing::MANDATORY.to_string()),
+    ))
 }
 
 /// What a call is bound to. Python words the failure of a function written in Python and of one

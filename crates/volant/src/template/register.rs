@@ -74,6 +74,23 @@ where
     env.add_filter(name.to_string(), filter);
 }
 
+/// The failure of `select`, `reject`, `selectattr` or `rejectattr` given a test nobody ships, in
+/// Jinja's words: minijinja's names no test.
+fn unknown_test(name: &str, args: &[minijinja::Value], err: Error) -> Error {
+    let at = match name {
+        "select" | "reject" => 1,
+        "selectattr" | "rejectattr" => 2,
+        _ => return err,
+    };
+    match args.get(at).and_then(minijinja::Value::as_str) {
+        Some(test) if err.kind() == ErrorKind::UnknownTest => Error::new(
+            ErrorKind::InvalidOperation,
+            format!("No test named '{test}'."),
+        ),
+        _ => err,
+    }
+}
+
 /// `f`, answering undefined when an argument it is given is undefined; see [`add_filter`].
 /// Measured on ansible-core 2.19.12: any argument counts, keyword ones included
 /// (`'%s' | format(nope | lower)`, `regex_replace('a', 'b', ignorecase=nope | bool)` are
@@ -105,9 +122,13 @@ where
         if any_undefined(&args[..checked.min(args.len())]) {
             return Ok(minijinja::Value::UNDEFINED);
         }
-        let answer = f
-            .call(state, &args)
-            .map_err(|e| plugin_failure("filter", &name, e))?;
+        let answer = match f.call(state, &args) {
+            Ok(answer) => answer,
+            Err(e) => {
+                let failed = plugin_failure("filter", &name, unknown_test(&name, &args, e));
+                return super::context::capture(state, super::context::PLUGIN_FAILED, failed);
+            }
+        };
         // ansible-core hands back a copy of what a filter answers, so a list changed in place
         // does not change through what a filter made of it.
         Ok(if args.iter().any(is_mutable) {

@@ -30,6 +30,15 @@ pub(in crate::template) fn as_template<T>(
     out
 }
 
+/// `render()` for another source than the template under way, a variable's own template: it
+/// counts its positions from its own start.
+pub(in crate::template) fn apart<T>(render: impl FnOnce() -> T) -> T {
+    let before = TEMPLATE.replace(None);
+    let out = render();
+    TEMPLATE.set(before);
+    out
+}
+
 /// `err` as a bare expression says it. Measured on ansible-core 2.19.12: a filter or a test
 /// nobody ships is an expression's syntax error in a condition, and a template's elsewhere.
 pub(in crate::template) fn as_expression(err: super::TemplateError) -> super::TemplateError {
@@ -209,6 +218,16 @@ pub(in crate::template) fn jinja(err: &minijinja::Error, source: &str) -> Option
             }) =>
         {
             said
+        }
+        // A token where the `}}` was due.
+        _ if offset.is_none()
+            && expected.is_none()
+            && detail.ends_with(", expected end of variable block") =>
+        {
+            format!(
+                "expected token 'end of print statement', got '{}'",
+                token_at(source, start)
+            )
         }
         (_, Some("end of variable block"), None) => {
             "unexpected end of template, expected 'end of print statement'.".to_string()

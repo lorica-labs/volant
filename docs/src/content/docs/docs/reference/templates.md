@@ -221,7 +221,7 @@ A managed host also cannot change its own connection settings through the facts 
 
 ## The `ansible._protomatter` plugins
 
-ansible-core keeps a few filters and tests under `ansible._protomatter` for its own integration tests: `origin`, `tag_names`, `tagged`, `tagged_with`, `apply_trust`, `dump_object`, `finalize`, `python_literal_eval`, `true_type` and `unmask`. Volant has them too, so that those tests run against it. They show what Volant knows about a value, such as the file and line it was written at. They are not a public interface, in ansible-core or in Volant, and they may change in any release.
+ansible-core keeps a few filters and tests under `ansible._protomatter` for its own integration tests: `origin`, `tag_names`, `tagged`, `tagged_with`, `apply_trust`, `dump_object`, `finalize`, `python_literal_eval`, `true_type` and `unmask`. Volant has them too, so that those tests run against it. They show what Volant knows about a value, such as the file and line it was written at. They are not a public interface, in ansible-core or in Volant, and they may change in any release. As in ansible-core, an error inside an expression that `dump_object` or `true_type` reads, such as a failed lookup or a variable whose template does not parse, becomes a marker: `dump_object` gives `{"exception": ...}` with the error's `message`, `true_type` answers `CapturedExceptionMarker`, and the task still fails with the error if nothing reads it.
 
 ## Limits on YAML
 Volant refuses a YAML text that it cannot load without risk. The error names the limit. A playbook, a variable file, an inventory and the text a `from_yaml` filter reads all follow the same limits.

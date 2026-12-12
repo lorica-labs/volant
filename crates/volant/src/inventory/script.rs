@@ -264,7 +264,7 @@ fn run(path: &str, args: &[&str]) -> Result<(Map<String, Value>, String), Plugin
         ))),
         Err(e) => Err(decoder(format!(
             "Value could not be parsed as JSON: {}",
-            python_json_error(text.as_bytes(), &e)
+            crate::pyjson::python_json_error(text.as_bytes(), &e)
         ))),
     }
 }
@@ -292,7 +292,7 @@ fn host_variables(path: &str, host: &str) -> Result<Map<String, Value>, PluginEr
             error.cause = Some((
                 format!(
                     "JSON parsing failed: {}",
-                    python_json_error(text.as_bytes(), &e)
+                    crate::pyjson::python_json_error(text.as_bytes(), &e)
                 ),
                 Some(format!(
                     "<inventory script output from {}> for host {}:{}:{}",
@@ -328,41 +328,6 @@ fn exit_code(status: std::process::ExitStatus) -> i32 {
     {
         status.code().unwrap_or(-1)
     }
-}
-
-/// `json.JSONDecodeError`'s text for what `serde_json` refused: its wording for the kinds of
-/// mistake a script makes, with the position Python counts.
-// Serde's and Python's parsers stop at the same character for the common mistakes
-// only; an exotic one keeps serde's own wording until a measured case shows another.
-fn python_json_error(text: &[u8], err: &serde_json::Error) -> String {
-    let full = err.to_string();
-    let reason = full
-        .rsplit_once(" at line ")
-        .map_or(full.as_str(), |(r, _)| r);
-    let said = if reason.starts_with("key must be a string") {
-        "Expecting property name enclosed in double quotes"
-    } else if reason.starts_with("expected value") || reason.starts_with("EOF while parsing") {
-        "Expecting value"
-    } else if reason.starts_with("expected `,`") {
-        "Expecting ',' delimiter"
-    } else if reason.starts_with("expected `:`") {
-        "Expecting ':' delimiter"
-    } else if reason.starts_with("trailing characters") {
-        "Extra data"
-    } else {
-        reason
-    };
-    let line = err.line().max(1);
-    let column = err.column().max(1);
-    let before: usize = text
-        .split(|b| *b == b'\n')
-        .take(line - 1)
-        .map(|l| String::from_utf8_lossy(l).chars().count() + 1)
-        .sum();
-    format!(
-        "{said}: line {line} column {column} (char {})",
-        before + column - 1
-    )
 }
 
 /// `_parse_group`: one group of the script's answer, its hosts, variables and children.

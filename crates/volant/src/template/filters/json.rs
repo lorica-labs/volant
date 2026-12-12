@@ -316,8 +316,8 @@ fn parsed_json(value: &Value) -> Result<serde_json::Value, Error> {
         .ok_or_else(|| invalid("from_json requires a string"))?;
     let (text, lone) = super::surrogates::stand_in(text);
     let text = non_finite_words(&text);
-    let mut parsed: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| invalid(format!("from_json: {e}")))?;
+    let mut parsed: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|e| invalid(crate::pyjson::python_json_error(text.as_bytes(), &e)))?;
     if lone {
         super::surrogates::resolve(&mut parsed).map_err(|e| {
             // The reference chains the refusal, with how to turn the check off, behind the

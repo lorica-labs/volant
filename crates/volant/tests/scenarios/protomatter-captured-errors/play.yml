@@ -1,0 +1,28 @@
+- hosts: localhost
+  gather_facts: false
+  vars:
+    bogus: '{{ bogus syntax oops'
+    hash: "{{ #'"
+  tasks:
+    - debug: msg="{{ lookup('synthetic_plugin_info') | type_debug }}"
+    - debug: msg="{{ lookup('synthetic_plugin_info') | ansible._protomatter.dump_object }}"
+    - debug: msg="{{ (bogus | ansible._protomatter.dump_object).exception.message }}"
+    - debug: msg="{{ (hash | ansible._protomatter.dump_object).exception | type_debug }}"
+    - debug: msg="{{ (undef(0) | ansible._protomatter.dump_object).exception.message }}"
+    - debug: msg="{{ (lookup('pipe', 'exit 1') | ansible._protomatter.dump_object).exception.message }}"
+    - debug: msg="{{ ('{' | from_json | ansible._protomatter.dump_object).exception.message }}"
+    - debug: msg="{{ 'x[1, 2]' | ansible._protomatter.python_literal_eval | ansible._protomatter.true_type }}"
+    - debug: msg="{{ missing | ansible._protomatter.true_type }}"
+    - debug: msg="{{ (hash | default(1)) | ansible._protomatter.true_type }}"
+    - name: an error nothing reads fails the task
+      debug: msg="{{ (hash | ansible._protomatter.true_type) ~ ('[' | from_json) }}"
+      ignore_errors: true
+    - debug: msg="{{ undef(hint=[1]) }}"
+      ignore_errors: true
+    - debug: msg="{{ bogus }}"
+      ignore_errors: true
+    - debug: msg="{{ [{}] | selectattr('failed', 'asdf ', true) }}"
+      ignore_errors: true
+    - debug: msg="{{ item | from_json }}"
+      ignore_errors: true
+      loop: ['{"a"', '{"a":', '{"a":1', '{"a":1,', '[1,', ' ', "{\n  ", '{"a":"b" ', '[1 ']

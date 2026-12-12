@@ -104,7 +104,7 @@ pub(super) fn register(
     let bridge = Arc::clone(bridge);
     let owned = name.to_string();
     let resolved = Arc::new(OnceLock::new());
-    let call = move |_: &State, args: Rest<ValueOrKwargs>| -> Result<Value, Error> {
+    let call = move |state: &State, args: Rest<ValueOrKwargs>| -> Result<Value, Error> {
         let args = args.into_values();
         if super::any_undefined(&args) {
             // The name is resolved first, as ansible-core resolves it: a filter it does not
@@ -128,10 +128,14 @@ pub(super) fn register(
             _ => (&args[..], Vec::new()),
         };
         let (args, kwargs) = sendable(kind, &owned, positional, keywords)?;
-        bridge
-            .call(kind, &owned, &args, &kwargs, None)
-            .map(|value| super::bigint::to_template(&value))
-            .map_err(|err| failed(kind, &owned, err))
+        match bridge.call(kind, &owned, &args, &kwargs, None) {
+            Ok(value) => Ok(super::bigint::to_template(&value)),
+            Err(err) => super::context::capture(
+                state,
+                super::context::PLUGIN_FAILED,
+                failed(kind, &owned, err),
+            ),
+        }
     };
     match kind {
         PluginKind::Filter => env.add_filter(name.to_string(), call),
@@ -331,6 +335,8 @@ fn sendable(
 
 /// What an undefined value travels to the helper and back as: `{UNDEFINED_MARK: hint}`.
 const UNDEFINED_MARK: &str = "__volant_undefined__";
+/// What a `PluginInfo` a lookup answers comes back as: `{PLUGIN_INFO_MARK: {fields}}`.
+const PLUGIN_INFO_MARK: &str = "__volant_plugin_info__";
 
 fn to_json(kind: PluginKind, name: &str, value: &Value) -> Result<serde_json::Value, Error> {
     if value.is_undefined() {
@@ -362,21 +368,29 @@ fn to_json(kind: PluginKind, name: &str, value: &Value) -> Result<serde_json::Va
 }
 
 /// A lookup's answer as the template holds it: a mark the helper sent back is undefined again,
-/// where it stands, so it fails only where it is used.
+/// where it stands, so it fails only where it is used, and a plugin object is one again.
 fn revived(value: &serde_json::Value) -> Value {
+    fn mark(value: &serde_json::Value) -> Option<(&str, &serde_json::Value)> {
+        match value {
+            serde_json::Value::Object(map) if map.len() == 1 => map
+                .iter()
+                .find(|(k, _)| *k == UNDEFINED_MARK || *k == PLUGIN_INFO_MARK)
+                .map(|(k, v)| (k.as_str(), v)),
+            _ => None,
+        }
+    }
     fn holds_mark(value: &serde_json::Value) -> bool {
         match value {
             serde_json::Value::Array(items) => items.iter().any(holds_mark),
-            serde_json::Value::Object(map) => {
-                (map.len() == 1 && map.contains_key(UNDEFINED_MARK)) || map.values().any(holds_mark)
-            }
+            serde_json::Value::Object(map) => mark(value).is_some() || map.values().any(holds_mark),
             _ => false,
         }
     }
     match value {
-        serde_json::Value::Object(map) if map.len() == 1 && map.contains_key(UNDEFINED_MARK) => {
-            Value::UNDEFINED
-        }
+        _ if let Some((UNDEFINED_MARK, _)) = mark(value) => Value::UNDEFINED,
+        _ if let Some((_, fields)) = mark(value) => Value::from_object(
+            super::protomatter::PluginInfo(super::bigint::to_template(fields)),
+        ),
         serde_json::Value::Array(items) if holds_mark(value) => {
             Value::from(items.iter().map(revived).collect::<Vec<_>>())
         }

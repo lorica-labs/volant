@@ -23,7 +23,7 @@ mod raw;
 pub(super) mod statements;
 mod syntax;
 mod unary;
-pub(super) use syntax::{as_expression, as_template, jinja as jinja_syntax};
+pub(super) use syntax::{apart, as_expression, as_template, jinja as jinja_syntax};
 
 pub(super) use embedded::inline_conditional;
 pub(crate) use embedded::{HELP as EMBEDDED_HELP, WARNING as EMBEDDED_WARNING, embeds};

@@ -48,6 +48,14 @@ Ein Passwort kommt aus `-k`, aus `--connection-password-file` oder aus der Varia
 
 Mit `-vvv` gibt die Verbindung eines `local`-Hosts `ESTABLISH LOCAL CONNECTION FOR USER: <user>` und `EXEC <the command line>` aus. Diese Zeilen nennen den Befehl, mit dem Volant den Agent startet, einmal pro Verbindung, und `log_verbosity` schreibt sie ins Log, auch wenn sie nicht angezeigt werden.
 
+## `local` auf einem Windows-Controller
+
+Unter Windows ist ein lokaler Host Ihre WSL-Distribution. Volant startet dort seinen Linux-Agenten über `wsl.exe -e`, sodass sich die Module wie unter Linux verhalten: Dateimodi, Besitzer, `sh`, `/proc`. Die Distribution ist die, die `VOLANT_WSL_DISTRO` nennt, sonst die, die WSL als Standard markiert. Der Agent wird in das eigene Dateisystem der Distribution kopiert, unter `~/.cache/volant/agents`, und läuft nie aus `/mnt/c`. Er läuft als Standardbenutzer der Distribution.
+
+Das gilt für `ansible_connection: local`, den impliziten `localhost`, `delegate_to: localhost`, `local_action` und `run_once` auf dem Controller. Die Fakten eines solchen Hosts beschreiben die Linux-Distribution. Ein Pfad, den der Host aus den Argumenten einer Aufgabe liest (`dest`, `creates`, `chdir`, der Befehl von `command`), ist ein Linux-Pfad. Ein Windows-Pfad wird dort nicht übersetzt, und das Modul meldet, was Linux dazu sagt. Ein Pfad, den der Controller liest oder schreibt, etwa `src` von `copy` oder `template`, ist ein Windows-Pfad, wie bei jedem anderen Host. Eine Aufgabe startet im Arbeitsverzeichnis des Controllers, so wie WSL es einhängt: `C:\work` ist `/mnt/c/work`.
+
+`become` mit `sudo` funktioniert, mit einem Passwort aus `-K` oder mit `NOPASSWD`. `su` wird abgelehnt. Eine Distribution, die nicht läuft, braucht einige Sekunden zum Starten. Die erste Verbindung wartet bis zu 60 Sekunden darauf, und `-vvvv` meldet, dass die Distribution startet. Ohne WSL oder ohne installierte Distribution ist der lokale Host nicht erreichbar, und die Meldung sagt, dass `wsl --install` auszuführen ist.
+
 ## Docker-Container
 
 `ansible_connection: docker` oder `community.docker.docker` führt ein Play in einem laufenden Container aus, ohne sshd darin und ohne Netzwerkweg dorthin. Beide Namen brauchen community.docker auf dem Controller, wie bei `ansible-playbook`. Volant startet das Programm `docker` aus Ihrem `PATH`, sodass `DOCKER_HOST`, `DOCKER_CONTEXT` und `DOCKER_CONFIG` es über die Umgebung erreichen.

@@ -29,6 +29,7 @@ mod inventory_cli;
 mod inventory_golden;
 mod kubectl_e2e;
 mod local_transport;
+mod local_wsl;
 mod lock_cli;
 mod loop_memory;
 mod lxd_e2e;

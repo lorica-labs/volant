@@ -48,6 +48,14 @@ Volant 连接到受管主机，在那里放置一个小型静态 agent（运行�
 
 使用 `-vvv` 时，`local` 主机的链路会打印 `ESTABLISH LOCAL CONNECTION FOR USER: <user>` 和 `EXEC <the command line>`。这两行给出 Volant 启动 agent 的命令，每条链路一次；即使不显示，`log_verbosity` 也会把它们写入日志。
 
+## Windows 控制端上的 `local`
+
+在 Windows 上，本地主机就是你的 WSL 发行版。Volant 通过 `wsl.exe -e` 在其中运行 Linux 版 agent，因此模块的行为与在 Linux 上相同：文件模式、属主、`sh`、`/proc`。所用的发行版是 `VOLANT_WSL_DISTRO` 指定的那个，否则是 WSL 标记为默认的那个。agent 被复制到发行版自己的文件系统中的 `~/.cache/volant/agents` 下，从不从 `/mnt/c` 运行。它以发行版的默认用户身份运行。
+
+这适用于 `ansible_connection: local`、隐式的 `localhost`、`delegate_to: localhost`、`local_action` 以及在控制端上的 `run_once`。这类主机的 facts 描述的是 Linux 发行版。主机从任务参数中读取的路径（`dest`、`creates`、`chdir`、`command` 的命令）是 Linux 路径。那里的 Windows 路径不会被转换，模块报告 Linux 对它的说法。控制端读写的路径，例如 `copy` 或 `template` 的 `src`，是 Windows 路径，与其他主机相同。任务在控制端的工作目录中启动，即 WSL 挂载后的路径：`C:\work` 即 `/mnt/c/work`。
+
+`become` 配合 `sudo` 可用，密码来自 `-K` 或使用 `NOPASSWD`。`su` 会被拒绝。未运行的发行版需要几秒钟启动。第一个连接最多等待 60 秒，`-vvvv` 会提示发行版正在启动。没有 WSL 或没有安装任何发行版时，本地主机不可达，消息会提示运行 `wsl --install`。
+
 ## Docker 容器
 
 `ansible_connection: docker` 或 `community.docker.docker` 在运行中的容器里执行 play，容器里不需要 sshd，也不需要到它的网络路径。两个名字都需要控制节点上装有 community.docker，与 `ansible-playbook` 一样。Volant 运行你 `PATH` 中的 `docker` 程序，因此 `DOCKER_HOST`、`DOCKER_CONTEXT` 和 `DOCKER_CONFIG` 通过环境传给它。

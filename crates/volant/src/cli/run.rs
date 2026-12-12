@@ -595,7 +595,7 @@ async fn run_all(
                 let play = &*rendered;
                 let hosts = play_hosts(&inventory, play, limit.as_ref(), out, &mut warned, true)?;
                 if !local_agent_checked && options.replay.is_none() && hosts.iter().any(&is_local) {
-                    agents.local()?;
+                    crate::transport::check_local_agent(&agents)?;
                     local_agent_checked = true;
                 }
                 let connection = play.connect.connection.as_deref();

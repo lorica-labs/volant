@@ -314,6 +314,12 @@ impl Transport {
         escalation: Option<&Escalation>,
     ) -> Result<AgentLink, ConnectError> {
         match self {
+            // On Windows a local host is the WSL distribution, reached as an exec target.
+            Transport::Local if cfg!(windows) => {
+                super::wsl::local_target(host)
+                    .connect(agents, escalation)
+                    .await
+            }
             Transport::Local => {
                 let agent = agents
                     .local()

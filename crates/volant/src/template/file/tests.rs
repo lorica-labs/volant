@@ -315,21 +315,18 @@ fn a_header_s_newline_sequence_and_the_task_s_are_two_things() {
     );
 }
 
-/// A line comment prefix is refused: minijinja and Jinja2 disagree about its newline, measured on
-/// ansible-core 2.19.12.
+/// A line comment takes the blanks before it and the rest of its line, and leaves the line end,
+/// as in Jinja2: measured on ansible-core 2.19.12. A prefix inside a tag or a `raw` block is text.
 #[test]
-fn line_comments_are_refused() {
-    let err = templar()
+fn line_comments_render_as_jinja2_does() {
+    let rendered = templar()
         .render_file(
-            "#jinja2: line_comment_prefix: '##'\nx\n",
+            "#jinja2: line_comment_prefix: '##'\na ## x\n  ## y\nb{{ '##' }}\n{% raw %}c ##{% endraw %}\n",
             &Map::new(),
             &FileRender::default(),
         )
-        .unwrap_err();
-    assert_eq!(
-        err.0,
-        "Syntax error in template: line_comment_prefix is not supported yet"
-    );
+        .unwrap();
+    assert_eq!(rendered, "a\n\nb##\nc ##\n");
 }
 
 /// A line statement takes its line end and the blank lines after it, as in Jinja2: measured on

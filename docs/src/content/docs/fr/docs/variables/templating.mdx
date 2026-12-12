@@ -1,5 +1,5 @@
 ---
-sourceHash: 354f9eb044e6
+sourceHash: 40fd5a4a758b
 title: Templating
 description: Jinja2 sur le contrôleur, mode strict, conditions, filtres, tests et lookups fournis par Volant, et rendu des fichiers modèles.
 ---
@@ -146,7 +146,7 @@ La première ligne d'un fichier modèle peut redéfinir les options. Elle commen
 #jinja2: variable_start_string:'[%', variable_end_string:'%]', trim_blocks: False
 ```
 
-Les clés sont les six délimiteurs, `trim_blocks`, `lstrip_blocks`, `newline_sequence` et `keep_trailing_newline`. La ligne l'emporte sur les options de la tâche. Une mauvaise clé, un mauvais type ou deux chaînes de début égales font échouer le rendu avec le message d'ansible-core. La ligne est retirée de la sortie. Un `#jinja2:` qui n'est pas tout au début du fichier est du texte brut.
+Les clés sont les six délimiteurs, `trim_blocks`, `lstrip_blocks`, `newline_sequence`, `keep_trailing_newline`, `line_statement_prefix` et `line_comment_prefix`. La ligne l'emporte sur les options de la tâche. Une mauvaise clé, un mauvais type ou deux chaînes de début égales font échouer le rendu avec le message d'ansible-core. La ligne est retirée de la sortie. Un `#jinja2:` qui n'est pas tout au début du fichier est du texte brut.
 
 `output_encoding` écrit en UTF-8, UTF-8 avec signature, Latin-1, ASCII, cp1252, ISO 8859-15, Shift JIS, UTF-16 et UTF-32, sous les noms et alias que Python connaît (`latin-1`, `iso8859_1`, `utf_16_le`, `windows-1252`). UTF-16 et UTF-32 sans ordre écrivent une marque d'ordre des octets puis du little-endian. Un caractère que l'encodage ne peut pas contenir fait échouer la tâche avec le message de Python, qui nomme le caractère et sa position. Tout autre encodage est refusé par son nom.
 

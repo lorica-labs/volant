@@ -221,6 +221,12 @@ pub(super) struct Context {
 }
 
 impl Context {
+    /// A context for the same run with none of this render's variables: what a file included
+    /// `without context` renders with.
+    pub(super) fn bare(&self) -> minijinja::Value {
+        context_of(&self.templar, (&Map::new()).into()).0
+    }
+
     /// The mutable form of `value` when it is a plain list or mapping: the same object for each
     /// read of the same value, so that two names for one list name one list.
     pub(super) fn mutable_read(&self, value: minijinja::Value) -> minijinja::Value {

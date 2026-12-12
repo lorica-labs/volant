@@ -16,7 +16,8 @@ use minijinja::machinery::{
 use minijinja::syntax::SyntaxConfig;
 
 use super::{
-    closure, embedded, internal_filter, literals, mutates, no_panic, raw, route_calls, unary,
+    closure, embedded, internal_filter, literals, mutates, no_panic, raw, route_calls, statements,
+    unary,
 };
 
 /// Entries kept before a table starts over. The texts are the playbook's own, so a run stays far
@@ -65,6 +66,7 @@ pub(super) fn template(
     let enclosed = closure::with_includes_enclosed(&signed, syntax_config.clone());
     let unfolded = literals::unfold_comparisons(&enclosed, false, syntax_config.clone());
     let unfolded = raw::raw_newline_kept(&unfolded, syntax_config.clone());
+    let unfolded = statements::rewritten(&unfolded, syntax_config.clone());
     literals::no_infinite_literal(&unfolded, false, syntax_config.clone())?;
     let config = TemplateConfig {
         syntax_config,

@@ -38,13 +38,26 @@ pub(super) enum Kind {
 impl Kind {
     pub(super) fn of(outcome: Outcome) -> Self {
         match outcome {
-            // A rescued failure failed. One `ignore_errors` swallowed did not open the prompt in
-            // the reference, measured.
+            // A rescued failure failed. One `ignore_errors` swallowed opens the prompt only with
+            // `task_debugger_ignore_errors` off, as in the reference.
             Outcome::Failed | Outcome::Rescued => Self::Failed,
+            Outcome::Ignored if !honours_ignore_errors() => Self::Failed,
             Outcome::Skipped => Self::Skipped,
             Outcome::Ok | Outcome::Changed | Outcome::Ignored => Self::Passed,
         }
     }
+}
+
+/// `task_debugger_ignore_errors`: whether a failure under `ignore_errors` keeps the prompt shut.
+/// On unless said.
+fn honours_ignore_errors() -> bool {
+    static SET: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        std::env::var("ANSIBLE_TASK_DEBUGGER_IGNORE_ERRORS")
+            .ok()
+            .or_else(|| crate::config::defaults_value("task_debugger_ignore_errors"))
+            .is_none_or(|v| crate::config::callback_flag(&v))
+    });
+    *SET
 }
 
 /// What the operator answered at a prompt the host waits on.
@@ -274,7 +287,7 @@ pub(super) async fn ask(
 
 fn quit(out: &mut Renderer, abort: &Abort) {
     out.display("User interrupted execution");
-    abort.raise_with(99, "User interrupted execution".to_string());
+    abort.raise_plain_with(99, String::new());
     out.silence();
 }
 

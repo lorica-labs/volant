@@ -59,9 +59,14 @@ pub(crate) fn line_from(level: u8, text: &str) {
         let choice = *COLOR
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut out = AutoStream::new(std::io::stdout(), choice);
         let style = crate::render::VERBOSE;
-        let _ = writeln!(out, "{style}{text}{style:#}");
+        if crate::render::verbose_to_stderr() {
+            let mut out = AutoStream::new(std::io::stderr(), choice);
+            let _ = writeln!(out, "{style}{text}{style:#}");
+        } else {
+            let mut out = AutoStream::new(std::io::stdout(), choice);
+            let _ = writeln!(out, "{style}{text}{style:#}");
+        }
     }
     if shown || log::logs_level(level) {
         log::record(text);

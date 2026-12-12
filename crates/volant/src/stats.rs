@@ -321,6 +321,8 @@ impl Refusal {
                 }
                 say(&format!("[ERROR]: {error}\n"));
             }
+            // A stop the run already said on standard output, the debugger's `quit`.
+            None if self.message.is_empty() => {}
             None => say(&format!("[ERROR]: {}\n", self.message)),
         }
     }

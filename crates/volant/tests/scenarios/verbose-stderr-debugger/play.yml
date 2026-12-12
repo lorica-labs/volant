@@ -1,0 +1,9 @@
+- hosts: all
+  gather_facts: false
+  debugger: on_failed
+  tasks:
+    - fail:
+        msg: swallowed
+      ignore_errors: true
+    - debug:
+        msg: after

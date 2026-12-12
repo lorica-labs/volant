@@ -99,6 +99,14 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Put the task's arguments after its name in the banner, `TASK [debug msg=ok1]`, as written in the playbook. A `no_log` task shows none. Ansible adds its own `_ansible_*` keys to the arguments of a task that has already run, so with `display_ok_hosts` or `display_skipped_hosts` off, its banner can list them. Volant never does. Read the same way as `display_skipped_hosts`.
 </Option>
 
+<Option name="task_debugger_ignore_errors" id="defaults-task-debugger-ignore-errors" default="true" env="ANSIBLE_TASK_DEBUGGER_IGNORE_ERRORS">
+  Keep the [debugger](/docs/playbooks/how-a-play-runs/#the-debugger) shut on a failure under `ignore_errors`.
+</Option>
+
+<Option name="verbose_to_stderr" id="defaults-verbose-to-stderr" default="false" env="ANSIBLE_VERBOSE_TO_STDERR">
+  Send the lines `-v` adds, such as the configuration file in use and the connection lines, to standard error.
+</Option>
+
 <Option name="verbosity" id="defaults-verbosity" default="0" env="ANSIBLE_VERBOSITY">
   The verbosity a run starts at. Each `-v` adds one. A value that is not an integer stops the run with exit code 5.
 </Option>

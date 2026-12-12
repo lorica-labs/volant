@@ -1,0 +1,5 @@
+# `verbose_to_stderr` moves the `-v` lines to standard error, and with
+# `task_debugger_ignore_errors` off a failure under `ignore_errors` still opens the debugger.
+runs:
+  - args: [-i, inv.ini, -v, play.yml]
+stderr: true

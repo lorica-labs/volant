@@ -56,8 +56,13 @@ impl Renderer {
     /// A line that shows from `level` `-v`s up, in the colour the reference gives them.
     pub fn verbose(&mut self, level: u8, line: &str) {
         if self.verbosity >= level {
-            let line = self.paint(VERBOSE, line);
-            self.shown(&line);
+            let painted = self.paint(VERBOSE, line);
+            if verbose_to_stderr() {
+                log::record(line);
+                anstream::eprintln!("{painted}");
+            } else {
+                self.shown(&painted);
+            }
         } else if log::logs_level(level) {
             log::record(line);
         }
@@ -66,9 +71,34 @@ impl Renderer {
     /// A line shown as it is: the version block, whose colour the reference leaves alone.
     pub fn plain(&mut self, level: u8, line: &str) {
         if self.verbosity >= level {
-            self.shown(line);
+            if verbose_to_stderr() {
+                log::record(line);
+                anstream::eprintln!("{line}");
+            } else {
+                self.shown(line);
+            }
         } else if log::logs_level(level) {
             log::record(line);
         }
+    }
+}
+
+/// `verbose_to_stderr`: whether the lines `-v` adds go to standard error.
+pub(crate) fn verbose_to_stderr() -> bool {
+    static SET: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        std::env::var("ANSIBLE_VERBOSE_TO_STDERR")
+            .ok()
+            .or_else(|| crate::config::defaults_value("verbose_to_stderr"))
+            .is_some_and(|v| crate::config::callback_flag(&v))
+    });
+    *SET
+}
+
+/// A line `-v` adds, printed without a renderer.
+pub(crate) fn print_verbose(line: &str) {
+    if verbose_to_stderr() {
+        anstream::eprintln!("{line}");
+    } else {
+        anstream::println!("{line}");
     }
 }

@@ -1,5 +1,5 @@
 ---
-sourceHash: 46b27776c5c8
+sourceHash: f64da9efb7b1
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -98,6 +98,14 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
   Setzt die Argumente des Tasks hinter seinen Namen im Banner, `TASK [debug msg=ok1]`, so wie sie im Playbook stehen. Ein `no_log`-Task zeigt keine. Ansible hängt eigene `_ansible_*`-Schlüssel an die Argumente eines Tasks an, der schon gelaufen ist: Bei ausgeschaltetem `display_ok_hosts` oder `display_skipped_hosts` kann sein Banner sie auflisten. Volant tut das nie. Wird wie `display_skipped_hosts` gelesen.
+</Option>
+
+<Option name="task_debugger_ignore_errors" id="defaults-task-debugger-ignore-errors" default="true" env="ANSIBLE_TASK_DEBUGGER_IGNORE_ERRORS">
+  Lässt den Debugger bei einem Fehlschlag unter `ignore_errors` geschlossen.
+</Option>
+
+<Option name="verbose_to_stderr" id="defaults-verbose-to-stderr" default="false" env="ANSIBLE_VERBOSE_TO_STDERR">
+  Schickt die Zeilen, die `-v` hinzufügt, etwa die verwendete Konfigurationsdatei und die Verbindungszeilen, auf die Standardfehlerausgabe.
 </Option>
 
 <Option name="verbosity" id="defaults-verbosity" default="0" env="ANSIBLE_VERBOSITY">

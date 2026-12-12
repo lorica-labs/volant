@@ -1,5 +1,5 @@
 ---
-sourceHash: 305fc6750726
+sourceHash: ee3552a36c4a
 title: Ejecución de plays
 description: En qué orden se ejecutan los hosts y las tareas, cómo lo cambian las estrategias, los lotes con serial, el depurador, las tareas asíncronas y los prompts, y cuándo se detiene una ejecución.
 ---
@@ -97,6 +97,8 @@ El prompt del depurador se abre tras una tarea fallida. Tres ajustes lo activan:
 - `strategy: debug` es `linear` con el prompt tras una tarea fallida.
 - La palabra clave `debugger`, en un play, un bloque o una tarea, acepta `always`, `never`, `on_failed`, `on_unreachable` u `on_skipped`. Un valor que no es válido hace fallar la tarea cuando se ejecuta.
 - `enable_task_debugger` en `ansible.cfg`, o `ANSIBLE_ENABLE_TASK_DEBUGGER`, lo abre tras cualquier tarea fallida o inalcanzable.
+
+Un fallo bajo `ignore_errors` no lo abre, salvo que `task_debugger_ignore_errors` (`ANSIBLE_TASK_DEBUGGER_IGNORE_ERRORS`) esté desactivado.
 
 El prompt acepta `p` y `pprint` para imprimir un valor, `u` para actualizar los argumentos de la tarea, `h` para la ayuda, `r` para volver a ejecutar la tarea, `c` para continuar y `q` para salir. `p` y una línea que no es un comando evalúan un subconjunto de Python: nombres, literales, índices, atributos, asignaciones y las llamadas que necesita el prompt. Un cambio en `task_vars` llega a una repetición solo mediante `u`.
 

@@ -292,8 +292,10 @@ fn start_and_end_follow_a_tz_set_by_the_task() {
     };
     for key in ["start", "end"] {
         let apart = seconds_of_day("XXX-5:30", key) - seconds_of_day("UTC0", key);
+        // The two commands run one after the other, so a second can turn between them and leave
+        // the difference short of five and a half hours.
         let apart = apart.rem_euclid(86_400);
-        assert!((19_800..19_860).contains(&apart), "{key}: {apart}");
+        assert!(apart.abs_diff(19_800) < 60, "{key}: {apart}");
     }
 }
 

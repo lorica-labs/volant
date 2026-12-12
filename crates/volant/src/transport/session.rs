@@ -184,7 +184,17 @@ impl SshTarget {
             None => start,
             Some(_) => format!("exec {}", escalated_command(escalated, &start)),
         };
-        let argv = self.ssh_argv(&remote);
+        let mut argv = self.ssh_argv(&remote);
+        if !CLIENT_SHARES {
+            // A call of its own connection says what `ssh` noticed while connecting, such as a
+            // host key added to a known hosts file, on the stderr the agent's goes to. A shared
+            // connection leaves that to its master. The operator's own `LogLevel` comes first.
+            let address = argv.len() - 3;
+            argv.splice(
+                address..address,
+                ["-o".to_string(), "LogLevel=ERROR".into()],
+            );
+        }
         super::trace::exec(self, &argv);
         let child = Command::new(&argv[0])
             .args(&argv[1..])

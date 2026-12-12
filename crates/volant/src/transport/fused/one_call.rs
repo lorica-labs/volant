@@ -55,6 +55,7 @@ impl SshTarget {
         let mut sent = None;
         while let Some(line) = read_line(&mut stdout).await {
             if line == START_MARK {
+                held.forget();
                 child.stdin = Some(stdin);
                 child.stdout = Some(stdout);
                 let started = async {

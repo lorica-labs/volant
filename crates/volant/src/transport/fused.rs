@@ -129,7 +129,11 @@ async fn expected(agents: &AgentSource) -> Vec<(&'static str, String)> {
 /// The link's stderr, held back until the handshake says whose it is: the agent's, copied on to
 /// the controller's stderr from then on, or a refusing `sudo`'s, dropped unread, or a failed
 /// command's, read to its end for the reason it gives.
-struct Held(oneshot::Sender<Then>, tokio::task::JoinHandle<Vec<u8>>);
+struct Held(
+    oneshot::Sender<Then>,
+    tokio::task::JoinHandle<()>,
+    std::sync::Arc<Mutex<Vec<u8>>>,
+);
 
 /// What becomes of a held stderr.
 enum Then {
@@ -141,35 +145,47 @@ enum Then {
 impl Held {
     fn new(mut pipe: ChildStderr) -> Held {
         let (tx, mut rx) = oneshot::channel();
+        let held = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let (kept, forwarded) = (std::sync::Arc::clone(&held), std::sync::Arc::clone(&held));
+        let keep = move |bytes: &[u8]| {
+            kept.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .extend_from_slice(bytes);
+        };
         let task = tokio::spawn(async move {
-            let mut held = Vec::new();
             let mut chunk = [0u8; 4096];
             let then = loop {
                 tokio::select! {
                     decided = &mut rx => break decided.unwrap_or(Then::Drop),
                     read = pipe.read(&mut chunk) => match read {
                         Ok(0) | Err(_) => break (&mut rx).await.unwrap_or(Then::Drop),
-                        Ok(n) => held.extend_from_slice(&chunk[..n]),
+                        Ok(n) => keep(&chunk[..n]),
                     },
                 }
             };
             match then {
-                Then::Drop => return Vec::new(),
+                Then::Drop => return,
                 Then::Keep => {
                     while let Ok(n @ 1..) = pipe.read(&mut chunk).await {
-                        held.extend_from_slice(&chunk[..n]);
+                        keep(&chunk[..n]);
                     }
-                    return held;
+                    return;
                 }
                 Then::Forward => {}
             }
-            let _ = std::io::stderr().write_all(&held);
+            let _ = std::io::stderr().write_all(&std::mem::take(&mut *lock_held(&forwarded)));
             while let Ok(n @ 1..) = pipe.read(&mut chunk).await {
                 let _ = std::io::stderr().write_all(&chunk[..n]);
             }
-            Vec::new()
         });
-        Held(tx, task)
+        Held(tx, task, held)
+    }
+
+    /// Drops what was held so far: what `ssh` and the command said before the agent started,
+    /// such as a host key added to a known hosts file, which a link that probes first never
+    /// shows either.
+    fn forget(&self) {
+        lock_held(&self.2).clear();
     }
 
     fn release(self, forward: bool) {
@@ -182,9 +198,14 @@ impl Held {
     /// the pipe open gets two seconds.
     async fn said(self) -> String {
         let _ = self.0.send(Then::Keep);
-        let bytes = tokio::time::timeout(std::time::Duration::from_secs(2), self.1).await;
-        String::from_utf8_lossy(&bytes.ok().and_then(Result::ok).unwrap_or_default()).into_owned()
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(2), self.1).await;
+        String::from_utf8_lossy(&std::mem::take(&mut *lock_held(&self.2))).into_owned()
     }
+}
+
+fn lock_held(held: &Mutex<Vec<u8>>) -> std::sync::MutexGuard<'_, Vec<u8>> {
+    held.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[cfg(all(test, unix))]

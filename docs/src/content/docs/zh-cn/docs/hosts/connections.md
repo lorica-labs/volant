@@ -1,5 +1,5 @@
 ---
-sourceHash: 4930793f96c4
+sourceHash: 80ab706788fa
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -238,6 +238,8 @@ all:
 其他任何 `ansible_winrm_<name>` 变量，只要 pywinrm 接受该参数，就会传给它：`server_cert_validation`、`ca_trust_path`、`cert_pem`、`cert_key_pem`、`read_timeout_sec`、`operation_timeout_sec`、`message_encryption`、`credssp_disable_tlsv1_2`、`kerberos_delegation` 等。它不接受的名称会打印 ansible-core 的警告 `ansible_winrm_<name> unsupported by pywinrm (is an up-to-date version of pywinrm installed?)`。
 
 列表中的传输方式按顺序尝试。都连不上时，主机不可达，错误合并在一起，例如 `ssl: <error>, ntlm: <error>`；密码被拒时为 `<transport>: the specified credentials were rejected by the server`。连接超时会让 task 以 `the connection attempt timed out` 失败，主机仍视为可达，与 `ansible-playbook` 一致。托管运行时可用的传输方式列在[运行时页面](/zh-cn/docs/reference/runtime/)上。
+
+`ansible-playbook` 为每个任务打开一个新的 WinRM shell。当主机的下一个任务在五分钟内以相同方式连接（相同的插件、地址和选项）时，Volant 会为该任务保留这台主机的连接：任务省去认证和新 shell。如果主机在两次任务之间丢失了 shell（主机重启或 WinRM 重启后），Volant 会在任务的第一条命令之前重新打开它。从 `-vvv` 起，每个任务都会重新连接，因此 `ESTABLISH WINRM CONNECTION` 这一行和 `ansible-playbook` 一样每个任务出现一次。
 
 ### 通过 PSRP 管理 Windows 主机
 

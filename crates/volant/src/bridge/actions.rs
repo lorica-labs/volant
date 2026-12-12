@@ -49,7 +49,11 @@ impl Bridge {
             .link
             .and_then(|link| link.get("keep"))
             .and_then(Value::as_str);
-        let (mut helper, id) = self.action_helper(keep)?;
+        let host = call
+            .task_vars
+            .get("inventory_hostname")
+            .and_then(Value::as_str);
+        let (mut helper, id) = self.action_helper(keep, host)?;
         // Built as maps, not with `json!`, which serializes the values again and refuses a `NaN`
         // a variable holds; the helper's `json.loads` reads it.
         let action = Map::from_iter([
@@ -86,6 +90,7 @@ impl Bridge {
                 ))
             }
             mut outcome => {
+                helper.host = host.map(str::to_string);
                 match keep {
                     Some(keep) => _ = self.lock_actions().kept.insert(keep.to_string(), helper),
                     None => self.lock_actions().idle.push(helper),
@@ -93,10 +98,7 @@ impl Bridge {
                 // The persistent process a task started is the host's until a reset ends it.
                 if let Ok(Value::Object(map)) = &mut outcome
                     && let Some(Value::String(path)) = map.remove("_volant_socket")
-                    && let Some(host) = call
-                        .task_vars
-                        .get("inventory_hostname")
-                        .and_then(Value::as_str)
+                    && let Some(host) = host
                 {
                     self.note_socket(host, &path);
                 }
@@ -135,9 +137,14 @@ impl Bridge {
         }
     }
 
-    /// The helper kept under `keep`, else an idle helper of the pool, or a new one, and the id of
-    /// the request it is about to get.
-    fn action_helper(&self, keep: Option<&str>) -> Result<(ActionHelper, u64), BridgeError> {
+    /// The helper kept under `keep`, else an idle helper of the pool, the one that last ran
+    /// `host` first since it may hold the host's connection, or a new one, and the id of the
+    /// request it is about to get.
+    fn action_helper(
+        &self,
+        keep: Option<&str>,
+        host: Option<&str>,
+    ) -> Result<(ActionHelper, u64), BridgeError> {
         let mut actions = self.lock_actions();
         if let Some(why) = &actions.broken {
             return Err(why.clone());
@@ -148,6 +155,15 @@ impl Bridge {
             && helper.alive()
         {
             return Ok((helper, id));
+        }
+        if let Some(at) = host.and_then(|host| {
+            actions
+                .idle
+                .iter()
+                .rposition(|helper| helper.host.as_deref() == Some(host))
+        }) {
+            let last = actions.idle.len() - 1;
+            actions.idle.swap(at, last);
         }
         // A helper that died while idle is dropped here, which reaps it, and never reused.
         while let Some(mut helper) = actions.idle.pop() {

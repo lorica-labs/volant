@@ -37,6 +37,7 @@ jobs:
       build: ${{ steps.diff.outputs.build }}
       containers: ${{ steps.diff.outputs.containers }}
       action: ${{ steps.diff.outputs.action }}
+      install_ps1: ${{ steps.diff.outputs.install_ps1 }}
       site: ${{ steps.diff.outputs.site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -52,6 +53,7 @@ jobs:
               echo build=true
               echo containers=true
               echo action=true
+              echo install_ps1=true
               echo site=true
             } >> "$GITHUB_OUTPUT"
             exit 0
@@ -84,6 +86,12 @@ jobs:
             echo action=true >> "$GITHUB_OUTPUT"
           else
             echo action=false >> "$GITHUB_OUTPUT"
+          fi
+          # The Windows install script.
+          if grep -Eq '^(docs/public/install\.ps1|\.github/workflows/ci\.yml)$' <<<"$changed"; then
+            echo install_ps1=true >> "$GITHUB_OUTPUT"
+          else
+            echo install_ps1=false >> "$GITHUB_OUTPUT"
           fi
           # What the site is built from: the documentation, the changelog it renders and the
           # manifest it reads the version from.
@@ -264,6 +272,61 @@ jobs:
           volant --version
           test "$(command -v ansible)" = "$RUNNER_TEMP/volant-bin/ansible"
           ansible all -i localhost, -c local -m ping
+
+  # The Windows install script passes PSScriptAnalyzer with its default rules, then installs the
+  # newest release that has a Windows build the way `irm | iex` runs it, in Windows PowerShell 5.1
+  # and in PowerShell 7. Until a release has a Windows build, only the analyzer runs.
+  install-ps1:
+    needs: changes
+    if: needs.changes.outputs.install_ps1 == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { Install-Module PSScriptAnalyzer -Scope CurrentUser -Force }
+          $found = Invoke-ScriptAnalyzer -Path docs/public/install.ps1
+          $found | Format-Table -AutoSize -Wrap
+          if ($found) { exit 1 }
+      - id: release
+        name: Newest release with a Windows build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+            --jq '[.[] | select(any(.assets[]; .name == "volant-x86_64-pc-windows-msvc.zip"))][0].tag_name // empty')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          [ -n "$tag" ] || echo "::notice::No release has a Windows build yet: the install script is not run."
+      # The tag is given, so the runners' shared address does not spend the GitHub API's
+      # unauthenticated rate limit on the lookup the script would make.
+      - if: steps.release.outputs.tag != ''
+        name: Install in Windows PowerShell 5.1
+        shell: powershell
+        env:
+          VOLANT_VERSION: ${{ steps.release.outputs.tag }}
+          VOLANT_HOME: ${{ runner.temp }}\volant-5
+          VOLANT_BIN_DIR: ${{ runner.temp }}\volant-5\bin
+        run: |
+          Get-Content -Raw docs/public/install.ps1 | Invoke-Expression
+          volant --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - if: steps.release.outputs.tag != ''
+        name: Install in PowerShell 7
+        shell: pwsh
+        env:
+          VOLANT_VERSION: ${{ steps.release.outputs.tag }}
+          VOLANT_HOME: ${{ runner.temp }}\volant-7
+          VOLANT_BIN_DIR: ${{ runner.temp }}\volant-7\bin
+        run: |
+          Get-Content -Raw docs/public/install.ps1 | Invoke-Expression
+          & "$env:VOLANT_BIN_DIR\volant.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
   # A refactor or perf pull request changes no behaviour: no golden or snapshot moves, and the
   # list of tests is the one the merge base has, so a test is neither dropped nor renamed.
@@ -780,6 +843,7 @@ jobs:
       - glibc-floor
       - ssh-tests
       - containers
+      - install-ps1
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

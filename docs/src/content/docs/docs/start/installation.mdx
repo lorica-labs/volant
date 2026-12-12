@@ -7,11 +7,32 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
 ## Install
 
-```sh
-curl -fsSL https://volant.sh/install.sh | sh
-```
+<Tabs syncKey="os">
+  <TabItem label="Linux and macOS">
+    ```sh
+    curl -fsSL https://volant.sh/install.sh | sh
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    ```powershell
+    irm https://volant.sh/install.ps1 | iex
+    ```
 
-The script works on Linux and macOS, on x86_64 and arm64. On Linux it takes the static build. It needs `curl`, `tar` and `sha256sum` or `shasum`, plus `xz` on Linux. It downloads the newest release for your machine, checks its SHA-256 checksum, unpacks it under `~/.local/share/volant`, and links `volant` and `volant-playbook` into `~/.local/bin`. The script asks for no root access and writes nothing outside those two directories. What Volant writes later, when it runs, is listed in [What Volant leaves on your machines](/docs/#what-volant-leaves-on-your-machines). You can [read the script](https://volant.sh/install.sh) before you run it. The script does not run on Windows: download the Windows build by hand, as [On Windows](#on-windows) describes.
+    Run it in Windows PowerShell 5.1 or PowerShell 7, on x86_64. It needs no administrator rights and no change to the execution policy. It downloads the newest release that has a Windows build, checks its SHA-256 checksum, unpacks it under `%LOCALAPPDATA%\volant`, copies `volant.exe` and `volant-playbook.exe` into `%LOCALAPPDATA%\volant\bin`, and adds that directory to your user `Path`. A terminal that was already open does not see the new `Path`, so open a new one. You can [read the script](https://volant.sh/install.ps1) before you run it.
+
+    The script reads `VOLANT_VERSION`, `VOLANT_HOME` and `VOLANT_BIN_DIR`, described under [Options](#options), with the Windows defaults above. Set them in the same session first, for example `$env:VOLANT_VERSION = 'v0.1.0-alpha.14'`. It has no `--shims` option.
+
+    Volant runs two things in WSL: `connection: local` and the commands a playbook runs on the controller. When WSL or a Linux distribution is missing, the script prints the command that installs it, and Volant is installed anyway. [On Windows](#on-windows) lists what a Windows controller does not cover yet.
+
+    To uninstall, delete the release directory and the bin directory, both in `%LOCALAPPDATA%\volant` unless you set `VOLANT_HOME` or `VOLANT_BIN_DIR`. That directory also holds Volant's cache. Then remove the bin directory from your user `Path`: search the Start menu for "Edit environment variables for your account".
+
+    ```powershell
+    Remove-Item -Recurse -Force "$env:LOCALAPPDATA\volant"
+    ```
+  </TabItem>
+</Tabs>
+
+The shell script works on Linux and macOS, on x86_64 and arm64. On Linux it takes the static build. It needs `curl`, `tar` and `sha256sum` or `shasum`, plus `xz` on Linux. It downloads the newest release for your machine, checks its SHA-256 checksum, unpacks it under `~/.local/share/volant`, and links `volant` and `volant-playbook` into `~/.local/bin`. The script asks for no root access and writes nothing outside those two directories. What Volant writes later, when it runs, is listed in [What Volant leaves on your machines](/docs/#what-volant-leaves-on-your-machines). You can [read the script](https://volant.sh/install.sh) before you run it.
 
 You do not need Ansible installed. On the first run that needs Python, Volant downloads its own copy of Python and ansible-core, about 155 MB, and keeps it in `~/.local/share/volant/runtime`. It prints one line when it does. [What Volant leaves on your machines](/docs/#what-volant-leaves-on-your-machines) lists everything it writes.
 
@@ -113,7 +134,7 @@ The install script always takes the static build on Linux. `volant-installer.sh`
 
 ### On Windows
 
-The Windows build is a zip that holds `volant.exe` and `volant-playbook.exe`. Unpack it and add its folder to your `PATH`. It links the C runtime statically, so it needs no Visual C++ redistributable. The executables are not signed yet, so SmartScreen may warn the first time you run one. There is no install script for Windows yet, and the managed runtime does not install there.
+The Windows build is a zip that holds `volant.exe` and `volant-playbook.exe`. The PowerShell script under [Install](#install) installs it, or you can unpack it and add its folder to your `PATH` yourself. It links the C runtime statically, so it needs no Visual C++ redistributable. The executables are not signed yet, so SmartScreen may warn the first time you run one. The managed runtime does not install there.
 
 A Windows controller covers less than a Linux one for now:
 
@@ -140,7 +161,7 @@ A scratch image has no `ssh`, no Python, no shell and no `/etc/passwd`. With onl
     - Linux or macOS. Windows 10 or 11 on x86_64 works with the limits listed in [On Windows](#on-windows).
     - The OpenSSH client on your `PATH`. Volant runs `ssh` itself, so your `~/.ssh/config` applies.
     - `curl` or `wget`, and `tar`, the first time a playbook needs Python.
-    - To use the install script or unpack a release by hand, `curl`, `tar`, `sha256sum` or `shasum`, and `xz` on Linux.
+    - To use the install script or unpack a release by hand, `curl`, `tar`, `sha256sum` or `shasum`, and `xz` on Linux. On Windows, the install script needs only PowerShell.
 
     For the modules that run in Python, Volant uses a Python 3 with `ansible-core`. When it finds none, it downloads its own (about 155 MB), checks every file against a pinned hash and keeps it under `~/.local/share/volant/runtime`. A run that does this prints one line. If you already have such a Python, Volant can use it: [Which interpreter a run uses](/docs/reference/runtime/#which-interpreter-a-run-uses) gives the order. See [The managed runtime](/docs/reference/runtime/).
 
@@ -160,7 +181,7 @@ A scratch image has no `ssh`, no Python, no shell and no `/etc/passwd`. With onl
 
 ## Update
 
-Run the install command again. It installs the newest release next to the ones you have and points the links at it. Older releases stay under `~/.local/share/volant`, so going back is a matter of setting `VOLANT_VERSION`.
+Run the install command again. It installs the newest release next to the ones you have and points the links at it. Older releases stay under `~/.local/share/volant`, or `%LOCALAPPDATA%\volant` on Windows, so going back is a matter of setting `VOLANT_VERSION`.
 
 ## Other ways to install
 
@@ -204,3 +225,5 @@ volant shims remove
 rm -rf ~/.local/share/volant ~/.local/bin/volant ~/.local/bin/volant-playbook ~/.cache/volant
 ssh web1 'rm -rf ~/.ansible/tmp/volant-*'
 ```
+
+On Windows, the Windows tab under [Install](#install) says what to delete.

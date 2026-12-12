@@ -1,5 +1,5 @@
 ---
-sourceHash: 8e861ce7189b
+sourceHash: da85f7b7c6fe
 title: 安装
 description: 用一条命令安装 Volant，了解控制节点和主机各自需要什么，以及如何保持更新。
 ---
@@ -8,11 +8,32 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
 ## 安装
 
-```sh
-curl -fsSL https://volant.sh/install.sh | sh
-```
+<Tabs syncKey="os">
+  <TabItem label="Linux 和 macOS">
+    ```sh
+    curl -fsSL https://volant.sh/install.sh | sh
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    ```powershell
+    irm https://volant.sh/install.ps1 | iex
+    ```
 
-这个脚本支持 Linux 和 macOS，架构为 x86_64 和 arm64。在 Linux 上它使用静态构建。它需要 `curl`、`tar`，以及 `sha256sum` 或 `shasum`，Linux 上还需要 `xz`。脚本会为你的机器下载最新发布版本，校验它的 SHA-256 校验和，解压到 `~/.local/share/volant` 下，并把 `volant` 和 `volant-playbook` 链接到 `~/.local/bin`。脚本不要求 root 权限，也不会在这两个目录之外写入任何内容。Volant 之后运行时会写入什么，列在 [Volant 会在你的机器上留下什么](/zh-cn/docs/#volant-会在你的机器上留下什么)里。运行之前，你可以先[阅读这个脚本](https://volant.sh/install.sh)。这个脚本不能在 Windows 上运行：请按 [在 Windows 上](#在-windows-上) 的说明手动下载 Windows 构建。
+    在 Windows PowerShell 5.1 或 PowerShell 7 中运行它，仅支持 x86_64。它不需要管理员权限，也不需要修改执行策略。脚本会下载带有 Windows 构建的最新发布版本，校验它的 SHA-256 校验和，解压到 `%LOCALAPPDATA%\volant` 下，把 `volant.exe` 和 `volant-playbook.exe` 复制到 `%LOCALAPPDATA%\volant\bin`，并把这个目录加入用户 `Path`。已经打开的终端看不到新的 `Path`，请打开一个新终端。运行之前，你可以先[阅读脚本](https://volant.sh/install.ps1)。
+
+    脚本读取 `VOLANT_VERSION`、`VOLANT_HOME` 和 `VOLANT_BIN_DIR`，说明见 [选项](#选项)，默认值是上面的 Windows 路径。请先在同一会话中设置它们，例如 `$env:VOLANT_VERSION = 'v0.1.0-alpha.14'`。它没有 `--shims` 选项。
+
+    Volant 在 WSL 中运行两类内容：`connection: local`，以及 playbook 在控制端上运行的命令。缺少 WSL 或 Linux 发行版时，脚本会打印安装它的命令，Volant 仍然会装好。[在 Windows 上](#在-windows-上) 列出了 Windows 控制端目前还不支持的内容。
+
+    卸载时，删除发布目录和 bin 目录；除非你设置了 `VOLANT_HOME` 或 `VOLANT_BIN_DIR`，它们都在 `%LOCALAPPDATA%\volant` 中。这个目录也存放 Volant 的缓存。然后从用户 `Path` 中移除 bin 目录：在开始菜单中搜索“编辑帐户的环境变量”。
+
+    ```powershell
+    Remove-Item -Recurse -Force "$env:LOCALAPPDATA\volant"
+    ```
+  </TabItem>
+</Tabs>
+
+这个 shell 脚本支持 Linux 和 macOS，架构为 x86_64 和 arm64。在 Linux 上它使用静态构建。它需要 `curl`、`tar`，以及 `sha256sum` 或 `shasum`，Linux 上还需要 `xz`。脚本会为你的机器下载最新发布版本，校验它的 SHA-256 校验和，解压到 `~/.local/share/volant` 下，并把 `volant` 和 `volant-playbook` 链接到 `~/.local/bin`。脚本不要求 root 权限，也不会在这两个目录之外写入任何内容。Volant 之后运行时会写入什么，列在 [Volant 会在你的机器上留下什么](/zh-cn/docs/#volant-会在你的机器上留下什么)里。运行之前，你可以先[阅读这个脚本](https://volant.sh/install.sh)。
 
 你不需要安装 Ansible。第一次运行需要 Python 时，Volant 会下载自己的 Python 和 ansible-core，大约 155 MB，保存在 `~/.local/share/volant/runtime`。下载时它会打印一行提示。[Volant 会在你的机器上留下什么](/zh-cn/docs/#volant-会在你的机器上留下什么)列出了它写入的全部内容。
 
@@ -114,7 +135,7 @@ steps:
 
 ### 在 Windows 上
 
-Windows 构建是一个 zip，里面有 `volant.exe` 和 `volant-playbook.exe`。解压后把它所在的文件夹加入 `PATH`。它静态链接了 C 运行时，所以不需要 Visual C++ Redistributable。这些可执行文件还没有签名，第一次运行时 SmartScreen 可能会警告。Windows 还没有安装脚本，托管运行时也不能在 Windows 上安装。
+Windows 构建是一个 zip，里面有 `volant.exe` 和 `volant-playbook.exe`。[安装](#安装) 中的 PowerShell 脚本会安装它，你也可以自己解压，再把它所在的文件夹加入 `PATH`。它静态链接了 C 运行时，所以不需要 Visual C++ Redistributable。这些可执行文件还没有签名，第一次运行时 SmartScreen 可能会警告。托管运行时不能在 Windows 上安装。
 
 目前 Windows 控制端能做的比 Linux 控制端少：
 
@@ -141,7 +162,7 @@ scratch 镜像里没有 `ssh`、没有 Python、没有 shell，也没有 `/etc/p
     - Linux 或 macOS。x86_64 上的 Windows 10 或 11 也可以，限制见 [在 Windows 上](#在-windows-上)。
     - `PATH` 上有 OpenSSH 客户端。Volant 自己运行 `ssh`，所以你的 `~/.ssh/config` 会生效。
     - 第一次有 playbook 需要 Python 时，需要 `curl` 或 `wget`，以及 `tar`。
-    - 如果要使用安装脚本或手动解压发布包，需要 `curl`、`tar`、`sha256sum` 或 `shasum`，Linux 上还需要 `xz`。
+    - 如果要使用安装脚本或手动解压发布包，需要 `curl`、`tar`、`sha256sum` 或 `shasum`，Linux 上还需要 `xz`。在 Windows 上，安装脚本只需要 PowerShell。
 
     对于在 Python 中运行的模块，Volant 使用带有 `ansible-core` 的 Python 3。找不到时，它会下载自己的一份（大约 155 MB），按固定的哈希校验每个文件，并保存在 `~/.local/share/volant/runtime` 下。发生这种情况的那次运行会打印一行提示。如果你已经有这样的 Python，Volant 可以使用它：[运行使用哪个解释器](/zh-cn/docs/reference/runtime/#运行使用哪个解释器)给出了查找顺序。另见[托管运行时](/zh-cn/docs/reference/runtime/)。
 
@@ -161,7 +182,7 @@ scratch 镜像里没有 `ssh`、没有 Python、没有 shell，也没有 `/etc/p
 
 ## 更新
 
-再运行一次安装命令。它会在你已有的版本旁边安装最新版本，并把链接指向它。旧版本仍然保留在 `~/.local/share/volant` 下，所以要回退，设置 `VOLANT_VERSION` 即可。
+再运行一次安装命令。它会在你已有的版本旁边安装最新版本，并把链接指向它。旧版本仍然保留在 `~/.local/share/volant` 下（Windows 上是 `%LOCALAPPDATA%\volant`），所以要回退，设置 `VOLANT_VERSION` 即可。
 
 ## 其他安装方式
 
@@ -205,3 +226,5 @@ volant shims remove
 rm -rf ~/.local/share/volant ~/.local/bin/volant ~/.local/bin/volant-playbook ~/.cache/volant
 ssh web1 'rm -rf ~/.ansible/tmp/volant-*'
 ```
+
+在 Windows 上，要删除哪些内容见 [安装](#安装) 中的 Windows 标签页。

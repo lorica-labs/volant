@@ -1,5 +1,5 @@
 ---
-sourceHash: 8e861ce7189b
+sourceHash: da85f7b7c6fe
 title: Installation
 description: Installieren Sie Volant mit einem Befehl, prüfen Sie, was Controller und Hosts brauchen, und halten Sie es aktuell.
 ---
@@ -8,11 +8,32 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
 ## Installieren
 
-```sh
-curl -fsSL https://volant.sh/install.sh | sh
-```
+<Tabs syncKey="os">
+  <TabItem label="Linux und macOS">
+    ```sh
+    curl -fsSL https://volant.sh/install.sh | sh
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    ```powershell
+    irm https://volant.sh/install.ps1 | iex
+    ```
 
-Das Skript läuft unter Linux und macOS, auf x86_64 und arm64. Unter Linux nimmt es den statischen Build. Es braucht `curl`, `tar` und `sha256sum` oder `shasum`, unter Linux zusätzlich `xz`. Es lädt das neueste Release für Ihren Rechner herunter, prüft dessen SHA-256-Prüfsumme, entpackt es unter `~/.local/share/volant` und verlinkt `volant` und `volant-playbook` nach `~/.local/bin`. Das Skript verlangt keinen Root-Zugriff und schreibt nichts außerhalb dieser beiden Verzeichnisse. Was Volant später beim Ausführen schreibt, steht unter [Was Volant auf Ihren Rechnern ablegt](/de/docs/#was-volant-auf-ihren-rechnern-ablegt). Sie können das [Skript lesen](https://volant.sh/install.sh), bevor Sie es ausführen. Unter Windows läuft das Skript nicht: Laden Sie den Windows-Build von Hand herunter, wie [Unter Windows](#unter-windows) beschreibt.
+    Führen Sie den Befehl in Windows PowerShell 5.1 oder PowerShell 7 aus, auf x86_64. Das Skript braucht keine Administratorrechte und keine Änderung der Ausführungsrichtlinie. Es lädt das neueste Release mit Windows-Build herunter, prüft dessen SHA-256-Prüfsumme, entpackt es unter `%LOCALAPPDATA%\volant`, kopiert `volant.exe` und `volant-playbook.exe` nach `%LOCALAPPDATA%\volant\bin` und nimmt diesen Ordner in Ihren Benutzer-`Path` auf. Ein Terminal, das schon offen war, sieht den neuen `Path` nicht, öffnen Sie also ein neues. Sie können [das Skript lesen](https://volant.sh/install.ps1), bevor Sie es ausführen.
+
+    Das Skript liest `VOLANT_VERSION`, `VOLANT_HOME` und `VOLANT_BIN_DIR`, beschrieben unter [Optionen](#optionen), mit den Windows-Vorgaben oben. Setzen Sie sie vorher in derselben Sitzung, zum Beispiel `$env:VOLANT_VERSION = 'v0.1.0-alpha.14'`. Eine Option `--shims` hat es nicht.
+
+    Zwei Dinge führt Volant in WSL aus: `connection: local` und die Befehle, die ein Playbook auf dem Controller ausführt. Fehlt WSL oder eine Linux-Distribution, gibt das Skript den Befehl aus, der sie installiert, und installiert Volant trotzdem. [Unter Windows](#unter-windows) nennt, was ein Windows-Controller noch nicht abdeckt.
+
+    Zum Deinstallieren löschen Sie das Release-Verzeichnis und das bin-Verzeichnis, beide in `%LOCALAPPDATA%\volant`, sofern Sie `VOLANT_HOME` oder `VOLANT_BIN_DIR` nicht gesetzt haben. Dieses Verzeichnis enthält auch den Cache von Volant. Entfernen Sie dann das bin-Verzeichnis aus Ihrem Benutzer-`Path`: Suchen Sie im Startmenü nach "Umgebungsvariablen für dieses Konto bearbeiten".
+
+    ```powershell
+    Remove-Item -Recurse -Force "$env:LOCALAPPDATA\volant"
+    ```
+  </TabItem>
+</Tabs>
+
+Das Shell-Skript läuft unter Linux und macOS, auf x86_64 und arm64. Unter Linux nimmt es den statischen Build. Es braucht `curl`, `tar` und `sha256sum` oder `shasum`, unter Linux zusätzlich `xz`. Es lädt das neueste Release für Ihren Rechner herunter, prüft dessen SHA-256-Prüfsumme, entpackt es unter `~/.local/share/volant` und verlinkt `volant` und `volant-playbook` nach `~/.local/bin`. Das Skript verlangt keinen Root-Zugriff und schreibt nichts außerhalb dieser beiden Verzeichnisse. Was Volant später beim Ausführen schreibt, steht unter [Was Volant auf Ihren Rechnern ablegt](/de/docs/#was-volant-auf-ihren-rechnern-ablegt). Sie können das [Skript lesen](https://volant.sh/install.sh), bevor Sie es ausführen.
 
 Sie brauchen kein installiertes Ansible. Beim ersten Lauf, der Python benötigt, lädt Volant eine eigene Kopie von Python und ansible-core herunter, etwa 155 MB, und legt sie in `~/.local/share/volant/runtime` ab. Dabei gibt es eine einzelne Zeile aus. [Was Volant auf Ihren Rechnern ablegt](/de/docs/#was-volant-auf-ihren-rechnern-ablegt) listet alles auf, was es schreibt.
 
@@ -114,7 +135,7 @@ Das Installationsskript nimmt unter Linux immer den statischen Build. `volant-in
 
 ### Unter Windows
 
-Der Windows-Build ist ein Zip mit `volant.exe` und `volant-playbook.exe`. Entpacken Sie es und nehmen Sie den Ordner in Ihren `PATH` auf. Die C-Laufzeit ist statisch gelinkt, daher braucht es kein Visual C++ Redistributable. Die Programme sind noch nicht signiert, SmartScreen kann also beim ersten Start warnen. Ein Installationsskript für Windows gibt es noch nicht, und die verwaltete Laufzeitumgebung lässt sich dort nicht installieren.
+Der Windows-Build ist ein Zip mit `volant.exe` und `volant-playbook.exe`. Das PowerShell-Skript unter [Installieren](#installieren) installiert es, oder Sie entpacken es selbst und nehmen den Ordner in Ihren `PATH` auf. Die C-Laufzeit ist statisch gelinkt, daher braucht es kein Visual C++ Redistributable. Die Programme sind noch nicht signiert, SmartScreen kann also beim ersten Start warnen. Die verwaltete Laufzeitumgebung lässt sich dort nicht installieren.
 
 Ein Windows-Controller kann vorerst weniger als einer unter Linux:
 
@@ -141,7 +162,7 @@ Ein scratch-Image hat kein `ssh`, kein Python, keine Shell und keine `/etc/passw
     - Linux oder macOS. Windows 10 oder 11 auf x86_64 funktioniert mit den Einschränkungen, die [Unter Windows](#unter-windows) nennt.
     - Der OpenSSH-Client in Ihrem `PATH`. Volant führt `ssh` selbst aus, daher gilt Ihre `~/.ssh/config`.
     - `curl` oder `wget` sowie `tar`, wenn ein Playbook zum ersten Mal Python braucht.
-    - Um das Installationsskript zu nutzen oder ein Release von Hand zu entpacken: `curl`, `tar`, `sha256sum` oder `shasum` und unter Linux `xz`.
+    - Um das Installationsskript zu nutzen oder ein Release von Hand zu entpacken: `curl`, `tar`, `sha256sum` oder `shasum` und unter Linux `xz`. Unter Windows braucht das Installationsskript nur PowerShell.
 
     Für die Module, die in Python laufen, verwendet Volant ein Python 3 mit `ansible-core`. Findet es keines, lädt es ein eigenes herunter (etwa 155 MB), prüft jede Datei gegen einen festgelegten Hash und legt es unter `~/.local/share/volant/runtime` ab. Ein Lauf, der das tut, gibt eine einzelne Zeile aus. Wenn Sie bereits ein solches Python haben, kann Volant es verwenden: [Welchen Interpreter ein Lauf verwendet](/de/docs/reference/runtime/#welchen-interpreter-ein-lauf-verwendet) nennt die Reihenfolge. Siehe [Die verwaltete Runtime](/de/docs/reference/runtime/).
 
@@ -161,7 +182,7 @@ Ein scratch-Image hat kein `ssh`, kein Python, keine Shell und keine `/etc/passw
 
 ## Aktualisieren
 
-Führen Sie den Installationsbefehl erneut aus. Er installiert das neueste Release neben den vorhandenen und richtet die Links darauf aus. Ältere Releases bleiben unter `~/.local/share/volant`, sodass Sie mit `VOLANT_VERSION` einfach zurückwechseln können.
+Führen Sie den Installationsbefehl erneut aus. Er installiert das neueste Release neben den vorhandenen und richtet die Links darauf aus. Ältere Releases bleiben unter `~/.local/share/volant`, unter Windows in `%LOCALAPPDATA%\volant`, sodass Sie mit `VOLANT_VERSION` einfach zurückwechseln können.
 
 ## Weitere Installationswege
 
@@ -205,3 +226,5 @@ volant shims remove
 rm -rf ~/.local/share/volant ~/.local/bin/volant ~/.local/bin/volant-playbook ~/.cache/volant
 ssh web1 'rm -rf ~/.ansible/tmp/volant-*'
 ```
+
+Unter Windows steht im Windows-Tab unter [Installieren](#installieren), was zu löschen ist.

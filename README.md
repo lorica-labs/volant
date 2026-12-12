@@ -49,7 +49,13 @@ On four published Galaxy roles (`geerlingguy.security`, `nginx`, `git` and `pip`
 curl -fsSL https://volant.sh/install.sh | sh
 ```
 
-The script works on Linux and macOS, x86_64 and arm64. It downloads the newest release, checks its checksum, and installs `volant` under `~/.local`, without root. The binary carries the agents it uploads to your hosts, so `cargo binstall volant` gives the same result. Ansible does not have to be installed. When a playbook needs Python, Volant downloads its own Python and ansible-core on first use, checks every file against a pinned hash, and keeps them under `~/.local/share/volant`; see [the managed runtime](https://volant.sh/docs/reference/runtime/). The managed runtime is untested on macOS. The [installation guide](https://volant.sh/docs/start/installation/) covers its options, what the controller and the hosts need, and the other ways to install.
+On Windows, in PowerShell:
+
+```powershell
+irm https://volant.sh/install.ps1 | iex
+```
+
+The shell script works on Linux and macOS, x86_64 and arm64. It downloads the newest release, checks its checksum, and installs `volant` under `~/.local`, without root. The binary carries the agents it uploads to your hosts, so `cargo binstall volant` gives the same result. Ansible does not have to be installed. When a playbook needs Python, Volant downloads its own Python and ansible-core on first use, checks every file against a pinned hash, and keeps them under `~/.local/share/volant`; see [the managed runtime](https://volant.sh/docs/reference/runtime/). The managed runtime is untested on macOS. The [installation guide](https://volant.sh/docs/start/installation/) covers its options, what the controller and the hosts need, and the other ways to install.
 
 Each release has one archive per platform. On Linux there is a static build with no libc, which runs from a `FROM scratch` container, and a glibc build. macOS has one build, because it cannot link statically.
 

@@ -22,8 +22,8 @@ env:
 jobs:
   # Whether the pull request changes anything but the hand-written documentation and the Markdown
   # files at the root of the repository. When it does not, the Rust jobs below are skipped, which
-  # the required checks accept, and the Documentation workflow builds the site. The generated English pages stay out of that set: tests compare
-  # them with the code.
+  # the required checks accept, and the `site` job builds the site. The generated English pages
+  # stay out of that set: tests compare them with the code.
   #
   # And whether it changes how the release binaries are built or what they carry: the
   # manifests, the build script, the toolchain, the entry points, the command line, the managed
@@ -37,6 +37,7 @@ jobs:
       build: ${{ steps.diff.outputs.build }}
       containers: ${{ steps.diff.outputs.containers }}
       action: ${{ steps.diff.outputs.action }}
+      site: ${{ steps.diff.outputs.site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -51,6 +52,7 @@ jobs:
               echo build=true
               echo containers=true
               echo action=true
+              echo site=true
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -83,6 +85,69 @@ jobs:
           else
             echo action=false >> "$GITHUB_OUTPUT"
           fi
+          # What the site is built from: the documentation, the changelog it renders and the
+          # manifest it reads the version from.
+          if grep -Eq '^(docs/|CHANGELOG\.md$|Cargo\.toml$|\.github/workflows/(ci|pages)\.yml$)' <<<"$changed"; then
+            echo site=true >> "$GITHUB_OUTPUT"
+          else
+            echo site=false >> "$GITHUB_OUTPUT"
+          fi
+
+  # Every commit of the pull request carries a Signed-off-by trailer.
+  signoff:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          missing=0
+          # Merge commits are skipped. The Update branch button writes one with no trailer, and it
+          # introduces no authored content of its own: everything it merges is checked on its own.
+          for c in $(git rev-list --no-merges "$BASE".."$HEAD"); do
+            if git show -s --format=%B "$c" | grep -q '^Signed-off-by: '; then
+              continue
+            fi
+            # release-plz writes the release commit through the GitHub API, which cannot add a
+            # trailer. That commit is authored by a maintainer and only touches versions and the
+            # changelog, so it is exempt.
+            if [ "$(git show -s --format=%ce "$c")" = "noreply@github.com" ]; then
+              case "$(git show -s --format=%s "$c")" in
+                "chore: release v"* | "chore("*"): release v"*) continue ;;
+              esac
+            fi
+            echo "missing sign-off: $c"
+            missing=1
+          done
+          exit $missing
+
+  # The site builds and its links resolve. The Documentation workflow builds it again on main
+  # and deploys it.
+  site:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+        working-directory: docs
+      - run: npx astro build
+        working-directory: docs
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
 
   lint:
     runs-on: ubuntu-latest

@@ -1,5 +1,5 @@
 ---
-sourceHash: 248ee48059cb
+sourceHash: f1faac3479bb
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -460,6 +460,10 @@ Ansible 会忽略这个段，所以同一个 `ansible.cfg` 可以包含它，并
 
 <Option name="locked" id="volant-locked" default="false">
   与 [`volant.lock`](/zh-cn/docs/reference/cli/lock/) 不一致的运行以退出码 4 拒绝，效果同 `--locked`。关闭时，差异只是一条警告，运行继续。Ansible 会连同 `[volant]` 的其他设置一起忽略它。
+</Option>
+
+<Option name="wsl_distro" id="volant-wsl-distro" default="unset" env="VOLANT_WSL_DISTRO">
+  Windows 控制端运行其 Linux 程序所用的 WSL 发行版：`lookup('pipe')`、清单和密码脚本，以及本地主机的 agent。未设置时，Volant 使用 WSL 标记为默认的发行版。参见 [Windows 上的 Volant](/zh-cn/docs/start/windows/#选择哪个发行版)。
 </Option>
 
 <Option name="host_named_paths" id="volant-host-named-paths" default="allow" env="VOLANT_HOST_NAMED_PATHS">

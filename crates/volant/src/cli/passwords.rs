@@ -18,10 +18,9 @@ pub(super) fn password_from_file(path: &Path) -> Result<String, String> {
     } else if !path.exists() {
         return Err(format!("The password file {shown} was not found"));
     } else if is_executable(path) {
-        let out = std::process::Command::new(path)
-            .stdin(std::process::Stdio::null())
-            .output()
-            .map_err(|e| {
+        let mut command = crate::wsl::program(path, &[]);
+        command.stdin(std::process::Stdio::null());
+        let out = crate::wsl::output(&mut command, "a password script").map_err(|e| {
                 format!(
                     "Problem occurred when trying to run the password script {shown} ({e}). If this is not a script, remove the executable bit from the file."
                 )
@@ -59,9 +58,10 @@ fn is_executable(path: &Path) -> bool {
         .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
+/// On Windows, a file that starts with an interpreter line, run in WSL.
 #[cfg(not(unix))]
-fn is_executable(_path: &Path) -> bool {
-    false
+fn is_executable(path: &Path) -> bool {
+    path.is_file() && crate::wsl::starts_with_interpreter(path)
 }
 
 /// The connection and the escalation password, asked in the reference's order. A prompt that

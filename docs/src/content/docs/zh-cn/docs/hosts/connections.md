@@ -1,5 +1,5 @@
 ---
-sourceHash: 170f06b3f640
+sourceHash: cf13bc1c6d61
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -244,6 +244,10 @@ all:
 `ansible_connection: psrp` 以同样方式运行 ansible-core 的 `ansible.builtin.psrp` 插件，使用同一 `windows` 组件中的 `pypsrp`。它通过 PowerShell runspace 池访问与 `winrm` 相同的主机，task 结束时 helper 会关闭该池，无论走哪条路径。其选项是 `ansible-doc -t connection ansible.builtin.psrp` 中的 `ansible_psrp_<name>` 变量，以及 `ansible_host`、`ansible_user`、`ansible_password` 和 `ansible_port`。既没有 `ansible_port` 也没有 `ansible_psrp_protocol` 时，插件在 5986 端口用 `https` 连接；只设端口 5985 表示 `http`；只设 `ansible_psrp_protocol: http` 表示端口 5985。`ansible_psrp_auth` 默认为 `negotiate`，`ansible_psrp_cert_validation: ignore` 关闭证书校验。
 
 密码被拒时主机不可达，消息为 `failed to authenticate with the server: <error>`；无法到达的主机为 `Failed to connect to the host via PSRP: <error>`。`auth: credssp` 而没有密码会让 task 以 `For credssp auth, the password must be specified` 失败，不存在的 `ansible_psrp_ca_cert` 则为 `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`。
+
+### Windows 主机上的模块和 facts
+
+通过 `winrm` 和 `psrp`，Windows collection 的 PowerShell 模块按 ansible-core 构建的方式运行：helper 把模块和它的 `module_utils` 一起封装，经连接发送，因此 check 模式、`diff`、`no_log`、`environment`、`module_defaults`、`async` 和 `become` 的行为与 `ansible-playbook` 相同。只有 PowerShell 版本的模块，例如 `ansible.windows.async_status`，也和其他模块一样在第一次连接之前找到。`gather_facts` 运行 `ansible.windows.setup`，即 ansible-core 为 Windows 连接选择的模块；不写 collection 的 `setup` 和 `slurp` 同样运行 `ansible.windows` 的模块。发送到 Windows 主机的 Python 模块（例如 `ansible.builtin.ping`）会像在 `ansible-playbook` 下一样失败，消息为 `Module result deserialization failed: No start of json char found`。
 
 ### Windows 主机上的 runas
 

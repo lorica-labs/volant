@@ -110,7 +110,7 @@ Standardmäßig führt ein Host, der fehlgeschlagen ist, die Handler nicht aus, 
 - `force_handlers = true` im Abschnitt `[defaults]` der `ansible.cfg`
 - `--force-handlers` auf der Kommandozeile
 
-Das Keyword am Play hat Vorrang vor den beiden anderen. Unter `force_handlers` durchläuft ein fehlgeschlagener Host den Rest des Plays, meldet jeden Task und führt die Handler aus, für die er benachrichtigt wurde. Der Recap zählt den Fehler weiterhin.
+Das Keyword am Play hat Vorrang vor den beiden anderen. Unter `force_handlers` durchläuft ein fehlgeschlagener Host den Rest des Plays, meldet jeden Task und führt die Handler aus, für die er benachrichtigt wurde. Er führt sie dort aus, wo der Abschnitt endet, in dem er fehlschlug (`pre_tasks`, dann die Rollen und `tasks`, dann `post_tasks`), nicht bei einem `meta: flush_handlers` unterwegs. Der Recap zählt den Fehler weiterhin. Beendet ihn `meta: end_play`, `end_batch` oder sein eigenes `end_host` vor dieser Stelle, führt er keinen Handler aus, der Lauf zählt ihn nicht mehr als fehlgeschlagen, und er nimmt am nächsten Play teil.
 
 Handler erscheinen in keiner Auflistung, und die drei automatischen Flush-Punkte auch nicht.
 

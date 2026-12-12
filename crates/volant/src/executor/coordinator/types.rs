@@ -224,6 +224,13 @@ pub(in crate::executor) enum Event {
     Finished {
         host: String,
         failed: bool,
+        /// The host failed under `force_handlers`, and `meta: end_play`, `end_batch` or its own
+        /// `end_host` ended it before the flush point closing the section it failed in: the
+        /// failure stops counting for the exit code and the next play runs it. Measured on
+        /// ansible-core 2.19.12: no handler runs for that host, the run exits 0, the recap still
+        /// counts `failed=1`. A failure in an earlier section, whose flush the host has already
+        /// passed, stays a failure (exit 2).
+        forgiven: bool,
         /// This host failed without ever reporting a task: the one runner of a `run_once` step
         /// failed and took the rest of the batch out of the play with it. Measured on
         /// ansible-core 2.19.12: those hosts have no recap line, because they ran nothing, and

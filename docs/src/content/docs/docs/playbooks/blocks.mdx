@@ -109,7 +109,7 @@ By default, a host that failed does not run the handlers it was notified for. An
 - `force_handlers = true` in the `[defaults]` section of `ansible.cfg`
 - `--force-handlers` on the command line
 
-The play keyword takes priority over the other two. Under `force_handlers`, a failed host walks the rest of the play, reports every task and runs the handlers it was notified for. The recap still counts the failure.
+The play keyword takes priority over the other two. Under `force_handlers`, a failed host walks the rest of the play, reports every task and runs the handlers it was notified for. It runs them where the section it failed in ends (`pre_tasks`, then the roles and `tasks`, then `post_tasks`), not at a `meta: flush_handlers` on the way. The recap still counts the failure. If `meta: end_play`, `end_batch` or the host's own `end_host` ends it before that point, it runs no handler, the run no longer counts it as failed, and it takes part in the next play.
 
 Handlers do not appear in any listing, and neither do the three automatic flush points.
 

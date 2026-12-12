@@ -333,7 +333,12 @@ fn a_collection_the_controller_cannot_run_is_answered_name_by_name() {
     );
     assert_eq!(
         resolved["volanttest.coll.onlyps"],
-        Resolved::Missing { collection: None }
+        // A PowerShell module with no `.py` beside it, sent as it is to a Windows host.
+        Resolved::ActionPlugin {
+            fqcn: "ansible.builtin.normal".into(),
+            with_module: false,
+            raw_params: false,
+        }
     );
     assert!(
         matches!(&resolved["volanttest.coll.gone"], Resolved::Unusable { reason } if reason.contains("has been removed. use good instead")),

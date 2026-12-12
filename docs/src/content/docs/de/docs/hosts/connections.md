@@ -1,5 +1,5 @@
 ---
-sourceHash: 170f06b3f640
+sourceHash: cf13bc1c6d61
 title: Verbindungen und become
 description: Wie Volant einen Host erreicht, welche Hostvariablen und ansible.cfg-Einstellungen es liest und wie become über sudo und su funktioniert.
 ---
@@ -244,6 +244,10 @@ Die Transporte einer Liste werden der Reihe nach versucht. Verbindet sich keiner
 `ansible_connection: psrp` führt das Plugin `ansible.builtin.psrp` von ansible-core auf dieselbe Weise aus, mit `pypsrp` aus demselben Paket `windows`. Es erreicht dieselben Hosts wie `winrm` über einen PowerShell-Runspace-Pool, den der Helper am Ende des Tasks schließt, auf jedem Weg. Seine Optionen sind die Variablen `ansible_psrp_<name>` aus `ansible-doc -t connection ansible.builtin.psrp`, dazu `ansible_host`, `ansible_user`, `ansible_password` und `ansible_port`. Ohne `ansible_port` und ohne `ansible_psrp_protocol` verbindet sich das Plugin per `https` auf 5986; Port 5985 allein bedeutet `http`; `ansible_psrp_protocol: http` allein bedeutet Port 5985. `ansible_psrp_auth` ist standardmäßig `negotiate`, und `ansible_psrp_cert_validation: ignore` schaltet die Zertifikatsprüfung ab.
 
 Ein abgelehntes Passwort macht den Host unerreichbar mit `failed to authenticate with the server: <error>`, ein nicht erreichbarer Host mit `Failed to connect to the host via PSRP: <error>`. `auth: credssp` ohne Passwort lässt den Task mit `For credssp auth, the password must be specified` fehlschlagen, ein nicht vorhandenes `ansible_psrp_ca_cert` mit `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`.
+
+### Module und Facts auf Windows-Hosts
+
+Über `winrm` und `psrp` läuft ein PowerShell-Modul einer Windows-Collection so, wie ansible-core es baut: Der Helper verpackt das Modul mit seinen `module_utils` und schickt es über die Verbindung, daher verhalten sich Check-Modus, `diff`, `no_log`, `environment`, `module_defaults`, `async` und `become` wie unter `ansible-playbook`. Ein Modul, das es nur als PowerShell gibt, etwa `ansible.windows.async_status`, wird vor der ersten Verbindung gefunden wie jedes andere. `gather_facts` führt `ansible.windows.setup` aus, das Modul, das ansible-core für eine Windows-Verbindung wählt, und `setup` und `slurp` ohne Collection führen ebenfalls die Module von `ansible.windows` aus. Ein Python-Modul wie `ansible.builtin.ping`, das an einen Windows-Host geht, schlägt wie unter `ansible-playbook` fehl, mit `Module result deserialization failed: No start of json char found`.
 
 ### runas auf Windows-Hosts
 

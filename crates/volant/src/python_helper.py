@@ -608,6 +608,15 @@ def resolve_one(name):
     for hop in module.redirect_list:
         if collection_of(hop) is not None:
             track_collection(collection_of(hop))
+    windows = False
+    if not module.resolved:
+        # A PowerShell module with no `.py` beside it (`ansible.windows.async_status`), which
+        # ansible-core finds for a Windows host's connection and sends as it is.
+        from ansible.plugins.loader import module_loader
+
+        found = module_loader.find_plugin_with_context(name, mod_type=".ps1")
+        if found.resolved:
+            module, windows = found, True
     if not module.resolved:
         # An action plugin with no module of its name: the reference refuses a task only when
         # neither loader answers to it.
@@ -643,6 +652,8 @@ def resolve_one(name):
         except Exception:
             built = False
         return {"action_plugin": handler, "with_module": built, "raw_params": raw_params(handler)}
+    if windows:
+        return {"action_plugin": "ansible.builtin.normal", "with_module": False}
     try:
         build(name)
     except ShippedAsItself:
@@ -2176,6 +2187,17 @@ def run_action(ident, request):
                                     "events": [{"msg": e.msg} for e in event.events],
                                 }
                             }
+                        elif event is not None and result.get("failed") and owned:
+                            # An error the action put on its result, which `TaskExecutor` words
+                            # as the action's (`AnsibleActionCapturedError`) unless the module
+                            # captured it.
+                            from ansible._internal._errors import _captured
+
+                            module = getattr(result["exception"], "error_type", None) is \
+                                _captured.AnsibleModuleCapturedError
+                            fields = event_fields(event)
+                            fields.pop("formatted_source_context", None)
+                            result["_volant_cause"] = {"event": fields, "action": not module}
                 finally:
                     action.cleanup()
             finally:

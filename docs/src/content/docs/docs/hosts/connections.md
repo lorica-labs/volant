@@ -244,6 +244,10 @@ The transports of a list are tried in order. When none connects, the host is unr
 
 A refused password makes the host unreachable with `failed to authenticate with the server: <error>`, and a host that cannot be reached with `Failed to connect to the host via PSRP: <error>`. `auth: credssp` without a password fails the task with `For credssp auth, the password must be specified`, and a `ansible_psrp_ca_cert` that does not exist with `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`.
 
+### Modules and facts on Windows hosts
+
+Over `winrm` and `psrp`, a PowerShell module of a Windows collection runs as ansible-core builds it: the helper wraps the module with its `module_utils` and sends it over the connection, so check mode, `diff`, `no_log`, `environment`, `module_defaults`, `async` and `become` behave as under `ansible-playbook`. A module that exists only as PowerShell, such as `ansible.windows.async_status`, is found before the first connection like any other. `gather_facts` runs `ansible.windows.setup`, the module ansible-core picks for a Windows connection, and `setup` and `slurp` written without a collection run the `ansible.windows` modules as well. A Python module such as `ansible.builtin.ping` sent to a Windows host fails as it does under `ansible-playbook`, with `Module result deserialization failed: No start of json char found`.
+
 ### runas on Windows hosts
 
 `become_method: runas` runs a task as another Windows user over `winrm` or `psrp`, through ansible-core's `ansible.builtin.runas` plugin. `become_user`, the become password and `become_flags` (`logon_type` and `logon_flags`) reach the plugin as they do under `ansible-playbook`, and its errors fail the task in its own words, such as `become_flags entry 'X' is in an invalid format, must be a key=value pair`. Over any other connection, `runas` fails the task with `become_method 'runas' runs only over the winrm and psrp connections`. The `powershell` and `cmd` shells, chosen with `ansible_shell_type`, work over these two connections as well.

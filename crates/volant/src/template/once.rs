@@ -103,15 +103,20 @@ impl Templar {
             .build()
             .map_err(|err| TemplateError(err.to_string()))?;
         let counted = render_kept(self, body, ctx, syntax).map_err(|e| {
-            super::jinja_syntax(&e, body).map_or_else(|| convert_error(e), TemplateError)
+            let inside = super::include::failed_in(&e);
+            let error =
+                super::jinja_syntax(&e, body).map_or_else(|| convert_error(e), TemplateError);
+            (error, inside)
         });
         // A variable the text read failed to render: that is the error, whatever the undefined
         // value it was read as did to the text.
         if let Some(error) = take_failure(ctx) {
             return Err(error);
         }
-        let (out, emitted) =
-            counted.map_err(|e| super::order::tagged(named(e, body, ctx), body, ctx))?;
+        let (out, emitted) = counted.map_err(|(e, inside)| {
+            let read = inside.as_deref().unwrap_or(body);
+            super::order::tagged(named(e, read, ctx), body, ctx)
+        })?;
         // Without a statement, a comment or a `none` every `{{ }}` is a node of its own and the
         // text between is one too, so one node means the text is one expression, handled above.
         if Self::has_statement(text) || emitted.printed_none() {

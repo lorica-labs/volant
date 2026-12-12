@@ -97,11 +97,11 @@ fn a_missing_role_names_every_path_and_exits_1() {
     };
     let search = RoleSearch::new(&dir, &config);
     assert_eq!(
-        search.locate("base").unwrap(),
+        search.locate_in("base", None, &[]).unwrap(),
         dir.join("roles/base").canonicalize().unwrap(),
         "a role beside the playbook is found first"
     );
-    let err = search.locate("nosuchrole").unwrap_err();
+    let err = search.locate_in("nosuchrole", None, &[]).unwrap_err();
     let text = format!("{err:#}");
     assert!(
         text.contains("the role 'nosuchrole' was not found in "),
@@ -127,7 +127,7 @@ fn a_dependency_is_found_beside_its_owner() {
     std::fs::create_dir_all(owner.join("calico/tasks")).unwrap();
     let search = RoleSearch::new(&dir, &Config::default());
     assert!(
-        search.locate("pc/calico").is_err(),
+        search.locate_in("pc/calico", None, &[]).is_err(),
         "not on the plain search"
     );
     assert_eq!(
@@ -160,7 +160,8 @@ fn the_playbook_directory_is_searched_by_its_folded_name() {
     assert_eq!(search.collections[0], native("/w/play/sub/collections"));
 }
 
-/// A three-part name is looked for in the collections, beside the playbook first.
+/// A three-part name, or a short one in a statement's `collections`, is looked for in the
+/// collections, beside the playbook first.
 #[test]
 fn a_collection_role_is_found_under_ansible_collections() {
     let tmp = tree();
@@ -169,7 +170,16 @@ fn a_collection_role_is_found_under_ansible_collections() {
     std::fs::create_dir_all(role.join("tasks")).unwrap();
     std::fs::write(role.join("tasks/main.yml"), "- debug: msg=hi\n").unwrap();
     let search = RoleSearch::new(&dir, &Config::default());
-    assert_eq!(search.locate("acme.demo.hello").unwrap(), role);
+    assert_eq!(
+        search.locate_in("acme.demo.hello", None, &[]).unwrap(),
+        role
+    );
+    // A short name is a role of the statement's collections first, even beside `roles/hello`.
+    std::fs::create_dir_all(dir.join("roles/hello/tasks")).unwrap();
+    let demo = ["acme.demo".to_string()];
+    assert_eq!(search.locate_in("hello", None, &demo).unwrap(), role);
+    let err = search.locate_in("nosuch", None, &demo).unwrap_err();
+    assert!(format!("{err:#}").contains("not found in acme.demo:ansible.legacy:"));
 }
 
 /// A role `rr` whose directories hold one file each of the shapes the tables below name, and two

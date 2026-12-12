@@ -204,7 +204,8 @@ impl Reach {
             for &(dir, play) in &playbook.plays {
                 reach.add_dir(dir);
                 for role in &play.roles {
-                    if let Ok(path) = play.search.locate(&role.name) {
+                    let collections = role.collection.as_slice();
+                    if let Ok(path) = play.search.locate_in(&role.name, None, collections) {
                         reach.add_dir(&path);
                     }
                 }
@@ -389,7 +390,9 @@ impl Reach {
             "include_role" | "import_role" => {
                 let name = literal("name").or_else(|| literal("role"));
                 self.unfollowed |= name.is_some_and(crate::template::Templar::is_template);
-                if let Some(Ok(dir)) = name.map(|name| search.locate(name)) {
+                let collections = task.collections.as_deref().unwrap_or_default();
+                let found = name.map(|name| search.locate_in(name, role_dir, collections));
+                if let Some(Ok(dir)) = found {
                     let read = self.role(&dir, search);
                     // An `include_role` reads its role when the task is reached, and a role
                     // that does not parse fails the run there, after the tasks in front of it.

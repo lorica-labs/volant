@@ -1,5 +1,5 @@
 ---
-sourceHash: 8833d5417be4
+sourceHash: a03538f3cd66
 title: Rollen, Includes und Imports
 description: Wo Volant nach Rollen sucht, wie Abhängigkeiten, Argument-Specs und Rollenvariablen funktionieren und wie Imports und Includes andere Dateien in ein Play holen.
 ---
@@ -18,6 +18,8 @@ Einträge unter `roles:`, Abhängigkeiten in `meta/main.yml` und `import_role` n
 Ein relativer Eintrag in `roles_path` wird relativ zum Verzeichnis der `ansible.cfg` gelesen, oder relativ zum Arbeitsverzeichnis, wenn er aus `ANSIBLE_ROLES_PATH` stammt. Jeder Eintrag wird absolut gemacht, mit entferntem `.` und `..`, bevor er verwendet wird. Der `ansible_search_path` einer Rolle und die Zeilen `included:` zeigen diesen Pfad, wie ansible-core es tut.
 
 Ein dreiteiliger Name wie `acme.demo.hello` wird auch unter `ansible_collections/acme/demo/roles/hello` gesucht, zuerst in einem Verzeichnis `collections/` neben dem Playbook, dann in jedem Eintrag von `collections_path`.
+
+Ein kurzer Name wie `hello` wird zuerst in jeder Collection gesucht, die Play, Block oder Task unter `collections:` aufführen, vor allen Pfaden oben. `collections: [acme.demo]` mit `roles: [hello]` führt `acme.demo.hello` aus, auch wenn `roles/hello` existiert. Eine Rolle aus einer Collection sucht zuerst in ihrer eigenen Collection, und ihre Tasks tragen ihren vollen Namen, etwa `TASK [acme.demo.hello : debug]`. Ist `collections:` gesetzt, nennt eine Rolle, die niemand findet, diese Collections und `ansible.legacy` vor den Pfaden.
 
 Eine Rolle, die niemand findet, bricht den Lauf mit Exit-Code 1 ab, und die Meldung listet jeden versuchten Pfad auf.
 

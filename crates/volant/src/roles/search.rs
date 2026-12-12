@@ -41,7 +41,14 @@ impl RoleSearch {
         Self { paths, collections }
     }
 
-    /// The directory a role name points at.
+    /// The directory of the role a `roles:` entry, an `import_role` or an `include_role` names,
+    /// from a statement that searches `collections`, inside the role at `role_dir` if any.
+    ///
+    /// Measured on ansible-core 2.19.12: a short name is looked for in each of those collections
+    /// before any path, so `collections: [n.c]` with `roles: [r]` runs `n.c.r` even beside a
+    /// `roles/r`. A collection role searches its own collection first. A missing one names the
+    /// collections in front of the paths, with `ansible.legacy` added when neither it nor
+    /// `ansible.builtin` is there (`_ensure_default_collection`).
     ///
     /// A role found on the search path is named by its real path, links followed, as the
     /// reference's `unfrackpath` names it: a `~/.ansible/roles/geerlingguy.nginx` link to a
@@ -51,8 +58,25 @@ impl RoleSearch {
     /// `<collection path>/ansible_collections/<namespace>/<collection>/roles/<role>`; measured,
     /// a `collections/` directory beside the playbook is searched, and the paths a missing one
     /// names are the ordinary ones and not the collection ones.
-    pub fn locate(&self, name: &str) -> anyhow::Result<PathBuf> {
-        self.find(name, None, &[])
+    pub fn locate_in(
+        &self,
+        name: &str,
+        role_dir: Option<&Path>,
+        collections: &[String],
+    ) -> anyhow::Result<PathBuf> {
+        let mut searched: Vec<String> = role_dir
+            .and_then(|dir| identity(dir, "").1)
+            .into_iter()
+            .collect();
+        for collection in collections {
+            if !searched.contains(collection) {
+                searched.push(collection.clone());
+            }
+        }
+        if !searched.is_empty() && !searched.iter().any(|c| synthetic(c)) {
+            searched.push("ansible.legacy".to_string());
+        }
+        self.find(name, None, &searched)
     }
 
     /// A role a `meta/main.yml` names, `owner` being the role that holds the file.
@@ -86,6 +110,16 @@ impl RoleSearch {
         basedir: Option<&Path>,
         collections: &[String],
     ) -> anyhow::Result<PathBuf> {
+        // A short name is a role of the first collection searched that holds one.
+        if !name.contains(['.', '/']) {
+            for collection in collections.iter().filter(|c| !synthetic(c)) {
+                if let Some((namespace, collection)) = collection.split_once('.')
+                    && let Some(found) = self.in_collection(namespace, collection, name)
+                {
+                    return Ok(found);
+                }
+            }
+        }
         // The playbook's directory is the last entry, and the owner's goes in front of it.
         let mut paths: Vec<&Path> = self.paths.iter().map(PathBuf::as_path).collect();
         if let Some(basedir) = basedir {
@@ -98,18 +132,10 @@ impl RoleSearch {
             }
         }
         let parts: Vec<&str> = name.split('.').collect();
-        if let [namespace, collection, role] = parts[..] {
-            for base in &self.collections {
-                let candidate = base
-                    .join("ansible_collections")
-                    .join(namespace)
-                    .join(collection)
-                    .join("roles")
-                    .join(role);
-                if candidate.is_dir() && !unsupported(&candidate) {
-                    return Ok(candidate);
-                }
-            }
+        if let [namespace, collection, role] = parts[..]
+            && let Some(found) = self.in_collection(namespace, collection, role)
+        {
+            return Ok(found);
         }
         // Exit 1, measured, and notably not the 4 the rest of a playbook this engine cannot make
         // sense of gets. It is built with its own code so the blanket code the compiler wraps its
@@ -127,6 +153,25 @@ impl RoleSearch {
             ),
         ))
     }
+
+    /// `<namespace>.<collection>.<role>` under the first collection path that holds it.
+    fn in_collection(&self, namespace: &str, collection: &str, role: &str) -> Option<PathBuf> {
+        self.collections
+            .iter()
+            .map(|base| {
+                base.join("ansible_collections")
+                    .join(namespace)
+                    .join(collection)
+                    .join("roles")
+                    .join(role)
+            })
+            .find(|candidate| candidate.is_dir() && !unsupported(candidate))
+    }
+}
+
+/// The two names that stand for ansible-core itself rather than for an installed collection.
+fn synthetic(collection: &str) -> bool {
+    matches!(collection, "ansible.builtin" | "ansible.legacy")
 }
 
 /// Whether `collections_on_ansible_version_mismatch=error` hides a collection role: measured on

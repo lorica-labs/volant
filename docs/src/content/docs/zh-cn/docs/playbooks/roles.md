@@ -1,5 +1,5 @@
 ---
-sourceHash: 8833d5417be4
+sourceHash: a03538f3cd66
 title: Role、include 与 import
 description: Volant 在哪里查找 role，依赖、参数规范和 role 变量如何工作，以及 import 和 include 如何把其他文件带入 play。
 ---
@@ -18,6 +18,8 @@ description: Volant 在哪里查找 role，依赖、参数规范和 role 变量�
 相对的 `roles_path` 条目，相对于 `ansible.cfg` 所在的目录解析；如果来自 `ANSIBLE_ROLES_PATH`，则相对于工作目录解析。每个条目在使用之前都会转为绝对路径，并去掉 `.` 和 `..`。role 的 `ansible_search_path` 和 `included:` 行显示的是这条路径，与 ansible-core 一致。
 
 像 `acme.demo.hello` 这样由三部分组成的名字，还会在 `ansible_collections/acme/demo/roles/hello` 下查找，先找 playbook 旁边的 `collections/` 目录，再找每个 `collections_path` 条目。
+
+像 `hello` 这样的短名字，会先在 play、block 或 task 的 `collections:` 列出的每个 collection 中查找，然后才查找上面的路径。`collections: [acme.demo]` 加上 `roles: [hello]` 会运行 `acme.demo.hello`，即使 `roles/hello` 存在。collection 中的 role 先在自己的 collection 中查找，它的任务以全名开头，例如 `TASK [acme.demo.hello : debug]`。设置了 `collections:` 时，找不到的 role 会在路径之前列出这些 collection 和 `ansible.legacy`。
 
 没有人能找到的 role 会让运行以退出码 1 停止，消息会列出所有尝试过的路径。
 

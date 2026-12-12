@@ -142,7 +142,11 @@ fn target(
                 return Ok(None);
             }
             base.search
-                .locate(&entry.name)
+                .locate_in(
+                    &entry.name,
+                    step.origin.role_dir.as_deref(),
+                    task.collections.as_deref().unwrap_or_default(),
+                )
                 .map_err(|err| super::refusal(Kind::Invalid, format!("{err:#}"), at))?;
             Ok(Some(IncludeTarget::Role(Box::new(entry))))
         }

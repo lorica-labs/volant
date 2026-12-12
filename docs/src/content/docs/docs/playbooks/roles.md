@@ -18,6 +18,8 @@ A relative `roles_path` entry is read against the directory of `ansible.cfg`, or
 
 A three-part name such as `acme.demo.hello` is also looked for under `ansible_collections/acme/demo/roles/hello`, first in a `collections/` directory beside the playbook, then in each `collections_path` entry.
 
+A short name such as `hello` is looked for first in each collection that the play, block or task lists under `collections:`, before any of the paths above. `collections: [acme.demo]` with `roles: [hello]` runs `acme.demo.hello` even when `roles/hello` exists. A role from a collection looks in its own collection first, and its tasks are headed with its full name, as in `TASK [acme.demo.hello : debug]`. When `collections:` is set, a role nobody can find lists those collections and `ansible.legacy` before the paths.
+
 A role nobody can find stops the run with exit code 1, and the message lists every path that was tried.
 
 ## Inside a role

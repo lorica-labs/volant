@@ -43,7 +43,7 @@ pub(super) fn set_up(
         out.warning(&why, false);
     }
     for notice in config.run.retired_notices() {
-        playbook::print_deprecation(&notice);
+        playbook::print_deprecation(notice);
     }
     for notice in &args.adhoc_deprecations {
         playbook::print_deprecation_line(notice);

@@ -388,7 +388,7 @@ Un archivo que existe pero no se puede leer se omite, y la ejecución continúa 
 
 Estos ajustes de ansible-core no cambian nada aquí.
 
-- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` y `[jinja2] dont_type_filters` están obsoletos y no hacen nada. Volant avisa de ellos igual que ansible-core.
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` y `[jinja2] dont_type_filters` están obsoletos y no hacen nada. Volant avisa igual que ansible-core cuando están definidos, y también de los demás ajustes que ansible-core marca como obsoletos: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed`, `[persistent_connection] ansible_connection_path`, `[selinux] libvirt_lxc_noseclabel`, `[paramiko_connection] host_key_auto_add`, `[paramiko_connection] look_for_keys`, y sus variables de entorno.
 - `action_warnings` y `system_warnings`: ansible-core 2.19.12 mostró los mismos avisos de módulos y de inventario con ellos desactivados.
 - `allow_embedded_templates`, `invalid_task_attribute_failed` y `playbook_vars_root`: ansible-core 2.19.12 dio el mismo resultado al cambiarlos, con una plantilla dentro de una cadena, una palabra clave de play desconocida y un playbook importado.
 - `agnostic_become_prompt` cambia el texto de la petición de contraseña de `sudo`, y Volant define la suya.

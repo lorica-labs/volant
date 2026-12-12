@@ -387,7 +387,7 @@ A file that exists but cannot be read is skipped, and the run continues with the
 
 These settings of ansible-core change nothing here.
 
-- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` and `[jinja2] dont_type_filters` are deprecated and do nothing. Volant warns about them as ansible-core does.
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` and `[jinja2] dont_type_filters` are deprecated and do nothing. They warn when set, as in ansible-core, and so do the other settings ansible-core deprecates: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed`, `[persistent_connection] ansible_connection_path`, `[selinux] libvirt_lxc_noseclabel`, `[paramiko_connection] host_key_auto_add`, `[paramiko_connection] look_for_keys`, and their environment variables.
 - `action_warnings` and `system_warnings`: ansible-core 2.19.12 printed the same module and inventory warnings with them off.
 - `allow_embedded_templates`, `invalid_task_attribute_failed` and `playbook_vars_root`: ansible-core 2.19.12 gave the same result with them changed, for a template inside a string, an unknown play keyword and an imported playbook.
 - `agnostic_become_prompt` changes the text of the `sudo` prompt, and Volant sets its own.

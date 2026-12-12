@@ -1,0 +1,29 @@
+- hosts: h1:h2
+  gather_facts: false
+  environment: {P: p}
+  vars:
+    pv: 1
+  tasks:
+    - debug: var=ansible_play_name
+    - debug: msg="{{ ansible_limit | default('nolimit') }}"
+    - debug: msg="{{ ansible_index_var }} {{ ix }}"
+      loop: [a, b]
+      loop_control:
+        index_var: ix
+      register: r
+    - debug: msg="{{ r.results[1].keys() | sort }}"
+    - debug: msg="{{ vars.environment }}"
+      environment: {A: "{{ 'b' }}"}
+    - debug: msg="{{ 'ansible_host' in vars }} {{ vars.get('ansible_host', 'none') }} {{ ansible_host }} {{ 'ansible_search_path' in vars }}"
+    - debug: msg="{{ vars.keys() | sort }}"
+    - debug: msg="{{ hostvars[inventory_hostname].keys() | sort }}"
+    - debug: msg="{{ ansible_delegated_vars.keys() | list }} {{ ansible_delegated_vars['h2'].ansible_host }}"
+      delegate_to: h2
+    - debug: msg="{{ ansible_delegated_vars['h3'].ansible_host is defined }}"
+      delegate_to: h3
+
+- name: second play
+  hosts: h1:h2
+  gather_facts: false
+  tasks:
+    - debug: var=ansible_play_name

@@ -9,6 +9,7 @@ use super::blob::{
 use super::channel::Relinker;
 use super::channel::{AgentChannel, Relink, with_connect_timeout};
 use super::controller::pause;
+use super::failed::failed_task_value;
 use super::interpreter::{
     asked_interpreter, chosen_interpreter, python_for, requested_interpreter, running_host_vars,
     step_tasks, sub_task, unreachable_ending,
@@ -29,7 +30,7 @@ use super::plugin::{
 #[cfg(unix)]
 use super::record::record_local_facts;
 use super::record::{fact_targets, record_facts, record_inventory_results, record_registered};
-use super::register::{failed_task_value, registered_value, take_warnings, warning_text};
+use super::register::{registered_value, take_warnings, warning_text};
 use super::retry::{
     Attempt, PYTIME_OUT_OF_RANGE, conditional_error, judge_attempt, retry_plan, until_holds,
 };
@@ -225,7 +226,7 @@ async fn a_failed_assert_names_the_first_false_element_as_written() {
     let r = local("assert", json!({"that": "1 == 2"})).await;
     assert_eq!(
         Value::Object(r.0),
-        json!({"_ansible_verbose_always": true, "assertion": "1 == 2", "changed": false, "evaluated_to": false, "exception": "(traceback unavailable)", "failed": true, "msg": "Assertion failed"})
+        json!({"_ansible_verbose_always": true, "assertion": "1 == 2", "changed": false, "evaluated_to": false, "failed": true, "msg": "Assertion failed"})
     );
     let r = local("assert", json!({"that": false})).await;
     assert_eq!(r.0["assertion"], json!(false));
@@ -242,7 +243,7 @@ async fn fail_msg_and_its_alias_replace_the_message_and_quiet_only_hides_the_bod
         let r = local("assert", json!({"that": "1 == 2", key: "custom"})).await;
         assert_eq!(
             Value::Object(r.0),
-            json!({"_ansible_verbose_always": true, "assertion": "1 == 2", "changed": false, "evaluated_to": false, "exception": "(traceback unavailable)", "failed": true, "msg": "custom"}),
+            json!({"_ansible_verbose_always": true, "assertion": "1 == 2", "changed": false, "evaluated_to": false, "failed": true, "msg": "custom"}),
             "{key}"
         );
     }
@@ -537,11 +538,14 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
 }
 
 /// A failed controller-side task registers `exception: "(traceback unavailable)"` as an agent's
-/// does; one that succeeds carries none.
+/// does, added once its conditions are judged; one that succeeds carries none.
 #[tokio::test]
 async fn a_failed_controller_side_task_registers_an_exception() {
+    let templar = Templar::new(PathBuf::from("."));
     for (module, args) in [("fail", json!({})), ("assert", json!({"that": "1 == 2"}))] {
         let r = local(module, args).await;
+        assert!(!r.0.contains_key("exception"), "{module}: {:?}", r.0);
+        let r = finish(&task(module), &local_item(json!({})), r, &templar);
         assert_eq!(
             r.0["exception"],
             json!("(traceback unavailable)"),
@@ -559,8 +563,7 @@ async fn fail_fails_with_its_message_as_given() {
     let r = local("fail", json!({})).await;
     assert_eq!(
         Value::Object(r.0),
-        json!({"changed": false, "exception": "(traceback unavailable)", "failed": true,
-               "msg": "Failed as requested from task"})
+        json!({"changed": false, "failed": true, "msg": "Failed as requested from task"})
     );
     let r = local("fail", json!({"msg": "custom failure"})).await;
     assert_eq!(r.0["msg"], json!("custom failure"));
@@ -612,7 +615,7 @@ async fn a_pause_too_long_for_the_clock_fails_at_once() {
             .expect("the pause fails rather than waits");
         assert_eq!(
             Value::Object(r.0),
-            json!({"exception": "(traceback unavailable)", "failed": true, "msg": "Task failed: timestamp out of range for C PyTime_t"}),
+            json!({"failed": true, "msg": "Task failed: timestamp out of range for C PyTime_t"}),
             "{args}"
         );
     }
@@ -802,18 +805,19 @@ fn the_argument_check_speaks_the_reference_s_sentences() {
     assert!(!one.failed(), "{:?}", one.0);
 }
 
-/// `ansible_failed_task` carries the keys the reference carries, and the ones this engine
-/// models carry the task's own values.
+/// `ansible_failed_task` carries the keys the reference carries, the task's own values, and the
+/// reference's defaults for the keywords nobody wrote.
 #[test]
 fn the_failed_task_carries_the_reference_s_own_keys() {
     let mut task = task("ansible.builtin.command");
     task.name = "boom".to_string();
+    task.named = true;
     task.register = Some("b".to_string());
     task.when = vec!["true".to_string()];
     task.tags = vec!["t1".to_string()];
     task.vars = crate::tags::Tagged::from(vars(json!({"v": 1})));
     task.connect.port = Some("22".to_string());
-    let value = failed_task_value(&task);
+    let value = failed_task_value(&task, Vec::new());
     let object = value.as_object().expect("an object");
     assert_eq!(object.len(), 46, "{value}");
     for key in [
@@ -840,16 +844,16 @@ fn the_failed_task_carries_the_reference_s_own_keys() {
     assert_eq!(object["tags"], json!(["t1"]));
     assert_eq!(object["vars"], json!({"v": 1}));
     assert_eq!(object["loop"], Value::Null);
-    assert_eq!(
-        object["loop_control"],
-        json!({"loop_var": "item", "label": null})
-    );
+    assert_eq!(object["loop_control"]["loop_var"], json!("item"));
+    assert_eq!(object["loop_control"]["pause"], json!(0.0));
     assert_eq!(object["port"], json!(22));
     assert_eq!(
         object["connection"],
-        Value::Null,
-        "a keyword nobody wrote says nothing rather than the reference's default"
+        json!("ssh"),
+        "a keyword nobody wrote reads the reference's default"
     );
+    assert_eq!(object["delay"], json!(5.0));
+    assert_eq!(object["environment"], json!([{}]));
 }
 
 #[test]

@@ -41,6 +41,13 @@ pub(super) async fn ignore_unreachable(
         .0
         .insert("msg".into(), Value::String(reason.to_string()));
     result.0.insert("unreachable".into(), Value::Bool(true));
+    // Measured on ansible-core 2.19.12: a host the connection lost registers the same
+    // `exception` a failure does; an action that returned `unreachable` itself registers none.
+    if items.is_empty() && !plain {
+        result
+            .0
+            .insert("exception".into(), "(traceback unavailable)".into());
+    }
     // A loop registers its items under `results`, each as the reference keeps it, and the
     // aggregate stays unreachable.
     if !items.is_empty() {

@@ -93,6 +93,12 @@ pub(super) fn loop_options(
 /// front, and the error points at the loop's value.
 pub(in crate::executor) const OMIT_SCALAR: &str = "A template was resolved to an Omit scalar.";
 
+/// The start of the error of a `loop` that renders to something other than a list, which the
+/// value's type ends. Measured on ansible-core 2.19.12, with the help line that follows it.
+pub(in crate::executor) const NOT_A_LIST: &str = "The `loop` value must resolve to a 'list', not '";
+pub(in crate::executor) const NOT_A_LIST_HELP: &str =
+    "Provide a list of items/templates, or a template resolving to a list.";
+
 /// The items of a loop, each with its tags.
 pub(super) type LoopItems = Vec<(Value, Option<TagTree>)>;
 
@@ -123,7 +129,8 @@ pub(super) fn loop_list(
         (None, other) if task.with_items => vec![(other, tree)],
         (None, other) => {
             return Err(TemplateError(format!(
-                "Invalid data passed to 'loop', it requires a list, got this instead: {other}"
+                "{NOT_A_LIST}{}'.",
+                crate::executor::python_type(&other)
             )));
         }
     };

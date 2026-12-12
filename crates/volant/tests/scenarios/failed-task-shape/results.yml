@@ -1,0 +1,29 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - fail: msg=boom
+      rescue:
+        - debug: var=ansible_failed_result
+        - debug:
+            msg: "{{ ansible_failed_result.keys() | sort }}"
+    - block:
+        - command: /bin/false
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_result.keys() | sort }}"
+    - block:
+        - command: /bin/false
+          loop: [1]
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_result.keys() | sort }} {{ ansible_failed_result.results[0].keys() | sort }}"
+    - block:
+        - debug: msg=x
+          failed_when: true
+          loop: [1]
+          loop_control:
+            label: shown
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_result.results[0].keys() | sort }} {{ ansible_failed_result.results[0]._ansible_item_label }}"

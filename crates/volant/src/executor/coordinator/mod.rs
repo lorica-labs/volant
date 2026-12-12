@@ -10,10 +10,8 @@ use tokio::sync::{Semaphore, mpsc, watch};
 
 use crate::agent::AgentSource;
 use crate::compile::{Compiled, StepKind};
-use crate::inventory::Host;
-use crate::playbook::Play;
-use crate::render::Renderer;
 use crate::stats::{Outcome, Stats};
+use crate::{inventory::Host, playbook::Play, render::Renderer};
 
 use super::debugger;
 use super::driver::{Definitions, Marks, drive_host, mark_boundaries};
@@ -108,6 +106,7 @@ pub(super) async fn run_batch(
         },
         turns: crate::executor::driver::Turns::default(),
         play_vars: play.vars.clone(),
+        play_name: play.name.clone(),
         vars_files: vars_files.clone(),
         all_play_hosts: all.into(),
         r#become: (play.r#become, play.deferred.r#become.clone()),

@@ -1,0 +1,7 @@
+# The play's magic names: `ansible_play_name`, `ansible_limit` with and without `--limit`, the
+# `index_var` a loop item carries, the names `vars` and `hostvars` list or leave out, and a
+# delegate's `ansible_host` in `ansible_delegated_vars`.
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-i, inv.ini, play.yml, --limit, h1]

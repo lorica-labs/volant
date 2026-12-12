@@ -125,8 +125,10 @@ pub(in crate::executor) fn mark_keyword(
     err: &TemplateError,
     result: &mut TaskResult,
 ) {
-    if err.0 == super::loops::OMIT_SCALAR {
-        let at = crate::render::cause("", task.value_origins.get("loop"), None);
+    let not_a_list = err.0.starts_with(super::loops::NOT_A_LIST);
+    if err.0 == super::loops::OMIT_SCALAR || not_a_list {
+        let help = not_a_list.then_some(super::loops::NOT_A_LIST_HELP);
+        let at = crate::render::cause("", task.value_origins.get("loop"), help);
         result
             .0
             .insert(crate::render::ERROR_KEY.into(), err.0.clone().into());

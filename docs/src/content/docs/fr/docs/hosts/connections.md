@@ -1,5 +1,5 @@
 ---
-sourceHash: d7c33222fff8
+sourceHash: c33b2f71fe40
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---
@@ -200,7 +200,7 @@ Tout le reste de l'exécution est inchangé : boucles, `when`, `register`, `chan
 
 - Un plugin qui ne peut pas se connecter rend l'hôte injoignable avec son propre message.
 - Les lignes que le plugin affiche à `-vvv`, comme `<host> ESTABLISH ... CONNECTION`, s'affichent sous la tâche à la même verbosité.
-- `ansible_password`, les autres variables secrètes du plugin et le mot de passe de become sont écrits `********` dans chaque ligne et chaque résultat.
+- `ansible_password`, les autres variables secrètes du plugin et le mot de passe de become sont écrits `********` dans chaque ligne qu'affiche le plugin et dans le `msg` d'un résultat. Le reste du résultat enregistré est ce que le plugin a renvoyé, comme avec `ansible-playbook`.
 - Jamais plus de processus assistants ne tournent à la fois que `forks` ne le permet.
 - `become` prend la méthode d'escalade de la tâche, `sudo`, `su` ou, via `winrm` et `psrp`, `runas`, que la tâche, son bloc ou son play le demande. Écrit comme un template, par exemple `become: "{{ item }}"`, il est rendu pour chaque élément de la boucle.
 

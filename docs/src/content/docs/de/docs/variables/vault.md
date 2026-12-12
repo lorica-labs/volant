@@ -1,5 +1,5 @@
 ---
-sourceHash: ac06702ab5c3
+sourceHash: c182b4c15921
 title: Vault
 description: Wie Volant Ansible-Vault-Daten liest, woher es die Passwörter bekommt und warum sie den Controller-Prozess nie verlassen.
 ---

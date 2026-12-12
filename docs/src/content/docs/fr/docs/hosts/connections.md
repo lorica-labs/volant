@@ -48,6 +48,14 @@ Un mot de passe vient de `-k`, de `--connection-password-file` ou de la variable
 
 Avec `-vvv`, le lien d'un hôte `local` affiche `ESTABLISH LOCAL CONNECTION FOR USER: <user>` et `EXEC <the command line>`. Ces lignes nomment la commande avec laquelle Volant démarre l'agent, une fois par lien, et `log_verbosity` les envoie au journal même quand elles ne sont pas affichées.
 
+## `local` sur un contrôleur Windows
+
+Sous Windows, un hôte local est votre distribution WSL. Volant y lance son agent Linux par `wsl.exe -e`, si bien que les modules se comportent comme sous Linux : modes de fichier, propriétaires, `sh`, `/proc`. La distribution est celle que nomme `VOLANT_WSL_DISTRO`, sinon celle que WSL marque par défaut. L'agent est copié dans le système de fichiers propre de la distribution, sous `~/.cache/volant/agents`, et ne tourne jamais depuis `/mnt/c`. Il tourne sous l'utilisateur par défaut de la distribution.
+
+Cela vaut pour `ansible_connection: local`, le `localhost` implicite, `delegate_to: localhost`, `local_action` et `run_once` sur le contrôleur. Les facts d'un tel hôte décrivent la distribution Linux. Un chemin que l'hôte lit dans les arguments d'une tâche (`dest`, `creates`, `chdir`, la commande de `command`) est un chemin Linux. Un chemin Windows n'y est pas traduit, et le module rapporte ce qu'en dit Linux. Un chemin que le contrôleur lit ou écrit, comme le `src` de `copy` ou de `template`, est un chemin Windows, comme pour tout autre hôte. Une tâche démarre dans le répertoire de travail du contrôleur tel que WSL le monte : `C:\work` est `/mnt/c/work`.
+
+`become` avec `sudo` fonctionne, avec un mot de passe donné par `-K` ou avec `NOPASSWD`. `su` est refusé. Une distribution arrêtée met quelques secondes à démarrer. Le premier lien l'attend jusqu'à 60 secondes, et `-vvvv` dit que la distribution démarre. Sans WSL, ou sans distribution installée, l'hôte local est injoignable et le message dit de lancer `wsl --install`.
+
 ## Conteneurs Docker
 
 `ansible_connection: docker`, ou `community.docker.docker`, exécute un play dans un conteneur en marche, sans sshd dedans ni chemin réseau jusqu'à lui. Les deux noms demandent community.docker installé sur le contrôleur, comme pour `ansible-playbook`. Volant lance le programme `docker` de votre `PATH`, si bien que `DOCKER_HOST`, `DOCKER_CONTEXT` et `DOCKER_CONFIG` l'atteignent par l'environnement.

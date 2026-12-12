@@ -48,6 +48,14 @@ Una contraseña viene de `-k`, de `--connection-password-file` o de la variable 
 
 Con `-vvv`, el enlace de un host `local` imprime `ESTABLISH LOCAL CONNECTION FOR USER: <user>` y `EXEC <the command line>`. Esas líneas nombran el comando con el que Volant arranca el agente, una vez por enlace, y `log_verbosity` las envía al registro aunque no se muestren.
 
+## `local` en un controlador Windows
+
+En Windows, un host local es tu distribución de WSL. Volant ejecuta allí su agente Linux mediante `wsl.exe -e`, así que los módulos se comportan como en Linux: modos de archivo, propietarios, `sh`, `/proc`. La distribución es la que nombra `VOLANT_WSL_DISTRO`, o si no la que WSL marca como predeterminada. El agente se copia al sistema de archivos propio de la distribución, en `~/.cache/volant/agents`, y nunca se ejecuta desde `/mnt/c`. Se ejecuta como el usuario predeterminado de la distribución.
+
+Esto abarca `ansible_connection: local`, el `localhost` implícito, `delegate_to: localhost`, `local_action` y `run_once` en el controlador. Los facts de un host así describen la distribución Linux. Una ruta que el host lee de los argumentos de una tarea (`dest`, `creates`, `chdir`, el comando de `command`) es una ruta Linux. Una ruta Windows ahí no se traduce, y el módulo informa lo que Linux dice de ella. Una ruta que el controlador lee o escribe, como el `src` de `copy` o `template`, es una ruta Windows, como para cualquier otro host. Una tarea empieza en el directorio de trabajo del controlador tal como WSL lo monta: `C:\work` es `/mnt/c/work`.
+
+`become` con `sudo` funciona, con una contraseña de `-K` o con `NOPASSWD`. `su` se rechaza. Una distribución que no está en marcha tarda unos segundos en arrancar. El primer enlace la espera hasta 60 segundos, y `-vvvv` indica que la distribución está arrancando. Sin WSL, o sin ninguna distribución instalada, el host local es inalcanzable y el mensaje indica ejecutar `wsl --install`.
+
 ## Contenedores Docker
 
 `ansible_connection: docker`, o `community.docker.docker`, ejecuta un play dentro de un contenedor en marcha, sin sshd dentro ni camino de red hasta él. Los dos nombres necesitan community.docker instalado en el controlador, como con `ansible-playbook`. Volant ejecuta el programa `docker` de tu `PATH`, así que `DOCKER_HOST`, `DOCKER_CONTEXT` y `DOCKER_CONFIG` le llegan por el entorno.

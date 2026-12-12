@@ -103,10 +103,15 @@ const RESTRICTED_FACTS: [&str; 39] = [
 /// `ansible_interpreter_python_fallback` is the list of names a discovery probes through a shell
 /// line on the host: a host that named its own would choose the interpreter every module runs
 /// under.
-const ENGINE_RESTRICTED_FACTS: [&str; 18] = [
+///
+/// `ansible_no_target_syslog` and `ansible_syslog_facility` say whether and where a module logs
+/// what it ran: a host must not turn that record off or move it.
+const ENGINE_RESTRICTED_FACTS: [&str; 20] = [
     "ansible_interpreter_python_fallback",
     "ansible_host_key_checking",
     "ansible_python_module_rlimit_nofile",
+    "ansible_no_target_syslog",
+    "ansible_syslog_facility",
     "ansible_ssh_host_key_checking",
     "ansible_remote_tmp",
     "ansible_executable",

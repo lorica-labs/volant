@@ -91,7 +91,7 @@ export const es: Deep<Strings> = {
       'Volant comprueba todo el playbook antes de conectarse. La mayor parte de lo que esta versión no puede ejecutar se nombra ahí, con el play o la tarea en que está, y la ejecución se detiene con el código 4. Nada ha cambiado en ningún host.',
     refusalCheck:
       '<code>--syntax-check</code> y los listados nunca se detienen por algo no soportado, y <code>--check</code> con <code>--diff</code> muestra lo que cambiaría una ejecución real. <a class="text-link" href="/docs/start/compatibility/">Comprobar un proyecto</a>',
-    refusalCaption: 'Salida real de Volant 0.1.0-alpha.10, para un play que pide una estrategia que esta versión no tiene.',
+    refusalCaption: 'Salida real de Volant 0.1.0-alpha.14, para una tarea que usa una palabra clave que esta versión aún no admite en ese lugar.',
     runtime: [
       ['Qué descarga', 'su propio Python y ansible-core, unos 155 MB, la primera vez que un playbook necesita Python'],
       ['Cómo lo comprueba', 'cada archivo contra un hash fijado en la versión'],

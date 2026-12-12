@@ -89,7 +89,7 @@ export const fr: Deep<Strings> = {
     refusalTitle: 'Il dit non avant de toucher un hôte.',
     refusalText: `Volant vérifie tout le playbook avant de se connecter. La plupart de ce que cette version ne sait pas exécuter y est nommé, avec le play ou la tâche concernés, et l'exécution s'arrête avec le code 4. Rien n'a changé sur aucun hôte.`,
     refusalCheck: `<code>--syntax-check</code> et les listes ne s'arrêtent jamais sur ce qui n'est pas pris en charge, et <code>--check</code> avec <code>--diff</code> montre ce qu'une vraie exécution changerait. <a class="text-link" href="/docs/start/compatibility/">Vérifier un projet</a>`,
-    refusalCaption: `Sortie réelle de Volant 0.1.0-alpha.10, pour un play qui demande une stratégie absente de cette version.`,
+    refusalCaption: `Sortie réelle de Volant 0.1.0-alpha.14, pour une tâche qui utilise un mot-clé que cette version ne prend pas encore en charge à cet endroit.`,
     runtime: [
       [`Ce qu'il télécharge`, `son propre Python et ansible-core, environ 155 MB, la première fois qu'un playbook a besoin de Python`],
       ['Comment il le vérifie', 'chaque fichier contre un hash fixé dans la version'],

@@ -91,7 +91,7 @@ export const zhCn: Deep<Strings> = {
       'Volant 在连接之前检查整个 playbook。这个版本无法运行的内容，大多会在这里被点名，并给出所在的 play 或 task，运行随后以退出码 4 停止。任何主机上都没有发生改动。',
     refusalCheck:
       '<code>--syntax-check</code> 和列表输出不会因为不支持的内容而停止，<code>--check</code> 加 <code>--diff</code> 会显示真实运行将改动什么。<a class="text-link" href="/docs/start/compatibility/">检查一个项目</a>',
-    refusalCaption: 'Volant 0.1.0-alpha.10 的真实输出，针对一个请求了本版本没有的策略的 play。',
+    refusalCaption: 'Volant 0.1.0-alpha.14 的真实输出：一个任务在此处使用了本版本尚不支持的关键字。',
     runtime: [
       ['获取什么', '它自己的 Python 和 ansible-core，约 155 MB，在 playbook 第一次需要 Python 时下载'],
       ['如何校验', '每个文件都对照发布版中固定的哈希'],

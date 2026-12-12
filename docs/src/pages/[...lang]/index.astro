@@ -127,7 +127,7 @@ const times = (r: number) => (r >= 10 ? Math.round(r) : r.toFixed(1));
       </div>
       <figure class="panel reveal refusal">
         <pre class="code core"><span class="c">$</span> volant playbook -i inventory.ini site.yml{' '}
-<span class="err">ERROR! play 1: strategy 'mitogen_free' is not supported yet</span></pre>
+<span class="err">[ERROR]: play 1: task 'Retry an include': keyword 'retries' is not supported yet on 'include_tasks'</span></pre>
         <figcaption>{h.refusalCaption}</figcaption>
       </figure>
     </div>

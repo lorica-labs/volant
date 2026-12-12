@@ -165,17 +165,30 @@ impl ErrorBlock {
 
     /// The block of a host the task could not reach: its message is the reason, which the
     /// reference words `Task failed: ...` too.
+    /// `causes` follow the task's own `Task failed.` behind `<<< caused by >>>`.
     pub fn unreachable(
         msg: &str,
         origin: Option<&crate::playbook::Origin>,
         censored: bool,
+        causes: &[&str],
     ) -> Self {
         let message = task_failed(msg);
         Self {
             message: if censored { censor(&message) } else { message },
             origin: origin.cloned(),
             unknown: None,
-            causes: Vec::new(),
+            causes: if censored {
+                Vec::new()
+            } else {
+                causes
+                    .iter()
+                    .map(|msg| Cause {
+                        msg: (*msg).to_string(),
+                        origin: None,
+                        help: None,
+                    })
+                    .collect()
+            },
             lead: None,
             on_stderr: false,
         }

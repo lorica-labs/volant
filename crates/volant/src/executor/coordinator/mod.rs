@@ -26,6 +26,7 @@ mod display;
 mod events;
 mod meta;
 mod publish;
+mod reason;
 mod types;
 
 use arrivals::{Arrivals, arrivals};
@@ -37,10 +38,9 @@ use events::{
 use meta::{MetaContext, apply_meta};
 use publish::{Coordinator, Frontier, Rendering, keep_links, take_links, task_name};
 pub(in crate::executor) use publish::{escalated_links, render_name};
+pub(in crate::executor) use reason::{CAUSED, RETURNED, returned};
 pub use types::Progress;
-pub(in crate::executor) use types::{
-    BatchEnd, Event, LostItem, MetaEffect, RETURNED, Shade, already_ran, returned,
-};
+pub(in crate::executor) use types::{BatchEnd, Event, LostItem, MetaEffect, Shade, already_ran};
 use types::{Round, Unreached};
 
 /// Plays one batch of hosts: the coordinator, its drivers, and everything the play's step list

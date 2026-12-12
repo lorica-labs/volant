@@ -238,6 +238,12 @@ Any other `ansible_winrm_<name>` goes to pywinrm when it takes that argument: `s
 
 The transports of a list are tried in order. When none connects, the host is unreachable with their errors joined, such as `ssl: <error>, ntlm: <error>`; a refused password reads `<transport>: the specified credentials were rejected by the server`. A connection that times out fails the task with `the connection attempt timed out` and leaves the host reachable, as it does under `ansible-playbook`. The transports that work from the managed runtime are listed on the [runtime page](/docs/reference/runtime/).
 
+### Windows hosts over PSRP
+
+`ansible_connection: psrp` runs ansible-core's `ansible.builtin.psrp` plugin the same way, with `pypsrp` from the same `windows` set. It reaches the same hosts as `winrm` through a PowerShell runspace pool, which the helper closes when the task ends, on every path. Its options are the `ansible_psrp_<name>` variables of `ansible-doc -t connection ansible.builtin.psrp`, plus `ansible_host`, `ansible_user`, `ansible_password` and `ansible_port`. With neither `ansible_port` nor `ansible_psrp_protocol` the plugin connects with `https` on 5986; port 5985 alone means `http`; `ansible_psrp_protocol: http` alone means port 5985. `ansible_psrp_auth` defaults to `negotiate`, and `ansible_psrp_cert_validation: ignore` turns certificate validation off.
+
+A refused password makes the host unreachable with `failed to authenticate with the server: <error>`, and a host that cannot be reached with `Failed to connect to the host via PSRP: <error>`. `auth: credssp` without a password fails the task with `For credssp auth, the password must be specified`, and a `ansible_psrp_ca_cert` that does not exist with `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`.
+
 ### Connections that keep a process
 
 `network_cli`, `netconf` and `httpapi` keep their connection to the device in a process of its own, as they do under `ansible-playbook`. Before the first task that needs the device, the helper runs ansible-core's `ansible-connection` stub with the helper's Python, plugin paths and verbosity. The stub starts the process, which listens on a socket under `~/.ansible/pc`, set by `ANSIBLE_PERSISTENT_CONTROL_PATH_DIR` or `[persistent_connection] control_path_dir`. The socket's name is a hash of the address, the port, the user and the run, so every later task for the same device reuses the process, from any helper.
@@ -417,7 +423,7 @@ Over a `local` connection `su` runs on a terminal of its own. A wrong password f
 
 ## Not there yet
 
-- The `psrp` connection, `become_method: runas` and the action plugins of the Windows collections, such as `win_copy` and `win_reboot`.
+- `become_method: runas` and the action plugins of the Windows collections, such as `win_copy` and `win_reboot`.
 - The connection plugins other than `ssh` and `local`, listed in the [support matrix](/docs/reference/parity/#collection-connection).
 - `doas`, `pbrun` and the other become methods. They can be added as other ways to start the agent, without a protocol change.
 

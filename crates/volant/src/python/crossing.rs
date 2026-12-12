@@ -158,7 +158,7 @@ fn env_value(value: &str) -> String {
 
 /// The distribution the helper runs in, by name: the one named, else the one WSL starts by
 /// default, asked once.
-fn distro_name() -> Option<String> {
+pub(crate) fn distro_name() -> Option<String> {
     static DEFAULT: OnceLock<Option<String>> = OnceLock::new();
     crate::wsl::distro().or_else(|| {
         DEFAULT

@@ -1,5 +1,5 @@
 ---
-sourceHash: 1e492168f34d
+sourceHash: 9ae2e9deace0
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -347,6 +347,17 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
 <Option name="skip" id="tags-skip" flag="--skip-tags" env="ANSIBLE_SKIP_TAGS">
   Tags ignorés par défaut. `--skip-tags` s'ajoute à cette liste.
 </Option>
+
+## Paramètres sans effet
+
+Ces paramètres d'ansible-core ne changent rien ici.
+
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` et `[jinja2] dont_type_filters` sont dépréciés et ne font rien. Volant affiche le même avertissement qu'ansible-core.
+- `action_warnings` et `system_warnings` : ansible-core 2.19.12 affichait les mêmes avertissements de modules et d'inventaire avec ces paramètres désactivés.
+- `allow_embedded_templates`, `invalid_task_attribute_failed` et `playbook_vars_root` : ansible-core 2.19.12 donnait le même résultat une fois ces paramètres modifiés, pour un template dans une chaîne, un mot-clé de play inconnu et un playbook importé.
+- `agnostic_become_prompt` change le texte de l'invite de `sudo`, et Volant définit la sienne.
+- `log_filter` filtre les loggers Python, et le contrôleur n'en a aucun.
+- `become_plugins` désigne un répertoire de plugins become. Volant n'exécute que les méthodes qu'il connaît.
 
 ## [volant]
 

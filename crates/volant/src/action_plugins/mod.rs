@@ -325,6 +325,16 @@ pub(crate) fn gone(why: &str) -> TaskResult {
     result
 }
 
+/// [`gone`] for a sub-task the connection failed: under `no_log` the reference's connection
+/// leaves out what the other end said, which a plugin carries into what `register` keeps.
+pub(crate) fn link_failure(why: &str, censored: bool) -> TaskResult {
+    if censored {
+        gone(&crate::render::censor(why))
+    } else {
+        gone(why)
+    }
+}
+
 /// Whether a result is [`gone`]'s rather than a module's.
 fn is_gone(result: &TaskResult) -> bool {
     result.0.get("unreachable") == Some(&Value::Bool(true))

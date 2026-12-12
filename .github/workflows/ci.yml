@@ -186,20 +186,16 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: gh run cancel "$RUN_ID" --repo "$GITHUB_REPOSITORY"
 
-  # The steps are skipped, not the job: a skipped matrix job reports as `test`, never as
-  # `test (ubuntu-latest)` or `test (macos-latest)`, the names the required checks wait for.
   test:
-    name: test (${{ matrix.name }})
+    name: test (${{ matrix.os }})
     needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       # One macOS job: its tests take under two minutes, and a second shard only repeated the setup
       # and the build while holding a second macOS runner, of which an account gets five at once.
-      # The macOS entry is named `macos` so that `test (macos-latest)` below stays the one check of
-      # that name. Without a code change only the Linux entry runs, its steps skipped, so a
-      # documentation pull request waits for no macOS runner; `test (macos-latest)` still reports.
       matrix:
-        include: ${{ fromJSON(needs.changes.outputs.code == 'true' && '[{"os":"ubuntu-latest","name":"ubuntu-latest"},{"os":"macos-latest","name":"macos"}]' || '[{"os":"ubuntu-latest","name":"ubuntu-latest"}]') }}
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -207,19 +203,16 @@ jobs:
       # test threads than the runner has cores keeps the cores busy.
       NEXTEST_TEST_THREADS: 8
     steps:
-      - if: needs.changes.outputs.code == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - if: needs.changes.outputs.code == 'true'
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           # Shared with refactor-guard, which runs on pull requests only and so never saves.
           cache-shared-key: test-${{ matrix.os }}
           components: llvm-tools-preview
-      - if: needs.changes.outputs.code == 'true'
-        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,cargo-llvm-cov,just
       # Includes `reference.rs`: the template, inventory and scenario goldens, which need no host.
@@ -230,45 +223,31 @@ jobs:
       # 39 % longer and half again the CPU. Main runs them once under llvm-cov instead, for the
       # coverage figure, which is for information and fails nothing. Main also builds the plain tests, which llvm-cov keeps out of its own target
       # directory: the cache a pull request restores then holds the build it runs.
-      - if: needs.changes.outputs.code == 'true' && (matrix.os != 'ubuntu-latest' || github.event_name == 'pull_request')
+      - if: matrix.os != 'ubuntu-latest' || github.event_name == 'pull_request'
         env:
           NEXTEST_PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'default' }}
         run: cargo nextest run --workspace --no-tests=fail
-      - if: needs.changes.outputs.code == 'true' && matrix.os == 'macos-latest'
+      - if: matrix.os == 'macos-latest'
         name: The windows extras install into the runtime
         run: |
           set -euo pipefail
           cargo run -q -p volant --bin volant -- runtime install --extras windows
           "$(cargo run -q -p volant --bin volant -- runtime path)" -c "import winrm, pypsrp"
-      - if: needs.changes.outputs.code == 'true' && matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+      - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
         run: cargo nextest run --workspace --no-run
-      - if: needs.changes.outputs.code == 'true' && matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+      - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
         run: just coverage
       # The report reuses the profile data `just coverage` left behind rather than running the
       # tests again.
-      - if: needs.changes.outputs.code == 'true' && matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+      - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
         run: just coverage-lcov
-      - if: needs.changes.outputs.code == 'true' && matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+      - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
           # A failed upload is not a reason to fail main: coverage is for information only.
           fail_ci_if_error: false
-
-  # The name the main ruleset requires, for the two macOS shards: it passes when the test job
-  # passed or was skipped (nothing to test), and fails otherwise.
-  macos:
-    name: test (macos-latest)
-    needs: test
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - env:
-          RESULT: ${{ needs.test.result }}
-        run: |
-          case "$RESULT" in success | skipped) ;; *) echo "the test job ended $RESULT"; exit 1 ;; esac
 
   # A refactor or perf pull request changes no behaviour: no golden or snapshot moves, and the
   # list of tests is the one the merge base has, so a test is neither dropped nor renamed.
@@ -302,7 +281,9 @@ jobs:
           (cd "$RUNNER_TEMP/base" && just test-names) > "$RUNNER_TEMP/base.txt"
           diff "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/head.txt"
 
-  musl:
+  # Builds that only have to succeed, in one job: every crate for musl, the minimum supported
+  # Rust version, and the packages as crates.io would take them.
+  builds:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -316,38 +297,16 @@ jobs:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           target: x86_64-unknown-linux-musl
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
-      - run: cargo build --workspace --target x86_64-unknown-linux-musl
-
-  msrv:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      RUSTUP_TOOLCHAIN: "1.95"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
-        with:
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-          toolchain: "1.99"
-      - run: cargo check --workspace --all-targets
-
-  publish-dry-run:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
-        with:
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo publish --dry-run --workspace
+      - name: Every crate builds for musl
+        run: cargo build --workspace --target x86_64-unknown-linux-musl
+      - name: The minimum supported Rust version checks the workspace
+        env:
+          RUSTUP_TOOLCHAIN: "1.95"
+        run: |
+          rustup toolchain install 1.95 --profile minimal
+          cargo check --workspace --all-targets
+      - name: The crates package as crates.io would take them
+        run: cargo publish --dry-run --workspace
 
   # The controller as a release builds it: static, with the agent inside.
   runtime-binary:
@@ -394,6 +353,23 @@ jobs:
           name: runtime-clean
           path: dist
           retention-days: 1
+      # Two checks too short for a runner of their own, after the upload so the jobs below start.
+      # The static controller in an image built FROM scratch: no libc, no shell, no /etc/passwd.
+      - name: The controller runs in an image built FROM scratch
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends busybox-static
+          just scratch-test dist/volant
+      # A musl machine, whose triple pins its own wheels.
+      - name: The windows extras install with the runtime on Alpine
+        env:
+          ALPINE: docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+        run: |
+          docker run --rm -v "$PWD/dist:/dist" -w /dist "$ALPINE" sh -euc '
+            apk add --no-cache curl ca-certificates tar
+            ./volant runtime install --extras windows
+            "$(./volant runtime path)" -c "import winrm, pypsrp"
+          '
 
   # A machine with no Python and no ansible: the first playbook that needs the helper installs
   # Volant's runtime, the second installs nothing.
@@ -449,27 +425,6 @@ jobs:
           ./volant runtime install --extras windows
           "$(./volant runtime path)" -c "import winrm, pypsrp"
           ./volant runtime status | grep -q "extras: windows"
-
-  # The same on a musl machine, whose triple pins its own wheels.
-  runtime-musl:
-    needs: runtime-binary
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    container: docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
-    steps:
-      - name: Install curl and tar, the tools the download needs
-        run: apk add --no-cache curl ca-certificates tar
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: runtime-clean
-          path: dist
-      - name: The windows extras install with the runtime
-        working-directory: dist
-        run: |
-          set -eu
-          chmod +x volant
-          ./volant runtime install --extras windows
-          "$(./volant runtime path)" -c "import winrm, pypsrp"
 
   # Ordinary ansible scripts on a machine with no ansible and no Python, run through the
   # `ansible-*` names. Each script compares its output with a recording of ansible-core.
@@ -566,34 +521,11 @@ jobs:
           test "$(command -v ansible)" = "$RUNNER_TEMP/volant-bin/ansible"
           ansible all -i localhost, -c local -m ping
 
-  # The static controller in an image built FROM scratch: no libc, no shell, no /etc/passwd.
-  scratch:
-    needs: runtime-binary
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
-        with:
-          tool: just
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: runtime-clean
-          path: dist
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends busybox-static
-      - run: just scratch-test dist/volant
-
   # The glibc controller as a release builds it: cargo-zigbuild, with the glibc floor of the
   # release in the target. aarch64 is built here too and checked on its ELF tables.
   glibc-floor:
     needs: changes
     if: needs.changes.outputs.build == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [x86_64, aarch64]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -608,7 +540,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-          target: ${{ matrix.arch }}-unknown-linux-gnu
+          target: x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu
           rustflags: ""
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
@@ -617,16 +549,23 @@ jobs:
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: cargo-zigbuild@0.23.4,just
+      # Both architectures in one job, one after the other: the second reuses the zig toolchain and
+      # the build scripts of the first.
       - name: Build the controller against glibc 2.17
         env:
-          TARGET: ${{ matrix.arch }}-unknown-linux-gnu
           # The setup action sets CARGO_BUILD_WARNINGS to deny for every later step.
           CARGO_BUILD_WARNINGS: warn
-        run: cargo zigbuild --locked -p volant --release --target "$TARGET.2.17"
+        run: |
+          set -euo pipefail
+          for arch in x86_64 aarch64; do
+            cargo zigbuild --locked -p volant --release --target "$arch-unknown-linux-gnu.2.17"
+          done
       - name: The controller needs no glibc symbol above the floor
-        env:
-          TARGET: ${{ matrix.arch }}-unknown-linux-gnu
-        run: just link-check "$TARGET=target/$TARGET/release/volant" "$TARGET=target/$TARGET/release/volant-playbook"
+        run: |
+          set -euo pipefail
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            just link-check "$target=target/$target/release/volant" "$target=target/$target/release/volant-playbook"
+          done
 
   # Two halves on two runners, each with the same sshd, Python and collections: the tests over
   # ssh, and the goldens and scenarios that need sudo, systemd or the recorded ansible-core.
@@ -729,18 +668,6 @@ jobs:
           # run on. This runner is thrown away with the job, so they may use its localhost.
           VOLANT_NATIVE_TESTS_ON_LOCALHOST: "1"
 
-  # The name the main ruleset requires, for the two halves of the ssh tests.
-  ssh:
-    needs: ssh-tests
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - env:
-          RESULT: ${{ needs.ssh-tests.result }}
-        run: |
-          case "$RESULT" in success | skipped) ;; *) echo "the ssh tests ended $RESULT"; exit 1 ;; esac
-
   containers:
     name: containers (${{ matrix.runtimes }})
     needs: changes
@@ -829,21 +756,15 @@ jobs:
       - signoff
       - site
       - lint
+      - builds
       - test
-      - macos
       - refactor-guard
-      - musl
-      - msrv
-      - publish-dry-run
       - runtime-binary
       - runtime-clean
-      - runtime-musl
       - command-names
       - setup-action
-      - scratch
       - glibc-floor
       - ssh-tests
-      - ssh
       - containers
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest

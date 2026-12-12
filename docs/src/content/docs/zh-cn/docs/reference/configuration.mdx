@@ -1,5 +1,5 @@
 ---
-sourceHash: 1e492168f34d
+sourceHash: 9ae2e9deace0
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -347,6 +347,17 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 <Option name="skip" id="tags-skip" flag="--skip-tags" env="ANSIBLE_SKIP_TAGS">
   默认跳过的 tag。`--skip-tags` 会追加到这个列表。
 </Option>
+
+## 不起作用的设置
+
+ansible-core 的这些设置在这里不会改变任何行为。
+
+- `jinja2_extensions`、`null_representation`、`error_on_undefined_vars` 和 `[jinja2] dont_type_filters` 已弃用，不起任何作用。Volant 会像 ansible-core 一样发出警告。
+- `action_warnings` 和 `system_warnings`：关闭它们后，ansible-core 2.19.12 打印的模块警告和清单警告没有变化。
+- `allow_embedded_templates`、`invalid_task_attribute_failed` 和 `playbook_vars_root`：对字符串中的模板、未知的 play 关键字和导入的 playbook，修改这些设置后 ansible-core 2.19.12 的结果相同。
+- `agnostic_become_prompt` 改变 `sudo` 提示符的文本，而 Volant 使用自己的提示符。
+- `log_filter` 过滤 Python 日志记录器，控制节点上没有这样的记录器。
+- `become_plugins` 指定 become 插件目录。Volant 只运行它认识的提权方式。
 
 ## [volant]
 

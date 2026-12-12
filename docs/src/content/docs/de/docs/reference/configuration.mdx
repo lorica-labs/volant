@@ -1,5 +1,5 @@
 ---
-sourceHash: 1e492168f34d
+sourceHash: 9ae2e9deace0
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -347,6 +347,17 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 <Option name="skip" id="tags-skip" flag="--skip-tags" env="ANSIBLE_SKIP_TAGS">
   Standardmäßig übersprungene Tags. `--skip-tags` ergänzt diese Liste.
 </Option>
+
+## Einstellungen ohne Wirkung
+
+Diese Einstellungen von ansible-core ändern hier nichts.
+
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` und `[jinja2] dont_type_filters` sind veraltet und bewirken nichts. Volant warnt davor wie ansible-core.
+- `action_warnings` und `system_warnings`: ansible-core 2.19.12 gab auch mit abgeschalteten Einstellungen dieselben Modul- und Inventarwarnungen aus.
+- `allow_embedded_templates`, `invalid_task_attribute_failed` und `playbook_vars_root`: ansible-core 2.19.12 lieferte mit geänderten Werten dasselbe Ergebnis, bei einem Template in einer Zeichenkette, einem unbekannten Play-Schlüsselwort und einem importierten Playbook.
+- `agnostic_become_prompt` ändert den Text der `sudo`-Eingabeaufforderung, und Volant setzt seinen eigenen.
+- `log_filter` filtert Python-Logger, und der Controller hat keine.
+- `become_plugins` nennt ein Verzeichnis mit Become-Plugins. Volant führt nur die Methoden aus, die es kennt.
 
 ## [volant]
 

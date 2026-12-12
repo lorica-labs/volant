@@ -347,6 +347,17 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Tags skipped by default. `--skip-tags` adds to this list.
 </Option>
 
+## Settings with no effect
+
+These settings of ansible-core change nothing here.
+
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` and `[jinja2] dont_type_filters` are deprecated and do nothing. Volant warns about them as ansible-core does.
+- `action_warnings` and `system_warnings`: ansible-core 2.19.12 printed the same module and inventory warnings with them off.
+- `allow_embedded_templates`, `invalid_task_attribute_failed` and `playbook_vars_root`: ansible-core 2.19.12 gave the same result with them changed, for a template inside a string, an unknown play keyword and an imported playbook.
+- `agnostic_become_prompt` changes the text of the `sudo` prompt, and Volant sets its own.
+- `log_filter` filters Python loggers, and the controller has none.
+- `become_plugins` names a directory of become plugins. Volant runs only the methods it knows.
+
 ## [volant]
 
 Ansible ignores this section, so one `ansible.cfg` can carry it and still drive both engines. `ansible-config validate` is the exception, see [Cross-host batching](/docs/hosts/batching/#turning-it-on).

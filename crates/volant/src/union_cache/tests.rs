@@ -926,7 +926,7 @@ fn a_relative_path_or_a_file_under_the_directory_pins_the_key() {
     let cfg = |path: &Path| reads_through(cwd, &[], &[(path.to_path_buf(), Vec::new())], &[]);
     assert!(cfg(Path::new("./ansible.cfg")));
     assert!(cfg(&cwd.join("conf/ansible.cfg")));
-    assert!(!cfg(Path::new("/etc/ansible/ansible.cfg")));
+    assert!(!cfg(&crate::dirs::system_config().join("ansible.cfg")));
     let play = cwd.join("play");
     fs::create_dir(&play).unwrap();
     let dirs = |dirs: &[PathBuf]| reads_through(cwd, &[], &[], dirs);

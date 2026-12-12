@@ -1,5 +1,5 @@
 ---
-sourceHash: e38ef2d6754c
+sourceHash: d6b9c8681a67
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -23,6 +23,22 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 对于每个设置，环境变量优先于文件，命令行选项又优先于两者。Volant 用不到的键会被忽略，就像 Ansible 忽略它用不到的键一样。
 
 存在但无法读取的文件会被跳过，运行使用默认值继续。Volant 会先打印一条警告，这一点 Ansible 不会做：你写的文件进程却打不开，值得提示一行，而警告不会改变退出码。
+
+### 在 Windows 上
+
+从 PowerShell 或 `cmd` 启动的 `volant.exe` 没有 `HOME`，也没有 `XDG_*` 变量，因此它在 Windows 的位置中查找。ansible-core 不能在 Windows 上运行，所以这些位置由 Volant 自己决定：
+
+| 内容 | Linux 和 macOS | Windows |
+|---|---|---|
+| 主目录（`~`） | `HOME` | `USERPROFILE`，否则为 `HOMEDRIVE` 加 `HOMEPATH` |
+| 最后查找的 `ansible.cfg` | `/etc/ansible/ansible.cfg` | `%PROGRAMDATA%\ansible\ansible.cfg` |
+| 默认 inventory | `/etc/ansible/hosts` | `%PROGRAMDATA%\ansible\hosts` |
+| 默认角色 | `~/.ansible/roles`、`/usr/share/ansible/roles`、`/etc/ansible/roles` | `%USERPROFILE%\.ansible\roles`、`%PROGRAMDATA%\ansible\roles` |
+| 默认 collections | `~/.ansible/collections`、`/usr/share/ansible/collections` | `%USERPROFILE%\.ansible\collections`、`%PROGRAMDATA%\ansible\collections` |
+| Agent 与 union | `$XDG_CACHE_HOME/volant`，否则为 `~/.cache/volant` | `%LOCALAPPDATA%\volant\cache` |
+| Volant 自己的数据 | `$XDG_DATA_HOME/volant`，否则为 `~/.local/share/volant`（macOS 上为 `~/Library/Application Support/volant`） | `%LOCALAPPDATA%\volant` |
+
+在 Windows 上，目录列表（`roles_path`、`collections_path`、`ANSIBLE_LIBRARY`、`-M`）用 `;` 分隔，因为 `C:\x:D:\y` 不是一个列表。Volant 输出的路径使用 `\`，与 Windows 返回的一致。受管主机上的路径（例如 `dest`）保留 `/`。
 
 ## [colors]
 

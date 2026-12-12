@@ -29,7 +29,7 @@ pub(crate) fn search_paths(
     name: &str,
 ) -> Vec<PathBuf> {
     let named = Path::new(name);
-    if named.is_absolute() {
+    if crate::dirs::is_absolute(named) {
         return vec![named.to_path_buf()];
     }
     let under = name.split('/').next() != Some(subdir);
@@ -47,7 +47,7 @@ pub(crate) fn search_paths(
 /// about `remote_src`. An absolute name is not searched for, so the list is left out.
 pub(crate) fn not_found(name: &str, searched: &[PathBuf]) -> String {
     let hint = "If you are using a module and expect the file to exist on the remote, see the remote_src option";
-    if Path::new(name).is_absolute() {
+    if crate::dirs::is_absolute(Path::new(name)) {
         return format!(
             "Could not find or access '{name}' on the Ansible Controller.
 {hint}"
@@ -152,7 +152,7 @@ fn inside_task_directories(origin: &Origin, playbook_dir: &Path, subdir: &str, n
         .flat_map(|base| [base.join("files"), base.join("templates")])
         .collect();
     let under = |path: &Path| roots.iter().any(|root| path.starts_with(root));
-    if named.is_absolute() {
+    if crate::dirs::is_absolute(named) {
         return !name.contains('$') && under(named);
     }
     search_paths(origin, playbook_dir, subdir, name)

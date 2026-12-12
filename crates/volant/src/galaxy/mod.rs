@@ -147,7 +147,7 @@ pub fn collections_path_warning(path: &Path, configured: &[PathBuf]) -> Option<S
     let joined: Vec<_> = configured.iter().map(|p| p.to_string_lossy()).collect();
     Some(format!(
         "The specified collections path '{text}' is not part of the configured Ansible collections paths '{}'. The installed collection will not be picked up in an Ansible run, unless within a playbook-adjacent collections directory.",
-        joined.join(":")
+        joined.join(crate::dirs::LIST_SEPARATOR_TEXT)
     ))
 }
 

@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::paths::{expand_home, path_list};
+use super::paths::path_list;
 use super::tag_list;
 
 /// Which vars plugins load, as `ansible.cfg` and the environment say.
@@ -24,12 +24,8 @@ pub struct VarsPlugins {
 
 impl Default for VarsPlugins {
     fn default() -> Self {
-        let cwd = Path::new("");
         Self {
-            dirs: ["~/.ansible/plugins/vars", "/usr/share/ansible/plugins/vars"]
-                .iter()
-                .map(|dir| expand_home(dir, cwd))
-                .collect(),
+            dirs: crate::dirs::default_plugin_dirs("vars"),
             enabled: vec!["host_group_vars".to_string()],
             run: "demand".to_string(),
             host_group_vars_stage: None,

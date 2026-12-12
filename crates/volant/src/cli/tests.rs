@@ -29,8 +29,8 @@ fn facts_takes_one_of_three_words() {
     assert_eq!(err.kind(), clap::error::ErrorKind::InvalidValue, "{err}");
 }
 
-/// `-M` and `--module-path` repeat and take colon lists; a later one goes in front, and the order
-/// inside one stays.
+/// `-M` and `--module-path` repeat and take lists (`:` between entries, `;` on Windows); a later
+/// one goes in front, and the order inside one stays.
 #[rstest::rstest]
 #[case::one(&["-M", "/a"], &["/a"])]
 #[case::list(&["--module-path", "/a::/b"], &["/a", "/b"])]
@@ -39,11 +39,24 @@ fn module_path_goes_in_front_in_the_reference_order(
     #[case] flags: &[&str],
     #[case] expected: &[&str],
 ) {
-    let args =
-        PlaybookArgs::try_parse_from(["volant"].iter().chain(flags).chain(&["site.yml"])).unwrap();
+    let flags: Vec<String> = flags
+        .iter()
+        .map(|flag| flag.replace(':', &crate::dirs::LIST_SEPARATOR.to_string()))
+        .collect();
+    let args = PlaybookArgs::try_parse_from(
+        ["volant"]
+            .into_iter()
+            .chain(flags.iter().map(String::as_str))
+            .chain(["site.yml"]),
+    )
+    .unwrap();
     let dirs: Vec<String> = module_path_dirs(&args)
         .iter()
         .map(|d| d.display().to_string())
+        .collect();
+    let expected: Vec<String> = expected
+        .iter()
+        .map(|path| crate::testing::native_text(path))
         .collect();
     assert_eq!(dirs, expected);
 }

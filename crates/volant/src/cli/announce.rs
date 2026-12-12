@@ -438,7 +438,7 @@ pub(super) fn module_path_dirs(args: &PlaybookArgs) -> Vec<PathBuf> {
     args.module_path
         .iter()
         .rev()
-        .flat_map(|list| list.split(':'))
+        .flat_map(|list| list.split(crate::dirs::LIST_SEPARATOR))
         .filter(|part| !part.is_empty())
         .map(|part| std::path::absolute(part).unwrap_or_else(|_| PathBuf::from(part)))
         .collect()

@@ -53,8 +53,12 @@ fn the_playbook_and_task_path_lines_show_at_vv(#[case] level: u8, #[case] shown:
     });
     let lines: Vec<&str> = out.lines().filter(|l| !l.is_empty()).collect();
     assert_eq!(lines.len(), shown.len(), "{out}");
+    let path = crate::testing::native_text("/abs/p.yml");
     for (line, start) in lines.iter().zip(shown) {
-        assert!(line.starts_with(start), "{line}");
+        assert!(
+            line.starts_with(&start.replace("/abs/p.yml", &path)),
+            "{line}"
+        );
     }
 }
 
@@ -82,7 +86,11 @@ fn the_failure_path_shows_below_vv_when_asked(
         r.failure_path(has_origin.then_some(&origin));
     });
     assert_eq!(out.lines().count(), lines, "{out}");
-    assert!(lines == 0 || out == "task path: /abs/p.yml:4\n", "{out}");
+    let path = crate::testing::native_text("/abs/p.yml");
+    assert!(
+        lines == 0 || out == format!("task path: {path}:4\n"),
+        "{out}"
+    );
 }
 
 /// The source lines under `Origin:`, read the way Python's text mode reads them, and what

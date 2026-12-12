@@ -36,6 +36,7 @@ pub mod cli;
 pub(crate) mod collection;
 pub(crate) mod compile;
 pub(crate) mod config;
+pub(crate) mod dirs;
 pub(crate) mod executor;
 pub(crate) mod fact_cache;
 pub(crate) mod facts_read;

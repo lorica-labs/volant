@@ -133,7 +133,7 @@ fn run_id() -> &'static str {
 pub fn control_dir() -> Option<PathBuf> {
     // SAFETY: `geteuid` reads the calling process's own credentials and cannot fail.
     let uid = unsafe { libc::geteuid() };
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
+    let runtime = crate::dirs::runtime_dir();
     control_dir_in(runtime.as_deref(), Path::new("/tmp"), uid)
         .map_err(|why| eprintln!("[WARNING]: ssh connections are not shared: {why}"))
         .ok()

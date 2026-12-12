@@ -30,31 +30,37 @@ print(yaml.__version__ + libyaml)
 /// when it has none: nothing is installed to print a version. The search paths read the
 /// environment and the defaults, and not `library` or `collections_path` of `ansible.cfg`.
 pub(super) fn block(program: &str, modules: &[PathBuf]) -> String {
-    let home = std::env::var("ANSIBLE_HOME")
-        .ok()
-        .filter(|h| !h.is_empty())
-        .or_else(|| std::env::var("HOME").ok().map(|h| format!("{h}/.ansible")))
-        .unwrap_or_else(|| "~/.ansible".to_string());
+    let home = crate::dirs::ansible_home().unwrap_or_else(|| PathBuf::from("~/.ansible"));
+    let under = |base: &Path, rel: &[&str]| {
+        rel.iter()
+            .fold(base.to_path_buf(), |path, part| path.join(part))
+            .display()
+            .to_string()
+    };
+    let share = crate::dirs::system_share();
     let listed = |name: &str| {
-        std::env::var(name)
-            .ok()
-            .filter(|v| !v.is_empty())
-            .map(|v| v.split(':').map(str::to_string).collect::<Vec<_>>())
+        std::env::var(name).ok().filter(|v| !v.is_empty()).map(|v| {
+            v.split(crate::dirs::LIST_SEPARATOR)
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
     };
     let mut search: Vec<String> = modules.iter().map(|d| d.display().to_string()).collect();
     search.extend(listed("ANSIBLE_LIBRARY").unwrap_or_else(|| {
-        vec![
-            format!("{home}/plugins/modules"),
-            "/usr/share/ansible/plugins/modules".to_string(),
-        ]
+        std::iter::once(under(&home, &["plugins", "modules"]))
+            .chain(
+                share
+                    .iter()
+                    .map(|share| under(share, &["plugins", "modules"])),
+            )
+            .collect()
     }));
     let collections = listed("ANSIBLE_COLLECTIONS_PATH")
         .or_else(|| listed("ANSIBLE_COLLECTIONS_PATHS"))
         .unwrap_or_else(|| {
-            vec![
-                format!("{home}/collections"),
-                "/usr/share/ansible/collections".to_string(),
-            ]
+            std::iter::once(under(&home, &["collections"]))
+                .chain(share.iter().map(|share| under(share, &["collections"])))
+                .collect()
         });
     let search = search
         .iter()
@@ -77,7 +83,7 @@ pub(super) fn block(program: &str, modules: &[PathBuf]) -> String {
     }
     lines.push(format!(
         "  ansible collection location = {}",
-        collections.join(":")
+        collections.join(crate::dirs::LIST_SEPARATOR_TEXT)
     ));
     lines.push(format!(
         "  executable location = {}",

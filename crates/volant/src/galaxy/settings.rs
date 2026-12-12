@@ -177,14 +177,5 @@ impl<'a> Settings<'a> {
 
 /// `ANSIBLE_HOME`, `~/.ansible` by default.
 pub fn ansible_home() -> PathBuf {
-    std::env::var_os("ANSIBLE_HOME").map_or_else(
-        || {
-            std::env::var_os("HOME")
-                .or_else(|| std::env::var_os("USERPROFILE"))
-                .map(PathBuf::from)
-                .unwrap_or_default()
-                .join(".ansible")
-        },
-        PathBuf::from,
-    )
+    crate::dirs::ansible_home().unwrap_or_else(|| PathBuf::from(".ansible"))
 }

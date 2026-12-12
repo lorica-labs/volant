@@ -1,5 +1,5 @@
 ---
-sourceHash: 3b86b768e366
+sourceHash: 07a29757962b
 title: Installation
 description: Installez Volant en une commande, vérifiez ce dont le contrôleur et les hôtes ont besoin, et gardez-le à jour.
 ---
@@ -91,6 +91,8 @@ Une version contient deux exécutables. `volant` embarque les agents qu'il envoi
 | `ansible`, `ansible-vault` et les sept autres noms | Des liens facultatifs vers `volant`, seulement avec `--shims`. Voir [Les noms des commandes ansible](/fr/docs/start/ansible-command-names/). |
 
 À la première utilisation, le contrôleur écrit ses agents dans `~/.cache/volant/agents/<version>/`, ou sous `$XDG_CACHE_HOME` quand elle est définie : l'agent de votre propre machine, utilisé par `ansible_connection=local`, et ceux qu'il envoie aux hôtes Linux x86_64 et arm64. Les exécutions suivantes les réutilisent, et une copie qui ne correspond pas à l'agent intégré au contrôleur est réécrite.
+
+Sous Windows, le cache est dans `%LOCALAPPDATA%\volant\cache`. [Configuration](/fr/docs/reference/configuration/#sous-windows) liste tous les emplacements Windows.
 
 ## Builds et plateformes
 

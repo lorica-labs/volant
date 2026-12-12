@@ -104,7 +104,7 @@ pub fn key(
     let env: Vec<(OsString, OsString)> = std::env::vars_os().collect();
     let cfgs = configs(
         std::env::var_os("ANSIBLE_CONFIG").as_deref(),
-        std::env::var_os("HOME").as_deref().map(Path::new),
+        crate::dirs::home().as_deref(),
         Path::new("."),
     );
     let mut stamped = plugin_files(plugin_dirs, SystemTime::now())?;
@@ -265,7 +265,7 @@ fn open_without_waiting(path: &Path) -> io::Result<fs::File> {
 /// Every configuration file ansible-core's `find_ini_config_file` may pick, with its contents:
 /// `$ANSIBLE_CONFIG` as a file, or as a directory holding `ansible.cfg`, then `cwd/ansible.cfg`
 /// (not when `cwd` is world-writable, which the reference skips), `~/.ansible.cfg` and
-/// `/etc/ansible/ansible.cfg`.
+/// `/etc/ansible/ansible.cfg` ([`crate::dirs::system_config`]).
 ///
 /// All of those that exist, not the one it picks: which one wins depends on rules (a missing
 /// `ANSIBLE_CONFIG` falls through) that a copy here could get wrong, and a file hashed for
@@ -296,7 +296,7 @@ pub(super) fn configs(
     if let Some(home) = home {
         candidates.push(home.join(".ansible.cfg"));
     }
-    candidates.push(PathBuf::from("/etc/ansible/ansible.cfg"));
+    candidates.push(crate::dirs::system_config().join("ansible.cfg"));
     candidates
         .into_iter()
         .filter_map(|path| config_stamp(&path).map(|text| (path, text)))

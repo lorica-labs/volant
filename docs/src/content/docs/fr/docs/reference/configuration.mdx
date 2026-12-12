@@ -1,5 +1,5 @@
 ---
-sourceHash: e38ef2d6754c
+sourceHash: d6b9c8681a67
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -23,6 +23,22 @@ Volant ignore `./ansible.cfg` quand le répertoire de travail est accessible en 
 Pour chaque paramètre, la variable d'environnement l'emporte sur le fichier, et l'option de ligne de commande l'emporte sur les deux. Les clés que Volant n'utilise pas sont ignorées, comme Ansible ignore celles dont il ne se sert pas.
 
 Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution continue avec les valeurs par défaut. Volant affiche d'abord un avertissement, ce qu'Ansible ne fait pas : un fichier que vous avez écrit et que le processus ne peut pas ouvrir mérite une ligne, et un avertissement ne change pas le code de sortie.
+
+### Sous Windows
+
+Un `volant.exe` lancé depuis PowerShell ou `cmd` n'a ni `HOME` ni variables `XDG_*` : il cherche donc aux emplacements Windows. ansible-core ne tourne pas sous Windows, ces emplacements sont donc un choix de Volant :
+
+| Quoi | Linux et macOS | Windows |
+|---|---|---|
+| Répertoire personnel (`~`) | `HOME` | `USERPROFILE`, sinon `HOMEDRIVE` et `HOMEPATH` |
+| Dernier `ansible.cfg` cherché | `/etc/ansible/ansible.cfg` | `%PROGRAMDATA%\ansible\ansible.cfg` |
+| Inventaire par défaut | `/etc/ansible/hosts` | `%PROGRAMDATA%\ansible\hosts` |
+| Rôles par défaut | `~/.ansible/roles`, `/usr/share/ansible/roles`, `/etc/ansible/roles` | `%USERPROFILE%\.ansible\roles`, `%PROGRAMDATA%\ansible\roles` |
+| Collections par défaut | `~/.ansible/collections`, `/usr/share/ansible/collections` | `%USERPROFILE%\.ansible\collections`, `%PROGRAMDATA%\ansible\collections` |
+| Agents et unions | `$XDG_CACHE_HOME/volant`, sinon `~/.cache/volant` | `%LOCALAPPDATA%\volant\cache` |
+| Données de Volant | `$XDG_DATA_HOME/volant`, sinon `~/.local/share/volant` (`~/Library/Application Support/volant` sous macOS) | `%LOCALAPPDATA%\volant` |
+
+Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`) est séparée par `;` sous Windows, car `C:\x:D:\y` n'est pas une liste. Les chemins que Volant affiche utilisent `\`, comme Windows les renvoie. Les chemins sur un hôte géré, comme `dest`, gardent leurs `/`.
 
 ## [colors]
 

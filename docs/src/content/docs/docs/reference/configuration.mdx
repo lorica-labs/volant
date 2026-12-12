@@ -23,6 +23,22 @@ For each setting, the environment variable beats the file, and the command-line 
 
 A file that exists but cannot be read is skipped, and the run continues with the defaults. Volant prints a warning first, which Ansible does not: a file you wrote that the process cannot open deserves a line, and a warning does not change the exit code.
 
+### On Windows
+
+A `volant.exe` started from PowerShell or `cmd` has no `HOME` and no `XDG_*` variables, so it looks in the Windows locations instead. ansible-core does not run on Windows, so these locations are Volant's own choice:
+
+| What | Linux and macOS | Windows |
+|---|---|---|
+| Home (`~`) | `HOME` | `USERPROFILE`, else `HOMEDRIVE` and `HOMEPATH` |
+| Last `ansible.cfg` searched | `/etc/ansible/ansible.cfg` | `%PROGRAMDATA%\ansible\ansible.cfg` |
+| Default inventory | `/etc/ansible/hosts` | `%PROGRAMDATA%\ansible\hosts` |
+| Default roles | `~/.ansible/roles`, `/usr/share/ansible/roles`, `/etc/ansible/roles` | `%USERPROFILE%\.ansible\roles`, `%PROGRAMDATA%\ansible\roles` |
+| Default collections | `~/.ansible/collections`, `/usr/share/ansible/collections` | `%USERPROFILE%\.ansible\collections`, `%PROGRAMDATA%\ansible\collections` |
+| Agents and unions | `$XDG_CACHE_HOME/volant`, else `~/.cache/volant` | `%LOCALAPPDATA%\volant\cache` |
+| Volant's own data | `$XDG_DATA_HOME/volant`, else `~/.local/share/volant` (`~/Library/Application Support/volant` on macOS) | `%LOCALAPPDATA%\volant` |
+
+A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`) is separated by `;` on Windows, because `C:\x:D:\y` is not a list. The paths Volant prints use `\`, as Windows returns them. Paths on a managed host, such as `dest`, keep their `/`.
+
 ## [colors]
 
 <Option name="colors" id="colors" env="ANSIBLE_COLOR_*">

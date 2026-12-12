@@ -157,7 +157,7 @@ fn a_dest_a_host_named_is_written_unless_the_protection_is_on(
     let (subs, result) = drive(plugin.as_mut(), b"x", "/etc/one.txt");
     if written {
         assert_eq!(result["changed"], json!(true), "{result}");
-        let file = dest.join("probe-hostname/etc/one.txt");
+        let file = dest.join("probe-hostname").join("etc").join("one.txt");
         assert_eq!(std::fs::read(file).unwrap(), b"x");
         return;
     }
@@ -206,7 +206,12 @@ fn a_dest_a_host_named_is_written_inside_the_directories() {
     let (subs, result) = fetch_named(&dest, &dirs);
     assert_eq!(modules(&subs), ["stat", "slurp"], "{result}");
     assert_eq!(result["changed"], json!(true), "{result}");
-    let written = allowed.join("new/dir/probe-hostname/etc/one.txt");
+    let written = allowed
+        .join("new")
+        .join("dir")
+        .join("probe-hostname")
+        .join("etc")
+        .join("one.txt");
     assert_eq!(std::fs::read(written).unwrap(), b"x");
 }
 
@@ -322,7 +327,7 @@ fn a_link_planted_after_the_first_check_is_seen_before_the_write(
     let dir_guard = scratch();
     let dir = dir_guard.path().canonicalize().unwrap();
     let (allowed, outside) = (dir.join("allowed"), dir.join("outside"));
-    std::fs::create_dir_all(allowed.join("slot/probe-hostname")).unwrap();
+    std::fs::create_dir_all(allowed.join("slot").join("probe-hostname")).unwrap();
     std::fs::create_dir_all(&outside).unwrap();
     std::fs::set_permissions(&allowed, std::fs::Permissions::from_mode(0o755)).unwrap();
     let untrusted: BTreeSet<String> = ["dest".to_string()].into();
@@ -354,10 +359,18 @@ fn a_src_that_climbs_out_of_dest_is_refused_and_nothing_is_written() {
     let dir = dir_guard.path().to_path_buf();
     let marker = dir.join("esc.txt");
     let dest = dir.join("fetched");
+    // A host path: the marker's directories below the root, written with `/`.
+    let below: Vec<String> = marker
+        .components()
+        .filter_map(|part| match part {
+            Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect();
     let climb = format!(
         "{}{}",
         "../".repeat(dest.components().count() + 8),
-        marker.display().to_string().trim_start_matches('/')
+        below.join("/")
     );
     for escalated in [false, true] {
         let mut plugin = start_with(
@@ -463,7 +476,7 @@ fn a_symlink_inside_dest_never_redirects_the_write() {
     symlink(&outside, dest.join("probe-hostname")).unwrap();
     let deeper = dir.join("deeper");
     std::fs::create_dir_all(deeper.join("probe-hostname")).unwrap();
-    symlink(&outside, deeper.join("probe-hostname/etc")).unwrap();
+    symlink(&outside, deeper.join("probe-hostname").join("etc")).unwrap();
     let flat = dir.join("flat");
     std::fs::create_dir_all(&flat).unwrap();
     symlink(outside.join("target.txt"), flat.join("one.txt")).unwrap();
@@ -475,7 +488,7 @@ fn a_symlink_inside_dest_never_redirects_the_write() {
         ),
         (
             json!({"src": "/etc/one.txt", "dest": deeper.display().to_string()}),
-            deeper.join("probe-hostname/etc"),
+            deeper.join("probe-hostname").join("etc"),
         ),
         (
             json!({"src": "/etc/one.txt", "dest": format!("{}/", flat.display()), "flat": true}),
@@ -525,7 +538,12 @@ fn a_file_is_written_under_its_host_and_left_alone_once_there() {
     // The MD5 of `{{ 1 + 1 }}\n`.
     let md5 = "f02ce26468b57a0756d332b46b3d3d1a";
     let args = json!({"src": "/tmp/v/d/one.txt", "dest": dest.display().to_string()});
-    let file = dest.join("probe-hostname/tmp/v/d/one.txt");
+    let file = dest
+        .join("probe-hostname")
+        .join("tmp")
+        .join("v")
+        .join("d")
+        .join("one.txt");
 
     let mut plugin = start_plain(args.clone());
     let (subs, result) = drive(plugin.as_mut(), data, "/tmp/v/d/one.txt");
@@ -585,9 +603,12 @@ fn flat_writes_dest_or_the_name_inside_it() {
     let (_, result) = drive(plugin.as_mut(), b"one", "/tmp/v/d/one.txt");
     assert_eq!(
         result["dest"],
-        json!(dir.join("into/one.txt").display().to_string())
+        json!(dir.join("into").join("one.txt").display().to_string())
     );
-    assert_eq!(std::fs::read(dir.join("into/one.txt")).unwrap(), b"one");
+    assert_eq!(
+        std::fs::read(dir.join("into").join("one.txt")).unwrap(),
+        b"one"
+    );
 
     let mut plugin = start_plain(
         json!({"src": "/tmp/v/d/one.txt", "dest": dir.join("into").display().to_string(),
@@ -603,17 +624,17 @@ fn flat_writes_dest_or_the_name_inside_it() {
     assert!(dir.join("into").is_dir());
 
     // With the `/`, a name inside it that is itself a directory, in the reference's words.
-    std::fs::create_dir_all(dir.join("into/sub.d")).unwrap();
+    std::fs::create_dir_all(dir.join("into").join("sub.d")).unwrap();
     let mut plugin = start_plain(json!({"src": "/etc/sub.d", "dest": into, "flat": true}));
     let (_, result) = drive(plugin.as_mut(), b"three", "/etc/sub.d");
     assert_eq!(
         result["msg"],
         json!(format!(
             "calculated dest '{}' is an existing directory, use another path that does not point to an existing directory",
-            dir.join("into/sub.d").display()
+            dir.join("into").join("sub.d").display()
         ))
     );
-    assert!(dir.join("into/sub.d").is_dir());
+    assert!(dir.join("into").join("sub.d").is_dir());
 }
 
 /// A source that is not there follows `fail_on_missing`, and a directory is refused.
@@ -705,7 +726,7 @@ fn a_checksum_mismatch_writes_nothing() {
     let dir_guard = scratch();
     let dir = dir_guard.path().to_path_buf();
     let dest = dir.join("fetched");
-    let file = dest.join("probe-hostname/one.txt");
+    let file = dest.join("probe-hostname").join("one.txt");
     for validate in [true, false] {
         let mut plugin = start_plain(json!({"src": "/one.txt",
             "dest": dest.display().to_string(), "validate_checksum": validate}));
@@ -737,7 +758,7 @@ fn a_failed_write_leaves_no_temporary_file() {
     let dir_guard = scratch();
     let dir = dir_guard.path().to_path_buf();
     let dest = dir.join("fetched");
-    let file = dest.join("probe-hostname/one.txt");
+    let file = dest.join("probe-hostname").join("one.txt");
     std::fs::create_dir_all(&file).unwrap();
     let mut plugin = start_plain(json!({"src": "/one.txt", "dest": dest.display().to_string()}));
     let (_, result) = drive(plugin.as_mut(), b"x", "/one.txt");
@@ -850,7 +871,7 @@ fn a_host_directory_a_host_named_is_refused_only_when_the_protection_is_on(
     if written {
         assert_eq!(done["changed"], json!(true), "{done}");
         assert_eq!(
-            std::fs::read(dest.join("other-host/etc/one.txt")).unwrap(),
+            std::fs::read(dest.join("other-host").join("etc").join("one.txt")).unwrap(),
             b"x"
         );
         return;
@@ -899,7 +920,10 @@ fn a_path_is_normalised_without_the_file_system() {
     assert_eq!(absolute("out", pb), Path::new("/pb/out"));
     assert_eq!(absolute("/abs", pb), Path::new("/abs"));
     let home = PathBuf::from(std::env::var_os("HOME").expect("HOME is set"));
-    assert_eq!(absolute("~/.kube/config", pb), home.join(".kube/config"));
+    assert_eq!(
+        absolute("~/.kube/config", pb),
+        home.join(".kube").join("config")
+    );
     assert_eq!(absolute("~", pb), home);
 }
 

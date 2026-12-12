@@ -1,5 +1,5 @@
 ---
-sourceHash: e38ef2d6754c
+sourceHash: d6b9c8681a67
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -23,6 +23,22 @@ Volant überspringt `./ansible.cfg`, wenn das Arbeitsverzeichnis für andere Ben
 Für jede Einstellung schlägt die Umgebungsvariable die Datei, und die Kommandozeilenoption schlägt beide. Schlüssel, die Volant nicht verwendet, werden ignoriert, so wie Ansible die ignoriert, die es nicht verwendet.
 
 Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und der Lauf geht mit den Standardwerten weiter. Volant gibt zuvor eine Warnung aus, was Ansible nicht tut: Eine Datei, die Sie geschrieben haben und die der Prozess nicht öffnen kann, verdient eine Zeile, und eine Warnung ändert den Exit-Code nicht.
+
+### Unter Windows
+
+Ein aus PowerShell oder `cmd` gestartetes `volant.exe` hat weder `HOME` noch `XDG_*`-Variablen und sucht deshalb an den Windows-Orten. ansible-core läuft nicht unter Windows, daher wählt Volant diese Orte selbst:
+
+| Was | Linux und macOS | Windows |
+|---|---|---|
+| Home-Verzeichnis (`~`) | `HOME` | `USERPROFILE`, sonst `HOMEDRIVE` und `HOMEPATH` |
+| Letzte gesuchte `ansible.cfg` | `/etc/ansible/ansible.cfg` | `%PROGRAMDATA%\ansible\ansible.cfg` |
+| Standard-Inventar | `/etc/ansible/hosts` | `%PROGRAMDATA%\ansible\hosts` |
+| Standard-Rollen | `~/.ansible/roles`, `/usr/share/ansible/roles`, `/etc/ansible/roles` | `%USERPROFILE%\.ansible\roles`, `%PROGRAMDATA%\ansible\roles` |
+| Standard-Collections | `~/.ansible/collections`, `/usr/share/ansible/collections` | `%USERPROFILE%\.ansible\collections`, `%PROGRAMDATA%\ansible\collections` |
+| Agents und Unions | `$XDG_CACHE_HOME/volant`, sonst `~/.cache/volant` | `%LOCALAPPDATA%\volant\cache` |
+| Volants eigene Daten | `$XDG_DATA_HOME/volant`, sonst `~/.local/share/volant` (`~/Library/Application Support/volant` unter macOS) | `%LOCALAPPDATA%\volant` |
+
+Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`) wird unter Windows mit `;` getrennt, denn `C:\x:D:\y` ist keine Liste. Die Pfade, die Volant ausgibt, verwenden `\`, wie Windows sie liefert. Pfade auf einem verwalteten Host, etwa `dest`, behalten ihr `/`.
 
 ## [colors]
 

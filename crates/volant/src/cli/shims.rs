@@ -102,9 +102,8 @@ fn default_dir() -> Result<PathBuf, String> {
     if let Some(dir) = std::env::var_os("VOLANT_BIN_DIR").filter(|dir| !dir.is_empty()) {
         return Ok(PathBuf::from(dir));
     }
-    std::env::var_os("HOME")
-        .filter(|home| !home.is_empty())
-        .map(|home| PathBuf::from(home).join(".local/bin"))
+    crate::dirs::home()
+        .map(|home| home.join(".local").join("bin"))
         .ok_or_else(|| "neither VOLANT_BIN_DIR nor HOME is set: pass --dir".to_string())
 }
 

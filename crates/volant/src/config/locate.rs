@@ -21,7 +21,8 @@ pub(super) struct Located {
     pub(super) skipped: bool,
 }
 /// `ANSIBLE_CONFIG`, then `./ansible.cfg` unless the working directory is world-writable,
-/// `~/.ansible.cfg`, `/etc/ansible/ansible.cfg`.
+/// `~/.ansible.cfg`, `/etc/ansible/ansible.cfg` (`%PROGRAMDATA%\ansible\ansible.cfg` on
+/// Windows).
 pub(crate) fn locate() -> Option<PathBuf> {
     current().path
 }
@@ -39,12 +40,12 @@ pub(crate) fn helper_config() -> Option<PathBuf> {
 
 /// The search for this process: its environment and its working directory.
 pub(super) fn current() -> Located {
-    let home = super::paths::home();
+    let home = crate::dirs::home();
     find(
         std::env::var_os("ANSIBLE_CONFIG").as_deref(),
         Path::new("."),
         home.as_deref(),
-        Path::new("/etc/ansible/ansible.cfg"),
+        &crate::dirs::system_config().join("ansible.cfg"),
     )
 }
 

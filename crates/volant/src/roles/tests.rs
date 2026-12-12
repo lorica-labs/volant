@@ -123,7 +123,7 @@ fn a_missing_role_names_every_path_and_exits_1() {
 fn a_dependency_is_found_beside_its_owner() {
     let tmp = tree();
     let dir = tmp.path().to_path_buf();
-    let owner = dir.join("roles/apps/pc");
+    let owner = dir.join("roles").join("apps").join("pc");
     std::fs::create_dir_all(owner.join("calico/tasks")).unwrap();
     let search = RoleSearch::new(&dir, &Config::default());
     assert!(
@@ -140,8 +140,12 @@ fn a_dependency_is_found_beside_its_owner() {
             .locate_dependency("pc/nosuch", &owner, &["acme.demo".to_string()])
             .unwrap_err()
     );
-    let tail = format!("{}:{}", dir.join("roles/apps").display(), dir.display());
-    assert!(text.contains("in acme.demo:ansible.legacy:"), "{text}");
+    let tail = crate::testing::path_list(&[
+        &dir.join("roles").join("apps").display().to_string(),
+        &dir.display().to_string(),
+    ]);
+    let listed = crate::testing::path_list(&["in acme.demo", "ansible.legacy", ""]);
+    assert!(text.contains(&listed), "{text}");
     assert!(text.ends_with(&tail), "{text}");
 }
 
@@ -150,9 +154,10 @@ fn a_dependency_is_found_beside_its_owner() {
 #[test]
 fn the_playbook_directory_is_searched_by_its_folded_name() {
     let search = RoleSearch::new(Path::new("/w/other/../play/./sub"), &Config::default());
-    assert_eq!(search.paths[0], Path::new("/w/play/sub/roles"));
-    assert_eq!(search.paths.last().unwrap(), Path::new("/w/play/sub"));
-    assert_eq!(search.collections[0], Path::new("/w/play/sub/collections"));
+    let native = crate::testing::native;
+    assert_eq!(search.paths[0], native("/w/play/sub/roles"));
+    assert_eq!(*search.paths.last().unwrap(), native("/w/play/sub"));
+    assert_eq!(search.collections[0], native("/w/play/sub/collections"));
 }
 
 /// A three-part name is looked for in the collections, beside the playbook first.
@@ -368,9 +373,28 @@ fn check_from(sub: &str, from: &str, want: Result<&str, &str>) {
         }
         Err(refusal) => {
             let err = loaded.expect_err("the name must be refused");
-            assert_eq!(format!("{err:#}"), refusal.replace("{root}", &root));
+            assert_eq!(
+                format!("{err:#}"),
+                as_shown(&refusal.replace("{root}", &root))
+            );
         }
     }
+}
+
+/// `text` with each quoted path as the controller prints it: made absolute, which on Windows also
+/// folds `..` and writes `\`.
+fn as_shown(text: &str) -> String {
+    if !cfg!(windows) {
+        return text.to_string();
+    }
+    text.split('\'')
+        .enumerate()
+        .map(|(index, part)| match std::path::absolute(part) {
+            Ok(path) if index % 2 == 1 => path.display().to_string(),
+            _ => part.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("'")
 }
 
 /// The reference folds the text of the path and never resolves a link, so a link inside the

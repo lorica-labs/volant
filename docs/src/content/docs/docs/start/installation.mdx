@@ -91,6 +91,8 @@ The release has two executables. `volant` carries the agents it uploads to your 
 
 On first use, the controller writes its agents to `~/.cache/volant/agents/<version>/`, or under `$XDG_CACHE_HOME` when it is set: the agent for your own machine, used by `ansible_connection=local`, and the ones it uploads to x86_64 and arm64 Linux hosts. Later runs reuse them, and a copy that does not match the agent built into the controller is written again.
 
+On Windows the cache is `%LOCALAPPDATA%\volant\cache`. [Configuration](/docs/reference/configuration/#on-windows) lists every Windows location.
+
 ## Builds and platforms
 
 Every release has one archive per platform. Linux has a static build and a glibc build. macOS has one build, which links the system libraries.

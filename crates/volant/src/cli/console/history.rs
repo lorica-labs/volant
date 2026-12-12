@@ -8,7 +8,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 pub(super) fn path() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".ansible-console_history"))
+    crate::dirs::home().map(|home| home.join(".ansible-console_history"))
 }
 
 /// The commands of the file, oldest first; nothing when it cannot be read.

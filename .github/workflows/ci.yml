@@ -580,8 +580,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      # As in the test job: most of these tests wait on sshd, sudo or a child process.
-      NEXTEST_TEST_THREADS: 8
+      # Twice the test job's: most of these tests wait on sshd, sudo or a child process, and at
+      # eight the needs half kept every thread busy for over three minutes.
+      NEXTEST_TEST_THREADS: 16
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

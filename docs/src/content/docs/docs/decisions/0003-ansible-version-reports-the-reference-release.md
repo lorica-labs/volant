@@ -1,6 +1,6 @@
 ---
 title: "`ansible_version` reports the reference ansible-core release"
-description: "Decision record 0003."
+description: "Why ansible_version reports the ansible-core release Volant reproduces, and volant_version its own. Decision record 0003."
 sidebar:
   label: "0003 · ansible_version"
   order: 3

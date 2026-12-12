@@ -1,6 +1,6 @@
 ---
 title: "Fork permits span host-local batches"
-description: "Decision record 0005."
+description: "How Volant keeps fork permits and escalated links across a host's batches without starving other hosts. Decision record 0005."
 sidebar:
   label: "0005 · Fork permits and batching"
   order: 5

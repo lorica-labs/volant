@@ -1,0 +1,13 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - command: /bin/true chdir=/tmp
+      args:
+        creates: /nonexistent
+    - debug:
+        msg: "{{ [5 | bool, 'maybe' | bool, [1] | bool, none | bool, 1.0 | bool, 'No' | bool] }}"
+    - debug:
+        msg: looped
+      loop: [1, 2]
+      loop_control:
+        break_when: "{{ true }}"

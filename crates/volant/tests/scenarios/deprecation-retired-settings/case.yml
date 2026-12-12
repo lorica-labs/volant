@@ -1,0 +1,7 @@
+# The settings that no longer do anything say so, from a variable or from `ansible.cfg`.
+needs: [ansible-core]
+env:
+  ANSIBLE_JINJA2_EXTENSIONS: jinja2.ext.do
+  ANSIBLE_ERROR_ON_UNDEFINED_VARS: "0"
+args: [-i, inv.ini, play.yml]
+stderr: true

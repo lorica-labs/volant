@@ -4,7 +4,7 @@
 use minijinja::value::{Kwargs, Rest};
 use minijinja::{Error, Value};
 
-use super::super::truthy;
+use super::super::{env, file::overrides::py_repr, truthy};
 use super::{invalid, json};
 
 /// The `bool` filter's own set of spellings, which is **not** PyYAML's (see
@@ -16,15 +16,34 @@ use super::{invalid, json};
 /// against ansible-core 2.19.12, `to_bool` coerces `None` to `False` (with a deprecation warning
 /// that a future release will stop doing this), not the unchanged argument a stricter reading of
 /// `to_bool`'s source would predict.
+///
+/// A value that spells neither answer is coerced too, and ansible-core 2.19.12 warns about it.
 pub(super) fn to_bool(value: Value) -> bool {
-    match json(&value) {
-        serde_json::Value::Bool(b) => b,
-        serde_json::Value::Number(n) => n.as_f64() == Some(1.0),
-        serde_json::Value::String(s) => {
-            matches!(s.to_lowercase().as_str(), "yes" | "on" | "1" | "true")
-        }
+    let plain = json(&value);
+    let held = match &plain {
+        serde_json::Value::Bool(b) => return *b,
+        serde_json::Value::Number(n) => match n.as_i64() {
+            Some(n @ (0 | 1)) => return n == 1,
+            _ => n.as_f64() == Some(1.0),
+        },
+        serde_json::Value::String(s) => match s.to_lowercase().as_str() {
+            "yes" | "on" | "1" | "true" => return true,
+            "no" | "off" | "0" | "false" => return false,
+            _ => false,
+        },
         _ => false,
-    }
+    };
+    let shown = match &plain {
+        serde_json::Value::Null => "None".to_string(),
+        serde_json::Value::String(s) => py_repr(s),
+        _ => env::container_repr(&value).unwrap_or_else(|| value.to_string()),
+    };
+    crate::playbook::deprecate_once(&format!(
+        "The `bool` filter coerced invalid value {shown} ({}) to {}. This feature will be removed from ansible-core version 2.23.",
+        env::type_name(&plain),
+        if held { "True" } else { "False" },
+    ));
+    held
 }
 
 /// `float(default=0.0)`, Jinja2's `do_float`: Python's `float()` of the value, or `default`

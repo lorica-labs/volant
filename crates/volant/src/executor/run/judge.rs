@@ -168,7 +168,20 @@ pub(in crate::executor) fn break_after(
     }
     for condition in &task.break_when {
         crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        match templar.condition(condition, &vars) {
+        let held = templar.condition(condition, &vars);
+        // As for `when`: a condition that is one template is deprecated when it renders to
+        // anything but an expression.
+        if held.is_ok()
+            && crate::playbook::possibly_all_template(condition.trim())
+            && templar
+                .render(condition.trim(), &vars)
+                .is_ok_and(|rendered| !rendered.is_string())
+        {
+            crate::playbook::deprecate_conditional_template(
+                task.value_origins.get("loop_control.break_when"),
+            );
+        }
+        match held {
             Ok(true) => {}
             Ok(false) => return false,
             Err(err) => {

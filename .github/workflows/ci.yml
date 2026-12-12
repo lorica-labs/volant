@@ -139,7 +139,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - run: npm ci
@@ -332,7 +332,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-          toolchain: "1.99"
+          toolchain: "1.100"
       - run: cargo check --workspace --all-targets
 
   publish-dry-run:
@@ -455,7 +455,7 @@ jobs:
     needs: runtime-binary
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    container: docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+    container: docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
     steps:
       - name: Install curl and tar, the tools the download needs
         run: apk add --no-cache curl ca-certificates tar
@@ -616,7 +616,7 @@ jobs:
           use-cache: false
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
-          tool: cargo-zigbuild@0.23.4,just
+          tool: cargo-zigbuild@0.24.1,just
       - name: Build the controller against glibc 2.17
         env:
           TARGET: ${{ matrix.arch }}-unknown-linux-gnu

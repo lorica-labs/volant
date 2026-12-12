@@ -8,6 +8,7 @@ use minijinja::value::{Kwargs, Rest, ValueKind};
 use minijinja::{Environment, Error, ErrorKind, State, Value};
 
 mod collections;
+mod convert;
 mod int;
 mod jinja;
 mod json;
@@ -17,6 +18,7 @@ mod surrogates;
 mod text;
 
 use collections::{SetFilter, combine, dict2items, extract, flatten, items2dict, set_filter};
+use convert::{mandatory, ternary, to_bool, to_float};
 use int::to_int;
 pub(crate) use json::python_json;
 use json::{from_yaml, to_json, to_nice_json};
@@ -38,6 +40,10 @@ pub fn register(
         volant_protocol::encoding::b64_decode(&data)
             .map(super::pymethods::bytes::Bytes::value)
             .map_err(|e| invalid(format!("Failed to convert base64 data: {e}")))
+    });
+    // What a YAML timestamp loads as: its ISO text, read back as a `date` or a `datetime`.
+    env.add_filter("volant_date", |text: String| {
+        super::clock::from_iso(&text).ok_or_else(|| invalid(format!("not a date: {text}")))
     });
     // What a `!vault` value loads as: its ciphertext, read when the value is rendered. A value
     // nothing renders is never read, so one that cannot be decrypted raises nothing until used.
@@ -260,8 +266,8 @@ pub fn register(
     add_filter(env, "type_debug", |v: Value| {
         if v.is_undefined() {
             "UndefinedMarker"
-        } else if v.downcast_object_ref::<super::clock::DateTime>().is_some() {
-            "datetime"
+        } else if let Some(at) = v.downcast_object_ref::<super::clock::DateTime>() {
+            if at.is_date() { "date" } else { "datetime" }
         } else if v.downcast_object_ref::<super::clock::TimeDelta>().is_some() {
             "timedelta"
         } else if v.is_tuple() {
@@ -398,67 +404,6 @@ fn default(value: Value, args: Rest<Value>, kwargs: Kwargs) -> Result<Value, Err
             value
         },
     )
-}
-
-/// The `bool` filter's own set of spellings, which is **not** PyYAML's (see
-/// [`crate::yaml::PYYAML_TRUE`]): it lower-cases the string and compares it against
-/// `yes`, `on`, `1` and `true` only. Measured against ansible-core 2.19.12: `'yEs' | bool` is
-/// true while `'y' | bool` and `'t' | bool` are false, and surrounding space is not stripped,
-/// so a padded spelling is false too. Numbers are true only at exactly one (`1`, `1.00`), and
-/// everything else, a non-empty list included, is false. `none | bool` is `false` too: measured
-/// against ansible-core 2.19.12, `to_bool` coerces `None` to `False` (with a deprecation warning
-/// that a future release will stop doing this), not the unchanged argument a stricter reading of
-/// `to_bool`'s source would predict.
-fn to_bool(value: Value) -> bool {
-    match json(&value) {
-        serde_json::Value::Bool(b) => b,
-        serde_json::Value::Number(n) => n.as_f64() == Some(1.0),
-        serde_json::Value::String(s) => {
-            matches!(s.to_lowercase().as_str(), "yes" | "on" | "1" | "true")
-        }
-        _ => false,
-    }
-}
-
-fn to_float(value: Value, default_value: Option<f64>) -> Value {
-    let fallback = default_value.unwrap_or(0.0);
-    Value::from(match json(&value) {
-        serde_json::Value::Number(n) => n.as_f64().unwrap_or(fallback),
-        serde_json::Value::Bool(b) => {
-            if b {
-                1.0
-            } else {
-                0.0
-            }
-        }
-        serde_json::Value::String(s) => s.trim().parse::<f64>().unwrap_or(fallback),
-        _ => fallback,
-    })
-}
-
-fn mandatory(value: Value, msg: Option<String>) -> Result<Value, Error> {
-    if value.is_undefined() {
-        // The name of the variable that was not found, when it was a variable: measured on
-        // ansible-core 2.19.12, `hey | mandatory` says `Mandatory variable 'hey' not defined.`
-        let name = super::context::take_missing().map_or_else(String::new, |n| format!("'{n}' "));
-        return Err(invalid(msg.unwrap_or_else(|| {
-            format!("Mandatory variable {name}not defined.")
-        })));
-    }
-    Ok(value)
-}
-
-fn ternary(value: Value, true_val: Value, false_val: Value, none_val: Option<Value>) -> Value {
-    if value.is_none()
-        && let Some(none_val) = none_val
-    {
-        return none_val;
-    }
-    if truthy(&json(&value)) {
-        true_val
-    } else {
-        false_val
-    }
 }
 
 #[cfg(test)]

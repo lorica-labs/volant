@@ -1,5 +1,5 @@
 ---
-sourceHash: a31550e4dcf1
+sourceHash: cce82d6776ec
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -9,6 +9,8 @@ Esta página enumera lo que puede llamar una plantilla y dónde difiere Volant d
 ## Fecha y texto de relleno
 
 `now(utc=False, fmt=None)` da la fecha y la hora del controlador, nunca de un host administrado. Devuelve un `datetime` sin zona horaria, en UTC cuando `utc` es verdadero. Cuando se define `fmt`, devuelve en su lugar el texto que da `strftime(fmt)`, así que `{{ now(utc=true, fmt='%Y%m%d') }}` es `20261019`. El `datetime` tiene los atributos `year`, `month`, `day`, `hour`, `minute`, `second`, `microsecond` y `tzinfo`, los métodos `strftime`, `isoformat`, `timestamp`, `weekday` e `isoweekday`, y se puede comparar con otro `datetime`. Como resultado o mediante `to_json` se imprime como `2026-10-19T23:13:50.741151`. En un texto, mediante `string` o después de `~`, se imprime con un espacio en lugar de la `T`, como hace Python. `strftime` usa siempre la configuración regional C: los nombres de días y meses están en inglés y `%c` da `Mon Oct 19 23:13:50 2026`. ansible-core usa la configuración regional del controlador.
+
+`to_datetime`, una fecha escrita en YAML (un playbook, un archivo de variables, `-e @archivo`, `from_yaml`) y `template_run_date` dan el mismo tipo de valor. Una fecha YAML sin hora es un `date`: tiene `year`, `month` y `day`, los métodos `strftime`, `isoformat`, `weekday` e `isoweekday`, y se imprime como `2020-01-02`. Dos valores `date` o dos valores `datetime` se restan en un `timedelta`, que tiene `days`, `seconds` y `total_seconds()`. Una fecha con zona horaria sigue siendo texto.
 
 `lipsum(n=5, html=True, min=20, max=100)` da `n` párrafos de texto de relleno aleatorio, como hace Jinja. Cada uno tiene al menos `min` palabras y menos de `max`. Con `html` verdadero cada párrafo va entre etiquetas `<p>` y los separa un salto de línea; en otro caso los separa una línea en blanco. Una llamada genera como máximo 10 millones de palabras.
 
@@ -235,7 +237,7 @@ Volant rechaza un texto YAML que no puede cargar sin riesgo. El error nombra el 
 
 ### Carencias de archivos de plantilla
 
-- `template_run_date` y `template_mtime` son texto con la forma del `str` de Python de un `datetime`, no valores `datetime`: se imprimen igual, y `type_debug` da `str`.
+- `template_mtime` es texto con la forma del `str` de Python de un `datetime`, no un valor `datetime`: se imprime igual, y `type_debug` da `str`.
 - `line_statement_prefix` y `line_comment_prefix` en una línea `#jinja2:` se rechazan por su nombre. El motor de plantillas de Volant y Jinja2 difieren en una línea en blanco después de una sentencia de línea y en el salto de línea de un comentario de línea.
 - Un delimitador de más de 64 caracteres y una línea `#jinja2:` de más de 16 KiB se rechazan con un error que nombra la opción. Los paréntesis en un valor de `#jinja2:` se anidan hasta 200 niveles, como en Python.
 - Un `variable_end_string` o `block_end_string` que empieza por un espacio en blanco se rechaza por su nombre. Un delimitador vacío se rechaza también, donde Jinja2 lo interpreta de una forma que depende de la plantilla.

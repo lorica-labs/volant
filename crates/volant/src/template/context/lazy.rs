@@ -40,13 +40,28 @@ impl Lazy {
 
 impl Lazy {
     /// The value as a plain list or mapping, each member read. A member that reads a name with no
-    /// value stays as written, its template kept for whoever writes it out to word: what a
-    /// `debug: var=` marks one undefined member at a time.
+    /// value, or fails to render, stays as written, its template kept for whoever writes it out
+    /// to word: what a `debug: var=` marks one member at a time. A `!vault` no secret opens still
+    /// fails the render.
     fn plain(self: &Arc<Self>) -> Option<minijinja::Value> {
         let ctx = self.ctx.upgrade()?;
         let member = |key: minijinja::Value, raw: &Value, tree: Option<&TagTree>| {
+            let earlier = ctx.failed.load(std::sync::atomic::Ordering::Relaxed);
             let value = self.get_value(&key).unwrap_or_default();
-            let value = if value.is_undefined() && raw.is_string() {
+            let failed = !earlier && ctx.failed.load(std::sync::atomic::Ordering::Relaxed);
+            let forgiven = failed && {
+                let mut failure = ctx.failure.lock().expect("template failure");
+                let vault = failure
+                    .as_ref()
+                    .is_some_and(|e| e.0.starts_with(crate::vault::UNDECRYPTABLE));
+                if !vault {
+                    *failure = None;
+                    ctx.failed
+                        .store(false, std::sync::atomic::Ordering::Relaxed);
+                }
+                !vault
+            };
+            let value = if (forgiven || value.is_undefined()) && raw.is_string() {
                 ctx.registry.keeping(raw, tree)
             } else {
                 value

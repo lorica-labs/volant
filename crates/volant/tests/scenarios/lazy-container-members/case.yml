@@ -2,3 +2,4 @@
 # that hold the whole value: reading another member runs none of its lookups. Writing the value
 # out reads every member.
 args: [-i, inv, play.yml]
+needs: [ansible-core]

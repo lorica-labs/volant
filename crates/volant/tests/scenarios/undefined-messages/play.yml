@@ -1,0 +1,54 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    x: 1
+  tasks:
+    - template: {src: u.j2, dest: u.txt}
+      ignore_errors: true
+    - template: {src: u2.j2, dest: u2.txt}
+      ignore_errors: true
+    - debug: {msg: "{{ lookup('template', 'u.j2') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ nope + 1 }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [nope] }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': nope} }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [] | first }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [] | last }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [] | min }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [] | max }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1}['b'] }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1}.b }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [1][5] }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ (1.5).nosuch }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ lookup('vars', 'nope', default='d') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ lookup('vars', 'nope') | default('d') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ lookup('vars', 'nope') }}"}
+      ignore_errors: true
+    - set_fact: {r: "{{ [nope] }}"}
+      ignore_errors: true
+    - debug: {var: r}
+      ignore_errors: true
+    - debug: {var: "nope + 1"}
+    - debug: {var: "[nope]"}
+    - debug: {var: "[nope, 1]"}
+    - debug: {var: "{'a': nope}"}
+    - debug: {var: "[] | first"}
+    - debug: {var: "{'a': 1}['b']"}
+    - debug: {var: "lookup('vars', 'nope', default='d')"}
+    - debug: {var: "lookup('vars', 'nope')"}
+    - debug: {var: "lookup('vars', 'nope') | default('d')"}
+    - debug: {var: "(1.5).nosuch"}
+    - debug: {var: "[] | min"}

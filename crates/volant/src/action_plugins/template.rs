@@ -282,6 +282,7 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
         .map_err(|err| {
             if (err.0.starts_with("The ") && crate::template::is_plugin_failure(&err.0))
                 || crate::template::is_not_found(&err.0)
+                || err.is_undefined()
             {
                 *lookup_in = Some(found.clone());
                 err.0

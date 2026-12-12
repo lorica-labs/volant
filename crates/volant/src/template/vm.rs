@@ -281,6 +281,7 @@ fn run(
     template: &compiled::Template,
     ctx: &minijinja::Value,
 ) -> Result<(String, Emitted), minijinja::Error> {
+    let _rendering = super::missing::rendering();
     let code = template.borrow_dependent();
     let (compiled, captures) = (&code.template, code.captures);
     let env =

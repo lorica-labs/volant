@@ -88,7 +88,15 @@ fn extreme(
             kept = Some((key, item));
         }
     }
-    Ok(kept.map_or(Value::UNDEFINED, |(_, item)| item))
+    // Measured on ansible-core 2.19.12: the undefined value of an empty list says why.
+    Ok(kept.map_or_else(
+        || {
+            super::super::missing::undefined_saying(
+                "No aggregated item, sequence was empty.".into(),
+            )
+        },
+        |(_, item)| item,
+    ))
 }
 
 /// `unique(value, case_sensitive=False, attribute=None)`: each item whose key no earlier item

@@ -1,0 +1,5 @@
+# A play that says `any_errors_fatal: false` keeps its own word over the setting.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+env:
+  ANSIBLE_ANY_ERRORS_FATAL: "true"

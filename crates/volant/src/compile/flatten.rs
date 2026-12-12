@@ -238,6 +238,7 @@ pub(crate) fn compile_with(
     // merge is what
     // makes a play-wide `environment` reach a task inside a role inside a block, with no second
     // path to keep in step with this one.
+    let run = crate::config::run();
     let empty = PlayTask {
         tags: play.tags.clone(),
         when: play.import_when.clone(),
@@ -248,10 +249,14 @@ pub(crate) fn compile_with(
         check_mode: play.check_mode.clone(),
         diff: play.diff.clone(),
         run_once: play.run_once,
-        timeout: play.timeout,
+        timeout: play
+            .timeout
+            .or(run.timeout_default(play.deferred.timeout.is_some())),
         throttle: play.throttle.clone(),
         debugger: play.debugger.clone(),
-        any_errors_fatal: play.any_errors_fatal,
+        any_errors_fatal: play
+            .any_errors_fatal
+            .or(run.fatal_default(play.deferred.any_errors_fatal.is_some())),
         ignore_errors: play.ignore_errors.clone(),
         ignore_unreachable: play.ignore_unreachable,
         connect: play.connect.clone(),

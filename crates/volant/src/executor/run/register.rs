@@ -278,9 +278,13 @@ pub(in crate::executor) fn notified_handlers(
     for name in items.iter().flat_map(|i| &i.notify) {
         let found = crate::compile::resolve_notify(compiled, name, &names);
         if found.is_empty() {
-            return Err(format!(
+            let missing = format!(
                 "The requested handler '{name}' was not found in either the main handlers list nor in the listening handlers list"
-            ));
+            );
+            if crate::config::run().error_on_missing_handler {
+                return Err(missing);
+            }
+            warnings.push(missing);
         }
         // Not deduplicated here, deliberately: what makes a handler run once is the driver
         // taking **every** copy of its index off the list when it runs it.

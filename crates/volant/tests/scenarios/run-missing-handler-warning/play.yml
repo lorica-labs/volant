@@ -1,0 +1,10 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - name: notifies nothing that exists
+      command: /bin/true
+      changed_when: true
+      notify: nonexistent
+    - name: reached
+      debug:
+        msg: after

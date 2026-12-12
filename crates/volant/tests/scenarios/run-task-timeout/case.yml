@@ -1,0 +1,3 @@
+# `task_timeout` is the `timeout` of a task that sets none: a task that runs longer fails with the reference's timeout message, and `timeout: 0` on a task opts out.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

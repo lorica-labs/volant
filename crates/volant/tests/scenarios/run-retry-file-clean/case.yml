@@ -1,0 +1,5 @@
+# A run where no host failed writes no retry file and prints no hint.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+env:
+  ANSIBLE_RETRY_FILES_ENABLED: "true"

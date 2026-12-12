@@ -183,11 +183,8 @@ fn execute(args: &InventoryArgs) -> anyhow::Result<i32> {
         if let Some(bad) = &resolution.invalid {
             anyhow::bail!("Invalid host list pattern: {bad}");
         }
-        for unmatched in &resolution.unmatched {
-            out.warning(
-                &format!("Could not match supplied host pattern, ignoring: {unmatched}"),
-                false,
-            );
+        for pattern in &resolution.unmatched {
+            super::hosts::unmatched(&mut out, pattern)?;
         }
         let [host] = resolution.hosts.as_slice() else {
             eprintln!("[ERROR]: You must pass a single valid host to --host parameter");
@@ -429,11 +426,11 @@ pub(super) fn limit(
     for warning in &resolution.warnings {
         out.warning(warning, false);
     }
-    for unmatched in &resolution.unmatched {
-        out.warning(
-            &format!("Could not match supplied host pattern, ignoring: {unmatched}"),
-            false,
-        );
+    for pattern in &resolution.unmatched {
+        super::hosts::unmatched(out, pattern).map_err(|e| {
+            eprintln!("[ERROR]: {e:#}");
+            1
+        })?;
     }
     let keep: HashSet<String> = resolution.hosts.into_iter().map(|h| h.name).collect();
     Ok(inventory.limited_to(&keep))

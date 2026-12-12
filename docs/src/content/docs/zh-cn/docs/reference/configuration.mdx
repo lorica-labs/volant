@@ -1,5 +1,5 @@
 ---
-sourceHash: 9917b8f2fbc1
+sourceHash: da02460d308f
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -140,6 +140,30 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
   即使在失败的主机上，也运行已被 notify 的 handler。
 </Option>
 
+<Option name="task_timeout" id="defaults-task-timeout" default="0" env="ANSIBLE_TASK_TIMEOUT">
+  未设置 `timeout` 的任务所用的超时秒数。运行更久的任务会以超时消息失败，隐式的事实收集也在内。0 表示不限制，任务上的 `timeout: 0` 可让该任务不受此限。
+</Option>
+
+<Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
+  关闭后，收集到的事实只在 `ansible_facts` 下。`ansible_os_family` 这种形式不再是变量；`ansible_local` 仍是变量，`set_fact` 也仍会写入给定的名字。
+</Option>
+
+<Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">
+  play 关键字 `any_errors_fatal` 的默认值。设置了该关键字的 play 保留自己的值。
+</Option>
+
+<Option name="error_on_missing_handler" id="defaults-error-on-missing-handler" default="true" env="ANSIBLE_ERROR_ON_MISSING_HANDLER">
+  关闭后，`notify` 指向不存在的 handler 只是警告，运行继续。默认情况下它会使任务失败。
+</Option>
+
+<Option name="retry_files_enabled" id="defaults-retry-files-enabled" default="false" env="ANSIBLE_RETRY_FILES_ENABLED">
+  有主机失败或不可达时，写入 `<playbook>.retry`，每行一个主机名，并在汇总前打印 `to retry, use: --limit @<文件>`。
+</Option>
+
+<Option name="retry_files_save_path" id="defaults-retry-files-save-path" env="ANSIBLE_RETRY_FILES_SAVE_PATH">
+  retry 文件所在的目录。未设置时，文件放在 playbook 旁边。
+</Option>
+
 <Option name="duplicate_dict_key" id="defaults-duplicate-dict-key" default="warn" env="ANSIBLE_DUPLICATE_YAML_DICT_KEY">
   同一映射中写了两次的 YAML 键如何处理：`warn` 保留最后一个值并指出第二个键的位置，`error` 拒绝该文件，`ignore` 保留最后一个值且不提示。
 </Option>
@@ -266,6 +290,14 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="any_unparsed_is_failed" id="inventory-any-unparsed-is-failed" default="false" env="ANSIBLE_INVENTORY_ANY_UNPARSED_IS_FAILED">
   在遇到第一个没有任何插件能读取的来源时就让运行失败。
+</Option>
+
+<Option name="host_pattern_mismatch" id="inventory-host-pattern-mismatch" default="warning" env="ANSIBLE_HOST_PATTERN_MISMATCH">
+  主机模式没有匹配任何主机时的处理：`warning` 打印后继续，`error` 在任何 play 之前以退出码 1 结束运行，`ignore` 不输出。它适用于 play 的 `hosts`、`--limit` 和 `--host`。
+</Option>
+
+<Option name="inventory_unparsed_warning" id="inventory-inventory-unparsed-warning" default="true" env="ANSIBLE_INVENTORY_UNPARSED_WARNING">
+  没有任何来源可读时，打印 `No inventory was parsed, only implicit localhost is available`。关闭后只去掉这一行。
 </Option>
 
 <Option name="export" id="inventory-export" default="false" env="ANSIBLE_INVENTORY_EXPORT">

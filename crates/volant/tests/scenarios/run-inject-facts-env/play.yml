@@ -1,0 +1,9 @@
+- hosts: h1
+  tasks:
+    - set_fact:
+        ansible_custom: here
+    - debug:
+        msg:
+          - "{{ ansible_distribution is defined }}"
+          - "{{ ansible_facts.distribution is defined }}"
+          - "{{ ansible_custom }}"

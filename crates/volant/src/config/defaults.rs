@@ -32,6 +32,7 @@ impl Default for Config {
             show_task_path_on_failure: false,
             callbacks: Callbacks::default(),
             vars_plugins: VarsPlugins::default(),
+            run: Run::default(),
             callback_result_format: None,
             force_color: false,
             nocolor: false,

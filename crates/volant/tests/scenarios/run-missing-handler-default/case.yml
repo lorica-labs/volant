@@ -1,0 +1,4 @@
+# A `notify` naming no handler fails the task unless `error_on_missing_handler` says otherwise.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+stderr: true

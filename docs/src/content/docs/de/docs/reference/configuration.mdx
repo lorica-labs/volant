@@ -1,5 +1,5 @@
 ---
-sourceHash: 9917b8f2fbc1
+sourceHash: da02460d308f
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -140,6 +140,30 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
   Führt benachrichtigte Handler auch auf Hosts aus, die fehlgeschlagen sind.
 </Option>
 
+<Option name="task_timeout" id="defaults-task-timeout" default="0" env="ANSIBLE_TASK_TIMEOUT">
+  Das `timeout` einer Aufgabe, die keines setzt, in Sekunden. Eine längere Aufgabe scheitert mit der Zeitüberschreitungsmeldung, das implizite Sammeln der Fakten eingeschlossen. Null bedeutet keine Grenze, und `timeout: 0` an einer Aufgabe nimmt diese aus.
+</Option>
+
+<Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
+  Ausgeschaltet liegen die gesammelten Fakten nur unter `ansible_facts`. Die Form `ansible_os_family` ist dann keine Variable mehr; `ansible_local` bleibt eine, und `set_fact` schreibt weiterhin die Namen, die man ihm gibt.
+</Option>
+
+<Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">
+  Der Vorgabewert des Play-Schlüsselworts `any_errors_fatal`. Ein Play, das das Schlüsselwort setzt, behält seinen Wert.
+</Option>
+
+<Option name="error_on_missing_handler" id="defaults-error-on-missing-handler" default="true" env="ANSIBLE_ERROR_ON_MISSING_HANDLER">
+  Ausgeschaltet ist ein `notify`, das keinen Handler nennt, nur eine Warnung, und der Lauf geht weiter. Standardmäßig lässt es die Aufgabe scheitern.
+</Option>
+
+<Option name="retry_files_enabled" id="defaults-retry-files-enabled" default="false" env="ANSIBLE_RETRY_FILES_ENABLED">
+  Wenn ein Host ausfällt oder nicht erreichbar ist, schreibt Volant `<playbook>.retry` mit den Namen dieser Hosts, einen pro Zeile, und gibt vor der Zusammenfassung `to retry, use: --limit @<Datei>` aus.
+</Option>
+
+<Option name="retry_files_save_path" id="defaults-retry-files-save-path" env="ANSIBLE_RETRY_FILES_SAVE_PATH">
+  Das Verzeichnis der Retry-Datei. Ohne Angabe liegt die Datei neben dem Playbook.
+</Option>
+
 <Option name="duplicate_dict_key" id="defaults-duplicate-dict-key" default="warn" env="ANSIBLE_DUPLICATE_YAML_DICT_KEY">
   Was ein YAML-Schlüssel bekommt, der in einer Zuordnung zweimal steht: `warn` behält den letzten Wert und zeigt, wo der zweite Schlüssel steht, `error` weist die Datei ab, `ignore` behält den letzten Wert ohne Meldung.
 </Option>
@@ -266,6 +290,14 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="any_unparsed_is_failed" id="inventory-any-unparsed-is-failed" default="false" env="ANSIBLE_INVENTORY_ANY_UNPARSED_IS_FAILED">
   Lässt den Lauf bei der ersten Quelle fehlschlagen, die kein Plugin lesen konnte.
+</Option>
+
+<Option name="host_pattern_mismatch" id="inventory-host-pattern-mismatch" default="warning" env="ANSIBLE_HOST_PATTERN_MISMATCH">
+  Was ein Host-Muster tut, das auf nichts passt: `warning` gibt es aus und macht weiter, `error` beendet den Lauf vor jedem Play mit Exit-Code 1, `ignore` sagt nichts. Es gilt für das `hosts` eines Plays, für `--limit` und für `--host`.
+</Option>
+
+<Option name="inventory_unparsed_warning" id="inventory-inventory-unparsed-warning" default="true" env="ANSIBLE_INVENTORY_UNPARSED_WARNING">
+  Gibt `No inventory was parsed, only implicit localhost is available` aus, wenn keine Quelle gelesen werden konnte. Ausgeschaltet verschwindet nur diese Zeile.
 </Option>
 
 <Option name="export" id="inventory-export" default="false" env="ANSIBLE_INVENTORY_EXPORT">

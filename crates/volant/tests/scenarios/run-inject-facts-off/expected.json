@@ -1,0 +1,4 @@
+{
+  "code": 0,
+  "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [Gathering Facts] *********************************************************\nok: [h1]\n\nTASK [flat names are gone, namespaced ones stay] *******************************\nok: [h1] => {\n    \"msg\": [\n        false,\n        false,\n        true,\n        true,\n        true\n    ]\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+}

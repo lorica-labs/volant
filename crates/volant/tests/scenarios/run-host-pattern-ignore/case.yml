@@ -1,0 +1,5 @@
+# `host_pattern_mismatch = ignore` says nothing about a pattern that matches nothing.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+env:
+  ANSIBLE_HOST_PATTERN_MISMATCH: "ignore"

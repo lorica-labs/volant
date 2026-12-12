@@ -66,6 +66,19 @@ pub(super) fn resolve_limit(
     Ok(names)
 }
 
+/// A host pattern that matched nothing, handled as `host_pattern_mismatch` asks: a warning, the
+/// reference's own refusal, or silence. Measured on ansible-core 2.19.12, `error` ends the run
+/// with exit code 1 before any play.
+pub(super) fn unmatched(out: &mut Renderer, pattern: &str) -> anyhow::Result<()> {
+    let message = format!("Could not match supplied host pattern, ignoring: {pattern}");
+    match crate::config::run().host_pattern_mismatch {
+        crate::config::Mismatch::Warning => out.warning(&message, false),
+        crate::config::Mismatch::Error => anyhow::bail!("{message}"),
+        crate::config::Mismatch::Ignore => {}
+    }
+    Ok(())
+}
+
 /// What `--limit` names, with the warnings for what it cannot match, and no refusal for a set
 /// that comes out empty: the ad hoc command decides that itself.
 pub(super) fn limit_names(
@@ -87,11 +100,8 @@ pub(super) fn limit_names(
     // in a play's own `hosts`: measured, `-l web1,web-typo` warns `Could not match supplied host
     // pattern, ignoring: web-typo` and then runs on `web1`. Losing it meant a mistyped name
     // silently narrowed the run to nothing it was asked about.
-    for unmatched in &resolution.unmatched {
-        out.warning(
-            &format!("Could not match supplied host pattern, ignoring: {unmatched}"),
-            false,
-        );
+    for pattern in &resolution.unmatched {
+        unmatched(out, pattern)?;
     }
     Ok(Some(resolution.hosts.into_iter().map(|h| h.name).collect()))
 }
@@ -267,10 +277,7 @@ pub(super) fn play_hosts(
         }
     }
     for pattern in &resolution.unmatched {
-        out.warning(
-            &format!("Could not match supplied host pattern, ignoring: {pattern}"),
-            false,
-        );
+        unmatched(out, pattern)?;
     }
     let mut hosts: Vec<Host> = match limit {
         Some(allowed) => resolution

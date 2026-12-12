@@ -135,6 +135,19 @@ impl Stats {
         self.hosts.get(name).copied().unwrap_or_default()
     }
 
+    /// The hosts that failed or went unreachable, sorted: what a `.retry` file lists.
+    pub fn retry_hosts(&self) -> Vec<&str> {
+        let all = self
+            .failing
+            .iter()
+            .chain(&self.dark)
+            .chain(&self.unreported);
+        let mut names: Vec<&str> = all.map(String::as_str).collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+
     pub fn hosts(&self) -> impl Iterator<Item = (&str, &HostStats)> {
         self.hosts.iter().map(|(n, s)| (n.as_str(), s))
     }

@@ -189,7 +189,9 @@ impl Builder<'_> {
         // contributes its handlers in front of the importer's. Their keywords are merged the way
         // a task's are: a `when` or a `become` written on the role entry reaches them too.
         let outer_role = self.role_dir.replace(path.clone());
+        let handlers_read = self.announced.len();
         let pushed = self.push_handlers(&role.handlers, &kw, &path.join("handlers"), Some(index));
+        let tasks_read = self.announced.len();
         self.role_dir = outer_role;
         pushed?;
         // `rolespec_validate: false` leaves the check out, whatever the role ships.
@@ -212,6 +214,8 @@ impl Builder<'_> {
         let previous = std::mem::replace(&mut self.file_dir, path.join("tasks"));
         let outer_role = self.role_dir.replace(path);
         let result = self.items(&role.tasks, &kw, block, section, Some(index));
+        // `-vv` names the role's task files before its handler files, the reference's load order.
+        self.announced[handlers_read..].rotate_left(tasks_read - handlers_read);
         self.file_dir = previous;
         self.role_dir = outer_role;
         self.depth -= 1;

@@ -25,7 +25,7 @@ mod nav;
 mod role_entry;
 mod tags;
 
-pub(crate) use builder::DEPTH;
+pub(crate) use builder::{DEPTH, statically_imported};
 pub(crate) use compiled::{
     META_ACTIONS, batches, beside_or_in_role, handler_steps, meta_action, resolve_notify,
 };

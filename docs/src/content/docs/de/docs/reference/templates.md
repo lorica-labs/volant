@@ -1,5 +1,5 @@
 ---
-sourceHash: 3b8706dcebc7
+sourceHash: f987e71c02e3
 title: Referenz der Template-Sprache
 description: Die Python-Methoden, String-Regeln, regulären Ausdrücke und Grenzen des Jinja2 von Volant, mit jedem Unterschied zu ansible-core.
 ---
@@ -75,6 +75,12 @@ Was von ansible-core abweicht:
 - `sort(key=...)` mit einer Funktion ist nicht verfügbar.
 
 Methoden wie `.get()`, `.keys()`, `.values()` und `.items()` funktionieren auch bei anderen mappingartigen Werten, etwa `hostvars` und der Schleifenvariablen.
+
+### Zahlen
+
+Diese Methoden von `int` und `float` laufen wie in Python: `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` und `is_integer`, dazu `hex` auf einem Float. `real`, `imag`, `numerator` und `denominator` lassen sich als Attribute lesen. Ein `bool` zählt als `int`, also ist `(true).real` gleich `1`. Eine Ganzzahl mit mehr als 128 Bit hat hier keine dieser Methoden.
+
+Ein String oder eine Liste, die weniger als einmal wiederholt wird (`'x' * -1`), ist leer. Ein Float-Literal, das für einen Float zu groß ist, etwa `1e400`, scheitert mit `name 'inf' is not defined`, wie in ansible-core.
 
 ### Bytes
 

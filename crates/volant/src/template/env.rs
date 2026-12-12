@@ -22,7 +22,7 @@ pub(crate) use super::register::{add_filter, add_test, add_text_filter, undefine
 use super::vm::{concat, note_emit};
 use super::{
     ATTR_KEY, CONCAT_KEY, CONST_KEY, CONTEXT_KEY, ITEM_KEY, MACRO_KEY, MATTR_KEY, MITEM_KEY,
-    MKLIST_KEY, MKMAP_KEY, REM_KEY, REMT_KEY, VAR_KEY,
+    MKLIST_KEY, MKMAP_KEY, MUL_KEY, REM_KEY, REMT_KEY, VAR_KEY,
 };
 
 /// The engine's environment: minijinja's, strict about undefined values, with every filter,
@@ -103,6 +103,7 @@ pub(super) fn environment(base_dir: PathBuf, bridge: Option<&Arc<Bridge>>) -> En
     env.add_function(REMT_KEY, |l: minijinja::Value, r: minijinja::Value| {
         percent(&l, &r, true)
     });
+    env.add_function(MUL_KEY, super::pymethods::numbers::mul);
     env
 }
 
@@ -139,6 +140,9 @@ pub(super) fn chained_attr(name: String) -> minijinja::Value {
         move |parent: minijinja::Value| -> Result<minijinja::Value, minijinja::Error> {
             if parent.is_undefined() {
                 return Ok(minijinja::Value::UNDEFINED);
+            }
+            if let Some(read) = super::pymethods::numbers::attribute(&parent, &name) {
+                return Ok(read);
             }
             let read = parent.get_attr(&name).map(known)?;
             Ok(super::unknown::censored_read(&parent, read))
@@ -240,6 +244,9 @@ pub(super) fn mutable_attr(name: String) -> minijinja::Value {
             if parent.is_undefined() {
                 return Ok(minijinja::Value::UNDEFINED);
             }
+            if let Some(read) = super::pymethods::numbers::attribute(&parent, &name) {
+                return Ok(read);
+            }
             Ok(made_mutable(state, known(parent.get_attr(&name)?)))
         },
     )
@@ -323,6 +330,11 @@ pub(crate) fn truthy(v: &Value) -> bool {
     }
 }
 
+/// Whether a template made a `range`, which no result may hold however deep: only then is a
+/// result searched for one.
+pub(super) static RANGE_MADE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// Python's `range`: it iterates like a list and prints as `range(0, 3)`.
 #[derive(Debug)]
 pub(super) struct Range {
@@ -390,5 +402,6 @@ fn range(args: Rest<i64>) -> Result<minijinja::Value, minijinja::Error> {
             "range() arg 3 must not be zero",
         ));
     }
+    RANGE_MADE.store(true, std::sync::atomic::Ordering::Relaxed);
     Ok(minijinja::Value::from_object(Range { start, stop, step }))
 }

@@ -20,8 +20,8 @@ use super::pymethods::mutable::{identity, mutable};
 use super::templar::Templar;
 use super::{
     ADD_KEY, ATTR_KEY, BYTES_ADD_KEY, CONCAT_KEY, CONST_KEY, CONTEXT_KEY, ITEM_KEY, MACRO_KEY,
-    MATTR_KEY, MITEM_KEY, MKLIST_KEY, MKMAP_KEY, QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY, SUB_KEY,
-    Tainted, TemplateError, VAR_KEY,
+    MATTR_KEY, MITEM_KEY, MKLIST_KEY, MKMAP_KEY, MUL_KEY, QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY,
+    SUB_KEY, Tainted, TemplateError, VAR_KEY,
 };
 
 /// The name, in the variables an extended loop shares between its items, under which the list of
@@ -319,6 +319,7 @@ impl Object for Context {
             MKMAP_KEY,
             REM_KEY,
             REMT_KEY,
+            MUL_KEY,
             ADD_KEY,
             SUB_KEY,
             BYTES_ADD_KEY,

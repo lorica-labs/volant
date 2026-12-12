@@ -75,6 +75,12 @@ What differs from ansible-core:
 
 Methods such as `.get()`, `.keys()`, `.values()` and `.items()` also work on other mapping-like values, such as `hostvars` and the loop variable.
 
+### Numbers
+
+These `int` and `float` methods run as in Python: `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` and `is_integer`, and `hex` on a float. `real`, `imag`, `numerator` and `denominator` read as attributes. A `bool` counts as an `int`, so `(true).real` is `1`. An integer wider than 128 bits has none of these methods here.
+
+A string or a list repeated fewer than one time (`'x' * -1`) is empty. A float literal too large for a float, such as `1e400`, fails with `name 'inf' is not defined`, as in ansible-core.
+
 ### Bytes
 
 `'text'.encode(encoding='utf-8', errors='strict')` makes a bytes value:

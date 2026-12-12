@@ -1,5 +1,5 @@
 ---
-sourceHash: 3b8706dcebc7
+sourceHash: f987e71c02e3
 title: Référence du langage de modèles
 description: Les méthodes Python, les règles sur les chaînes, les expressions régulières et les limites du Jinja2 de Volant, avec chaque différence avec ansible-core.
 ---
@@ -75,6 +75,12 @@ Ce qui diffère d'ansible-core :
 - `sort(key=...)` avec une fonction n'est pas disponible.
 
 Des méthodes comme `.get()`, `.keys()`, `.values()` et `.items()` fonctionnent aussi sur d'autres valeurs de type mapping, comme `hostvars` et la variable de boucle.
+
+### Nombres
+
+Ces méthodes de `int` et `float` fonctionnent comme en Python : `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` et `is_integer`, plus `hex` sur un float. `real`, `imag`, `numerator` et `denominator` se lisent comme attributs. Un `bool` compte comme un `int`, donc `(true).real` vaut `1`. Un entier de plus de 128 bits n'a aucune de ces méthodes ici.
+
+Une chaîne ou une liste répétée moins d'une fois (`'x' * -1`) est vide. Un littéral flottant trop grand pour un float, comme `1e400`, échoue avec `name 'inf' is not defined`, comme dans ansible-core.
 
 ### Bytes
 

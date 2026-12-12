@@ -1,0 +1,168 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug:
+        msg:
+          - "{{ 'x' | float(default=1.5) }}"
+          - "{{ 'x' | float('a') }}"
+          - "{{ 'x' | float(default=none) }}"
+          - "{{ none | float }}"
+          - "{{ '  2.5 ' | float }}"
+          - "{{ '1_0' | float }}"
+          - "{{ 'a,b,c' | split(',', maxsplit=1) }}"
+          - "{{ 'a b  c' | split(maxsplit=1) }}"
+          - "{{ 'a,b' | split(maxsplit=-1) }}"
+          - "{{ [1] | zip([2], strict=true) | list }}"
+          - "{{ 'x' ~ ([1] | zip([2]) | list) }}"
+          - "{{ 'abc' | flatten }}"
+          - "{{ {'a': 1} | flatten }}"
+          - "{{ ['a', 'bc', ['d', none, 'ef']] | flatten }}"
+          - "{{ '!!!' | b64decode }}"
+          - "{{ 'Y!Q==' | b64decode }}"
+          - "{{ 'YQ==YQ==' | b64decode }}"
+          - "{{ 'YW=Jj' | b64decode }}"
+          - "{{ (1).bit_length() }}"
+          - "{{ (-5).bit_length() }}"
+          - "{{ (5).bit_count() }}"
+          - "{{ (2.5).is_integer() }}"
+          - "{{ (2.0).is_integer() }}"
+          - "{{ (65).to_bytes(2, 'big') }}"
+          - "{{ (1.5).hex() }}"
+          - "{{ (-0.1).hex() }}"
+          - "{{ (0.0).hex() }}"
+          - "{{ (5).real }}"
+          - "{{ (5).imag }}"
+          - "{{ (2.5).real }}"
+          - "{{ (5).numerator }}"
+          - "{{ (5).denominator }}"
+          - "{{ (true).real }}"
+          - "{{ (2.5).as_integer_ratio() }}"
+          - "{{ (5).conjugate() }}"
+          - "{{ 'x' * -1 }}"
+          - "{{ 'x' * 0 }}"
+          - "{{ [1] * -1 }}"
+          - "{{ -1 * 'x' }}"
+          - "{{ ([1, 2] * -1) ~ ('ab' * 2) ~ (2 * 'c') ~ (1.5 * 2) ~ (true * 3) }}"
+          - "{{ 1e308 * 10 }}"
+          - "{{ 'abc' is sequence }}"
+          - "{{ {} is sequence }}"
+          - "{{ 5 is sequence }}"
+          - "{{ none is sequence }}"
+          - "{{ range(3) is sequence }}"
+          - "{{ 'ab' | list }}"
+          - "{{ {'a': 1} | list }}"
+          - "{{ range(3) | list }}"
+          - "{{ 'x' ~ range(3) }}"
+          - "{{ range(3) | string }}"
+          - "{{ 'a' is in('abc') }}"
+          - "{{ 'a' is in({'a': 1}) }}"
+          - "{{ 'x' | indent('--') }}"
+          - "{{ 'a\nb' | indent('--', first=true) }}"
+          - "{{ 'a\n\nb' | indent(2, blank=true) }}"
+          - "{{ 'a\nb' | indent(width=3) }}"
+          - "{{ 'a\nb' | indent(true) }}"
+          - "{{ [[1], [2]] | sum(start=[]) }}"
+          - "{{ [1, 2] | sum(start=10) }}"
+          - "{{ [1.5, 2] | sum }}"
+          - "{{ [{'x': 1}, {'x': 2}] | sum(attribute='x', start=5) }}"
+          - "{{ [1, 2] | pprint }}"
+          - "{{ {'b': 1, 'a': [1, 2]} | pprint }}"
+          - "{{ 'abc' | pprint }}"
+          - "{{ none | pprint }}"
+          - "{{ ('a', 1) | pprint }}"
+    - name: error 1
+      ignore_errors: true
+      debug:
+        msg: "{{ 'a,b' | split(',', maxsplit='x') }}"
+    - name: error 2
+      ignore_errors: true
+      debug:
+        msg: "{{ [1, 2] | zip([2], strict=true) | list }}"
+    - name: error 3
+      ignore_errors: true
+      debug:
+        msg: "{{ [1, 2] | zip([3], [4, 5], strict=true) | list }}"
+    - name: error 4
+      ignore_errors: true
+      debug:
+        msg: "{{ 5 | flatten }}"
+    - name: error 5
+      ignore_errors: true
+      debug:
+        msg: "{{ none | flatten }}"
+    - name: error 6
+      ignore_errors: true
+      debug:
+        msg: "{{ 'YQ' | b64decode }}"
+    - name: error 7
+      ignore_errors: true
+      debug:
+        msg: "{{ 'Y' | b64decode }}"
+    - name: error 8
+      ignore_errors: true
+      debug:
+        msg: "{{ 5 | comment }}"
+    - name: error 9
+      ignore_errors: true
+      debug:
+        msg: "{{ [1] | comment }}"
+    - name: error 10
+      ignore_errors: true
+      debug:
+        msg: "{{ (255).to_bytes(1, 'big', signed=true) }}"
+    - name: error 11
+      ignore_errors: true
+      debug:
+        msg: "{{ (1).bit_length(2) }}"
+    - name: error 12
+      ignore_errors: true
+      debug:
+        msg: "{{ (1).nosuch() }}"
+    - name: error 13
+      ignore_errors: true
+      debug:
+        msg: "{{ 1e400 }}"
+    - name: error 14
+      ignore_errors: true
+      debug:
+        msg: "{{ -1e400 }}"
+    - name: error 15
+      ignore_errors: true
+      debug:
+        msg: "{{ none | list }}"
+    - name: error 16
+      ignore_errors: true
+      debug:
+        msg: "{{ 5 | list }}"
+    - name: error 17
+      ignore_errors: true
+      debug:
+        msg: "{{ true | list }}"
+    - name: error 18
+      ignore_errors: true
+      debug:
+        msg: "{{ 1 is in(5) }}"
+    - name: error 19
+      ignore_errors: true
+      debug:
+        msg: "{{ 5 is in(none) }}"
+    - name: error 20
+      ignore_errors: true
+      debug:
+        msg: "{{ 'x' | indent(none) }}"
+    - name: error 21
+      ignore_errors: true
+      debug:
+        msg: "{{ 'x' | indent(2.5) }}"
+    - name: error 22
+      ignore_errors: true
+      debug:
+        msg: "{{ ['a', 'b'] | sum(start='') }}"
+    - name: error 23
+      ignore_errors: true
+      debug:
+        msg: "{{ [1, 'a'] | sum }}"
+    - name: error 24
+      ignore_errors: true
+      debug:
+        msg: "{{ [[1], [2]] | sum }}"

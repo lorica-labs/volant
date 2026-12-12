@@ -1,0 +1,10 @@
+# Every setting ansible-core deprecates says so when it is set, from `ansible.cfg` or from a
+# variable, and a variable of the setting hides the file's keys of it.
+needs: [ansible-core]
+env:
+  ANSIBLE_PARAMIKO_LOOK_FOR_KEYS: "1"
+  _ANSIBLE_TEMPLAR_SANDBOX_MODE: default
+  ANSIBLE_TEST_ENTRY: "1"
+  ANSIBLE_TEST_ENTRY_D: "1"
+args: [-i, inv.ini, play.yml]
+stderr: true

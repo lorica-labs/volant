@@ -11,6 +11,7 @@ mod callbacks;
 mod color;
 mod connection;
 mod defaults;
+mod deprecated;
 mod display;
 mod docker;
 mod filters;

@@ -360,7 +360,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 ansible-core 的这些设置在这里不会改变任何行为。
 
-- `jinja2_extensions`、`null_representation`、`error_on_undefined_vars` 和 `[jinja2] dont_type_filters` 已弃用，不起任何作用。Volant 会像 ansible-core 一样发出警告。
+- `jinja2_extensions`、`null_representation`、`error_on_undefined_vars` 和 `[jinja2] dont_type_filters` 已弃用，不起任何作用。设置后 Volant 会像 ansible-core 一样发出警告；ansible-core 弃用的其他设置也是如此：`allow_unsafe_lookups`、`jinja2_native`、`ansible_managed`、`[persistent_connection] ansible_connection_path`、`[selinux] libvirt_lxc_noseclabel`、`[paramiko_connection] host_key_auto_add`、`[paramiko_connection] look_for_keys`，以及它们的环境变量。
 - `action_warnings` 和 `system_warnings`：关闭它们后，ansible-core 2.19.12 打印的模块警告和清单警告没有变化。
 - `allow_embedded_templates`、`invalid_task_attribute_failed` 和 `playbook_vars_root`：对字符串中的模板、未知的 play 关键字和导入的 playbook，修改这些设置后 ansible-core 2.19.12 的结果相同。
 - `agnostic_become_prompt` 改变 `sudo` 提示符的文本，而 Volant 使用自己的提示符。

@@ -203,6 +203,18 @@ pub(in crate::template) fn jinja(err: &minijinja::Error, source: &str) -> Option
             bracket_said(block_before(source, start), '}')
                 .unwrap_or_else(|| "unexpected 'end of print statement'".to_string())
         }
+        // A token where another one was due: `{{ {{ 1 }} }}` reads a dict whose key is a
+        // dict that wants its `:`.
+        _ if let Some((got, want)) = detail
+            .strip_prefix("unexpected `")
+            .and_then(|rest| rest.split_once("`, expected `"))
+            .and_then(|(got, want)| Some((got, want.strip_suffix('`')?)))
+            // A closing bracket is worded below, by the bracket it does not close; a dict key
+            // missing its `:` is not.
+            .filter(|(got, want)| !matches!(*got, ")" | "]" | "}") || *want == ":") =>
+        {
+            format!("expected token '{want}', got '{got}'")
+        }
         // A closing bracket that is not the one the innermost open bracket wants.
         _ if let Some(said) = detail
             .strip_prefix("unexpected `")

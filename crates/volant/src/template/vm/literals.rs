@@ -119,3 +119,39 @@ pub(in crate::template) fn no_infinite_literal(
     }
     Ok(())
 }
+
+/// A keyword given twice in one call, `f(a=1, a=2)`, which Python refuses when Jinja's generated
+/// code compiles and minijinja's parser lets through, the last value winning.
+pub(in crate::template) fn no_repeated_keyword(
+    source: &str,
+    in_expr: bool,
+    syntax: SyntaxConfig,
+) -> Result<(), minijinja::Error> {
+    if source.matches('=').nth(1).is_none() {
+        return Ok(());
+    }
+    let tokens: Vec<Token<'_>> = tokenize(source, in_expr, syntax)
+        .filter_map(Result::ok)
+        .map(|(token, _)| token)
+        .collect();
+    let mut calls: Vec<Vec<&str>> = Vec::new();
+    for (i, token) in tokens.iter().enumerate() {
+        match token {
+            Token::ParenOpen | Token::BracketOpen | Token::BraceOpen => calls.push(Vec::new()),
+            Token::ParenClose | Token::BracketClose | Token::BraceClose => _ = calls.pop(),
+            Token::Ident(name) if matches!(tokens.get(i + 1), Some(Token::Assign)) => {
+                let Some(names) = calls.last_mut() else {
+                    continue;
+                };
+                if names.contains(name) {
+                    return Err(crate::template::bridged::raise(format!(
+                        "Error rendering template: keyword argument repeated: {name}"
+                    )));
+                }
+                names.push(name);
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}

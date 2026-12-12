@@ -64,38 +64,43 @@ pub(in crate::template) fn inline_lookup_terms(
     };
     let mut out = String::new();
     let mut from = 0;
-    // The brackets open inside the lookup call being read, its own `(` first; `true` for a `[`.
-    let mut open: Vec<bool> = Vec::new();
+    // The brackets open inside the lookup call being read, its own `(` first.
+    let mut open: Vec<u8> = Vec::new();
     let mut named = false;
     for (i, (token, span)) in tokens.iter().enumerate() {
         let before = i.checked_sub(1).map(|b| &tokens[b].0);
         if open.is_empty() {
             if named && matches!(token, Token::ParenOpen) {
-                open.push(false);
+                open.push(b'(');
             }
             named = matches!(token, Token::Ident("lookup" | "query" | "q"))
                 && !matches!(before, Some(Token::Dot));
             continue;
         }
         match token {
-            Token::ParenOpen | Token::BraceOpen => open.push(false),
-            Token::BracketOpen => open.push(true),
+            Token::ParenOpen => open.push(b'('),
+            Token::BracketOpen => open.push(b'['),
+            Token::BraceOpen => open.push(b'{'),
             Token::ParenClose | Token::BracketClose | Token::BraceClose => {
                 open.pop();
             }
             Token::Str(text) => {
                 // The whole term, not a part of one: `playbook_dir ~ '/{{ x }}'` stays as written.
+                // In a dict, only a value: a key is followed by its `:`.
                 let whole = matches!(
                     before,
-                    Some(Token::ParenOpen | Token::Comma | Token::BracketOpen)
+                    Some(Token::ParenOpen | Token::Comma | Token::BracketOpen | Token::Colon)
                 ) && matches!(
                     tokens.get(i + 1).map(|(t, _)| t),
-                    Some(Token::ParenClose | Token::Comma | Token::BracketClose)
+                    Some(
+                        Token::ParenClose | Token::Comma | Token::BracketClose | Token::BraceClose
+                    )
                 );
                 // The first term names the plugin, which the reference never renders: measured
                 // on ansible-core 2.19.12, `lookup('{{ "pipe" }}')` finds no plugin of that name.
                 let name = open.len() == 1 && matches!(before, Some(Token::ParenOpen));
-                let term = !name && (open.len() == 1 || (open.len() == 2 && open[1]));
+                let term = !name
+                    && (open.len() == 1 || (open.len() == 2 && matches!(open[1], b'[' | b'{')));
                 if let (true, true, Some(expr)) = (term, whole, expression(text)) {
                     let (start, end) = (span.start_offset as usize, span.end_offset as usize);
                     out.push_str(&source[from..start]);
@@ -171,6 +176,10 @@ mod tests {
     #[case("lookup('items', '{{ [a, 42] }}')", "lookup('items', (([a, 42])))")]
     #[case("query('items', 'x{{ 1 }}')", "query('items', ('x' ~ (1)))")]
     #[case("lookup('items', ['{{ v }}'])", "lookup('items', [((v))])")]
+    #[case(
+        "lookup('dict', {'{{ k }}': '{{ v }}'})",
+        "lookup('dict', {'{{ k }}': ((v))})"
+    )]
     #[case(
         "lookup('env', 'X', default='{{ v }}')",
         "lookup('env', 'X', default='{{ v }}')"

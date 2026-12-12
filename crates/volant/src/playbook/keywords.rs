@@ -200,6 +200,46 @@ pub(crate) fn deprecate_conditional_template(origin: Option<&super::Origin>) {
     }
 }
 
+/// The task's `args:`, saying first what the reference says when the action line `action` gave
+/// `key=value` arguments too: once per wording for the run, at the line.
+pub(super) fn kv_args<'a>(
+    task: &'a Yaml<'a>,
+    action: &Yaml,
+    given: &serde_json::Map<String, Value>,
+) -> Option<&'a Yaml<'a>> {
+    let keyword = field(task, "args")?;
+    let keys: std::collections::BTreeSet<&str> = given
+        .keys()
+        .map(String::as_str)
+        .filter(|key| *key != "_raw_params")
+        .collect();
+    if action.as_str().is_some() && !keys.is_empty() {
+        let keys: Vec<String> = keys.iter().map(|key| format!("'{key}'")).collect();
+        let place = value_origin(action)
+            .map(|origin| format!("{}\n\n", crate::render::source_context(&origin)))
+            .unwrap_or_default();
+        deprecate_once(&format!(
+            "Merging legacy k=v args ({}) into task args. This feature will be removed from ansible-core version 2.23.\n{place}Include all task args in the task `args` mapping.",
+            keys.join(", ")
+        ));
+    }
+    Some(keyword)
+}
+
+/// [`print_deprecation`], once per wording for the run.
+pub(crate) fn deprecate_once(text: &str) {
+    static SAID: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+        std::sync::LazyLock::new(Default::default);
+    if SAID.lock().expect("said lock").insert(text.to_string()) {
+        // A notice of several lines ends with a blank one.
+        if text.contains('\n') {
+            print_deprecation(text);
+        } else {
+            print_deprecation_line(text);
+        }
+    }
+}
+
 /// The deprecation the reference prints, on stderr, for a mapping given as an action.
 pub(super) fn warn_action_mapping(node: &Yaml) {
     let origin = value_origin(node)

@@ -11,7 +11,7 @@ use minijinja::syntax::SyntaxConfig;
 use super::vm::{Node, render_counted};
 use super::{Templar, TemplateError, Vars, context_of, convert_error, take_failure};
 
-mod overrides;
+pub(super) mod overrides;
 
 /// The tokens that open and close a template's tags, as Jinja2 reads them.
 #[derive(Debug, Clone, PartialEq, Eq)]

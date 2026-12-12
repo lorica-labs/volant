@@ -16,7 +16,7 @@ use super::deferred::{Deferred, boolean_or_template, seconds_or_template};
 use super::fields::{
     condition, conditions, debugger, mapping, names, register, tags, task_args, throttle, timeout,
 };
-use super::keywords::{META, connect_keywords, delegation, escalation, flag};
+use super::keywords::{META, connect_keywords, delegation, escalation, flag, kv_args};
 use super::load::task_list;
 use super::model::{Apply, Block, PlayTask};
 use super::origin::{entry_origins, key_origin, located, task_origin, value_origin};
@@ -282,7 +282,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
     } else {
         Map::new()
     };
-    if let Some(Yaml::Mapping(extra)) = field(yaml, "args") {
+    if let Some(Yaml::Mapping(extra)) = kv_args(yaml, source.unwrap_or(value), &args) {
         for (k, v) in extra {
             let k = k
                 .as_str()

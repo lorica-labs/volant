@@ -171,12 +171,59 @@ const WINDOWS_HOST: &str = "needs a Windows host: runs over the winrm or psrp co
 /// The note of a collection module or action plugin that needs a network device.
 const DEVICE: &str = "needs a device: runs over ansible-core's persistent connection";
 
-/// The connections ansible-core keeps in a persistent process, which run through the helper.
-const PERSISTENT: [&str; 3] = [
-    "ansible.netcommon.network_cli",
-    "ansible.netcommon.netconf",
-    "ansible.netcommon.httpapi",
+/// The note of a collection connection or callback the engine hands to ansible-core's own
+/// plugin, in the Python helper.
+const PYTHON_PLUGIN: &str = "through the Python helper; needs the plugin's Python libraries";
+
+/// The collection callbacks that load in the Python helper but read what its stand-ins for the
+/// run's play and tasks do not carry, with what they miss.
+const SHORT_CALLBACKS: &[(&str, Status, &str)] = &[
+    (
+        "ansible.posix.profile_roles",
+        Status::Partial,
+        "the helper's tasks carry no role, so every task times under none",
+    ),
+    (
+        "community.general.splunk",
+        Status::Partial,
+        "sends no role: the helper's tasks carry none",
+    ),
+    (
+        "community.general.sumologic",
+        Status::Partial,
+        "sends no role: the helper's tasks carry none",
+    ),
+    (
+        "community.general.counter_enabled",
+        Status::NotYet,
+        "reads the play's variable manager, which the helper's play does not have",
+    ),
+    (
+        "community.general.diy",
+        Status::NotYet,
+        "reads the play's variable manager, which the helper's play does not have",
+    ),
+    (
+        "community.general.loganalytics",
+        Status::NotYet,
+        "reads the play's variable manager, which the helper's play does not have",
+    ),
 ];
+
+/// A collection's connection names, answered as the reference's loader answered them.
+struct Loaded(Value);
+
+impl volant::transport::ResolveConnection for Loaded {
+    fn resolve_connection(&self, name: &str) -> anyhow::Result<volant::transport::Resolution> {
+        Ok(match self.0["unloadable"]["connection"][name].as_str() {
+            Some(why) => volant::transport::Resolution::Unusable(why.to_string()),
+            None => volant::transport::Resolution::Found {
+                fqcn: name.to_string(),
+                hops: vec![name.to_string()],
+            },
+        })
+    }
+}
 
 fn later(category: &str, name: &str) -> Option<&'static str> {
     if category == "callback"
@@ -509,50 +556,75 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
             };
             push("lookup", &l, s, note);
         }
-        // Asked as a playbook names it, by its full name, so it runs only once the engine
-        // drives that plugin itself.
+        // Asked as a playbook names it, by its full name, with ansible-core's answers for the
+        // names: the engine drives the plugin itself, or hands its hosts' tasks to the helper.
+        let loaded = volant::transport::ConnectionDefaults {
+            names: volant::transport::ConnectionNames::through(std::sync::Arc::new(Loaded(
+                c.clone(),
+            ))),
+            ..defaults()
+        };
+        let persistent = |name: &str| {
+            c["persistent"]
+                .as_array()
+                .is_some_and(|names| names.iter().any(|n| n == name))
+        };
         for n in names(c, &["connection"]) {
             let vars: serde_json::Map<String, Value> =
                 [("ansible_connection".to_string(), Value::from(n.as_str()))]
                     .into_iter()
                     .collect();
-            // A plugin's own refusal of the probe's host, as chroot refuses a directory that is
-            // not one, is the engine driving it.
-            let driven = match volant::transport::Transport::for_vars("h", &vars, &defaults()) {
-                Ok(_) => true,
-                Err(err) => err
-                    .downcast_ref::<volant::transport::ConnectionFailsTask>()
-                    .is_some(),
-            };
-            if PERSISTENT.contains(&n.as_str()) {
-                push(
-                    "connection",
-                    &n,
+            let (s, note) = match volant::transport::Transport::for_vars("h", &vars, &loaded) {
+                Ok(volant::transport::Transport::Python(_)) if persistent(&n) => (
                     Status::Runs,
-                    "through ansible-core's persistent connection",
-                );
-            } else if driven {
-                push("connection", &n, Status::Runs, "");
-            } else {
-                push("connection", &n, Status::Later, "another connection");
-            }
+                    "through ansible-core's persistent connection".to_string(),
+                ),
+                Ok(volant::transport::Transport::Python(_))
+                    if n == "ansible.netcommon.persistent" =>
+                {
+                    (
+                        Status::Runs,
+                        "the plugin behind the persistent connections; through the Python helper"
+                            .to_string(),
+                    )
+                }
+                Ok(volant::transport::Transport::Python(_)) => {
+                    (Status::Runs, PYTHON_PLUGIN.to_string())
+                }
+                Ok(_) => (Status::Runs, String::new()),
+                // A plugin's own refusal of the probe's host, as chroot refuses a directory that
+                // is not one, is the engine driving it.
+                Err(err)
+                    if err
+                        .downcast_ref::<volant::transport::ConnectionFailsTask>()
+                        .is_some() =>
+                {
+                    (Status::Runs, String::new())
+                }
+                Err(err) => (Status::NotYet, format!("{err:#}")),
+            };
+            push("connection", &n, s, &note);
         }
-        // The collections' callbacks this engine prints through, by the name a configuration
-        // gives them. `community.general.yaml` is gone from community.general 12.0.0 on, and
+        // The callbacks this engine prints through itself, by the name a configuration gives
+        // them; every other one loads in the Python helper, as ansible-core loads it.
+        // `community.general.yaml` is gone from community.general 12.0.0 on, and
         // `result_format = yaml` is what its removal notice points to.
         for n in names(c, &["callback"]) {
-            match n.as_str() {
-                "ansible.posix.json" | "ansible.posix.timer" | "ansible.posix.profile_tasks" => {
-                    push("callback", &n, Status::Runs, "");
-                }
-                "community.general.yaml" => push(
-                    "callback",
-                    &n,
+            let short = SHORT_CALLBACKS.iter().find(|(name, _, _)| *name == n);
+            let (s, note) = match (n.as_str(), c["unloadable"]["callback"][&n].as_str(), short) {
+                (
+                    "ansible.posix.json" | "ansible.posix.timer" | "ansible.posix.profile_tasks",
+                    ..,
+                ) => (Status::Runs, ""),
+                ("community.general.yaml", ..) => (
                     Status::Later,
                     "removed in community.general 12.0.0; result_format = yaml replaces it",
                 ),
-                _ => push("callback", &n, Status::Later, "another callback"),
-            }
+                (_, Some(why), _) => (Status::NotYet, why),
+                (_, None, Some((_, s, why))) => (*s, *why),
+                (_, None, None) => (Status::Runs, PYTHON_PLUGIN),
+            };
+            push("callback", &n, s, note);
         }
     }
     rows
@@ -585,7 +657,7 @@ const CATEGORIES_IN_FULL: &[&str] = &[
 
 fn page(rows: &[Row], r: &Value) -> String {
     let mut out = format!(
-        "---\ntitle: Full support matrix\ndescription: Each keyword and plugin of ansible-core {core} and of the collections in the ansible {pkg} package, with what Volant does with it.\n---\n\n<!-- Generated by tests/parity.rs from tests/parity/reference.json by `just docs-parity`. Do not edit by hand. -->\n\nEach row is a keyword, option or plugin that ansible-core {core} ships, or a module, filter, test, lookup, action or inventory plugin from a collection in the ansible {pkg} package, with what this release of Volant does with it. Type a name in the search box to find its row in every section. `later` marks the Windows parts, the other connection types and the other callbacks, which come after the rest. A `runs` row means the engine has the name, not that every argument or value works: the [known gaps](/docs/start/compatibility/#known-gaps) list what fails.\n\n## Summary\n\n| Category | runs | partial | not yet | later |\n|---|---|---|---|---|\n",
+        "---\ntitle: Full support matrix\ndescription: Each keyword and plugin of ansible-core {core} and of the collections in the ansible {pkg} package, with what Volant does with it.\n---\n\n<!-- Generated by tests/parity.rs from tests/parity/reference.json by `just docs-parity`. Do not edit by hand. -->\n\nEach row is a keyword, option or plugin that ansible-core {core} ships, or a module, filter, test, lookup, action or inventory plugin from a collection in the ansible {pkg} package, with what this release of Volant does with it. Type a name in the search box to find its row in every section. `later` marks a plugin its own collection removes. A `runs` row means the engine has the name, not that every argument or value works: the [known gaps](/docs/start/compatibility/#known-gaps) list what fails.\n\n## Summary\n\n| Category | runs | partial | not yet | later |\n|---|---|---|---|---|\n",
         core = r["ansible_core"].as_str().unwrap(),
         pkg = r["ansible_package"].as_str().unwrap(),
     );

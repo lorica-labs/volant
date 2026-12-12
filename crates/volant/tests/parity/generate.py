@@ -33,6 +33,8 @@ from ansible.playbook.handler import Handler  # noqa: E402
 from ansible.playbook.loop_control import LoopControl  # noqa: E402
 from ansible.playbook.play import Play  # noqa: E402
 from ansible.playbook.task import Task  # noqa: E402
+from ansible.plugins.loader import (  # noqa: E402
+    callback_loader, connection_loader, init_plugin_loader)
 
 ANSIBLE_DOC = os.path.join(os.path.dirname(sys.executable), "ansible-doc")
 CORE_DIR = os.path.dirname(ansible.__file__)
@@ -178,11 +180,36 @@ def platform(fqcn, path, modules, actions):
     return module_action, later, sorted(device)
 
 
+def loads(entry):
+    """Whether ansible-core's own loader loads each connection and callback of one collection,
+    as the run's Python helper loads them. Returns (kind -> name -> why it does not load, the
+    connections that keep a persistent process, as `network_cli` does). The corpus is installed
+    without the plugins' own Python libraries, so a plugin that imports one unguarded shows here.
+    """
+    unloadable = {}
+    persistent = []
+    for kind, loader in (("connection", connection_loader), ("callback", callback_loader)):
+        refused = {}
+        for name in entry[kind]:
+            try:
+                cls = loader.get(name, class_only=True)
+            except Exception as failure:
+                refused[name] = f"{type(failure).__name__}: {failure}"
+                continue
+            if cls is None:
+                refused[name] = "not found"
+            elif kind == "connection" and getattr(cls, "force_persistence", False):
+                persistent.append(name)
+        unloadable[kind] = refused
+    return unloadable, sorted(persistent)
+
+
 def short(names, prefix="ansible.builtin."):
     return sorted(n[len(prefix):] if n.startswith(prefix) else n for n in names)
 
 
 def main():
+    init_plugin_loader()
     builtin = {t: short(doc_list(t, "ansible.builtin")) for t in PLUGIN_TYPES}
     builtin["action"] = action_files(os.path.join(CORE_DIR, "plugins", "action"))
 
@@ -217,6 +244,7 @@ def main():
                                  action_files(os.path.join(path, "plugins", "action")))
         entry["module_action"], entry["later"], entry["device"] = platform(
             fqcn, path, entry["module"], entry["action"])
+        entry["unloadable"], entry["persistent"] = loads(entry)
         corpus[fqcn] = entry
     if not corpus:
         sys.exit(f"no collection under {CORPUS}/ansible_collections")

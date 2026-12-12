@@ -813,7 +813,12 @@
    "module_action": {
     "amazon.aws.s3_object": "amazon.aws.s3_object"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "10.1.2"
   },
   "ansible.netcommon": {
@@ -904,7 +909,17 @@
     "ansible.netcommon.network_resource": "ansible.netcommon.network_resource",
     "ansible.netcommon.telnet": "ansible.netcommon.telnet"
    },
+   "persistent": [
+    "ansible.netcommon.grpc",
+    "ansible.netcommon.httpapi",
+    "ansible.netcommon.netconf",
+    "ansible.netcommon.network_cli"
+   ],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "8.2.0"
   },
   "ansible.posix": {
@@ -947,7 +962,12 @@
     "ansible.posix.patch": "ansible.posix.patch",
     "ansible.posix.synchronize": "ansible.posix.synchronize"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.1.0"
   },
   "ansible.utils": {
@@ -1016,6 +1036,7 @@
     "ansible.utils.update_fact": "ansible.utils.update_fact",
     "ansible.utils.validate": "ansible.utils.validate"
    },
+   "persistent": [],
    "test": [
     "ansible.utils.in_any_network",
     "ansible.utils.in_network",
@@ -1043,6 +1064,10 @@
     "ansible.utils.unspecified",
     "ansible.utils.validate"
    ],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "6.0.0"
   },
   "ansible.windows": {
@@ -1200,7 +1225,12 @@
     "ansible.windows.win_template": "ansible.windows.win_template",
     "ansible.windows.win_updates": "ansible.windows.win_updates"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.3.0"
   },
   "arista.eos": {
@@ -1401,7 +1431,12 @@
     "arista.eos.eos_vrf": "arista.eos.eos",
     "arista.eos.eos_vrf_global": "arista.eos.eos"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "12.0.0"
   },
   "awx.awx": {
@@ -1469,7 +1504,12 @@
     "awx.awx.workflow_node_wait"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "24.6.1"
   },
   "azure.azcollection": {
@@ -1885,7 +1925,12 @@
    "module_action": {
     "azure.azcollection.azure_rm_arcssh": "azure.azcollection.azure_rm_arcssh"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.12.0"
   },
   "check_point.mgmt": {
@@ -2717,7 +2762,12 @@
     "check_point.mgmt.cp_mgmt_hosts": "check_point.mgmt.cp_mgmt_hosts",
     "check_point.mgmt.cp_mgmt_threat_layers": "check_point.mgmt.cp_mgmt_threat_layers"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "6.7.0"
   },
   "chocolatey.chocolatey": {
@@ -2743,7 +2793,12 @@
     "chocolatey.chocolatey.win_chocolatey_source"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.5.3"
   },
   "cisco.aci": {
@@ -3339,7 +3394,12 @@
     "cisco.aci.aci_vzany_to_contract"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.13.0"
   },
   "cisco.dnac": {
@@ -6611,7 +6671,12 @@
     "cisco.dnac.wireless_settings_rf_profiles_info": "cisco.dnac.wireless_settings_rf_profiles_info",
     "cisco.dnac.wireless_settings_ssids_override_at_sites_info": "cisco.dnac.wireless_settings_ssids_override_at_sites_info"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "6.43.0"
   },
   "cisco.intersight": {
@@ -6736,7 +6801,12 @@
     "cisco.intersight.intersight_wwn_pool_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.12.0"
   },
   "cisco.ios": {
@@ -6954,7 +7024,12 @@
     "cisco.ios.ios_vrf_interfaces": "cisco.ios.ios",
     "cisco.ios.ios_vxlan_vtep": "cisco.ios.ios"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "11.1.1"
   },
   "cisco.iosxr": {
@@ -7149,7 +7224,12 @@
     "cisco.iosxr.iosxr_vrf_global": "cisco.iosxr.iosxr",
     "cisco.iosxr.iosxr_vrf_interfaces": "cisco.iosxr.iosxr"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "12.1.0"
   },
   "cisco.meraki": {
@@ -8942,7 +9022,12 @@
     "cisco.meraki.organizations_wireless_ssids_firewall_isolation_allowlist_entries_info": "cisco.meraki.organizations_wireless_ssids_firewall_isolation_allowlist_entries_info",
     "cisco.meraki.organizations_wireless_ssids_statuses_by_device_info": "cisco.meraki.organizations_wireless_ssids_statuses_by_device_info"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.21.9"
   },
   "cisco.mso": {
@@ -9222,7 +9307,12 @@
     "cisco.mso.ndo_vlan_pool"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.12.0"
   },
   "cisco.nxos": {
@@ -9682,7 +9772,12 @@
     "cisco.nxos.nxos_vxlan_vtep_vni": "cisco.nxos.nxos",
     "cisco.nxos.nxos_zone_zoneset": "cisco.nxos.nxos"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "11.1.0"
   },
   "cisco.ucs": {
@@ -9726,7 +9821,12 @@
     "cisco.ucs.ucs_wwn_pool"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.16.0"
   },
   "cloudscale_ch.cloud": {
@@ -9757,7 +9857,12 @@
     "cloudscale_ch.cloud.volume_snapshot"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.5.2"
   },
   "community.aws": {
@@ -9915,7 +10020,12 @@
     "community.aws.wafv2_web_acl_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "10.0.0"
   },
   "community.ciscosmb": {
@@ -9935,7 +10045,12 @@
     "community.ciscosmb.facts"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.0.11"
   },
   "community.crypto": {
@@ -10004,7 +10119,12 @@
    "module_action": {
     "community.crypto.openssl_privatekey_pipe": "community.crypto.openssl_privatekey_pipe"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.0.5"
   },
   "community.digitalocean": {
@@ -10077,7 +10197,12 @@
     "community.digitalocean.digital_ocean_vpc_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.27.0"
   },
   "community.dns": {
@@ -10125,7 +10250,12 @@
     "community.dns.wait_for_txt"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.4.1"
   },
   "community.docker": {
@@ -10190,7 +10320,12 @@
    "module_action": {
     "community.docker.docker_container_copy_into": "community.docker.docker_container_copy_into"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "4.8.5"
   },
   "community.general": {
@@ -10917,11 +11052,16 @@
     "community.general.iptables_state": "community.general.iptables_state",
     "community.general.shutdown": "community.general.shutdown"
    },
+   "persistent": [],
    "test": [
     "community.general.a_module",
     "community.general.ansible_type",
     "community.general.fqdn_valid"
    ],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "11.4.2"
   },
   "community.grafana": {
@@ -10951,7 +11091,12 @@
     "community.grafana.grafana_user"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.3.0"
   },
   "community.hashi_vault": {
@@ -11003,7 +11148,12 @@
     "community.hashi_vault.vault_write"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "7.1.0"
   },
   "community.hrobot": {
@@ -11042,7 +11192,12 @@
     "community.hrobot.v_switch"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.7.0"
   },
   "community.library_inventory_filtering_v1": {
@@ -11056,7 +11211,12 @@
    "lookup": [],
    "module": [],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.1.5"
   },
   "community.libvirt": {
@@ -11081,7 +11241,12 @@
     "community.libvirt.virt_volume"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.0.0"
   },
   "community.mongodb": {
@@ -11119,7 +11284,12 @@
     "community.mongodb.mongodb_user"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.7.10"
   },
   "community.mysql": {
@@ -11141,7 +11311,12 @@
     "community.mysql.mysql_variables"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.16.1"
   },
   "community.okd": {
@@ -11174,7 +11349,12 @@
     "community.okd.k8s": "kubernetes.core.k8s_info",
     "community.okd.openshift_adm_groups_sync": "kubernetes.core.k8s_info"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "5.0.0"
   },
   "community.postgresql": {
@@ -11212,7 +11392,12 @@
     "community.postgresql.postgresql_user_obj_stat_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "4.2.0"
   },
   "community.proxmox": {
@@ -11268,7 +11453,12 @@
     "community.proxmox.proxmox_zone_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.4.0"
   },
   "community.proxysql": {
@@ -11294,7 +11484,12 @@
     "community.proxysql.proxysql_scheduler"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.7.0"
   },
   "community.rabbitmq": {
@@ -11325,7 +11520,12 @@
     "community.rabbitmq.rabbitmq_vhost_limits"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.6.0"
   },
   "community.routeros": {
@@ -11356,7 +11556,12 @@
     "community.routeros.facts"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.14.0"
   },
   "community.sap_libs": {
@@ -11380,7 +11585,12 @@
     "community.sap_libs.sapcar_extract"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.5.0"
   },
   "community.sops": {
@@ -11406,7 +11616,12 @@
    "module_action": {
     "community.sops.load_vars": "community.sops.load_vars"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.2.7"
   },
   "community.vmware": {
@@ -11602,7 +11817,12 @@
     "community.vmware.vsphere_file"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "5.10.0"
   },
   "community.windows": {
@@ -11734,7 +11954,12 @@
    "module_action": {
     "community.windows.win_pssession_configuration": "community.windows.win_pssession_configuration"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.1.0"
   },
   "community.zabbix": {
@@ -11844,7 +12069,12 @@
     "community.zabbix.zabbix_valuemap"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "4.1.1"
   },
   "containers.podman": {
@@ -11896,7 +12126,12 @@
     "containers.podman.podman_volume_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.18.0"
   },
   "cyberark.conjur": {
@@ -11912,7 +12147,12 @@
    ],
    "module": [],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.3.9"
   },
   "cyberark.pas": {
@@ -11931,7 +12171,12 @@
     "cyberark.pas.cyberark_user"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.0.36"
   },
   "dellemc.enterprise_sonic": {
@@ -12298,7 +12543,12 @@
     "dellemc.enterprise_sonic.sonic_vxlans"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.2.0"
   },
   "dellemc.openmanage": {
@@ -12420,7 +12670,12 @@
     "dellemc.openmanage.redfish_storage_volume"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "9.12.3"
   },
   "dellemc.powerflex": {
@@ -12451,7 +12706,12 @@
     "dellemc.powerflex.volume"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.6.1"
   },
   "dellemc.unity": {
@@ -12484,7 +12744,12 @@
     "dellemc.unity.volume"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.1.0"
   },
   "f5networks.f5_modules": {
@@ -13037,7 +13302,12 @@
     "f5networks.f5_modules.bigip_vlan": "f5networks.f5_modules.bigip",
     "f5networks.f5_modules.bigip_wait": "f5networks.f5_modules.bigip"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.39.0"
   },
   "fortinet.fortimanager": {
@@ -15495,7 +15765,12 @@
     "fortinet.fortimanager.fmgr_wtpprofile_splittunnelingacl"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.11.0"
   },
   "fortinet.fortios": {
@@ -16925,7 +17200,12 @@
     "fortinet.fortios.fortios_ztna_web_proxy"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.4.2"
   },
   "google.cloud": {
@@ -17126,7 +17406,12 @@
     "google.cloud.gcp_tpu_node_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.10.2"
   },
   "grafana.grafana": {
@@ -17150,7 +17435,12 @@
     "grafana.grafana.user"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "6.0.6"
   },
   "hetzner.hcloud": {
@@ -17207,7 +17497,12 @@
     "hetzner.hcloud.zone_rrset_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "5.4.0"
   },
   "hitachivantara.vspone_block": {
@@ -17370,7 +17665,12 @@
     "hitachivantara.vspone_block.vsp.hv_vsp_one_volume_facts"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "4.5.0"
   },
   "hitachivantara.vspone_object": {
@@ -17413,7 +17713,12 @@
     "hitachivantara.vspone_object.oneobject_node.hv_users_facts"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.1.1"
   },
   "ibm.qradar": {
@@ -17470,7 +17775,12 @@
     "ibm.qradar.rule": "ibm.qradar.qradar",
     "ibm.qradar.rule_info": "ibm.qradar.qradar"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "4.0.0"
   },
   "ibm.storage_virtualize": {
@@ -17533,7 +17843,12 @@
     "ibm.storage_virtualize.ibm_svctask_command"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.7.4"
   },
   "ieisystem.inmanage": {
@@ -17678,7 +17993,12 @@
     "ieisystem.inmanage.volt_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.0.0"
   },
   "infinidat.infinibox": {
@@ -17716,7 +18036,12 @@
     "infinidat.infinibox.infini_vol"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.6.3"
   },
   "infoblox.nios_modules": {
@@ -17773,7 +18098,12 @@
     "infoblox.nios_modules.nios_zone"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.8.0"
   },
   "inspur.ispim": {
@@ -17916,7 +18246,12 @@
     "inspur.ispim.volt_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.2.4"
   },
   "junipernetworks.junos": {
@@ -18130,7 +18465,12 @@
     "junipernetworks.junos.junos_vlans": "junipernetworks.junos.junos",
     "junipernetworks.junos.junos_vrf": "junipernetworks.junos.junos"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "11.0.0"
   },
   "kaytus.ksmanage": {
@@ -18275,7 +18615,12 @@
     "kaytus.ksmanage.volt_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.0.0"
   },
   "kubernetes.core": {
@@ -18351,7 +18696,12 @@
     "kubernetes.core.k8s_scale": "kubernetes.core.k8s_scale",
     "kubernetes.core.k8s_service": "kubernetes.core.k8s_service"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "6.2.0"
   },
   "kubevirt.core": {
@@ -18371,7 +18721,12 @@
     "kubevirt.core.kubevirt_vmi_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.2.3"
   },
   "lowlydba.sqlserver": {
@@ -18451,7 +18806,12 @@
     "lowlydba.sqlserver.user_role"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.7.0"
   },
   "microsoft.ad": {
@@ -18514,7 +18874,12 @@
     "microsoft.ad.domain_controller": "microsoft.ad.domain_controller",
     "microsoft.ad.membership": "microsoft.ad.membership"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.10.0"
   },
   "microsoft.iis": {
@@ -18546,7 +18911,12 @@
     "microsoft.iis.website_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.1.0"
   },
   "netapp.cloudmanager": {
@@ -18574,7 +18944,12 @@
     "netapp.cloudmanager.na_cloudmanager_volume"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "21.24.0"
   },
   "netapp.ontap": {
@@ -18754,7 +19129,12 @@
     "netapp.ontap.na_ontap_zapit"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "23.2.0"
   },
   "netapp.storagegrid": {
@@ -18803,7 +19183,12 @@
     "netapp.storagegrid.na_sg_org_user_s3_key"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "21.15.0"
   },
   "netapp_eseries.santricity": {
@@ -18879,7 +19264,12 @@
     "netapp_eseries.santricity.netapp_e_volume_copy"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.4.1"
   },
   "netbox.netbox": {
@@ -18988,7 +19378,12 @@
     "netbox.netbox.netbox_wireless_link"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.21.0"
   },
   "ngine_io.cloudstack": {
@@ -19058,7 +19453,12 @@
     "ngine_io.cloudstack.cs_zone_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.5.0"
   },
   "openstack.cloud": {
@@ -19173,7 +19573,12 @@
     "openstack.cloud.volume_type_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.5.0"
   },
   "ovirt.ovirt": {
@@ -19264,9 +19669,14 @@
     "ovirt.ovirt.ovirt_vnic_profile_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [
     "ovirt.ovirt.proxied"
    ],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "3.2.1"
   },
   "purestorage.flasharray": {
@@ -19348,7 +19758,12 @@
     "purestorage.flasharray.purefa_workload"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.40.0"
   },
   "purestorage.flashblade": {
@@ -19416,7 +19831,12 @@
     "purestorage.flashblade.purefb_virtualhost"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.22.0"
   },
   "ravendb.ravendb": {
@@ -19436,7 +19856,12 @@
     "ravendb.ravendb.node"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.0.4"
   },
   "splunk.es": {
@@ -19494,7 +19919,12 @@
     "splunk.es.splunk_data_inputs_monitor": "splunk.es.splunk_data_inputs_monitor",
     "splunk.es.splunk_data_inputs_network": "splunk.es.splunk_data_inputs_network"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "4.0.0"
   },
   "telekom_mms.icinga_director": {
@@ -19553,7 +19983,12 @@
     "telekom_mms.icinga_director.icinga_zone_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.5.0"
   },
   "theforeman.foreman": {
@@ -19665,7 +20100,12 @@
     "theforeman.foreman.webhook"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "5.7.0"
   },
   "vmware.vmware": {
@@ -19723,7 +20163,12 @@
     "vmware.vmware.vm_snapshot"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "2.6.0"
   },
   "vmware.vmware_rest": {
@@ -19881,7 +20326,12 @@
     "vmware.vmware_rest.vcenter_vmtemplate_libraryitems_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "4.9.0"
   },
   "vultr.cloud": {
@@ -19929,7 +20379,12 @@
     "vultr.cloud.vpc_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.13.0"
   },
   "vyos.vyos": {
@@ -20101,7 +20556,12 @@
     "vyos.vyos.vyos_user": "vyos.vyos.vyos",
     "vyos.vyos.vyos_vlan": "vyos.vyos.vyos"
    },
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "6.0.0"
   },
   "wti.remote": {
@@ -20150,7 +20610,12 @@
     "wti.remote.cpm_web_info"
    ],
    "module_action": {},
+   "persistent": [],
    "test": [],
+   "unloadable": {
+    "callback": {},
+    "connection": {}
+   },
    "version": "1.0.10"
   }
  },

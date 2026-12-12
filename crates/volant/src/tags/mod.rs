@@ -160,7 +160,7 @@ pub fn origin_at(path: &str, line: u32, col: u32) -> OriginId {
     tables_mut().origin(Some(path), None, line, col)
 }
 
-/// An origin known only by its description, such as `<CLI option 'extra_vars'>`.
+/// An origin known only by its description, such as `<CLI option '-e'>`.
 pub fn origin_described(description: &str) -> OriginId {
     tables_mut().origin(None, Some(description), 0, 0)
 }

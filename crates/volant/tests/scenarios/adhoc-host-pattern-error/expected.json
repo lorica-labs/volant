@@ -1,0 +1,27 @@
+[
+  {
+    "code": 0,
+    "stderr": "[WARNING]: No hosts matched, nothing to do\n[WARNING]: Encountered untrusted template or expression.\nOrigin: <CLI option '-e'>\n\n{{'hello'}}\n\nTemplates and expressions must be defined by trusted sources such as playbooks or roles, not untrusted sources such as module results.\n\n",
+    "stdout": "h1 | SUCCESS => {\n    \"fromcli\": {\n        \"no_trust\": \"{{'hello'}}\",\n        \"trust\": 1\n    }\n}\n"
+  },
+  {
+    "code": 0,
+    "stderr": "[WARNING]: No hosts matched, nothing to do\n",
+    "stdout": "  hosts (0):\n"
+  },
+  {
+    "code": 1,
+    "stderr": "[WARNING]: No hosts matched, nothing to do\n[ERROR]: Could not match supplied host pattern, ignoring: nosuch\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[WARNING]: No hosts matched, nothing to do\n[ERROR]: Could not match supplied host pattern, ignoring: nosuch\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Could not match supplied host pattern, ignoring: nosuch\n",
+    "stdout": ""
+  }
+]

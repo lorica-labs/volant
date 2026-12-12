@@ -1,2 +1,3 @@
-# A free-form include_vars line is key=value options, and a bare path still names the file.
+# A free-form include_vars line is key=value options, a bare path still names the file, and an
+# option the action does not take fails the task, not the load.
 args: [-i, inv.ini, play.yml]

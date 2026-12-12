@@ -5,3 +5,11 @@
     - debug: {var: ns}
     - include_vars: v.yml
     - debug: {var: b}
+    - name: free_form is documented and refused when the task runs
+      include_vars: {file: v.yml, free_form: x}
+      register: r
+      ignore_errors: true
+    - debug: var=r
+    - name: any other option the action does not take, in a directory form too
+      include_vars: {dir: ., nosuchkey: true, free_form: x}
+      ignore_errors: true

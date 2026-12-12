@@ -67,6 +67,10 @@ const DIR_OPTIONS: [&str; 6] = [
     "ignore_unknown_extensions",
 ];
 
+/// The other options the action takes. Any name outside the two lists fails the task, the
+/// documented `free_form` too.
+const FILE_OPTIONS: [&str; 4] = ["file", "_raw_params", "name", "hash_behaviour"];
+
 /// What the reference's `include_vars` does on a failure it caught: a `message` beside the
 /// variables read so far, and the generic sentence a task that did not return a `msg` gets.
 struct Returned {
@@ -137,6 +141,11 @@ fn tagged_type(value: &Value) -> String {
 /// `include_vars`, for one item of the task.
 pub(super) fn run_include_vars(item: &Item, step: &Step, store: &Mutex<VarStore>) -> TaskResult {
     let args = &item.args;
+    let known = |k: &str| DIR_OPTIONS.contains(&k) || FILE_OPTIONS.contains(&k);
+    // The reference names the first bad one in name order, not in the order written.
+    if let Some(key) = args.keys().filter(|k| !known(k)).min() {
+        return raise(&format!("{key} is not a valid option in include_vars"));
+    }
     let wants_dir = DIR_OPTIONS.iter().any(|k| args.contains_key(*k));
     let wants_file = args.contains_key("file") || args.contains_key("_raw_params");
     if wants_dir && wants_file {

@@ -63,6 +63,10 @@ toml_edit.workspace = true
 ureq.workspace = true
 volant-protocol.workspace = true
 fancy-regex.workspace = true
+getrandom.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
 
 [dev-dependencies]
 insta.workspace = true

@@ -320,7 +320,12 @@ pub(crate) fn hidden_line(prompt: &str) -> anyhow::Result<Option<Vec<u8>>> {
     Ok(out.status.success().then_some(out.stdout))
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub(crate) use windows::hidden_line;
+
+#[cfg(not(any(unix, windows)))]
 pub(crate) fn hidden_line(prompt: &str) -> anyhow::Result<Option<Vec<u8>>> {
     eprint!("{prompt}");
     Ok(visible_line()?.map(String::into_bytes))

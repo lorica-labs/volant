@@ -38,11 +38,12 @@ fn a_missing_file_gives_no_answer() {
     );
 }
 
-/// A variable's password gets a private file, one per password, in a 0700 directory that goes
-/// with the run's guard; an empty one offers nothing.
-#[cfg(unix)]
+/// A variable's password gets a private file, one per password, in a 0700 directory (one entry
+/// for this user in its access list on Windows) that goes with the run's guard; an empty one
+/// offers nothing.
 #[test]
 fn a_variable_password_gets_a_private_file_that_goes_with_the_run() {
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt as _;
     let guard = install(None).unwrap();
     let password = "variable-pw-only-this-test";
@@ -59,10 +60,13 @@ fn a_variable_password_gets_a_private_file_that_goes_with_the_run() {
     };
     let path = path_of(password).expect("an askpass file");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), password);
+    #[cfg(unix)]
     assert_eq!(
         std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
         0o600
     );
+    #[cfg(windows)]
+    crate::owner_only::check(&path).unwrap();
     assert_eq!(
         path_of(password),
         Some(path.clone()),
@@ -73,10 +77,13 @@ fn a_variable_password_gets_a_private_file_that_goes_with_the_run() {
     assert!(!offers(Source::Variable("")));
     assert!(environment(Source::Variable("")).unwrap().is_empty());
     let dir = path.parent().unwrap().to_path_buf();
+    #[cfg(unix)]
     assert_eq!(
         std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
         0o700
     );
+    #[cfg(windows)]
+    assert_eq!(crate::owner_only::entries(&dir), 1);
     drop(guard);
     assert!(!path.exists(), "the password file outlived the run");
     assert!(!dir.exists(), "the password directory outlived the run");
@@ -178,4 +185,34 @@ fn a_directory_that_a_live_run_holds_the_lock_of_is_kept() {
     drop(holder);
     remove_stale_in(base.path(), effective_uid());
     assert!(!path.exists(), "the directory of a gone holder stayed");
+}
+
+/// On Windows a start removes the private directory of a process that is gone, and keeps a live
+/// run's, a file, and a directory every account may write to.
+#[cfg(windows)]
+#[test]
+fn a_start_on_windows_removes_only_what_a_dead_run_left() {
+    let base = crate::testing::scratch();
+    let mut child = std::process::Command::new("cmd")
+        .args(["/c", "exit"])
+        .spawn()
+        .unwrap();
+    let dead = child.id();
+    child.wait().unwrap();
+    let make = |name: String| {
+        let path = base.path().join(name);
+        std::fs::create_dir(&path).unwrap();
+        crate::owner_only::restrict(&path).unwrap();
+        std::fs::write(path.join("password"), "sek ret").unwrap();
+        path
+    };
+    let stale = make(format!("volant-askpass-{dead}-abc"));
+    let live = make(format!("volant-askpass-{}-abc", std::process::id()));
+    let open = make(format!("volant-askpass-{dead}-def"));
+    crate::owner_only::open_to_everyone(&open);
+    let file = base.path().join(format!("volant-askpass-{dead}-ghi"));
+    std::fs::write(&file, "sek ret").unwrap();
+    remove_stale_in(base.path(), effective_uid());
+    assert!(!stale.exists(), "a dead run's directory stayed");
+    assert!(live.exists() && open.exists() && file.exists());
 }

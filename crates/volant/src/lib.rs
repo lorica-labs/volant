@@ -45,6 +45,8 @@ pub mod inventory;
 pub mod keywords;
 pub(crate) mod listing;
 pub(crate) mod lock;
+#[cfg(windows)]
+pub(crate) mod owner_only;
 pub mod playbook;
 pub mod preflight;
 pub(crate) mod profile;

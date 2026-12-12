@@ -83,6 +83,16 @@ pub(super) fn read_own(path: &Path) -> io::Result<Option<Vec<u8>>> {
             )));
         }
     }
+    #[cfg(windows)]
+    {
+        if !file.metadata()?.is_file() {
+            return Err(io::Error::other(format!(
+                "{} is not a file",
+                path.display()
+            )));
+        }
+        crate::owner_only::check_open(&file, path)?;
+    }
     let mut bytes = Vec::new();
     io::Read::read_to_end(&mut file, &mut bytes)?;
     Ok(Some(bytes))

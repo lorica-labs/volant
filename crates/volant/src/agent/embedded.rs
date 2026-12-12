@@ -156,7 +156,21 @@ pub(crate) fn create_private(dir: &Path) -> io::Result<()> {
     }
 }
 
-#[cfg(not(unix))]
+/// The directory, its parents as they come, and an access list for this user alone when it is
+/// new ([`crate::owner_only`]).
+#[cfg(windows)]
+pub(crate) fn create_private(dir: &Path) -> io::Result<()> {
+    if let Some(parent) = dir.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    match fs::create_dir(dir) {
+        Ok(()) => crate::owner_only::restrict(dir),
+        Err(err) if err.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        Err(err) => Err(err),
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 pub(crate) fn create_private(dir: &Path) -> io::Result<()> {
     fs::create_dir_all(dir)
 }
@@ -193,7 +207,19 @@ pub(crate) fn check_private(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+pub(crate) fn check_private(dir: &Path) -> io::Result<()> {
+    let meta = fs::symlink_metadata(dir)?;
+    if !meta.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "it is not a directory, and it has to be a directory only its owner can write",
+        ));
+    }
+    crate::owner_only::check(dir)
+}
+
+#[cfg(not(any(unix, windows)))]
 pub(crate) fn check_private(_dir: &Path) -> io::Result<()> {
     Ok(())
 }

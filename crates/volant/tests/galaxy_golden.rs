@@ -15,24 +15,25 @@ use rstest::rstest;
 use galaxy::GalaxyServer;
 
 /// The server still answers every request a recording made, and logs them as the recording did.
-#[test]
-fn the_fake_server_answers_every_recorded_request() {
-    for (name, case) in galaxy::cases() {
-        let Some(server) = GalaxyServer::start() else {
-            return;
-        };
-        for request in &case.requests {
-            let path = request.strip_prefix("GET ").expect("a GET");
-            let (status, _) = server.get(path);
-            // `/` is not an API root, which ansible-galaxy tries first; a collection the server
-            // does not have is a 404 too.
-            assert!(
-                status == 200 || status == 404,
-                "{name}: {request}: {status}"
-            );
-        }
-        assert_eq!(server.log(), case.requests, "{name}");
+#[rstest]
+fn the_fake_server_answers_every_recorded_request(
+    #[files("tests/golden/galaxy/*/expected.json")] expected: PathBuf,
+) {
+    let (name, case) = galaxy::case(expected.parent().expect("a case directory"));
+    let Some(server) = GalaxyServer::start() else {
+        return;
+    };
+    for request in &case.requests {
+        let path = request.strip_prefix("GET ").expect("a GET");
+        let (status, _) = server.get(path);
+        // `/` is not an API root, which ansible-galaxy tries first; a collection the server
+        // does not have is a 404 too.
+        assert!(
+            status == 200 || status == 404,
+            "{name}: {request}: {status}"
+        );
     }
+    assert_eq!(server.log(), case.requests, "{name}");
 }
 
 /// `volant galaxy` against one case: the same exit code, output, requests and installed files.

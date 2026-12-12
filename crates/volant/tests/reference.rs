@@ -445,13 +445,14 @@ fn normalise(stdout: &str, unordered: &[regex::Regex]) -> String {
         .expect("the pattern compiles")
         .replace_all(&stdout, "<golden-ansible-tmp>")
         .into_owned();
-    // `bridge-shim-gaps` writes under a directory named after the run's copy of the scenario, so
-    // two runs on one machine never share it: the recording holds the bare name.
-    let stdout =
-        regex::Regex::new(r"/tmp/volant-shim-gaps-volant-scenario-[0-9]+-bridge-shim-gaps-[0-9]+")
-            .expect("the pattern compiles")
-            .replace_all(&stdout, "/tmp/volant-shim-gaps")
-            .into_owned();
+    // `bridge-shim-gaps` writes under a directory named after its copy of the scenario, so two
+    // test processes on one machine never share it: the recording holds the bare name.
+    let stdout = regex::Regex::new(
+        r"/tmp/volant-shim-gaps-volant-scenario-[0-9]+-bridge-shim-gaps(-[0-9]+)?",
+    )
+    .expect("the pattern compiles")
+    .replace_all(&stdout, "/tmp/volant-shim-gaps")
+    .into_owned();
     if unordered.is_empty() {
         return stdout;
     }
@@ -597,10 +598,14 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
     );
     let empty_config =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/reference/ansible.cfg");
-    // Each run has its own copy of the scenario, but a run may also touch the machine (a path
-    // outside the copy, `sudo`), so only the scenarios named here, which stay inside their copy,
-    // go side by side; the others run one after the other. A failed assertion in one run is raised
-    // when the scope joins it.
+    // Each run starts from a fresh copy of the scenario, but a run may also touch the machine (a
+    // path outside the copy, `sudo`), so only the scenarios named here, which stay inside their
+    // copy, go side by side; the others run one after the other. A failed assertion in one run is
+    // raised when the scope joins it.
+    //
+    // Runs one after the other reuse the same path for their copy. The module union is cached
+    // under a key that holds the playbook's directory, so the runs and modes after the first find
+    // the union the first one built instead of building it again.
     const SIDE_BY_SIDE: [&str; 1] = ["vault-playbooks"];
     let side_by_side = SIDE_BY_SIDE.contains(&name.as_str());
     std::thread::scope(|scope| {
@@ -608,8 +613,12 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
             let (name, spec, python, unordered, empty_config) =
                 (&name, &spec, &python, &unordered, &empty_config);
             let one = move || {
-                let copy = std::env::temp_dir()
-                    .join(format!("volant-scenario-{}-{name}-{i}", std::process::id()));
+                let pid = std::process::id();
+                let copy = std::env::temp_dir().join(if side_by_side {
+                    format!("volant-scenario-{pid}-{name}-{i}")
+                } else {
+                    format!("volant-scenario-{pid}-{name}")
+                });
                 let _ = std::fs::remove_dir_all(&copy);
                 copy_dir(dir, &copy);
                 make_links(&copy, &spec.links);

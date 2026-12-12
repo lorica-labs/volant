@@ -112,6 +112,12 @@ impl Sandbox {
             .env_clear()
             .env("PATH", path)
             .env("HOME", self.path("home"))
+            // The run needs ansible-core, which only the managed runtime brings here. One data
+            // directory for every sandbox installs it once rather than once per run.
+            .env(
+                "XDG_DATA_HOME",
+                std::env::temp_dir().join("volant-askpass-data"),
+            )
             .env("XDG_RUNTIME_DIR", self.path("run"))
             .env("TMPDIR", self.path("tmp"))
             .env("HERE", self.root.path())

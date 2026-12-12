@@ -361,12 +361,29 @@ fn the_configured_encrypt_identity_picks_the_secret() {
     );
 }
 
+/// `--version` and `-vv` print the reference's block, as `ansible-vault` does; with no
+/// interpreter the lines about the Python side are left out.
 #[test]
-fn version_names_ansible_vault() {
+fn the_version_block_is_printed_for_version_and_vv() {
     let sandbox = Sandbox::new();
-    let out = sandbox.run(&["--version"], None);
+    let mut command = sandbox.command(&["--version"]);
+    command.env("VOLANT_PYTHON", "/nonexistent/python");
+    let out = process::run_within(&mut command, DEADLINE, None);
     assert_eq!(out.status.code(), Some(0));
-    assert!(text(&out.stdout).starts_with("ansible-vault [core 2.19.12]\n"));
+    let block = text(&out.stdout);
+    let lines: Vec<&str> = block.lines().collect();
+    assert_eq!(lines.len(), 5, "{block}");
+    assert_eq!(lines[0], "ansible-vault [core 2.19.12]");
+    assert!(lines[1].starts_with("  config file = "), "{block}");
+
+    let mut command = sandbox.command(&["view", "vaulted", "-vv"]);
+    command
+        .env("VOLANT_PYTHON", "/nonexistent/python")
+        .env("ANSIBLE_VAULT_PASSWORD_FILE", sandbox.dir.join("pw"));
+    let out = process::run_within(&mut command, DEADLINE, None);
+    let shown = text(&out.stdout);
+    assert!(shown.starts_with(&block), "{shown}");
+    assert!(shown.ends_with("secret\n"), "{shown}");
 }
 
 /// A pseudo-terminal: the child's end, and ours to type into and read from.

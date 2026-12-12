@@ -5,7 +5,7 @@
 use std::io::{IsTerminal as _, Read as _, Write as _};
 use std::path::Path;
 
-use super::announce::{config_line, version_line};
+use super::announce::config_line;
 pub use super::vault_args::{VaultArgs, VaultCommand};
 use super::vault_edit as edit;
 use super::vault_string as string;
@@ -35,13 +35,7 @@ pub(super) fn bad_option(message: impl Into<String>) -> Failure {
 /// Runs a `vault` subcommand and returns the exit code.
 pub fn vault(args: VaultArgs) -> i32 {
     if args.version {
-        println!(
-            "ansible-vault [core {}]",
-            crate::vars::ansible_version()["full"]
-                .as_str()
-                .unwrap_or_default()
-        );
-        println!("{}", version_line());
+        println!("{}", super::version::block("ansible-vault", &[]));
         return 0;
     }
     let Some(command) = args.command else {
@@ -119,7 +113,7 @@ fn execute(command: VaultCommand) -> Result<(), Failure> {
         job_of(*prompt, *show_input, names, stdin_name.as_ref(), strings).check()?;
     }
     if common.verbose >= 2 {
-        crate::render::print_verbose(&version_line());
+        crate::render::print_verbose(&super::version::block("ansible-vault", &[]));
     }
     if common.verbose >= 1 {
         crate::render::print_verbose(&config_line());

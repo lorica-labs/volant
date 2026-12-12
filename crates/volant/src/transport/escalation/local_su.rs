@@ -19,6 +19,8 @@ pub(in crate::transport) async fn local_su(
 
     use tokio::process::Command;
 
+    use crate::spawn::SpawnAlone as _;
+
     use super::super::shell::single_quoted;
     use super::su::premature_end;
     use super::sudo::become_success;
@@ -64,7 +66,7 @@ pub(in crate::transport) async fn local_su(
         .kill_on_drop(true);
     super::super::trace::local_link(host, &su);
     let mut child = su
-        .spawn()
+        .spawn_alone()
         .map_err(|e| ConnectError::Unreachable(format!("starting su: {e}")))?;
     // The terminal's slave must live in `su` alone, or the agent never sees it hang up.
     drop(su);

@@ -22,6 +22,7 @@ use tokio::process::{ChildStderr, Command};
 use tokio::sync::oneshot;
 
 use crate::agent::{AgentLink, AgentSource};
+use crate::spawn::SpawnAlone as _;
 
 use super::agent_dir::AgentCommands;
 use super::bootstrap::{EXIT_NOT_FUSED, triple_for};
@@ -71,7 +72,7 @@ impl SshTarget {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true)
-            .spawn()
+            .spawn_alone()
             .ok()?;
         let held = Held::new(child.stderr.take()?);
         let mut link = AgentLink::new(child).ok()?;

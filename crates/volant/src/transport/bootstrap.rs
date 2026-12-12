@@ -7,6 +7,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 use crate::agent::{AgentFile, AgentSource};
+use crate::spawn::SpawnAlone as _;
 
 use super::agent_dir::AgentCommands;
 use super::defaults::ConnectError;
@@ -308,7 +309,7 @@ async fn run_capturing<T: Reach + ?Sized>(
         } else {
             Stdio::null()
         });
-    let mut child = command.spawn().map_err(|e| {
+    let mut child = command.spawn_alone().map_err(|e| {
         let why = match target.over_ssh() {
             Some(_) => super::control::not_started(&e),
             None => e.to_string(),

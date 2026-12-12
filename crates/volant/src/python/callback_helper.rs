@@ -30,6 +30,8 @@ impl CallbackHelper {
         use std::os::fd::OwnedFd;
         use std::process::{Command, Stdio};
 
+        use crate::spawn::SpawnAlone as _;
+
         let explicit = std::env::var("VOLANT_PYTHON").ok();
         let virtual_env = std::env::var("VIRTUAL_ENV").ok();
         let python = super::find_python(explicit.as_deref(), virtual_env.as_deref(), true)?;
@@ -38,7 +40,7 @@ impl CallbackHelper {
             .args([crate::runtime::resolve::NO_CWD_IMPORTS, "-c", SOURCE])
             .envs(super::builder::helper_env())
             .stdin(Stdio::from(OwnedFd::from(theirs)))
-            .spawn()?;
+            .spawn_alone()?;
         Ok(CallbackHelper { child, channel })
     }
 

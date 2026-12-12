@@ -7,6 +7,8 @@ use std::time::Duration;
 
 use tokio::process::Command;
 
+use crate::spawn::SpawnAlone as _;
+
 use super::defaults::SshTarget;
 
 /// How long a shared connection outlives its last `ssh`. Long enough to carry a host from one
@@ -340,15 +342,18 @@ pub(super) fn dump_hostname(dump: &str) -> Option<String> {
 pub(super) async fn ssh_dump(bare: &SshTarget) -> Option<String> {
     let mut argv = bare.ssh_argv(":");
     argv.insert(1, "-G".into());
-    match Command::new(&argv[0])
+    let out = Command::new(&argv[0])
         .args(&argv[1..])
         .stdin(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true)
-        .output()
+        .spawn_alone()
+        .ok()?
+        .wait_with_output()
         .await
-    {
-        Ok(out) if out.status.success() => Some(String::from_utf8_lossy(&out.stdout).into_owned()),
-        _ => None,
-    }
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }

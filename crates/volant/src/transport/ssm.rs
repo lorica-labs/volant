@@ -16,6 +16,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::agent::{AgentLink, AgentSource};
+use crate::spawn::SpawnAlone as _;
 
 use super::agent_dir::AgentCommands;
 use super::bootstrap::{Captured, bootstrap, bootstrap_probe_ran, first_words, run_bootstrap};
@@ -239,7 +240,7 @@ impl SsmTarget {
         }
         let child = self
             .starter(&python)
-            .spawn()
+            .spawn_alone()
             .map_err(|e| ConnectError::Unreachable(format!("starting {python}: {e}")))?;
         let shell = Shell::open(child, self.connect_timeout).await?;
         let reach = InBand {

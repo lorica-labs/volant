@@ -10,6 +10,7 @@ use std::time::Duration;
 use tokio::process::Command;
 
 use crate::agent::{AgentLink, AgentSource};
+use crate::spawn::SpawnAlone as _;
 
 use super::agent_dir::AgentCommands;
 use super::bootstrap::{Captured, bootstrap, bootstrap_probe_ran, first_words, run_bootstrap};
@@ -206,7 +207,7 @@ impl ExecTarget {
             .stdout(Stdio::piped())
             .stderr(self.link_stderr())
             .kill_on_drop(true)
-            .spawn()
+            .spawn_alone()
             .map_err(|e| ConnectError::Unreachable(format!("starting {}: {e}", argv[0])))?;
         AgentLink::new_with_preamble(child, preamble(escalated))
             .await
@@ -216,11 +217,17 @@ impl ExecTarget {
     /// The user `probe` names, `root` when it names none, and `?` when it fails, as the
     /// reference's docker plugin prints it.
     async fn default_user(&self, probe: &[String]) -> String {
-        let asked = Command::new(&probe[0])
-            .args(&probe[1..])
-            .stdin(Stdio::null())
-            .kill_on_drop(true)
-            .output();
+        let asked = async {
+            Command::new(&probe[0])
+                .args(&probe[1..])
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .kill_on_drop(true)
+                .spawn_alone()?
+                .wait_with_output()
+                .await
+        };
         match tokio::time::timeout(self.connect_timeout, asked).await {
             Ok(Ok(out)) if out.status.success() => {
                 let user = String::from_utf8_lossy(&out.stdout).trim().to_string();

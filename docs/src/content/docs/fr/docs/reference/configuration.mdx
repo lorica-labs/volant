@@ -1,5 +1,5 @@
 ---
-sourceHash: 816a7dc4848a
+sourceHash: 4e2f407d4411
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -226,6 +226,18 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
 
 <Option name="vault_encrypt_identity" id="defaults-vault-encrypt-identity" flag="--encrypt-vault-id" env="ANSIBLE_VAULT_ENCRYPT_IDENTITY">
   L'identifiant vault que `volant vault encrypt` utilise quand `--encrypt-vault-id` n'est pas donné. Voir [Vault](/fr/docs/variables/vault/#chiffrer-et-afficher-des-fichiers).
+</Option>
+
+<Option name="vault_identity" id="defaults-vault-identity" default="default" env="ANSIBLE_VAULT_IDENTITY">
+  Le label d'un mot de passe qui n'en a pas, comme celui d'un `--vault-password-file`, et celui d'un en-tête `1.1`. Voir [Vault](/docs/variables/vault/).
+</Option>
+
+<Option name="vault_id_match" id="defaults-vault-id-match" env="ANSIBLE_VAULT_ID_MATCH">
+  Avec toute valeur non vide, seul le mot de passe placé sous le label d'une valeur chiffrée l'ouvre.
+</Option>
+
+<Option name="vault_encrypt_salt" id="defaults-vault-encrypt-salt" env="ANSIBLE_VAULT_ENCRYPT_SALT">
+  Le sel que prend chaque chiffrement à la place d'un sel aléatoire : le même texte et le même mot de passe donnent alors le même texte chiffré.
 </Option>
 
 <Option name="editor" id="defaults-editor" env="ANSIBLE_EDITOR, EDITOR">

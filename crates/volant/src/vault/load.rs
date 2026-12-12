@@ -5,6 +5,7 @@ use std::path::{Component, Path, PathBuf};
 
 use super::Secrets;
 use super::format::strip_crlf;
+use super::policy::policy;
 
 /// Why a secret could not be loaded: the warning line the reference prints first, and the error.
 #[derive(Debug, PartialEq, Eq)]
@@ -23,11 +24,11 @@ pub(super) enum Source {
     File(PathBuf),
 }
 
-/// `label@source`; a bare `source` has the label `default`, and so does an empty label. Only
+/// `label@source`; a bare `source` has the label `identity`, and so does an empty label. Only
 /// `prompt` and `prompt_ask_vault_pass` are not files.
-pub(super) fn spec(text: &str) -> (String, Source) {
-    let (label, source) = text.split_once('@').unwrap_or(("default", text));
-    let label = if label.is_empty() { "default" } else { label };
+pub(super) fn spec(text: &str, identity: &str) -> (String, Source) {
+    let (label, source) = text.split_once('@').unwrap_or(("", text));
+    let label = if label.is_empty() { identity } else { label };
     let source = match source {
         "prompt" => Source::Prompt,
         "prompt_ask_vault_pass" => Source::AskPass,
@@ -202,9 +203,7 @@ pub struct Request {
 
 pub fn load(request: &Request) -> Result<Secrets, LoadError> {
     let labelled = gather(request, false, false)?;
-    Ok(Secrets(
-        labelled.into_iter().map(|(_, secret)| secret).collect(),
-    ))
+    Ok(Secrets::labelled(labelled))
 }
 
 /// The secrets with the label each one was given, for the `vault` command. With no source at
@@ -218,21 +217,22 @@ fn gather(
     new: bool,
     prompt_when_empty: bool,
 ) -> Result<Vec<(String, Vec<u8>)>, LoadError> {
+    let identity = &policy().identity;
     let mut specs: Vec<(String, Source)> = request
         .config_ids
         .iter()
         .chain(&request.ids)
-        .map(|s| spec(s))
+        .map(|s| spec(s, identity))
         .collect();
     specs.extend(
         request
             .password_files
             .iter()
             .chain(&request.config_file)
-            .map(|p| ("default".to_string(), Source::File(p.clone()))),
+            .map(|p| (identity.clone(), Source::File(p.clone()))),
     );
     if request.ask || (prompt_when_empty && specs.is_empty()) {
-        specs.push(("default".to_string(), Source::AskPass));
+        specs.push((identity.clone(), Source::AskPass));
     }
     let mut secrets = Vec::new();
     for (label, source) in specs {

@@ -308,25 +308,14 @@ pub(super) fn create(
     edit_helper(&path, secret, Some(label), None)
 }
 
-/// The label of a 1.2 header, which a file keeps when it is edited.
-fn header_label(data: &[u8]) -> Option<String> {
-    let line = data.split(|b| *b == b'\n').next()?;
-    let line = String::from_utf8_lossy(line);
-    let fields: Vec<&str> = line.trim().split(';').collect();
-    match fields[..] {
-        [_, "1.2", _, label, ..] if !label.is_empty() => Some(label.to_string()),
-        _ => None,
-    }
-}
-
 /// The plaintext and the secret that opened it, the secrets named like the file's label first.
 fn open(data: &[u8], labelled: &[(String, Vec<u8>)]) -> Result<(Vec<u8>, usize), VaultError> {
-    let label = header_label(data);
+    let label = vault::label_of(data);
     let mut order: Vec<usize> = (0..labelled.len()).collect();
-    order.sort_by_key(|&i| Some(&labelled[i].0) != label.as_ref());
+    order.sort_by_key(|&i| labelled[i].0 != label);
     let mut last = None;
     for i in order {
-        match vault::decrypt(data, &Secrets::new(vec![labelled[i].1.clone()])) {
+        match vault::decrypt(data, &Secrets::labelled(vec![labelled[i].clone()])) {
             Ok(plain) => return Ok((plain, i)),
             Err(e) => last = Some(e),
         }
@@ -344,7 +333,7 @@ pub(super) fn edit(files: &[String], labelled: &[(String, Vec<u8>)]) -> Result<(
         edit_helper(
             &path,
             &labelled[used].1,
-            header_label(&data).as_deref(),
+            Some(&vault::label_of(&data)),
             Some(&plain),
         )?;
     }

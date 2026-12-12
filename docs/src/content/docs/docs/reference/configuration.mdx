@@ -227,6 +227,18 @@ A file that exists but cannot be read is skipped, and the run continues with the
   The vault id `volant vault encrypt` uses when `--encrypt-vault-id` is not given. See [Vault](/docs/variables/vault/#encrypting-and-viewing-files).
 </Option>
 
+<Option name="vault_identity" id="defaults-vault-identity" default="default" env="ANSIBLE_VAULT_IDENTITY">
+  The label of a password given none, such as a `--vault-password-file`, and of a `1.1` header. See [Vault](/docs/variables/vault/).
+</Option>
+
+<Option name="vault_id_match" id="defaults-vault-id-match" env="ANSIBLE_VAULT_ID_MATCH">
+  Set to any value but an empty one, only the password under a vaulted value's own label opens it.
+</Option>
+
+<Option name="vault_encrypt_salt" id="defaults-vault-encrypt-salt" env="ANSIBLE_VAULT_ENCRYPT_SALT">
+  The salt every encryption uses in place of a random one, so the same text and password give the same vault text.
+</Option>
+
 <Option name="editor" id="defaults-editor" env="ANSIBLE_EDITOR, EDITOR">
   The editor `volant vault create` and `edit` run. The last variable set wins, then the file, then `vi`. See [Vault](/docs/variables/vault/#creating-editing-and-rekeying-files).
 </Option>

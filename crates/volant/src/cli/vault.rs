@@ -214,7 +214,7 @@ fn execute(command: VaultCommand) -> Result<(), Failure> {
             edit::rekey(&files, &labelled, new, &config)?;
         }
         VaultCommand::Decrypt { files, .. } => {
-            let secrets = Secrets::new(labelled.into_iter().map(|(_, secret)| secret).collect());
+            let secrets = Secrets::labelled(labelled);
             if files.is_empty() && std::io::stdin().is_terminal() {
                 eprintln!("Reading ciphertext input from stdin");
             }
@@ -229,7 +229,7 @@ fn execute(command: VaultCommand) -> Result<(), Failure> {
             }
         }
         VaultCommand::View { files, .. } => {
-            let secrets = Secrets::new(labelled.into_iter().map(|(_, secret)| secret).collect());
+            let secrets = Secrets::labelled(labelled);
             for file in files {
                 let data = read_data(&file)?;
                 let plain = vault::decrypt(&data, &secrets).map_err(|e| fail(named(&e, &file)))?;

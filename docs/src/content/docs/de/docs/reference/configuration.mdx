@@ -1,5 +1,5 @@
 ---
-sourceHash: 816a7dc4848a
+sourceHash: 4e2f407d4411
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -226,6 +226,18 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="vault_encrypt_identity" id="defaults-vault-encrypt-identity" flag="--encrypt-vault-id" env="ANSIBLE_VAULT_ENCRYPT_IDENTITY">
   Die Vault-ID, die `volant vault encrypt` verwendet, wenn `--encrypt-vault-id` nicht angegeben ist. Siehe [Vault](/de/docs/variables/vault/#dateien-verschlüsseln-und-anzeigen).
+</Option>
+
+<Option name="vault_identity" id="defaults-vault-identity" default="default" env="ANSIBLE_VAULT_IDENTITY">
+  Das Label eines Passworts ohne Label, etwa aus `--vault-password-file`, und das eines `1.1`-Headers. Siehe [Vault](/docs/variables/vault/).
+</Option>
+
+<Option name="vault_id_match" id="defaults-vault-id-match" env="ANSIBLE_VAULT_ID_MATCH">
+  Bei jedem nicht leeren Wert öffnet nur das Passwort unter dem Label eines verschlüsselten Werts diesen Wert.
+</Option>
+
+<Option name="vault_encrypt_salt" id="defaults-vault-encrypt-salt" env="ANSIBLE_VAULT_ENCRYPT_SALT">
+  Das Salt, das jede Verschlüsselung anstelle eines zufälligen verwendet: Derselbe Text und dasselbe Passwort ergeben dann denselben Chiffretext.
 </Option>
 
 <Option name="editor" id="defaults-editor" env="ANSIBLE_EDITOR, EDITOR">

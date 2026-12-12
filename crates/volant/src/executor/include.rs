@@ -93,7 +93,17 @@ pub(super) fn resolve_include(
         // ordinary task's is: this arm is reached with the batch empty, so there is nothing to
         // send out first.
         Err(err) => {
-            let result = super::prepare::failed_result(&err);
+            let mut result = super::prepare::failed_result(&err);
+            // Measured: a condition's failure is an unchanged one with no traceback, and carries
+            // the chain a task's own does.
+            if let Some(causes) = super::prepare::undefined::conditional_causes(&step.task, &err.0)
+            {
+                result.0.insert("changed".into(), json!(false));
+                let traceback = "(traceback unavailable)";
+                result.0.insert("exception".into(), traceback.into());
+                result.0.insert(crate::render::CHAIN_KEY.into(), causes);
+            }
+            super::prepare::undefined::mark_keyword(&step.task, &err, &mut result);
             // Registered all the same: measured on ansible-core 2.19.12, `register` on an
             // include whose `when` fails holds a failed result.
             super::run::record_registered(

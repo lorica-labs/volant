@@ -20,7 +20,7 @@ impl Place {
         plugin_dirs: &[PathBuf],
     ) -> Option<Place> {
         let explicit = std::env::var("VOLANT_PYTHON").ok();
-        let virtual_env = std::env::var("VIRTUAL_ENV").ok();
+        let virtual_env = crate::runtime::resolve::virtual_env();
         let interpreter = interpreter_without_running(explicit.as_deref(), virtual_env.as_deref())?;
         Some(Place {
             dir: cache_dir()?,

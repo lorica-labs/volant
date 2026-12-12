@@ -282,13 +282,46 @@ pub(super) fn take_result(ctx: &Value) -> Option<TagTree> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .take()?;
-    let tree = root.registry.tree_of(&value);
+    let mut tree = root.registry.tree_of(&value);
+    if crate::tags::any_masked() {
+        tree = tree.and_then(without_masks);
+    }
     if let Some(tree) = &tree
         && crate::tags::any_deprecated()
     {
         DEPRECATED_READS.with_borrow_mut(|read| note_deprecated(tree, read));
     }
     tree
+}
+
+/// `tree` with no masks: only a registered result holds ansible-core's objects, and what a
+/// template makes of one holds the plain values the reference's templates turn them into.
+fn without_masks(tree: TagTree) -> Option<TagTree> {
+    let plain = |id: TagSetId| {
+        let mut set = crate::tags::get(id);
+        if set.masked.take().is_some() {
+            crate::tags::intern(set)
+        } else {
+            id
+        }
+    };
+    match tree {
+        TagTree::Leaf(id) => TagTree::node(plain(id), Children::Seq(Vec::new())),
+        TagTree::Node(id, Children::Map(kids)) => {
+            let kids = kids
+                .into_iter()
+                .filter_map(|(key, kid)| Some((key, without_masks(kid)?)))
+                .collect();
+            TagTree::node(plain(id), Children::Map(kids))
+        }
+        TagTree::Node(id, Children::Seq(kids)) => {
+            let kids = kids
+                .into_iter()
+                .filter_map(|(i, kid)| Some((i, without_masks(kid)?)))
+                .collect();
+            TagTree::node(plain(id), Children::Seq(kids))
+        }
+    }
 }
 
 thread_local! {

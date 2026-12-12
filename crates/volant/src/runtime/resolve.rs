@@ -65,6 +65,7 @@ impl fmt::Display for Origin {
             Origin::Explicit => "VOLANT_PYTHON",
             Origin::Managed => "Volant's runtime",
             Origin::VirtualEnv => "VIRTUAL_ENV",
+            Origin::Path if cfg!(windows) => "python3 on the WSL distribution's PATH",
             Origin::Path => "python3 on PATH",
         })
     }
@@ -115,6 +116,12 @@ pub(crate) fn candidates(
         out.push(candidate("python3".to_owned(), Origin::Path));
     }
     out
+}
+
+/// `VIRTUAL_ENV`, the active virtual environment. Never on Windows, where the interpreter is a
+/// Linux one in WSL and a virtual environment the controller's shell activated is a Windows one.
+pub(crate) fn virtual_env() -> Option<String> {
+    std::env::var("VIRTUAL_ENV").ok().filter(|_| !cfg!(windows))
 }
 
 /// This process's candidates: the environment, the mode, and Volant's runtime when it is
@@ -222,12 +229,15 @@ pub(crate) fn helper_python() -> Option<String> {
     CONTROLLER_PYTHON
         .get_or_init(|| {
             let explicit = std::env::var("VOLANT_PYTHON").ok();
-            let virtual_env = std::env::var("VIRTUAL_ENV").ok();
+            let virtual_env = virtual_env();
             pick(
                 &current(explicit.as_deref(), virtual_env.as_deref()),
                 || {
                     if !may_install(mode(), explicit.as_deref()) {
                         return None;
+                    }
+                    if cfg!(windows) {
+                        return super::wsl::interpreter(&pinned().ok()?.id());
                     }
                     let dir = runtimes_dir().ok()?.join(pinned().ok()?.id());
                     Some(install::interpreter(&dir).display().to_string())
@@ -334,7 +344,7 @@ pub(super) fn imports(python: &str, module: &str, dir: Option<&Path>) -> Option<
 /// run would use and why, and every candidate in order.
 pub(crate) fn describe() -> Vec<String> {
     let explicit = std::env::var("VOLANT_PYTHON").ok();
-    let virtual_env = std::env::var("VIRTUAL_ENV").ok();
+    let virtual_env = virtual_env();
     let mode = mode();
     let list = current(explicit.as_deref(), virtual_env.as_deref());
     let next = match list.iter().find(|candidate| has_ansible(&candidate.python)) {

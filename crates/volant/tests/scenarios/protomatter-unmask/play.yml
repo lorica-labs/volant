@@ -1,0 +1,21 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - debug:
+        var: lookup("deprecates")
+      register: looked
+    - says:
+      register: said
+    - set_fact:
+        copied: "{{ said.warnings }}"
+    - debug:
+        msg:
+          - "{{ looked.deprecations }}"
+          - "{{ (looked.deprecations[0] | ansible._protomatter.unmask('PluginInfo')).deprecator | type_debug }}"
+          - "{{ (said.warnings | ansible._protomatter.unmask(['WarningSummary']))[0] | type_debug }}"
+          - "{{ (said.warnings | ansible._protomatter.unmask(['WarningSummary']))[0].event.msg }}"
+          - "{{ (said.deprecations | ansible._protomatter.unmask(['DeprecationSummary']))[0].event | type_debug }}"
+          - "{{ (said | ansible._protomatter.unmask(['WarningSummary'])).warnings[0].event | type_debug }}"
+          - "{{ (said.warnings | ansible._protomatter.unmask('EncryptedString'))[0] | type_debug }}"
+          - "{{ (copied | ansible._protomatter.unmask(['WarningSummary']))[0] | type_debug }}"
+          - "{{ 1 | ansible._protomatter.unmask('PluginInfo') }}"

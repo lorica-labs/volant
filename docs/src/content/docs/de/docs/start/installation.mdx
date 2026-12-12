@@ -1,5 +1,5 @@
 ---
-sourceHash: 6d357e2d3201
+sourceHash: 3bea48a466ba
 title: Installation
 description: Installieren Sie Volant mit einem Befehl, prüfen Sie, was Controller und Hosts brauchen, und halten Sie es aktuell.
 ---
@@ -135,13 +135,13 @@ Das Installationsskript nimmt unter Linux immer den statischen Build. `volant-in
 
 ### Unter Windows
 
-Der Windows-Build ist ein Zip mit `volant.exe` und `volant-playbook.exe`. Das PowerShell-Skript unter [Installieren](#installieren) installiert es, oder Sie entpacken es selbst und nehmen den Ordner in Ihren `PATH` auf. Die C-Laufzeit ist statisch gelinkt, daher braucht es kein Visual C++ Redistributable. Die Programme sind noch nicht signiert, SmartScreen kann also beim ersten Start warnen. Die verwaltete Laufzeitumgebung lässt sich dort nicht installieren.
+Der Windows-Build ist ein Zip mit `volant.exe` und `volant-playbook.exe`. Das PowerShell-Skript unter [Installieren](#installieren) installiert es, oder Sie entpacken es selbst und nehmen den Ordner in Ihren `PATH` auf. Die C-Laufzeit ist statisch gelinkt, daher braucht es kein Visual C++ Redistributable. Die Programme sind noch nicht signiert, SmartScreen kann also beim ersten Start warnen.
 
 Ein Windows-Controller kann vorerst weniger als einer unter Linux:
 
 - SSH-Hosts funktionieren mit dem OpenSSH-Client, der mit Windows 10 und 11 kommt. OpenSSH für Windows kann keine Verbindungen teilen: Setzt Ihre `~/.ssh/config` `ControlMaster` für einen Host, den Volant steuert, schlägt jeder `ssh`-Aufruf dorthin fehl. Entfernen Sie die Einstellung für diese Hosts.
 - `connection: local` und `localhost` laufen in WSL, mit dem Linux-Agenten, der in `volant.exe` eingebaut ist. [`local` auf einem Windows-Controller](/de/docs/hosts/connections/#local-auf-einem-windows-controller) beschreibt das, und [Volant unter Windows](/de/docs/start/windows/) nennt, was sonst noch in WSL läuft. Ohne WSL sind lokale Hosts nicht erreichbar.
-- Python-Module, das Sammeln von Fakten und die Filter und Lookups, die nur ansible-core hat, laufen in WSL, unter einem Linux-Python mit ansible-core 2.19.12, das Sie mit `VOLANT_PYTHON` angeben. [Python-Module](/de/docs/start/windows/#python-module) beschreibt es.
+- Python-Module, das Sammeln von Fakten und die Filter und Lookups, die nur ansible-core hat, laufen in WSL, unter der verwalteten Runtime, die Volant in der WSL-Distribution installiert. [Python-Module](/de/docs/start/windows/#python-module) beschreibt es.
 
 ### In einem Container
 

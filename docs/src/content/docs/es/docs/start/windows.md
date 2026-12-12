@@ -1,5 +1,5 @@
 ---
-sourceHash: 1ab93c67f794
+sourceHash: 5f9a6ab732b2
 title: Volant en Windows
 description: Qué ejecuta un controlador Windows en WSL, qué distribución elige y cómo distingue un script de un archivo de datos.
 ---
@@ -29,8 +29,16 @@ El directorio de trabajo y la ruta del script se traducen con las reglas de WSL:
 
 ## Módulos de Python
 
-ansible-core no funciona en Windows, así que el helper de Python se ejecuta en la distribución, con un intérprete Linux que tenga ansible-core 2.19.12. Pon en `VOLANT_PYTHON` su ruta Linux, como `/home/me/venv/bin/python3`, o `wsl:<distro>:<path>` para un intérprete de otra distribución. Sin `VOLANT_PYTHON`, Volant prueba el `python3` de la distribución. Un `python3` del `PATH` de Windows nunca se usa. El runtime gestionado todavía no se instala en Windows, y el Python de Ubuntu 22.04 es la 3.10, anterior a la 3.11 que necesita ansible-core 2.19.
+ansible-core no funciona en Windows, así que el helper de Python se ejecuta en la distribución, con un intérprete Linux que tenga ansible-core 2.19.12. Ese intérprete es el [runtime gestionado](#el-runtime-gestionado-en-wsl) de Volant, que se instala en la distribución la primera vez que hace falta o con `volant runtime install`, como en Linux. `VOLANT_PYTHON` indica otro por su ruta Linux, como `/home/me/venv/bin/python3`, o como `wsl:<distro>:<path>` para un intérprete de otra distribución. Después del runtime, Volant prueba el `python3` de la distribución. Un `python3` del `PATH` de Windows nunca se usa. El Python de Ubuntu 22.04 es la 3.10, anterior a la 3.11 que necesita ansible-core 2.19, y por eso el runtime trae el suyo.
 
 El intérprete lee el código del helper desde un pipe: Windows limita una línea de comandos a 32.767 caracteres, y ese código es más largo. Las rutas que lee el helper se traducen con las reglas de arriba: los directorios del playbook y de los roles con sus `library/` y `module_utils/`, `ANSIBLE_CONFIG`, `ANSIBLE_COLLECTIONS_PATH` y cualquier otra variable `ANSIBLE_*` hecha de rutas de Windows (una lista entrada por entrada, unida con `:`), las variables de play que guardan una ruta del controlador, como `playbook_dir` y `role_path`, y el `src` de un plugin de acción. Tus variables `ANSIBLE_*` llegan al helper, y ninguna otra variable del controlador. Un archivo que el helper devuelve para subirlo se lee a través de `\\wsl.localhost\<distro>`.
 
 El helper lee tu proyecto a través de `/mnt/<unidad>`, que es más lento que el disco propio de la distribución: en una máquina, leer así 1.500 archivos pequeños tardó 68 veces más que leerlos desde Windows. Mantén el intérprete y tus colecciones dentro de la distribución. Con la distribución ya en marcha, el helper arrancó y construyó `ping` en 0,4 a 0,5 segundos en esa máquina. Una ejecución posterior comprueba dentro de la distribución, en una sola llamada, los archivos con los que se construyó una [union guardada](/es/docs/internals/python/#la-caché-de-la-union).
+
+## El runtime gestionado en WSL
+
+`volant runtime` actúa sobre el runtime de la distribución. Vive allí en `~/.local/share/volant/runtime`, o en `$XDG_DATA_HOME/volant/runtime` cuando la distribución lo define, y ocupa unos 155 MB del disco de la distribución. Las descargas, las comprobaciones de hash, el desempaquetado, la instalación con pip y el bloqueo de instalación se ejecutan todos en la distribución, con sus `curl` o `wget`, `tar` y `sha256sum`: Windows no descarga nada. La compilación corresponde a la biblioteca C de la distribución, glibc o musl, y a su arquitectura, con los mismos pines que en Linux. En una máquina, con la distribución ya en marcha, una instalación nueva tardó 5,4 segundos.
+
+`volant runtime pack` escribe el archivo en la ruta de Windows que indiques, y `volant runtime install --from` lee uno desde una ruta de Windows. `volant runtime status` nombra la distribución y muestra las rutas que contiene. `--extras` y `--collections` todavía no están disponibles en Windows.
+
+Una distribución sin `curl` ni `wget`, sin `tar`, con un home en el que no puede escribir o con el disco lleno falla con el mensaje del programa que falló y el nombre de la distribución. Para eliminar el runtime, ejecuta `volant runtime remove --all`, o borra `~/.local/share/volant/runtime` dentro de la distribución.

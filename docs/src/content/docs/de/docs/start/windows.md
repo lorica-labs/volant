@@ -1,5 +1,5 @@
 ---
-sourceHash: 1ab93c67f794
+sourceHash: 5f9a6ab732b2
 title: Volant unter Windows
 description: Was ein Windows-Controller in WSL startet, welche Distribution er wählt und wie er ein Skript von einer Datendatei unterscheidet.
 ---
@@ -29,8 +29,16 @@ Das Arbeitsverzeichnis und der Pfad des Skripts werden nach den Regeln von WSL �
 
 ## Python-Module
 
-ansible-core läuft nicht unter Windows, daher läuft der Python-Helfer in der Distribution, unter einem Linux-Interpreter mit ansible-core 2.19.12. Setzen Sie `VOLANT_PYTHON` auf seinen Linux-Pfad, etwa `/home/me/venv/bin/python3`, oder auf `wsl:<distro>:<path>` für einen Interpreter in einer anderen Distribution. Ohne `VOLANT_PYTHON` versucht Volant das `python3` der Distribution. Ein `python3` im Windows-`PATH` wird nie benutzt. Die verwaltete Runtime installiert sich unter Windows noch nicht, und das Python von Ubuntu 22.04 ist 3.10, älter als die 3.11, die ansible-core 2.19 braucht.
+ansible-core läuft nicht unter Windows, daher läuft der Python-Helfer in der Distribution, unter einem Linux-Interpreter mit ansible-core 2.19.12. Dieser Interpreter ist Volants [verwaltete Runtime](#die-verwaltete-runtime-in-wsl), die beim ersten Bedarf oder mit `volant runtime install` in der Distribution installiert wird, wie unter Linux. `VOLANT_PYTHON` nennt einen anderen über seinen Linux-Pfad, etwa `/home/me/venv/bin/python3`, oder als `wsl:<distro>:<path>` für einen Interpreter in einer anderen Distribution. Nach der Runtime versucht Volant das `python3` der Distribution. Ein `python3` im Windows-`PATH` wird nie benutzt. Das Python von Ubuntu 22.04 ist 3.10, älter als die 3.11, die ansible-core 2.19 braucht, deshalb bringt die Runtime ihr eigenes mit.
 
 Der Interpreter liest den Quelltext des Helfers aus einer Pipe: Windows begrenzt eine Befehlszeile auf 32.767 Zeichen, und der Quelltext ist länger. Die Pfade, die der Helfer liest, werden nach den Regeln oben übersetzt: die Verzeichnisse des Playbooks und der Rollen mit ihren `library/` und `module_utils/`, `ANSIBLE_CONFIG`, `ANSIBLE_COLLECTIONS_PATH` und jede andere `ANSIBLE_*`-Variable aus Windows-Pfaden (eine Liste Eintrag für Eintrag, mit `:` verbunden), die Play-Variablen, die einen Controller-Pfad enthalten, wie `playbook_dir` und `role_path`, und das `src` eines Action-Plugins. Ihre `ANSIBLE_*`-Variablen erreichen den Helfer, keine andere Variable des Controllers. Eine Datei, die der Helfer zum Hochladen zurückgibt, wird über `\\wsl.localhost\<distro>` gelesen.
 
 Der Helfer liest Ihr Projekt über `/mnt/<Laufwerk>`, was langsamer ist als die eigene Platte der Distribution: Auf einem Rechner dauerte das Lesen von 1.500 kleinen Dateien auf diesem Weg 68-mal so lange wie von Windows aus. Halten Sie den Interpreter und Ihre Collections in der Distribution. Bei bereits laufender Distribution startete der Helfer auf diesem Rechner und baute `ping` in 0,4 bis 0,5 Sekunden. Ein späterer Lauf prüft die Dateien, aus denen eine [aufbewahrte Union](/de/docs/internals/python/#der-union-cache) gebaut wurde, in der Distribution, mit einem Aufruf.
+
+## Die verwaltete Runtime in WSL
+
+`volant runtime` arbeitet mit der Runtime in der Distribution. Sie liegt dort in `~/.local/share/volant/runtime`, oder in `$XDG_DATA_HOME/volant/runtime`, wenn die Distribution es setzt, und belegt etwa 155 MB auf der Platte der Distribution. Die Downloads, die Hash-Prüfungen, das Entpacken, die pip-Installation und die Installationssperre laufen alle in der Distribution, mit deren `curl` oder `wget`, `tar` und `sha256sum`: Windows lädt nichts herunter. Der Build passt zur C-Bibliothek der Distribution, glibc oder musl, und zu ihrer Architektur, mit denselben Pins wie unter Linux. Auf einem Rechner mit bereits laufender Distribution dauerte eine frische Installation 5,4 Sekunden.
+
+`volant runtime pack` schreibt das Archiv an den Windows-Pfad, den Sie angeben, und `volant runtime install --from` liest eines von einem Windows-Pfad. `volant runtime status` nennt die Distribution und zeigt die Pfade darin. `--extras` und `--collections` gibt es unter Windows noch nicht.
+
+Eine Distribution ohne `curl` oder `wget`, ohne `tar`, mit einem Home, das sie nicht beschreiben kann, oder mit voller Platte schlägt mit der Meldung des Programms fehl, das gescheitert ist, und mit dem Namen der Distribution. Um die Runtime zu entfernen, führen Sie `volant runtime remove --all` aus, oder löschen Sie `~/.local/share/volant/runtime` in der Distribution.

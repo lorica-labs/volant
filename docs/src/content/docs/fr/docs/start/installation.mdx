@@ -1,5 +1,5 @@
 ---
-sourceHash: 6d357e2d3201
+sourceHash: 3bea48a466ba
 title: Installation
 description: Installez Volant en une commande, vérifiez ce dont le contrôleur et les hôtes ont besoin, et gardez-le à jour.
 ---
@@ -135,13 +135,13 @@ Le script d'installation prend toujours le build statique sous Linux. `volant-in
 
 ### Sous Windows
 
-Le build Windows est un zip qui contient `volant.exe` et `volant-playbook.exe`. Le script PowerShell de [Installer](#installer) l'installe, ou vous pouvez le décompresser et ajouter son dossier à votre `PATH` vous-même. Il lie le runtime C en statique, il n'a donc pas besoin du Visual C++ Redistributable. Les exécutables ne sont pas encore signés : SmartScreen peut avertir au premier lancement. Le runtime géré ne s'y installe pas.
+Le build Windows est un zip qui contient `volant.exe` et `volant-playbook.exe`. Le script PowerShell de [Installer](#installer) l'installe, ou vous pouvez le décompresser et ajouter son dossier à votre `PATH` vous-même. Il lie le runtime C en statique, il n'a donc pas besoin du Visual C++ Redistributable. Les exécutables ne sont pas encore signés : SmartScreen peut avertir au premier lancement.
 
 Pour l'instant, un contrôleur Windows en fait moins qu'un contrôleur Linux :
 
 - Les hôtes SSH fonctionnent avec le client OpenSSH fourni avec Windows 10 et 11. OpenSSH pour Windows ne sait pas partager les connexions : si votre `~/.ssh/config` règle `ControlMaster` pour un hôte que Volant pilote, chaque appel à `ssh` vers lui échoue. Retirez ce réglage pour ces hôtes.
 - `connection: local` et `localhost` tournent dans WSL, avec l'agent Linux intégré à `volant.exe`. [`local` sur un contrôleur Windows](/fr/docs/hosts/connections/#local-sur-un-contrôleur-windows) le décrit, et [Volant sous Windows](/fr/docs/start/windows/) liste ce qui tourne aussi dans WSL. Sans WSL, les hôtes locaux sont injoignables.
-- Les modules Python, la collecte des facts et les filtres et lookups que seul ansible-core possède tournent dans WSL, sous un Python Linux avec ansible-core 2.19.12 que vous désignez par `VOLANT_PYTHON`. [Modules Python](/fr/docs/start/windows/#modules-python) le décrit.
+- Les modules Python, la collecte des facts et les filtres et lookups que seul ansible-core possède tournent dans WSL, sous le runtime géré, que Volant installe dans la distribution WSL. [Modules Python](/fr/docs/start/windows/#modules-python) le décrit.
 
 ### Dans un conteneur
 

@@ -33,7 +33,7 @@ fn start(tool: &str, args: &[OsString]) -> anyhow::Result<i32> {
     let config = crate::config::Config::load()?;
     resolve::configured(config);
     let explicit = std::env::var("VOLANT_PYTHON").ok();
-    let virtual_env = std::env::var("VIRTUAL_ENV").ok();
+    let virtual_env = resolve::virtual_env();
     let python = crate::python::find_python(explicit.as_deref(), virtual_env.as_deref(), true)?;
     // Only Volant's own runtime is cleaned up; any other interpreter is the user's and is
     // started as the playbook helper starts it.

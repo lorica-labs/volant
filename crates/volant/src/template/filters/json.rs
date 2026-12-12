@@ -77,6 +77,7 @@ const PROFILES: &[&str] = &[
     "module_legacy_m2c",
     "module_modern_c2m",
     "module_modern_m2c",
+    "fallback_to_str",
 ];
 
 /// How `json.dumps` writes: what `indent` puts before each level, the two separators, the order

@@ -48,6 +48,13 @@ pub(crate) fn install(
     sets: &[String],
 ) -> Result<(), String> {
     known(sets)?;
+    if cfg!(windows) && !sets.is_empty() {
+        return Err(
+            "a Windows controller does not install runtime extras yet: the runtime in WSL has \
+             ansible-core and its own dependencies only"
+                .to_owned(),
+        );
+    }
     let missing = || {
         let have = installed_sets(&runtime.dir);
         sets.iter()

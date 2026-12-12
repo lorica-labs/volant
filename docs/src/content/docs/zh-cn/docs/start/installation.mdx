@@ -1,5 +1,5 @@
 ---
-sourceHash: 6d357e2d3201
+sourceHash: 3bea48a466ba
 title: 安装
 description: 用一条命令安装 Volant，了解控制节点和主机各自需要什么，以及如何保持更新。
 ---
@@ -135,13 +135,13 @@ steps:
 
 ### 在 Windows 上
 
-Windows 构建是一个 zip，里面有 `volant.exe` 和 `volant-playbook.exe`。[安装](#安装) 中的 PowerShell 脚本会安装它，你也可以自己解压，再把它所在的文件夹加入 `PATH`。它静态链接了 C 运行时，所以不需要 Visual C++ Redistributable。这些可执行文件还没有签名，第一次运行时 SmartScreen 可能会警告。托管运行时不能在 Windows 上安装。
+Windows 构建是一个 zip，里面有 `volant.exe` 和 `volant-playbook.exe`。[安装](#安装) 中的 PowerShell 脚本会安装它，你也可以自己解压，再把它所在的文件夹加入 `PATH`。它静态链接了 C 运行时，所以不需要 Visual C++ Redistributable。这些可执行文件还没有签名，第一次运行时 SmartScreen 可能会警告。
 
 目前 Windows 控制端能做的比 Linux 控制端少：
 
 - SSH 主机可以使用 Windows 10 和 11 自带的 OpenSSH 客户端。Windows 版 OpenSSH 不能共享连接：如果你的 `~/.ssh/config` 为 Volant 管理的主机设置了 `ControlMaster`，对它的每次 `ssh` 调用都会失败，所以请为这些主机去掉这个设置。
 - `connection: local` 和 `localhost` 在 WSL 中运行，使用 `volant.exe` 内置的 Linux 版 agent。详见 [Windows 控制端上的 `local`](/zh-cn/docs/hosts/connections/#windows-控制端上的-local)；其他在 WSL 中运行的内容见 [Windows 上的 Volant](/zh-cn/docs/start/windows/)。没有 WSL 时，本地主机不可达。
-- Python 模块、事实收集以及只有 ansible-core 才有的过滤器和 lookup 在 WSL 中运行，使用你通过 `VOLANT_PYTHON` 指定的、装有 ansible-core 2.19.12 的 Linux Python。[Python 模块](/zh-cn/docs/start/windows/#python-模块) 对此有说明。
+- Python 模块、事实收集以及只有 ansible-core 才有的过滤器和 lookup 在 WSL 中运行，使用 Volant 安装在 WSL 发行版中的托管运行时。[Python 模块](/zh-cn/docs/start/windows/#python-模块) 对此有说明。
 
 ### 在容器中
 

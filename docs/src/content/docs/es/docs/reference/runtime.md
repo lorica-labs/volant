@@ -1,5 +1,5 @@
 ---
-sourceHash: 35b0de4312cb
+sourceHash: da71623b40cb
 title: El runtime administrado
 description: El Python y el ansible-core que Volant instala para sí mismo, dónde viven, qué descargan y cómo administrarlos.
 ---
@@ -49,11 +49,11 @@ Volant obtiene una compilación independiente de CPython y los wheels de ansible
 - Un archivo de bloqueo impide que dos procesos de Volant instalen a la vez. El segundo espera y después encuentra el runtime instalado.
 - Cada proceso hijo se ejecuta con `PYTHONNOUSERSITE=1` y sin `PYTHONPATH`, de modo que los paquetes de tu directorio personal o de tu entorno no pueden llegar a él.
 
-Las plataformas son Linux y macOS en x86_64 y arm64. En Linux, Volant lee la libc de la máquina en la que se ejecuta, glibc o musl, y elige la compilación que corresponde, con independencia de cómo se compiló. Volant no se ha probado en macOS: no había ningún Mac disponible. Cualquier otro sistema se rechaza con un mensaje que lo nombra y apunta a `VOLANT_PYTHON`.
+Las plataformas son Linux y macOS en x86_64 y arm64. En Linux, Volant lee la libc de la máquina en la que se ejecuta, glibc o musl, y elige la compilación que corresponde, con independencia de cómo se compiló. Volant no se ha probado en macOS: no había ningún Mac disponible. Cualquier otro sistema se rechaza con un mensaje que lo nombra y apunta a `VOLANT_PYTHON`. En Windows el runtime se instala en la distribución de WSL, para la libc de esa distribución: consulta [El runtime gestionado en WSL](/es/docs/start/windows/#el-runtime-gestionado-en-wsl).
 
 ## Dónde vive
 
-Bajo `$XDG_DATA_HOME/volant/runtime`, o `~/.local/share/volant/runtime`. En macOS el valor por defecto es `~/Library/Application Support/volant/runtime`. Cada runtime tiene su propio directorio, nombrado con su identificador (versión de Python, versión de ansible-core y un hash corto de la lista de archivos fijados), de modo que una versión con otras fijaciones se instala junto a la anterior. Un runtime ocupa unos 155 MB.
+Bajo `$XDG_DATA_HOME/volant/runtime`, o `~/.local/share/volant/runtime`. En macOS el valor por defecto es `~/Library/Application Support/volant/runtime`. Cada runtime tiene su propio directorio, nombrado con su identificador (versión de Python, versión de ansible-core y un hash corto de la lista de archivos fijados), de modo que una versión con otras fijaciones se instala junto a la anterior. Un runtime ocupa unos 155 MB. En Windows es `~/.local/share/volant/runtime` dentro de la distribución de WSL.
 
 ## Colecciones
 

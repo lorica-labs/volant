@@ -11,6 +11,7 @@ pub(crate) mod manifest;
 pub(crate) mod pack;
 pub(crate) mod resolve;
 pub(crate) mod tool;
+pub(crate) mod wsl;
 
 pub use resolve::Mode;
 
@@ -24,6 +25,10 @@ pub(crate) const INSTEAD: &str =
 /// The directory the runtimes are installed in: `<data>/runtime`, under
 /// [`crate::dirs::data_root`]. Relative values are ignored, as for the cache.
 pub(crate) fn runtimes_dir() -> Result<PathBuf, String> {
+    // On Windows the runtime lives in the WSL distribution, where its interpreter runs.
+    if cfg!(windows) {
+        return wsl::root().map(PathBuf::from);
+    }
     crate::dirs::data_root()
         .filter(|data| data.is_absolute())
         .map(|data| data.join("runtime"))
@@ -53,10 +58,21 @@ pub(crate) fn status(runtimes: &Path, manifest: &manifest::Manifest) -> String {
         Some(done) => format!("  installed: {}", done.python.display()),
         None => format!(
             "  not installed: `volant runtime install` puts it in {}",
-            runtimes.join(&id).display()
+            if cfg!(windows) {
+                format!("{}/{id}", runtimes.display())
+            } else {
+                runtimes.join(&id).display().to_string()
+            }
         ),
     });
-    if let Some(done) = &installed {
+    if cfg!(windows) {
+        lines.push(format!(
+            "  distribution: {} (WSL)",
+            crate::python::crossing::distro_name().unwrap_or_else(|| "the default".to_owned())
+        ));
+    }
+    // The extras a Windows controller would need are not installed there yet.
+    if let Some(done) = installed.as_ref().filter(|_| !cfg!(windows)) {
         let sets = extras::installed_sets(&done.dir);
         lines.push(if sets.is_empty() {
             "  extras: none (`volant runtime install --extras windows,network` adds them)"
@@ -86,6 +102,9 @@ pub(crate) fn status(runtimes: &Path, manifest: &manifest::Manifest) -> String {
 /// library. Volant's own build target does not decide it: a static musl controller on a glibc
 /// host needs the glibc Python.
 pub(crate) fn host_triple() -> Result<String, String> {
+    if cfg!(windows) {
+        return wsl::triple();
+    }
     let os = std::env::consts::OS;
     let arch = std::env::consts::ARCH;
     let musl = || {

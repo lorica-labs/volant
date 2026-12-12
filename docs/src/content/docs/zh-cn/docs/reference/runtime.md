@@ -1,5 +1,5 @@
 ---
-sourceHash: 35b0de4312cb
+sourceHash: da71623b40cb
 title: 托管运行时
 description: Volant 为自己安装的 Python 和 ansible-core，它们位于哪里、下载什么，以及如何管理。
 ---
@@ -49,11 +49,11 @@ Volant 用 `curl`（缺少 `curl` 时用 `wget`）获取独立的 CPython 构建
 - 锁文件避免两个 Volant 进程同时安装。第二个进程会等待，然后发现运行时已经装好。
 - 每个子进程都带着 `PYTHONNOUSERSITE=1` 运行，并且不带 `PYTHONPATH`，所以你主目录或环境中的包无法影响它。
 
-支持的平台是 x86_64 和 arm64 上的 Linux 与 macOS。在 Linux 上，Volant 会读取它所在机器的 libc（glibc 或 musl）并选择匹配的构建，不论它是为哪种 libc 编译的。Volant 尚未在 macOS 上测试过：没有可用的 Mac。任何其他系统都会被拒绝，消息中会写明该系统，并指向 `VOLANT_PYTHON`。
+支持的平台是 x86_64 和 arm64 上的 Linux 与 macOS。在 Linux 上，Volant 会读取它所在机器的 libc（glibc 或 musl）并选择匹配的构建，不论它是为哪种 libc 编译的。Volant 尚未在 macOS 上测试过：没有可用的 Mac。任何其他系统都会被拒绝，消息中会写明该系统，并指向 `VOLANT_PYTHON`。在 Windows 上，运行时安装在 WSL 发行版中，按该发行版的 libc 选择：见 [WSL 中的托管运行时](/zh-cn/docs/start/windows/#wsl-中的托管运行时)。
 
 ## 它位于哪里
 
-位于 `$XDG_DATA_HOME/volant/runtime` 下，或 `~/.local/share/volant/runtime`。在 macOS 上，默认是 `~/Library/Application Support/volant/runtime`。每个运行时有自己的目录，以它的标识符命名（Python 版本、ansible-core 版本，以及固定文件列表的一个简短哈希），所以固定内容不同的发布版本会安装在旧版本旁边。一个运行时约占 155 MB。
+位于 `$XDG_DATA_HOME/volant/runtime` 下，或 `~/.local/share/volant/runtime`。在 macOS 上，默认是 `~/Library/Application Support/volant/runtime`。每个运行时有自己的目录，以它的标识符命名（Python 版本、ansible-core 版本，以及固定文件列表的一个简短哈希），所以固定内容不同的发布版本会安装在旧版本旁边。一个运行时约占 155 MB。在 Windows 上，它位于 WSL 发行版中的 `~/.local/share/volant/runtime`。
 
 ## Collection
 

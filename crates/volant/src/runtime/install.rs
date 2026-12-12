@@ -32,6 +32,9 @@ pub(crate) struct Installed {
 
 /// The runtime `id` under `runtimes`, when it is installed.
 pub(crate) fn installed(runtimes: &Path, id: &str) -> Option<Installed> {
+    if super::wsl::holds(runtimes) {
+        return super::wsl::installed(id);
+    }
     let dir = runtimes.join(id);
     let python = interpreter(&dir);
     (dir.join(RECORD).is_file() && python.is_file()).then(|| Installed {
@@ -43,6 +46,9 @@ pub(crate) fn installed(runtimes: &Path, id: &str) -> Option<Installed> {
 
 /// The runtimes installed under `runtimes`, by name.
 pub(crate) fn list(runtimes: &Path) -> Vec<String> {
+    if super::wsl::holds(runtimes) {
+        return super::wsl::list();
+    }
     let Ok(entries) = fs::read_dir(runtimes) else {
         return Vec::new();
     };
@@ -64,6 +70,9 @@ pub(crate) fn install(runtimes: &Path, manifest: &Manifest) -> Result<Installed,
     let id = manifest.id();
     if let Some(done) = installed(runtimes, &id) {
         return Ok(done);
+    }
+    if super::wsl::holds(runtimes) {
+        return super::wsl::install(manifest);
     }
     let triple = host_triple()?;
     let platform = manifest.platform(&triple)?;
@@ -215,6 +224,17 @@ fn write_record(
     manifest: &Manifest,
     platform: &Platform,
 ) -> Result<(), String> {
+    let path = stage.join(RECORD);
+    fs::write(&path, record(id, triple, manifest, platform)).map_err(|e| {
+        format!(
+            "cannot write {}: {e}; check the free disk space",
+            path.display()
+        )
+    })
+}
+
+/// What [`RECORD`] holds: the pins the runtime was installed from, and when.
+pub(super) fn record(id: &str, triple: &str, manifest: &Manifest, platform: &Platform) -> String {
     let installed_at = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
@@ -239,19 +259,16 @@ fn write_record(
         "wheels": wheels,
         "installed_at": installed_at,
     });
-    let path = stage.join(RECORD);
-    fs::write(&path, format!("{record:#}\n")).map_err(|e| {
-        format!(
-            "cannot write {}: {e}; check the free disk space",
-            path.display()
-        )
-    })
+    format!("{record:#}\n")
 }
 
 /// Deletes the runtime `id` under `runtimes`, and says whether it was there.
 pub(crate) fn remove(runtimes: &Path, id: &str) -> Result<bool, String> {
     if id.is_empty() || id.starts_with('.') || id.contains(['/', '\\']) {
         return Err(format!("{id:?} is not the name of a runtime"));
+    }
+    if super::wsl::holds(runtimes) {
+        return super::wsl::remove(id);
     }
     let dir = runtimes.join(id);
     if !dir.exists() {
@@ -264,6 +281,9 @@ pub(crate) fn remove(runtimes: &Path, id: &str) -> Result<bool, String> {
 
 /// Deletes the whole runtimes directory, and returns the runtimes it held.
 pub(crate) fn remove_all(runtimes: &Path) -> Result<Vec<String>, String> {
+    if super::wsl::holds(runtimes) {
+        return super::wsl::remove_all();
+    }
     let ids = list(runtimes);
     match fs::remove_dir_all(runtimes) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => {

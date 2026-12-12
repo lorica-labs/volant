@@ -271,6 +271,32 @@ fn free_form_command_reports_stdout_and_rc() {
     assert!(r.0["delta"].as_str().unwrap().starts_with("0:00:0"));
 }
 
+/// A POSIX rule, which needs no zone database on the host.
+#[cfg(unix)]
+#[test]
+fn start_and_end_follow_a_tz_set_by_the_task() {
+    let seconds_of_day = |tz: &str, key: &str| {
+        let ctx = Context {
+            environment: [("TZ".to_string(), tz.to_string())].into(),
+            ..Context::default()
+        };
+        let r = done(execute(
+            &args(json!({"_raw_params": "true"})),
+            false,
+            &ctx,
+            &|| false,
+        ));
+        let stamp = r.0[key].as_str().unwrap().to_string();
+        let field = |at: usize| stamp[at..at + 2].parse::<i64>().unwrap();
+        field(11) * 3600 + field(14) * 60 + field(17)
+    };
+    for key in ["start", "end"] {
+        let apart = seconds_of_day("XXX-5:30", key) - seconds_of_day("UTC0", key);
+        let apart = apart.rem_euclid(86_400);
+        assert!((19_800..19_860).contains(&apart), "{key}: {apart}");
+    }
+}
+
 /// A guard that skips reports `ok` with the reference's keys, key for key, and no `skipped`.
 #[test]
 fn a_skipped_guard_reports_the_reference_shape() {

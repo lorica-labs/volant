@@ -2,15 +2,43 @@
 //! Timestamps in the shape Ansible's command module reports (`start`, `end`, `delta`).
 //! In the host's local time, as `datetime.datetime.now()` gives it in Ansible's own module: the
 //! zone comes from `TZ` or `/etc/localtime`, read by the C library, which a static musl binary
-//! carries too.
+//! carries too. A `TZ` in the task's `environment` wins, as it reaches that module's process.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub fn now() -> String {
+/// `tz` is the `TZ` the task's `environment` sets, when it sets one.
+pub fn now(tz: Option<&str>) -> String {
     let since = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
-    format_timestamp(since, utc_offset(since.as_secs() as i64))
+    let offset = tz
+        .and_then(offset_in)
+        .unwrap_or_else(|| utc_offset(since.as_secs() as i64));
+    format_timestamp(since, offset)
+}
+
+/// The offset in force in the zone `tz` names, asked of the host's `date` in a process of its own:
+/// setting `TZ` in this one would race the threads that read the environment.
+#[cfg(unix)]
+fn offset_in(tz: &str) -> Option<i64> {
+    let out = std::process::Command::new("date")
+        .arg("+%z")
+        .env("TZ", tz)
+        .output()
+        .ok()?;
+    parse_offset(std::str::from_utf8(&out.stdout).ok()?.trim())
+}
+
+#[cfg(not(unix))]
+fn offset_in(_tz: &str) -> Option<i64> {
+    None
+}
+
+/// `+0530`, as `date +%z` writes it, in seconds.
+#[cfg(unix)]
+fn parse_offset(text: &str) -> Option<i64> {
+    let number: i64 = text.parse().ok()?;
+    Some(number / 100 * 3600 + number % 100 * 60)
 }
 
 /// Seconds the host's local time is ahead of UTC at the instant `secs` since the epoch.

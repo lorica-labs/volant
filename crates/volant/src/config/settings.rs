@@ -190,29 +190,19 @@ pub(super) fn forks(n: i64) -> usize {
     n.max(0) as usize
 }
 
-/// A switch as a configuration line or an environment variable spells one: every word PyYAML
-/// reads as a boolean, and the two digits with them.
-///
-/// `bool_from_str` alone would drop `VOLANT_BATCHING=1`, since YAML 1.1 reads `1` as an integer
-/// and not as a boolean. A configuration file is not YAML, and neither is an environment
-/// variable, so the digit is read here.
-pub(super) fn switch(value: &str) -> Option<bool> {
-    match value.trim() {
-        "1" => Some(true),
-        "0" => Some(false),
-        text => crate::yaml::bool_from_str(text),
+/// The words ansible-core's `boolean()` knows, in any case. `None` for any other word.
+pub(crate) fn switch(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "y" | "yes" | "on" | "1" | "true" | "t" | "1.0" => Some(true),
+        "n" | "no" | "off" | "0" | "false" | "f" | "0.0" => Some(false),
+        _ => None,
     }
 }
 
-/// A switch as the reference reads the options of its callback: `y`, `yes`, `on`, `1`, `true` and
-/// `t` in any case are true, and every other word, an empty one included, is false. Measured on
-/// ansible-core 2.19.12 with `show_task_path_on_failure`: `maybe`, `2` and an empty value show
-/// nothing and raise no error.
+/// A switch as the reference reads a boolean setting, `boolean(strict=False)`: every word
+/// [`switch`] does not read as true is false, an empty one included, with no error.
 pub(crate) fn callback_flag(value: &str) -> bool {
-    matches!(
-        value.trim().to_ascii_lowercase().as_str(),
-        "y" | "yes" | "on" | "1" | "true" | "t"
-    )
+    switch(value) == Some(true)
 }
 
 /// A switch that has to be one, or the refusal the integer settings get, worded for a boolean.

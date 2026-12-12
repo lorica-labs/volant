@@ -29,6 +29,25 @@ fn the_volant_section_carries_the_batching_switch() {
     assert_eq!(c.forks, 9);
 }
 
+/// A reference setting takes every spelling `boolean()` does, and any other word is false.
+#[rstest::rstest]
+fn reference_switches_read_the_spellings_of_the_reference(
+    #[values("1", "y", "t", "Yes", "on", "TRUE", "1.0", "0", "n", "maybe", "")] word: &str,
+) {
+    let on = !["0", "n", "maybe", ""].contains(&word);
+    let c = cfg(
+        &format!(
+            "[defaults]\nforce_handlers = {word}\nshow_custom_stats = {word}\n\
+             [privilege_escalation]\nbecome = {word}\n"
+        ),
+        ".",
+    );
+    assert_eq!(
+        (c.force_handlers, c.show_custom_stats, c.r#become),
+        (on, on, on)
+    );
+}
+
 /// What `volant shadow status` wants of a playbook: 5 clean replays and 90% of its tasks by
 /// default, read from `[volant]`, and a value it cannot read refused.
 #[test]

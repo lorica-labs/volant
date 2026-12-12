@@ -29,8 +29,8 @@ pub(super) use async_job::{AgentLook, Polled, SHOWN, announce_retry, poll_job, p
 pub(super) use batch::{first_batch_id, run_agent_batch};
 
 pub(super) use channel::Relinker;
-pub(super) use controller::pause_lines;
 pub(crate) use controller::utc_timestamp;
+pub(super) use controller::{interrupted, pause_lines};
 pub(super) use failed::{failed_result_value, failed_task_value};
 pub(super) use interpreter::{
     Asked, DISCOVERED_INTERPRETER, Fallback, Found, action_fqcn, asked_interpreter,

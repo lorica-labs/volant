@@ -315,7 +315,7 @@ pub(super) async fn pause(
 }
 
 /// Resolves when the run is interrupted, and never once nothing is left that could interrupt it.
-async fn interrupted(stop: &mut watch::Receiver<bool>) {
+pub(in crate::executor) async fn interrupted(stop: &mut watch::Receiver<bool>) {
     let gone = stop.wait_for(|stopped| *stopped).await.is_err();
     if gone {
         std::future::pending::<()>().await;

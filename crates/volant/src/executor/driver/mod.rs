@@ -31,11 +31,11 @@ use super::run::{
     AgentLook, Asked, Attempt, DISCOVERED_INTERPRETER, Fallback, Found, ItemRetry, Polled,
     Relinker, Replayed, RetryLine, announce_retry, asked_interpreter, break_after, broke_before,
     discovers_interpreter, discovery_due, fact_targets, failed_result_value, failed_task_value,
-    fallback, finish, item_by_item, item_link, judge_attempt, legacy_discovery, link_for,
-    local_timed_out, notified_handlers, pause_lines, poll_job, polls, python_for, record_facts,
-    record_inventory_results, record_local_facts, record_registered, refusal, release_at_barrier,
-    replayed, retry_plans, run_agent_batch, run_local, running_host_vars, shown, silent_discovery,
-    stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
+    fallback, finish, interrupted, item_by_item, item_link, judge_attempt, legacy_discovery,
+    link_for, local_timed_out, notified_handlers, pause_lines, poll_job, polls, python_for,
+    record_facts, record_inventory_results, record_local_facts, record_registered, refusal,
+    release_at_barrier, replayed, retry_plans, run_agent_batch, run_local, running_host_vars,
+    shown, silent_discovery, stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
 };
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
@@ -1573,15 +1573,19 @@ pub(super) async fn drive_host(
                 }
             }
             let connecting = Instant::now();
-            let connected = link_for(
-                &mut links,
-                &mut checked,
-                &key,
-                batch_escalation.as_ref(),
-                &agents,
-                &options,
-            )
-            .await;
+            // A connection that hangs (`ssh` waiting on a host that never answers) must not hold
+            // the run past an interruption: dropping the attempt kills its `ssh`.
+            let connected = tokio::select! {
+                connected = link_for(
+                    &mut links,
+                    &mut checked,
+                    &key,
+                    batch_escalation.as_ref(),
+                    &agents,
+                    &options,
+                ) => connected,
+                () = interrupted(&mut driver.stop) => break 'run,
+            };
             // `wait_for_connection` is for a host that may be down: it runs over a link that is
             // already lost, and its own loop reports the connection error, as the reference's
             // does, rather than the host being unreachable from the first connect.

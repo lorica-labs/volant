@@ -1,3 +1,4 @@
 # `async` in check mode runs the module under the job in check mode: `command` comes back skipped, a module that changes something reports it, and one that does not support check mode is skipped.
+# Each polled job ends within a second; the one look comes at three, so neither engine prints an ASYNC POLL line.
 needs: [ansible-core]
 args: [-i, inv.ini, play.yml, --check]

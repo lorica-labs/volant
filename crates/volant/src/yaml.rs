@@ -36,6 +36,7 @@ pub(crate) const MAX_DEPTH: usize = limits::MAX_DEPTH;
 /// A key written twice in one mapping keeps its last value, as PyYAML does for ansible-core
 /// (which only warns). saphyr refuses it unless told otherwise.
 pub fn load<'a>(text: &'a str, source: &str) -> anyhow::Result<Vec<Yaml<'a>>> {
+    let text = without_bom(text);
     let docs = marked(text, source)?;
     if holds_nothing(text) {
         return Ok(docs.iter().map(|_| Yaml::Value(Scalar::Null)).collect());
@@ -45,6 +46,7 @@ pub fn load<'a>(text: &'a str, source: &str) -> anyhow::Result<Vec<Yaml<'a>>> {
 
 /// [`load`] as PyYAML's own loader reads a text, which knows no `!unsafe` tag on a mapping key.
 pub fn load_plain<'a>(text: &'a str, source: &str) -> anyhow::Result<Vec<Yaml<'a>>> {
+    let text = without_bom(text);
     let docs = marked(text, source)?;
     if holds_nothing(text) {
         return Ok(docs.iter().map(|_| Yaml::Value(Scalar::Null)).collect());
@@ -64,7 +66,13 @@ pub fn is_second_document(error: &anyhow::Error) -> bool {
 /// The reference's `YAML parsing failed:` sentence for the syntax error `error` holds, with its
 /// line and column, or `None` for another error.
 pub fn syntax_error(error: &anyhow::Error, text: &str) -> Option<(String, usize, usize)> {
-    limits::syntax_error(error, text)
+    limits::syntax_error(error, without_bom(text))
+}
+
+/// `text` without the byte order mark a stream may open with. PyYAML skips it there and does not
+/// count it in a column, so positions stay those of the text after it.
+fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
 /// Every document of `text` with saphyr's positions, a key written twice keeping its last value.
@@ -182,6 +190,7 @@ pub fn load_with_origins<'a>(
     text: &'a str,
     source: &str,
 ) -> anyhow::Result<(Vec<Yaml<'a>>, Origins)> {
+    let text = without_bom(text);
     let marked = marked(text, source)?;
     if holds_nothing(text) {
         return Ok((

@@ -725,6 +725,31 @@ fn syntax_errors_name_the_source() {
     assert!(format!("{err:#}").contains("broken.yml"));
 }
 
+/// PyYAML skips a byte order mark at the start of a stream, as PowerShell's UTF-8 output writes
+/// one, and leaves it out of the columns.
+#[test]
+fn a_byte_order_mark_opens_the_stream_unseen() {
+    let docs = load("\u{feff}- hosts: all\n  tasks: []\n", "bom.yml").unwrap();
+    assert_eq!(
+        to_json(&docs[0]).unwrap(),
+        json!([{"hosts": "all", "tasks": []}])
+    );
+    let start = |text: &str| {
+        let (docs, origins) = load_with_origins(text, "bom.yml").unwrap();
+        let Yaml::Mapping(map) = &docs[0] else {
+            panic!("not a mapping")
+        };
+        origins.of(map)
+    };
+    assert_eq!(start("\u{feff}  a: 1\n"), start("  a: 1\n"));
+    let place = |text: &str| {
+        let err = load(text, "bom.yml").unwrap_err();
+        syntax_error(&err, text).map(|(_, line, column)| (line, column))
+    };
+    assert_eq!(place("\u{feff}a: [1\n"), place("a: [1\n"));
+    assert!(place("a: [1\n").is_some());
+}
+
 #[test]
 fn missing_fields_are_none_not_panics() {
     let docs = load("a: 1\n", "t.yml").unwrap();

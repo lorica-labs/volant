@@ -140,9 +140,9 @@ pub(super) fn host_named_paths(value: &str, origin: &str) -> anyhow::Result<Host
     })
 }
 
-/// `[volant] host_named_dest_dirs`: a colon-separated list of absolute directories, refused when
-/// an entry is empty, relative, written with `~` or `..`, or the root directory (which would
-/// hold every path). An empty value is an empty list, which is not the same as no key. Nothing
+/// `[volant] host_named_dest_dirs`: a list of absolute directories, split on
+/// [`crate::dirs::LIST_SEPARATOR`], refused when an entry is empty, relative, written with `~` or
+/// `..`, or the root directory (which would hold every path). An empty value is an empty list, which is not the same as no key. Nothing
 /// is looked up here: a directory that does not exist yet is checked when a `fetch` uses it.
 pub(super) fn host_named_dest_dirs(
     value: &str,
@@ -153,7 +153,7 @@ pub(super) fn host_named_dest_dirs(
         return Ok(Some(Vec::new()));
     }
     value
-        .split(':')
+        .split(crate::dirs::LIST_SEPARATOR)
         .map(|entry| {
             let entry = entry.trim();
             let path = std::path::Path::new(entry);
@@ -166,7 +166,7 @@ pub(super) fn host_named_dest_dirs(
                 .any(|part| part == std::path::Component::ParentDir)
             {
                 "has a '..' component"
-            } else if path.components().count() == 1 {
+            } else if path.parent().is_none() {
                 "is the root directory"
             } else {
                 return Ok(path.to_path_buf());
@@ -174,7 +174,8 @@ pub(super) fn host_named_dest_dirs(
             Err(crate::stats::Refusal::at(
                 5,
                 format!(
-                    "Config 'VOLANT_HOST_NAMED_DEST_DIRS' from '{origin}' has an invalid value: '{value}'; expected a colon-separated list of absolute directories (entry '{entry}' {why})"
+                    "Config 'VOLANT_HOST_NAMED_DEST_DIRS' from '{origin}' has an invalid value: '{value}'; expected a {} list of absolute directories (entry '{entry}' {why})",
+                    crate::dirs::LIST_KIND
                 ),
             ))
         })

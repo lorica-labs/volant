@@ -21,7 +21,7 @@ fn refusal(dest: &str, why: &str, dirs: &[PathBuf]) -> String {
     let list: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
     format!(
         "the 'dest' of this task was named by a managed host, and '{dest}' {why} (host_named_dest_dirs = {})",
-        list.join(":")
+        list.join(crate::dirs::LIST_SEPARATOR_TEXT)
     )
 }
 

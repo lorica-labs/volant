@@ -18,10 +18,8 @@ pub(super) fn tree_dir(dir: &Path) -> Result<PathBuf, String> {
     let expanded = match text.strip_prefix('~') {
         None => dir.to_path_buf(),
         Some(rest) if rest.is_empty() || rest.starts_with('/') => {
-            let home = std::env::var_os("HOME")
-                .filter(|home| !home.is_empty())
-                .ok_or("a '~' in the --tree directory without a HOME")?;
-            PathBuf::from(home).join(rest.trim_start_matches('/'))
+            let home = crate::dirs::home().ok_or("a '~' in the --tree directory without a HOME")?;
+            home.join(rest.trim_start_matches('/'))
         }
         Some(_) => return Err("a '~user' in the --tree directory".into()),
     };

@@ -81,7 +81,7 @@ pub(super) fn unwritten(ctx: &Context<'_>) -> bool {
     let searched = search_paths(ctx.origin, ctx.playbook_dir, "files", src);
     match searched.iter().find(|p| p.exists()) {
         Some(found) => found.is_dir(),
-        None => std::path::Path::new(src).is_absolute(),
+        None => crate::dirs::is_absolute(std::path::Path::new(src)),
     }
 }
 

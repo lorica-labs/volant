@@ -85,14 +85,36 @@ pub(crate) fn host_name_is_data(store: &mut crate::vars::VarStore, host: &str) -
     from_host_names(store, host, &scope).contains("inventory_hostname")
 }
 
+/// `path`, an absolute Unix path a test writes, as the controller makes it absolute: the same
+/// on Unix, on the current drive with `\` on Windows.
+pub(crate) fn native(path: &str) -> PathBuf {
+    std::path::absolute(path).expect("a path that can be made absolute")
+}
+
+/// `entries` joined the way a list of directories is written on this platform.
+pub(crate) fn path_list(entries: &[&str]) -> String {
+    entries.join(crate::dirs::LIST_SEPARATOR_TEXT)
+}
+
+/// [`native`] as text.
+pub(crate) fn native_text(path: &str) -> String {
+    native(path).display().to_string()
+}
+
 /// A directory removed when it goes out of scope, however the test ends.
 pub(crate) fn scratch() -> tempfile::TempDir {
     tempfile::tempdir().expect("a scratch directory")
 }
 
+/// `rel`, written with `/`, under `dir`, each part joined as the platform joins it.
+pub(crate) fn rel(dir: &Path, rel: &str) -> PathBuf {
+    rel.split('/')
+        .fold(dir.to_path_buf(), |path, part| path.join(part))
+}
+
 /// `text` written at `rel` under `dir`, parents created.
 pub(crate) fn write(dir: &Path, rel: &str, text: &str) -> PathBuf {
-    let path = dir.join(rel);
+    let path = self::rel(dir, rel);
     std::fs::create_dir_all(path.parent().expect("a parent")).expect("the parent directory");
     std::fs::write(&path, text).expect("the fixture file");
     path

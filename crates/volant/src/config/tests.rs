@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::paths::home;
 use super::*;
+use crate::dirs::home;
 
 /// Every sample here is expected to parse; `forks` and `timeout` are the only keys that
 /// can refuse, and the tests that exercise those call `parse` directly.
@@ -284,7 +284,7 @@ fn defaults_section_is_read_and_paths_are_anchored() {
 #[case::absolute("/abs/./r/", "/abs/r")]
 fn a_roles_path_entry_is_absolute_and_folded(#[case] entry: &str, #[case] expected: &str) {
     let c = cfg(&format!("[defaults]\nroles_path = {entry}\n"), "/etc/x");
-    assert_eq!(c.roles_path, [PathBuf::from(expected)]);
+    assert_eq!(c.roles_path, [crate::testing::native(expected)]);
 }
 
 #[test]
@@ -739,6 +739,27 @@ fn volant_host_named_paths_in_the_environment_sets_the_mode() {
     );
 }
 
+/// `text`, written for Unix, as the same setting is written on this platform: on Windows the
+/// entries are separated by `;` and `/srv` and `/` are on the current drive.
+fn on_platform(text: &str) -> String {
+    if !cfg!(windows) {
+        return text.to_string();
+    }
+    let root = crate::testing::native_text("/");
+    let mut text = text.replace("colon-separated", crate::dirs::LIST_KIND);
+    for (unix, windows) in [
+        (" : ", " ; "),
+        ("::", ";;"),
+        (":~", ";~"),
+        (":/srv", ";/srv"),
+    ] {
+        text = text.replace(unix, windows);
+    }
+    text.replace("/srv", &format!("{root}srv"))
+        .replace("= /\n", &format!("= {root}\n"))
+        .replace("'/'", &format!("'{root}'"))
+}
+
 /// `[volant] host_named_dest_dirs` is a colon-separated list of absolute directories, unset when
 /// absent and empty when blank, and refuses any other entry with the key, the value and the entry.
 #[rstest::rstest]
@@ -776,17 +797,23 @@ fn the_volant_section_names_the_directories_a_host_named_dest_may_use(
     #[case] text: &str,
     #[case] expected: Result<Option<Vec<&str>>, &str>,
 ) {
-    match (parse(text, Path::new("/base"), "ansible.cfg"), expected) {
+    match (
+        parse(&on_platform(text), Path::new("/base"), "ansible.cfg"),
+        expected,
+    ) {
         (Ok(config), Ok(dirs)) => {
-            let want: Option<Vec<PathBuf>> =
-                dirs.map(|dirs| dirs.into_iter().map(PathBuf::from).collect());
+            let want: Option<Vec<PathBuf>> = dirs.map(|dirs| {
+                dirs.into_iter()
+                    .map(|dir| PathBuf::from(on_platform(dir)))
+                    .collect()
+            });
             assert_eq!(config.host_named_dest_dirs, want);
         }
         (Err(err), Err(says)) => {
             assert_eq!(crate::stats::error_code(&err), 5, "{err:#}");
             let said = format!("{err:#}");
             assert!(said.contains("Config 'VOLANT_HOST_NAMED_DEST_DIRS' from 'ansible.cfg'"));
-            assert!(said.contains(says), "{said}");
+            assert!(said.contains(&on_platform(says)), "{said}");
         }
         (got, expected) => panic!(
             "got {:?}, expected {expected:?}",
@@ -800,11 +827,14 @@ fn the_volant_section_names_the_directories_a_host_named_dest_may_use(
 fn volant_host_named_dest_dirs_in_the_environment_sets_the_list() {
     unsafe {
         std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("VOLANT_HOST_NAMED_DEST_DIRS", "/srv/a:/srv/b");
+        std::env::set_var("VOLANT_HOST_NAMED_DEST_DIRS", on_platform("/srv/a:/srv/b"));
     }
     assert_eq!(
         Config::load().unwrap().host_named_dest_dirs,
-        Some(vec![PathBuf::from("/srv/a"), PathBuf::from("/srv/b")])
+        Some(vec![
+            PathBuf::from(on_platform("/srv/a")),
+            PathBuf::from(on_platform("/srv/b"))
+        ])
     );
     unsafe { std::env::set_var("VOLANT_HOST_NAMED_DEST_DIRS", "") };
     assert_eq!(
@@ -814,9 +844,9 @@ fn volant_host_named_dest_dirs_in_the_environment_sets_the_list() {
     unsafe { std::env::set_var("VOLANT_HOST_NAMED_DEST_DIRS", "rel") };
     let err = Config::load().unwrap_err();
     assert!(
-        format!("{err:#}").contains(
+        format!("{err:#}").contains(&on_platform(
             "Config 'VOLANT_HOST_NAMED_DEST_DIRS' from 'env: VOLANT_HOST_NAMED_DEST_DIRS' has an invalid value: 'rel'; expected a colon-separated list of absolute directories (entry 'rel' is not an absolute path)"
-        ),
+        )),
         "{err:#}"
     );
     unsafe { std::env::remove_var("VOLANT_HOST_NAMED_DEST_DIRS") };
@@ -961,8 +991,11 @@ fn a_paramiko_setting_that_does_not_read_is_refused(#[case] text: &str) {
 #[test]
 fn the_callback_settings_are_read_from_defaults() {
     let config = cfg(
-        "[defaults]\nstdout_callback = minimal\ncallbacks_enabled = timer, profile_tasks,\n\
-         callback_plugins = plugins:/opt/cb\nbin_ansible_callbacks = True\n",
+        &format!(
+            "[defaults]\nstdout_callback = minimal\ncallbacks_enabled = timer, profile_tasks,\n\
+             callback_plugins = {}\nbin_ansible_callbacks = True\n",
+            crate::testing::path_list(&["plugins", "/opt/cb"])
+        ),
         "/etc/x",
     );
     let callbacks = &config.callbacks;
@@ -983,11 +1016,12 @@ fn the_callback_settings_are_read_from_defaults() {
 /// The environment beats the file for the four callback settings.
 #[test]
 fn the_callback_settings_are_read_from_the_environment() {
+    let dirs = crate::testing::path_list(&["/a", "/b"]);
     let names = [
         ("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg"),
         ("ANSIBLE_STDOUT_CALLBACK", " oneline "),
         ("ANSIBLE_CALLBACKS_ENABLED", "timer,junit"),
-        ("ANSIBLE_CALLBACK_PLUGINS", "/a:/b"),
+        ("ANSIBLE_CALLBACK_PLUGINS", dirs.as_str()),
         ("ANSIBLE_LOAD_CALLBACK_PLUGINS", "yes"),
     ];
     // nextest gives each test a process of its own, so no other thread reads the variables.
@@ -1105,7 +1139,7 @@ fn the_vars_plugins_found_are_other_names_and_python_files() {
     for file in ["one.py", "notes.txt", "__init__.py"] {
         std::fs::write(configured.join(file), "").unwrap();
     }
-    std::fs::write(playbook.join("vars_plugins/two.py"), "").unwrap();
+    std::fs::write(playbook.join("vars_plugins").join("two.py"), "").unwrap();
     let plugins = VarsPlugins {
         dirs: vec![configured.clone()],
         enabled: vec!["host_group_vars".into(), "acme.demo.late".into()],
@@ -1114,7 +1148,7 @@ fn the_vars_plugins_found_are_other_names_and_python_files() {
     let found = plugins.found(std::slice::from_ref(&playbook));
     let files = [
         configured.join("one.py"),
-        playbook.join("vars_plugins/two.py"),
+        playbook.join("vars_plugins").join("two.py"),
     ];
     let expected: Vec<String> = std::iter::once("acme.demo.late".to_string())
         .chain(files.iter().map(|f| f.display().to_string()))

@@ -111,7 +111,7 @@ fn a_source_a_host_named_is_read_as_the_mode_says(
     let tmp = scratch();
     let play = tmp.path().join("play");
     std::fs::create_dir_all(play.join("files")).unwrap();
-    std::fs::write(play.join("files/hello.txt"), "hello\n").unwrap();
+    std::fs::write(play.join("files").join("hello.txt"), "hello\n").unwrap();
     std::fs::write(tmp.path().join("secret.txt"), "secret\n").unwrap();
     let named = name.replace(
         "<outside>",
@@ -173,7 +173,7 @@ fn hello(extra: Value) -> (tempfile::TempDir, Map<String, Value>) {
     let tmp = scratch();
     let dir = tmp.path();
     std::fs::create_dir_all(dir.join("files")).unwrap();
-    std::fs::write(dir.join("files/hello.txt"), "hello\n").unwrap();
+    std::fs::write(dir.join("files").join("hello.txt"), "hello\n").unwrap();
     let Value::Object(mut args) = json!({"src": "hello.txt", "dest": "/tmp/v/hello.txt"}) else {
         unreachable!()
     };
@@ -355,7 +355,7 @@ fn force_false_leaves_an_existing_file_alone() {
     assert_eq!(
         result,
         json!({"changed": false, "dest": "/tmp/v/hello.txt",
-               "src": dir.join("files/hello.txt").display().to_string()})
+               "src": dir.join("files").join("hello.txt").display().to_string()})
     );
 }
 
@@ -456,7 +456,7 @@ fn a_content_is_sent_as_the_reference_writes_it() {
 fn what_cannot_be_copied_is_refused_before_the_host_is_asked() {
     let (tmp, _) = hello(json!({}));
     let dir = tmp.path();
-    std::fs::create_dir_all(dir.join("files/tree")).unwrap();
+    std::fs::create_dir_all(dir.join("files").join("tree")).unwrap();
     for (args, msg) in [
         (
             json!({"dest": "/tmp/x"}),
@@ -482,9 +482,9 @@ fn what_cannot_be_copied_is_refused_before_the_host_is_asked() {
                 not_found(
                     "nope.txt",
                     &[
-                        dir.join("files/nope.txt"),
+                        dir.join("files").join("nope.txt"),
                         dir.join("nope.txt"),
-                        dir.join("files/nope.txt"),
+                        dir.join("files").join("nope.txt"),
                         dir.join("nope.txt"),
                     ]
                 )
@@ -508,7 +508,7 @@ fn what_cannot_be_copied_is_refused_before_the_host_is_asked() {
 fn a_source_past_the_disk_line_is_sent_from_disk() {
     let (tmp, mut args) = hello(json!({}));
     let dir = tmp.path();
-    let path = dir.join("files/big.bin");
+    let path = dir.join("files").join("big.bin");
     let big = std::fs::File::create(&path).unwrap();
     big.set_len(crate::action_plugins::files::ON_DISK_LEN + 1)
         .unwrap();

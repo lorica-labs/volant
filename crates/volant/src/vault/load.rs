@@ -40,8 +40,8 @@ pub(super) fn spec(text: &str, identity: &str) -> (String, Source) {
 /// `unfrackpath`: `~` expanded, made absolute, `.` and `..` folded away.
 pub fn absolute(path: &Path) -> PathBuf {
     let mut full = path.to_path_buf();
-    if let (Ok(rest), Some(home)) = (path.strip_prefix("~"), std::env::var_os("HOME")) {
-        full = Path::new(&home).join(rest);
+    if let (Ok(rest), Some(home)) = (path.strip_prefix("~"), crate::dirs::home()) {
+        full = home.join(rest);
     }
     normalize(&full)
 }

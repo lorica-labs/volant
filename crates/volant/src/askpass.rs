@@ -123,8 +123,7 @@ fn bases() -> Vec<PathBuf> {
     #[cfg(unix)]
     let runtime = {
         let uid = effective_uid();
-        std::env::var_os("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
+        crate::dirs::runtime_dir()
             .filter(|dir| dir.is_absolute())
             .filter(|dir| {
                 std::fs::symlink_metadata(dir)

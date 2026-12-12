@@ -67,7 +67,7 @@ pub fn checkout(source: &str, version: &str, ignore_certs: bool) -> Result<Check
             ),
             format!(
                 "Failed to find required executable \"git\" in paths: {}",
-                search_path().join(":")
+                search_path().join(crate::dirs::LIST_SEPARATOR_TEXT)
             ),
         ));
     };
@@ -161,12 +161,11 @@ fn exit_text(argv: &[String], status: i32, url: &str, shown: &str, tuple: bool) 
 
 /// The directories `get_bin_path` searches: `PATH`, then the `sbin` ones it adds.
 fn search_path() -> Vec<String> {
-    let mut paths: Vec<String> = std::env::var("PATH")
-        .unwrap_or_default()
-        .split(':')
-        .filter(|p| !p.is_empty())
-        .map(str::to_string)
-        .collect();
+    let mut paths: Vec<String> =
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+            .map(|p| p.display().to_string())
+            .filter(|p| !p.is_empty())
+            .collect();
     for extra in ["/sbin", "/usr/sbin", "/usr/local/sbin"] {
         if !paths.iter().any(|p| p == extra) {
             paths.push(extra.into());

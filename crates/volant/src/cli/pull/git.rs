@@ -123,9 +123,10 @@ fn run(repo: &Repo<'_>, warnings: &mut Vec<String>) -> Result<Map<String, Value>
 /// A path, as the module makes it a URL so that `depth` works: `file://` and the expanded path.
 fn file_url(url: &str) -> String {
     let expanded = match url.strip_prefix('~') {
-        Some(rest) if rest.is_empty() || rest.starts_with('/') => {
-            std::env::var("HOME").map_or_else(|_| url.to_string(), |home| format!("{home}{rest}"))
-        }
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => crate::dirs::home().map_or_else(
+            || url.to_string(),
+            |home| format!("{}{rest}", home.display()),
+        ),
         _ => url.to_string(),
     };
     if expanded.starts_with('/') {
@@ -159,10 +160,9 @@ impl Git {
     /// `get_bin_path('git')`, which also looks in the `sbin` directories, and the ssh command.
     fn new(repo: &Repo<'_>) -> Result<Self, Failure> {
         let mut dirs: Vec<String> = Vec::new();
-        let path_var = std::env::var("PATH").unwrap_or_default();
-        for dir in path_var
-            .split(':')
-            .map(str::to_string)
+        let path_var = std::env::var_os("PATH").unwrap_or_default();
+        for dir in std::env::split_paths(&path_var)
+            .map(|dir| dir.display().to_string())
             .chain(["/sbin", "/usr/sbin", "/usr/local/sbin"].map(String::from))
         {
             if !dirs.contains(&dir) && Path::new(&dir).exists() {
@@ -178,7 +178,7 @@ impl Git {
                 "msg",
                 format!(
                     "Failed to find required executable \"git\" in paths: {}",
-                    dirs.join(":")
+                    dirs.join(crate::dirs::LIST_SEPARATOR_TEXT)
                 )
                 .into(),
             )]));

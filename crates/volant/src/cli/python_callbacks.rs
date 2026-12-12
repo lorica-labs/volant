@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use super::args::PlaybookArgs;
-use crate::config::{Config, expand_home};
+use crate::config::Config;
 use crate::python::CallbackHelper;
 use crate::render::PythonCallbacks;
 
@@ -22,12 +22,6 @@ pub(super) struct Wanted<'a> {
     /// The directory the ad hoc command takes for a playbook's.
     pub adhoc_dir: Option<&'a Path>,
 }
-
-/// The callback plugin directories ansible-core reads with no setting.
-const DEFAULT_DIRS: [&str; 2] = [
-    "~/.ansible/plugins/callback",
-    "/usr/share/ansible/plugins/callback",
-];
 
 fn holds_python(dir: &Path) -> bool {
     std::fs::read_dir(dir).is_ok_and(|mut files| {
@@ -48,12 +42,8 @@ fn playbook_dirs(args: &PlaybookArgs, adhoc_dir: Option<&Path>) -> Vec<PathBuf> 
 
 /// The plugin directories hold a callback that loads without being named.
 fn found_on_disk(config: &Config, dirs: &[PathBuf]) -> bool {
-    let cwd = std::env::current_dir().unwrap_or_default();
     let configured = if config.callbacks.plugin_dirs.is_empty() {
-        DEFAULT_DIRS
-            .iter()
-            .map(|dir| expand_home(dir, &cwd))
-            .collect()
+        crate::dirs::default_plugin_dirs("callback")
     } else {
         config.callbacks.plugin_dirs.clone()
     };

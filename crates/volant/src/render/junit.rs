@@ -95,12 +95,7 @@ impl Junit {
     /// The directory cannot be made.
     pub fn new() -> Result<Self, String> {
         let dir = std::env::var("JUNIT_OUTPUT_DIR").map_or_else(
-            |_| {
-                std::env::var_os("HOME")
-                    .map(PathBuf::from)
-                    .unwrap_or_default()
-                    .join(".ansible.log")
-            },
+            |_| crate::dirs::home().unwrap_or_default().join(".ansible.log"),
             PathBuf::from,
         );
         std::fs::create_dir_all(&dir)

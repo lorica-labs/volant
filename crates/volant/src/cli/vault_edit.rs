@@ -38,14 +38,15 @@ fn local_tmp() -> Result<PathBuf, Failure> {
             Some(rest) => home()?.join(rest),
             None => PathBuf::from(path),
         },
-        None => home()?.join(".ansible/tmp"),
+        None => home()?.join(".ansible").join("tmp"),
     })
 }
 
-/// `HOME`, else the home directory of the user's account, as Python's `expanduser` has it.
+/// The home directory ([`crate::dirs::home`]), else the one of the user's account, as Python's
+/// `expanduser` has it.
 fn home_dir() -> Option<PathBuf> {
-    if let Some(home) = std::env::var_os("HOME").filter(|h| !h.is_empty()) {
-        return Some(PathBuf::from(home));
+    if let Some(home) = crate::dirs::home() {
+        return Some(home);
     }
     #[cfg(unix)]
     {

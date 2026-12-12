@@ -519,7 +519,7 @@ fn an_undefined_loop_waits_for_the_when() {
 fn the_role_path_and_search_path_are_the_engine_s_own() {
     {
         let play = PathBuf::from("/srv/play");
-        let role = play.join("roles/probe");
+        let role = play.join("roles").join("probe");
         let store = store_at(&play);
         store
             .lock()
@@ -536,14 +536,11 @@ fn the_role_path_and_search_path_are_the_engine_s_own() {
             },
         );
         let vars = &prepared(&in_role, &store).unwrap()[0].vars;
-        assert_eq!(vars.map["role_path"], json!("/srv/play/roles/probe"));
+        let shown = |path: &Path| path.display().to_string();
+        assert_eq!(vars.map["role_path"], json!(shown(&role)));
         assert_eq!(
             vars.map["ansible_search_path"],
-            json!([
-                "/srv/play/roles/probe",
-                "/srv/play/roles/probe/tasks",
-                "/srv/play"
-            ])
+            json!([shown(&role), shown(&role.join("tasks")), shown(&play)])
         );
         assert!(!vars.is_from_host("ansible_search_path"));
         assert!(!vars.is_from_host("role_path"));
@@ -564,7 +561,7 @@ fn the_role_path_and_search_path_are_the_engine_s_own() {
     }
     {
         let play = PathBuf::from("/srv/play");
-        let role = play.join("roles/probe");
+        let role = play.join("roles").join("probe");
         let store = store_at(&play);
         store.lock().unwrap().gather_facts(
             "h1",
@@ -583,19 +580,20 @@ fn the_role_path_and_search_path_are_the_engine_s_own() {
             },
         );
         let vars = &prepared(&in_role, &store).unwrap()[0].vars;
-        assert_eq!(vars.get("role_path"), Some(&json!("/srv/play/roles/probe")));
+        let shown = |path: &Path| path.display().to_string();
+        assert_eq!(vars.get("role_path"), Some(&json!(shown(&role))));
         assert_eq!(
             vars.get("ansible_search_path"),
             Some(&json!([
-                "/srv/play/roles/probe",
-                "/srv/play/roles/probe/tasks",
-                "/srv/play"
+                shown(&role),
+                shown(&role.join("tasks")),
+                shown(&play)
             ]))
         );
         let templar = Templar::new(play.clone());
         assert_eq!(
             templar.render("{{ role_path }}", vars).unwrap(),
-            json!("/srv/play/roles/probe"),
+            json!(shown(&role)),
             "a template reads the engine's value too"
         );
         assert!(!vars.is_from_host("role_path"));
@@ -607,9 +605,10 @@ fn the_role_path_and_search_path_are_the_engine_s_own() {
 fn a_tasks_own_vars_resolve_with_the_role_s_search_path_already_in_place() {
     let play_guard = scratch();
     let play = play_guard.path().to_path_buf();
-    let role = play.join("roles/probe");
+    let role = play.join("roles").join("probe");
     std::fs::create_dir_all(role.join("templates")).expect("role dir");
-    std::fs::write(role.join("templates/t.j2"), "{{ '{{ 1 + 1 }}' }}").expect("template file");
+    std::fs::write(role.join("templates").join("t.j2"), "{{ '{{ 1 + 1 }}' }}")
+        .expect("template file");
 
     let store = store_at(&play);
     let mut t = task("command");
@@ -1090,9 +1089,12 @@ fn with_first_found_walks_the_file_it_found_and_nothing_under_skip() {
     assert_eq!(step.task.loop_with.as_deref(), Some("first_found"));
 
     assert_eq!(bound(&step, &store).unwrap(), []);
-    let plain = write(dir.path(), "k3s", "x").display().to_string();
+    // The item is the term as written, `<airgap_dir>/k3s`.
+    write(dir.path(), "k3s", "x");
+    let plain = format!("{}/k3s", dir.path().display());
     assert_eq!(bound(&step, &store).unwrap(), [(json!(plain), false)]);
-    let arch = write(dir.path(), "k3s-arm64", "x").display().to_string();
+    write(dir.path(), "k3s-arm64", "x");
+    let arch = format!("{}/k3s-arm64", dir.path().display());
     assert_eq!(bound(&step, &store).unwrap(), [(json!(arch), false)]);
 
     std::fs::remove_file(&arch).expect("the file goes");
@@ -1150,11 +1152,18 @@ fn with_fileglob_walks_every_match_and_one_match_is_a_list_of_one() {
 #[test]
 fn an_include_over_with_first_found_skips_undefined_terms_and_keeps_the_host_s_choice_as_data() {
     let dir = scratch();
-    let role = dir.path().join("roles/raspberrypi");
-    let default = write(dir.path(), "roles/raspberrypi/tasks/setup/default.yml", "x")
+    let role = dir.path().join("roles").join("raspberrypi");
+    write(dir.path(), "roles/raspberrypi/tasks/setup/default.yml", "x");
+    write(dir.path(), "roles/raspberrypi/tasks/setup/Ubuntu.yml", "x");
+    // Each item is the role's `tasks` directory joined with the term as written, `setup/<name>`.
+    let default = role
+        .join("tasks")
+        .join("setup/default.yml")
         .display()
         .to_string();
-    let ubuntu = write(dir.path(), "roles/raspberrypi/tasks/setup/Ubuntu.yml", "x")
+    let ubuntu = role
+        .join("tasks")
+        .join("setup/Ubuntu.yml")
         .display()
         .to_string();
     let yaml = "- hosts: all\n  tasks:\n    - name: Execute OS related tasks on the Raspberry Pi - {{ action_ }}\n      include_tasks: \"{{ item }}\"\n      with_first_found:\n        - \"{{ action_ }}/{{ detected_distribution }}-{{ detected_distribution_major_version }}.yml\"\n        - \"{{ action_ }}/{{ detected_distribution }}.yml\"\n        - \"{{ action_ }}/{{ ansible_distribution }}-{{ ansible_distribution_major_version }}.yml\"\n        - \"{{ action_ }}/{{ ansible_distribution }}.yml\"\n        - \"{{ action_ }}/default.yml\"\n      vars:\n        state: present\n        action_: >-\n          {% if state == 'present' %}setup{% else %}teardown{% endif %}\n      when:\n        - raspberry_pi | default(false)\n";
@@ -1191,7 +1200,7 @@ fn an_include_over_with_first_found_skips_undefined_terms_and_keeps_the_host_s_c
 #[test]
 fn with_first_found_searches_the_directory_its_action_names() {
     let dir = scratch();
-    let role = dir.path().join("roles/probe");
+    let role = dir.path().join("roles").join("probe");
     let in_role = || Origin {
         file_dir: role.join("tasks"),
         role_dir: Some(role.clone()),

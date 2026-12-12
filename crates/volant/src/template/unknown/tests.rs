@@ -38,11 +38,18 @@ fn a_source_that_changes_is_unknown_in_a_replay(#[case] text: &str, #[case] reas
 fn a_file_outside_the_checkout_is_unknown() {
     let outside = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(outside.path(), "far").unwrap();
-    let far = format!("{{{{ lookup('file', '{}') }}}}", outside.path().display());
+    // A Windows path in a Jinja string has its `\` doubled, or `\v` would be an escape.
+    let literal = |path: &std::path::Path| path.display().to_string().replace('\\', "\\\\");
+    let far = format!("{{{{ lookup('file', '{}') }}}}", literal(outside.path()));
     let inside = tempfile::NamedTempFile::new_in(".").unwrap();
     std::fs::write(inside.path(), "near").unwrap();
-    let inside = std::fs::canonicalize(inside.path()).unwrap();
-    let near = format!("{{{{ lookup('file', '{}') }}}}", inside.display());
+    // `canonicalize` gives a `\\?\` path on Windows, which the working directory never starts with.
+    let inside = if cfg!(windows) {
+        std::path::absolute(inside.path()).unwrap()
+    } else {
+        std::fs::canonicalize(inside.path()).unwrap()
+    };
+    let near = format!("{{{{ lookup('file', '{}') }}}}", literal(&inside));
     assert_eq!(render(&far, json!({})), json!("far"));
     enable_here();
     assert_eq!(

@@ -7,7 +7,9 @@ use rstest::rstest;
 use super::*;
 
 fn paths(list: &[&str]) -> Vec<PathBuf> {
-    list.iter().map(PathBuf::from).collect()
+    list.iter()
+        .map(|path| crate::testing::native(path))
+        .collect()
 }
 
 /// `-p PATH` installs under `PATH/ansible_collections`, unless `PATH` already is that directory.
@@ -30,11 +32,17 @@ fn a_collections_path_outside_the_configured_ones_is_warned_about() {
         "/home/u/.ansible/collections",
         "/usr/share/ansible/collections",
     ]);
+    let native = crate::testing::native_text;
     assert_eq!(
-        collections_path_warning(Path::new("/work/cols"), &configured).as_deref(),
-        Some(
-            "The specified collections path '/work/cols' is not part of the configured Ansible collections paths '/home/u/.ansible/collections:/usr/share/ansible/collections'. The installed collection will not be picked up in an Ansible run, unless within a playbook-adjacent collections directory."
-        )
+        collections_path_warning(&crate::testing::native("/work/cols"), &configured),
+        Some(format!(
+            "The specified collections path '{}' is not part of the configured Ansible collections paths '{}'. The installed collection will not be picked up in an Ansible run, unless within a playbook-adjacent collections directory.",
+            native("/work/cols"),
+            crate::testing::path_list(&[
+                &native("/home/u/.ansible/collections"),
+                &native("/usr/share/ansible/collections")
+            ])
+        ))
     );
     for inside in [
         "/home/u/.ansible/collections",
@@ -42,7 +50,7 @@ fn a_collections_path_outside_the_configured_ones_is_warned_about() {
         "/usr/share/ansible/collections/ansible_collections",
     ] {
         assert_eq!(
-            collections_path_warning(Path::new(inside), &configured),
+            collections_path_warning(&crate::testing::native(inside), &configured),
             None,
             "{inside}"
         );
@@ -54,7 +62,7 @@ fn the_roles_paths_put_p_first() {
     let configured = paths(&["/home/u/.ansible/roles", "/etc/ansible/roles"]);
     assert_eq!(roles_paths(None, &configured), configured);
     let with = roles_paths(Some("/work/roles"), &configured);
-    assert_eq!(with[0], PathBuf::from("/work/roles"));
+    assert_eq!(with[0], crate::testing::native("/work/roles"));
     assert_eq!(with[1..], configured[..]);
 }
 
@@ -68,6 +76,13 @@ fn the_collection_requirement_errors(
     #[case] want: Failure,
 ) {
     let names: Vec<String> = names.iter().map(|s| (*s).to_string()).collect();
+    let want = match file {
+        Some(path) if path.starts_with('/') => Failure::error(format!(
+            "The requirements file '{}' does not exist.",
+            crate::testing::native_text(path)
+        )),
+        _ => want,
+    };
     assert_eq!(one_of_collections_requirements(&names, file), Err(want));
 }
 
@@ -81,6 +96,13 @@ fn the_role_requirement_errors(
     #[case] want: Failure,
 ) {
     let names: Vec<String> = names.iter().map(|s| (*s).to_string()).collect();
+    let want = match file {
+        Some(path) if path.starts_with('/') => Failure::error(format!(
+            "The requirements file '{}' does not exist.",
+            crate::testing::native_text(path)
+        )),
+        _ => want,
+    };
     assert_eq!(one_of_roles_requirements(&names, file), Err(want));
 }
 

@@ -80,7 +80,7 @@ fn a_collection_plugin_s_answer_is_read_as_data() {
     assert!(cx.notes.into_inner().contains(&Note::Warning("w".into())));
 }
 
-const DECLINED: &str = "declined parsing <dir>/{} as it did not pass its verify_file() method";
+const DECLINED: &str = "declined parsing <dir>{sep}{} as it did not pass its verify_file() method";
 
 /// The `-vvv` lines of the chain for one source, as measured on the reference.
 #[rstest]
@@ -113,7 +113,10 @@ h1
         .collect();
     let mut want: Vec<String> = declined
         .iter()
-        .map(|p| format!("{p} {}", DECLINED.replace("{}", file)))
+        .map(|p| {
+            let declined = DECLINED.replace("{sep}", std::path::MAIN_SEPARATOR_STR);
+            format!("{p} {}", declined.replace("{}", file))
+        })
         .collect();
     if parsed_by.is_empty() {
         assert!(
@@ -122,7 +125,8 @@ h1
         );
     } else {
         want.push(format!(
-            "Parsed <dir>/{file} inventory source with {parsed_by} plugin"
+            "Parsed <dir>{}{file} inventory source with {parsed_by} plugin",
+            std::path::MAIN_SEPARATOR
         ));
         assert!(loaded.parsed);
     }

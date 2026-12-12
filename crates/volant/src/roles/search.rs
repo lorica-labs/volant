@@ -123,7 +123,7 @@ impl RoleSearch {
                     .cloned()
                     .chain(paths.iter().map(|p| p.display().to_string()))
                     .collect::<Vec<_>>()
-                    .join(":")
+                    .join(crate::dirs::LIST_SEPARATOR_TEXT)
             ),
         ))
     }

@@ -23,8 +23,13 @@ pub struct Source {
 }
 
 /// The source the reference reads when none is given, and the one it says nothing about when
-/// it is missing.
-const DEFAULT_SOURCE: &str = "/etc/ansible/hosts";
+/// it is missing: `/etc/ansible/hosts`, `%PROGRAMDATA%\ansible\hosts` on Windows.
+fn default_source_text() -> String {
+    crate::dirs::system_config()
+        .join("hosts")
+        .to_string_lossy()
+        .into_owned()
+}
 
 impl Source {
     pub fn new(given: &str) -> Self {
@@ -38,7 +43,7 @@ impl Source {
 
     /// The reference's default source, `/etc/ansible/hosts`.
     pub fn default_source() -> Self {
-        Self::new(DEFAULT_SOURCE)
+        Self::new(&default_source_text())
     }
 
     /// The source as the reference's messages show it.
@@ -72,13 +77,7 @@ impl Source {
 /// `unfrackpath(path, follow=False)`: `~` expanded, made absolute, `.` and `..` folded away
 /// without resolving links.
 fn unfrack(given: &str) -> PathBuf {
-    let home = std::env::var_os("HOME").filter(|h| !h.is_empty());
-    let expanded = match (given.strip_prefix('~'), home) {
-        (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with('/') => {
-            PathBuf::from(home).join(rest.trim_start_matches('/'))
-        }
-        _ => PathBuf::from(given),
-    };
+    let expanded = crate::dirs::expand_tilde(given).unwrap_or_else(|| PathBuf::from(given));
     let absolute = std::path::absolute(&expanded).unwrap_or(expanded);
     let mut out = PathBuf::new();
     for part in absolute.components() {
@@ -431,7 +430,7 @@ impl Chain<'_, '_> {
                 }
             }
         }
-        if parsed || (source.text == DEFAULT_SOURCE && !source.path().exists()) {
+        if parsed || (source.text == default_source_text() && !source.path().exists()) {
             return Ok(parsed);
         }
         for (plugin, err) in failures {

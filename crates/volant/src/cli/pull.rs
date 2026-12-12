@@ -145,17 +145,13 @@ fn random_below(bound: u64) -> u64 {
 
 /// `ANSIBLE_HOME`, else `~/.ansible`.
 fn ansible_home() -> PathBuf {
-    std::env::var_os("ANSIBLE_HOME")
-        .filter(|h| !h.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".ansible")))
-        .unwrap_or_else(|| PathBuf::from("~/.ansible"))
+    crate::dirs::ansible_home().unwrap_or_else(|| PathBuf::from("~/.ansible"))
 }
 
 /// `unfrack_path`: `~` expanded, made absolute, links resolved where the path exists.
 fn absolute(path: &Path) -> PathBuf {
-    let expanded = match (path.strip_prefix("~"), std::env::var_os("HOME")) {
-        (Ok(rest), Some(home)) => PathBuf::from(home).join(rest),
+    let expanded = match (path.strip_prefix("~"), crate::dirs::home()) {
+        (Ok(rest), Some(home)) => home.join(rest),
         _ => path.to_path_buf(),
     };
     let made = std::path::absolute(&expanded).unwrap_or(expanded);

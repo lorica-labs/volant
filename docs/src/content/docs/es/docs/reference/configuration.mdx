@@ -1,5 +1,5 @@
 ---
-sourceHash: e38ef2d6754c
+sourceHash: d6b9c8681a67
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -23,6 +23,22 @@ Volant omite `./ansible.cfg` cuando otros usuarios pueden escribir en el directo
 En cada ajuste, la variable de entorno gana al archivo y la opción de la línea de comandos gana a ambos. Las claves que Volant no usa se ignoran, como Ansible ignora las que no usa.
 
 Un archivo que existe pero no se puede leer se omite, y la ejecución continúa con los valores por defecto. Volant imprime antes un aviso, cosa que Ansible no hace: un archivo que escribiste y que el proceso no puede abrir merece una línea, y un aviso no cambia el código de salida.
+
+### En Windows
+
+Un `volant.exe` iniciado desde PowerShell o `cmd` no tiene `HOME` ni variables `XDG_*`, así que busca en las ubicaciones de Windows. ansible-core no funciona en Windows, así que estas ubicaciones las elige Volant:
+
+| Qué | Linux y macOS | Windows |
+|---|---|---|
+| Directorio personal (`~`) | `HOME` | `USERPROFILE`, si no `HOMEDRIVE` y `HOMEPATH` |
+| Último `ansible.cfg` buscado | `/etc/ansible/ansible.cfg` | `%PROGRAMDATA%\ansible\ansible.cfg` |
+| Inventario por defecto | `/etc/ansible/hosts` | `%PROGRAMDATA%\ansible\hosts` |
+| Roles por defecto | `~/.ansible/roles`, `/usr/share/ansible/roles`, `/etc/ansible/roles` | `%USERPROFILE%\.ansible\roles`, `%PROGRAMDATA%\ansible\roles` |
+| Colecciones por defecto | `~/.ansible/collections`, `/usr/share/ansible/collections` | `%USERPROFILE%\.ansible\collections`, `%PROGRAMDATA%\ansible\collections` |
+| Agentes y uniones | `$XDG_CACHE_HOME/volant`, si no `~/.cache/volant` | `%LOCALAPPDATA%\volant\cache` |
+| Datos propios de Volant | `$XDG_DATA_HOME/volant`, si no `~/.local/share/volant` (`~/Library/Application Support/volant` en macOS) | `%LOCALAPPDATA%\volant` |
+
+Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`) se separa con `;` en Windows, porque `C:\x:D:\y` no es una lista. Las rutas que muestra Volant usan `\`, como las devuelve Windows. Las rutas en un host gestionado, como `dest`, conservan su `/`.
 
 ## [colors]
 

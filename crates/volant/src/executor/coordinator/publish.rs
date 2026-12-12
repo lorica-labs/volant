@@ -58,6 +58,8 @@ pub(super) struct Coordinator<'a> {
     pub(super) failed_here: HashSet<String>,
     /// The latest step one of them failed at.
     pub(super) last_failure: Option<usize>,
+    /// How many hosts a `rescue` took at each `any_errors_fatal` step they failed at.
+    pub(super) rescued_at: BTreeMap<usize, usize>,
     /// `max_fail_percentage`, rendered.
     pub(super) limit: Option<f64>,
     /// The batch as the inventory cut it, failed hosts of earlier plays included.
@@ -78,34 +80,6 @@ pub(super) struct Coordinator<'a> {
 }
 
 impl Coordinator<'_> {
-    /// Files one finished step and moves that host's frontier: the index it has finished every
-    /// step through, which is the only figure a barrier may open on.
-    ///
-    /// The frontier is not the highest index a host has mentioned. A driver collecting a batch
-    /// decides where it goes next before the batch has run, and tells the coordinator about the
-    /// steps it stepped over there and then, so a report for step 9 can arrive while step 7 is
-    /// still on the wire. Counting the highest would open another host's `hostvars` barrier on
-    /// work this one has not started. A gap closes when the batch reports; a gap that never
-    /// closes belongs to a host that failed or went unreachable, and such a host is out of the
-    /// live set, so nothing waits on it.
-    pub(super) fn finished(
-        &mut self,
-        done: &mut HashSet<(String, usize)>,
-        host: &str,
-        index: usize,
-    ) {
-        done.insert((host.to_string(), index));
-        let mut next = self.frontier.get(host).map_or(0, |reached| reached + 1);
-        let mut reached = None;
-        while done.contains(&(host.to_string(), next)) {
-            reached = Some(next);
-            next += 1;
-        }
-        if let Some(reached) = reached {
-            self.frontier.advance(host, reached);
-        }
-    }
-
     /// Drops every election past `index`, which a splice invalidated: the entries name steps
     /// that have moved.
     pub(super) fn forget_elections_past(&mut self, index: usize) {
@@ -113,10 +87,14 @@ impl Coordinator<'_> {
     }
 
     /// The share of the batch that failed. A step under `any_errors_fatal` that a host failed at
-    /// fails the whole batch, and the reference counts them all before it compares.
+    /// fails the whole batch, and the reference counts them all before it compares, except the
+    /// hosts a `rescue` took there.
     fn lost_share(&self) -> f64 {
-        if self.last_failure.is_some_and(|s| self.fatal.contains(&s)) {
-            return 1.0;
+        if let Some(step) = self.last_failure
+            && self.fatal.contains(&step)
+        {
+            let kept = self.rescued_at.get(&step).copied().unwrap_or(0);
+            return self.batch_size.saturating_sub(kept) as f64 / self.batch_size as f64;
         }
         self.failed_here.len() as f64 / self.batch_size as f64
     }

@@ -1,0 +1,14 @@
+- hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  max_fail_percentage: 10
+  tasks:
+    - block:
+        - fail:
+          when: inventory_hostname == 'h2'
+      rescue:
+        - debug: msg=rescued
+        - debug: msg=rescued-again
+      always:
+        - debug: msg=always
+    - debug: msg=after

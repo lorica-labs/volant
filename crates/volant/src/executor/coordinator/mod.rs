@@ -129,6 +129,7 @@ pub(super) async fn run_batch(
         fatal: BTreeSet::new(),
         aborted: false,
         aborted_at: None,
+        rescued_at: BTreeMap::new(),
         failed_here: HashSet::new(),
         last_failure: None,
         limit: max_fail.map(|(limit, _)| limit),
@@ -148,9 +149,7 @@ pub(super) async fn run_batch(
         // round before spliced, so a driver waiting on a splice finds every one landed.
         coordinator.spliced_through = Some(usize::MAX);
     }
-    // Whether the two `NO MORE HOSTS LEFT` of `max_fail_percentage` are out. They follow the last
-    // line of the step the batch was lost at.
-    let mut said_no_more = false;
+    // Whether the hosts of a batch `max_fail_percentage` lost are filed among the failed.
     let mut marked_failed = false;
     let mut done: HashSet<(String, usize)> = HashSet::new();
     let mut index = 0;
@@ -327,6 +326,11 @@ pub(super) async fn run_batch(
                 if coordinator.aborted && !marked_failed {
                     marked_failed = true;
                     state.failed_hosts.extend(play_hosts.iter().cloned());
+                    // The run exits 2 even when no task failed for good: a rescue took the one
+                    // failure and every other host left without a failed task of its own.
+                    for host in &play_hosts {
+                        stats.failed_unreported(host);
+                    }
                 }
                 let key = (host.clone(), index);
                 let answering = held.get(&key).is_some_and(Held::ready);
@@ -594,11 +598,10 @@ pub(super) async fn run_batch(
                 }
             }
         }
-        // The reference says so once for the task and once for the play, behind the last line the
-        // task printed.
-        if !said_no_more && coordinator.aborted_at.is_some_and(|at| at <= index) {
-            said_no_more = true;
-            out.no_more_hosts();
+        // The reference says so behind the last line of each task that ran once the batch was
+        // lost, and once more when the play ends, below. A host a `rescue` took at the step that
+        // lost the batch runs one more task there, see `owed_at` in the driver.
+        if header_shown && coordinator.aborted_at.is_some_and(|at| at <= index) {
             out.no_more_hosts();
         }
         // Every host is now either done with this step or out of the play, which is the moment
@@ -822,6 +825,9 @@ pub(super) async fn run_batch(
             out.unreachable(&host, &format!("driver panicked: {err}"), &[], false, None);
             state.failed_hosts.insert(host);
         }
+    }
+    if coordinator.aborted_at.is_some() {
+        out.no_more_hosts();
     }
     let revived = std::mem::take(&mut round.revived);
     Ok(BatchEnd {

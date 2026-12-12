@@ -1,5 +1,5 @@
 ---
-sourceHash: 83e6041eb39b
+sourceHash: 623b6e6b3193
 title: Volant sous Windows
 description: Ce qu'un contrôleur Windows lance dans WSL, quelle distribution il choisit, et comment il distingue un script d'un fichier de données.
 ---
@@ -12,6 +12,7 @@ Un contrôleur Windows joint seul les hôtes Linux par `ssh`. Quelques élément
 - Un script d'inventaire, un script de mot de passe vault, et un `--vault-password-file` ou un `--connection-password-file` qui est un script.
 - Un hôte local : `connection: local`, le `localhost` implicite et `delegate_to: localhost`. [`local` sur un contrôleur Windows](/fr/docs/hosts/connections/#local-sur-un-contrôleur-windows) le décrit.
 - Le helper Python, qui construit les modules Python et lance les filtres, lookups et plugins d'action que seul ansible-core possède. [Modules Python](#modules-python) le décrit.
+- `volant doc` et `volant config`, qui lancent les programmes d'ansible-core avec l'interpréteur du helper. Un argument qui est un chemin Windows est traduit.
 
 Installez WSL avec `wsl --install`. Sans WSL, ou sans distribution installée, une tâche qui en a besoin échoue avec un message qui nomme ce qui avait besoin de WSL et comment l'installer, et l'exécution se termine avec le code 2. Un hôte local est injoignable à la place. Une exécution qui a besoin du helper Python s'arrête avec ce message avant sa première connexion.
 

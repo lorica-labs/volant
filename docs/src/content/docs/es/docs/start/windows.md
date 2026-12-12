@@ -1,5 +1,5 @@
 ---
-sourceHash: 83e6041eb39b
+sourceHash: 623b6e6b3193
 title: Volant en Windows
 description: Qué ejecuta un controlador Windows en WSL, qué distribución elige y cómo distingue un script de un archivo de datos.
 ---
@@ -12,6 +12,7 @@ Un controlador Windows llega por sí solo a los hosts Linux por `ssh`. Algunas c
 - Un script de inventario, un script de contraseña de vault y un `--vault-password-file` o `--connection-password-file` que sea un script.
 - Un host local: `connection: local`, el `localhost` implícito y `delegate_to: localhost`. [`local` en un controlador Windows](/es/docs/hosts/connections/#local-en-un-controlador-windows) lo describe.
 - El helper de Python, que construye los módulos de Python y ejecuta los filtros, lookups y plugins de acción que solo tiene ansible-core. [Módulos de Python](#módulos-de-python) lo describe.
+- `volant doc` y `volant config`, que ejecutan los programas de ansible-core con el intérprete del helper. Un argumento que es una ruta de Windows se traduce.
 
 Instala WSL con `wsl --install`. Sin WSL, o sin ninguna distribución instalada, una tarea que lo necesita falla con un mensaje que nombra qué necesitaba WSL y cómo instalarlo, y la ejecución termina con el código 2. Un host local queda inalcanzable en su lugar. Una ejecución que necesita el helper de Python se detiene con ese mensaje antes de su primera conexión.
 

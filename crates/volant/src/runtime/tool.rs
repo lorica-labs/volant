@@ -8,6 +8,7 @@ use std::process::{Command, Stdio};
 
 use super::install::python_command;
 use super::{collections, resolve};
+use crate::python::crossing;
 
 /// Starts `ansible.cli.<tool>` with `sys.argv[0]` set to the first argument: what the program
 /// prints as its location exists, and its own name comes from the module, as the script's does.
@@ -42,7 +43,11 @@ fn start(tool: &str, args: &[OsString]) -> anyhow::Result<i32> {
     let argv0 = started_as();
     let mut command = command(&python, managed, tool, &argv0, args);
     if let Some(paths) = collections::helper_env() {
-        command.env("ANSIBLE_COLLECTIONS_PATH", paths);
+        if cfg!(windows) {
+            command = in_wsl(&python, managed, tool, &argv0, args, &paths);
+        } else {
+            command.env("ANSIBLE_COLLECTIONS_PATH", paths);
+        }
     }
     run(&mut command, &python).map_err(anyhow::Error::msg)
 }
@@ -52,6 +57,9 @@ fn start(tool: &str, args: &[OsString]) -> anyhow::Result<i32> {
 /// the variables that change what the interpreter loads; any other interpreter keeps the user's
 /// whole environment, as the interpreter is theirs.
 fn command(python: &str, managed: bool, tool: &str, argv0: &Path, args: &[OsString]) -> Command {
+    if cfg!(windows) {
+        return in_wsl(python, managed, tool, argv0, args, "");
+    }
     let mut command = if managed {
         let mut command = python_command(Path::new(python));
         // Nothing but the terminal, the pager and the `ANSIBLE_*` settings is what the tool reads.
@@ -71,6 +79,42 @@ fn command(python: &str, managed: bool, tool: &str, argv0: &Path, args: &[OsStri
         .arg(tool)
         .arg(argv0)
         .args(args);
+    command
+}
+
+/// The command line on Windows, where the interpreter is a Linux one in WSL: the location and
+/// every argument that is a Windows path are translated, and the tool gets the controller's
+/// `ANSIBLE_*` variables, plus `collections` as its collections path when it is not empty.
+fn in_wsl(
+    python: &str,
+    managed: bool,
+    tool: &str,
+    argv0: &Path,
+    args: &[OsString],
+    collections: &str,
+) -> Command {
+    let crossed = |arg: &str| {
+        if crossing::is_windows_absolute(arg) {
+            crossing::path_in(arg)
+        } else {
+            arg.to_string()
+        }
+    };
+    let mut argv = Vec::new();
+    if managed {
+        argv.push("-I".to_string());
+    }
+    argv.extend(["-P", "-c", BOOTSTRAP, tool].map(str::to_string));
+    argv.push(crossed(&argv0.to_string_lossy()));
+    argv.extend(args.iter().map(|arg| crossed(&arg.to_string_lossy())));
+    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let env: &[(&str, &str)] = if collections.is_empty() {
+        &[]
+    } else {
+        &[("ANSIBLE_COLLECTIONS_PATH", collections)]
+    };
+    let mut command = crossing::command(python, &argv, env);
+    command.stdin(Stdio::inherit());
     command
 }
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 83e6041eb39b
+sourceHash: 623b6e6b3193
 title: Windows 上的 Volant
 description: Windows 控制端在 WSL 中运行什么、选择哪个发行版，以及如何区分脚本和数据文件。
 ---
@@ -12,6 +12,7 @@ Windows 控制端自己通过 `ssh` 连接 Linux 主机。有几样东西必须�
 - 清单脚本、vault 密码脚本，以及本身是脚本的 `--vault-password-file` 或 `--connection-password-file`。
 - 本地主机：`connection: local`、隐式的 `localhost` 和 `delegate_to: localhost`。[Windows 控制端上的 `local`](/zh-cn/docs/hosts/connections/#windows-控制端上的-local) 对此有说明。
 - Python 辅助进程：它构建 Python 模块，并运行只有 ansible-core 才有的过滤器、lookup 和 action plugin。[Python 模块](#python-模块) 对此有说明。
+- `volant doc` 和 `volant config`：它们用辅助进程的解释器运行 ansible-core 自己的程序。作为 Windows 路径的参数会被转换。
 
 用 `wsl --install` 安装 WSL。没有 WSL 或没有安装发行版时，需要它的任务会失败，消息会说明是什么需要 WSL 以及如何安装，运行以退出码 2 结束。本地主机则变为不可达。需要 Python 辅助进程的运行会在第一次连接之前以这条消息停止。
 

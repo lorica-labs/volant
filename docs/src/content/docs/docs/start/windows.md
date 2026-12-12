@@ -11,6 +11,7 @@ A Windows controller reaches Linux hosts over `ssh` on its own. A few things hav
 - An inventory script, a vault password script, and a `--vault-password-file` or `--connection-password-file` that is a script.
 - A local host: `connection: local`, the implicit `localhost` and `delegate_to: localhost`. [`local` on a Windows controller](/docs/hosts/connections/#local-on-a-windows-controller) describes it.
 - The Python helper, which builds Python modules and runs the filters, lookups and action plugins only ansible-core has. [Python modules](#python-modules) describes it.
+- `volant doc` and `volant config`, which run ansible-core's own programs under the helper's interpreter. An argument that is a Windows path is translated.
 
 Install WSL with `wsl --install`. Without WSL, or with no distribution installed, a task that needs it fails with a message that names what needed WSL and how to install it, and the run ends with exit status 2. A local host is unreachable instead. A run that needs the Python helper stops with that message before its first connection.
 

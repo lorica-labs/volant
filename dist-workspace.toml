@@ -15,11 +15,15 @@ targets = [
   "x86_64-apple-darwin",
   "x86_64-unknown-linux-gnu",
   "x86_64-unknown-linux-musl",
+  "x86_64-pc-windows-msvc",
 ]
 # The oldest glibc a glibc build runs on. .github/build-setup.yml builds against this version. The
 # shell installer takes the glibc build only on a host at or above it, and the static musl build
 # on any other. `just link-check` fails a binary that needs more.
 min-glibc-version = { "*" = "2.17" }
+# The Windows build links the C runtime statically (dist's msvc-crt-static, on by default), so
+# its zip runs on a Windows with no Visual C++ redistributable installed.
+msvc-crt-static = true
 # Path that installers should place binaries in
 install-path = "CARGO_HOME"
 # Whether to enable GitHub Attestations
@@ -71,3 +75,5 @@ global-artifacts-jobs = ["./release-link-check"]
 # dist picks macos-14 for aarch64-apple-darwin, a runner GitHub no longer offers.
 [dist.github-custom-runners]
 aarch64-apple-darwin = "macos-15"
+# dist picks windows-2022; the Windows build runs on the current image.
+x86_64-pc-windows-msvc = "windows-latest"

@@ -11,7 +11,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 curl -fsSL https://volant.sh/install.sh | sh
 ```
 
-The script works on Linux and macOS, on x86_64 and arm64. On Linux it takes the static build. It needs `curl`, `tar` and `sha256sum` or `shasum`, plus `xz` on Linux. It downloads the newest release for your machine, checks its SHA-256 checksum, unpacks it under `~/.local/share/volant`, and links `volant` and `volant-playbook` into `~/.local/bin`. The script asks for no root access and writes nothing outside those two directories. What Volant writes later, when it runs, is listed in [What Volant leaves on your machines](/docs/#what-volant-leaves-on-your-machines). You can [read the script](https://volant.sh/install.sh) before you run it. Windows is not supported yet: a Windows controller is on the [roadmap](/docs/project/roadmap/).
+The script works on Linux and macOS, on x86_64 and arm64. On Linux it takes the static build. It needs `curl`, `tar` and `sha256sum` or `shasum`, plus `xz` on Linux. It downloads the newest release for your machine, checks its SHA-256 checksum, unpacks it under `~/.local/share/volant`, and links `volant` and `volant-playbook` into `~/.local/bin`. The script asks for no root access and writes nothing outside those two directories. What Volant writes later, when it runs, is listed in [What Volant leaves on your machines](/docs/#what-volant-leaves-on-your-machines). You can [read the script](https://volant.sh/install.sh) before you run it. The script does not run on Windows: download the Windows build by hand, as [On Windows](#on-windows) describes.
 
 You do not need Ansible installed. On the first run that needs Python, Volant downloads its own copy of Python and ansible-core, about 155 MB, and keeps it in `~/.local/share/volant/runtime`. It prints one line when it does. [What Volant leaves on your machines](/docs/#what-volant-leaves-on-your-machines) lists everything it writes.
 
@@ -95,7 +95,7 @@ On Windows the cache is `%LOCALAPPDATA%\volant\cache`. [Configuration](/docs/ref
 
 ## Builds and platforms
 
-Every release has one archive per platform. Linux has a static build and a glibc build. macOS has one build, which links the system libraries.
+Every release has one archive per platform. Linux has a static build and a glibc build. macOS has one build, which links the system libraries. Windows has one build, a zip.
 
 | Platform | Archive | Linkage | Minimum | Needs beside it |
 |---|---|---|---|---|
@@ -105,10 +105,21 @@ Every release has one archive per platform. Linux has a static build and a glibc
 | Linux arm64, glibc | `volant-aarch64-unknown-linux-gnu.tar.xz` | Dynamic, glibc only | glibc 2.17 | `ssh` client, Python for Python modules |
 | macOS, Apple silicon | `volant-aarch64-apple-darwin.tar.xz` | Dynamic, system libraries only | macOS 11 | `ssh` client, Python for Python modules |
 | macOS, Intel | `volant-x86_64-apple-darwin.tar.xz` | Dynamic, system libraries only | macOS 10.12 | `ssh` client, Python for Python modules |
+| Windows x86_64 | `volant-x86_64-pc-windows-msvc.zip` | Static C runtime, system DLLs only | Windows 10 | OpenSSH client, WSL for `local` |
 
 Both Linux builds run the same code and carry the same agents. The static build runs on any distribution, including Alpine and a container with no libc. The glibc build needs glibc 2.17 or newer, which covers Debian 8, Ubuntu 14.04, RHEL and CentOS 7 and everything after them, and it takes the security updates of the system libc.
 
 The install script always takes the static build on Linux. `volant-installer.sh` takes the glibc build on glibc 2.17 or newer and the static build on any other Linux. `cargo binstall` takes the glibc build on any glibc host and the static build on Alpine. On a glibc host older than 2.17, download the static archive by hand.
+
+### On Windows
+
+The Windows build is a zip that holds `volant.exe` and `volant-playbook.exe`. Unpack it and add its folder to your `PATH`. It links the C runtime statically, so it needs no Visual C++ redistributable. The executables are not signed yet, so SmartScreen may warn the first time you run one. There is no install script for Windows yet, and the managed runtime does not install there.
+
+A Windows controller covers less than a Linux one for now:
+
+- SSH hosts work with the OpenSSH client that ships with Windows 10 and 11. OpenSSH for Windows cannot share connections: if your `~/.ssh/config` sets `ControlMaster` for a host Volant drives, every `ssh` call to it fails, so remove that setting for those hosts.
+- `connection: local` and `localhost` run in WSL, through the Linux agent built into `volant.exe`. [`local` on a Windows controller](/docs/hosts/connections/#local-on-a-windows-controller) covers it. Without WSL, local hosts are unreachable.
+- Python modules and fact gathering do not work yet: Volant cannot start its Python helper on Windows. A playbook works when it has `gather_facts: false` and every task runs in the agent: `command`, `shell`, `raw`, and the modules [Modules](/docs/reference/modules/) shows as running natively, as long as their arguments stay within what the agent implements.
 
 ### In a container
 
@@ -126,7 +137,7 @@ A scratch image has no `ssh`, no Python, no shell and no `/etc/passwd`. With onl
 
 <Tabs>
   <TabItem label="Controller">
-    - Linux or macOS.
+    - Linux or macOS. Windows 10 or 11 on x86_64 works with the limits listed in [On Windows](#on-windows).
     - The OpenSSH client on your `PATH`. Volant runs `ssh` itself, so your `~/.ssh/config` applies.
     - `curl` or `wget`, and `tar`, the first time a playbook needs Python.
     - To use the install script or unpack a release by hand, `curl`, `tar`, `sha256sum` or `shasum`, and `xz` on Linux.
@@ -160,10 +171,10 @@ Run the install command again. It installs the newest release next to the ones y
     cargo binstall volant@0.1.0-alpha.10
     ```
 
-    This downloads a release binary with its agents included. On a glibc host it is the glibc build, on Alpine the static build.
+    This downloads a release binary with its agents included. On a glibc host it is the glibc build, on Alpine the static build, on Windows the zip.
   </TabItem>
   <TabItem label="Manual download">
-    Every release on the [releases page](https://github.com/lorica-labs/volant/releases) has one archive per platform, named `volant-<target>.tar.xz` as in the table above, with a `.sha256` file next to it. Unpack it (this needs `xz`) and put `volant` on your `PATH`:
+    Every release on the [releases page](https://github.com/lorica-labs/volant/releases) has one archive per platform, named `volant-<target>.tar.xz` as in the table above (a `.zip` for Windows), with a `.sha256` file next to it. Unpack it (this needs `xz`) and put `volant` on your `PATH`:
 
     ```sh
     tar -xJf volant-x86_64-unknown-linux-musl.tar.xz

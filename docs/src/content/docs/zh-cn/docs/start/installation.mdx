@@ -1,5 +1,5 @@
 ---
-sourceHash: 07a29757962b
+sourceHash: 9016762ad960
 title: 安装
 description: 用一条命令安装 Volant，了解控制节点和主机各自需要什么，以及如何保持更新。
 ---
@@ -12,7 +12,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 curl -fsSL https://volant.sh/install.sh | sh
 ```
 
-这个脚本支持 Linux 和 macOS，架构为 x86_64 和 arm64。在 Linux 上它使用静态构建。它需要 `curl`、`tar`，以及 `sha256sum` 或 `shasum`，Linux 上还需要 `xz`。脚本会为你的机器下载最新发布版本，校验它的 SHA-256 校验和，解压到 `~/.local/share/volant` 下，并把 `volant` 和 `volant-playbook` 链接到 `~/.local/bin`。脚本不要求 root 权限，也不会在这两个目录之外写入任何内容。Volant 之后运行时会写入什么，列在 [Volant 会在你的机器上留下什么](/zh-cn/docs/#volant-会在你的机器上留下什么)里。运行之前，你可以先[阅读这个脚本](https://volant.sh/install.sh)。目前还不支持 Windows，Windows 控制节点在[路线图](/zh-cn/docs/project/roadmap/)上。
+这个脚本支持 Linux 和 macOS，架构为 x86_64 和 arm64。在 Linux 上它使用静态构建。它需要 `curl`、`tar`，以及 `sha256sum` 或 `shasum`，Linux 上还需要 `xz`。脚本会为你的机器下载最新发布版本，校验它的 SHA-256 校验和，解压到 `~/.local/share/volant` 下，并把 `volant` 和 `volant-playbook` 链接到 `~/.local/bin`。脚本不要求 root 权限，也不会在这两个目录之外写入任何内容。Volant 之后运行时会写入什么，列在 [Volant 会在你的机器上留下什么](/zh-cn/docs/#volant-会在你的机器上留下什么)里。运行之前，你可以先[阅读这个脚本](https://volant.sh/install.sh)。这个脚本不能在 Windows 上运行：请按 [在 Windows 上](#在-windows-上) 的说明手动下载 Windows 构建。
 
 你不需要安装 Ansible。第一次运行需要 Python 时，Volant 会下载自己的 Python 和 ansible-core，大约 155 MB，保存在 `~/.local/share/volant/runtime`。下载时它会打印一行提示。[Volant 会在你的机器上留下什么](/zh-cn/docs/#volant-会在你的机器上留下什么)列出了它写入的全部内容。
 
@@ -96,7 +96,7 @@ steps:
 
 ## 构建与平台
 
-每个发布版本为每个平台提供一个归档。Linux 有静态构建和 glibc 构建。macOS 只有一个构建，链接系统库。
+每个发布版本为每个平台提供一个归档。Linux 有静态构建和 glibc 构建。macOS 只有一个构建，链接系统库。Windows 只有一个构建，是一个 zip。
 
 | 平台 | 归档 | 链接方式 | 最低要求 | 还需要 |
 |---|---|---|---|---|
@@ -106,10 +106,21 @@ steps:
 | Linux arm64，glibc | `volant-aarch64-unknown-linux-gnu.tar.xz` | 动态，只依赖 glibc | glibc 2.17 | `ssh` 客户端，运行 Python 模块需要 Python |
 | macOS，Apple silicon | `volant-aarch64-apple-darwin.tar.xz` | 动态，只依赖系统库 | macOS 11 | `ssh` 客户端，运行 Python 模块需要 Python |
 | macOS，Intel | `volant-x86_64-apple-darwin.tar.xz` | 动态，只依赖系统库 | macOS 10.12 | `ssh` 客户端，运行 Python 模块需要 Python |
+| Windows x86_64 | `volant-x86_64-pc-windows-msvc.zip` | 静态 C 运行时，只依赖系统 DLL | Windows 10 | OpenSSH 客户端，`local` 需要 WSL |
 
 两个 Linux 构建运行的是同一份代码，带有同样的 agent。静态构建可以在任何发行版上运行，包括 Alpine 和没有 libc 的容器。glibc 构建需要 glibc 2.17 或更新版本，覆盖 Debian 8、Ubuntu 14.04、RHEL 和 CentOS 7 以及之后的所有版本，并且能获得系统 libc 的安全更新。
 
 安装脚本在 Linux 上始终使用静态构建。`volant-installer.sh` 在 glibc 2.17 或更新版本上使用 glibc 构建，在其他 Linux 上使用静态构建。`cargo binstall` 在任何 glibc 主机上使用 glibc 构建，在 Alpine 上使用静态构建。在低于 2.17 的 glibc 主机上，请手动下载静态归档。
+
+### 在 Windows 上
+
+Windows 构建是一个 zip，里面有 `volant.exe` 和 `volant-playbook.exe`。解压后把它所在的文件夹加入 `PATH`。它静态链接了 C 运行时，所以不需要 Visual C++ Redistributable。这些可执行文件还没有签名，第一次运行时 SmartScreen 可能会警告。Windows 还没有安装脚本，托管运行时也不能在 Windows 上安装。
+
+目前 Windows 控制端能做的比 Linux 控制端少：
+
+- SSH 主机可以使用 Windows 10 和 11 自带的 OpenSSH 客户端。Windows 版 OpenSSH 不能共享连接：如果你的 `~/.ssh/config` 为 Volant 管理的主机设置了 `ControlMaster`，对它的每次 `ssh` 调用都会失败，所以请为这些主机去掉这个设置。
+- `connection: local` 和 `localhost` 在 WSL 中运行，使用 `volant.exe` 内置的 Linux 版 agent。详见 [Windows 控制端上的 `local`](/zh-cn/docs/hosts/connections/#windows-控制端上的-local)。没有 WSL 时，本地主机不可达。
+- Python 模块和事实收集还不能用：Volant 在 Windows 上无法启动它的 Python 辅助进程。如果 playbook 设置了 `gather_facts: false`，并且每个任务都在 agent 中运行，它就能工作：`command`、`shell`、`raw`，以及 [模块](/zh-cn/docs/reference/modules/) 中标为原生运行的模块，前提是参数不超出 agent 实现的范围。
 
 ### 在容器中
 
@@ -127,7 +138,7 @@ scratch 镜像里没有 `ssh`、没有 Python、没有 shell，也没有 `/etc/p
 
 <Tabs>
   <TabItem label="控制节点">
-    - Linux 或 macOS。
+    - Linux 或 macOS。x86_64 上的 Windows 10 或 11 也可以，限制见 [在 Windows 上](#在-windows-上)。
     - `PATH` 上有 OpenSSH 客户端。Volant 自己运行 `ssh`，所以你的 `~/.ssh/config` 会生效。
     - 第一次有 playbook 需要 Python 时，需要 `curl` 或 `wget`，以及 `tar`。
     - 如果要使用安装脚本或手动解压发布包，需要 `curl`、`tar`、`sha256sum` 或 `shasum`，Linux 上还需要 `xz`。
@@ -161,10 +172,10 @@ scratch 镜像里没有 `ssh`、没有 Python、没有 shell，也没有 `/etc/p
     cargo binstall volant@0.1.0-alpha.10
     ```
 
-    这会下载一个已包含 agent 的发布版二进制文件。在 glibc 主机上是 glibc 构建，在 Alpine 上是静态构建。
+    这会下载一个已包含 agent 的发布版二进制文件。在 glibc 主机上是 glibc 构建，在 Alpine 上是静态构建，在 Windows 上是 zip。
   </TabItem>
   <TabItem label="手动下载">
-    [发布页面](https://github.com/lorica-labs/volant/releases)上的每个版本，都为每个平台提供一个归档，命名为 `volant-<target>.tar.xz`，与上表一致，旁边有一个 `.sha256` 文件。解压它（需要 `xz`），再把 `volant` 放到 `PATH` 里：
+    [发布页面](https://github.com/lorica-labs/volant/releases)上的每个版本，都为每个平台提供一个归档，命名为 `volant-<target>.tar.xz`，与上表一致（Windows 为 `.zip`），旁边有一个 `.sha256` 文件。解压它（需要 `xz`），再把 `volant` 放到 `PATH` 里：
 
     ```sh
     tar -xJf volant-x86_64-unknown-linux-musl.tar.xz

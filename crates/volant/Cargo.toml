@@ -92,6 +92,12 @@ pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.tar.xz"
 bin-dir = "{ name }-{ target }/{ bin }{ binary-ext }"
 pkg-fmt = "txz"
 
+# dist packs the Windows build as a zip, with the files at its root.
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.zip"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "zip"
+
 [[test]]
 name = "integration"
 path = "tests/integration.rs"

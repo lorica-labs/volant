@@ -1879,3 +1879,50 @@ fn the_values_of_an_encrypted_vars_file_are_trusted_and_marked_encrypted() {
     let set = crate::tags::get(loaded.tree("a").unwrap().own());
     assert!(set.trusted && set.source_encrypted);
 }
+
+/// A fact the cache gives back tagged keeps its origin, flat and under `ansible_facts`, and its
+/// place among the layers: over the inventory, under the play.
+#[test]
+fn a_cached_fact_keeps_its_tags_and_its_rank() {
+    let tmp = scratch();
+    let hosts = write(tmp.path(), "hosts.ini", "h1 foo=inventory low=inventory\n");
+    let inventory = Inventory::load(&hosts).unwrap();
+    let mut store = VarStore::new(&inventory, None, Path::new("."), Tagged::default()).unwrap();
+    let tagged = |value: &str, line: u32| json!({"value": value, "tags": [{"path": "/p.yml", "line_num": line, "col_num": 7, "__ansible_type": "Origin"}, {"__ansible_type": "TrustedAsTemplate"}], "__ansible_type": "_AnsibleTaggedStr"});
+    let cached =
+        json!({"foo": tagged("bar", 3), "low": tagged("cached", 4), "ansible_os_family": "Debian"});
+    store.load_cached("h1", cached.as_object().unwrap().clone());
+    let scope = Scope {
+        play_vars: written(&json!({"low": "play"})),
+        ..scope(&["h1"])
+    };
+    let layers = store.layered_for_host("h1", &scope);
+    let vars = Vars {
+        map: &layers.map,
+        arc: None,
+        tags: Some(layers.map.tags()),
+        hostvars: None,
+        shared: Some(&layers.shared),
+        data_lists: Some(&layers.data_lists),
+        facts: Some(&layers.facts),
+        base: None,
+    };
+    let templar = Templar::new(PathBuf::from("."));
+    let render = |text: &str| templar.render(text, vars).unwrap();
+    assert_eq!(
+        render("{{ foo }}|{{ low }}|{{ ansible_os_family }}"),
+        json!("bar|play|Debian")
+    );
+    assert_eq!(
+        render("{{ foo | ansible._protomatter.origin }}"),
+        json!("/p.yml:3:7")
+    );
+    assert_eq!(
+        render("{{ ansible_facts.foo | ansible._protomatter.origin }}"),
+        json!("/p.yml:3:7")
+    );
+    assert_eq!(
+        render("{{ ansible_facts.os_family | ansible._protomatter.tag_names }}"),
+        json!([])
+    );
+}

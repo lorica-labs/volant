@@ -180,6 +180,9 @@ pub struct VarStore {
     /// in it is untrusted.
     /// Shared: a host's task reads them through its own `Arc` rather than a copy.
     gathered: BTreeMap<String, Arc<Map<String, Value>>>,
+    /// The tags of the gathered names the fact cache gave back tagged: the `set_fact` values
+    /// that said `cacheable`, with the place they were written and their trust.
+    gathered_tags: BTreeMap<String, Arc<crate::tags::TagMap>>,
     /// Restricted fact names already warned about: the reference says each once per run.
     warned_restricted: BTreeSet<String>,
     /// What the fact cache holds per host: the gathered facts as the modules returned them, and

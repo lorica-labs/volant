@@ -26,18 +26,28 @@ fn a_file_is_what_the_reference_writes() {
     assert_eq!(Value::Object(back), facts);
 }
 
+/// A `set_fact` value comes back from the file with the place it was written and its trust.
 #[test]
-fn a_set_fact_value_comes_back_untagged() {
-    let facts = json!({"s": tag(&json!("v")), "d": tag(&json!({"k": [1, true]}))});
+fn a_set_fact_value_comes_back_with_its_tags() {
+    let id = crate::tags::intern(crate::tags::TagSet {
+        origin: Some(crate::tags::origin_at("/p.yml", 3, 9)),
+        trusted: true,
+        ..crate::tags::TagSet::default()
+    });
+    let tree = crate::tags::TagTree::Leaf(id);
+    let facts =
+        json!({"s": tag(&json!("v"), Some(&tree)), "d": tag(&json!({"k": [1, true]}), None)});
+    assert_eq!(
+        facts["s"],
+        json!({"value": "v", "tags": [{"path": "/p.yml", "line_num": 3, "col_num": 9, "__ansible_type": "Origin"}, {"__ansible_type": "TrustedAsTemplate"}], "__ansible_type": "_AnsibleTaggedStr"})
+    );
     let dir = tempfile::tempdir().unwrap();
     cache(dir.path(), 0)
         .write("h", facts.as_object().unwrap())
         .unwrap();
     let back = cache(dir.path(), 0).read("h").unwrap().unwrap();
-    assert_eq!(
-        Value::Object(back),
-        json!({"s": "v", "d": {"k": [1, true]}})
-    );
+    assert_eq!(split(back["s"].clone()), (json!("v"), Some(tree)));
+    assert_eq!(split(back["d"].clone()), (json!({"k": [1, true]}), None));
 }
 
 #[rstest]
@@ -122,27 +132,15 @@ fn the_settings_that_cannot_make_a_cache_say_so() {
         "{warnings:?}"
     );
 }
-/// The reference's own file, with the origin tags emptied, comes out of a read and a write
-/// byte for byte: this writer keeps no origin tags.
+/// The reference's own file comes out of a read and a write byte for byte, and each tagged
+/// value of it is tagged again the same way from the tags read off it.
 #[test]
 fn the_reference_s_file_is_written_back_byte_for_byte() {
-    fn strip(value: &mut Value) {
-        match value {
-            Value::Object(map) => {
-                if let Some(tags) = map.get_mut("tags") {
-                    *tags = json!([]);
-                }
-                map.values_mut().for_each(strip);
-            }
-            Value::Array(items) => items.iter_mut().for_each(strip),
-            _ => {}
-        }
-    }
     let text = include_str!("../../tests/golden/fact_cache/pfx_s1_hostA");
     let dir = tempfile::tempdir().unwrap();
     let c = cache(dir.path(), 0);
     std::fs::write(dir.path().join("pfx_s1_hostA"), text).unwrap();
-    let mut payload = serde_json::from_str::<Value>(
+    let payload = serde_json::from_str::<Value>(
         serde_json::from_str::<Value>(text).unwrap()["__payload__"]
             .as_str()
             .unwrap(),
@@ -153,16 +151,17 @@ fn the_reference_s_file_is_written_back_byte_for_byte() {
         text,
         "the writer spells the reference's file as the reference does"
     );
-    strip(&mut payload);
-    let expected = dumps(&json!({ "__payload__": dumps(&payload) }));
     // The file is named `s1_<host>`: read it under that name, write it back, compare.
     std::fs::rename(dir.path().join("pfx_s1_hostA"), dir.path().join("pfx_s1_h")).unwrap();
     let facts = c.read("h").unwrap().unwrap();
-    let tagged: Map<String, Value> = facts.iter().map(|(k, v)| (k.clone(), tag(v))).collect();
-    c.write("h", &tagged).unwrap();
+    for value in facts.values().filter(|v| v.get("__ansible_type").is_some()) {
+        let (plain, tree) = split(value.clone());
+        assert_eq!(&tag(&plain, tree.as_ref()), value);
+    }
+    c.write("h", &facts).unwrap();
     assert_eq!(
         std::fs::read_to_string(dir.path().join("pfx_s1_h")).unwrap(),
-        expected
+        text
     );
 }
 
@@ -174,13 +173,13 @@ fn a_deeply_nested_fact_comes_back_from_the_file() {
     for _ in 0..254 {
         value = json!([value]);
     }
-    let facts = json!({"deep": tag(&value)});
+    let facts = json!({"deep": tag(&value, None)});
     let dir = tempfile::tempdir().unwrap();
     cache(dir.path(), 0)
         .write("h", facts.as_object().unwrap())
         .unwrap();
     let back = cache(dir.path(), 0).read("h").unwrap().unwrap();
-    assert_eq!(back["deep"], value);
+    assert_eq!(split(back["deep"].clone()).0, value);
 }
 
 /// A value too deep to read back is not written, so that no file of ours fails the next run.
@@ -190,7 +189,7 @@ fn a_fact_too_deep_to_read_back_is_not_written() {
     for _ in 0..600 {
         value = json!([value]);
     }
-    let facts = json!({"deep": tag(&value)});
+    let facts = json!({"deep": tag(&value, None)});
     let dir = tempfile::tempdir().unwrap();
     assert!(
         cache(dir.path(), 0)

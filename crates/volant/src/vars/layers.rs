@@ -176,6 +176,20 @@ impl VarStore {
                     || scope.vars_files.contains_key(name)
             })
         };
+        // A fact the cache gave back tagged answers from the map, where its tags are read, in
+        // the facts' place: under every layer the facts are under, over every one they beat.
+        let mut tagged = Tagged::default();
+        let mut shadowed = shadowed;
+        if let Some(tags) = self.gathered_tags.get(host) {
+            for (name, tree) in tags.iter() {
+                if let Some(value) = gathered.get(name)
+                    && answering.contains(name)
+                {
+                    tagged.insert(name.clone(), value.clone(), Some(tree.clone()));
+                    shadowed.insert(name.clone());
+                }
+            }
+        }
         HostSources {
             base: self.host_base(host),
             included: self.included.get(host).map(|layer| {
@@ -193,6 +207,7 @@ impl VarStore {
             data_lists: self.data_lists(scope),
             shared,
             gathered: self.facts_for(host, shadowed),
+            tagged_facts: tagged,
         }
     }
 

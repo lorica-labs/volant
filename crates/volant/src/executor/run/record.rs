@@ -346,7 +346,7 @@ pub(in crate::executor) fn record_local_facts(
         for (key, value) in facts {
             for host in hosts {
                 if cacheable {
-                    vars.cache_fact(host, key, value);
+                    vars.cache_fact(host, key, value, tags.get(key));
                     written.insert(host.clone());
                 }
                 if !set_fact {

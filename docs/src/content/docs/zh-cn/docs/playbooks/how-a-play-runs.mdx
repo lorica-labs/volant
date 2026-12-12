@@ -1,5 +1,5 @@
 ---
-sourceHash: 305fc6750726
+sourceHash: ee3552a36c4a
 title: 运行 play
 description: 主机和 task 按什么顺序运行，策略、serial 批次、调试器、异步 task 和提示如何改变这个顺序，以及运行何时停止。
 ---
@@ -97,6 +97,8 @@ play 的 `timeout` 是其 task 默认的 `timeout`。`timeout`、`async`、`poll
 - `strategy: debug` 是 `linear`，并在 task 失败后出现提示符。
 - `debugger` 关键字可以写在 play、块或 task 上，取值为 `always`、`never`、`on_failed`、`on_unreachable` 或 `on_skipped`。无效的值会在运行时让该 task 失败。
 - `ansible.cfg` 中的 `enable_task_debugger`，或 `ANSIBLE_ENABLE_TASK_DEBUGGER`，在任何失败或不可达的 task 之后打开它。
+
+`ignore_errors` 下的失败不会打开它，除非 `task_debugger_ignore_errors`（`ANSIBLE_TASK_DEBUGGER_IGNORE_ERRORS`）已关闭。
 
 提示符接受 `p` 和 `pprint` 来打印值，`u` 更新 task 的参数，`h` 查看帮助，`r` 重新运行 task，`c` 继续，`q` 退出。`p` 以及不是命令的行，会对 Python 的一个子集求值：名称、字面量、索引、属性、赋值，以及提示符需要的调用。对 `task_vars` 的修改只有通过 `u` 才会影响重做。
 

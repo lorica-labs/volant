@@ -41,10 +41,10 @@ pub fn galaxy(args: GalaxyArgs) -> i32 {
         return 2;
     };
     if args.verbose >= 2 {
-        println!("{}", super::version::block("ansible-galaxy", &[]));
+        crate::render::print_verbose(&super::version::block("ansible-galaxy", &[]));
     }
     if args.verbose >= 1 {
-        println!("{}", super::announce::config_line());
+        crate::render::print_verbose(&super::announce::config_line());
     }
     match run(&kind, args.verbose) {
         Ok(code) => code,

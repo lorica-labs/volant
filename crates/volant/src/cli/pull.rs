@@ -64,10 +64,10 @@ fn run(args: &PullArgs) -> Result<i32, String> {
         ));
     }
     if args.verbose >= 2 {
-        println!("{}", super::version::block("ansible-pull", &[]));
+        crate::render::print_verbose(&super::version::block("ansible-pull", &[]));
     }
     if args.verbose >= 1 {
-        println!("{}", super::announce::config_line());
+        crate::render::print_verbose(&super::announce::config_line());
     }
     println!(
         "{}",

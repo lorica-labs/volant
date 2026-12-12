@@ -97,6 +97,8 @@ The debugger prompt opens after a failed task. Three settings turn it on:
 - The `debugger` keyword, on a play, a block or a task, takes `always`, `never`, `on_failed`, `on_unreachable` or `on_skipped`. A value that is not valid fails the task when it runs.
 - `enable_task_debugger` in `ansible.cfg`, or `ANSIBLE_ENABLE_TASK_DEBUGGER`, opens it after any failed or unreachable task.
 
+A failure under `ignore_errors` does not open it, unless `task_debugger_ignore_errors` (`ANSIBLE_TASK_DEBUGGER_IGNORE_ERRORS`) is off.
+
 The prompt takes `p` and `pprint` to print a value, `u` to update the task's arguments, `h` for help, `r` to run the task again, `c` to continue and `q` to quit. `p` and a line that is not a command evaluate a subset of Python: names, literals, indexing, attributes, assignments and the calls the prompt needs. A change to `task_vars` reaches a redo only through `u`.
 
 The prompt reads standard input, from a terminal or a pipe. At the end of input, or after `q`, it prints `User interrupted execution` and the run ends with exit code 99, as in ansible-core.

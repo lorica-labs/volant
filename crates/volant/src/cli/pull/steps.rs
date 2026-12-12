@@ -26,9 +26,12 @@ pub(super) fn native_checkout(
 ) -> (i32, String) {
     let mut out = String::new();
     if args.verbose >= 1 {
-        out.push_str(&crate::cli::announce::config_line());
-        out.push('\n');
-        print!("{out}");
+        let line = crate::cli::announce::config_line();
+        crate::render::print_verbose(&line);
+        if !crate::render::verbose_to_stderr() {
+            out.push_str(&line);
+            out.push('\n');
+        }
     }
     let localhost = ["localhost", "127.0.0.1", "::1"];
     for name in limit.split(',').filter(|n| !localhost.contains(n)) {

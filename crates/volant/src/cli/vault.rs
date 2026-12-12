@@ -119,10 +119,10 @@ fn execute(command: VaultCommand) -> Result<(), Failure> {
         job_of(*prompt, *show_input, names, stdin_name.as_ref(), strings).check()?;
     }
     if common.verbose >= 2 {
-        println!("{}", version_line());
+        crate::render::print_verbose(&version_line());
     }
     if common.verbose >= 1 {
-        println!("{}", config_line());
+        crate::render::print_verbose(&config_line());
     }
     let config = crate::config::Config::load().map_err(|e| fail(format!("{e:#}")))?;
     // The reference makes the output path absolute when it reads the command line.

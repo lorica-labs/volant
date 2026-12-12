@@ -1,0 +1,7 @@
+[
+  {
+    "code": 99,
+    "stderr": "Using <golden-tmp>/ansible.cfg as config file\n",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [fail] ********************************************************************\n[ERROR]: Task failed: Action failed: swallowed\nOrigin: <golden-tmp>/play.yml:5:7\n\n3   debugger: on_failed\n4   tasks:\n5     - fail:\n        ^ column 7\n\nfatal: [localhost]: FAILED! => {\"changed\": false, \"msg\": \"swallowed\"}\n...ignoring\n[localhost] TASK: fail (debug)> User interrupted execution\n"
+  }
+]

@@ -1,5 +1,5 @@
 ---
-sourceHash: 305fc6750726
+sourceHash: ee3552a36c4a
 title: Plays ausführen
 description: In welcher Reihenfolge Hosts und Tasks laufen, wie Strategien, Serial-Batches, der Debugger, Async-Tasks und Prompts das ändern und wann ein Lauf endet.
 ---
@@ -97,6 +97,8 @@ Der Debugger-Prompt öffnet sich nach einem fehlgeschlagenen Task. Drei Einstell
 - `strategy: debug` ist `linear` mit dem Prompt nach einem fehlgeschlagenen Task.
 - Das Keyword `debugger` an einem Play, einem Block oder einem Task nimmt `always`, `never`, `on_failed`, `on_unreachable` oder `on_skipped`. Ein ungültiger Wert lässt den Task fehlschlagen, wenn er läuft.
 - `enable_task_debugger` in `ansible.cfg` oder `ANSIBLE_ENABLE_TASK_DEBUGGER` öffnet ihn nach jedem fehlgeschlagenen oder nicht erreichbaren Task.
+
+Ein Fehlschlag unter `ignore_errors` öffnet ihn nicht, außer `task_debugger_ignore_errors` (`ANSIBLE_TASK_DEBUGGER_IGNORE_ERRORS`) ist ausgeschaltet.
 
 Der Prompt kennt `p` und `pprint` zum Ausgeben eines Werts, `u` zum Aktualisieren der Argumente des Tasks, `h` für die Hilfe, `r`, um den Task erneut auszuführen, `c` zum Fortfahren und `q` zum Beenden. `p` und eine Zeile, die kein Befehl ist, werten eine Teilmenge von Python aus: Namen, Literale, Indexzugriffe, Attribute, Zuweisungen und die Aufrufe, die der Prompt braucht. Eine Änderung an `task_vars` erreicht eine Wiederholung nur über `u`.
 

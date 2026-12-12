@@ -1,5 +1,5 @@
 ---
-sourceHash: 46b27776c5c8
+sourceHash: f64da9efb7b1
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -98,6 +98,14 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
 
 <Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
   Ajoute les arguments de la tâche après son nom dans la bannière, `TASK [debug msg=ok1]`, tels qu'ils sont écrits dans le playbook. Une tâche `no_log` n'en montre aucun. Ansible ajoute ses propres clés `_ansible_*` aux arguments d'une tâche déjà exécutée : avec `display_ok_hosts` ou `display_skipped_hosts` désactivé, sa bannière peut les lister. Volant ne le fait jamais. Lu comme `display_skipped_hosts`.
+</Option>
+
+<Option name="task_debugger_ignore_errors" id="defaults-task-debugger-ignore-errors" default="true" env="ANSIBLE_TASK_DEBUGGER_IGNORE_ERRORS">
+  Garde le débogueur fermé sur un échec sous `ignore_errors`.
+</Option>
+
+<Option name="verbose_to_stderr" id="defaults-verbose-to-stderr" default="false" env="ANSIBLE_VERBOSE_TO_STDERR">
+  Envoie les lignes qu'ajoute `-v`, comme le fichier de configuration utilisé et les lignes de connexion, sur la sortie d'erreur.
 </Option>
 
 <Option name="verbosity" id="defaults-verbosity" default="0" env="ANSIBLE_VERBOSITY">

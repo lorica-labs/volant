@@ -1,5 +1,5 @@
 ---
-sourceHash: 305fc6750726
+sourceHash: ee3552a36c4a
 title: Exécution des plays
 description: Dans quel ordre les hôtes et les tâches s'exécutent, comment les stratégies, les lots serial, le débogueur, les tâches async et les invites changent cet ordre, et quand une exécution s'arrête.
 ---
@@ -97,6 +97,8 @@ L'invite du débogueur s'ouvre après une tâche en échec. Trois réglages l'ac
 - `strategy: debug` est `linear` avec l'invite après une tâche en échec.
 - Le mot-clé `debugger`, sur un play, un bloc ou une tâche, prend `always`, `never`, `on_failed`, `on_unreachable` ou `on_skipped`. Une valeur invalide fait échouer la tâche quand elle s'exécute.
 - `enable_task_debugger` dans `ansible.cfg`, ou `ANSIBLE_ENABLE_TASK_DEBUGGER`, l'ouvre après toute tâche en échec ou injoignable.
+
+Un échec sous `ignore_errors` ne l'ouvre pas, sauf si `task_debugger_ignore_errors` (`ANSIBLE_TASK_DEBUGGER_IGNORE_ERRORS`) est désactivé.
 
 L'invite accepte `p` et `pprint` pour afficher une valeur, `u` pour mettre à jour les arguments de la tâche, `h` pour l'aide, `r` pour relancer la tâche, `c` pour continuer et `q` pour quitter. `p` et une ligne qui n'est pas une commande évaluent un sous-ensemble de Python : noms, littéraux, indexation, attributs, affectations et les appels dont l'invite a besoin. Un changement de `task_vars` n'atteint une relance que par `u`.
 

@@ -1,0 +1,7 @@
+# An `ignore_errors` that does not render to a boolean fails its task, and that failure is
+# ignored: a word, a template, a name with no value, an empty string, a number. `omit` leaves it
+# unset. A keyword that does not convert chains its sentence and the value's; a name with no
+# value is one cause.
+runs:
+  - args: [-i, inv.ini, ignore.yml]
+  - args: [-i, inv.ini, chains.yml]

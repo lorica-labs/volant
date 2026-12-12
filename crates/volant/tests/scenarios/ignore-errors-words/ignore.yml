@@ -1,0 +1,29 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: msg=a
+      ignore_errors: maybe
+      register: a
+    - debug: var=a
+    - block:
+        - debug: msg=g
+          ignore_errors: maybe
+      rescue:
+        - debug: msg=never
+    - debug: msg=b
+      ignore_errors: "{{ 'maybe' }}"
+    - debug: msg=c
+      ignore_errors: "{{ nosuch }}"
+    - debug: msg=d
+      ignore_errors: "{{ '' }}"
+    - debug: msg=e
+      ignore_errors: "{{ omit }}"
+    - debug: msg=f
+      ignore_errors: 2
+    - debug: msg=end
+    - debug: msg={{ item }}
+      loop: [1, 2]
+      ignore_errors: "{{ item == 3 or 'maybe' }}"
+    - debug: msg=h
+      check_mode: 2
+      ignore_errors: true

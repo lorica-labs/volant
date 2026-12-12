@@ -121,17 +121,17 @@ fn keyword_causes(task: &PlayTask, message: &str) -> Option<Value> {
     let key = keyword_named(sentence)?;
     let flag = task.deferred.origins.get(key);
     let origin = flag.or_else(|| task.value_origins.get(key))?;
-    // A literal `timeout` that is no number, and a boolean keyword such as `become` or `no_log`
-    // that does not convert: measured, the keyword's sentence and the value's, both at the value,
-    // as for `retries` (`run::retry`).
+    // A literal `timeout` that is no number, and a boolean keyword that does not convert:
+    // measured, the keyword's sentence and the value's, both at the value, as for `retries`
+    // (`run::retry`). A name with no value is one cause, the whole sentence.
     let literal_timeout = key == "timeout"
         && task
             .deferred
             .timeout
             .as_deref()
             .is_some_and(|raw| !Templar::is_template(raw));
-    if (literal_timeout || flag.is_some())
-        && let Some(value) = sentence.strip_prefix(&format!("Error processing keyword '{key}': "))
+    if let Some(value) = sentence.strip_prefix(&format!("Error processing keyword '{key}': "))
+        && (literal_timeout || value.starts_with("The value "))
     {
         return Some(serde_json::json!([
             crate::render::cause(

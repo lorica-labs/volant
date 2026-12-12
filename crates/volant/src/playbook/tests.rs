@@ -212,10 +212,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
     "- hosts: all\n  gather_facts: 2\n  tasks:\n    - command: echo hi\n",
     &["The value 2 could not be converted to 'bool'."]
 )]
-#[case::become_float(
-    "- hosts: all\n  tasks:\n    - command: echo hi\n      become: 1.5\n",
-    &["Error processing keyword 'become': The value 1.5 could not be converted to 'bool'."]
-)]
 #[case::become_sequence(
     "- hosts: all\n  tasks:\n    - command: echo hi\n      become: [1, 2]\n",
     &["Error processing keyword 'become': The value [1, 2] could not be converted to 'bool'."]
@@ -962,16 +958,12 @@ fn a_templated_run_once_and_any_errors_fatal_show_before_they_are_rendered() {
     assert!(!t[2].barrier() && !t[2].fails_all());
 }
 
-/// A literal that is no boolean nor a word is still refused at load, in the reference's words, and
-/// so is a negative or fractional number of seconds; only a template and a word wait.
+/// A list given where a boolean belongs is still refused at load, in the reference's words, and
+/// so is a negative or fractional number of seconds; a template, a word and a number wait.
 #[rstest]
 #[case::no_log(
-    "no_log: 2",
-    "Error processing keyword 'no_log': The value 2 could not be converted to 'bool'."
-)]
-#[case::run_once(
-    "run_once: 2",
-    "Error processing keyword 'run_once': The value 2 could not be converted to 'bool'."
+    "no_log: [1]",
+    "Error processing keyword 'no_log': The value [1] could not"
 )]
 #[case::async_keyword("async: abc", "'async' must be a non-negative integer")]
 fn a_literal_that_is_not_what_the_keyword_takes_is_still_refused_at_load(

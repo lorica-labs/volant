@@ -1,0 +1,26 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - debug: msg=x
+          run_once: 2
+      rescue:
+        - debug: msg=one
+    - block:
+        - debug: msg=x
+          no_log: 3
+      rescue:
+        - debug: msg=two
+    - block:
+        - debug: msg=x
+          any_errors_fatal: 2.5
+      rescue:
+        - debug: msg=three
+    - block:
+        - debug: msg=x
+          become: 7
+      rescue:
+        - debug: msg=four
+    - debug: msg=y
+      delegate_facts: -1
+      ignore_unreachable: 1

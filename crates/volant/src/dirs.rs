@@ -183,6 +183,13 @@ fn drive_path(path: &str) -> Option<&str> {
         .then_some(rest)
 }
 
+/// Deliberate break: a `libc` call outside `cfg(unix)`, to show the Windows leg fails.
+#[expect(dead_code, reason = "a deliberate break, called nowhere")]
+pub(crate) fn effective_uid() -> u32 {
+    // SAFETY: geteuid takes nothing and cannot fail.
+    unsafe { libc::geteuid() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

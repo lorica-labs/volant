@@ -1,5 +1,5 @@
 ---
-sourceHash: cf13bc1c6d61
+sourceHash: 803bc7015a67
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -249,6 +249,8 @@ all:
 
 通过 `winrm` 和 `psrp`，Windows collection 的 PowerShell 模块按 ansible-core 构建的方式运行：helper 把模块和它的 `module_utils` 一起封装，经连接发送，因此 check 模式、`diff`、`no_log`、`environment`、`module_defaults`、`async` 和 `become` 的行为与 `ansible-playbook` 相同。只有 PowerShell 版本的模块，例如 `ansible.windows.async_status`，也和其他模块一样在第一次连接之前找到。`gather_facts` 运行 `ansible.windows.setup`，即 ansible-core 为 Windows 连接选择的模块；不写 collection 的 `setup` 和 `slurp` 同样运行 `ansible.windows` 的模块。发送到 Windows 主机的 Python 模块（例如 `ansible.builtin.ping`）会像在 `ansible-playbook` 下一样失败，消息为 `Module result deserialization failed: No start of json char found`。
 
+Windows collection 的 action 插件在 helper 中使用主机的连接运行，与 `TaskExecutor` 的运行方式相同：`win_copy` 和 `win_template` 在控制节点上查找 `src` 并通过连接上传，`win_powershell` 带参数运行其脚本，`win_reboot` 和 `win_updates` 在 task 内等待主机。`-vvv` 会显示连接的 `PUT` 行。
+
 ### Windows 主机上的 runas
 
 `become_method: runas` 通过 `winrm` 或 `psrp`，借助 ansible-core 的 `ansible.builtin.runas` 插件，以另一个 Windows 用户的身份运行 task。`become_user`、提权密码和 `become_flags`（`logon_type` 和 `logon_flags`）与在 `ansible-playbook` 下一样传给插件，插件的错误会以其原文让 task 失败，例如 `become_flags entry 'X' is in an invalid format, must be a key=value pair`。在其他任何连接上，`runas` 会让 task 以 `become_method 'runas' runs only over the winrm and psrp connections` 失败。用 `ansible_shell_type` 选择的 `powershell` 和 `cmd` shell 也能在这两种连接上使用。
@@ -432,7 +434,6 @@ sudo -H <form> -u <user> -- volant-agent
 
 ## 尚未支持
 
-- Windows collection 的 action plugin，例如 `win_copy` 和 `win_reboot`。
 - `ssh` 和 `local` 之外的连接插件，列在[支持矩阵](/zh-cn/docs/reference/parity/#collection-connection)中。
 - `doas`、`pbrun` 以及其他 become 方法。它们可以作为启动 agent 的其他方式添加，无需更改协议。
 

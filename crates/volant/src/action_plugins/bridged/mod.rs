@@ -308,13 +308,15 @@ pub(super) fn start(
     });
     // Where the plugin looks for a `src`: the role's root, the directory of the task's file, then
     // the playbook's directory, as `Task.get_search_path` answers for a task that is in a role,
-    // the roles it is a dependency of coming right after the role.
-    let search: Vec<String> = ctx
-        .origin
-        .search_dirs()
-        .chain([ctx.playbook_dir])
-        .map(|p| p.display().to_string())
-        .collect();
+    // the roles it is a dependency of coming right after the role. A directory is listed once, as
+    // `get_search_path` lists the task's own.
+    let mut search: Vec<String> = Vec::new();
+    for dir in ctx.origin.search_dirs().chain([ctx.playbook_dir]) {
+        let dir = dir.display().to_string();
+        if !search.contains(&dir) {
+            search.push(dir);
+        }
+    }
     task_vars.insert("_volant_search_path".into(), json!(search));
     // The connection options a plugin reads with `get_option` for the ssh arguments its own
     // `ssh` runs take (`synchronize` with `use_ssh_args`).

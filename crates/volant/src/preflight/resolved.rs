@@ -233,16 +233,8 @@ pub(crate) fn locate_unresolved<'a>(
 pub(crate) fn refusal_of(module: &str, answer: &crate::python::Resolved) -> Option<String> {
     use crate::python::Resolved;
     match answer {
-        Resolved::Module { .. } => None,
-        // A collection's action plugin runs in the Python helper, as ansible-core's own, unless
-        // it needs Windows or a network device's connection.
-        Resolved::ActionPlugin { fqcn, .. } => (action_plugins::waits_for_later(module)
-            || action_plugins::waits_for_later(fqcn))
-        .then(|| {
-            format!(
-                "module '{fqcn}' needs an action plugin from its collection, which this release does not run"
-            )
-        }),
+        // A collection's action plugin runs in the Python helper, as ansible-core's own.
+        Resolved::Module { .. } | Resolved::ActionPlugin { .. } => None,
         Resolved::Unusable { reason } => Some(format!("module '{module}' cannot run: {reason}")),
         Resolved::Missing { collection: None } => Some(unresolved_tail(module)),
         Resolved::Missing {

@@ -2187,7 +2187,7 @@ def run_action(ident, request):
                                     "events": [{"msg": e.msg} for e in event.events],
                                 }
                             }
-                        elif event is not None and result.get("failed") and owned:
+                        elif result.get("exception") and result.get("failed") and owned:
                             # An error the action put on its result, which `TaskExecutor` words
                             # as the action's (`AnsibleActionCapturedError`) unless the module
                             # captured it.
@@ -2195,9 +2195,11 @@ def run_action(ident, request):
 
                             module = getattr(result["exception"], "error_type", None) is \
                                 _captured.AnsibleModuleCapturedError
-                            fields = event_fields(event)
-                            fields.pop("formatted_source_context", None)
-                            result["_volant_cause"] = {"event": fields, "action": not module}
+                            result["_volant_cause"] = {"action": not module}
+                            if event is not None:
+                                fields = event_fields(event)
+                                fields.pop("formatted_source_context", None)
+                                result["_volant_cause"]["event"] = fields
                 finally:
                     action.cleanup()
             finally:

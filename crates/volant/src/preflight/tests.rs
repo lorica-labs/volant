@@ -275,17 +275,6 @@ fn collection_modules_are_set_aside_and_the_controllers_answers_refused() {
         })
         .is_ok()
     );
-    // A plugin that needs Windows is refused by name.
-    let waiting = include_str!("../later_actions.txt").lines().next().unwrap();
-    assert_eq!(
-        verdict(Resolved::ActionPlugin {
-            fqcn: waiting.into(),
-            with_module: false,
-            raw_params: false,
-        })
-        .map_err(|text| text.ends_with("which this release does not run")),
-        Err(true)
-    );
     let typo = "task 'T': couldn't resolve module/action 'ns.coll.mod'. This often indicates a misspelling, missing collection, or incorrect module path.";
     assert_eq!(
         verdict(Resolved::Missing { collection: None }),

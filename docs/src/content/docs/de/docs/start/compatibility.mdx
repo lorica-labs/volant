@@ -1,5 +1,5 @@
 ---
-sourceHash: 605eb2e8f11e
+sourceHash: 6a6429ff9fcd
 title: Läuft mein Playbook?
 description: Prüfen Sie ein bestehendes Ansible-Projekt in wenigen Sekunden gegen dieses Release, ohne einen Host anzufassen.
 ---
@@ -66,7 +66,7 @@ Eine Datei, die nur ein dynamisches `include_tasks` oder `include_role` nennt, w
 | Blöcke | `block`, `rescue`, `always` | |
 | Wiederverwendung | Rollen und Abhängigkeiten, `import_tasks`, `import_role`, `import_playbook`, `include_tasks`, `include_role`, `include_vars` | |
 | Delegation | `delegate_to`, `delegate_facts`, `local_action`, `run_once` | |
-| Module | die Module von ansible-core für Linux-Hosts, darunter `copy`, `template`, `dnf`, `service`, `uri` und `reboot`, sowie die Module installierter Collections mit ihren Action-Plugins, sowie Action-Plugins in einem `action_plugins/` neben dem Playbook oder in einer Rolle, sowie die PowerShell-Module der Windows-Collections über `winrm` oder `psrp` | das Action-Plugin einer Collection, das Windows braucht |
+| Module | die Module von ansible-core für Linux-Hosts, darunter `copy`, `template`, `dnf`, `service`, `uri` und `reboot`, sowie die Module installierter Collections mit ihren Action-Plugins, sowie Action-Plugins in einem `action_plugins/` neben dem Playbook oder in einer Rolle, sowie die PowerShell-Module der Windows-Collections über `winrm` oder `psrp` | nichts mehr offen |
 | Inventories | INI-, YAML- und TOML-Dateien, Verzeichnisse, Skripte, `constructed`, `generator` und Collection-Plugins, mehrere `-i`, `group_vars`, `host_vars`, der Fact-Cache `jsonfile` | nichts mehr offen |
 | Verbindungen | `ssh` mit Schlüsseln, einem ssh-agent oder einem Passwort (`-k` oder `ansible_password`, braucht OpenSSH 8.4 oder neuer), `local`, sowie `network_cli`, `netconf` und `httpapi` für Netzwerkgeräte, sowie `winrm` und `psrp` für Windows-Hosts | andere Connection-Plugins |
 | Rechteausweitung | `become` über `sudo` oder `su`, mit oder ohne Passwort; `runas` auf Windows-Hosts | `doas` und andere Methoden |
@@ -96,7 +96,6 @@ Die Vorabprüfung bricht den Lauf vor der ersten Verbindung ab, vor jedem Banner
 | `end_role` außerhalb einer Rolle | `Cannot execute 'end_role' from outside of a role` | 4 |
 | Ein eingebautes Modul, das dieses Release nicht mitbringt | `module 'x' is not available in this release` | 4 |
 | Ein Modul oder eine Collection, die sich nicht auflösen lässt, als Schlüssel der Task geschrieben (in `action:` oder `local_action:` genannt, scheitert die Task erst beim Ausführen, mit `Cannot resolve 'x' to an action or module.`) | `couldn't resolve module/action 'x' ...`, mit dem Installationsbefehl für eine fehlende Collection | 4 |
-| Ein Collection-Modul, das ein Action-Plugin für Windows braucht | `module 'x' needs an action plugin from its collection, which this release does not run` | 4 |
 | Eine `become_method` außer `sudo`, `su` und `runas` | `become_method 'x' is not supported yet` | 2 |
 | Eine Rolle in `roles:` oder `import_role`, die niemand findet | `the role 'x' was not found in ...` | 1 |
 

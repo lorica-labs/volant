@@ -40,8 +40,9 @@ fn conditions(list: &[String]) -> Value {
 /// one a task with no loop hands over: its `delay` is a float and its `environment` holds each
 /// layer rendered, `[{}]` when there is none. A loop hands over the task as written, so `delay`
 /// and `environment` read as written there. `environment` is what the caller rendered for a task
-/// with no loop; a `delay` written as a template is kept as written.
-pub(in crate::executor) fn failed_task_value(task: &PlayTask, environment: Vec<Value>) -> Value {
+/// with no loop; a `delay` written as a template is kept as written. A boolean keyword written as
+/// a template reads as what the caller rendered it to, and as written when it did not render.
+pub(in crate::executor) fn failed_task_value(task: &PlayTask, view: FailedView) -> Value {
     let loops = task.loop_items.is_some();
     let mut out = Map::new();
     let strings = |list: &[String]| Value::Array(list.iter().map(|s| json!(s)).collect());
@@ -54,9 +55,10 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, environment: Vec<V
         if kw.name == "local_action" || kw.name.starts_with("with_") {
             continue;
         }
-        // A boolean keyword that waits as written reads as written, `maybe` or a template.
-        if let Some(raw) = task.deferred.text(kw.name) {
-            out.insert(kw.name.to_string(), json!(raw));
+        // A boolean keyword that waits reads as rendered, or as written, `maybe` or a template.
+        let waiting = task.deferred.text(kw.name).map(|raw| json!(raw));
+        if let Some(value) = view.keywords.get(kw.name).cloned().or(waiting) {
+            out.insert(kw.name.to_string(), value);
             continue;
         }
         let value = match kw.name {
@@ -81,8 +83,8 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, environment: Vec<V
             },
             "diff" => flag(&task.diff),
             "environment" if loops => Value::Array(task.environment.clone()),
-            "environment" if environment.is_empty() => json!([{}]),
-            "environment" => Value::Array(environment.clone()),
+            "environment" if view.environment.is_empty() => json!([{}]),
+            "environment" => Value::Array(view.environment.clone()),
             "failed_when" => conditions(&task.failed_when),
             "ignore_errors" => match &task.ignore_errors {
                 Some(Flag::Fixed(b)) => json!(b),
@@ -181,6 +183,14 @@ fn task_uuid(task: &PlayTask, object: &str) -> String {
     object.hash(&mut hasher);
     let n = hasher.finish() % 1_000_000_000_000;
     format!("{}-{n:012}", crate::render::uuid_prefix())
+}
+
+/// What the caller rendered of a failed task for its host: each `environment` layer, and each
+/// boolean keyword written as a template, by name.
+#[derive(Debug, Default)]
+pub(in crate::executor) struct FailedView {
+    pub(in crate::executor) environment: Vec<Value>,
+    pub(in crate::executor) keywords: Map<String, Value>,
 }
 
 /// The key a loop's aggregate keeps the label of each item under, as its line showed it, or

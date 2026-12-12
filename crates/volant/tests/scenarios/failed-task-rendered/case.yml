@@ -1,0 +1,5 @@
+# A boolean keyword written as a template reads as what it rendered to in the rescue's
+# `ansible_failed_task`, whether it failed to convert (`maybe`) or rendered to a boolean. A
+# templated `no_log` is left out: Volant censors its error, which the reference prints.
+runs:
+  - args: [-i, inv.ini, keywords.yml]

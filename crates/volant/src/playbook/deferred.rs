@@ -46,6 +46,16 @@ pub struct Deferred {
     pub origins: std::collections::BTreeMap<&'static str, super::Origin>,
 }
 
+/// The boolean keywords a task waits with in [`Deferred`].
+pub const BOOLEAN_KEYWORDS: [&str; 6] = [
+    "become",
+    "no_log",
+    "run_once",
+    "any_errors_fatal",
+    "ignore_unreachable",
+    "delegate_facts",
+];
+
 /// A module template and the arguments its `action:` statement gave it, as written.
 pub type DeferredModule = (String, serde_json::Value);
 

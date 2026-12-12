@@ -162,18 +162,33 @@ pub(super) fn ends_batch(
         || super::super::debugger::may_open(task, super::super::debugger::by_default(strategy))
 }
 
-/// The `environment` of the task at `step` as `ansible_failed_task` shows it: each layer
-/// rendered for `host`, as the reference's validated copy of a task with no loop holds it. A
-/// layer that does not render stays as written. Empty for a loop, which hands over the task as
-/// written.
-pub(super) fn environment(
+/// What `ansible_failed_task` shows of the task at `step` that the reference renders for `host`
+/// first, as its validated copy of a task with no loop holds it: each `environment` layer, and
+/// each boolean keyword written as a template, by name (measured, `run_once: "{{ 'may' ~ 'be'
+/// }}"` reads `maybe`). What does not render stays as written. Nothing for a loop, which hands
+/// over the task as written.
+pub(super) fn failed_view(
     (step, host, plan, live): (&Step, &str, &PlayPlan, &Progress),
     templar: &Templar,
     store: &Mutex<VarStore>,
-) -> Vec<serde_json::Value> {
+) -> crate::executor::run::FailedView {
     let task = &step.task;
-    if task.environment.is_empty() || task.loop_items.is_some() {
-        return Vec::new();
+    let mut view = crate::executor::run::FailedView::default();
+    let flags = [
+        ("check_mode", &task.check_mode),
+        ("diff", &task.diff),
+        ("ignore_errors", &task.ignore_errors),
+    ];
+    let templates: Vec<(&'static str, &str)> = crate::playbook::BOOLEAN_KEYWORDS
+        .iter()
+        .filter_map(|key| Some((*key, task.deferred.text(key)?)))
+        .chain(flags.into_iter().filter_map(|(key, flag)| match flag {
+            Some(crate::playbook::Flag::Template(raw)) => Some((key, raw.as_str())),
+            _ => None,
+        }))
+        .collect();
+    if (task.environment.is_empty() && templates.is_empty()) || task.loop_items.is_some() {
+        return view;
     }
     let playbook_dir = store
         .lock()
@@ -192,12 +207,19 @@ pub(super) fn environment(
         &step.origin,
         &playbook_dir,
     );
-    task.environment
+    view.environment = task
+        .environment
         .iter()
         .map(|layer| {
             templar
                 .render_value(layer, &vars)
                 .unwrap_or_else(|_| layer.clone())
         })
-        .collect()
+        .collect();
+    for (key, raw) in templates {
+        if let Ok(value) = templar.render(raw, &vars) {
+            view.keywords.insert(key.to_string(), value);
+        }
+    }
+    view
 }

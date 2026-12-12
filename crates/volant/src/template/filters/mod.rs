@@ -13,6 +13,7 @@ mod int;
 mod jinja;
 mod json;
 mod ordering;
+mod python;
 mod regex;
 mod surrogates;
 mod text;
@@ -149,12 +150,12 @@ pub fn register(
         add_filter(env, "min", ordering::min);
         add_filter(env, "max", ordering::max);
         add_filter(env, "sort", ordering::sort);
-        add_filter(env, "list", f::list);
+        add_filter(env, "list", python::list);
         add_text_filter(env, "string", string);
         add_filter(env, "batch", f::batch);
         add_filter(env, "slice", f::slice);
-        add_text_filter(env, "sum", jinja::sum);
-        add_filter(env, "indent", super::pymethods::limits::indent);
+        add_text_filter(env, "sum", python::sum);
+        add_filter(env, "indent", python::indent);
         add_filter(env, "select", f::select);
         add_filter(env, "reject", f::reject);
         add_filter(env, "selectattr", f::selectattr);
@@ -163,8 +164,8 @@ pub fn register(
         add_filter(env, "groupby", f::groupby);
         add_filter(env, "unique", ordering::unique);
         add_filter(env, "chain", f::chain);
-        add_filter(env, "zip", f::zip);
-        add_filter(env, "pprint", f::pprint);
+        add_filter(env, "zip", python::zip);
+        add_filter(env, "pprint", python::pprint);
         add_filter(env, "format", super::pymethods::format_filter);
     }
     {
@@ -188,7 +189,7 @@ pub fn register(
         }
         add_test(env, "float", t::is_float);
         add_test(env, "string", t::is_string);
-        add_test(env, "sequence", t::is_sequence);
+        add_test(env, "sequence", python::is_sequence);
         add_test(env, "iterable", t::is_iterable);
         add_test(env, "mapping", t::is_mapping);
         add_test(env, "startingwith", t::is_startingwith);
@@ -220,7 +221,7 @@ pub fn register(
         for name in ["ge", ">="] {
             add_test(env, name, t::is_ge);
         }
-        add_test(env, "in", t::is_in);
+        add_test(env, "in", python::is_in);
         add_test(env, "true", t::is_true);
         add_test(env, "false", t::is_false);
         add_test(env, "filter", t::is_filter);

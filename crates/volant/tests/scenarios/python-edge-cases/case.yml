@@ -1,0 +1,2 @@
+# Filters, tests, Python methods and operators on their edge cases, as ansible-core 2.19.12 runs them: `float` and `split` by keyword, `zip(strict=)`, `flatten` of a text, loose base64, number methods and attributes, a negative repeat count, a float literal too large, `sequence`, `list` and `in` on scalars, `indent` with a text, `sum(start=[])` and one-line `pprint`.
+args: [-i, inv.ini, play.yml]

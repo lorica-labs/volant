@@ -1,5 +1,5 @@
 ---
-sourceHash: 3b8706dcebc7
+sourceHash: f987e71c02e3
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -75,6 +75,12 @@ En qué difiere de ansible-core:
 - `sort(key=...)` con una función no está disponible.
 
 Métodos como `.get()`, `.keys()`, `.values()` y `.items()` funcionan también en otros valores parecidos a diccionarios, como `hostvars` y la variable de bucle.
+
+### Números
+
+Estos métodos de `int` y `float` funcionan como en Python: `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` e `is_integer`, y `hex` en un float. `real`, `imag`, `numerator` y `denominator` se leen como atributos. Un `bool` cuenta como `int`, así que `(true).real` es `1`. Un entero de más de 128 bits no tiene ninguno de estos métodos aquí.
+
+Una cadena o una lista repetida menos de una vez (`'x' * -1`) queda vacía. Un literal flotante demasiado grande para un float, como `1e400`, falla con `name 'inf' is not defined`, como en ansible-core.
 
 ### Bytes
 

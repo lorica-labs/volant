@@ -63,6 +63,9 @@ pub fn interpreter_id(candidate: &str) -> Option<InterpreterId> {
 }
 
 fn interpreter_at(path: PathBuf) -> Option<InterpreterId> {
+    if cfg!(windows) && !crate::python::crossing::is_windows_absolute(&path.to_string_lossy()) {
+        return interpreter_in_wsl(path);
+    }
     let mut head = [0u8; 2];
     let mut file = fs::File::open(&path).ok()?;
     if io::Read::read_exact(&mut file, &mut head).is_err() || head == *b"#!" {
@@ -78,9 +81,27 @@ fn interpreter_at(path: PathBuf) -> Option<InterpreterId> {
     })
 }
 
+/// [`interpreter_at`] on Windows, where the interpreter is a Linux file of the WSL distribution,
+/// read there. Its path is the candidate as it was given, which is what the helper is started
+/// under.
+fn interpreter_in_wsl(path: PathBuf) -> Option<InterpreterId> {
+    let python = path.to_str()?;
+    let linux = crate::python::crossing::interpreter(python).1;
+    let found = crate::python::crossing::stat(python, &[linux])?.pop()??;
+    (!found.script).then(|| InterpreterId {
+        real: found.real.into(),
+        len: found.len,
+        mtime_ns: found.mtime_ns,
+        path,
+    })
+}
+
 /// The file a candidate names: itself when it holds a `/`, as `Command` reads it, else the first
-/// of that name on `PATH`.
+/// of that name on `PATH`. On Windows the candidate is in WSL, and is named as it was given.
 pub fn located(candidate: &str) -> Option<PathBuf> {
+    if cfg!(windows) && !crate::python::crossing::is_windows_absolute(candidate) {
+        return Some(PathBuf::from(candidate));
+    }
     if candidate.contains('/') {
         let path = std::path::absolute(candidate).ok()?;
         return path.is_file().then_some(path);

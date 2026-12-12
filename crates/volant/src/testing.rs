@@ -101,6 +101,13 @@ pub(crate) fn native_text(path: &str) -> String {
     native(path).display().to_string()
 }
 
+/// The interpreter a test runs the helper under: `VOLANT_TEST_PYTHON`, else `python3`. On Windows
+/// it is the distribution's, whose own `python3` may be older than the 3.11 the helper needs
+/// (Ubuntu 22.04 has 3.10).
+pub(crate) fn python3() -> String {
+    std::env::var("VOLANT_TEST_PYTHON").unwrap_or_else(|_| "python3".to_string())
+}
+
 /// A directory removed when it goes out of scope, however the test ends. Only its owner may use
 /// it, as `mkdtemp` makes it on Unix: on Windows it would otherwise take the access list of the
 /// temporary directory, which on a drive other than the system's lets every account write.

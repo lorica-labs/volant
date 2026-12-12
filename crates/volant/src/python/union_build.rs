@@ -127,7 +127,7 @@ fn union_keeping(
     };
     let mut cache = cache;
     if let Some(place) = cache {
-        match crate::union_cache::open(&place.dir, &place.key) {
+        match crate::union_cache::open(&place.dir, &place.key, &place.interpreter) {
             Ok(Some(entry)) => {
                 // The tasks of this run are checked against the answers kept, as they would have
                 // been against fresh ones: the key holds the module set, not which of them a

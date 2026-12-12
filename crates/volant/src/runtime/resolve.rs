@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
 
 use super::install::{self, Installed};
@@ -138,9 +138,13 @@ pub(crate) fn note_helper_python(python: &str) {
     _ = CONTROLLER_PYTHON.set(Some(python.to_owned()));
 }
 
-/// `python` as a file that exists: a path as it is, a bare name looked up on `PATH`.
+/// `python` as a file that exists: a path as it is, a bare name looked up on `PATH`. On Windows
+/// the interpreter is in WSL, and it is named as it was given.
 #[cfg(any(unix, not(test)))]
 fn locate(python: &str) -> Option<String> {
+    if cfg!(windows) {
+        return Some(python.to_owned());
+    }
     if python.contains('/') {
         return Path::new(python).is_file().then(|| python.to_owned());
     }
@@ -253,12 +257,15 @@ fn imports_ansible(python: &str) -> bool {
 /// The file `module` is imported from when `python`, started in `dir` (the working directory when
 /// `None`), imports it, empty for a module without one; `None` when it does not.
 pub(super) fn imports(python: &str, module: &str, dir: Option<&Path>) -> Option<String> {
-    let mut probe = Command::new(python);
-    probe.args([
-        NO_CWD_IMPORTS,
-        "-c",
-        &format!("import sys, {module}; sys.stdout.write({module}.__file__ or '')"),
-    ]);
+    let mut probe = crate::python::crossing::command(
+        python,
+        &[
+            NO_CWD_IMPORTS,
+            "-c",
+            &format!("import sys, {module}; sys.stdout.write({module}.__file__ or '')"),
+        ],
+        &[],
+    );
     if let Some(dir) = dir {
         probe.current_dir(dir);
     }

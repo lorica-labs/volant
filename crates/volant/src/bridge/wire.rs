@@ -108,7 +108,7 @@ impl Ask {
                     .ok_or("sudoable is not a boolean")?,
             },
             Some("put_file") => Ask::PutFile {
-                local: text("local")?.into(),
+                local: crate::python::crossing::path_out(&text("local")?),
                 remote: text("remote")?,
                 mode: match ask.get("mode") {
                     None | Some(Value::Null) => None,
@@ -122,7 +122,7 @@ impl Ask {
             },
             Some("fetch_file") => Ask::FetchFile {
                 remote: text("remote")?,
-                local: text("local")?.into(),
+                local: crate::python::crossing::path_out(&text("local")?),
             },
             Some("tmp") => Ask::Tmp(match ask.get("action").and_then(Value::as_str) {
                 Some("make") => TmpOp::Make {

@@ -3,7 +3,7 @@
 //! documentation read from the managed runtime's ansible-core.
 
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use serde_json::Value;
 
@@ -178,8 +178,7 @@ fn collection_modules(root: &std::path::Path) -> Vec<String> {
 /// without documentation.
 fn module_doc(name: &str) -> Option<(String, Vec<(String, String)>)> {
     let python = crate::runtime::resolve::controller_python()?;
-    let output = Command::new(python)
-        .args(["-c", DOC, name])
+    let output = crate::python::crossing::command(&python, &["-c", DOC, name], &[])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()

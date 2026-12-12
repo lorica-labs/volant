@@ -1,5 +1,5 @@
 ---
-sourceHash: 8e861ce7189b
+sourceHash: ef02adcdb97e
 title: Installation
 description: Installez Volant en une commande, vérifiez ce dont le contrôleur et les hôtes ont besoin, et gardez-le à jour.
 ---
@@ -120,7 +120,7 @@ Pour l'instant, un contrôleur Windows en fait moins qu'un contrôleur Linux :
 
 - Les hôtes SSH fonctionnent avec le client OpenSSH fourni avec Windows 10 et 11. OpenSSH pour Windows ne sait pas partager les connexions : si votre `~/.ssh/config` règle `ControlMaster` pour un hôte que Volant pilote, chaque appel à `ssh` vers lui échoue. Retirez ce réglage pour ces hôtes.
 - `connection: local` et `localhost` tournent dans WSL, avec l'agent Linux intégré à `volant.exe`. [`local` sur un contrôleur Windows](/fr/docs/hosts/connections/#local-sur-un-contrôleur-windows) le décrit, et [Volant sous Windows](/fr/docs/start/windows/) liste ce qui tourne aussi dans WSL. Sans WSL, les hôtes locaux sont injoignables.
-- Les modules Python et la collecte des facts ne fonctionnent pas encore : Volant ne peut pas lancer son helper Python sous Windows. Un playbook fonctionne s'il a `gather_facts: false` et si chaque tâche tourne dans l'agent : `command`, `shell`, `raw`, et les modules que [Modules](/fr/docs/reference/modules/) montre comme natifs, tant que leurs arguments restent dans ce que l'agent implémente.
+- Les modules Python, la collecte des facts et les filtres et lookups que seul ansible-core possède tournent dans WSL, sous un Python Linux avec ansible-core 2.19.12 que vous désignez par `VOLANT_PYTHON`. [Modules Python](/fr/docs/start/windows/#modules-python) le décrit.
 
 ### Dans un conteneur
 

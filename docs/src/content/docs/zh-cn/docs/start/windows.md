@@ -1,5 +1,5 @@
 ---
-sourceHash: cc10251daf0d
+sourceHash: 1ab93c67f794
 title: Windows 上的 Volant
 description: Windows 控制端在 WSL 中运行什么、选择哪个发行版，以及如何区分脚本和数据文件。
 ---
@@ -11,8 +11,9 @@ Windows 控制端自己通过 `ssh` 连接 Linux 主机。有几样东西必须�
 - `lookup('pipe', ...)`，在发行版中以 `/bin/sh -c` 运行。
 - 清单脚本、vault 密码脚本，以及本身是脚本的 `--vault-password-file` 或 `--connection-password-file`。
 - 本地主机：`connection: local`、隐式的 `localhost` 和 `delegate_to: localhost`。[Windows 控制端上的 `local`](/zh-cn/docs/hosts/connections/#windows-控制端上的-local) 对此有说明。
+- Python 辅助进程：它构建 Python 模块，并运行只有 ansible-core 才有的过滤器、lookup 和 action plugin。[Python 模块](#python-模块) 对此有说明。
 
-用 `wsl --install` 安装 WSL。没有 WSL 或没有安装发行版时，需要它的任务会失败，消息会说明是什么需要 WSL 以及如何安装，运行以退出码 2 结束。本地主机则变为不可达。
+用 `wsl --install` 安装 WSL。没有 WSL 或没有安装发行版时，需要它的任务会失败，消息会说明是什么需要 WSL 以及如何安装，运行以退出码 2 结束。本地主机则变为不可达。需要 Python 辅助进程的运行会在第一次连接之前以这条消息停止。
 
 ## 选择哪个发行版
 
@@ -25,3 +26,11 @@ Volant 用 `wsl.exe -d <distro> --cd <dir> -e <program>` 启动程序。程序�
 Windows 没有执行位，而 WSL 把 `/mnt/<盘符>` 下的每个文件都显示为可执行，所以两者都无法区分脚本和数据文件。在 Windows 上，密码文件或清单来源在前两个字节为 `#!` 时被运行，否则作为数据读取。Linux 上的 ansible-core 依据执行位来判断。脚本在发行版中通过其解释器行运行。
 
 工作目录和脚本路径按 WSL 的规则转换：`C:\Users\me\play` 即 `/mnt/c/Users/me/play`，`\\wsl$\<distro>` 或 `\\wsl.localhost\<distro>` 下的路径即其中的 Linux 路径。没有规则覆盖的路径交给 `wslpath` 转换。脚本看到的自身名称是转换后的路径，它的退出码按 Linux 上的方式报告，标准输出和标准错误保持分开。
+
+## Python 模块
+
+ansible-core 不能在 Windows 上运行，所以 Python 辅助进程在发行版中运行，使用一个装有 ansible-core 2.19.12 的 Linux 解释器。把 `VOLANT_PYTHON` 设为它的 Linux 路径，例如 `/home/me/venv/bin/python3`；解释器在另一个发行版中时，设为 `wsl:<distro>:<path>`。没有设置 `VOLANT_PYTHON` 时，Volant 尝试发行版的 `python3`。Windows `PATH` 上的 `python3` 永远不会被使用。托管运行时目前还不能在 Windows 上安装，而 Ubuntu 22.04 自带的 Python 是 3.10，比 ansible-core 2.19 需要的 3.11 旧。
+
+解释器从管道读取辅助进程的源码：Windows 把命令行限制在 32,767 个字符，而源码更长。辅助进程读取的路径按上面的规则转换：playbook 和角色的目录及其 `library/` 与 `module_utils/`、`ANSIBLE_CONFIG`、`ANSIBLE_COLLECTIONS_PATH` 以及任何由 Windows 路径组成的其他 `ANSIBLE_*` 变量（列表逐项转换，用 `:` 连接）、保存控制端路径的 play 变量（如 `playbook_dir` 和 `role_path`），以及 action plugin 的 `src`。你的 `ANSIBLE_*` 变量会传给辅助进程，控制端的其他变量都不会。辅助进程交回用于上传的文件，通过 `\\wsl.localhost\<distro>` 读取。
+
+辅助进程通过 `/mnt/<盘符>` 读取你的项目，这比发行版自己的磁盘慢：在一台机器上，这样读取 1,500 个小文件所用的时间是从 Windows 读取的 68 倍。请把解释器和你的 collection 放在发行版里。发行版已经运行时，辅助进程在那台机器上启动并构建 `ping` 用了 0.4 到 0.5 秒。之后的运行会在发行版内用一次调用检查[保留的 union](/zh-cn/docs/internals/python/#union-缓存) 所依据的文件。

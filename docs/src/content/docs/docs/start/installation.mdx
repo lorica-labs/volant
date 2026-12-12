@@ -119,7 +119,7 @@ A Windows controller covers less than a Linux one for now:
 
 - SSH hosts work with the OpenSSH client that ships with Windows 10 and 11. OpenSSH for Windows cannot share connections: if your `~/.ssh/config` sets `ControlMaster` for a host Volant drives, every `ssh` call to it fails, so remove that setting for those hosts.
 - `connection: local` and `localhost` run in WSL, through the Linux agent built into `volant.exe`. [`local` on a Windows controller](/docs/hosts/connections/#local-on-a-windows-controller) covers it, and [Volant on Windows](/docs/start/windows/) lists the other things that run in WSL. Without WSL, local hosts are unreachable.
-- Python modules and fact gathering do not work yet: Volant cannot start its Python helper on Windows. A playbook works when it has `gather_facts: false` and every task runs in the agent: `command`, `shell`, `raw`, and the modules [Modules](/docs/reference/modules/) shows as running natively, as long as their arguments stay within what the agent implements.
+- Python modules, fact gathering and the filters and lookups only ansible-core has run in WSL, under a Linux Python with ansible-core 2.19.12 that you name with `VOLANT_PYTHON`. [Python modules](/docs/start/windows/#python-modules) describes it.
 
 ### In a container
 

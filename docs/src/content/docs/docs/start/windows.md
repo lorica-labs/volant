@@ -10,8 +10,9 @@ A Windows controller reaches Linux hosts over `ssh` on its own. A few things hav
 - `lookup('pipe', ...)`, as `/bin/sh -c` in the distribution.
 - An inventory script, a vault password script, and a `--vault-password-file` or `--connection-password-file` that is a script.
 - A local host: `connection: local`, the implicit `localhost` and `delegate_to: localhost`. [`local` on a Windows controller](/docs/hosts/connections/#local-on-a-windows-controller) describes it.
+- The Python helper, which builds Python modules and runs the filters, lookups and action plugins only ansible-core has. [Python modules](#python-modules) describes it.
 
-Install WSL with `wsl --install`. Without WSL, or with no distribution installed, a task that needs it fails with a message that names what needed WSL and how to install it, and the run ends with exit status 2. A local host is unreachable instead.
+Install WSL with `wsl --install`. Without WSL, or with no distribution installed, a task that needs it fails with a message that names what needed WSL and how to install it, and the run ends with exit status 2. A local host is unreachable instead. A run that needs the Python helper stops with that message before its first connection.
 
 ## Which distribution
 
@@ -24,3 +25,11 @@ Volant starts a program with `wsl.exe -d <distro> --cd <dir> -e <program>`. The 
 Windows has no execute bit, and WSL shows every file under `/mnt/<drive>` as executable, so neither can tell a script from a data file. On Windows, a password file or an inventory source is run when its first two bytes are `#!`, and read as data otherwise. ansible-core on Linux decides by the execute bit. The script runs in the distribution through its interpreter line.
 
 The working directory and the script's path are translated with the rules of WSL: `C:\Users\me\play` is `/mnt/c/Users/me/play`, and a path under `\\wsl$\<distro>` or `\\wsl.localhost\<distro>` is the Linux path inside it. A path no rule covers is asked of `wslpath`. The script sees its translated path as its own name, its exit status is reported as on Linux, and its standard output and standard error are kept apart.
+
+## Python modules
+
+ansible-core does not run on Windows, so the Python helper runs in the distribution, under a Linux interpreter that has ansible-core 2.19.12. Set `VOLANT_PYTHON` to its Linux path, such as `/home/me/venv/bin/python3`, or to `wsl:<distro>:<path>` for an interpreter in another distribution. Without `VOLANT_PYTHON`, Volant tries the `python3` of the distribution. A `python3` on the Windows `PATH` is never used. The managed runtime does not install on Windows yet, and the Python of Ubuntu 22.04 is 3.10, older than the 3.11 that ansible-core 2.19 needs.
+
+The interpreter reads the helper's source from a pipe: Windows limits a command line to 32,767 characters, and the source is larger. The paths the helper reads are translated by the rules above: the playbook and role directories with their `library/` and `module_utils/`, `ANSIBLE_CONFIG`, `ANSIBLE_COLLECTIONS_PATH` and any other `ANSIBLE_*` variable made of Windows paths (a list entry by entry, joined with `:`), the play variables that hold a controller path such as `playbook_dir` and `role_path`, and the `src` of an action plugin. Your `ANSIBLE_*` variables reach the helper, and no other variable of the controller does. A file the helper hands back for upload is read through `\\wsl.localhost\<distro>`.
+
+The helper reads your project through `/mnt/<drive>`, which is slower than the distribution's own disk: on one machine, reading 1,500 small files that way took 68 times as long as reading them from Windows. Keep the interpreter and your collections inside the distribution. With the distribution already running, the helper started and built `ping` in 0.4 to 0.5 seconds on that machine. A later run checks the files a [kept union](/docs/internals/python/#the-union-cache) was built from inside the distribution, in one call.

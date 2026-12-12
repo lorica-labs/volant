@@ -74,11 +74,14 @@ fn now() -> f64 {
 /// controller to ask, the managed runtime's 3.13 is assumed.
 fn older_python() -> bool {
     crate::runtime::resolve::controller_python().is_some_and(|python| {
-        std::process::Command::new(python)
-            .args(["-c", "import sys; sys.exit(sys.version_info >= (3, 13))"])
-            .stdin(std::process::Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
+        crate::python::crossing::command(
+            &python,
+            &["-c", "import sys; sys.exit(sys.version_info >= (3, 13))"],
+            &[],
+        )
+        .stdin(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
     })
 }
 

@@ -11,7 +11,7 @@ use rstest::rstest;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::io::Cursor;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use volant_protocol::frame::{read_frame, write_frame};
 
 /// Two modules with one short name stay two modules: a collection's module is built under its
@@ -879,14 +879,40 @@ fn the_blob_is_named_by_the_hash_of_the_zip_not_of_its_base64() {
     );
 }
 
+/// `-P -c program args` under the test interpreter, in `dir`, with the helper's source as the
+/// first frame on its stdin, as [`PythonBuilder`] hands it to the bootstrap, then `after`.
+fn with_source(
+    program: &str,
+    args: &[&str],
+    dir: Option<&std::path::Path>,
+    after: &[u8],
+) -> std::process::Output {
+    use std::io::Write as _;
+    let mut argv = vec![crate::runtime::resolve::NO_CWD_IMPORTS, "-c", program];
+    argv.extend(args);
+    let mut command = crossing::command(&crate::testing::python3(), &argv, &[]);
+    if let Some(dir) = dir {
+        command.current_dir(dir);
+    }
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("python3 is on PATH wherever these tests run");
+    let mut input = Vec::new();
+    write_frame(&mut input, HELPER.as_bytes()).unwrap();
+    input.extend_from_slice(after);
+    child.stdin.take().unwrap().write_all(&input).unwrap();
+    child.wait_with_output().unwrap()
+}
+
 /// The helper's own self-check runs under any `python3`: the union merge refuses a byte
 /// conflict and the wrapper reads its fields.
 #[test]
 fn the_helper_refuses_a_byte_conflict_in_the_union() {
-    let out = Command::new("python3")
-        .args(["-c", HELPER, "--self-check"])
-        .output()
-        .expect("python3 is on PATH wherever these tests run");
+    let [_, _, bootstrap] = helper_args();
+    let out = with_source(bootstrap, &["--self-check"], None, b"");
     assert!(
         out.status.success(),
         "{}",
@@ -900,12 +926,8 @@ fn the_helper_refuses_a_byte_conflict_in_the_union() {
 fn the_helper_does_not_import_a_file_from_the_working_directory() {
     let tmp = scratch();
     std::fs::write(tmp.path().join("json.py"), "raise SystemExit(7)\n").unwrap();
-    let out = Command::new("python3")
-        .args(helper_args())
-        .arg("--self-check")
-        .current_dir(tmp.path())
-        .output()
-        .expect("python3 is on PATH wherever these tests run");
+    let [_, _, bootstrap] = helper_args();
+    let out = with_source(bootstrap, &["--self-check"], Some(tmp.path()), b"");
     assert!(
         out.status.success(),
         "{:?} {}",
@@ -917,19 +939,10 @@ fn the_helper_does_not_import_a_file_from_the_working_directory() {
 /// A `print()` anywhere in the helper lands on stderr, and stdout carries the frame alone.
 #[test]
 fn a_print_in_the_helper_never_reaches_the_frames() {
-    use std::io::Write as _;
-    const DRIVER: &str = "import sys\nns = {'__name__': 'helper'}\nexec(sys.argv[1], ns)\nns['union'] = lambda modules: (print('noise from a plugin loader'), {'zip_b64': ''})[1]\nns['main']()\n";
-    let mut child = Command::new("python3")
-        .args(["-c", DRIVER, HELPER])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("python3 is on PATH wherever these tests run");
+    const DRIVER: &str = "import os\ndef r(n, b=b''):\n    while len(b) < n:\n        c = os.read(0, n - len(b))\n        if not c: raise SystemExit(1)\n        b += c\n    return b\nns = {'__name__': 'helper'}\nexec(r(int.from_bytes(r(4), 'big')), ns)\nns['union'] = lambda modules: (print('noise from a plugin loader'), {'zip_b64': ''})[1]\nns['main']()\n";
     let mut request = Vec::new();
     write_frame(&mut request, br#"{"modules": ["ping"]}"#).unwrap();
-    child.stdin.take().unwrap().write_all(&request).unwrap();
-    let out = child.wait_with_output().unwrap();
+    let out = with_source(DRIVER, &[], None, &request);
     let mut stdout = Cursor::new(out.stdout);
     let frame = read_frame(&mut stdout)
         .expect("stdout starts with a frame")
@@ -951,7 +964,7 @@ fn a_print_in_the_helper_never_reaches_the_frames() {
 /// of the frame header meet.
 #[test]
 fn the_helper_answers_one_frame_over_its_own_pipes() {
-    let mut builder = PythonBuilder::under("python3").expect("python3 is on PATH");
+    let mut builder = PythonBuilder::under(&crate::testing::python3()).expect("python3 is on PATH");
     match builder.union(&["ping".to_string()]) {
         Ok((union, _)) => assert!(!union.zip_b64.is_empty(), "an empty blob was accepted"),
         Err(refused) => assert!(
@@ -1003,7 +1016,7 @@ fn canned_under(
     let sources = source.map_or(Value::Null, |path| {
         let now = crate::union_cache::Source::now(path).unwrap();
         serde_json::json!([{
-            "path": path.to_str().unwrap(),
+            "path": crossing::path_in(path.to_str().unwrap()),
             "len": now.len,
             "mtime_ns": i64::try_from(now.mtime_ns).unwrap(),
         }])

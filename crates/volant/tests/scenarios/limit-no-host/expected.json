@@ -1,0 +1,22 @@
+[
+  {
+    "code": 1,
+    "stderr": "[WARNING]: Could not match supplied host pattern, ignoring: nosuchhost\n[ERROR]: Specified inventory, host pattern and/or --limit leaves us with no hosts to target.\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[WARNING]: Could not match supplied host pattern, ignoring: nosuchhost\n[ERROR]: Specified inventory, host pattern and/or --limit leaves us with no hosts to target.\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[WARNING]: Could not match supplied host pattern, ignoring: nosuch*\n[ERROR]: Specified inventory, host pattern and/or --limit leaves us with no hosts to target.\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Specified inventory, host pattern and/or --limit leaves us with no hosts to target.\n",
+    "stdout": ""
+  }
+]

@@ -181,7 +181,8 @@ fn send(signal: &str, pid: u32) {
 }
 
 /// A run stopped while `ssh` has the password leaves nothing behind, and the file was in a private
-/// directory under the runtime directory. SIGHUP kills it, as it kills ansible-playbook.
+/// directory under the runtime directory. SIGHUP kills it, as it kills ansible-playbook. A signal
+/// sent to the run alone stops it while its `ssh` still hangs.
 #[rstest::rstest]
 #[case::interrupt("INT", Some(99), None)]
 #[case::terminate("TERM", Some(99), None)]
@@ -220,8 +221,15 @@ fn a_stopped_run_removes_its_password_file(
         "the password file alone is in the directory"
     );
     assert_eq!(files[0].metadata().unwrap().mode() & 0o7777, 0o600);
+    let sent = std::time::Instant::now();
     send(signal, child.id());
     let status = finish(child);
+    // The fake `ssh` holds on for ten seconds: the run stops without waiting for it.
+    assert!(
+        sent.elapsed() < std::time::Duration::from_secs(5),
+        "{:?}",
+        sent.elapsed()
+    );
     assert_eq!((status.code(), status.signal()), (code, by_signal));
     assert_eq!(sandbox.left(), Vec::<String>::new());
     let survivor = std::fs::read_to_string(sandbox.path("pid")).unwrap();

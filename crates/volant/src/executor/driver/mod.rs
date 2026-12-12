@@ -891,14 +891,7 @@ pub(super) async fn drive_host(
             // raise quotes the playbook's own `environment` source and never a rendered value,
             // and the reference leaves it in plain sight under `no_log`.
             for message in warnings {
-                let _ = tx
-                    .send(Event::Warning {
-                        host: name.clone(),
-                        index: pos,
-                        message,
-                        censored: false,
-                    })
-                    .await;
+                driver.warn(pos, message).await;
             }
             let Some((prepared, throttle)) = driver
                 .read_throttle(step, pos, prepared, &templar, &options.abort)
@@ -946,28 +939,10 @@ pub(super) async fn drive_host(
                     }
                     let action = crate::compile::meta_action(task);
                     let ignores_when = NO_WHEN.contains(&action);
-                    if ignores_when && !task.when.is_empty() {
-                        let _ = tx
-                            .send(Event::Warning {
-                                host: name.clone(),
-                                index: pos,
-                                message: format!("{action} task does not support when conditional"),
-                                censored: false,
-                            })
-                            .await;
-                    }
-                    driver.banner(pos).await;
-                    // An action nobody has ends the run at the banner, whatever the `when` says:
-                    // the reference raises it before it reads the condition.
-                    if !crate::compile::META_ACTIONS.contains(&action) {
-                        let at = task
-                            .origin
-                            .as_ref()
-                            .map(|o| format!("\n{}", crate::render::source_context(o)))
-                            .unwrap_or_default();
-                        options
-                            .abort
-                            .raise_plain(format!("invalid meta action requested: {action}{at}"));
+                    if !driver
+                        .open_meta(pos, task, ignores_when, &options.abort)
+                        .await
+                    {
                         break 'run;
                     }
                     let held = ignores_when || !matches!(prepared, Prepared::Skipped(_));

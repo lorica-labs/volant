@@ -89,7 +89,9 @@ pub(super) fn render(partial: &[(&str, &str)]) -> String {
          `no_log`, `run_once`, `any_errors_fatal`, `ignore_unreachable`, `delegate_facts`, \
          `timeout`, `async` and `poll`. It is rendered for each host when its task runs, once the \
          task's `when` has held, and a value the keyword cannot take fails the task with the \
-         reference's sentence. `gather_facts`, `force_handlers`, `strategy` and `order` of a play \
+         reference's sentence. A `run_once` template that does not render, such as one that \
+         reads an undefined variable, ends the whole run with exit 1 before the task runs, as in \
+         Ansible. `gather_facts`, `force_handlers`, `strategy` and `order` of a play \
          are rendered when the play starts, with the play's variables and the extra vars. A word \
          or a number that is not a boolean, such as `maybe` or `2`, given to one of those task \
          keywords, a `timeout` that is negative or not a number, and a `when`, `until`, \

@@ -1,0 +1,5 @@
+- hosts: all
+  gather_facts: false
+  run_once: "{{ nosuch }}"
+  tasks:
+    - debug: msg=x

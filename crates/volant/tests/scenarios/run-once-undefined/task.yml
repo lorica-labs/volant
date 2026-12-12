@@ -1,0 +1,15 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - debug: msg=before
+    - block:
+        - debug: msg=x
+          run_once: "{{ nosuch }}"
+          ignore_errors: true
+      rescue:
+        - debug: msg=rescued
+    - debug: msg=after
+- hosts: all
+  gather_facts: false
+  tasks:
+    - debug: msg=play2

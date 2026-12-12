@@ -5498,6 +5498,12 @@ async fn the_local_pool_hands_a_parked_agent_to_the_next_host() {
         let link = connect("localhost", &Transport::Local, &source, &defaults, None).await;
         h1_links.insert(key.clone(), link.expect("a real agent"));
     }
+    // A mark a `Hello` would overwrite.
+    let mark = vec!["/as/first/answered".to_string()];
+    h1_links
+        .get_mut(&plain)
+        .expect("h1 has it")
+        .set_interpreters(mark.clone());
     assert!(LocalPool::shares(&plain) && !LocalPool::shares(&escalated));
     options.local.park(&mut h1_links, &mut h1_checked);
     assert_eq!(h1_links.keys().collect::<Vec<_>>(), [&escalated]);
@@ -5519,10 +5525,27 @@ async fn the_local_pool_hands_a_parked_agent_to_the_next_host() {
     )
     .await
     .expect("h2 borrows the parked agent");
+    // Parked in this play, it is not asked `Hello` again.
+    assert_eq!(link.interpreters(), mark);
     link.handshake()
         .await
         .expect("the parked agent still answers");
     assert_eq!(options.local.idle(), 0);
+    // Kept past the play, it is.
+    link.set_interpreters(mark.clone());
+    options.local.park(&mut h2_links, &mut h2_checked);
+    options.local.new_play();
+    let link = reuse_or_connect(
+        &mut h2_links,
+        &mut h2_checked,
+        &to_h2,
+        None,
+        &source,
+        &options,
+    )
+    .await
+    .expect("h2 takes it back");
+    assert_ne!(link.interpreters(), mark);
     options.local.shutdown().await;
     for (_, link) in h1_links.drain().chain(h2_links.drain()) {
         link.shutdown().await;

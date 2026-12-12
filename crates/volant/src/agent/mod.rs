@@ -258,6 +258,18 @@ impl AgentLink {
         self.died
     }
 
+    /// Whether the process behind the link has ended, which a link nobody reads cannot say
+    /// through [`AgentLink::died`].
+    pub(crate) fn exited(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(Some(_)))
+    }
+
+    /// Stands for what a `Hello` answered, so a test can tell whether another was sent.
+    #[cfg(all(test, unix))]
+    pub(crate) fn set_interpreters(&mut self, interpreters: Vec<String>) {
+        self.interpreters = interpreters;
+    }
+
     /// The payloads this link has already asked about. Lives here so it dies with the link.
     pub fn blobs(&mut self) -> &mut BlobMemory {
         &mut self.blobs

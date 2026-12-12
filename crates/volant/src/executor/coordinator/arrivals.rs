@@ -12,8 +12,9 @@ use crate::stats::Outcome;
 
 use super::types::Event;
 
-/// One `included:` line: what it names, the hosts that show it, and the item's label.
-pub(super) type Line = (String, Vec<String>, Option<String>);
+/// One `included:` line: what it names, the hosts that show it, the item's label, and the files
+/// its static imports read, which `-vv` names in front of it.
+pub(super) type Line = (String, Vec<String>, Option<String>, Vec<String>);
 
 pub(super) struct Arrivals {
     /// The hosts that asked, in the order the play lists them.
@@ -82,7 +83,8 @@ pub(super) fn arrivals(
     let mut expansions = Vec::new();
     for key in order {
         let (group, hosts, runners) = grouped.remove(&key).expect("a key just inserted");
-        lines.push((group.what, hosts, group.label));
+        let announced = group.expanded.announced.clone();
+        lines.push((group.what, hosts, group.label, announced));
         if !runners.is_empty() {
             let mut expanded = group.expanded;
             // The included role completes under the statement's identity, which a later

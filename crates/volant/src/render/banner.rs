@@ -91,4 +91,16 @@ impl Renderer {
                 _ => false,
             }
     }
+
+    /// What `-vv` says of the files an include's static imports read, under the statement's
+    /// banner and in front of its `included:` line, measured on ansible-core 2.19.12.
+    pub fn statically_imported(&mut self, files: &[String]) {
+        if files.is_empty() || self.verbosity < 2 {
+            return;
+        }
+        self.flush_banner();
+        for file in files {
+            self.verbose(2, &crate::compile::statically_imported(file));
+        }
+    }
 }

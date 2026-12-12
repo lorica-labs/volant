@@ -1,0 +1,6 @@
+# `-vv` names the files static imports read in the order ansible-core loads them: the `roles:`
+# list (each role's tasks, then its handlers), the play's handlers, then `pre_tasks` and `tasks`.
+# A dynamic include names its own under the statement's banner, in front of its `included:` line.
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, play.yml, -vv]

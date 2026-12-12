@@ -329,7 +329,10 @@ pub(crate) fn check_built(
             if let Some(why) = union.and_then(|u| u.refused.get(module)) {
                 // A version mismatch is the reference's whole sentence.
                 if why.starts_with("Collection ") {
-                    bail!("{why}");
+                    return Err(anyhow::Error::new(Unsupported {
+                        why: why.clone(),
+                        origin: task.origin.clone(),
+                    }));
                 }
                 bail!("task '{name}': {why}");
             }
@@ -340,6 +343,23 @@ pub(crate) fn check_built(
     }
     Ok(())
 }
+
+/// A module of a collection whose `requires_ansible` excludes this release, named in an included
+/// file under `collections_on_ansible_version_mismatch=error`. Measured on ansible-core 2.19.12,
+/// the include fails with the sentence, which its error block chains to the module's place.
+#[derive(Debug)]
+pub(crate) struct Unsupported {
+    pub why: String,
+    pub origin: Option<crate::playbook::Origin>,
+}
+
+impl std::fmt::Display for Unsupported {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+impl std::error::Error for Unsupported {}
 
 /// Kept for the caller that runs it after resolution: `async` on an action plugin is no longer
 /// refused before the run, since the reference fails it per host when the task runs.

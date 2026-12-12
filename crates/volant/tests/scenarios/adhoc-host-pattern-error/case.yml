@@ -1,0 +1,26 @@
+# With `host_pattern_mismatch = error` and no `--limit`, the ad hoc command warns `No hosts matched,
+# nothing to do` for a pattern that matches nothing and lets the play resolve it: a templated
+# pattern and module run, with an untrusted `-e` value left unrendered, and a name the inventory
+# lacks fails at the play. With a `--limit`, the pattern is refused at once.
+program: ansible
+needs: [ansible-core]
+stderr: true
+env:
+  ANSIBLE_HOST_PATTERN_MISMATCH: "error"
+  _ANSIBLE_TEMPLAR_UNTRUSTED_TEMPLATE_BEHAVIOR: "warning"
+runs:
+  - args:
+      - '{{"h1"}}'
+      - -i
+      - inv.ini
+      - -m
+      - '{{"debug"}}'
+      - -a
+      - var=fromcli
+      - -e
+      - |-
+        {"fromcli":{"no_trust":{"__ansible_unsafe":"{{'hello'}}"},"trust":"{{ 1 }}"}}
+  - args: ['{{"h1"}}', -i, inv.ini, -m, ping, --list-hosts]
+  - args: [nosuch, -i, inv.ini, -m, ping]
+  - args: ["h1,nosuch", -i, inv.ini, -m, ping]
+  - args: [nosuch, -i, inv.ini, -m, ping, -l, h1]

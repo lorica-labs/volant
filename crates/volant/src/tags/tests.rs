@@ -186,8 +186,5 @@ fn an_extra_variable_comes_from_the_cli_option_and_is_trusted() {
     let vars = crate::vars::parse_extra_vars(&["k=v".into()], std::path::Path::new(".")).unwrap();
     let set = get(vars.tree("k").unwrap().own());
     assert!(set.trusted);
-    assert_eq!(
-        origin_text(set.origin.unwrap()),
-        "<CLI option 'extra_vars'>"
-    );
+    assert_eq!(origin_text(set.origin.unwrap()), "<CLI option '-e'>");
 }

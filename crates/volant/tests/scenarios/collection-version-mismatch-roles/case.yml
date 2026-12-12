@@ -1,0 +1,9 @@
+# `collections_on_ansible_version_mismatch = error`: a role of the collection is not found, from
+# `roles:` and `import_role` before the play starts, from `include_role` as a failed include. A
+# role nobody has is refused at its `name` the same way.
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, roles.yml]
+  - args: [-i, inv.ini, import.yml]
+  - args: [-i, inv.ini, incrole.yml]
+  - args: [-i, inv.ini, missing.yml]

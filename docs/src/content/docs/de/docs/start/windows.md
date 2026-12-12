@@ -1,5 +1,5 @@
 ---
-sourceHash: 83e6041eb39b
+sourceHash: 623b6e6b3193
 title: Volant unter Windows
 description: Was ein Windows-Controller in WSL startet, welche Distribution er wählt und wie er ein Skript von einer Datendatei unterscheidet.
 ---
@@ -12,6 +12,7 @@ Ein Windows-Controller erreicht Linux-Hosts selbst über `ssh`. Einiges muss auf
 - Ein Inventarskript, ein Vault-Passwortskript sowie ein `--vault-password-file` oder `--connection-password-file`, das ein Skript ist.
 - Ein lokaler Host: `connection: local`, der implizite `localhost` und `delegate_to: localhost`. [`local` auf einem Windows-Controller](/de/docs/hosts/connections/#local-auf-einem-windows-controller) beschreibt ihn.
 - Der Python-Helfer, der Python-Module baut und die Filter, Lookups und Action-Plugins ausführt, die nur ansible-core hat. [Python-Module](#python-module) beschreibt ihn.
+- `volant doc` und `volant config`, die die Programme von ansible-core mit dem Interpreter des Helfers ausführen. Ein Argument, das ein Windows-Pfad ist, wird übersetzt.
 
 Installieren Sie WSL mit `wsl --install`. Ohne WSL oder ohne installierte Distribution schlägt eine Aufgabe, die es braucht, mit einer Meldung fehl, die nennt, was WSL brauchte und wie es zu installieren ist, und der Lauf endet mit Exit-Status 2. Ein lokaler Host ist stattdessen nicht erreichbar. Ein Lauf, der den Python-Helfer braucht, endet mit dieser Meldung vor seiner ersten Verbindung.
 

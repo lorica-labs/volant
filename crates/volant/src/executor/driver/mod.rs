@@ -649,7 +649,7 @@ pub(super) async fn drive_host(
                 {
                     break 'run;
                 }
-                forgiven = handlers_only && !explicit && driver.forgives(&mut forgivable);
+                forgiven = handlers_only && !explicit && driver.forgives(&mut forgivable, pos);
                 if forgiven {
                     break 'run;
                 }

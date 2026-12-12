@@ -45,10 +45,11 @@ impl Driver<'_> {
         *self.stop.borrow()
     }
 
-    /// At the flush point closing the section a failed host walks for its handlers alone: whether
-    /// the play or batch ended before it, which forgives the failure. Past it, nothing can.
-    pub(super) fn forgives(&self, forgivable: &mut bool) -> bool {
-        std::mem::take(forgivable) && !self.progress.borrow().ending.is_empty()
+    /// At the flush point `at` closing the section a failed host walks for its handlers alone:
+    /// whether the play or batch ended before it, which forgives the failure. Past it, nothing
+    /// can: an end another host already reached in a later section does not count.
+    pub(super) fn forgives(&self, forgivable: &mut bool, at: usize) -> bool {
+        std::mem::take(forgivable) && self.progress.borrow().ending.range(..at).next().is_some()
     }
 
     /// Moves every index this host carries past a splice point by what the splice grew.

@@ -1,5 +1,5 @@
 ---
-sourceHash: dafb40f7eefe
+sourceHash: 80ab706788fa
 title: Conexiones y become
 description: Cómo llega Volant a un host, las variables de host y los ajustes de ansible.cfg que lee, y cómo funciona become mediante sudo y su.
 ---
@@ -395,6 +395,8 @@ sudo -H <form> -u <user> -- volant-agent
 `<form>` es `-n` o `-k -S -p ''`, según una sonda que se describe más abajo. Volant añade `-H` solo cuando no hay `become_flags`: una lista de opciones lo sustituye. Las tareas que no escalan siguen usando el agente sin privilegios. El agente en sí no sabe nada del escalado. El [registro de decisión 0004](/es/docs/decisions/0004-become-runs-a-second-agent-under-sudo/) explica por qué.
 
 El agente escalado se conserva hasta el final del play, así que un play de tareas con escalado paga `sudo` una vez por host.
+
+Una tarea que pasaría a ser el usuario con el que la conexión ya inicia sesión se ejecuta sin escalar, como en ansible-core. Ese usuario es `ansible_user`, la palabra clave `remote_user` o `-u` en una conexión remota, y el usuario del controlador con `local`. Una conexión sin usuario fijado sigue escalando. `become_allow_same_user` escala en todos los casos.
 
 Con una conexión `local`, `sudo` corre como lo arranca la conexión `local` de ansible-core. No hay sonda: el agente arranca detrás de una shell que primero imprime una línea de éxito, como el comando de ansible-core imprime su `BECOME-SUCCESS-<random>`, así que nada de lo que un envoltorio de `become_exe` imprima primero se lee como salida del agente. Con contraseña, `sudo` recibe `-S -p "[sudo via ansible, key=<random>] password:"`, y la contraseña sale cuando ese prompt aparece en stdout o stderr. Sin contraseña recibe `-S -n`. `ansible_local_become_success_timeout` limita la espera de la línea de éxito, 10 segundos por defecto. Una tarea `raw` que escala con ese agente muestra en su `stderr` lo que `sudo` imprimió allí después del prompt. Con `ansible_local_become_strip_preamble: false` muestra todo lo que dijeron los dos flujos antes de que arrancara el agente, incluidos el prompt y la línea de éxito, y esas tareas tienen un agente propio.
 

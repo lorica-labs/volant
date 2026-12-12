@@ -1,5 +1,5 @@
 ---
-sourceHash: 4847309baf43
+sourceHash: ac06702ab5c3
 title: Vault
 description: Volant 如何读取 Ansible Vault 数据，从哪里获取密码，以及为什么密码永远不会离开控制节点进程。
 ---
@@ -16,7 +16,9 @@ Volant 读取和写入 ansible-core 2.19.12 的 vault 1.1 和 1.2 格式。结�
 | `[defaults] vault_password_file`、`vault_identity_list` | 同上，来自 `ansible.cfg`。 |
 | `ANSIBLE_VAULT_PASSWORD_FILE`、`ANSIBLE_VAULT_IDENTITY_LIST` | 同上，来自环境变量。 |
 
-每个密码都会对每个 vault 加密的值逐一尝试，不论其标签是什么。
+每个密码都会对每个 vault 加密的值逐一尝试，不论其标签是什么。`vault_id_match`（`ANSIBLE_VAULT_ID_MATCH`）会改变这一点：只尝试与该值标签相同的密码。与 ansible-core 一样，任何非空值都会启用它，包括 `0` 和 `False`。
+
+未给出标签的密码和 `1.1` 头部，都归在 `vault_identity`（`ANSIBLE_VAULT_IDENTITY`）的标签下；未设置时为 `default`。
 
 ## 会解密什么
 
@@ -40,10 +42,11 @@ vault 密码以内存形式存在于控制节点进程中。它永远不会被�
 `volant vault encrypt`、`decrypt` 和 `view` 处理的文件与 `ansible-vault` 相同：一方加密的文件，另一方可以读取，无论是默认 id 还是带标签的 id。
 
 - `encrypt` 把每个文件替换为它的 vault 文本，`decrypt` 则替换为明文。两者都把结果留成 `0600` 权限，且不打印任何内容；在终端上，它们会在标准错误输出写出 `Encryption successful` 或 `Decryption successful`。没有结尾换行的文件，还原后同样没有。
-- 默认 id 的头部是 `$ANSIBLE_VAULT;1.1;AES256`，其他 id 是 `$ANSIBLE_VAULT;1.2;AES256;LABEL`。`--vault-id LABEL@SOURCE` 设置标签。给出多个 `--vault-id` 时，由 `--encrypt-vault-id`（或 `vault_encrypt_identity`、`ANSIBLE_VAULT_ENCRYPT_IDENTITY`）选出用于加密的那个；不给的话，命令以退出码 5 结束。
+- id 为 `default` 时头部是 `$ANSIBLE_VAULT;1.1;AES256`，其他 id 是 `$ANSIBLE_VAULT;1.2;AES256;LABEL`。`--vault-id LABEL@SOURCE` 设置标签，未给出标签的密码由 `vault_identity` 设置标签。给出多个 `--vault-id` 时，由 `--encrypt-vault-id`（或 `vault_encrypt_identity`、`ANSIBLE_VAULT_ENCRYPT_IDENTITY`）选出用于加密的那个；不给的话，命令以退出码 5 结束。
 - `--output FILE` 写到该处并保持源文件不变，`--output -` 写到标准输出，不给文件名或给 `-` 则读取标准输入。
 - `view` 打印每个文件的明文。在终端上它经过分页器：先看 `PAGER`，再看 `ANSIBLE_PAGER`，再看 `[defaults] pager`，最后是 `less`。
 - 没有任何密码来源时，命令会询问密码。`encrypt` 会问两次，分别是 `New Vault password: ` 和 `Confirm New Vault password: `。
+- 每次加密都使用随机盐。`vault_encrypt_salt`（`ANSIBLE_VAULT_ENCRYPT_SALT`）可将其固定，对 `edit`、`rekey`、`encrypt_string` 和 `vault` 过滤器同样有效。
 - `-v` 打印正在使用的配置文件，`-vv` 打印版本。`-vvvv` 的额外几行不会打印。
 
 ## 创建、编辑和更换文件密钥

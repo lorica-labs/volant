@@ -227,6 +227,18 @@ A file that exists but cannot be read is skipped, and the run continues with the
   The vault id `volant vault encrypt` uses when `--encrypt-vault-id` is not given. See [Vault](/docs/variables/vault/#encrypting-and-viewing-files).
 </Option>
 
+<Option name="vault_identity" id="defaults-vault-identity" default="default" env="ANSIBLE_VAULT_IDENTITY">
+  The label of a password given none, such as a `--vault-password-file`, and of a `1.1` header. See [Vault](/docs/variables/vault/).
+</Option>
+
+<Option name="vault_id_match" id="defaults-vault-id-match" env="ANSIBLE_VAULT_ID_MATCH">
+  Set to any value but an empty one, only the password under a vaulted value's own label opens it.
+</Option>
+
+<Option name="vault_encrypt_salt" id="defaults-vault-encrypt-salt" env="ANSIBLE_VAULT_ENCRYPT_SALT">
+  The salt every encryption uses in place of a random one, so the same text and password give the same vault text.
+</Option>
+
 <Option name="editor" id="defaults-editor" env="ANSIBLE_EDITOR, EDITOR">
   The editor `volant vault create` and `edit` run. The last variable set wins, then the file, then `vi`. See [Vault](/docs/variables/vault/#creating-editing-and-rekeying-files).
 </Option>
@@ -335,6 +347,10 @@ A file that exists but cannot be read is skipped, and the run continues with the
   The flags given to that program, in place of `-H` for `sudo` and of none for `su`. A blank value gives no flags at all.
 </Option>
 
+<Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
+  Escalate even when `become_user` is the user the connection logs in as. Off by default: such a task then runs without escalating, as in ansible-core. A word other than `y`, `yes`, `on`, `true`, `t` and `1` reads as off.
+</Option>
+
 ## [ssh_connection]
 
 <Option name="usetty" id="ssh-connection-usetty" default="true" env="ANSIBLE_SSH_USETTY">
@@ -361,6 +377,7 @@ These settings of ansible-core change nothing here.
 - `agnostic_become_prompt` changes the text of the `sudo` prompt, and Volant sets its own.
 - `log_filter` filters Python loggers, and the controller has none.
 - `become_plugins` names a directory of become plugins. Volant runs only the methods it knows.
+- `[connection] ssh_agent`, `ssh_agent_executable` and `ssh_agent_key_lifetime`, and the key a host gives in `ansible_ssh_private_key` or `ansible_private_key` with its passphrase. ansible-core starts or joins an `ssh-agent` and loads that key into it. Doing the same would need an agent client and a key parser, or a private key written to disk. `ssh` reads the agent that `SSH_AUTH_SOCK` names, so load the key with `ssh-add` before the run, or keep it in a file named by `ansible_ssh_private_key_file`. A host that sets `ansible_ssh_private_key` connects with the keys `ssh` finds. ansible-core, with `ssh_agent` left at `none`, reports such a host unreachable.
 
 ## [volant]
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 4847309baf43
+sourceHash: ac06702ab5c3
 title: Vault
 description: Comment Volant lit les données d'Ansible Vault, d'où il tire les mots de passe, et pourquoi ils ne quittent jamais le processus du contrôleur.
 ---
@@ -16,7 +16,9 @@ Volant lit et écrit les formats vault 1.1 et 1.2 d'ansible-core 2.19.12. Les r�
 | `[defaults] vault_password_file`, `vault_identity_list` | La même chose, depuis `ansible.cfg`. |
 | `ANSIBLE_VAULT_PASSWORD_FILE`, `ANSIBLE_VAULT_IDENTITY_LIST` | La même chose, depuis l'environnement. |
 
-Chaque mot de passe est essayé sur chaque valeur chiffrée, quel que soit son label.
+Chaque mot de passe est essayé sur chaque valeur chiffrée, quel que soit son label. `vault_id_match` (`ANSIBLE_VAULT_ID_MATCH`) change cela : seul le mot de passe placé sous le label de la valeur est essayé. Comme dans ansible-core, toute valeur non vide l'active, `0` et `False` compris.
+
+Un mot de passe donné sans label, et un en-tête `1.1`, sont sous le label de `vault_identity` (`ANSIBLE_VAULT_IDENTITY`), `default` si rien n'est réglé.
 
 ## Ce qui est déchiffré
 
@@ -40,10 +42,11 @@ Une valeur revenue d'un hôte géré n'est jamais déchiffrée avec les secrets 
 `volant vault encrypt`, `decrypt` et `view` travaillent sur les mêmes fichiers qu'`ansible-vault` : un fichier chiffré par l'un est lu par l'autre, avec l'id par défaut comme avec un label.
 
 - `encrypt` remplace chaque fichier par son texte vault et `decrypt` par son texte en clair. Les deux laissent le résultat en mode `0600` et n'affichent rien ; sur un terminal, ils écrivent `Encryption successful` ou `Decryption successful` sur l'erreur standard. Un fichier sans saut de ligne final revient sans saut de ligne.
-- L'en-tête est `$ANSIBLE_VAULT;1.1;AES256` pour l'id par défaut et `$ANSIBLE_VAULT;1.2;AES256;LABEL` pour un autre. `--vault-id LABEL@SOURCE` fixe le label. Avec plusieurs `--vault-id`, `--encrypt-vault-id` (ou `vault_encrypt_identity`, `ANSIBLE_VAULT_ENCRYPT_IDENTITY`) choisit celui qui chiffre ; sans lui, la commande sort avec le code 5.
+- L'en-tête est `$ANSIBLE_VAULT;1.1;AES256` pour l'id `default` et `$ANSIBLE_VAULT;1.2;AES256;LABEL` pour un autre. `--vault-id LABEL@SOURCE` fixe le label, et `vault_identity` le fixe pour un mot de passe qui n'en a pas. Avec plusieurs `--vault-id`, `--encrypt-vault-id` (ou `vault_encrypt_identity`, `ANSIBLE_VAULT_ENCRYPT_IDENTITY`) choisit celui qui chiffre ; sans lui, la commande sort avec le code 5.
 - `--output FILE` écrit à cet endroit et laisse la source intacte, `--output -` écrit sur la sortie standard, et sans nom de fichier, ou avec `-`, la commande lit l'entrée standard.
 - `view` affiche le texte en clair de chaque fichier. Sur un terminal, il passe par le pager : `PAGER`, sinon `ANSIBLE_PAGER`, sinon `[defaults] pager`, sinon `less`.
 - Sans aucune source de mot de passe, la commande le demande. `encrypt` le demande deux fois, comme `New Vault password: ` et `Confirm New Vault password: `.
+- Chaque chiffrement tire un sel aléatoire. `vault_encrypt_salt` (`ANSIBLE_VAULT_ENCRYPT_SALT`) le fixe, y compris pour `edit`, `rekey`, `encrypt_string` et le filtre `vault`.
 - `-v` affiche le fichier de configuration utilisé et `-vv` la version. Les lignes supplémentaires de `-vvvv` ne sont pas affichées.
 
 ## Créer, modifier et rechiffrer des fichiers

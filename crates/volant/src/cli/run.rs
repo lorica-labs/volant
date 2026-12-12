@@ -405,6 +405,7 @@ async fn run_all(
             .clone()
             .unwrap_or(config.become_user.clone()),
         become_method,
+        become_allow_same_user: config.become_allow_same_user,
         become_exe: config.become_exe,
         become_flags: config.become_flags,
         become_password,
@@ -415,7 +416,6 @@ async fn run_all(
         plugins: config.plugins,
     };
     let mut stats = Stats::default();
-
     let options = RunOptions {
         defaults,
         forks,

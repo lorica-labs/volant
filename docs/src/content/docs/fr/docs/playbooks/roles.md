@@ -1,5 +1,5 @@
 ---
-sourceHash: dd5a8cdb6098
+sourceHash: 8833d5417be4
 title: Rôles, includes et imports
 description: Où Volant cherche les rôles, comment fonctionnent les dépendances, les spécifications d'arguments et les variables de rôle, et comment les imports et les includes amènent d'autres fichiers dans un play.
 ---

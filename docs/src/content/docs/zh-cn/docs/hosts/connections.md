@@ -1,5 +1,5 @@
 ---
-sourceHash: dafb40f7eefe
+sourceHash: 80ab706788fa
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -395,6 +395,8 @@ sudo -H <form> -u <user> -- volant-agent
 `<form>` 是 `-n` 或 `-k -S -p ''`，取决于下文所述的一次探测。只有在没有设置 `become_flags` 时，Volant 才会添加 `-H`：一旦给出标志列表，它就会取而代之。不提权的 task 继续使用无特权的 agent。agent 本身对提权一无所知。原因见[决策记录 0004](/zh-cn/docs/decisions/0004-become-runs-a-second-agent-under-sudo/)。
 
 提权 agent 会保持到 play 结束，所以由提权 task 组成的 play，每台主机只需为 `sudo` 付出一次代价。
+
+如果任务要切换成的用户正是连接已登录的用户，它会像在 ansible-core 中一样不提权直接运行。对远程连接，这个用户是 `ansible_user`、`remote_user` 关键字或 `-u`；对 `local`，是控制节点自己的用户。没有设置用户的连接仍会提权。`become_allow_same_user` 让任何情况下都提权。
 
 通过 `local` 连接时，`sudo` 的运行方式与 ansible-core 的 `local` 连接相同。这里没有探测：agent 在一个 shell 后面启动，这个 shell 先打印一行成功标记，就像 ansible-core 的命令打印它的 `BECOME-SUCCESS-<random>`，所以 `become_exe` 包装脚本先打印的内容不会被当成 agent 的输出。有密码时，`sudo` 得到 `-S -p "[sudo via ansible, key=<random>] password:"`，当这个提示出现在 stdout 或 stderr 上时才发送密码。没有密码时，它得到 `-S -n`。`ansible_local_become_success_timeout` 限制等待成功标记的时间，默认 10 秒。通过该 agent 提权的 `raw` task 会在 `stderr` 里显示 `sudo` 在提示之后打印的内容。设置 `ansible_local_become_strip_preamble: false` 时，它会显示两个流在 agent 启动前打印的全部内容，包括提示和成功标记，这样的 task 使用单独的 agent。
 

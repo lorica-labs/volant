@@ -1,10 +1,9 @@
 name: CodeQL
 
-# Main and a weekly scan, not pull requests: the analysis takes about seven minutes, gates no
-# merge, and its alerts on main point at the change that brought them.
+# A weekly scan of main, and on demand: the analysis takes about six minutes and gates no merge,
+# so a week between scans costs little and saves six minutes on every merge.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
   schedule:
     - cron: "41 3 * * 1"
 

@@ -8,9 +8,10 @@ use serde_json::Value;
 use crate::compile::Origin;
 use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};
-use crate::transport::{ConnectionKeywords, Transport};
+use crate::transport::{ConnectionKeywords, Escalation, Transport};
 use crate::vars::{HostVars, settled};
 
+use super::escalation::unless_logged_in;
 use super::item::ItemDelegate;
 
 /// The task's `remote_user`, `port` and `connection`, rendered once for the task against its
@@ -200,15 +201,31 @@ pub(super) fn delegate_for(
 /// its delegate's own variables (`delegate_vars`) or, for an item that runs on `host` itself,
 /// from the task's. Such an item escalates on its own link, so it carries the task's escalation
 /// when it has none of its own.
+///
+/// Each escalation is then weighed against the connection it runs over, see
+/// [`super::escalation::unless_logged_in`], and the task's own comes back weighed against the
+/// task's connection: `target` names the delegate the whole task runs on, if any.
 pub(super) fn item_transports(
     items: &mut [super::Item],
     (host, own): (&str, &HostVars),
     (defaults, keywords): (&crate::transport::ConnectionDefaults, &ConnectionKeywords),
-    escalation: Option<&crate::transport::Escalation>,
+    (escalation, target): (Option<Escalation>, Option<&(String, HostVars)>),
     delegate_vars: impl Fn(&str, bool) -> HostVars,
-) {
+) -> Option<Escalation> {
+    let weigh = |escalation: Option<Escalation>, transport: Option<&Transport>| {
+        unless_logged_in(escalation, transport, defaults)
+    };
+    let task_link = match target {
+        Some((name, vars)) => Transport::for_task(name, vars, defaults, keywords).ok(),
+        None => items
+            .first()
+            .and_then(|item| Transport::for_task(host, &item.vars, defaults, keywords).ok()),
+    };
     for item in items {
         let Some(delegate) = item.delegate.as_deref_mut() else {
+            if let Some(own) = item.escalation.take() {
+                item.escalation = Some(weigh(own, task_link.as_ref()));
+            }
             continue;
         };
         let resolved = match &delegate.name {
@@ -220,9 +237,11 @@ pub(super) fn item_transports(
             ),
             None => Transport::for_task(host, own, defaults, keywords),
         };
+        let own = item.escalation.take().unwrap_or_else(|| escalation.clone());
+        item.escalation = Some(weigh(own, resolved.as_ref().ok()));
         delegate.transport = Some(resolved.map_err(|err| format!("{err:#}")));
-        item.escalation.get_or_insert_with(|| escalation.cloned());
     }
+    weigh(escalation, task_link.as_ref())
 }
 
 /// Fails every item of an action plugin's task that delegates apart from the others: the plugin

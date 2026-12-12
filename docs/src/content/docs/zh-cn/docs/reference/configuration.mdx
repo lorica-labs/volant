@@ -1,5 +1,5 @@
 ---
-sourceHash: f8019bf97511
+sourceHash: 4e2f407d4411
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -228,6 +228,18 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
   未给出 `--encrypt-vault-id` 时，`volant vault encrypt` 使用的 vault id。见 [Vault](/zh-cn/docs/variables/vault/#加密和查看文件)。
 </Option>
 
+<Option name="vault_identity" id="defaults-vault-identity" default="default" env="ANSIBLE_VAULT_IDENTITY">
+  未给出标签的密码（例如 `--vault-password-file` 给出的密码）以及 `1.1` 头部所用的标签。见 [Vault](/docs/variables/vault/)。
+</Option>
+
+<Option name="vault_id_match" id="defaults-vault-id-match" env="ANSIBLE_VAULT_ID_MATCH">
+  设为任何非空值时，只有与加密值标签相同的密码才能打开它。
+</Option>
+
+<Option name="vault_encrypt_salt" id="defaults-vault-encrypt-salt" env="ANSIBLE_VAULT_ENCRYPT_SALT">
+  每次加密用它代替随机盐，因此相同的文本和密码得到相同的密文。
+</Option>
+
 <Option name="editor" id="defaults-editor" env="ANSIBLE_EDITOR, EDITOR">
   `volant vault create` 和 `edit` 运行的编辑器。最后设置的环境变量优先，其次是文件，最后是 `vi`。见 [Vault](/zh-cn/docs/variables/vault/#创建编辑和更换文件密钥)。
 </Option>
@@ -336,6 +348,10 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
   传给该程序的标志，取代 `sudo` 的 `-H`，`su` 则默认没有标志。空值表示完全不带标志。
 </Option>
 
+<Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
+  即使 `become_user` 就是连接登录的用户也照样提权。默认关闭：这样的任务会像在 ansible-core 中一样不提权运行。`y`、`yes`、`on`、`true`、`t` 和 `1` 以外的词都视为关闭。
+</Option>
+
 ## [ssh_connection]
 
 <Option name="usetty" id="ssh-connection-usetty" default="true" env="ANSIBLE_SSH_USETTY">
@@ -362,6 +378,7 @@ ansible-core 的这些设置在这里不会改变任何行为。
 - `agnostic_become_prompt` 改变 `sudo` 提示符的文本，而 Volant 使用自己的提示符。
 - `log_filter` 过滤 Python 日志记录器，控制节点上没有这样的记录器。
 - `become_plugins` 指定 become 插件目录。Volant 只运行它认识的提权方式。
+- `[connection] ssh_agent`、`ssh_agent_executable` 和 `ssh_agent_key_lifetime`，以及主机在 `ansible_ssh_private_key` 或 `ansible_private_key` 中给出的密钥及其口令。ansible-core 会启动或接入一个 `ssh-agent` 并把该密钥载入其中。要做到同样的事，需要一个 agent 客户端和密钥解析器，或者把私钥写到磁盘上。`ssh` 会读取 `SSH_AUTH_SOCK` 指向的 agent，所以请在运行前用 `ssh-add` 载入密钥，或把它放在 `ansible_ssh_private_key_file` 指向的文件里。设置了 `ansible_ssh_private_key` 的主机会用 `ssh` 找到的密钥连接；ansible-core 在 `ssh_agent` 保持 `none` 时会把这样的主机报告为不可达。
 
 ## [volant]
 

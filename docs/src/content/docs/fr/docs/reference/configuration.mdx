@@ -1,5 +1,5 @@
 ---
-sourceHash: f8019bf97511
+sourceHash: 4e2f407d4411
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -228,6 +228,18 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
   L'identifiant vault que `volant vault encrypt` utilise quand `--encrypt-vault-id` n'est pas donné. Voir [Vault](/fr/docs/variables/vault/#chiffrer-et-afficher-des-fichiers).
 </Option>
 
+<Option name="vault_identity" id="defaults-vault-identity" default="default" env="ANSIBLE_VAULT_IDENTITY">
+  Le label d'un mot de passe qui n'en a pas, comme celui d'un `--vault-password-file`, et celui d'un en-tête `1.1`. Voir [Vault](/docs/variables/vault/).
+</Option>
+
+<Option name="vault_id_match" id="defaults-vault-id-match" env="ANSIBLE_VAULT_ID_MATCH">
+  Avec toute valeur non vide, seul le mot de passe placé sous le label d'une valeur chiffrée l'ouvre.
+</Option>
+
+<Option name="vault_encrypt_salt" id="defaults-vault-encrypt-salt" env="ANSIBLE_VAULT_ENCRYPT_SALT">
+  Le sel que prend chaque chiffrement à la place d'un sel aléatoire : le même texte et le même mot de passe donnent alors le même texte chiffré.
+</Option>
+
 <Option name="editor" id="defaults-editor" env="ANSIBLE_EDITOR, EDITOR">
   L'éditeur que `volant vault create` et `edit` lancent. La dernière variable définie l'emporte, puis le fichier, puis `vi`. Voir [Vault](/fr/docs/variables/vault/#créer-modifier-et-rechiffrer-des-fichiers).
 </Option>
@@ -336,6 +348,10 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
   Les options données à ce programme, à la place de `-H` pour `sudo` et d'aucune pour `su`. Une valeur vide ne donne aucune option.
 </Option>
 
+<Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
+  Élever les privilèges même quand `become_user` est l'utilisateur sous lequel la connexion se connecte. Désactivé par défaut : une telle tâche s'exécute alors sans élévation, comme dans ansible-core. Un mot autre que `y`, `yes`, `on`, `true`, `t` et `1` vaut désactivé.
+</Option>
+
 ## [ssh_connection]
 
 <Option name="usetty" id="ssh-connection-usetty" default="true" env="ANSIBLE_SSH_USETTY">
@@ -362,6 +378,7 @@ Ces paramètres d'ansible-core ne changent rien ici.
 - `agnostic_become_prompt` change le texte de l'invite de `sudo`, et Volant définit la sienne.
 - `log_filter` filtre les loggers Python, et le contrôleur n'en a aucun.
 - `become_plugins` désigne un répertoire de plugins become. Volant n'exécute que les méthodes qu'il connaît.
+- `[connection] ssh_agent`, `ssh_agent_executable` et `ssh_agent_key_lifetime`, ainsi que la clé qu'un hôte donne dans `ansible_ssh_private_key` ou `ansible_private_key` avec sa phrase de passe. ansible-core lance ou rejoint un `ssh-agent` et y charge cette clé. Faire de même demanderait un client d'agent et un lecteur de clés, ou une clé privée écrite sur disque. `ssh` lit l'agent que désigne `SSH_AUTH_SOCK` : chargez la clé avec `ssh-add` avant l'exécution, ou gardez-la dans un fichier désigné par `ansible_ssh_private_key_file`. Un hôte qui fixe `ansible_ssh_private_key` se connecte avec les clés que `ssh` trouve. ansible-core, avec `ssh_agent` laissé à `none`, déclare un tel hôte injoignable.
 
 ## [volant]
 

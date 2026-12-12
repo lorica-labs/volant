@@ -104,6 +104,9 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
                         config.become_exe = Some(exe.to_string());
                     }
                 }
+                "become_allow_same_user" => {
+                    config.become_allow_same_user = callback_flag(value);
+                }
                 // A blank `become_flags =` is kept: the reference then runs the program with no
                 // flags at all, its own defaults included.
                 "become_flags" => config.become_flags = Some(value.trim().to_string()),

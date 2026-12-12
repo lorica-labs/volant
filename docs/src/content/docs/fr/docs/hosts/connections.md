@@ -1,5 +1,5 @@
 ---
-sourceHash: dafb40f7eefe
+sourceHash: 80ab706788fa
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---
@@ -395,6 +395,8 @@ sudo -H <form> -u <user> -- volant-agent
 `<form>` est `-n` ou `-k -S -p ''`, selon une sonde décrite plus bas. Volant ajoute `-H` seulement quand aucun `become_flags` n'est défini : une liste d'options le remplace. Les tâches qui n'élèvent pas leurs privilèges continuent d'utiliser l'agent non privilégié. L'agent lui-même ne sait rien de l'élévation. La [fiche de décision 0004](/fr/docs/decisions/0004-become-runs-a-second-agent-under-sudo/) explique pourquoi.
 
 L'agent élevé est gardé jusqu'à la fin du play : un play de tâches élevées paie donc `sudo` une fois par hôte.
+
+Une tâche qui deviendrait l'utilisateur sous lequel la connexion se connecte déjà s'exécute sans élévation, comme sous ansible-core. Cet utilisateur est `ansible_user`, le mot-clé `remote_user` ou `-u` pour une connexion distante, et l'utilisateur du contrôleur sur `local`. Une connexion sans utilisateur défini monte toujours en privilèges. `become_allow_same_user` force l'élévation dans tous les cas.
 
 Sur une connexion `local`, `sudo` tourne comme le lance la connexion `local` d'ansible-core. Il n'y a pas de sonde : l'agent démarre derrière un shell qui affiche d'abord une ligne de succès, comme la commande d'ansible-core affiche son `BECOME-SUCCESS-<random>`, donc rien de ce qu'un wrapper `become_exe` affiche d'abord n'est lu comme la sortie de l'agent. Avec un mot de passe, `sudo` reçoit `-S -p "[sudo via ansible, key=<random>] password:"`, et le mot de passe part quand cette invite s'affiche sur stdout ou stderr. Sans mot de passe, il reçoit `-S -n`. `ansible_local_become_success_timeout` limite l'attente de la ligne de succès, 10 secondes par défaut. Une tâche `raw` qui s'élève par cet agent montre dans son `stderr` ce que `sudo` y a affiché après l'invite. Avec `ansible_local_become_strip_preamble: false`, elle montre tout ce que les deux flux ont dit avant le démarrage de l'agent, invite et ligne de succès comprises, et ces tâches ont un agent à elles.
 

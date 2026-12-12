@@ -1,5 +1,5 @@
 ---
-sourceHash: dafb40f7eefe
+sourceHash: 80ab706788fa
 title: Verbindungen und become
 description: Wie Volant einen Host erreicht, welche Hostvariablen und ansible.cfg-Einstellungen es liest und wie become über sudo und su funktioniert.
 ---
@@ -395,6 +395,8 @@ sudo -H <form> -u <user> -- volant-agent
 `<form>` ist `-n` oder `-k -S -p ''`, je nach einer Probe, die weiter unten beschrieben wird. Volant fügt `-H` nur hinzu, wenn kein `become_flags` gesetzt ist: Eine Flag-Liste ersetzt es. Tasks ohne Rechteausweitung nutzen weiter den unprivilegierten Agent. Der Agent selbst weiß nichts von der Rechteausweitung. [Entscheidungsdokument 0004](/de/docs/decisions/0004-become-runs-a-second-agent-under-sudo/) erklärt, warum.
 
 Der Agent mit erweiterten Rechten bleibt bis zum Ende des Plays bestehen, sodass ein Play mit solchen Tasks `sudo` pro Host nur einmal bezahlt.
+
+Ein Task, der zu dem Benutzer werden würde, als der sich die Verbindung bereits anmeldet, läuft ohne Rechteerweiterung, wie unter ansible-core. Dieser Benutzer ist bei einer entfernten Verbindung `ansible_user`, das Schlüsselwort `remote_user` oder `-u`, und über `local` der Benutzer des Controllers. Eine Verbindung ohne gesetzten Benutzer erweitert die Rechte weiterhin. `become_allow_same_user` erweitert sie in jedem Fall.
 
 Über eine `local`-Verbindung läuft `sudo` so, wie die `local`-Verbindung von ansible-core es startet. Es gibt keine Probe: Der Agent startet hinter einer Shell, die zuerst eine Erfolgszeile ausgibt, so wie der Befehl von ansible-core sein `BECOME-SUCCESS-<random>` ausgibt, deshalb wird nichts, was ein `become_exe`-Wrapper zuerst ausgibt, als Ausgabe des Agents gelesen. Mit einem Passwort bekommt `sudo` `-S -p "[sudo via ansible, key=<random>] password:"`, und das Passwort geht hinaus, sobald dieser Prompt auf stdout oder stderr erscheint. Ohne Passwort bekommt es `-S -n`. `ansible_local_become_success_timeout` begrenzt das Warten auf die Erfolgszeile, standardmäßig 10 Sekunden. Ein `raw`-Task, der über diesen Agent seine Rechte erweitert, zeigt in seinem `stderr`, was `sudo` dort nach dem Prompt ausgab. Mit `ansible_local_become_strip_preamble: false` zeigt er alles, was beide Streams vor dem Start des Agents ausgaben, einschließlich Prompt und Erfolgszeile, und solche Tasks bekommen einen eigenen Agent.
 

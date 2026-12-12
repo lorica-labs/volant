@@ -1,0 +1,10 @@
+# A collection listed in `collections` that nobody installed warns once per action looked up in
+# it: a module or `include_vars` as the playbook is read, a `meta`, an `include_tasks` or an
+# `include_role` when the play reaches it, even under a `when` that skips it, and the tasks of an
+# included file as the file is read. Listing `ansible.builtin` first changes nothing for those
+# three, which have no action plugin.
+stderr: true
+runs:
+  - args: [-i, inv.ini, warn2.yml]
+  - args: [-i, inv.ini, warn3.yml]
+  - args: [-i, inv.ini, warn4.yml]

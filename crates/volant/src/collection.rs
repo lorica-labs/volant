@@ -45,8 +45,8 @@ fn home(search: &RoleSearch, collection: &str) -> Option<PathBuf> {
         .find(|dir| dir.is_dir())
 }
 
-/// The statements and the pseudo-module the engine answers itself: never looked up in a
-/// collection.
+/// The statements ansible-core's parser takes as written, `BUILTIN_TASKS`, and `import_playbook`:
+/// never looked up in a collection while the playbook is read.
 fn is_statement(module: &str) -> bool {
     matches!(
         module,
@@ -55,9 +55,48 @@ fn is_statement(module: &str) -> bool {
             | "import_tasks"
             | "include_role"
             | "import_role"
-            | "include_vars"
             | "import_playbook"
     )
+}
+
+/// The warnings a task the play reaches raises: measured on ansible-core 2.19.12, the strategy
+/// looks its action up in its `collections` again (`action_loader.get`), and a `meta`, an
+/// `include_tasks` or an `include_role` warns there about a listed collection nobody installed,
+/// as a module does when the playbook is read. A text already shown is not shown again.
+pub(crate) fn reached(task: &PlayTask, search: &RoleSearch) -> Vec<String> {
+    let mut warnings = Vec::new();
+    if matches!(
+        task.module.as_str(),
+        "meta" | "include_tasks" | "include_role"
+    ) {
+        // None of the three has an action plugin, so every listed collection is tried.
+        for collection in task.collections.iter().flatten() {
+            warnings.extend(uninstalled(search, collection, &task.module));
+        }
+    }
+    warnings
+}
+
+/// The reference's warning for `module` looked up in `collection` when nobody installed it.
+fn uninstalled(search: &RoleSearch, collection: &str, module: &str) -> Option<String> {
+    if matches!(collection, "ansible.builtin" | "ansible.legacy")
+        || home(search, collection).is_some()
+    {
+        return None;
+    }
+    let (namespace, _) = collection.split_once('.').unwrap_or((collection, ""));
+    let installed_namespace = search
+        .collections
+        .iter()
+        .any(|base| base.join("ansible_collections").join(namespace).is_dir());
+    let missing = if installed_namespace {
+        collection
+    } else {
+        namespace
+    };
+    Some(format!(
+        "Error loading plugin '{module}': No module named 'ansible_collections.{missing}'"
+    ))
 }
 
 /// Whether the collection at `dir` routes `module` in its `meta/runtime.yml`, as a module or an
@@ -104,20 +143,9 @@ fn resolve(task: &mut PlayTask, search: &RoleSearch, warnings: &mut Vec<String>)
             continue;
         }
         let Some(dir) = home(search, collection) else {
-            let (namespace, _) = collection.split_once('.').unwrap_or((collection, ""));
-            let installed_namespace = search
-                .collections
-                .iter()
-                .any(|base| base.join("ansible_collections").join(namespace).is_dir());
-            let missing = if installed_namespace {
-                collection.as_str()
-            } else {
-                namespace
-            };
-            let warning = format!(
-                "Error loading plugin '{module}': No module named 'ansible_collections.{missing}'"
-            );
-            if !warnings.contains(&warning) {
+            if let Some(warning) = uninstalled(search, collection, module)
+                && !warnings.contains(&warning)
+            {
                 warnings.push(warning);
             }
             continue;

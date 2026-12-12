@@ -1,0 +1,12 @@
+- hosts: h1
+  gather_facts: false
+  collections: [x.y]
+  tasks:
+    - debug: msg=first
+    - import_tasks: inc.yml
+    - import_role: {name: local}
+    - include_vars: {file: v.yml}
+    - meta: noop
+    - include_tasks: inc2.yml
+    - include_role: {name: local}
+    - set_fact: {a: 1}

@@ -1,5 +1,5 @@
 ---
-sourceHash: 4847309baf43
+sourceHash: ac06702ab5c3
 title: Vault
 description: Cómo lee Volant los datos de Ansible Vault, de dónde obtiene las contraseñas y por qué nunca salen del proceso del controlador.
 ---
@@ -16,7 +16,9 @@ Volant lee y escribe los formatos de vault 1.1 y 1.2 de ansible-core 2.19.12. Lo
 | `[defaults] vault_password_file`, `vault_identity_list` | Lo mismo, desde `ansible.cfg`. |
 | `ANSIBLE_VAULT_PASSWORD_FILE`, `ANSIBLE_VAULT_IDENTITY_LIST` | Lo mismo, desde el entorno. |
 
-Cada contraseña se prueba con cada valor cifrado, sea cual sea su etiqueta.
+Cada contraseña se prueba con cada valor cifrado, sea cual sea su etiqueta. `vault_id_match` (`ANSIBLE_VAULT_ID_MATCH`) cambia eso: solo se prueba la contraseña que está bajo la etiqueta del valor. Como en ansible-core, cualquier valor no vacío lo activa, `0` y `False` incluidos.
+
+Una contraseña dada sin etiqueta, y una cabecera `1.1`, están bajo la etiqueta de `vault_identity` (`ANSIBLE_VAULT_IDENTITY`), `default` si no se ajusta.
 
 ## Qué se descifra
 
@@ -40,10 +42,11 @@ Un valor que volvió de un host administrado nunca se descifra con los secretos 
 `volant vault encrypt`, `decrypt` y `view` trabajan sobre los mismos archivos que `ansible-vault`: un archivo cifrado por uno lo lee el otro, con el id por defecto y con una etiqueta.
 
 - `encrypt` sustituye cada archivo por su texto de vault y `decrypt` por su texto en claro. Ambos dejan el resultado con modo `0600` y no imprimen nada; en un terminal escriben `Encryption successful` o `Decryption successful` en el error estándar. Un archivo sin salto de línea final vuelve sin él.
-- La cabecera es `$ANSIBLE_VAULT;1.1;AES256` para el id por defecto y `$ANSIBLE_VAULT;1.2;AES256;LABEL` para otro. `--vault-id LABEL@SOURCE` fija la etiqueta. Con más de un `--vault-id`, `--encrypt-vault-id` (o `vault_encrypt_identity`, `ANSIBLE_VAULT_ENCRYPT_IDENTITY`) elige el que cifra; sin él, el comando sale con el código 5.
+- La cabecera es `$ANSIBLE_VAULT;1.1;AES256` para el id `default` y `$ANSIBLE_VAULT;1.2;AES256;LABEL` para otro. `--vault-id LABEL@SOURCE` fija la etiqueta, y `vault_identity` la fija para una contraseña que no tiene ninguna. Con más de un `--vault-id`, `--encrypt-vault-id` (o `vault_encrypt_identity`, `ANSIBLE_VAULT_ENCRYPT_IDENTITY`) elige el que cifra; sin él, el comando sale con el código 5.
 - `--output FILE` escribe ahí y deja intacto el origen, `--output -` escribe en la salida estándar, y sin nombre de archivo, o con `-`, lee la entrada estándar.
 - `view` imprime el texto en claro de cada archivo. En un terminal pasa por el paginador: `PAGER`, si no `ANSIBLE_PAGER`, si no `[defaults] pager`, si no `less`.
 - Sin ninguna fuente de contraseña, el comando la pide. `encrypt` la pide dos veces, como `New Vault password: ` y `Confirm New Vault password: `.
+- Cada cifrado toma una sal aleatoria. `vault_encrypt_salt` (`ANSIBLE_VAULT_ENCRYPT_SALT`) la fija, también para `edit`, `rekey`, `encrypt_string` y el filtro `vault`.
 - `-v` imprime el archivo de configuración en uso y `-vv` la versión. Las líneas adicionales de `-vvvv` no se imprimen.
 
 ## Crear, editar y recifrar archivos

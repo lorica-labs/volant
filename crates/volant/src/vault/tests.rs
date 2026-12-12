@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use super::format::decrypt_as;
 use super::format::{WIDTH, encrypt_with_salt, envelope, parts, strip_crlf};
 use super::load::{Source, spec, typed_secret};
+use super::policy::Policy;
 use super::*;
 use rstest::rstest;
 
@@ -100,15 +102,18 @@ fn secrets_do_not_show_in_debug() {
 #[case::labelled("dev@pw1", "dev")]
 #[case::empty_label("@pw1", "default")]
 fn a_spec_names_its_label(#[case] text: &str, #[case] label: &str) {
-    assert_eq!(spec(text).0, label);
+    assert_eq!(spec(text, "default").0, label);
 }
 
 #[test]
 fn prompt_is_the_only_source_that_is_not_a_file() {
-    assert_eq!(spec("dev@prompt").1, Source::Prompt);
-    assert_eq!(spec("prompt").1, Source::Prompt);
-    assert_eq!(spec("dev@prompt_ask_vault_pass").1, Source::AskPass);
-    assert_eq!(spec("a@b").1, Source::File("b".into()));
+    assert_eq!(spec("dev@prompt", "default").1, Source::Prompt);
+    assert_eq!(spec("prompt", "default").1, Source::Prompt);
+    assert_eq!(
+        spec("dev@prompt_ask_vault_pass", "default").1,
+        Source::AskPass
+    );
+    assert_eq!(spec("a@b", "default").1, Source::File("b".into()));
 }
 
 #[rstest]
@@ -248,6 +253,64 @@ mod files {
             ..Request::default()
         })
         .unwrap();
-        assert_eq!(got.0, [b"one".to_vec(), b"two".to_vec(), b"three".to_vec()]);
+        let passwords: Vec<_> = got.0.into_iter().map(|(_, secret)| secret).collect();
+        assert_eq!(
+            passwords,
+            [b"one".to_vec(), b"two".to_vec(), b"three".to_vec()]
+        );
     }
+}
+
+fn policy_of(pairs: &[(&str, &str)]) -> Policy {
+    Policy::read(|env, _| {
+        pairs
+            .iter()
+            .find(|(name, _)| *name == env)
+            .map(|(_, v)| (*v).to_string())
+    })
+}
+
+#[rstest]
+#[case::unset(None, false)]
+#[case::empty(Some(""), false)]
+#[case::one(Some("1"), true)]
+#[case::zero_is_text(Some("0"), true)]
+fn any_text_turns_the_id_match_on(#[case] value: Option<&str>, #[case] on: bool) {
+    let pairs: Vec<_> = value
+        .map(|v| ("ANSIBLE_VAULT_ID_MATCH", v))
+        .into_iter()
+        .collect();
+    assert_eq!(policy_of(&pairs).id_match, on);
+}
+
+/// ansible-core 2.19.12: under `vault_id_match` the header's label must be the secret's, and a
+/// 1.1 header is under `vault_identity`.
+#[rstest]
+#[case::off_tries_every_secret("f2.txt", "other", "default", false, true)]
+#[case::other_label("f2.txt", "other", "default", true, false)]
+#[case::same_label("f2.txt", "b", "default", true, true)]
+#[case::no_label_is_the_identity("f11.txt", "myid", "myid", true, true)]
+#[case::no_label_is_not_another("f11.txt", "prod", "default", true, false)]
+fn the_id_match_keeps_a_secret_to_its_label(
+    #[case] name: &str,
+    #[case] label: &str,
+    #[case] identity: &str,
+    #[case] id_match: bool,
+    #[case] opens: bool,
+) {
+    let policy = Policy {
+        id_match,
+        identity: identity.into(),
+        salt: None,
+    };
+    let pw = fixture(if name == "f2.txt" { "pw2" } else { "pw1" });
+    let secrets = Secrets::labelled(vec![(label.into(), pw.trim_ascii().to_vec())]);
+    let got = decrypt_as(&fixture(name), &secrets, &policy);
+    assert_eq!(got.is_ok(), opens);
+}
+
+#[test]
+fn an_empty_label_writes_a_1_1_header() {
+    let text = encrypt_with_salt(b"a", b"pw", Some(""), b"salt");
+    assert!(text.starts_with("$ANSIBLE_VAULT;1.1;AES256\n"));
 }

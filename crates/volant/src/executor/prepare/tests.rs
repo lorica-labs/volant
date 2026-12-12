@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use tokio::sync::watch;
 
 use super::connect::connect_for;
-use super::escalation::{become_for, remove_omit};
+use super::escalation::{become_for, remove_omit, unless_logged_in};
 use super::item::{Item, Prepared};
 use super::loops::flatten_once;
 use super::vars::host_vars;
@@ -926,6 +926,32 @@ fn the_become_password_is_redacted_in_debug_output() {
     let mut d = defaults();
     d.become_password = Some("s3cret".into());
     assert!(!format!("{d:?}").contains("s3cret"));
+}
+
+/// Becoming the user the connection logs in as is no escalation, unless
+/// `become_allow_same_user` asks for one; an unknown login user always escalates.
+#[test]
+fn an_escalation_to_the_login_user_is_dropped() {
+    let to = |user: &str| Escalation {
+        method: BecomeMethod::Sudo,
+        user: user.into(),
+        password: None,
+        exe: Vec::new(),
+        flags: None,
+        prompt_l10n: Vec::new(),
+        chdir: None,
+        keep_preamble: false,
+        success_timeout: None,
+    };
+    let me = crate::transport::login_name();
+    let local = crate::transport::Transport::Local;
+    let mut d = defaults();
+    assert_eq!(unless_logged_in(Some(to(&me)), Some(&local), &d), None);
+    assert!(unless_logged_in(Some(to("someone-else")), Some(&local), &d).is_some());
+    assert!(unless_logged_in(Some(to(&me)), None, &d).is_some());
+    assert!(unless_logged_in(Some(to("")), Some(&local), &d).is_some());
+    d.become_allow_same_user = true;
+    assert!(unless_logged_in(Some(to(&me)), Some(&local), &d).is_some());
 }
 
 #[test]

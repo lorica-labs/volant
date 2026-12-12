@@ -17,6 +17,7 @@ mod escalation;
 mod exec;
 mod fused;
 mod kubectl;
+mod login;
 mod lxd;
 mod names;
 mod paramiko;
@@ -42,6 +43,7 @@ pub use defaults::{
 };
 pub use docker::{DockerSettings, PluginSettings};
 pub use exec::{ExecTarget, KeptFile, Lines};
+pub use login::login_name;
 #[cfg(test)]
 pub(crate) use names::all as connection_variables;
 pub(crate) use names::{first_set, secret_text};

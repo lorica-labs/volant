@@ -25,6 +25,8 @@ pub struct ConnectionDefaults {
     pub become_user: String,
     /// `sudo` or `su`; anything else is refused before a playbook runs.
     pub become_method: String,
+    /// `become_allow_same_user`: escalate even to the user the connection logs in as.
+    pub become_allow_same_user: bool,
     /// `become_exe` and `become_flags` from `ansible.cfg` or the environment, as written.
     pub become_exe: Option<String>,
     pub become_flags: Option<String>,
@@ -59,6 +61,7 @@ impl std::fmt::Debug for ConnectionDefaults {
             .field("become", &self.r#become)
             .field("become_user", &self.become_user)
             .field("become_method", &self.become_method)
+            .field("become_allow_same_user", &self.become_allow_same_user)
             .field("become_exe", &self.become_exe)
             .field("become_flags", &self.become_flags)
             .field("become_password", &redacted(self.become_password.as_ref()))

@@ -1212,3 +1212,22 @@ fn the_transport_comes_from_the_file_and_the_environment() {
     assert_eq!(Config::load().unwrap().transport, None);
     unsafe { std::env::remove_var("ANSIBLE_TRANSPORT") };
 }
+
+/// `become_allow_same_user` is off unless the file or the environment turns it on; an unknown
+/// word reads as off.
+#[test]
+fn become_allow_same_user_comes_from_the_file_and_the_environment() {
+    assert!(!Config::default().become_allow_same_user);
+    let on = "[privilege_escalation]\nbecome_allow_same_user = yes\n";
+    assert!(cfg(on, ".").become_allow_same_user);
+    let unknown = "[privilege_escalation]\nbecome_allow_same_user = maybe\n";
+    assert!(!cfg(unknown, ".").become_allow_same_user);
+    unsafe {
+        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+        std::env::set_var("ANSIBLE_BECOME_ALLOW_SAME_USER", "1");
+    }
+    assert!(Config::load().unwrap().become_allow_same_user);
+    unsafe { std::env::set_var("ANSIBLE_BECOME_ALLOW_SAME_USER", "maybe") };
+    assert!(!Config::load().unwrap().become_allow_same_user);
+    unsafe { std::env::remove_var("ANSIBLE_BECOME_ALLOW_SAME_USER") };
+}

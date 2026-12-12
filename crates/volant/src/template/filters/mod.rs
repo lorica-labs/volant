@@ -94,12 +94,13 @@ pub fn register(
         env,
         "unvault",
         |vault: String, secret: String, kwargs: Kwargs| {
-            let _: Option<String> = kwargs.get("vault_id")?;
+            let id: Option<String> = kwargs.get("vault_id")?;
             kwargs.assert_all_used()?;
             if !crate::vault::is_encrypted(vault.as_bytes()) {
                 return Ok(vault);
             }
-            let secrets = crate::vault::Secrets::new(vec![secret.into_bytes()]);
+            let id = id.unwrap_or_else(|| "filter_default".into());
+            let secrets = crate::vault::Secrets::labelled(vec![(id, secret.into_bytes())]);
             crate::vault::decrypt(vault.as_bytes(), &secrets)
                 .map_err(|_| invalid("Unable to decrypt."))
                 .map(|plain| String::from_utf8_lossy(&plain).into_owned())

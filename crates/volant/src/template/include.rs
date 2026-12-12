@@ -40,6 +40,28 @@ pub(crate) fn widened(entries: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf
         .collect()
 }
 
+/// The failure an include or an import wrapped `err` around, through every level of them.
+pub(super) fn innermost(err: &Error) -> &Error {
+    let mut err = err;
+    while err.kind() == ErrorKind::BadInclude
+        && let Some(inner) = std::error::Error::source(err).and_then(|e| e.downcast_ref::<Error>())
+    {
+        err = inner;
+    }
+    err
+}
+
+/// The text of the included or imported file `err` failed in, found under the search path of
+/// the file render in progress: the read an undefined failure names is in that text.
+pub(super) fn failed_in(err: &Error) -> Option<String> {
+    let inner = innermost(err);
+    if std::ptr::eq(inner, err) {
+        return None;
+    }
+    let paths = SEARCH.with_borrow(Clone::clone)?;
+    std::fs::read_to_string(find(&paths, inner.name()?)?).ok()
+}
+
 /// Loads included files for `env`. Outside a file render the search path is `base_dir`, the
 /// playbook directory.
 pub(super) fn install(env: &mut Environment<'static>, base_dir: PathBuf) {

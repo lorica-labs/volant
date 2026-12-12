@@ -73,6 +73,9 @@ pub struct Config {
     pub r#become: bool,
     pub become_user: String,
     pub become_method: String,
+    /// `become_allow_same_user` or `ANSIBLE_BECOME_ALLOW_SAME_USER`: escalate even to the user
+    /// the connection logs in as. Off by default, as in the reference.
+    pub become_allow_same_user: bool,
     /// `become_exe` and `become_flags`, as written; `None` leaves the method's own program and
     /// flags in place.
     pub become_exe: Option<String>,

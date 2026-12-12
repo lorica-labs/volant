@@ -11,6 +11,7 @@ use ctr::cipher::{KeyIvInit, StreamCipher};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
+use super::policy::{Policy, policy};
 use super::{Secrets, VaultError, is_encrypted};
 
 const CIPHER: &str = "AES256";
@@ -58,6 +59,8 @@ fn hex(bytes: &[u8]) -> String {
 /// The pieces of vault data that need no secret to read.
 pub(super) struct Envelope {
     cipher: String,
+    /// The fourth field of the header, which a 1.1 header does not have.
+    label: Option<String>,
     /// The outer hex decoded: `hex(salt) "\n" hex(hmac) "\n" hex(ciphertext)`.
     pub(super) body: Vec<u8>,
 }
@@ -80,6 +83,7 @@ pub(super) fn envelope(data: &[u8]) -> Result<Envelope, VaultError> {
         .collect();
     Ok(Envelope {
         cipher: (*cipher).to_string(),
+        label: fields.get(3).map(|l| l.trim().to_string()),
         body: unhex(&hexed)?,
     })
 }
@@ -163,6 +167,14 @@ fn open(secret: &[u8], salt: &[u8], mac: &[u8], ciphertext: &[u8]) -> Option<Vec
 
 /// Decrypts vault data with the first of `secrets` that fits.
 pub fn decrypt(data: &[u8], secrets: &Secrets) -> Result<Vec<u8>, VaultError> {
+    decrypt_as(data, secrets, policy())
+}
+
+pub(super) fn decrypt_as(
+    data: &[u8],
+    secrets: &Secrets,
+    policy: &Policy,
+) -> Result<Vec<u8>, VaultError> {
     let envelope = envelope(data)?;
     if envelope.cipher != CIPHER {
         return Err(VaultError(format!(
@@ -183,15 +195,30 @@ pub fn decrypt(data: &[u8], secrets: &Secrets) -> Result<Vec<u8>, VaultError> {
     secrets
         .0
         .iter()
-        .find_map(|secret| open(secret, &salt, &mac, &ciphertext))
+        .filter(|(label, _)| {
+            !policy.id_match || label == envelope.label.as_ref().unwrap_or(&policy.identity)
+        })
+        .find_map(|(_, secret)| open(secret, &salt, &mac, &ciphertext))
         .ok_or_else(|| {
             VaultError("Decryption failed (no vault secrets were found that could decrypt)".into())
         })
 }
 
-/// Encrypts `plain` with a fresh random salt. `id` other than `default` gives a 1.2 header.
+/// The label vault data is under: its header's, else `vault_identity`.
+pub fn label_of(data: &[u8]) -> String {
+    envelope(data)
+        .ok()
+        .and_then(|e| e.label)
+        .unwrap_or_else(|| policy().identity.clone())
+}
+
+/// Encrypts `plain` with `vault_encrypt_salt`, else a fresh random salt. An `id` that is neither
+/// empty nor `default` gives a 1.2 header.
 pub fn encrypt(plain: &[u8], secret: &[u8], id: Option<&str>) -> Result<String, VaultError> {
     use std::io::Read as _;
+    if let Some(salt) = &policy().salt {
+        return Ok(encrypt_with_salt(plain, secret, id, salt.as_bytes()));
+    }
     let mut random = Vec::with_capacity(32);
     std::fs::File::open("/dev/urandom")
         .and_then(|f| f.take(32).read_to_end(&mut random))
@@ -217,7 +244,9 @@ pub fn encrypt_with_salt(plain: &[u8], secret: &[u8], id: Option<&str>, salt: &[
     let body = format!("{}\n{}\n{}", hex(salt), hex(&mac), hex(&buf));
     let hexed = hex(body.as_bytes());
     let header = match id {
-        Some(id) if id != "default" => format!("$ANSIBLE_VAULT;1.2;{CIPHER};{id}"),
+        Some(id) if !id.is_empty() && id != "default" => {
+            format!("$ANSIBLE_VAULT;1.2;{CIPHER};{id}")
+        }
         _ => format!("$ANSIBLE_VAULT;1.1;{CIPHER}"),
     };
     let mut out = header;

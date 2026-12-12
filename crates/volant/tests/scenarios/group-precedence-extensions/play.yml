@@ -1,0 +1,5 @@
+- hosts: web
+  gather_facts: false
+  tasks:
+    - debug:
+        msg: "{{ both }} {{ from_group }} {{ from_file }} {{ cust }} {{ second | default('unread') }} {{ unlisted | default('unread') }}"

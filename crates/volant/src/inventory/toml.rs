@@ -16,7 +16,7 @@ impl InventoryPlugin for Toml {
     }
 
     fn verify(&self, source: &Source) -> bool {
-        super::sources::file_with_extension(source, &[Some("toml")])
+        super::verify::file_with_extension(source, &[Some("toml")])
     }
 
     fn parse(

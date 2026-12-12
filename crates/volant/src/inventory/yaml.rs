@@ -31,10 +31,7 @@ impl InventoryPlugin for YamlInventory {
     }
 
     fn verify(&self, source: &Source) -> bool {
-        super::sources::file_with_extension(
-            source,
-            &[None, Some("yaml"), Some("yml"), Some("json")],
-        )
+        super::verify::yaml_file(source, &[])
     }
 
     fn parse(

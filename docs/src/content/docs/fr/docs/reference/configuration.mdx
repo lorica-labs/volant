@@ -1,5 +1,5 @@
 ---
-sourceHash: 4e2f407d4411
+sourceHash: 46b27776c5c8
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -138,6 +138,14 @@ Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution con
 
 <Option name="hash_behaviour" id="defaults-hash-behaviour" default="replace" env="ANSIBLE_HASH_BEHAVIOUR">
   `merge` pose un mapping sur un mapping de même nom clé par clé, entre deux sources de variables quelles qu'elles soient et entre deux sources d'inventaire. `replace` garde entière la valeur de la source la plus haute. L'option est dépréciée dans Ansible, qui la respecte encore sans afficher d'avertissement.
+</Option>
+
+<Option name="precedence" id="defaults-precedence" env="ANSIBLE_PRECEDENCE">
+  Les sources de variables de groupe, fusionnées dans l'ordre écrit : `all_inventory`, `groups_inventory`, `all_plugins_inventory`, `all_plugins_play`, `groups_plugins_inventory` et `groups_plugins_play`. Une source omise n'est pas lue, et un nom inconnu reçoit un avertissement. Voir [Priorité et facts](/docs/variables/precedence/).
+</Option>
+
+<Option name="yaml_valid_extensions" id="defaults-yaml-valid-extensions" default=".yml, .yaml, .json" env="ANSIBLE_YAML_FILENAME_EXT">
+  Les extensions des fichiers de `group_vars` et `host_vars`, dans l'ordre où un nom est cherché avec elles, et celles des fichiers qu'acceptent les plugins d'inventaire `yaml` et `constructed`. Les fichiers de rôle et `include_vars` gardent leurs propres listes, comme dans ansible-core.
 </Option>
 
 <Option name="force_handlers" id="defaults-force-handlers" default="false" flag="--force-handlers" env="ANSIBLE_FORCE_HANDLERS">

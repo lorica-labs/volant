@@ -1,5 +1,5 @@
 ---
-sourceHash: 4e2f407d4411
+sourceHash: 46b27776c5c8
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -138,6 +138,14 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="hash_behaviour" id="defaults-hash-behaviour" default="replace" env="ANSIBLE_HASH_BEHAVIOUR">
   `merge` legt ein Mapping Schlüssel für Schlüssel über ein gleichnamiges Mapping, zwischen je zwei Variablenquellen und zwischen zwei Inventory-Quellen. `replace` behält den Wert der höheren Quelle ganz. Die Option ist in Ansible veraltet, wird dort aber noch beachtet, ohne Warnung.
+</Option>
+
+<Option name="precedence" id="defaults-precedence" env="ANSIBLE_PRECEDENCE">
+  Die Quellen der Gruppenvariablen, in der geschriebenen Reihenfolge zusammengeführt: `all_inventory`, `groups_inventory`, `all_plugins_inventory`, `all_plugins_play`, `groups_plugins_inventory` und `groups_plugins_play`. Eine ausgelassene Quelle wird nicht gelesen, und ein unbekannter Name erhält eine Warnung. Siehe [Rangfolge und Facts](/docs/variables/precedence/).
+</Option>
+
+<Option name="yaml_valid_extensions" id="defaults-yaml-valid-extensions" default=".yml, .yaml, .json" env="ANSIBLE_YAML_FILENAME_EXT">
+  Die Endungen der Dateien in `group_vars` und `host_vars`, in der Reihenfolge, in der ein Name damit gesucht wird, und die der Dateien, die die Inventory-Plugins `yaml` und `constructed` annehmen. Rollendateien und `include_vars` behalten wie in ansible-core ihre eigenen Listen.
 </Option>
 
 <Option name="force_handlers" id="defaults-force-handlers" default="false" flag="--force-handlers" env="ANSIBLE_FORCE_HANDLERS">

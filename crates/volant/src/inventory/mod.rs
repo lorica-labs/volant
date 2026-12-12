@@ -23,6 +23,7 @@ mod sources;
 mod toml;
 mod toml_write;
 mod unsafe_text;
+mod verify;
 mod yaml;
 
 pub use layering::Layering;

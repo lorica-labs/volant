@@ -1,0 +1,6 @@
+all:
+  vars: {both: inventory_all}
+web:
+  vars: {both: inventory_group, from_group: inventory_group, from_file: inventory_group}
+  hosts:
+    localhost: {ansible_connection: local}

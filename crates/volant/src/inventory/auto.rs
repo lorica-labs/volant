@@ -17,7 +17,7 @@ impl InventoryPlugin for Auto {
     }
 
     fn verify(&self, source: &Source) -> bool {
-        super::sources::file_with_extension(source, &[Some("yml"), Some("yaml")])
+        super::verify::file_with_extension(source, &[Some("yml"), Some("yaml")])
     }
 
     fn parse(

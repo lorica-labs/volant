@@ -372,7 +372,7 @@ fn argument_spec(role: &Path, entry: &str) -> anyhow::Result<ArgumentSpec> {
     // `argument_specs` wins beside one of them and is never read alone. With none of them it
     // reads the `argument_specs` of the role's metadata, `meta/main.yml`.
     let base = role.join("meta");
-    let own_file = [".yml", ".yaml", ".json"]
+    let own_file = crate::vars::yaml_extensions()
         .iter()
         .any(|ext| base.join(format!("argument_specs{ext}")).exists());
     let files = if own_file {

@@ -475,24 +475,5 @@ impl Chain<'_, '_> {
     }
 }
 
-/// `verify_file` of a plugin that reads files: the base check plus the extensions it takes,
-/// `None` standing for a name without one.
-pub(super) fn file_with_extension(source: &Source, extensions: &[Option<&str>]) -> bool {
-    let ext = source.path().extension().map(|e| e.to_string_lossy());
-    source.readable_file() && extensions.contains(&ext.as_deref())
-}
-
-#[cfg(unix)]
-pub(super) fn executable(source: &Source) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    source.readable_file()
-        && std::fs::metadata(source.path()).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
-}
-
-#[cfg(not(unix))]
-pub(super) fn executable(_source: &Source) -> bool {
-    false
-}
-
 #[cfg(test)]
 mod tests;

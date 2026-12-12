@@ -1,5 +1,5 @@
 ---
-sourceHash: a9661c6c74f2
+sourceHash: 798c17477b87
 title: 优先级与 facts
 description: 两个来源定义同一个变量时哪个胜出、魔法变量，以及 facts 如何收集、命名和缓存。
 ---
@@ -23,6 +23,8 @@ description: 两个来源定义同一个变量时哪个胜出、魔法变量，�
 13. `set_fact` 和已注册的结果
 14. role 参数，以及动态 include 语句的 `vars:`
 15. `--extra-vars`
+
+`precedence`（`ANSIBLE_PRECEDENCE`）可调整第 2 到第 4 项的顺序，未列出的来源完全不读取。`yaml_valid_extensions`（`ANSIBLE_YAML_FILENAME_EXT`）设置 `group_vars` 或 `host_vars` 文件可以使用的扩展名。
 
 vars 插件为 `all`、主机所在的每个组以及主机本身给出变量，并与同一目录下的 `group_vars` 和 `host_vars` 文件一起排序：这些文件由 `host_group_vars` 读取，它本身也是一个 vars 插件。`vars_plugins/` 目录中的插件在 `host_group_vars` 之前运行，所以文件胜过它。在 `vars_plugins_enabled` 中排在 `host_group_vars` 之后的插件在它之后运行并胜出。除 `host_group_vars` 外，所有 vars 插件都通过 ansible-core 运行。设置 `run_vars_plugins = start` 时，vars 插件只在读取 inventory 时运行一次：它们给出的值按 inventory 变量排序，playbook 目录下的 `group_vars` 和 `host_vars` 不会被读取，与 ansible-core 相同。
 

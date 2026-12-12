@@ -1,5 +1,5 @@
 ---
-sourceHash: a9661c6c74f2
+sourceHash: 798c17477b87
 title: Priorité et facts
 description: Quelle source l'emporte quand deux définissent la même variable, les variables magiques, et comment les facts sont collectés, nommés et mis en cache.
 ---
@@ -23,6 +23,8 @@ Quand deux sources définissent la même variable, celle qui est plus bas dans c
 13. `set_fact` et les résultats enregistrés
 14. Les paramètres de rôle, et les `vars:` d'une instruction d'include dynamique
 15. `--extra-vars`
+
+`precedence` (`ANSIBLE_PRECEDENCE`) réordonne les points 2 à 4, et une source qu'il ne nomme pas n'est pas lue du tout. `yaml_valid_extensions` (`ANSIBLE_YAML_FILENAME_EXT`) fixe les extensions qu'un fichier de `group_vars` ou `host_vars` peut porter.
 
 Un plugin de vars répond pour `all`, pour chaque groupe de l'hôte et pour l'hôte lui-même, et se range avec les fichiers `group_vars` et `host_vars` du même répertoire : ces fichiers sont lus par `host_group_vars`, qui est lui aussi un plugin de vars. Un plugin d'un répertoire `vars_plugins/` passe avant `host_group_vars`, donc les fichiers l'emportent sur lui. Un plugin placé après `host_group_vars` dans `vars_plugins_enabled` passe après et l'emporte. Tous les plugins de vars sauf `host_group_vars` s'exécutent par ansible-core. Avec `run_vars_plugins = start`, les plugins de vars s'exécutent une seule fois, à la lecture de l'inventaire : ce qu'ils renvoient compte comme des variables d'inventaire, et les `group_vars` et `host_vars` du répertoire du playbook ne sont pas lus, comme dans ansible-core.
 

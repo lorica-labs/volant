@@ -1,5 +1,5 @@
 ---
-sourceHash: a9661c6c74f2
+sourceHash: 798c17477b87
 title: Rangfolge und Facts
 description: Welche Quelle gewinnt, wenn zwei dieselbe Variable definieren, die magischen Variablen und wie Facts gesammelt, benannt und zwischengespeichert werden.
 ---
@@ -23,6 +23,8 @@ Definieren zwei Quellen dieselbe Variable, gewinnt die, die in dieser Liste weit
 13. `set_fact` und registrierte Ergebnisse
 14. Rollenparameter und die `vars:` einer dynamischen Include-Anweisung
 15. `--extra-vars`
+
+`precedence` (`ANSIBLE_PRECEDENCE`) ordnet die Punkte 2 bis 4 um, und eine nicht genannte Quelle wird gar nicht gelesen. `yaml_valid_extensions` (`ANSIBLE_YAML_FILENAME_EXT`) legt fest, welche Endungen eine Datei in `group_vars` oder `host_vars` haben darf.
 
 Ein Vars-Plugin antwortet für `all`, für jede Gruppe des Hosts und für den Host selbst und reiht sich bei den `group_vars`- und `host_vars`-Dateien desselben Verzeichnisses ein: Diese Dateien liest `host_group_vars`, selbst ein Vars-Plugin. Ein Plugin in einem `vars_plugins/`-Verzeichnis läuft vor `host_group_vars`, die Dateien gewinnen also gegen es. Ein Plugin, das in `vars_plugins_enabled` nach `host_group_vars` steht, läuft danach und gewinnt. Jedes Vars-Plugin außer `host_group_vars` läuft über ansible-core. Mit `run_vars_plugins = start` laufen die Vars-Plugins einmal, sobald das Inventory gelesen ist: Was sie liefern, zählt als Inventory-Variable, und `group_vars` und `host_vars` des Playbook-Verzeichnisses werden nicht gelesen, wie in ansible-core.
 

@@ -13,6 +13,7 @@ use super::is_data_name;
 #[cfg(test)]
 use super::load::extend;
 use super::load::extend_except;
+use super::settings::{From, Source};
 use super::{Added, HostEntry, HostFacts, HostSources, Scope, VarStore, VarsFiles};
 use crate::tags::Tagged;
 use crate::template::HOSTVARS_KEYS;
@@ -256,7 +257,10 @@ impl VarStore {
         // first, so the merged inventory view is applied first and the files after. Measured on
         // ansible-core 2.19.12, a playbook `group_vars/all` file beats a child group's variable
         // in the inventory file.
-        if let Some(inv) = self.inventory_vars.get(host) {
+        let order = super::settings::precedence();
+        if let Some(order) = order {
+            self.group_layers(&mut vars, host, order);
+        } else if let Some(inv) = self.inventory_vars.get(host) {
             vars.extend(inv);
         } else if self.is_implicit_localhost(host) {
             // Measured on ansible-core 2.19.12: the implicit `localhost` is in no group, and it
@@ -265,13 +269,18 @@ impl VarStore {
             all.remove("ansible_group_priority");
             vars.extend(&all);
         }
-        for files in &self.group_files {
+        let files = if order.is_some() {
+            &[][..]
+        } else {
+            &self.group_files[..]
+        };
+        for files in files {
             if let Some(all) = files.get("all") {
                 vars.extend(all);
             }
         }
         if let Some(names) = self.group_names.get(host) {
-            for files in &self.group_files {
+            for files in files {
                 for name in names {
                     if let Some(group) = files.get(name) {
                         vars.extend(group);
@@ -322,6 +331,37 @@ impl VarStore {
             }
         }
         vars
+    }
+
+    /// The group variables of `host` in the order `precedence` names their sources.
+    fn group_layers(&self, vars: &mut Tagged, host: &str, order: &[Source]) {
+        // The playbook's `group_vars` are the last root, with the vars plugins' maps beside it.
+        let (before, after) = self.plugin_layout();
+        let play = self.group_files.len().saturating_sub(before + 1 + after);
+        let groups = self.group_names.get(host).map_or(&[][..], Vec::as_slice);
+        let all = ["all".to_string()];
+        for source in order {
+            let names = if source.all { &all[..] } else { groups };
+            let files = match source.from {
+                From::Inventory => {
+                    for name in names {
+                        let mut own = self.dynamic.tagged_group_vars(name);
+                        own.remove("ansible_group_priority");
+                        vars.extend(&own);
+                    }
+                    continue;
+                }
+                From::InventoryFiles => &self.group_files[..play],
+                From::PlayFiles => &self.group_files[play..],
+            };
+            for files in files {
+                for name in names {
+                    if let Some(found) = files.get(name) {
+                        vars.extend(found);
+                    }
+                }
+            }
+        }
     }
 
     /// What other hosts see of one host: inventory sources, its facts, then extra vars, and its

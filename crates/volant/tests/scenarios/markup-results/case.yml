@@ -1,0 +1,2 @@
+# A result that holds a `Markup` value, from `escape` or `safe`, is stored as its text with ansible-core 2.19.12's warning at the template: a task argument, a loop and a `debug: var` expression.
+args: [-i, inv.ini, play.yml]

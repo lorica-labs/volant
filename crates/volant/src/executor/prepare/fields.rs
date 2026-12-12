@@ -162,7 +162,13 @@ pub(super) fn render_rest(
             "Using a template for task args is unsafe in some situations (see https://docs.ansible.com/ansible/devel/reference_appendices/faq.html#argsplat-unsafe).{place}"
         ));
     }
+    crate::template::take_markup_keys();
     let (args, args_untrusted, args_tags) = render_args(task, plan, templar, vars)?;
+    for key in crate::template::take_markup_keys() {
+        warnings.push(markup_warning(
+            task.value_origins.get(&format!("args.{key}")),
+        ));
+    }
     // Per item, against the item's own variables: the reference evaluates the conditional
     // before it renders the task's keywords.
     let ignore_errors = match &task.ignore_errors {
@@ -476,4 +482,12 @@ pub(super) fn failed_fields(task: &PlayTask, err: &TemplateError) -> Fields {
         failed.ignore_errors = Some(true);
     }
     failed
+}
+
+/// ansible-core's warning for a template whose result held a `Markup` value, at the template.
+pub(super) fn markup_warning(at: Option<&crate::playbook::Origin>) -> String {
+    let place = at
+        .map(|at| format!("\n{}\n", crate::render::source_context(at)))
+        .unwrap_or_default();
+    format!("{}{place}", crate::template::MARKUP_STORED)
 }

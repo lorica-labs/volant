@@ -240,8 +240,7 @@ Volant refuses a YAML text that it cannot load without risk. The error names the
 - A `{% set x %}...{% endset %}` block whose body prints an expression makes the result a string even when the rest is one expression. A block of text alone keeps the type.
 - `dict` alone and `dict.fromkeys` alone are no result, as in ansible-core (`Type 'type' is unsupported for variable storage.`), and print as `<class 'dict'>` and `<built-in method fromkeys of type object>` inside a text.
 - A `datetime` from `now()` takes part in `+` and `-` with another `datetime` or a `timedelta` and in no other arithmetic, and it lacks the methods `date`, `time`, `astimezone` and `timetuple`.
-- `{% import %}` and `{% from ... import %}` without `with context` still let the macros read the render's variables. Jinja2 keeps them out.
-- A result that is `Markup`, such as `'<b>' | escape`, is stored as plain text without ansible-core's warning `Type 'Markup' is unsupported in variable storage, converting to 'str'.`
+- `{% import %}` and `{% from ... import %}` without `with context` still let the macros read the render's variables. Jinja2 keeps them out. Volant's template engine ties a macro to the render that defined it, so an imported macro cannot be run against an empty set of variables.
 
 ### Template file gaps
 

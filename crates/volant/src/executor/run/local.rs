@@ -376,8 +376,10 @@ fn local_result(
                     return refused;
                 }
                 crate::vault::begin_failures();
+                crate::template::take_markup();
                 let (evaluated, read) =
                     crate::template::watch_play_hosts(|| templar.evaluate_tagged(var, &item.vars));
+                let markup = crate::template::take_markup();
                 if read {
                     crate::playbook::deprecate_play_hosts(task.value_origins.get("var"));
                 }
@@ -390,6 +392,10 @@ fn local_result(
                     // An item whose template did not render is marked; never one a host wrote.
                     Ok((mut v, tree)) => {
                         let mut warned = Vec::new();
+                        if markup {
+                            let at = task.value_origins.get("var");
+                            warned.push(placed_warning(crate::template::MARKUP_STORED, at));
+                        }
                         mark_failed(&mut v, tree.as_ref(), None, &render, &mut 0, &mut warned);
                         if v.as_str() == Some(crate::vars::omit_token()) {
                             v = json!("<<Omit>>");

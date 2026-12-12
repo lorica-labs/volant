@@ -1,0 +1,17 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: {msg: "{{ '<b>' | escape }}"}
+    - debug: {msg: ["{{ '<b>' | escape }}", "{{ '<i>' | escape }}"]}
+    - set_fact: {m: "{{ '<b>' | escape }}"}
+    - debug: {var: m}
+    - debug: {var: "'<b>' | escape"}
+    - debug: {msg: "{{ item }}"}
+      loop: ["{{ '<b>' | escape }}"]
+    - debug: {msg: "{{ ['<b>' | escape] }}"}
+    - debug: {msg: "{{ '<b>' | escape }}"}
+      loop: [1, 2]
+    - debug: {msg: "{{ ('x' | escape) + '<i>' }}"}
+    - debug: {msg: "{{ '<b>' | safe }}"}
+    - debug: {msg: "{{ ('<b>' | escape) ~ '<i>' }}"}
+    - assert: {that: "('<b>' | escape) == '&lt;b&gt;'"}

@@ -1,5 +1,5 @@
 ---
-sourceHash: 2ded6b83d7e3
+sourceHash: b65180d75894
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---
@@ -242,8 +242,7 @@ Volant 会拒绝无法在没有风险的前提下加载的 YAML 文本。错误�
 - 主体中打印了表达式的 `{% set x %}...{% endset %}` 块会让结果成为字符串，即使其余部分是一个表达式。只含文本的块会保留类型。
 - 单独的 `dict` 和单独的 `dict.fromkeys` 不是结果，与 ansible-core 一致（`Type 'type' is unsupported for variable storage.`），在文本中打印为 `<class 'dict'>` 和 `<built-in method fromkeys of type object>`。
 - `now()` 返回的 `datetime` 只能与另一个 `datetime` 或 `timedelta` 进行 `+` 和 `-` 运算，不参与其他算术运算，并且它缺少方法 `date`、`time`、`astimezone` 和 `timetuple`。
-- 不带 `with context` 的 `{% import %}` 和 `{% from ... import %}` 仍让宏读取渲染时的变量，而 Jinja2 不会。
-- `Markup` 类型的结果（例如 `'<b>' | escape`）以普通文本保存，但不会给出 ansible-core 的警告 `Type 'Markup' is unsupported in variable storage, converting to 'str'.`
+- 不带 `with context` 的 `{% import %}` 和 `{% from ... import %}` 仍让宏读取渲染时的变量，而 Jinja2 不会。Volant 的模板引擎把宏绑定到定义它的那次渲染上，因此无法在空变量集下运行导入的宏。
 
 ### 模板文件方面的缺口
 

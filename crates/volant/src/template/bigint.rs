@@ -289,7 +289,12 @@ pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Er
             crate::template::typed_keys::remember(&map, &typed);
             Ok(Json::Object(map))
         }
-        _ => serde_json::to_value(value),
+        _ => {
+            if value.is_safe() {
+                super::markup::note();
+            }
+            serde_json::to_value(value)
+        }
     }
 }
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 2ded6b83d7e3
+sourceHash: b65180d75894
 title: Referenz der Template-Sprache
 description: Die Python-Methoden, String-Regeln, regulären Ausdrücke und Grenzen des Jinja2 von Volant, mit jedem Unterschied zu ansible-core.
 ---
@@ -241,8 +241,7 @@ Volant lehnt einen YAML-Text ab, den es nicht ohne Risiko laden kann. Der Fehler
 - Ein Block `{% set x %}...{% endset %}`, dessen Inhalt einen Ausdruck ausgibt, macht das Ergebnis zu einem String, auch wenn der Rest ein einziger Ausdruck ist. Ein Block nur aus Text behält den Typ.
 - `dict` allein und `dict.fromkeys` allein sind kein Ergebnis, wie in ansible-core (`Type 'type' is unsupported for variable storage.`), und werden in einem Text als `<class 'dict'>` und `<built-in method fromkeys of type object>` ausgegeben.
 - Ein `datetime` aus `now()` nimmt an `+` und `-` mit einem anderen `datetime` oder einem `timedelta` teil und an keiner anderen Arithmetik, und ihm fehlen die Methoden `date`, `time`, `astimezone` und `timetuple`.
-- `{% import %}` und `{% from ... import %}` ohne `with context` lassen die Makros weiterhin die Variablen des Renderns lesen. Jinja2 hält sie davon fern.
-- Ein Ergebnis vom Typ `Markup`, etwa `'<b>' | escape`, wird als einfacher Text gespeichert, ohne die Warnung von ansible-core `Type 'Markup' is unsupported in variable storage, converting to 'str'.`
+- `{% import %}` und `{% from ... import %}` ohne `with context` lassen die Makros weiterhin die Variablen des Renderns lesen. Jinja2 hält sie davon fern. Die Template-Engine von Volant bindet ein Makro an das Rendern, das es definiert hat, daher lässt sich ein importiertes Makro nicht mit einer leeren Variablenmenge ausführen.
 
 ### Lücken bei Template-Dateien
 

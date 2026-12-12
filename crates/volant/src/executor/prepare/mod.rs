@@ -139,6 +139,7 @@ pub(super) fn prepare(
     // decides first, and the error is raised only if the task would run. Any other loop error
     // is raised at once, as there.
     let mut loop_error = None;
+    crate::template::take_markup();
     let listed = match &task.loop_items {
         None => None,
         Some(raw) if let Some(lookup) = &task.loop_with => {
@@ -146,6 +147,9 @@ pub(super) fn prepare(
         }
         Some(raw) => Some(loop_list(templar, task, raw, &base)),
     };
+    if crate::template::take_markup() {
+        warnings.push(fields::markup_warning(task.value_origins.get("loop")));
+    }
     let mut trees = Vec::new();
     let elements: Vec<Option<Value>> = match listed {
         None => vec![None],

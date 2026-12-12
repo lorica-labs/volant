@@ -288,6 +288,67 @@ mod script {
         let out = distro.command("list", &[]).output().unwrap();
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), id);
     }
+
+    /// An extras set is installed once with no dependency resolution, then added to the record,
+    /// and asked for again it changes nothing.
+    #[test]
+    fn an_extras_set_is_installed_once_and_recorded() {
+        let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        let distro = Distro::new(
+            &[],
+            &[("curl", r#"while [ "$1" != -o ]; do shift; done; : > "$2""#)],
+        );
+        let id = manifest().id();
+        let runtime = distro.runtimes().join(&id);
+        let python = runtime.join("python/bin/python3");
+        std::fs::create_dir_all(python.parent().unwrap()).unwrap();
+        std::fs::write(runtime.join("RUNTIME.json"), r#"{"id": "r"}"#).unwrap();
+        let real = Command::new("sh")
+            .args(["-c", "command -v python3"])
+            .output()
+            .unwrap();
+        let real = String::from_utf8_lossy(&real.stdout).trim().to_string();
+        let pip = distro.home.join("pip.log");
+        std::fs::write(
+            &python,
+            format!(
+                "#!/bin/sh
+if [ \"$2\" = -m ]; then echo \"$@\" > {pip}; for last; do :; done; cat \"$last\" >> {pip}; exit 0; fi
+exec {real} \"$@\"
+",
+                pip = pip.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let wheel = Wheel {
+            name: "pywinrm".into(),
+            version: "0.5.0".into(),
+            file: crate::runtime::manifest::Artifact {
+                url: "https://example.invalid/pywinrm-0.5.0-py3-none-any.whl".into(),
+                sha256: empty.into(),
+            },
+        };
+        let mut args = extras_args(&id, "windows", std::slice::from_ref(&wheel)).unwrap();
+        assert_eq!(args[2], "winrm, pypsrp");
+        args[2] = "json".into();
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let installed = || talk(distro.command("extras", &args), |_, _| Ok(()));
+        installed().unwrap();
+        let said = std::fs::read_to_string(&pip).unwrap();
+        assert!(said.contains("--no-deps"), "{said}");
+        assert!(
+            said.contains(&format!("pywinrm==0.5.0 --hash=sha256:{empty}")),
+            "{said}"
+        );
+        let text = std::fs::read_to_string(runtime.join("RUNTIME.json")).unwrap();
+        let record: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(record["id"], "r");
+        assert_eq!(record["extras"]["windows"][0]["version"], "0.5.0");
+        std::fs::remove_file(&pip).unwrap();
+        installed().unwrap();
+        assert!(!pip.exists());
+    }
 }
 
 /// The pinned runtime installed for real into a scratch data home of the distribution.

@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
 use super::install::Installed;
-use super::manifest::Manifest;
+use super::manifest::{Manifest, Wheel};
 
 /// The operations, as one POSIX shell script.
 const SCRIPT: &str = include_str!("wsl.sh");
@@ -71,6 +71,16 @@ fn distribution() -> String {
 /// Windows way.
 pub(crate) fn holds(runtimes: &Path) -> bool {
     cfg!(windows) && !crate::python::crossing::is_windows_absolute(&runtimes.to_string_lossy())
+}
+
+/// `dir` as this controller reads it: a directory of the distribution under
+/// `\\wsl.localhost\<distro>`, any other as it is.
+pub(crate) fn seen(dir: &Path) -> PathBuf {
+    if holds(dir) {
+        crate::python::crossing::path_out(&dir.to_string_lossy().replace('\\', "/"))
+    } else {
+        dir.to_path_buf()
+    }
 }
 
 /// The runtimes directory in the distribution: `$XDG_DATA_HOME/volant/runtime`, else
@@ -145,7 +155,13 @@ pub(crate) fn install_args(manifest: &Manifest, triple: &str) -> Result<Vec<Stri
         manifest.ansible_core.clone(),
         record,
     ];
-    for wheel in &platform.wheels {
+    wheel_args(&platform.wheels, &mut args)?;
+    Ok(args)
+}
+
+/// Each wheel as its name, version, URL, SHA-256 and file name.
+fn wheel_args(wheels: &[Wheel], args: &mut Vec<String>) -> Result<(), String> {
+    for wheel in wheels {
         args.extend([
             wheel.name.clone(),
             wheel.version.clone(),
@@ -154,6 +170,27 @@ pub(crate) fn install_args(manifest: &Manifest, triple: &str) -> Result<Vec<Stri
             wheel.file.filename()?.to_string(),
         ]);
     }
+    Ok(())
+}
+
+/// Installs the extras `set` into the runtime `id` in the distribution, unless its record lists
+/// the set already.
+pub(crate) fn extras(id: &str, set: &str, wheels: &[Wheel]) -> Result<(), String> {
+    let args = extras_args(id, set, wheels)?;
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    talk(command("extras", &args), |_, _| Ok(())).map(drop)
+}
+
+/// The `extras` operation's arguments: the id, the set, the modules it must import, its record
+/// entry, then each wheel.
+pub(crate) fn extras_args(id: &str, set: &str, wheels: &[Wheel]) -> Result<Vec<String>, String> {
+    let mut args = vec![
+        id.to_string(),
+        set.to_string(),
+        super::manifest::imports(set).to_string(),
+        super::extras::listed(wheels).to_string(),
+    ];
+    wheel_args(wheels, &mut args)?;
     Ok(args)
 }
 

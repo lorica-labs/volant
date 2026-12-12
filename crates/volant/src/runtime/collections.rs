@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 /// Where the runtime keeps the collections `volant runtime install --collections` fetched.
 pub(crate) fn dir(runtime: &Path) -> PathBuf {
-    runtime.join("collections")
+    super::wsl::seen(runtime).join("collections")
 }
 
 /// The collections directory of the runtime this release pins, whether or not it exists yet.

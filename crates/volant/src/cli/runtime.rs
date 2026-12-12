@@ -93,13 +93,6 @@ fn execute(command: RuntimeCommand) -> Result<(), String> {
             sha256,
         } => {
             extras::known(&extras)?;
-            if cfg!(windows) && !collections.is_empty() {
-                return Err(
-                    "a Windows controller does not install collections into the runtime \
-                            yet: install them with `volant galaxy collection install`"
-                        .to_owned(),
-                );
-            }
             let done = match &from {
                 Some(file) => {
                     let found = pack::verify(file, sha256.as_deref())?;

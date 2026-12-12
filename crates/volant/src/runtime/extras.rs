@@ -31,7 +31,7 @@ pub(crate) fn known(sets: &[String]) -> Result<(), String> {
 
 /// The sets the runtime in `dir` holds, as its record lists them.
 pub(crate) fn installed_sets(dir: &Path) -> Vec<String> {
-    fs::read_to_string(dir.join(RECORD))
+    fs::read_to_string(super::wsl::seen(dir).join(RECORD))
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         .and_then(|record| Some(record.get("extras")?.as_object()?.keys().cloned().collect()))
@@ -48,13 +48,6 @@ pub(crate) fn install(
     sets: &[String],
 ) -> Result<(), String> {
     known(sets)?;
-    if cfg!(windows) && !sets.is_empty() {
-        return Err(
-            "a Windows controller does not install runtime extras yet: the runtime in WSL has \
-             ansible-core and its own dependencies only"
-                .to_owned(),
-        );
-    }
     let missing = || {
         let have = installed_sets(&runtime.dir);
         sets.iter()
@@ -67,12 +60,21 @@ pub(crate) fn install(
     }
     let triple = host_triple()?;
     let platform = manifest.platform(&triple)?;
+    let pinned = |set: &str| {
+        platform
+            .extras
+            .get(set)
+            .ok_or_else(|| format!("the manifest pins no {set:?} extras for {triple}"))
+    };
+    if super::wsl::holds(runtimes) {
+        for set in missing() {
+            super::wsl::extras(&runtime.id, &set, pinned(&set)?)?;
+        }
+        return Ok(());
+    }
     let _lock = Lock::acquire(&lock_path(runtimes, &runtime.id), WAIT)?;
     for set in missing() {
-        let wheels = platform
-            .extras
-            .get(&set)
-            .ok_or_else(|| format!("the manifest pins no {set:?} extras for {triple}"))?;
+        let wheels = pinned(&set)?;
         eprintln!(
             "Installing the {set:?} runtime extras into {} ...",
             runtime.id
@@ -117,16 +119,6 @@ fn record(dir: &Path, set: &str, wheels: &[Wheel]) -> Result<(), String> {
         fs::read_to_string(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let mut record: Value = serde_json::from_str(&text)
         .map_err(|e| format!("{} is not valid JSON: {e}", path.display()))?;
-    let listed: Vec<Value> = wheels
-        .iter()
-        .map(|wheel| {
-            serde_json::json!({
-                "name": wheel.name,
-                "version": wheel.version,
-                "sha256": wheel.file.sha256,
-            })
-        })
-        .collect();
     let fields = record
         .as_object_mut()
         .ok_or_else(|| format!("{} is not a JSON object", path.display()))?;
@@ -135,7 +127,7 @@ fn record(dir: &Path, set: &str, wheels: &[Wheel]) -> Result<(), String> {
         .or_insert_with(|| Value::Object(Map::new()))
         .as_object_mut()
         .ok_or_else(|| format!("the extras of {} are not a JSON object", path.display()))?
-        .insert(set.to_owned(), Value::Array(listed));
+        .insert(set.to_owned(), listed(wheels));
     let partial = dir.join(format!("{RECORD}.partial"));
     fs::write(&partial, format!("{record:#}\n"))
         .and_then(|()| fs::rename(&partial, &path))
@@ -145,6 +137,20 @@ fn record(dir: &Path, set: &str, wheels: &[Wheel]) -> Result<(), String> {
                 path.display()
             )
         })
+}
+
+/// A set's entry in the record: each wheel's name, version and SHA-256.
+pub(super) fn listed(wheels: &[Wheel]) -> Value {
+    wheels
+        .iter()
+        .map(|wheel| {
+            serde_json::json!({
+                "name": wheel.name,
+                "version": wheel.version,
+                "sha256": wheel.file.sha256,
+            })
+        })
+        .collect()
 }
 
 /// The set a connection plugin needs, by the names ansible-core knows it under.

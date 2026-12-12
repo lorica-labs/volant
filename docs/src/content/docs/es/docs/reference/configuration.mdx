@@ -1,5 +1,5 @@
 ---
-sourceHash: 69e4a89ecdf7
+sourceHash: 816a7dc4848a
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -366,6 +366,7 @@ Estos ajustes de ansible-core no cambian nada aquí.
 - `agnostic_become_prompt` cambia el texto de la petición de contraseña de `sudo`, y Volant define la suya.
 - `log_filter` filtra loggers de Python, y el controlador no tiene ninguno.
 - `become_plugins` indica un directorio de plugins become. Volant solo ejecuta los métodos que conoce.
+- `[connection] ssh_agent`, `ssh_agent_executable` y `ssh_agent_key_lifetime`, y la clave que un host da en `ansible_ssh_private_key` o `ansible_private_key` con su frase de paso. ansible-core arranca o usa un `ssh-agent` y carga esa clave en él. Hacer lo mismo necesitaría un cliente de agente y un lector de claves, o una clave privada escrita en disco. `ssh` lee el agente que indica `SSH_AUTH_SOCK`: carga la clave con `ssh-add` antes de la ejecución, o guárdala en un archivo indicado por `ansible_ssh_private_key_file`. Un host que fija `ansible_ssh_private_key` se conecta con las claves que `ssh` encuentra. ansible-core, con `ssh_agent` en `none`, da ese host por inalcanzable.
 
 ## [volant]
 

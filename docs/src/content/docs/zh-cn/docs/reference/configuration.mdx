@@ -1,5 +1,5 @@
 ---
-sourceHash: 69e4a89ecdf7
+sourceHash: 816a7dc4848a
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -366,6 +366,7 @@ ansible-core 的这些设置在这里不会改变任何行为。
 - `agnostic_become_prompt` 改变 `sudo` 提示符的文本，而 Volant 使用自己的提示符。
 - `log_filter` 过滤 Python 日志记录器，控制节点上没有这样的记录器。
 - `become_plugins` 指定 become 插件目录。Volant 只运行它认识的提权方式。
+- `[connection] ssh_agent`、`ssh_agent_executable` 和 `ssh_agent_key_lifetime`，以及主机在 `ansible_ssh_private_key` 或 `ansible_private_key` 中给出的密钥及其口令。ansible-core 会启动或接入一个 `ssh-agent` 并把该密钥载入其中。要做到同样的事，需要一个 agent 客户端和密钥解析器，或者把私钥写到磁盘上。`ssh` 会读取 `SSH_AUTH_SOCK` 指向的 agent，所以请在运行前用 `ssh-add` 载入密钥，或把它放在 `ansible_ssh_private_key_file` 指向的文件里。设置了 `ansible_ssh_private_key` 的主机会用 `ssh` 找到的密钥连接；ansible-core 在 `ssh_agent` 保持 `none` 时会把这样的主机报告为不可达。
 
 ## [volant]
 

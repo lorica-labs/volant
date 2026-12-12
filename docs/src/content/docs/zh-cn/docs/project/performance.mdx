@@ -183,7 +183,7 @@ Volant 下剩余的时间大部分花在引擎之外：
 - Docker 在 create 期间启动容器，在 destroy 期间停止并删除容器。引擎只是在等待它。
 - 在新机器上第一次运行 `molecule test` 时还要拉取镜像，大小为 268,904,562 字节。recipe 在计时运行之前就拉取了镜像，所以上面的数字不包括这次下载。下载要多久取决于你的网络。
 
-有两处差异出现在日志中，而不在 recap 中。Volant 比 ansible-core 更早轮询 `async_status`，所以 destroy 在等待 docker 时可能多打印一行 `FAILED - RETRYING`。另外，Volant 的各轮运行设置了 `VOLANT_RUNTIME=system`：不设置时，隐式 localhost 会在 Volant 托管的 Python 下运行 docker 驱动的模块，而这个 Python 没有 `docker` 库；ansible-core 则使用虚拟环境中的 Python（[#1422](https://github.com/lorica-labs/volant/issues/1422)）。
+有两处差异出现在日志中，而不在 recap 中。Volant 比 ansible-core 更早轮询 `async_status`，所以 destroy 在等待 docker 时可能多打印一行 `FAILED - RETRYING`。另外，Volant 的各轮运行设置了 `VOLANT_RUNTIME=system`：不设置时，隐式 localhost 会在 Volant 托管的 Python 下运行 docker 驱动的模块，而这个 Python 没有 `docker` 库；ansible-core 则使用虚拟环境中的 Python（[#1422](https://github.com/lorica-labs/volant/issues/1422)）。`ansible-playbook` 链接现在也使用虚拟环境中的 Python。
 
 ### 复现 Molecule 的数字
 

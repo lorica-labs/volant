@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 
-use super::{CacheFailure, untag};
+use super::CacheFailure;
 use crate::bridge::Bridge;
 
 /// One plugin, by the name a setting gives it.
@@ -51,11 +51,11 @@ impl PythonCache {
         Ok(answer.get("facts").and_then(Value::as_object).cloned())
     }
 
-    /// The plugin gets the facts plain: the tags of [`super::tag`] are the `jsonfile` file's.
+    /// `facts` in the tagged form of [`super::tag`]: the helper hands the plugin the values
+    /// that form describes, as ansible-core's tagged values.
     pub(super) fn write(&self, host: &str, facts: &Map<String, Value>) -> std::io::Result<()> {
-        let plain = untag(Value::Object(facts.clone()));
         self.bridge
-            .cache(&self.plugin, &json!(["set", host, plain]))
+            .cache(&self.plugin, &json!(["set", host, facts]))
             .map(drop)
             .map_err(std::io::Error::other)
     }

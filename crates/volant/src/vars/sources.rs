@@ -27,6 +27,8 @@ pub struct HostSources {
     pub(super) shared: Arc<Map<String, Value>>,
     pub(super) data_lists: Arc<BTreeSet<String>>,
     pub(super) gathered: Arc<Map<String, Value>>,
+    /// The gathered facts that answer with tags, left out of `gathered`.
+    pub(super) tagged_facts: Tagged,
 }
 
 impl HostSources {
@@ -35,6 +37,7 @@ impl HostSources {
         let mut map = Tagged::default();
         map.extend_except(&scope.role_defaults, &self.answering);
         map.extend_except(&self.base, &self.answering);
+        map.extend(&self.tagged_facts);
         map.extend(&scope.play_vars);
         // The plain half of the `vars_files` is read after this map, so a name it holds leaves
         // the layers below it here, and every layer above it lands in the map.

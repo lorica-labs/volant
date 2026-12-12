@@ -154,7 +154,7 @@ Cached facts are loaded at the start of the run, so tasks see them even when a p
 
 ### set_fact
 
-`set_fact` with `cacheable: true` also writes the value to the host's cache entry, and the next run reads it back.
+`set_fact` with `cacheable: true` also writes the value to the host's cache entry, and the next run reads it back. The value keeps where it was written and whether it may be rendered as a template, as in ansible-core, through `jsonfile` and through a cache plugin of ansible-core's.
 
 ### Flushing
 

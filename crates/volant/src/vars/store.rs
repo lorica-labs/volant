@@ -101,6 +101,7 @@ impl VarStore {
             included_halves: BTreeMap::new(),
             facts: BTreeMap::new(),
             gathered: BTreeMap::new(),
+            gathered_tags: BTreeMap::new(),
             warned_restricted: BTreeSet::new(),
             persisted: BTreeMap::new(),
             fact_cache: None,
@@ -402,6 +403,7 @@ impl VarStore {
     pub fn clear_gathered(&mut self, hosts: &[String]) {
         for host in hosts {
             self.gathered.remove(host);
+            self.gathered_tags.remove(host);
             self.host_facts.remove(host);
             self.forget_host(host);
         }

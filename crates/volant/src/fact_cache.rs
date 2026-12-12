@@ -15,7 +15,9 @@ use crate::bridge::Bridge;
 use crate::config::Config;
 
 mod python;
+mod tags;
 use python::PythonCache;
+pub use tags::{split, tag};
 
 /// The cache of one run.
 #[derive(Debug, Clone)]
@@ -154,47 +156,6 @@ fn dumps(value: &Value) -> String {
     out
 }
 
-/// A value as the reference tags it when `set_fact` caches it: the value, no tags, and the type
-/// the tagging wrapper reads it back by. Booleans, `null` and floats are not taggable there.
-pub fn tag(value: &Value) -> Value {
-    let (kind, inner) = match value {
-        Value::String(_) => ("_AnsibleTaggedStr", value.clone()),
-        Value::Number(n) if !n.is_f64() => ("_AnsibleTaggedInt", value.clone()),
-        Value::Array(items) => (
-            "_AnsibleTaggedList",
-            Value::Array(items.iter().map(tag).collect()),
-        ),
-        Value::Object(map) => (
-            "_AnsibleTaggedDict",
-            Value::Object(map.iter().map(|(k, v)| (k.clone(), tag(v))).collect()),
-        ),
-        other => return other.clone(),
-    };
-    json!({"value": inner, "tags": [], "__ansible_type": kind})
-}
-
-/// The plain value under whatever tagging the writer put on it.
-fn untag(value: Value) -> Value {
-    match value {
-        Value::Object(mut map) => {
-            let tagged = map
-                .get("__ansible_type")
-                .and_then(Value::as_str)
-                .is_some_and(|kind| kind.starts_with("_AnsibleTagged"));
-            match (tagged, map.remove("value")) {
-                (true, Some(inner)) => untag(inner),
-                (_, Some(inner)) => {
-                    map.insert("value".into(), untag(inner));
-                    Value::Object(map.into_iter().map(|(k, v)| (k, untag(v))).collect())
-                }
-                (_, None) => Value::Object(map.into_iter().map(|(k, v)| (k, untag(v))).collect()),
-            }
-        }
-        Value::Array(items) => Value::Array(items.into_iter().map(untag).collect()),
-        other => other,
-    }
-}
-
 /// Python's wording of a JSON syntax error, for the cases it has words for.
 fn python_json_error(err: &serde_json::Error) -> String {
     let at = err.column().saturating_sub(1);
@@ -240,7 +201,7 @@ impl FactCache {
         }
     }
 
-    /// The facts cached for `host`, plain, or `None` when there are none or they are too old.
+    /// The facts cached for `host`, in the tagged form they are written in, or `None` when there are none or they are too old.
     pub fn read(&self, host: &str) -> Result<Option<Map<String, Value>>, CacheFailure> {
         match self {
             Self::Files(files) => files.read(host),
@@ -327,7 +288,7 @@ impl Files {
         age > timeout
     }
 
-    /// The facts cached for `host`, plain, or `None` when there are none or they are too old.
+    /// The facts cached for `host`, in the tagged form they are written in, or `None` when there are none or they are too old.
     /// A file that is not what the writer produces is erased and reported.
     pub fn read(&self, host: &str) -> Result<Option<Map<String, Value>>, CacheFailure> {
         let file = self.path(host);
@@ -375,12 +336,7 @@ impl Files {
             serde_json::from_str::<Value>(&payload)
         };
         match parsed {
-            Ok(Value::Object(facts)) => Ok(Some(
-                facts
-                    .into_iter()
-                    .map(|(k, v)| (k, untag(v)))
-                    .collect::<Map<_, _>>(),
-            )),
+            Ok(Value::Object(facts)) => Ok(Some(facts)),
             Ok(_) => Err(CacheFailure {
                 warning: None,
                 error: "Unexpected Exception, this is probably a bug: the cached facts are not a dictionary".to_string(),

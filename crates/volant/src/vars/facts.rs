@@ -187,13 +187,17 @@ pub(super) fn split_facts(
             strip_internal_keys(&mut value);
             flat.insert(key.clone(), value);
         }
-        let bare = match key.strip_prefix("ansible_") {
-            Some(bare) if key != "ansible_local" => bare,
-            _ => key,
-        };
-        namespaced.insert(bare.to_string(), value.clone());
+        namespaced.insert(bare_name(key).to_string(), value.clone());
     }
     (flat, namespaced, restricted)
+}
+
+/// The name a fact has under `ansible_facts`: without the `ansible_` prefix `setup` adds.
+fn bare_name(key: &str) -> &str {
+    match key.strip_prefix("ansible_") {
+        Some(bare) if key != "ansible_local" => bare,
+        _ => key,
+    }
 }
 
 /// What a host that has gathered nothing, or whose facts were cleared, answers for its facts:
@@ -327,11 +331,39 @@ impl VarStore {
         self.cache_failure.take()
     }
 
-    /// Takes what the cache held for `host` as that host's gathered facts, without writing it
-    /// back.
-    pub fn load_cached(&mut self, host: &str, facts: Map<String, Value>) {
+    /// Takes what the cache held for `host`, in its tagged form, as that host's gathered facts,
+    /// without writing it back. A value that comes back tagged keeps its tags.
+    pub fn load_cached(&mut self, host: &str, cached: Map<String, Value>) {
+        let mut facts = Map::new();
+        let mut trees = Vec::new();
+        for (key, value) in &cached {
+            let (value, tree) = crate::fact_cache::split(value.clone());
+            if let Some(tree) = tree {
+                trees.push((key.clone(), tree));
+            }
+            facts.insert(key.clone(), value);
+        }
         self.merge_gathered(host, &facts);
-        self.persisted.insert(host.to_string(), facts);
+        if !trees.is_empty() {
+            let (flat, _, _) = split_facts(&facts);
+            let mut tags = crate::tags::TagMap::new();
+            let mut namespaced = Vec::new();
+            for (key, tree) in trees {
+                if flat.contains_key(&key) {
+                    tags.insert(key.clone(), tree.clone());
+                }
+                namespaced.push((bare_name(&key).to_string(), tree));
+            }
+            tags.insert(
+                "ansible_facts".into(),
+                TagTree::Node(
+                    crate::tags::TagSetId::NONE,
+                    crate::tags::Children::Map(namespaced.into()),
+                ),
+            );
+            self.gathered_tags.insert(host.to_string(), Arc::new(tags));
+        }
+        self.persisted.insert(host.to_string(), cached);
     }
 
     /// Whether anything reads `persisted` back: a `jsonfile` cache, or `gathering = smart`.
@@ -353,7 +385,7 @@ impl VarStore {
 
     /// Adds a `set_fact` that said `cacheable: true` to `host`'s cache entry.
     /// The file is written by [`VarStore::write_cache`], once per task.
-    pub fn cache_fact(&mut self, host: &str, key: &str, value: &Value) {
+    pub fn cache_fact(&mut self, host: &str, key: &str, value: &Value, tree: Option<&TagTree>) {
         if !self.caching() {
             return;
         }
@@ -366,7 +398,7 @@ impl VarStore {
         self.persisted
             .entry(host.to_string())
             .or_default()
-            .insert(key.to_string(), crate::fact_cache::tag(value));
+            .insert(key.to_string(), crate::fact_cache::tag(value, tree));
     }
 
     pub fn write_cache(&self, host: &str) {
@@ -381,13 +413,14 @@ impl VarStore {
         // Before the write, so the store holds the only reference it can: a task still holding
         // the gathered map keeps its snapshot, and this write goes to a copy.
         self.host_facts.remove(host);
+        let (flat, namespaced, restricted) = split_facts(facts);
+        self.forget_gathered_tags(host, &flat, &namespaced);
         let gathered = Arc::make_mut(self.gathered.entry(host.to_string()).or_default());
         let mut namespace = gathered
             .get("ansible_facts")
             .and_then(Value::as_object)
             .cloned()
             .unwrap_or_default();
-        let (flat, namespaced, restricted) = split_facts(facts);
         gathered.extend(flat);
         namespace.extend(namespaced);
         gathered.insert("ansible_facts".into(), Value::Object(namespace));
@@ -399,6 +432,35 @@ impl VarStore {
         // The reference's order is a Python set's; name order at least reads the same each run.
         removed.sort();
         removed
+    }
+
+    /// Drops the tags of the names a gather writes again: what a module returns carries none.
+    fn forget_gathered_tags(
+        &mut self,
+        host: &str,
+        flat: &Map<String, Value>,
+        namespaced: &Map<String, Value>,
+    ) {
+        let Some(tags) = self.gathered_tags.get_mut(host) else {
+            return;
+        };
+        let tags = Arc::make_mut(tags);
+        tags.retain(|name, _| !flat.contains_key(name));
+        if let Some(TagTree::Node(own, crate::tags::Children::Map(kids))) =
+            tags.get("ansible_facts").cloned()
+        {
+            let kept: Vec<_> = Vec::from(kids)
+                .into_iter()
+                .filter(|(name, _)| !namespaced.contains_key(name))
+                .collect();
+            match TagTree::node(own, crate::tags::Children::Map(kept.into())) {
+                Some(tree) => tags.insert("ansible_facts".into(), tree),
+                None => tags.shift_remove("ansible_facts"),
+            };
+        }
+        if tags.is_empty() {
+            self.gathered_tags.remove(host);
+        }
     }
 
     /// Whether `host` is the `localhost` the reference conjures because the inventory has none.

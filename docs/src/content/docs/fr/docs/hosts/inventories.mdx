@@ -155,7 +155,7 @@ Les facts en cache sont chargés au début de l'exécution : les tâches les vo
 
 ### set_fact
 
-`set_fact` avec `cacheable: true` écrit aussi la valeur dans l'entrée de cache de l'hôte, et l'exécution suivante la relit.
+`set_fact` avec `cacheable: true` écrit aussi la valeur dans l'entrée de cache de l'hôte, et l'exécution suivante la relit. La valeur garde l'endroit où elle a été écrite et le droit d'être rendue comme template, comme dans ansible-core, avec `jsonfile` comme avec un plugin de cache d'ansible-core.
 
 ### Vidage
 

@@ -1044,7 +1044,9 @@ def inventory(path, plugin=None):
 
 def cache_plugin(name, operation, host=None, facts=None):
     """One operation on a fact cache plugin, which loads once: `load` answers the `warning` the
-    reference prints when it cannot."""
+    reference prints when it cannot. Facts travel in the tagged form the cache itself writes, so
+    a value keeps its `Origin` and its trust through the plugin."""
+    from ansible._internal._json._profiles import _cache_persistence
     from ansible.plugins.loader import cache_loader
 
     if operation == "load":
@@ -1059,11 +1061,12 @@ def cache_plugin(name, operation, host=None, facts=None):
     plugin = CACHES[name]
     if operation == "get":
         try:
-            return {"facts": plugin.get(host)}
+            facts = plugin.get(host)
         except KeyError:
             return {}
+        return {"facts": json.loads(json.dumps(facts, cls=_cache_persistence.Encoder))}
     if operation == "set":
-        plugin.set(host, facts)
+        plugin.set(host, json.loads(json.dumps(facts), cls=_cache_persistence.Decoder))
     else:
         try:
             plugin.delete(host)

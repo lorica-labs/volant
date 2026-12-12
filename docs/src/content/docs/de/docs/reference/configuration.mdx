@@ -1,5 +1,5 @@
 ---
-sourceHash: 9ae2e9deace0
+sourceHash: f8019bf97511
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -38,6 +38,10 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="timeout" id="defaults-timeout" default="10" flag="-T" env="ANSIBLE_TIMEOUT">
   Sekunden, die auf eine Verbindung gewartet wird. Es wird in der `ssh`-Kommandozeile zu `ConnectTimeout`.
+</Option>
+
+<Option name="transport" id="defaults-transport" default="ssh" flag="-c" env="ANSIBLE_TRANSPORT">
+  Die Verbindung eines Hosts, der weder `ansible_connection` noch das Schlüsselwort `connection` setzt.
 </Option>
 
 <Option name="remote_user" id="defaults-remote-user" flag="-u" env="ANSIBLE_REMOTE_USER">

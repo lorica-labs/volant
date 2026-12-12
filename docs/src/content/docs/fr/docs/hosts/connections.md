@@ -1,5 +1,5 @@
 ---
-sourceHash: 803bc7015a67
+sourceHash: 05c71f9e36b3
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---
@@ -10,7 +10,7 @@ Volant atteint un hôte géré, y dépose un petit agent statique (un programme 
 
 ## Types de connexion
 
-`ansible_connection` choisit le transport. Sa valeur par défaut est `ssh`, comme dans Ansible.
+`ansible_connection` choisit le transport. Un hôte qui n'en fixe pas prend le mot-clé `connection`, puis `-c`, puis `ANSIBLE_TRANSPORT`, puis `[defaults] transport`, puis `ssh`, comme dans Ansible.
 
 | Valeur | Ce qu'elle fait |
 |---|---|

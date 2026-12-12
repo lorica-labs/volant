@@ -390,7 +390,7 @@ async fn run_all(
     let _askpass = crate::askpass::install(connection_password.as_deref())?;
     let defaults = ConnectionDefaults {
         remote_user: args.connect.user.clone().or(config.remote_user),
-        connection: args.connect.connection.clone(),
+        connection: args.connect.connection.clone().or(config.transport),
         private_key: args.connect.private_key.clone().or(config.private_key_file),
         host_key_checking: config.host_key_checking,
         remote_tmp: config.remote_tmp,

@@ -1,5 +1,5 @@
 ---
-sourceHash: 9ae2e9deace0
+sourceHash: f8019bf97511
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -38,6 +38,10 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="timeout" id="defaults-timeout" default="10" flag="-T" env="ANSIBLE_TIMEOUT">
   等待连接的秒数。它会成为 `ssh` 命令行上的 `ConnectTimeout`。
+</Option>
+
+<Option name="transport" id="defaults-transport" default="ssh" flag="-c" env="ANSIBLE_TRANSPORT">
+  既未设置 `ansible_connection` 也没有 `connection` 关键字的主机所用的连接。
 </Option>
 
 <Option name="remote_user" id="defaults-remote-user" flag="-u" env="ANSIBLE_REMOTE_USER">

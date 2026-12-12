@@ -1,0 +1,3 @@
+# `ANSIBLE_TRANSPORT` is the connection of a host that sets no `ansible_connection`.
+args: [-i, inv.ini, play.yml]
+env: {"ANSIBLE_TRANSPORT": "local"}

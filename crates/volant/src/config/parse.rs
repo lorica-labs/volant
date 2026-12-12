@@ -233,6 +233,12 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
                     origin,
                 )?);
             }
+            "transport" => {
+                let name = value.trim();
+                if !name.is_empty() {
+                    config.transport = Some(name.to_string());
+                }
+            }
             "remote_user" => {
                 let user = value.trim();
                 if !user.is_empty() {

@@ -9,6 +9,7 @@ use crate::executor::DEFAULT_CONNECT_TIMEOUT;
 
 mod callbacks;
 mod color;
+mod connection;
 mod defaults;
 mod display;
 mod docker;
@@ -57,6 +58,9 @@ pub struct Config {
     /// The `[inventory]` settings the plugin chain reads.
     pub inventory_plugins: crate::inventory::PluginConfig,
     pub timeout: Duration,
+    /// `[defaults] transport` or `ANSIBLE_TRANSPORT`: the connection of a host that names none,
+    /// what `-c` replaces.
+    pub transport: Option<String>,
     pub remote_user: Option<String>,
     pub private_key_file: Option<PathBuf>,
     pub host_key_checking: bool,
@@ -441,30 +445,7 @@ impl Config {
             config.ssh_control_master = on;
         }
         paths::env(&mut config);
-        if let Ok(user) = std::env::var("ANSIBLE_BECOME_USER")
-            && !user.trim().is_empty()
-        {
-            config.become_user = user.trim().to_string();
-        }
-        // Kept exactly as written, so the escalation check refuses an unsupported method by
-        // name rather than falling back to `sudo` for an operator who asked for something else.
-        // A blank value is no such request: an unset variable an exporting shell passed on as
-        // an empty one leaves the default alone, the way an empty `become_user` does.
-        if let Ok(method) = std::env::var("ANSIBLE_BECOME_METHOD")
-            && !method.trim().is_empty()
-        {
-            config.become_method = method.trim().to_string();
-        }
-        if let Ok(exe) = std::env::var("ANSIBLE_BECOME_EXE")
-            && !exe.trim().is_empty()
-        {
-            config.become_exe = Some(exe.trim().to_string());
-        }
-        if let Ok(flags) = std::env::var("ANSIBLE_BECOME_FLAGS")
-            && !flags.trim().is_empty()
-        {
-            config.become_flags = Some(flags.trim().to_string());
-        }
+        connection::env(&mut config);
         // The environment replaces the file's list rather than adding to it, the way every
         // other list setting here does; the command line is what adds to whichever won.
         if let Ok(path) = std::env::var("ANSIBLE_VAULT_PASSWORD_FILE")

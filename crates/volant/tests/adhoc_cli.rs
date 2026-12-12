@@ -77,6 +77,12 @@ Origin: <adhoc 'command' task>
     0,
     "h1 | SUCCESS => {\n    \"ansible_facts\": {\n        \"x\": \"1\"\n    },\n    \"changed\": false\n}\nh2 | SUCCESS => {\n    \"ansible_facts\": {\n        \"x\": \"1\"\n    },\n    \"changed\": false\n}\n"
 )]
+#[case::options_given_twice(
+    &["h1", "-i", "inv.ini", "-m", "ping", "-m", "command", "-a", "echo a", "-a", "echo d", "-u", "a", "-u", "b", "-f", "1", "-f", "2", "-T", "5", "-T", "6", "-c", "local", "-c", "local"],
+    &[],
+    0,
+    "h1 | CHANGED | rc=0 >>\nd\n"
+)]
 #[case::meta_noop_prints_nothing(&["all", "-i", "inv.ini", "-m", "meta", "-a", "noop"], &[], 0, "")]
 #[case::json_args(
     &["h1", "-i", "inv.ini", "-m", "debug", "-a", r#"{"msg": "j"}"#],

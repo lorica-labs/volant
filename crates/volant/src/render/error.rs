@@ -220,11 +220,12 @@ pub const CENSORED_ERROR: &str = "<error censored due to no log>";
 /// `CENSORED_ERROR`. The reference censors only an unreachable host's detail and prints a
 /// failed task's message as it is, the secret a `fail: msg=` carries included (ansible-core
 /// 2.19.12); Volant censors both.
-pub(super) fn censor(message: &str) -> String {
-    const PREFIXES: [&str; 4] = [
+pub(crate) fn censor(message: &str) -> String {
+    const PREFIXES: [&str; 5] = [
         "Task failed: ",
         "Module failed: ",
         "Action failed: ",
+        "timed out waiting for ping module test: ",
         "Failed to connect to the host via ssh: ",
     ];
     let mut kept = String::new();

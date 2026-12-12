@@ -55,7 +55,7 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
     logs: &mut Vec<String>,
     displays: &mut Vec<serde_json::Value>,
 ) -> Result<TaskResult, Result<BatchOutcome, String>> {
-    use crate::action_plugins::{Step, Sub, gone};
+    use crate::action_plugins::{Step, Sub, gone, link_failure};
     use tokio::time::Instant;
     // The `timeout` keyword bounds the whole item, as the reference's alarm bounds the whole
     // action: every sub-task, every wait for the host to come back. Past it, the item's result is
@@ -77,6 +77,7 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
         built
     };
     let timeout_result = || TaskResult::timed_out(limit.unwrap_or(0));
+    let lost = |why: &str| link_failure(why, task.censors());
     let mut last = None;
     // Whether a module went to the host: a plugin that ends before one, with at most a `raw`
     // command of its own, did no discovery.
@@ -164,7 +165,7 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
                                 // The reference's connection raises its failure; the next step
                                 // opens a fresh link.
                                 (ended, _) => (
-                                    gone(&ended.err().unwrap_or_else(|| {
+                                    lost(&ended.err().unwrap_or_else(|| {
                                         "the agent ended the command without its result".to_string()
                                     })),
                                     false,
@@ -183,7 +184,7 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
                     continue;
                 }
                 Err(why) => {
-                    last = Some(gone(&why));
+                    last = Some(lost(&why));
                     continue;
                 }
             },
@@ -361,9 +362,9 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
                     // The connection's own error, as the plugin's loop words it: the reference
                     // names the error, not the task that failed on it.
                     Ok(Err(why)) if waiting => {
-                        gone(why.strip_prefix("Task failed: ").unwrap_or(&why))
+                        lost(why.strip_prefix("Task failed: ").unwrap_or(&why))
                     }
-                    Ok(Err(why)) => gone(&why),
+                    Ok(Err(why)) => lost(&why),
                     Err(_) => {
                         // A probe that went out may still be running on the host, and the agent
                         // drops any `RunBatch` that arrives while a batch runs: left there, it
@@ -467,7 +468,7 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
             // instead of ending the host's run - with the sub-task's own result when it arrived
             // before the link went.
             Err(err) if dropping => {
-                last = Some(result.unwrap_or_else(|| gone(&err)));
+                last = Some(result.unwrap_or_else(|| lost(&err)));
                 continue;
             }
             _ => return Err(ended),

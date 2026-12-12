@@ -164,10 +164,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
 #[case::not_a_list("hosts: all\n", &[])]
 #[case::empty("", &[])]
 #[case::unbalanced_quote("- hosts: all\n  tasks:\n    - ping: \"a='open\"\n", &[])]
-#[case::when_scalar(
-    "- hosts: all\n  tasks:\n    - command: \"true\"\n      when: 3\n",
-    &["when"]
-)]
 #[case::loop_and_with_items(
     "- hosts: all\n  tasks:\n    - debug:\n      loop: [1]\n      with_items: [2]\n",
     &["loop"]
@@ -255,10 +251,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
 #[case::notify_element(
     "- hosts: all\n  tasks:\n    - name: t\n      command: \"true\"\n      notify: [3]\n",
     &["task 't': 'notify' must be a name or a list of names"]
-)]
-#[case::when_element(
-    "- hosts: all\n  tasks:\n    - name: t\n      command: \"true\"\n      when: [3]\n",
-    &["task 't': 'when' must be an expression or a list of expressions"]
 )]
 #[case::async_text(
     "- hosts: all\n  tasks:\n    - name: t\n      command: \"true\"\n      async: x\n",
@@ -1024,5 +1016,22 @@ fn a_play_word_read_at_start_is_refused_at_load(
     assert!(
         format!("{err:#}").contains("could not be converted to 'bool'"),
         "{err:#}"
+    );
+}
+
+/// Measured on ansible-core 2.19.12: `when: 3` fails its task when it runs, so it loads holding
+/// the value as written and where, which the error block points at.
+#[test]
+fn a_condition_that_is_no_expression_loads_with_its_place() {
+    let text = "- hosts: all\n  tasks:\n    - command: echo\n      when: [true, 3]\n";
+    let book = parse(text, "x.yml").expect("loads");
+    let TaskOrBlock::Task(task) = &book.plays[0].tasks[0] else {
+        panic!("a task")
+    };
+    let (value, at) = broken_condition(&task.when[1]).expect("held");
+    assert_eq!(value, serde_json::json!(3));
+    assert_eq!(
+        (at.expect("placed").line, task.when[0].as_str()),
+        (4, "True")
     );
 }

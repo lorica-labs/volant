@@ -347,7 +347,12 @@ fn attempt_verdict(
         Err(e) => {
             return Attempt::Done(raised(
                 &conditional_error(&e),
-                vec![conditional_cause(&e, task.value_origins.get("until"))],
+                vec![conditional_cause(
+                    &e,
+                    crate::executor::prepare::undefined::broken_at(&task.until, &e.0)
+                        .as_ref()
+                        .or(task.value_origins.get("until")),
+                )],
             ));
         }
         Ok(true) => {
@@ -394,6 +399,10 @@ pub(super) fn conditional_cause(
     err: &TemplateError,
     origin: Option<&crate::playbook::Origin>,
 ) -> Value {
-    let help = (err.0 == crate::template::UNTRUSTED).then_some(crate::template::UNTRUSTED_HELP);
+    let help = match err.0.as_str() {
+        crate::template::UNTRUSTED => Some(crate::template::UNTRUSTED_HELP),
+        crate::playbook::MUST_BE_STRINGS => Some(crate::playbook::MUST_BE_STRINGS_HELP),
+        _ => None,
+    };
     crate::render::cause(&conditional_sentence(err), origin, help)
 }

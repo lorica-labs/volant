@@ -235,6 +235,8 @@ impl Builder<'_> {
             "import_tasks" => return self.import_tasks(task, inherited, block, section, role),
             "import_role" => {
                 let mut entry = import_role_entry(&self.rendered_flags(task))?;
+                // A role nobody has is refused at its `name`, as a `roles:` entry is at its own.
+                entry.keywords.origin = task.value_origins.get("args.name").cloned();
                 // A templated name renders while the play compiles, as an import's path does:
                 // measured, `import_playbook`'s `vars:` name the role a play of it imports.
                 entry.name = self.import_path(&entry.name, &task.vars)?;

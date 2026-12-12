@@ -1,0 +1,18 @@
+[
+  {
+    "code": 1,
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stdout": ""
+  },
+  {
+    "code": 2,
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [include_role : n.c.r] ****************************************************\nfatal: [localhost]: FAILED! => {\"changed\": false, \"reason\": \"the role 'n.c.r' was not found in <golden-tmp>/roles:<golden-tmp>/roles:<golden-tmp>\"}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 1,
+    "stdout": ""
+  }
+]

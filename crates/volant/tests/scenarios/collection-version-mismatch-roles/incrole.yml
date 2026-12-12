@@ -1,0 +1,6 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_role: name=n.c.r
+      ignore_errors: true
+    - debug: msg=after

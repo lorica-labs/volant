@@ -42,6 +42,10 @@ pub struct Run {
     pub retry_path: Option<PathBuf>,
     /// `[inventory] inventory_unparsed_warning`: warn when no source parsed.
     pub unparsed_warning: bool,
+    /// `[defaults] collections_on_ansible_version_mismatch` is `error`: a collection whose
+    /// `requires_ansible` excludes this release hides its roles. The Python helper reads the
+    /// setting itself for modules.
+    pub collections_mismatch_error: bool,
     /// The `ansible.cfg` keys the file sets, by section.
     ini_keys: BTreeSet<(String, String)>,
     /// The deprecations of the settings the file or the environment sets.
@@ -59,6 +63,7 @@ impl Default for Run {
             retry_files: false,
             retry_path: None,
             unparsed_warning: true,
+            collections_mismatch_error: false,
             ini_keys: BTreeSet::new(),
             deprecated: Vec::new(),
         }
@@ -118,6 +123,9 @@ impl Run {
                 self.retry_files = boolean("RETRY_FILES_ENABLED", origin, value)?;
             }
             ("defaults", "retry_files_save_path") => self.set_path(value, base),
+            ("defaults", "collections_on_ansible_version_mismatch") => {
+                self.collections_mismatch_error = value.trim() == "error";
+            }
             ("inventory", "inventory_unparsed_warning") => {
                 self.unparsed_warning = boolean("INVENTORY_UNPARSED_WARNING", origin, value)?;
             }
@@ -180,6 +188,9 @@ impl Run {
             if let Some((value, origin)) = var(name) {
                 *flag = boolean(setting, &origin, &value)?;
             }
+        }
+        if let Some((value, _)) = var("ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH") {
+            self.collections_mismatch_error = value.trim() == "error";
         }
         if let Some((value, origin)) = var("ANSIBLE_HOST_PATTERN_MISMATCH") {
             self.host_pattern_mismatch = mismatch(&value, &origin)?;

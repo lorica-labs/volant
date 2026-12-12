@@ -38,7 +38,7 @@ use refusals::{
 };
 use resolved::unresolved;
 pub(crate) use resolved::{
-    Unresolved, check_built, check_collection_actions, check_names, check_resolved,
+    Unresolved, Unsupported, check_built, check_collection_actions, check_names, check_resolved,
     collection_modules, load_warning, locate_unresolved, missing_at_run, refusal_of,
     unresolvable_here, unselected_modules,
 };

@@ -47,6 +47,14 @@ A password comes from `-k`, from `--connection-password-file` or from the `ansib
 
 With `-vvv`, a `local` host's link prints `ESTABLISH LOCAL CONNECTION FOR USER: <user>` and `EXEC <the command line>`. They name the command Volant runs to start the agent, once per link, and `log_verbosity` sends them to the log even when they are not shown.
 
+## `local` on a Windows controller
+
+On Windows, a local host is your WSL distribution. Volant runs its Linux agent there through `wsl.exe -e`, so modules behave as they do on Linux: file modes, owners, `sh`, `/proc`. The distribution is the one `VOLANT_WSL_DISTRO` names, else the one WSL marks as default. The agent is copied into the distribution's own file system, under `~/.cache/volant/agents`, and never runs from `/mnt/c`. It runs as the distribution's default user.
+
+This covers `ansible_connection: local`, the implicit `localhost`, `delegate_to: localhost`, `local_action` and `run_once` on the controller. The facts of such a host describe the Linux distribution. A path the host reads from a task's arguments (`dest`, `creates`, `chdir`, the command of `command`) is a Linux path. A Windows path there is not translated, and the module reports what Linux says about it. A path the controller reads or writes, such as the `src` of `copy` or `template`, is a Windows path, as for any other host. A task starts in the controller's working directory as WSL mounts it: `C:\work` is `/mnt/c/work`.
+
+`become` with `sudo` works, with a password from `-K` or with `NOPASSWD`. `su` is refused. A distribution that is not running takes a few seconds to start. The first link waits up to 60 seconds for it, and `-vvvv` says the distribution is starting. Without WSL, or with no distribution installed, the local host is unreachable and the message says to run `wsl --install`.
+
 ## Docker containers
 
 `ansible_connection: docker`, or `community.docker.docker`, runs a play inside a running container, with no sshd in it and no network path to it. Both names need community.docker installed on the controller, as they do for `ansible-playbook`. Volant runs the `docker` program from your `PATH`, so `DOCKER_HOST`, `DOCKER_CONTEXT` and `DOCKER_CONFIG` reach it through the environment.
@@ -199,7 +207,7 @@ Everything else about the run is unchanged: loops, `when`, `register`, `changed_
 
 - A plugin that cannot connect makes the host unreachable with the plugin's own message.
 - The lines the plugin prints at `-vvv`, such as `<host> ESTABLISH ... CONNECTION`, are printed under the task at the same verbosity.
-- `ansible_password`, the plugin's other secret variables and the become password are written `********` in every line and every result.
+- `ansible_password`, the plugin's other secret variables and the become password are written `********` in every line the plugin prints and in a result's `msg`. The rest of the registered result is what the plugin returned, as under `ansible-playbook`.
 - No more helper processes run at once than `forks` allows.
 - `become` takes the escalation method of the task, `sudo`, `su` or, over `winrm` and `psrp`, `runas`, whether the task, its block or its play asks for it. Written as a template such as `become: "{{ item }}"`, it is rendered for each loop item.
 

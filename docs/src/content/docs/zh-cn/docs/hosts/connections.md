@@ -1,5 +1,5 @@
 ---
-sourceHash: d7c33222fff8
+sourceHash: c33b2f71fe40
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -47,6 +47,14 @@ Volant 连接到受管主机，在那里放置一个小型静态 agent（运行�
 密码来自 `-k`、`--connection-password-file` 或 `ansible_password` 变量。Volant 通过 `SSH_ASKPASS` 和一个运行结束时会删除的私有临时文件把它交给 `ssh`，这需要 OpenSSH 8.4 或更高版本。随后 `ssh` 以 `BatchMode=no` 和 `NumberOfPasswordPrompts=1` 运行，所以一次错误的回答就会结束这次尝试。密码绝不会出现在命令行、程序的环境或输出中，`-vvvv` 也不例外。用 vault 加密的 `ansible_password` 与任何 vault 加密的变量一样工作。没有密码时，`ssh` 以 `BatchMode=yes` 运行，从不提示，所以需要密码或口令的主机会被报告为不可达，而不是让运行卡住。
 
 使用 `-vvv` 时，`local` 主机的链路会打印 `ESTABLISH LOCAL CONNECTION FOR USER: <user>` 和 `EXEC <the command line>`。这两行给出 Volant 启动 agent 的命令，每条链路一次；即使不显示，`log_verbosity` 也会把它们写入日志。
+
+## Windows 控制端上的 `local`
+
+在 Windows 上，本地主机就是你的 WSL 发行版。Volant 通过 `wsl.exe -e` 在其中运行 Linux 版 agent，因此模块的行为与在 Linux 上相同：文件模式、属主、`sh`、`/proc`。所用的发行版是 `VOLANT_WSL_DISTRO` 指定的那个，否则是 WSL 标记为默认的那个。agent 被复制到发行版自己的文件系统中的 `~/.cache/volant/agents` 下，从不从 `/mnt/c` 运行。它以发行版的默认用户身份运行。
+
+这适用于 `ansible_connection: local`、隐式的 `localhost`、`delegate_to: localhost`、`local_action` 以及在控制端上的 `run_once`。这类主机的 facts 描述的是 Linux 发行版。主机从任务参数中读取的路径（`dest`、`creates`、`chdir`、`command` 的命令）是 Linux 路径。那里的 Windows 路径不会被转换，模块报告 Linux 对它的说法。控制端读写的路径，例如 `copy` 或 `template` 的 `src`，是 Windows 路径，与其他主机相同。任务在控制端的工作目录中启动，即 WSL 挂载后的路径：`C:\work` 即 `/mnt/c/work`。
+
+`become` 配合 `sudo` 可用，密码来自 `-K` 或使用 `NOPASSWD`。`su` 会被拒绝。未运行的发行版需要几秒钟启动。第一个连接最多等待 60 秒，`-vvvv` 会提示发行版正在启动。没有 WSL 或没有安装任何发行版时，本地主机不可达，消息会提示运行 `wsl --install`。
 
 ## Docker 容器
 
@@ -200,7 +208,7 @@ Volant 用两种方式之一到达主机。对于 `ssh`、`local` 和上面列�
 
 - 无法连接的插件会让主机不可达，并给出插件自己的消息。
 - 插件在 `-vvv` 下打印的行，例如 `<host> ESTABLISH ... CONNECTION`，会以相同的详细程度打印在 task 下。
-- `ansible_password`、插件的其他机密变量和 become 密码在每一行和每个结果中都写成 `********`。
+- `ansible_password`、插件的其他机密变量和 become 密码，在插件输出的每一行和结果的 `msg` 中都写成 `********`。已注册结果的其余部分保持插件返回的内容，与 `ansible-playbook` 相同。
 - 同时运行的辅助进程数量不会超过 `forks` 允许的数量。
 - `become` 使用 task 的提权方法，`sudo`、`su`，或经由 `winrm` 和 `psrp` 的 `runas`，无论它写在 task、所在的 block 还是 play 上。写成模板时，例如 `become: "{{ item }}"`，会为循环的每个元素分别渲染。
 

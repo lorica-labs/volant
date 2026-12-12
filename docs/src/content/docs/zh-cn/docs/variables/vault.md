@@ -1,5 +1,5 @@
 ---
-sourceHash: ac06702ab5c3
+sourceHash: c182b4c15921
 title: Vault
 description: Volant 如何读取 Ansible Vault 数据，从哪里获取密码，以及为什么密码永远不会离开控制节点进程。
 ---

@@ -1,5 +1,5 @@
 ---
-sourceHash: d7c33222fff8
+sourceHash: c33b2f71fe40
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---
@@ -47,6 +47,14 @@ Un nom qui ne se résout vers rien fait échouer la tâche avec `the connection 
 Un mot de passe vient de `-k`, de `--connection-password-file` ou de la variable `ansible_password`. Volant le transmet à `ssh` par `SSH_ASKPASS` et un fichier temporaire privé supprimé à la fin de l'exécution, ce qui demande OpenSSH 8.4 ou plus récent. `ssh` s'exécute alors avec `BatchMode=no` et `NumberOfPasswordPrompts=1` : une seule mauvaise réponse met fin à la tentative. Le mot de passe n'apparaît jamais dans une ligne de commande, dans l'environnement d'un programme ni dans la sortie, `-vvvv` compris. Un `ansible_password` chiffré avec vault fonctionne comme toute variable chiffrée. Sans mot de passe, `ssh` s'exécute avec `BatchMode=yes` et ne pose jamais de question : un hôte qui demanderait un mot de passe ou une phrase secrète est signalé injoignable au lieu de bloquer l'exécution.
 
 Avec `-vvv`, le lien d'un hôte `local` affiche `ESTABLISH LOCAL CONNECTION FOR USER: <user>` et `EXEC <the command line>`. Ces lignes nomment la commande avec laquelle Volant démarre l'agent, une fois par lien, et `log_verbosity` les envoie au journal même quand elles ne sont pas affichées.
+
+## `local` sur un contrôleur Windows
+
+Sous Windows, un hôte local est votre distribution WSL. Volant y lance son agent Linux par `wsl.exe -e`, si bien que les modules se comportent comme sous Linux : modes de fichier, propriétaires, `sh`, `/proc`. La distribution est celle que nomme `VOLANT_WSL_DISTRO`, sinon celle que WSL marque par défaut. L'agent est copié dans le système de fichiers propre de la distribution, sous `~/.cache/volant/agents`, et ne tourne jamais depuis `/mnt/c`. Il tourne sous l'utilisateur par défaut de la distribution.
+
+Cela vaut pour `ansible_connection: local`, le `localhost` implicite, `delegate_to: localhost`, `local_action` et `run_once` sur le contrôleur. Les facts d'un tel hôte décrivent la distribution Linux. Un chemin que l'hôte lit dans les arguments d'une tâche (`dest`, `creates`, `chdir`, la commande de `command`) est un chemin Linux. Un chemin Windows n'y est pas traduit, et le module rapporte ce qu'en dit Linux. Un chemin que le contrôleur lit ou écrit, comme le `src` de `copy` ou de `template`, est un chemin Windows, comme pour tout autre hôte. Une tâche démarre dans le répertoire de travail du contrôleur tel que WSL le monte : `C:\work` est `/mnt/c/work`.
+
+`become` avec `sudo` fonctionne, avec un mot de passe donné par `-K` ou avec `NOPASSWD`. `su` est refusé. Une distribution arrêtée met quelques secondes à démarrer. Le premier lien l'attend jusqu'à 60 secondes, et `-vvvv` dit que la distribution démarre. Sans WSL, ou sans distribution installée, l'hôte local est injoignable et le message dit de lancer `wsl --install`.
 
 ## Conteneurs Docker
 
@@ -200,7 +208,7 @@ Tout le reste de l'exécution est inchangé : boucles, `when`, `register`, `chan
 
 - Un plugin qui ne peut pas se connecter rend l'hôte injoignable avec son propre message.
 - Les lignes que le plugin affiche à `-vvv`, comme `<host> ESTABLISH ... CONNECTION`, s'affichent sous la tâche à la même verbosité.
-- `ansible_password`, les autres variables secrètes du plugin et le mot de passe de become sont écrits `********` dans chaque ligne et chaque résultat.
+- `ansible_password`, les autres variables secrètes du plugin et le mot de passe de become sont écrits `********` dans chaque ligne qu'affiche le plugin et dans le `msg` d'un résultat. Le reste du résultat enregistré est ce que le plugin a renvoyé, comme avec `ansible-playbook`.
 - Jamais plus de processus assistants ne tournent à la fois que `forks` ne le permet.
 - `become` prend la méthode d'escalade de la tâche, `sudo`, `su` ou, via `winrm` et `psrp`, `runas`, que la tâche, son bloc ou son play le demande. Écrit comme un template, par exemple `become: "{{ item }}"`, il est rendu pour chaque élément de la boucle.
 

@@ -420,7 +420,7 @@ impl<'a> Rendering<'a> {
         if step.task.run_once.is_some() {
             return None;
         }
-        let answers: Vec<(&String, bool)> = live
+        let rendered: Result<Vec<(&String, bool)>, _> = live
             .live_hosts
             .iter()
             .filter(|host| {
@@ -441,13 +441,21 @@ impl<'a> Rendering<'a> {
                     &step.origin,
                     &self.playbook_dir,
                 );
-                let yes = self
-                    .templar
-                    .render(template, &vars)
-                    .is_ok_and(|value| strategy_reads_as_true(&value));
-                (host, yes)
+                let value = self.templar.render(template, &vars)?;
+                Ok((host, strategy_reads_as_true(&value)))
             })
             .collect();
+        // Measured on ansible-core 2.19.12: a template that does not render ends the whole run
+        // with exit 1 and the error at the value, before the task runs for any host.
+        let answers = match rendered {
+            Ok(answers) => answers,
+            Err(crate::template::TemplateError(why)) => {
+                let at = step.task.deferred.origins.get("run_once");
+                let place = at.map(crate::render::source_context).unwrap_or_default();
+                self.abort.raise_plain_with(1, format!("{why}\n{place}\n"));
+                return None;
+            }
+        };
         if let Some((host, yes)) = answers
             .iter()
             .find(|(_, yes)| Some(*yes) != answers.first().map(|(_, first)| *first))

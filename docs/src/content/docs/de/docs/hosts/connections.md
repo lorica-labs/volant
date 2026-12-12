@@ -1,5 +1,5 @@
 ---
-sourceHash: d7c33222fff8
+sourceHash: c33b2f71fe40
 title: Verbindungen und become
 description: Wie Volant einen Host erreicht, welche Hostvariablen und ansible.cfg-Einstellungen es liest und wie become über sudo und su funktioniert.
 ---
@@ -47,6 +47,14 @@ Ein Name, der sich zu nichts auflöst, lässt den Task mit `the connection plugi
 Ein Passwort kommt aus `-k`, aus `--connection-password-file` oder aus der Variable `ansible_password`. Volant übergibt es `ssh` über `SSH_ASKPASS` und eine private temporäre Datei, die am Ende des Laufs entfernt wird; das setzt OpenSSH 8.4 oder neuer voraus. `ssh` läuft dann mit `BatchMode=no` und `NumberOfPasswordPrompts=1`, sodass eine falsche Antwort den Versuch beendet. Das Passwort steht nie in einer Kommandozeile, in der Umgebung eines Programms oder in der Ausgabe, auch nicht bei `-vvvv`. Ein per Vault verschlüsseltes `ansible_password` funktioniert wie jede verschlüsselte Variable. Ohne Passwort läuft `ssh` mit `BatchMode=yes` und fragt nie nach; ein Host, der nach einem Passwort oder einer Passphrase fragen würde, wird deshalb als nicht erreichbar gemeldet, statt den Lauf zu blockieren.
 
 Mit `-vvv` gibt die Verbindung eines `local`-Hosts `ESTABLISH LOCAL CONNECTION FOR USER: <user>` und `EXEC <the command line>` aus. Diese Zeilen nennen den Befehl, mit dem Volant den Agent startet, einmal pro Verbindung, und `log_verbosity` schreibt sie ins Log, auch wenn sie nicht angezeigt werden.
+
+## `local` auf einem Windows-Controller
+
+Unter Windows ist ein lokaler Host Ihre WSL-Distribution. Volant startet dort seinen Linux-Agenten über `wsl.exe -e`, sodass sich die Module wie unter Linux verhalten: Dateimodi, Besitzer, `sh`, `/proc`. Die Distribution ist die, die `VOLANT_WSL_DISTRO` nennt, sonst die, die WSL als Standard markiert. Der Agent wird in das eigene Dateisystem der Distribution kopiert, unter `~/.cache/volant/agents`, und läuft nie aus `/mnt/c`. Er läuft als Standardbenutzer der Distribution.
+
+Das gilt für `ansible_connection: local`, den impliziten `localhost`, `delegate_to: localhost`, `local_action` und `run_once` auf dem Controller. Die Fakten eines solchen Hosts beschreiben die Linux-Distribution. Ein Pfad, den der Host aus den Argumenten einer Aufgabe liest (`dest`, `creates`, `chdir`, der Befehl von `command`), ist ein Linux-Pfad. Ein Windows-Pfad wird dort nicht übersetzt, und das Modul meldet, was Linux dazu sagt. Ein Pfad, den der Controller liest oder schreibt, etwa `src` von `copy` oder `template`, ist ein Windows-Pfad, wie bei jedem anderen Host. Eine Aufgabe startet im Arbeitsverzeichnis des Controllers, so wie WSL es einhängt: `C:\work` ist `/mnt/c/work`.
+
+`become` mit `sudo` funktioniert, mit einem Passwort aus `-K` oder mit `NOPASSWD`. `su` wird abgelehnt. Eine Distribution, die nicht läuft, braucht einige Sekunden zum Starten. Die erste Verbindung wartet bis zu 60 Sekunden darauf, und `-vvvv` meldet, dass die Distribution startet. Ohne WSL oder ohne installierte Distribution ist der lokale Host nicht erreichbar, und die Meldung sagt, dass `wsl --install` auszuführen ist.
 
 ## Docker-Container
 
@@ -200,7 +208,7 @@ Alles andere am Lauf bleibt gleich: Schleifen, `when`, `register`, `changed_when
 
 - Ein Plugin, das sich nicht verbinden kann, macht den Host mit der eigenen Meldung des Plugins unerreichbar.
 - Die Zeilen, die das Plugin bei `-vvv` ausgibt, etwa `<host> ESTABLISH ... CONNECTION`, erscheinen unter dem Task bei derselben Ausführlichkeit.
-- `ansible_password`, die anderen geheimen Variablen des Plugins und das Become-Passwort werden in jeder Zeile und jedem Ergebnis als `********` geschrieben.
+- `ansible_password`, die anderen geheimen Variablen des Plugins und das Become-Passwort werden in jeder Zeile, die das Plugin ausgibt, und im `msg` eines Ergebnisses als `********` geschrieben. Der Rest des registrierten Ergebnisses ist das, was das Plugin zurückgegeben hat, wie bei `ansible-playbook`.
 - Es laufen nie mehr Helfer-Prozesse gleichzeitig, als `forks` erlaubt.
 - `become` nimmt die Eskalationsmethode des Tasks, `sudo`, `su` oder, über `winrm` und `psrp`, `runas`, ob der Task, sein Block oder sein Play es verlangt. Als Template wie `become: "{{ item }}"` wird es für jedes Element der Schleife gerendert.
 

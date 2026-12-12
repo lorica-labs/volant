@@ -159,9 +159,11 @@ fn private_dir() -> std::io::Result<(tempfile::TempDir, std::fs::File)> {
         #[cfg(unix)]
         builder.permissions(std::fs::Permissions::from_mode(0o700));
         let made = builder.tempdir_in(base);
+        #[cfg(windows)]
+        let made = made.and_then(|dir| crate::owner_only::restrict(dir.path()).map(|()| dir));
         match made {
             Ok(dir) => {
-                let lock = std::fs::File::open(dir.path())?;
+                let lock = open_dir(dir.path())?;
                 // A file system with no locks leaves the sweep to the process number alone.
                 let _ = lock.try_lock();
                 return Ok((dir, lock));
@@ -222,8 +224,33 @@ fn claim_stale(path: &Path, uid: u32) -> Option<std::fs::File> {
     (mine && !matches!(dir.try_lock(), Err(std::fs::TryLockError::WouldBlock))).then_some(dir)
 }
 
+/// On Windows a directory is judged by its access list: this user's, and writable by nobody
+/// else ([`crate::owner_only`]).
+#[cfg(windows)]
+fn claim_stale(path: &Path, _: u32) -> Option<std::fs::File> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if !meta.is_dir() || crate::owner_only::check(path).is_err() {
+        return None;
+    }
+    let dir = open_dir(path).ok()?;
+    (!matches!(dir.try_lock(), Err(std::fs::TryLockError::WouldBlock))).then_some(dir)
+}
+
+/// A directory opened to hold its lock. Windows opens a directory only with
+/// `FILE_FLAG_BACKUP_SEMANTICS`, and locks none: a run there is told by its process number.
+fn open_dir(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::custom_flags(
+        &mut options,
+        windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS,
+    );
+    options.open(path)
+}
+
 /// Without owners and modes to judge by, nothing is swept.
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn claim_stale(_: &Path, _: u32) -> Option<std::fs::File> {
     None
 }

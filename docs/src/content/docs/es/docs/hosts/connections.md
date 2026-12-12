@@ -1,5 +1,5 @@
 ---
-sourceHash: d7c33222fff8
+sourceHash: c33b2f71fe40
 title: Conexiones y become
 description: Cómo llega Volant a un host, las variables de host y los ajustes de ansible.cfg que lee, y cómo funciona become mediante sudo y su.
 ---
@@ -47,6 +47,14 @@ Un nombre que no se resuelve en nada hace fallar la tarea con `the connection pl
 Una contraseña viene de `-k`, de `--connection-password-file` o de la variable `ansible_password`. Volant se la entrega a `ssh` mediante `SSH_ASKPASS` y un archivo temporal privado que se elimina al final de la ejecución, lo que exige OpenSSH 8.4 o posterior. Entonces `ssh` se ejecuta con `BatchMode=no` y `NumberOfPasswordPrompts=1`, de modo que una respuesta incorrecta termina el intento. La contraseña nunca aparece en una línea de comandos, en el entorno de un programa ni en la salida, ni siquiera con `-vvvv`. Un `ansible_password` cifrado con vault funciona como cualquier variable cifrada. Sin contraseña, `ssh` se ejecuta con `BatchMode=yes` y nunca pregunta, así que un host que pediría una contraseña o una frase de paso se marca como inalcanzable en lugar de bloquear la ejecución.
 
 Con `-vvv`, el enlace de un host `local` imprime `ESTABLISH LOCAL CONNECTION FOR USER: <user>` y `EXEC <the command line>`. Esas líneas nombran el comando con el que Volant arranca el agente, una vez por enlace, y `log_verbosity` las envía al registro aunque no se muestren.
+
+## `local` en un controlador Windows
+
+En Windows, un host local es tu distribución de WSL. Volant ejecuta allí su agente Linux mediante `wsl.exe -e`, así que los módulos se comportan como en Linux: modos de archivo, propietarios, `sh`, `/proc`. La distribución es la que nombra `VOLANT_WSL_DISTRO`, o si no la que WSL marca como predeterminada. El agente se copia al sistema de archivos propio de la distribución, en `~/.cache/volant/agents`, y nunca se ejecuta desde `/mnt/c`. Se ejecuta como el usuario predeterminado de la distribución.
+
+Esto abarca `ansible_connection: local`, el `localhost` implícito, `delegate_to: localhost`, `local_action` y `run_once` en el controlador. Los facts de un host así describen la distribución Linux. Una ruta que el host lee de los argumentos de una tarea (`dest`, `creates`, `chdir`, el comando de `command`) es una ruta Linux. Una ruta Windows ahí no se traduce, y el módulo informa lo que Linux dice de ella. Una ruta que el controlador lee o escribe, como el `src` de `copy` o `template`, es una ruta Windows, como para cualquier otro host. Una tarea empieza en el directorio de trabajo del controlador tal como WSL lo monta: `C:\work` es `/mnt/c/work`.
+
+`become` con `sudo` funciona, con una contraseña de `-K` o con `NOPASSWD`. `su` se rechaza. Una distribución que no está en marcha tarda unos segundos en arrancar. El primer enlace la espera hasta 60 segundos, y `-vvvv` indica que la distribución está arrancando. Sin WSL, o sin ninguna distribución instalada, el host local es inalcanzable y el mensaje indica ejecutar `wsl --install`.
 
 ## Contenedores Docker
 
@@ -200,7 +208,7 @@ Todo lo demás de la ejecución no cambia: bucles, `when`, `register`, `changed_
 
 - Un plugin que no puede conectarse deja el host inalcanzable con el mensaje del propio plugin.
 - Las líneas que el plugin imprime con `-vvv`, como `<host> ESTABLISH ... CONNECTION`, se imprimen bajo la tarea con la misma verbosidad.
-- `ansible_password`, las demás variables secretas del plugin y la contraseña de become se escriben `********` en cada línea y cada resultado.
+- `ansible_password`, las demás variables secretas del plugin y la contraseña de become se escriben `********` en cada línea que imprime el plugin y en el `msg` de un resultado. El resto del resultado registrado es lo que devolvió el plugin, como con `ansible-playbook`.
 - Nunca se ejecutan a la vez más procesos ayudantes de los que permite `forks`.
 - `become` usa el método de escalada de la tarea, `sudo`, `su` o, por `winrm` y `psrp`, `runas`, lo pida la tarea, su bloque o su play. Escrito como plantilla, por ejemplo `become: "{{ item }}"`, se renderiza para cada elemento del bucle.
 

@@ -9,6 +9,10 @@ use crate::executor::Abort;
 /// does not catch, still ends the process at once by the signal itself (code 129, no recap), but
 /// only once the connection password's directory is removed. A run started with SIGHUP ignored,
 /// as `nohup` does, keeps ignoring it.
+///
+/// On Windows, Ctrl-C and Ctrl-Break request the same clean stop. Closing the console, logging
+/// off and shutting down request it too, after removing the password's directory at once:
+/// Windows ends the process a few seconds after these, whatever it is doing.
 pub(super) fn spawn_signal_watcher(stop: Arc<Abort>) {
     #[cfg(unix)]
     {
@@ -49,7 +53,33 @@ pub(super) fn spawn_signal_watcher(stop: Arc<Abort>) {
             stop.interrupt();
         });
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_break, ctrl_c, ctrl_close, ctrl_logoff, ctrl_shutdown};
+        let (Ok(mut int), Ok(mut brk), Ok(mut close), Ok(mut logoff), Ok(mut shutdown)) = (
+            ctrl_c(),
+            ctrl_break(),
+            ctrl_close(),
+            ctrl_logoff(),
+            ctrl_shutdown(),
+        ) else {
+            return;
+        };
+        tokio::spawn(async move {
+            let ending = tokio::select! {
+                _ = int.recv() => false,
+                _ = brk.recv() => false,
+                _ = close.recv() => true,
+                _ = logoff.recv() => true,
+                _ = shutdown.recv() => true,
+            };
+            if ending {
+                crate::askpass::remove_now();
+            }
+            stop.interrupt();
+        });
+    }
+    #[cfg(not(any(unix, windows)))]
     tokio::spawn(async move {
         let _ = tokio::signal::ctrl_c().await;
         stop.interrupt();

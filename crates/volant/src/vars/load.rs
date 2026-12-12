@@ -324,11 +324,11 @@ pub fn include_vars_paths(
 /// `-e` values: `key=value` pairs (strings), inline JSON or YAML mappings, and `@file`.
 /// Later items win over earlier ones.
 ///
-/// A value given inline carries the origin `<CLI option 'extra_vars'>` and is trusted, as the
+/// A value given inline carries the origin `<CLI option '-e'>` and is trusted, as the
 /// reference tags the option's text; a file's values carry their place in it.
 pub fn parse_extra_vars(items: &[String], base: &Path) -> anyhow::Result<Tagged> {
     let mut out = Tagged::default();
-    let origin = crate::tags::origin_described("<CLI option 'extra_vars'>");
+    let origin = crate::tags::origin_described("<CLI option '-e'>");
     let inline = |out: &mut Tagged, map: &Map<String, Value>| {
         for (name, value) in map {
             out.combine_one(

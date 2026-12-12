@@ -648,6 +648,15 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
                         command.env_remove(var);
                     }
                 }
+                // A local host on Windows runs the Linux agent in WSL, which cargo does not
+                // build next to the controller: `just agent-musl-debug` does.
+                #[cfg(windows)]
+                command.env(
+                    "VOLANT_AGENT_DIR",
+                    std::env::var_os("VOLANT_AGENT_DIR").unwrap_or_else(|| {
+                        concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/agents-debug").into()
+                    }),
+                );
                 command
                     .env(
                         "ANSIBLE_CONFIG",

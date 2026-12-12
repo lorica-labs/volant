@@ -1,0 +1,7 @@
+# A `run_once` template that reads an undefined variable ends the whole run with exit 1 and the
+# error at the value, before the task runs for any host, whichever layer wrote it. Neither
+# `ignore_errors` nor `rescue` takes it, and no recap is printed.
+runs:
+  - args: [-i, inv.ini, task.yml]
+  - args: [-i, inv.ini, block.yml]
+  - args: [-i, inv.ini, play.yml]

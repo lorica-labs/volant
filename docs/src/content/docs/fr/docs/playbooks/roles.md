@@ -1,5 +1,5 @@
 ---
-sourceHash: 8833d5417be4
+sourceHash: a03538f3cd66
 title: Rôles, includes et imports
 description: Où Volant cherche les rôles, comment fonctionnent les dépendances, les spécifications d'arguments et les variables de rôle, et comment les imports et les includes amènent d'autres fichiers dans un play.
 ---
@@ -18,6 +18,8 @@ Les entrées de `roles:`, les dépendances de `meta/main.yml` et `import_role` n
 Une entrée relative de `roles_path` est lue par rapport au répertoire d'`ansible.cfg`, ou par rapport au répertoire de travail quand elle vient de `ANSIBLE_ROLES_PATH`. Chaque entrée est rendue absolue, `.` et `..` retirés, avant d'être utilisée. L'`ansible_search_path` d'un rôle et les lignes `included:` montrent ce chemin, comme le fait ansible-core.
 
 Un nom en trois parties comme `acme.demo.hello` est aussi cherché sous `ansible_collections/acme/demo/roles/hello`, d'abord dans un répertoire `collections/` à côté du playbook, puis dans chaque entrée de `collections_path`.
+
+Un nom court comme `hello` est d'abord cherché dans chaque collection que le play, le bloc ou la tâche liste sous `collections:`, avant tous les chemins ci-dessus. `collections: [acme.demo]` avec `roles: [hello]` exécute `acme.demo.hello` même quand `roles/hello` existe. Un rôle d'une collection cherche d'abord dans sa propre collection, et ses tâches portent son nom complet, comme dans `TASK [acme.demo.hello : debug]`. Quand `collections:` est défini, un rôle introuvable liste ces collections et `ansible.legacy` avant les chemins.
 
 Un rôle que personne ne trouve arrête l'exécution avec le code de sortie 1, et le message liste tous les chemins essayés.
 

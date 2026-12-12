@@ -39,7 +39,8 @@ pub(crate) fn configure<'a>(
         // read here for the names they write.
         let search = RoleSearch::new(&play.dir, config);
         for role in &play.roles {
-            let Ok(dir) = search.locate(&role.name) else {
+            let collections = play.collections.as_deref().unwrap_or_default();
+            let Ok(dir) = search.locate_in(&role.name, None, collections) else {
                 continue;
             };
             let Ok(files) = std::fs::read_dir(dir.join("tasks")) else {

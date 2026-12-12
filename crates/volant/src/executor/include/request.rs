@@ -100,19 +100,12 @@ pub(super) fn include_request(
             // role 'nosuchrole' was not found in <paths>"}`, exit 2 and a recap - and not the
             // exit 1 before the first banner a `roles:` entry gets, because by then the play is
             // already running.
-            compiled.search.locate(&entry.name).map_err(|err| {
-                let reason = format!("{err:#}");
-                let mut body = Map::new();
-                body.insert("changed".into(), json!(false));
-                body.insert("reason".into(), json!(reason));
-                // Its error block names the place of the role's name.
-                if let Some(at) = task.value_origins.get("args.name") {
-                    body.insert(crate::render::ERROR_KEY.into(), json!(reason));
-                    let at = crate::render::cause(&reason, Some(at), None);
-                    body.insert(crate::render::AT_KEY.into(), at);
-                }
-                TaskResult(body)
-            })?;
+            let collections = task.collections.as_deref().unwrap_or_default();
+            let role_dir = step.origin.role_dir.as_deref();
+            compiled
+                .search
+                .locate_in(&entry.name, role_dir, collections)
+                .map_err(|err| missing_role(task, &err))?;
             // The role this statement is written in heads `ansible_parent_role_names` and
             // `ansible_parent_role_paths` of the role it brings in, in front of what an include
             // above it handed down: measured on 2.19.12, `IncludeRole.get_include_params`.
@@ -249,6 +242,21 @@ fn refused_statement(task: &PlayTask, err: &anyhow::Error) -> TaskResult {
                 crate::render::cause(sentence, at, None)
             ]),
         );
+    }
+    TaskResult(body)
+}
+
+/// The failed result of an `include_role` whose role is not found. Its error block names the
+/// place of the role's name.
+fn missing_role(task: &PlayTask, err: &anyhow::Error) -> TaskResult {
+    let reason = format!("{err:#}");
+    let mut body = Map::new();
+    body.insert("changed".into(), json!(false));
+    body.insert("reason".into(), json!(reason));
+    if let Some(at) = task.value_origins.get("args.name") {
+        body.insert(crate::render::ERROR_KEY.into(), json!(reason));
+        let at = crate::render::cause(&reason, Some(at), None);
+        body.insert(crate::render::AT_KEY.into(), at);
     }
     TaskResult(body)
 }

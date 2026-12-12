@@ -89,7 +89,11 @@ impl Builder<'_> {
                 owner,
                 inherited.collections.as_deref().unwrap_or_default(),
             ),
-            _ => self.search.locate(&entry.name),
+            (_, owner) => self.search.locate_in(
+                &entry.name,
+                owner.map(std::path::PathBuf::as_path),
+                inherited.collections.as_deref().unwrap_or_default(),
+            ),
         };
         found.map_err(|err| {
             // Measured on ansible-core 2.19.12: `[ERROR]:` and the sentence, at the entry.
@@ -170,8 +174,14 @@ impl Builder<'_> {
         let (inherited_defaults, inherited_vars) = self.inherit(key, &role);
         self.exporting = outer_exporting;
         let (role_name, collection) = crate::roles::identity(&path, &entry.name);
+        // A collection role is shown by its full name, however it was asked for: measured,
+        // `collections: [n.c]` with `roles: [r]` heads its tasks `n.c.r : `.
+        let name = match &collection {
+            Some(collection) => format!("{collection}.{role_name}"),
+            None => entry.name.clone(),
+        };
         self.roles.push(RoleVars {
-            name: entry.name.clone(),
+            name,
             role_name,
             collection,
             kind,

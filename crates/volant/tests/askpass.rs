@@ -42,6 +42,11 @@ exit 255
 
 const PASSWORD: &str = "sek ret";
 
+/// The data directory every sandbox shares, so the managed runtime is installed once.
+fn data_dir() -> PathBuf {
+    std::env::temp_dir().join("volant-askpass-data")
+}
+
 /// A directory per test with the fake `ssh`, a runtime directory and a temporary directory of
 /// the test's own, so that what a run leaves is only what this test's run left.
 struct Sandbox {
@@ -60,6 +65,14 @@ impl Sandbox {
             std::fs::Permissions::from_mode(0o700),
         )
         .unwrap();
+        // macOS keeps the managed runtime under `~/Library/Application Support` whatever
+        // XDG_DATA_HOME says: each home links it to the data directory the sandboxes share, or
+        // every test there installs a runtime of its own, a minute each.
+        let shared = data_dir().join("volant");
+        std::fs::create_dir_all(&shared).unwrap();
+        let support = root.path().join("home/Library/Application Support");
+        std::fs::create_dir_all(&support).unwrap();
+        std::os::unix::fs::symlink(&shared, support.join("volant")).unwrap();
         let ssh = root.path().join("bin/ssh");
         std::fs::write(&ssh, FAKE_SSH).unwrap();
         std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -117,10 +130,7 @@ impl Sandbox {
             .env("HOME", self.path("home"))
             // The run needs ansible-core, which only the managed runtime brings here. One data
             // directory for every sandbox installs it once rather than once per run.
-            .env(
-                "XDG_DATA_HOME",
-                std::env::temp_dir().join("volant-askpass-data"),
-            )
+            .env("XDG_DATA_HOME", data_dir())
             .env("XDG_RUNTIME_DIR", self.path("run"))
             .env("TMPDIR", self.path("tmp"))
             .env("HERE", self.root.path())

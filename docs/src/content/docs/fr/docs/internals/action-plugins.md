@@ -1,5 +1,5 @@
 ---
-sourceHash: 796d9c2d62e0
+sourceHash: 3ca6e4b73023
 title: Plugins d'action
 description: Comment Volant exécute les modules qu'ansible-core exécute par un plugin d'action sur le contrôleur, en Rust ou sur le pont Python.
 ---
@@ -45,7 +45,7 @@ Rejeté avant que l'hôte soit interrogé :
 
 - `'state' cannot be specified on a template`
 - `src and dest are required`
-- `newline_sequence needs to be one of: \n, \r or \r\n`
+- `newline_sequence needs to be one of: \n, \r or`
 - `Block, variable and comment start strings must be different.`
 - `TemplateOverrides.<name> must be <class 'str'> instead of <class 'NoneType'>`, pour une option de délimiteur vide ou nulle
 - `output_encoding '<encoding>' is not supported yet on 'template': only utf-8, ... are`

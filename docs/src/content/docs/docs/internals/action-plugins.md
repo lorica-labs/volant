@@ -44,7 +44,7 @@ Rejected before the host is asked anything:
 
 - `'state' cannot be specified on a template`
 - `src and dest are required`
-- `newline_sequence needs to be one of: \n, \r or \r\n`
+- `newline_sequence needs to be one of: \n, \r or`
 - `Block, variable and comment start strings must be different.`
 - `TemplateOverrides.<name> must be <class 'str'> instead of <class 'NoneType'>`, for a delimiter option that is empty or null
 - `output_encoding '<encoding>' is not supported yet on 'template': only utf-8, ... are`

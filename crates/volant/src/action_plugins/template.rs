@@ -64,6 +64,10 @@ pub(super) fn start(ctx: Context<'_>) -> Box<dyn Plugin> {
             None if msg.starts_with("Could not find or access '") => {
                 failing_with(missing_source(&msg))
             }
+            // Refused by the plugin itself: `msg` as it is, a block with no `Action failed: `.
+            None if msg.starts_with("newline_sequence ") => {
+                failing_with(super::unarchive::raised(msg))
+            }
             None => failing(msg),
         },
     }
@@ -223,7 +227,8 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
         None | Some("\n" | "\\n") => "\n",
         Some("\r" | "\\r") => "\r",
         Some("\r\n" | "\\r\\n") => "\r\n",
-        Some(_) => return Err("newline_sequence needs to be one of: \n, \r or \r\n".into()),
+        // Ends at `or`: the reference strips the message, and the last choice is white space.
+        Some(_) => return Err("newline_sequence needs to be one of: \n, \r or".into()),
     };
     // The delimiters pick which part of the author's template is code. ansible-core takes a
     // value a managed host chose, so `allow` does too; the stricter modes refuse it.
@@ -290,10 +295,10 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
                 format!("could not render {src}: {err}")
             }
         })?;
-    // A character the codec cannot hold is an error the reference does not catch, so its block
-    // says `Task failed: ` and the message with no `Action failed: ` between.
+    // A character the codec cannot hold, or a codec Python does not know, is an error the
+    // reference does not catch, so its block says `Task failed: ` with no `Action failed: `.
     let bytes = encode(&out, encoding.as_deref().unwrap_or("utf-8")).map_err(|err| {
-        if err.contains(" codec can't encode ") {
+        if err.contains(" codec can't encode ") || err.starts_with("unknown encoding: ") {
             format!("Task failed: {err}")
         } else {
             err

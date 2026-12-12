@@ -420,7 +420,7 @@ fn normalise(stdout: &str, unordered: &[regex::Regex]) -> String {
         .expect("the pattern compiles");
     let stdout = version.replace_all(&stdout, "<golden-version>\n");
     // The reference's block of an `ansible` program opens `-vv` and is what `--version` prints.
-    let block = regex::Regex::new(r"(?m)^ansible \[core [^\]\n]*\]\n(?:  .*\n){8}")
+    let block = regex::Regex::new(r"(?m)^ansible(?:-playbook)? \[core [^\]\n]*\]\n(?:  .*\n)+")
         .expect("the pattern compiles");
     let stdout = block.replace_all(&stdout, "<golden-version>\n");
     // The status file of an async job sits under the home of whoever runs it.

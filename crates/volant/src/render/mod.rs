@@ -65,6 +65,8 @@ pub const VERBOSE_ALWAYS: &str = "_ansible_verbose_always";
 pub struct Renderer {
     out: Box<dyn Write>,
     color: bool,
+    /// Lines kept for the first playbook banner.
+    pending: Vec<String>,
     width: usize,
     verbosity: u8,
     /// Every `[WARNING]:` line written so far, which is never written twice.
@@ -172,6 +174,7 @@ impl Renderer {
             on_stderr: false,
             python: None,
             python_stdout: false,
+            pending: Vec::new(),
         }
     }
 
@@ -216,6 +219,7 @@ impl Renderer {
             on_stderr: false,
             python: None,
             python_stdout: false,
+            pending: Vec::new(),
         }
     }
 
@@ -316,6 +320,9 @@ impl Renderer {
         self.playbook_file = Some(file.to_path_buf());
         self.junit(|junit| junit.playbook(file));
         self.hear_playbook(file);
+        for line in std::mem::take(&mut self.pending) {
+            self.verbose(2, &line);
+        }
         if self.verbosity < 2 {
             return;
         }
@@ -331,6 +338,11 @@ impl Renderer {
             }
         }
         self.verbose(2, &format!("{plays} plays in {}", file.display()));
+    }
+
+    /// A `-vv` line to show in front of the first playbook banner.
+    pub fn before_playbook(&mut self, line: String) {
+        self.pending.push(line);
     }
 
     /// The banner a handler gets instead of a task's, measured on ansible-core 2.19.12:

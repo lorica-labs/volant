@@ -1,0 +1,6 @@
+# `-vv` opens with the version block, names each file a static import reads, and counts the plays
+# of a listing; a listing says nothing of the callbacks it left alone.
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, play.yml, -vv]
+  - args: [-i, inv.ini, play.yml, -vv, --list-tasks]

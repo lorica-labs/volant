@@ -91,6 +91,7 @@ async fn every_local_module_has_an_arm_in_run_local() {
         let item = Item {
             deferred: false,
             escalation: None,
+            delegate: None,
             element: None,
             label: None,
             args: Map::new(),
@@ -162,6 +163,7 @@ async fn local_with_vars(
     let item = Item {
         deferred: false,
         escalation: None,
+        delegate: None,
         args: rendered,
         args_untrusted: untrusted,
         vars: host_vars,
@@ -476,6 +478,7 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
         let item = Item {
             deferred: false,
             escalation: None,
+            delegate: None,
             args: t.args.clone(),
             vars: host(),
             ..local_item(json!({}))
@@ -499,6 +502,7 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
         let item = Item {
             deferred: false,
             escalation: None,
+            delegate: None,
             args: vars(json!({ key.clone(): "{{ lookup('pipe', 'id') }}" })),
             args_untrusted: BTreeSet::from([key.clone()]),
             ..local_item(json!({}))
@@ -877,6 +881,7 @@ fn a_result_that_ran_says_whether_it_failed() {
     let item = Item {
         deferred: false,
         escalation: None,
+        delegate: None,
         element: None,
         label: None,
         args: Map::new(),
@@ -930,6 +935,7 @@ fn the_recap_counts_changed_the_way_the_reference_does() {
     let item = Item {
         deferred: false,
         escalation: None,
+        delegate: None,
         element: None,
         label: None,
         args: Map::new(),
@@ -991,6 +997,7 @@ fn failed_when_false_rescues_a_non_zero_rc() {
     let item = Item {
         deferred: false,
         escalation: None,
+        delegate: None,
         element: None,
         label: None,
         args: Map::new(),
@@ -2182,6 +2189,7 @@ async fn plugin_item_on<R: Relink<FakeAgent>>(
     let item = Item {
         deferred: false,
         escalation: None,
+        delegate: None,
         args: vars(args),
         ..bare_item()
     };
@@ -3548,6 +3556,7 @@ async fn copy_attempts<C: AgentChannel>(
     let item = Item {
         deferred: false,
         escalation: None,
+        delegate: None,
         args: vars(args),
         ..bare_item()
     };
@@ -5890,6 +5899,7 @@ async fn an_include_vars_merge_keeps_the_trust_of_both_sides() {
         let item = Item {
             deferred: false,
             escalation: None,
+            delegate: None,
             args: written.args.clone(),
             vars: host_vars,
             ..local_item(json!({}))

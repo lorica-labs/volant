@@ -1,5 +1,5 @@
 ---
-sourceHash: b021090ef0e1
+sourceHash: e55f6a3ea0ad
 title: Verbindungen und become
 description: Wie Volant einen Host erreicht, welche Hostvariablen und ansible.cfg-Einstellungen es liest und wie become über sudo und su funktioniert.
 ---
@@ -390,7 +390,7 @@ Der Agent mit erweiterten Rechten bleibt bis zum Ende des Plays bestehen, sodass
 
 `become_method` ist `sudo` oder `su`. Jede andere Methode wird noch nicht unterstützt, ebenso die vollständig qualifizierten Schreibweisen `ansible.builtin.sudo` und `ansible.builtin.su`. Volant hält an, bevor ein Task läuft, und nennt die Methode, statt die Rechte über einen Mechanismus auszuweiten, den Sie nicht verlangt haben. Stammt die Methode eines Laufs mit Rechteausweitung aus `--become-method`, der `ansible.cfg` oder `ansible_become_method`, endet der Lauf vor jedem Task mit Exit-Code 2.
 
-`become_user` kann ein Template wie `{{ app_user }}` sein. Eines, das sich je Schleifenelement ändert, wird abgelehnt, weil ein Batch die Rechte nur auf einen Benutzer ausweitet.
+`become_user` kann ein Template wie `{{ app_user }}` sein. Eines, das sich je Schleifenelement ändert, wird für jedes Element gerendert, und ein Element, das zu einem anderen Benutzer wechselt, läuft über eine eigene Verbindung.
 
 `become_exe` und `become_flags` werden aus dem Keyword und aus `ansible_become_exe` und `ansible_become_flags` gelesen, wobei die Hostvariable gewinnt. Beide werden so in Wörter zerlegt, wie eine Shell es tut, und ein nicht geschlossenes Anführungszeichen lässt den Task fehlschlagen.
 

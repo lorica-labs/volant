@@ -1,0 +1,16 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - set_fact:
+        mine: "{{ item }}"
+      delegate_to: "{{ item }}"
+      delegate_facts: true
+      loop: [h2, h3]
+    - command: echo
+      delegate_to: "{{ item }}"
+      delegate_facts: true
+      loop: [h2, h3]
+    - debug: msg="{{ hostvars['h2'].mine | default('-') }} {{ hostvars['h3'].mine | default('-') }} {{ mine | default('-') }}"
+    - command: echo
+      delegate_to: "{{ inventory_hostname }}"
+      delegate_facts: true

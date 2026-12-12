@@ -1,5 +1,5 @@
 ---
-sourceHash: e23231072761
+sourceHash: fcaa2851eb90
 title: 委派、meta 任务与 environment
 description: 对一个批次只运行一次 task 或在另一台主机上运行，每个 meta 动作的作用，以及 environment 和 no_log 如何影响 task。
 ---
@@ -46,6 +46,8 @@ task 通过 delegate 自己的连接传送，使用 delegate 自己的连接设�
 `action:` 和 `local_action:` 接受一个字符串（`command echo hi`）、一个带 `module:` 的映射（Ansible 已弃用这种写法），或者一个单独的模块名，参数放在 `args:` 下。模块名可以是模板，例如 `action: "{{ module_to_run }} msg=hi"`：task 运行时会为每台主机渲染它，标题按原样显示模板。模块在第一次连接之前就已构建，所以含有这种模板的运行会构建所有内置 Python 模块，以及运行会搜索的 `library/` 目录中的所有模块。如果模板指向某个 collection 中的模块，而没有 task 直接写出该模块，task 会失败。`action:` 之后像 `module=command` 这样的词不指定任何模块。主机执行到它时 task 失败，退出码为 2，`rescue` 或 `ignore_errors` 会像在 Ansible 中一样接住这个失败。
 
 `delegate_to` 和 `delegate_facts` 可以写在块和 task 上，不能写在 play 上，Ansible 也只接受这样的写法。这两个关键字可以组合：带有 `delegate_to` 的 `run_once` task 只运行一次，在 delegate 上运行。
+
+由循环项写成的 `delegate_to`，例如 `delegate_to: "{{ item }}"`，会为每个 item 分别渲染。每个 item 在自己的主机上运行，经过一条到该主机的连接，它的那一行会写出该主机：`changed: [h1 -> h2] => (item=h2)`。这样的循环逐个运行它的 item。委派给自身主机的 task 不显示箭头，与 Ansible 相同。
 
 ## meta 任务
 
@@ -119,7 +121,6 @@ task 的横幅和 task 的名字不会被隐藏。已注册的变量和汇总保
 
 ## 与 Ansible 的差异
 
-- `delegate_to` 按每个 task 渲染一次，而不是按每个循环 item 渲染一次。一个批次就是发给一个 agent、经过一条连接的一条消息，按 item 区分 delegate 会把循环拆散到多条连接上。
 - `local_action` 是 `delegate_to: localhost` 的另一种写法，并且优先于同一个 task 上的 `delegate_to`。
 - 被选举来运行 `run_once` task 的主机无法连接时，等待的主机会离开 play，运行就此结束。Ansible 会再多打印一个空的 play 横幅。两个引擎都不会选举另一台主机，退出码都是 4。
 - `run_once` 与 `delegate_facts` 组合时，facts 存储在 delegate 上，这让 `delegate_facts` 只有一种含义。Ansible 在这里的行为没有测量过。

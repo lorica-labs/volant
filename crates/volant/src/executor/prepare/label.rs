@@ -10,7 +10,7 @@ use crate::template::{Templar, TemplateError};
 use crate::vars::HostVars;
 
 use super::display;
-use super::item::undefined_name;
+use super::item::{Item, undefined_name};
 
 /// The key a result carries when its item's label raised: the task's failure, standing for the
 /// whole loop. Taken off with the other `_volant_` keys.
@@ -99,7 +99,7 @@ fn reads_register(task: &PlayTask, template: &str, templar: &Templar) -> bool {
 /// `Failed to template loop_control.label: ... has no attribute 'stdout'`.
 pub(in crate::executor) fn label_after(
     task: &PlayTask,
-    item: &super::Item,
+    item: &Item,
     result: &mut TaskResult,
     templar: &Templar,
 ) -> Option<String> {
@@ -148,5 +148,19 @@ pub(super) fn raises(
     match rendered {
         Ok((label, error)) => Ok((label, error, None)),
         Err(err) => Ok((None, None, Some(err.0))),
+    }
+}
+
+/// An item that runs nothing reports its label's failure over its result now.
+pub(super) fn settle_label(task: &PlayTask, item: &mut Item) {
+    if let Some(result) = item.skipped.as_mut()
+        && let Some(message) = item.label_error.take()
+    {
+        label_failed(&message, result);
+    }
+    if let Some(result) = item.skipped.as_mut()
+        && let Some(message) = &item.label_raised
+    {
+        *result = label_raised_result(task, message);
     }
 }

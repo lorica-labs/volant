@@ -129,22 +129,26 @@ pub(in crate::executor) const DISCOVERY_HELP: &str = "See https://docs.ansible.c
 /// named one. Measured on ansible-core 2.19.12: every module sent to a host does, but not `raw`
 /// and `script` (they hand a line or a file to the shell) and not `fetch`, `reboot` and
 /// `wait_for_connection`, whose result is not a module's. `add_host`, `group_by` and
-/// `set_stats` send no module at all.
+/// `set_stats` send no module at all. A connection the helper `owned` leaves discovery to
+/// ansible-core there, which finds no interpreter to look for on a Windows host and prints nothing.
 pub(in crate::executor) fn discovers_interpreter<V: crate::vars::HostSettings + ?Sized>(
-    module: &str,
+    task: &PlayTask,
     vars: &V,
+    owned: bool,
 ) -> bool {
-    !matches!(
-        short_name(module),
-        "raw"
-            | "script"
-            | "fetch"
-            | "reboot"
-            | "wait_for_connection"
-            | "add_host"
-            | "group_by"
-            | "set_stats"
-    ) && requested_interpreter(vars).is_none()
+    !owned
+        && !matches!(
+            short_name(&task.module),
+            "raw"
+                | "script"
+                | "fetch"
+                | "reboot"
+                | "wait_for_connection"
+                | "add_host"
+                | "group_by"
+                | "set_stats"
+        )
+        && requested_interpreter(vars).is_none()
 }
 
 /// Whether the host asked for discovery without the warning, `auto_silent` or

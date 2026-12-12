@@ -1,5 +1,5 @@
 ---
-sourceHash: e23231072761
+sourceHash: fcaa2851eb90
 title: Delegación, tareas meta y environment
 description: Ejecutar una tarea una sola vez para un lote o en otro host, qué hace cada acción meta, y cómo dan forma a una tarea environment y no_log.
 ---
@@ -46,6 +46,8 @@ Un módulo que se ejecuta en el controlador, como `set_fact` o `debug`, se ejecu
 `action:` y `local_action:` aceptan una cadena (`command echo hi`), un mapa con `module:` que Ansible considera obsoleto, o un nombre de módulo solo con los argumentos bajo `args:`. El módulo puede ser una plantilla, como `action: "{{ module_to_run }} msg=hi"`: se renderiza para cada host cuando la tarea se ejecuta, y el banner lo muestra tal como está escrito. Los módulos se construyen antes de la primera conexión, así que una ejecución con una plantilla así construye todos los módulos de Python incluidos y todos los módulos de un directorio `library/` en el que busca la ejecución. Una plantilla que nombra un módulo de una colección, que ninguna tarea nombra directamente, hace fallar la tarea. Una palabra como `module=command` tras `action:` no nombra ningún módulo. La tarea falla cuando un host llega a ella, con el código 2, y un `rescue` o `ignore_errors` absorbe el fallo, como en Ansible.
 
 `delegate_to` y `delegate_facts` pueden escribirse en un bloque y en una tarea, no en un play, que es donde Ansible también los acepta. Las dos palabras clave se combinan: una tarea `run_once` con un `delegate_to` se ejecuta una vez, en el delegado.
+
+Un `delegate_to` escrito a partir del elemento del bucle, como `delegate_to: "{{ item }}"`, se renderiza para cada elemento. Cada elemento se ejecuta en su propio host, por una conexión a ese host, y su línea nombra ese host: `changed: [h1 -> h2] => (item=h2)`. Un bucle así ejecuta sus elementos de uno en uno. Una tarea delegada a su propio host no muestra flecha, como en Ansible.
 
 ## Tareas meta
 
@@ -119,7 +121,6 @@ El banner de la tarea y su nombre no se ocultan. La variable registrada y el rec
 
 ## Diferencias con Ansible
 
-- `delegate_to` se renderiza una vez por tarea, no una vez por elemento de bucle. Un lote es un mensaje a un agente por una conexión, y un delegado por elemento repartiría un bucle entre conexiones.
 - `local_action` es `delegate_to: localhost` escrito de otra manera, y gana a un `delegate_to` de la misma tarea.
 - Cuando no se puede llegar al host elegido para ejecutar una tarea `run_once`, los hosts que esperan abandonan el play y la ejecución termina allí. Ansible imprime un banner de play vacío más. Ninguno de los dos motores elige otro host, y el código de salida es el mismo 4.
 - `run_once` combinado con `delegate_facts` guarda los facts en el delegado, lo que hace que `delegate_facts` signifique una sola cosa. El comportamiento de Ansible aquí no se midió.

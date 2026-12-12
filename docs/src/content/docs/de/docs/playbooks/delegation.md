@@ -1,5 +1,5 @@
 ---
-sourceHash: e23231072761
+sourceHash: fcaa2851eb90
 title: Delegation, Meta-Tasks und Umgebungsvariablen
 description: Einen Task einmal pro Batch oder auf einem anderen Host ausführen, was jede meta-Action tut und wie environment und no_log einen Task prägen.
 ---
@@ -46,6 +46,8 @@ Ein Modul, das auf dem Controller läuft, etwa `set_fact` oder `debug`, läuft i
 `action:` und `local_action:` nehmen einen String (`command echo hi`), ein Mapping mit `module:`, das Ansible als veraltet kennzeichnet, oder einen bloßen Modulnamen mit den Argumenten unter `args:`. Das Modul darf ein Template sein, etwa `action: "{{ module_to_run }} msg=hi"`: Es wird für jeden Host gerendert, wenn der Task läuft, und das Banner zeigt es so, wie es geschrieben ist. Die Module werden vor der ersten Verbindung gebaut, deshalb baut ein Lauf mit einem solchen Template jedes eingebaute Python-Modul und jedes Modul in einem `library/`-Verzeichnis, das der Lauf durchsucht. Ein Template, das ein Modul einer Collection nennt, das kein Task direkt nennt, lässt den Task fehlschlagen. Ein Wort wie `module=command` nach `action:` nennt kein Modul. Der Task schlägt fehl, wenn ein Host ihn erreicht, mit Exit 2, und ein `rescue` oder `ignore_errors` übernimmt den Fehler, wie in Ansible.
 
 `delegate_to` und `delegate_facts` können an einem Block und an einem Task stehen, nicht an einem Play, wo Ansible sie ebenfalls akzeptiert. Die beiden Keywords lassen sich kombinieren: Ein `run_once`-Task mit einem `delegate_to` läuft einmal, auf dem Delegierten.
+
+Ein `delegate_to`, das aus dem Schleifenelement gebildet wird, etwa `delegate_to: "{{ item }}"`, wird für jedes Element gerendert. Jedes Element läuft auf seinem eigenen Host, über eine Verbindung zu diesem Host, und seine Zeile nennt diesen Host: `changed: [h1 -> h2] => (item=h2)`. Eine solche Schleife führt ihre Elemente nacheinander aus. Ein Task, der an seinen eigenen Host delegiert ist, zeigt keinen Pfeil, wie in Ansible.
 
 ## Meta-Tasks
 
@@ -119,7 +121,6 @@ Das Banner des Tasks und der Name des Tasks werden nicht verborgen. Die registri
 
 ## Unterschiede zu Ansible
 
-- `delegate_to` wird einmal pro Task gerendert, nicht einmal pro Schleifenelement. Ein Batch ist eine Nachricht an einen Agent über eine Verbindung, und ein Delegierter pro Element würde eine Schleife auf mehrere Verbindungen aufteilen.
 - `local_action` ist `delegate_to: localhost` anders geschrieben und schlägt ein `delegate_to` am selben Task.
 - Wenn der Host, der für einen `run_once`-Task gewählt wurde, nicht erreichbar ist, verlassen die wartenden Hosts das Play, und der Lauf endet dort. Ansible gibt noch ein weiteres leeres Play-Banner aus. Keine der Engines wählt einen anderen Host, und der Exit-Code ist derselbe 4.
 - `run_once` zusammen mit `delegate_facts` speichert die Facts auf dem Delegierten, wodurch `delegate_facts` nur eines bedeutet. Das Verhalten von Ansible wurde hier nicht gemessen.

@@ -28,6 +28,9 @@ github-attestations = true
 cargo-dist-version = "0.32.0"
 # Whether to install an updater program
 install-updater = false
+# Pull requests do not run the release workflow: the CI workflow builds the release binaries
+# of a pull request that changes how they are built.
+pr-run-mode = "skip"
 # The `Create GitHub Release` step in the generated workflow is hand edited, so dist is told not
 # to check it back against what it would generate. The edit and its reason are in the note
 # below; `dist init` still rewrites the file, and this only stops `dist plan` failing every pull

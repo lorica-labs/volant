@@ -353,6 +353,11 @@ impl Templar {
         if super::context::pass_lazy(ctx, &value) {
             return Ok(Value::Null);
         }
+        // Leaving the template system: a lazy value becomes plain data here, its members read,
+        // so that what follows finds and marks an undefined member as in any list or mapping.
+        if let Some(plain) = super::context::materialized(&value) {
+            value = plain;
+        }
         if omit && !value.is_undefined() {
             value = without_undefined(&value);
         }

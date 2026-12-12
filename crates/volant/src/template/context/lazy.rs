@@ -132,3 +132,35 @@ pub(in crate::template) fn pass(ctx: &minijinja::Value, value: &minijinja::Value
         _ => false,
     })
 }
+
+/// `value` with each lazy list or mapping in it, at any depth, built as a plain one from its
+/// members, which this reads: what leaves the template system is plain data. `None` when `value`
+/// holds no lazy value.
+pub(in crate::template) fn materialized(value: &minijinja::Value) -> Option<minijinja::Value> {
+    let lazy = value.downcast_object_ref::<Lazy>().is_some();
+    match value.kind() {
+        minijinja::value::ValueKind::Seq => {
+            let items: Vec<minijinja::Value> = value.try_iter().ok()?.collect();
+            let fresh: Vec<Option<minijinja::Value>> = items.iter().map(materialized).collect();
+            (lazy || fresh.iter().any(Option::is_some)).then(|| {
+                fresh
+                    .into_iter()
+                    .zip(items)
+                    .map(|(fresh, item)| fresh.unwrap_or(item))
+                    .collect()
+            })
+        }
+        minijinja::value::ValueKind::Map => {
+            let mut changed = lazy;
+            let mut out = indexmap::IndexMap::new();
+            for key in value.try_iter().ok()? {
+                let item = value.get_item(&key).unwrap_or_default();
+                let fresh = materialized(&item);
+                changed |= fresh.is_some();
+                out.insert(key, fresh.unwrap_or(item));
+            }
+            changed.then(|| minijinja::Value::from_object(out))
+        }
+        _ => None,
+    }
+}

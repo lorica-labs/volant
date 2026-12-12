@@ -83,7 +83,7 @@ impl Object for LoopView {
 
 pub(super) use held::{PLUGIN_FAILED, capture, start_capturing, take as take_vault, take_error};
 pub(super) use hostvars::Hostvars;
-pub(super) use lazy::{pass as pass_lazy, passing as passing_lazy};
+pub(super) use lazy::{materialized, pass as pass_lazy, passing as passing_lazy};
 pub(super) use read::{forgiving, take_failure};
 
 /// What a template renders against: one host's own variables, and — on the path where a host

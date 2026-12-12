@@ -46,6 +46,8 @@ A controller-side module such as `set_fact` or `debug` always runs on the contro
 
 `delegate_to` and `delegate_facts` can be written on a block and on a task, not on a play, which is where Ansible accepts them too. The two keywords combine: a `run_once` task with a `delegate_to` runs once, on the delegate.
 
+A `delegate_to` written from the loop item, such as `delegate_to: "{{ item }}"`, is rendered for each item. Each item runs on its own host, over a connection to that host, and its line shows that host: `changed: [h1 -> h2] => (item=h2)`. Such a loop runs its items one at a time. A task delegated to its own host shows no arrow, as in Ansible.
+
 ## Meta tasks
 
 `meta` asks the engine for something instead of running a module. Every action Ansible 2.19 has runs here, and each one prints a `TASK [meta]` banner. An action Ansible does not have prints the banner, then fails with `invalid meta action requested: <action>` and an `Origin` block, with exit 1, even when its `when` is false. A meta task adds nothing to the recap: its `skipping:` line is not counted either.
@@ -118,7 +120,6 @@ The task banner and the task's name are not hidden. The registered variable and 
 
 ## Differences from Ansible
 
-- `delegate_to` is rendered once per task, not once per loop item. One batch is one message to one agent over one connection, and a per-item delegate would split a loop across connections.
 - `local_action` is `delegate_to: localhost` written another way, and wins over a `delegate_to` on the same task.
 - When the host elected to run a `run_once` task cannot be reached, the waiting hosts leave the play and the run ends there. Ansible prints one more empty play banner. Neither engine elects another host, and the exit code is the same 4.
 - `run_once` combined with `delegate_facts` stores the facts on the delegate, which keeps `delegate_facts` meaning one thing. Ansible's behavior here was not measured.

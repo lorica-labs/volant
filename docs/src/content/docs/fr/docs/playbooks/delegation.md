@@ -1,5 +1,5 @@
 ---
-sourceHash: e23231072761
+sourceHash: fcaa2851eb90
 title: Délégation, tâches meta et environment
 description: Exécuter une tâche une seule fois pour un lot ou sur un autre hôte, ce que fait chaque action meta, et comment environment et no_log façonnent une tâche.
 ---
@@ -46,6 +46,8 @@ Un module côté contrôleur comme `set_fact` ou `debug` s'exécute toujours sur
 `action:` et `local_action:` prennent une chaîne (`command echo hi`), un mapping avec `module:` qu'Ansible juge obsolète, ou un nom de module seul avec les arguments sous `args:`. Le module peut être un template, comme `action: "{{ module_to_run }} msg=hi"` : il est rendu pour chaque hôte quand la tâche s'exécute, et la bannière l'affiche tel qu'il est écrit. Les modules sont construits avant la première connexion, donc une exécution avec un tel template construit tous les modules Python intégrés et tous les modules d'un répertoire `library/` où l'exécution cherche. Un template qui nomme un module d'une collection, qu'aucune tâche ne nomme directement, fait échouer la tâche. Un mot comme `module=command` après `action:` ne nomme aucun module. La tâche échoue quand un hôte l'atteint, avec le code 2, et un `rescue` ou `ignore_errors` prend l'échec, comme dans Ansible.
 
 `delegate_to` et `delegate_facts` peuvent s'écrire sur un bloc et sur une tâche, pas sur un play, ce qui est aussi le cas dans Ansible. Les deux mots-clés se combinent : une tâche `run_once` avec un `delegate_to` s'exécute une fois, sur l'hôte délégué.
+
+Un `delegate_to` écrit à partir de l'élément de boucle, comme `delegate_to: "{{ item }}"`, est rendu pour chaque élément. Chaque élément s'exécute sur son propre hôte, par une connexion vers cet hôte, et sa ligne nomme cet hôte : `changed: [h1 -> h2] => (item=h2)`. Une telle boucle exécute ses éléments un par un. Une tâche déléguée à son propre hôte n'affiche pas de flèche, comme dans Ansible.
 
 ## Tâches meta
 
@@ -119,7 +121,6 @@ La bannière de la tâche et le nom de la tâche ne sont pas masqués. La variab
 
 ## Différences avec Ansible
 
-- `delegate_to` est rendu une fois par tâche, pas une fois par élément de boucle. Un lot est un message vers un agent sur une connexion, et un hôte délégué par élément répartirait une boucle sur plusieurs connexions.
 - `local_action` est `delegate_to: localhost` écrit autrement, et l'emporte sur un `delegate_to` de la même tâche.
 - Quand l'hôte élu pour exécuter une tâche `run_once` ne peut pas être joint, les hôtes en attente quittent le play et l'exécution s'arrête là. Ansible affiche une bannière de play vide de plus. Aucun des deux moteurs n'élit un autre hôte, et le code de sortie est le même, 4.
 - `run_once` combiné à `delegate_facts` stocke les facts sur l'hôte délégué, ce qui garde à `delegate_facts` un seul sens. Le comportement d'Ansible ici n'a pas été mesuré.

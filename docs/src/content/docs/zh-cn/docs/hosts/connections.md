@@ -1,5 +1,5 @@
 ---
-sourceHash: b021090ef0e1
+sourceHash: e55f6a3ea0ad
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -390,7 +390,7 @@ sudo -H <form> -u <user> -- volant-agent
 
 `become_method` 是 `sudo` 或 `su`。其他任何方法目前都不支持，完全限定写法 `ansible.builtin.sudo` 和 `ansible.builtin.su` 也一样。Volant 会在 task 运行之前停止并点出这个方法，而不是通过你没有要求的机制提权。当运行需要提权，而方法来自 `--become-method`、`ansible.cfg` 或 `ansible_become_method` 时，运行会在任何 task 之前以退出码 2 结束。
 
-`become_user` 可以是 `{{ app_user }}` 这样的模板。随循环项变化的会被拒绝，因为一个批次只能提权到一个用户。
+`become_user` 可以是 `{{ app_user }}` 这样的模板。随循环项变化的会为每个 item 分别渲染，提权到另一个用户的 item 使用自己的连接。
 
 `become_exe` 和 `become_flags` 从关键字以及 `ansible_become_exe` 和 `ansible_become_flags` 读取，主机变量优先。两者都按 shell 的方式拆分成词，引号不配对会让 task 失败。
 

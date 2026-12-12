@@ -195,6 +195,22 @@ pub(in crate::executor) struct Item {
     /// 2.19.12, `become: "{{ item }}"` over `[true, false]` runs the first item as root and the
     /// second as the connecting user, so the item runs over a link of its own.
     pub(in crate::executor) escalation: Option<Option<Escalation>>,
+    /// Where this item runs, when that differs from the task's other items: measured on
+    /// ansible-core 2.19.12, `delegate_to: "{{ item }}"` over `[h2, h3]` runs each item on its
+    /// own host, `changed: [h1 -> h2] => (item=h2)` then `[h1 -> h3]`.
+    pub(in crate::executor) delegate: Option<Box<ItemDelegate>>,
+}
+
+/// The host one item delegates to when the task's items do not agree on one.
+pub(in crate::executor) struct ItemDelegate {
+    /// `None` for an item that runs on the task's own host.
+    pub(in crate::executor) name: Option<String>,
+    /// Whether that name came from a managed host.
+    pub(in crate::executor) data: bool,
+    /// The host the task runs for, which names the shared connection to the delegate.
+    pub(in crate::executor) host: String,
+    /// The connection to that host, for an item sent to an agent, or why none was resolved.
+    pub(in crate::executor) transport: Option<Result<crate::transport::Transport, String>>,
 }
 
 /// What an item whose fields failed to render reports once the loop reaches it. Measured on

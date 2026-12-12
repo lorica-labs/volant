@@ -45,10 +45,12 @@ use vars::{Named, delegate_host_vars, merged_vars, resolved};
 
 pub(in crate::executor) use carry::carry_on;
 use carry::{Carry, paced};
-use connect::{connect_for, delegate_for, unplugged};
+use connect::{
+    connect_for, delegate_for, delegate_of_item, item_transports, refuse_item_delegates, unplugged,
+};
 use escalation::{escalation_for, plugin_kind};
-use fields::{Fields, render_fields};
-use item::{item_failure, notify_for};
+use fields::{failed_fields, render_fields};
+use item::notify_for;
 pub(in crate::executor) use loops::undefined_causes;
 use loops::{LoopOptions, loop_list, loop_options, named_undefined, with_lookup_items};
 
@@ -157,6 +159,8 @@ pub(super) fn prepare(
         Some(Err(e)) => return Err(e),
     };
     let mut items = Vec::new();
+    // What `delegate_to` rendered to for each item, in step with `items`.
+    let mut delegates = Vec::new();
     // What `ansible_loop` reads: every item, kept only when the loop asks for `extended`.
     let options = if task.loop_items.is_some() {
         loop_options(task, &base, templar)?
@@ -230,6 +234,7 @@ pub(super) fn prepare(
             crate::profile::count(crate::profile::Counter::RenderVars, 1);
             vars.map = templar.resolve_vars(&vars);
         }
+        delegates.push(delegate_of_item(task, &mut vars, templar));
         let (label, label_error, label_raised) =
             raises(label_for(task, element.as_ref(), &vars, templar))?;
         // A field of a loop item that fails to render fails that item alone, when the loop
@@ -299,6 +304,7 @@ pub(super) fn prepare(
             label_raised,
             deferred: fields.deferred,
             escalation: None,
+            delegate: None,
         };
         if let Some(carry) = &mut carry
             && !item.deferred
@@ -332,7 +338,7 @@ pub(super) fn prepare(
     {
         return Ok(Prepared::Skipped(items));
     }
-    let delegate = delegate_for(task, &base, templar, &mut items)?;
+    let delegate = delegate_for(host, &mut items, delegates)?;
     // A word that names no action fails on the controller before any link is opened.
     if carry::is_local(&task.module)
         || crate::action_plugins::controller_side(&task.module)
@@ -359,9 +365,9 @@ pub(super) fn prepare(
     // load-time error. The implicit spellings get their local connection from
     // `VarStore::for_host`, which is where every host's view is built and where the delegating
     // host's own implicit `localhost` gets it too.
-    let delegate = delegate.map(|(name, data)| {
-        let vars = delegate_host_vars(
-            &name,
+    let delegate_vars = |name: &str, data| {
+        delegate_host_vars(
+            name,
             Named::ByDelegate { data },
             plan,
             &task.vars,
@@ -372,16 +378,26 @@ pub(super) fn prepare(
             store,
             &step.origin,
             &playbook_dir,
-        );
-        Box::new((name, vars))
-    });
+        )
+    };
+    let delegate =
+        delegate.map(|(name, data)| Box::new((name.clone(), delegate_vars(&name, data))));
     // From the delegating host's own variables, measured on ansible-core 2.19.12:
     // `ansible_become_user` under a `delegate_to` still reads the value the **delegating**
     // host carries, while `ansible_host` and `ansible_connection` read the delegate's. So the
     // link goes to the delegate and escalates to the user the task's own host asked for.
     let escalation =
         escalation_for(task, plan, (&base, &mut items), defaults, templar)?.map(Box::new);
+    let keywords = (defaults, &*connect);
+    item_transports(
+        &mut items,
+        (host, &base),
+        keywords,
+        escalation.as_deref(),
+        delegate_vars,
+    );
     if let Some(kind) = plugin_kind(task, &base, templar, escalation.as_deref())? {
+        refuse_item_delegates(task, &mut items);
         return Ok(Prepared::Remote(
             items,
             escalation,
@@ -412,34 +428,6 @@ pub(super) fn prepare(
     Ok(Prepared::Remote(
         items, escalation, delegate, payload, None, connect,
     ))
-}
-
-/// What an item whose fields failed to render runs with: nothing, and its failure.
-fn failed_fields(task: &crate::playbook::PlayTask, err: &TemplateError) -> Fields {
-    let mut failed = Fields::failed(item_failure(task, err));
-    // Measured on ansible-core 2.19.12: an item whose `ignore_errors` failed to render counts
-    // as ignored, so the loop prints `...ignoring` unless another item failed for good.
-    if err
-        .0
-        .starts_with("Error processing keyword 'ignore_errors'")
-    {
-        failed.ignore_errors = Some(true);
-    }
-    failed
-}
-
-/// An item that runs nothing reports its label's failure over its result now.
-fn settle_label(task: &crate::playbook::PlayTask, item: &mut Item) {
-    if let Some(result) = item.skipped.as_mut()
-        && let Some(message) = item.label_error.take()
-    {
-        label_failed(&message, result);
-    }
-    if let Some(result) = item.skipped.as_mut()
-        && let Some(message) = &item.label_raised
-    {
-        *result = label_raised_result(task, message);
-    }
 }
 
 /// The arguments and keywords of an item [`prepare`] left for the loop to reach, rendered now,

@@ -57,7 +57,7 @@ mod unreachable;
 mod waits;
 
 pub(in crate::executor) use boundaries::{Definitions, Marks, mark_boundaries};
-use boundaries::{calls_lookup, meets, strict, writes_facts};
+use boundaries::{calls_lookup, meets, strict};
 pub(crate) use boundaries::{expressions, strings, task_strings};
 use host::Driver;
 pub(in crate::executor) use pinned::Turns;
@@ -1224,7 +1224,7 @@ pub(super) async fn drive_host(
                             }
                         };
                         let mut r = r;
-                        crate::executor::run::keep_item_tags(task, item, &mut r);
+                        crate::executor::report::mark_item(task, item, &mut r);
                         let broke = break_after(task, item, &mut r, &templar);
                         labels.push(label_after(task, item, &mut r, &templar));
                         results.push((item.element.clone(), r));
@@ -1462,24 +1462,11 @@ pub(super) async fn drive_host(
                     batch_delegate = delegate_name;
                     batch_transport = Some(transport);
                     batch_retry = retried.then_some(plans);
-                    // A looping task ends the batch because its items travel with
-                    // `ignore_errors` set, so the agent runs all of them the way Ansible does.
-                    // Only `report_task` may decide the task failed, from the aggregate, and
-                    // nothing behind it in the same batch is allowed to run before it has.
-                    //
-                    // A task that writes facts ends it as well: every task behind it in the batch
-                    // is rendered now, before those facts exist, and one that reads them would
-                    // run with nothing or with the values from before.
-                    let boundary = task.register.is_some()
-                        || writes_facts(task)
-                        || task.loop_items.is_some()
-                        || !task.changed_when.is_empty()
-                        || !task.failed_when.is_empty()
-                        || batch_retry.is_some()
-                        || batch_action.is_some()
-                        || task.ignores_unreachable()
-                        || throttled
-                        || debugger::may_open(task, debugger::by_default(plan.strategy));
+                    let boundary = rendered::ends_batch(
+                        task,
+                        batch_retry.is_some() || batch_action.is_some() || throttled,
+                        plan.strategy,
+                    );
                     if let Some(module) = payload {
                         // Off the same variables the connection was resolved from, which is the
                         // point: the module runs where the link goes, so its interpreter has to
@@ -2175,7 +2162,7 @@ pub(super) async fn drive_host(
                             break;
                         }
                     };
-                    crate::executor::run::keep_item_tags(task, item, &mut r);
+                    crate::executor::report::mark_item(task, item, &mut r);
                     labels.push(label_after(task, item, &mut r, &templar));
                     results.push((item.element.clone(), r));
                 }

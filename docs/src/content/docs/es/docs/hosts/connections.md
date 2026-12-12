@@ -1,5 +1,5 @@
 ---
-sourceHash: b021090ef0e1
+sourceHash: e55f6a3ea0ad
 title: Conexiones y become
 description: Cómo llega Volant a un host, las variables de host y los ajustes de ansible.cfg que lee, y cómo funciona become mediante sudo y su.
 ---
@@ -390,7 +390,7 @@ Con una conexión `local`, `sudo` corre como lo arranca la conexión `local` de 
 
 `become_method` es `sudo` o `su`. Cualquier otro método todavía no está disponible, y tampoco los nombres completos `ansible.builtin.sudo` y `ansible.builtin.su`. Volant se detiene antes de ejecutar una tarea y nombra el método, en lugar de escalar por un mecanismo que no pediste. Cuando una ejecución escala y el método viene de `--become-method`, de `ansible.cfg` o de `ansible_become_method`, la ejecución termina con código de salida 2 antes de cualquier tarea.
 
-`become_user` puede ser una plantilla como `{{ app_user }}`. Se rechaza una que cambie con cada elemento de un bucle, porque un lote escala a un único usuario.
+`become_user` puede ser una plantilla como `{{ app_user }}`. Una que cambie con cada elemento de un bucle se renderiza para cada elemento, y un elemento que escala a otro usuario usa una conexión propia.
 
 `become_exe` y `become_flags` se leen de la palabra clave y de `ansible_become_exe` y `ansible_become_flags`, y gana la variable de host. Ambos se dividen en palabras como lo hace un shell, y una comilla sin cerrar hace fallar la tarea.
 

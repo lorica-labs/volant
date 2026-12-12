@@ -134,13 +134,13 @@ The install script always takes the static build on Linux. `volant-installer.sh`
 
 ### On Windows
 
-The Windows build is a zip that holds `volant.exe` and `volant-playbook.exe`. The PowerShell script under [Install](#install) installs it, or you can unpack it and add its folder to your `PATH` yourself. It links the C runtime statically, so it needs no Visual C++ redistributable. The executables are not signed yet, so SmartScreen may warn the first time you run one. The managed runtime does not install there.
+The Windows build is a zip that holds `volant.exe` and `volant-playbook.exe`. The PowerShell script under [Install](#install) installs it, or you can unpack it and add its folder to your `PATH` yourself. It links the C runtime statically, so it needs no Visual C++ redistributable. The executables are not signed yet, so SmartScreen may warn the first time you run one.
 
 A Windows controller covers less than a Linux one for now:
 
 - SSH hosts work with the OpenSSH client that ships with Windows 10 and 11. OpenSSH for Windows cannot share connections: if your `~/.ssh/config` sets `ControlMaster` for a host Volant drives, every `ssh` call to it fails, so remove that setting for those hosts.
 - `connection: local` and `localhost` run in WSL, through the Linux agent built into `volant.exe`. [`local` on a Windows controller](/docs/hosts/connections/#local-on-a-windows-controller) covers it, and [Volant on Windows](/docs/start/windows/) lists the other things that run in WSL. Without WSL, local hosts are unreachable.
-- Python modules, fact gathering and the filters and lookups only ansible-core has run in WSL, under a Linux Python with ansible-core 2.19.12 that you name with `VOLANT_PYTHON`. [Python modules](/docs/start/windows/#python-modules) describes it.
+- Python modules, fact gathering and the filters and lookups only ansible-core has run in WSL, under the managed runtime, which Volant installs inside the WSL distribution. [Python modules](/docs/start/windows/#python-modules) describes it.
 
 ### In a container
 

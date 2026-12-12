@@ -48,11 +48,11 @@ Volant fetches a standalone CPython build and the ansible-core wheels with `curl
 - A lock file keeps two Volant processes from installing at once. The second waits and then finds the runtime installed.
 - Every child process runs with `PYTHONNOUSERSITE=1` and without `PYTHONPATH`, so packages in your home directory or your environment cannot reach it.
 
-The platforms are Linux and macOS on x86_64 and arm64. On Linux, Volant reads the libc of the machine it runs on, glibc or musl, and picks the matching build, whatever it was compiled for. Volant has not been tested on macOS: no Mac was available. Any other system is refused with a message that names it and points to `VOLANT_PYTHON`.
+The platforms are Linux and macOS on x86_64 and arm64. On Linux, Volant reads the libc of the machine it runs on, glibc or musl, and picks the matching build, whatever it was compiled for. Volant has not been tested on macOS: no Mac was available. Any other system is refused with a message that names it and points to `VOLANT_PYTHON`. On Windows the runtime is installed in the WSL distribution, for that distribution's libc: see [The managed runtime in WSL](/docs/start/windows/#the-managed-runtime-in-wsl).
 
 ## Where it lives
 
-Under `$XDG_DATA_HOME/volant/runtime`, or `~/.local/share/volant/runtime`. On macOS the default is `~/Library/Application Support/volant/runtime`. Each runtime has its own directory, named by its identifier (Python version, ansible-core version and a short hash of the pinned file list), so a release with other pins installs next to the old one. A runtime takes about 155 MB.
+Under `$XDG_DATA_HOME/volant/runtime`, or `~/.local/share/volant/runtime`. On macOS the default is `~/Library/Application Support/volant/runtime`. Each runtime has its own directory, named by its identifier (Python version, ansible-core version and a short hash of the pinned file list), so a release with other pins installs next to the old one. A runtime takes about 155 MB. On Windows it is `~/.local/share/volant/runtime` inside the WSL distribution.
 
 ## Collections
 

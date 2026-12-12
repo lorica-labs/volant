@@ -1,5 +1,5 @@
 ---
-sourceHash: 1ab93c67f794
+sourceHash: 5f9a6ab732b2
 title: Windows 上的 Volant
 description: Windows 控制端在 WSL 中运行什么、选择哪个发行版，以及如何区分脚本和数据文件。
 ---
@@ -29,8 +29,16 @@ Windows 没有执行位，而 WSL 把 `/mnt/<盘符>` 下的每个文件都显�
 
 ## Python 模块
 
-ansible-core 不能在 Windows 上运行，所以 Python 辅助进程在发行版中运行，使用一个装有 ansible-core 2.19.12 的 Linux 解释器。把 `VOLANT_PYTHON` 设为它的 Linux 路径，例如 `/home/me/venv/bin/python3`；解释器在另一个发行版中时，设为 `wsl:<distro>:<path>`。没有设置 `VOLANT_PYTHON` 时，Volant 尝试发行版的 `python3`。Windows `PATH` 上的 `python3` 永远不会被使用。托管运行时目前还不能在 Windows 上安装，而 Ubuntu 22.04 自带的 Python 是 3.10，比 ansible-core 2.19 需要的 3.11 旧。
+ansible-core 不能在 Windows 上运行，所以 Python 辅助进程在发行版中运行，使用一个装有 ansible-core 2.19.12 的 Linux 解释器。这个解释器就是 Volant 的[托管运行时](#wsl-中的托管运行时)，和在 Linux 上一样，在第一次需要时或通过 `volant runtime install` 安装到发行版中。`VOLANT_PYTHON` 可以用 Linux 路径指定另一个解释器，例如 `/home/me/venv/bin/python3`；解释器在另一个发行版中时，写成 `wsl:<distro>:<path>`。托管运行时之后，Volant 尝试发行版的 `python3`。Windows `PATH` 上的 `python3` 永远不会被使用。Ubuntu 22.04 自带的 Python 是 3.10，比 ansible-core 2.19 需要的 3.11 旧，所以运行时自带 Python。
 
 解释器从管道读取辅助进程的源码：Windows 把命令行限制在 32,767 个字符，而源码更长。辅助进程读取的路径按上面的规则转换：playbook 和角色的目录及其 `library/` 与 `module_utils/`、`ANSIBLE_CONFIG`、`ANSIBLE_COLLECTIONS_PATH` 以及任何由 Windows 路径组成的其他 `ANSIBLE_*` 变量（列表逐项转换，用 `:` 连接）、保存控制端路径的 play 变量（如 `playbook_dir` 和 `role_path`），以及 action plugin 的 `src`。你的 `ANSIBLE_*` 变量会传给辅助进程，控制端的其他变量都不会。辅助进程交回用于上传的文件，通过 `\\wsl.localhost\<distro>` 读取。
 
 辅助进程通过 `/mnt/<盘符>` 读取你的项目，这比发行版自己的磁盘慢：在一台机器上，这样读取 1,500 个小文件所用的时间是从 Windows 读取的 68 倍。请把解释器和你的 collection 放在发行版里。发行版已经运行时，辅助进程在那台机器上启动并构建 `ping` 用了 0.4 到 0.5 秒。之后的运行会在发行版内用一次调用检查[保留的 union](/zh-cn/docs/internals/python/#union-缓存) 所依据的文件。
+
+## WSL 中的托管运行时
+
+`volant runtime` 操作发行版中的运行时。它位于发行版里的 `~/.local/share/volant/runtime`，发行版设置了 `$XDG_DATA_HOME` 时则位于 `$XDG_DATA_HOME/volant/runtime`，占用发行版磁盘约 155 MB。下载、哈希校验、解包、pip 安装和安装锁都在发行版中运行，使用它的 `curl` 或 `wget`、`tar` 和 `sha256sum`：Windows 不下载任何东西。构建与发行版的 C 库（glibc 或 musl）和架构相匹配，固定的版本与 Linux 上相同。在一台机器上，发行版已经运行时，一次全新安装用了 5.4 秒。
+
+`volant runtime pack` 把归档写到你给出的 Windows 路径，`volant runtime install --from` 从 Windows 路径读取归档。`volant runtime status` 会给出发行版的名字，并显示发行版中的路径。`--extras` 和 `--collections` 在 Windows 上暂不可用。
+
+发行版缺少 `curl` 和 `wget`、缺少 `tar`、home 无法写入或磁盘已满时，会以失败程序的消息和发行版的名字报错。要删除运行时，运行 `volant runtime remove --all`，或删除发行版中的 `~/.local/share/volant/runtime`。

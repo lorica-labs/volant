@@ -81,7 +81,7 @@ impl PythonBuilder {
     /// ansible-core only if `install` and the run's `[volant] runtime` allow it.
     pub(crate) fn start_installing(install: bool) -> anyhow::Result<PythonBuilder> {
         let explicit = std::env::var("VOLANT_PYTHON").ok();
-        let virtual_env = std::env::var("VIRTUAL_ENV").ok();
+        let virtual_env = resolve::virtual_env();
         start_from(explicit.as_deref(), virtual_env.as_deref(), install)
     }
     pub(crate) fn under(python: &str) -> anyhow::Result<PythonBuilder> {

@@ -31,7 +31,7 @@ impl CallbackHelper {
         use std::process::{Command, Stdio};
 
         let explicit = std::env::var("VOLANT_PYTHON").ok();
-        let virtual_env = std::env::var("VIRTUAL_ENV").ok();
+        let virtual_env = crate::runtime::resolve::virtual_env();
         let python = super::find_python(explicit.as_deref(), virtual_env.as_deref(), true)?;
         let (channel, theirs) = std::os::unix::net::UnixStream::pair()?;
         let child = Command::new(python)

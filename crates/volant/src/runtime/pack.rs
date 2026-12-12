@@ -16,6 +16,9 @@ use super::{INSTEAD, host_triple};
 /// Returns the SHA-256 of the file written.
 pub(crate) fn pack(runtimes: &Path, manifest: &Manifest, file: &Path) -> Result<String, String> {
     let id = manifest.id();
+    if super::wsl::holds(runtimes) {
+        return super::wsl::pack(&id, file);
+    }
     if install::installed(runtimes, &id).is_none() {
         return Err(format!(
             "{id} is not installed: run `volant runtime install` first, then pack it"
@@ -54,7 +57,11 @@ pub(crate) fn pack(runtimes: &Path, manifest: &Manifest, file: &Path) -> Result<
 /// The SHA-256 of `file`, refused when `expected` is given and differs. Run before the file is
 /// unpacked.
 pub(crate) fn verify(file: &Path, expected: Option<&str>) -> Result<String, String> {
-    let found = sha256_of(file).map_err(|e| format!("cannot read {}: {e}", file.display()))?;
+    let found = if cfg!(windows) {
+        super::wsl::sha256(file)?
+    } else {
+        sha256_of(file).map_err(|e| format!("cannot read {}: {e}", file.display()))?
+    };
     match expected {
         Some(want) if !want.trim().eq_ignore_ascii_case(&found) => Err(format!(
             "{} does not match the given hash (expected sha256 {}, found {found})",
@@ -109,6 +116,11 @@ pub(crate) fn install_from(
         return Ok(done);
     }
     let host = host_triple()?;
+    if super::wsl::holds(runtimes) {
+        return super::wsl::install_from(manifest, file, |record| {
+            check_record(record, &host, &manifest.ansible_core)
+        });
+    }
     fs::create_dir_all(runtimes).map_err(|e| {
         format!(
             "cannot create {}: {e}; check the free disk space and the permissions",

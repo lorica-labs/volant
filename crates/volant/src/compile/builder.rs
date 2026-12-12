@@ -73,6 +73,13 @@ pub(super) fn identity_with(entry: &RoleEntry, vars: &Map<String, Value>) -> (St
     )
 }
 
+/// What a static import says from `-vv` up, for a task list and a handlers list alike.
+pub(super) fn statically_imported(path: &Path) {
+    let absolute = std::path::absolute(path);
+    let path = absolute.as_deref().unwrap_or(path);
+    crate::transport::trace::line_from(2, &format!("statically imported: {}", path.display()));
+}
+
 /// A mapping as a value that compares by content rather than by the order the YAML happened to
 /// list the keys in: two entries writing the same parameters in a different order are the same
 /// entry.
@@ -357,6 +364,7 @@ impl Builder<'_> {
         // writes `import_tasks: file: warning_facts.yml` and means `tasks/warning_facts.yml`,
         // so trying the importer's directory alone refuses a role the reference compiles.
         let path = beside_or_in_role(&self.file_dir, self.role_dir.as_deref(), name);
+        statically_imported(&path);
         if !path.is_file() {
             // Exit 1, measured, with the reference's three sentences and the blank line that
             // ends a block of several lines. The errno tail is Python's, kept as the include

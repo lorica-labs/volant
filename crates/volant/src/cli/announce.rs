@@ -10,8 +10,7 @@ use crate::inventory::Source;
 use crate::playbook;
 use crate::render::{Aggregate, Junit, Profile, Renderer, StdoutCallback};
 
-/// What `--version` prints, and what `-vv` opens the run with in place of the reference's block
-/// of machine paths: Volant's own version and the ansible-core release it matches.
+/// What `--version` prints: Volant's own version and the ansible-core release it matches.
 pub(super) fn version_line() -> String {
     format!(
         "volant {} (ansible-core {} compatible)",
@@ -36,17 +35,17 @@ pub(super) fn config_line() -> String {
     }
 }
 
-/// The lines the reference prints before it reads an inventory: the version at `-vv`, the
+/// The lines the reference prints before it reads an inventory: the version block at `-vv`, the
 /// configuration file at `-v`, and at `-vvvv` the plugin set-up.
-pub(super) fn announce(out: &mut Renderer, adhoc: Option<&PlaybookArgs>) {
+pub(super) fn announce(out: &mut Renderer, run: Option<&PlaybookArgs>) {
     if out.verbose_at(2) {
-        // The ad hoc command opens with the reference's block; the playbook command with the
-        // engine's own line, per the decision on `--version`.
-        if let Some(args) = adhoc {
-            out.plain(
-                2,
-                &super::version::block("ansible", &module_path_dirs(args)),
-            );
+        if let Some(args) = run {
+            let program = if args.adhoc_pattern.is_some() {
+                "ansible"
+            } else {
+                "ansible-playbook"
+            };
+            out.verbose(2, &super::version::block(program, &module_path_dirs(args)));
         } else {
             out.plain(2, &version_line());
         }
@@ -256,14 +255,7 @@ pub(super) fn load_callbacks(
             stdout.name()
         ),
     );
-    for skipped in ["default", "minimal", "oneline"] {
-        if skipped != stdout.name() {
-            out.verbose(
-                2,
-                &format!("Skipping callback '{skipped}', as we already have a stdout callback."),
-            );
-        }
-    }
+    skipped_callbacks(stdout, adhoc.is_some(), out);
     if adhoc.is_some_and(|adhoc| adhoc.callbacks().1) {
         out.verbose(
             4,
@@ -271,6 +263,22 @@ pub(super) fn load_callbacks(
         );
     }
     Ok(())
+}
+
+/// The stdout callbacks `-vv` says it left alone. A playbook run says it after its imports, so
+/// before its first playbook banner, and a listing never does.
+fn skipped_callbacks(stdout: StdoutCallback, adhoc: bool, out: &mut Renderer) {
+    for skipped in ["default", "minimal", "oneline"] {
+        if skipped != stdout.name() {
+            let line =
+                format!("Skipping callback '{skipped}', as we already have a stdout callback.");
+            if adhoc {
+                out.verbose(2, &line);
+            } else {
+                out.before_playbook(line);
+            }
+        }
+    }
 }
 
 /// The sources a run reads: every `-i`, else the configuration's, else the reference's

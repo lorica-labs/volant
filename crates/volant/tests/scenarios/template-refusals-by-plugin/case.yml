@@ -1,0 +1,4 @@
+# A `newline_sequence`, `output_encoding` or character the plugin refuses: `Task failed: <msg>`,
+# with no `Action failed: ` in between.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

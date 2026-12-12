@@ -98,7 +98,8 @@ fn a_character_that_does_not_fit_is_named_as_python_names_it() {
 /// A codec Python has but this release does not write is named, not guessed at.
 #[test]
 fn a_codec_not_written_yet_is_refused_by_name() {
-    for name in ["bogus", "koi8-r", "utf-7", "unicode_escape"] {
+    assert_eq!(encode("x", "bogus").unwrap_err(), "unknown encoding: bogus");
+    for name in ["koi8-r", "utf-7", "unicode_escape"] {
         let err = encode("x", name).unwrap_err();
         assert!(
             err.starts_with(&format!(
@@ -116,8 +117,9 @@ fn a_codec_not_written_yet_is_refused_by_name() {
 /// A name is echoed in the error up to 64 characters.
 #[test]
 fn a_long_name_is_cut_in_the_error() {
-    let err = encode("x", &"z".repeat(1_000_000)).unwrap_err();
-    assert!(err.starts_with(&format!("output_encoding '{}...' is not", "z".repeat(64))));
+    let name = format!("cp{}", "9".repeat(1_000_000));
+    let err = encode("x", &name).unwrap_err();
+    assert!(err.starts_with(&format!("output_encoding '{}...' is not", &name[..64])));
     assert!(err.len() < 300, "{}", err.len());
 }
 

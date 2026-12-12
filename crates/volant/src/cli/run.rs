@@ -198,7 +198,7 @@ async fn run_all(
                 plays,
             });
         }
-        print!("{}", listing::render(&entries, mode));
+        listing::print(&entries, mode, out);
         return Ok(0);
     }
     // `--start-at-task`: the first play that holds the task starts there, the plays in front of it

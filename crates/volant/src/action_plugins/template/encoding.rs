@@ -140,6 +140,45 @@ fn codec_of(name: &str) -> Option<Codec> {
     NAMES.iter().find(|(n, _)| *n == norm).map(|(_, c)| *c)
 }
 
+/// Whether `norm` looks like a codec Python has: a name that does not is its `unknown encoding`,
+/// one that does is a codec this engine lacks.
+fn python_may_know(norm: &str) -> bool {
+    [
+        "ascii",
+        "big5",
+        "charmap",
+        "cp",
+        "euc",
+        "gb",
+        "hp",
+        "hz",
+        "ibm",
+        "idna",
+        "iso",
+        "johab",
+        "koi8",
+        "kz",
+        "latin",
+        "mac",
+        "mbcs",
+        "oem",
+        "palmos",
+        "ptcp",
+        "punycode",
+        "raw_unicode",
+        "shift",
+        "sjis",
+        "tis",
+        "u8",
+        "undefined",
+        "unicode",
+        "utf",
+        "windows",
+    ]
+    .iter()
+    .any(|family| norm.starts_with(family))
+}
+
 /// Python's refusal of a name that is no text codec here.
 fn unknown(name: &str) -> String {
     let norm = normalize(name);
@@ -154,21 +193,23 @@ fn unknown(name: &str) -> String {
 pub(super) fn encode(text: &str, name: &str) -> Result<Vec<u8>, String> {
     let Some(codec) = codec_of(name) else {
         let norm = normalize(name);
-        return Err(if NOT_TEXT.contains(&norm.as_str()) {
-            unknown(name)
-        } else {
-            // A name is echoed up to 64 characters, so a long one does not fill the message.
-            let shown: String = name.chars().take(64).collect();
-            let shown = if shown.len() < name.len() {
-                format!("{shown}...")
+        return Err(
+            if NOT_TEXT.contains(&norm.as_str()) || !python_may_know(&norm) {
+                unknown(name)
             } else {
-                shown
-            };
-            format!(
-                "output_encoding '{shown}' is not supported yet on 'template': only utf-8, \
+                // A name is echoed up to 64 characters, so a long one does not fill the message.
+                let shown: String = name.chars().take(64).collect();
+                let shown = if shown.len() < name.len() {
+                    format!("{shown}...")
+                } else {
+                    shown
+                };
+                format!(
+                    "output_encoding '{shown}' is not supported yet on 'template': only utf-8, \
                  utf-8-sig, latin-1, ascii, cp1252, iso-8859-15, shift_jis, utf-16 and utf-32 are"
-            )
-        });
+                )
+            },
+        );
     };
     encode_with(codec, text)
 }

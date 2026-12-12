@@ -1,0 +1,2 @@
+- debug: msg=outer
+- import_tasks: inner.yml

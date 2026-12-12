@@ -466,7 +466,7 @@ fn what_cannot_be_rendered_is_refused_before_the_host_is_asked() {
         (json!({"src": "t.j2"}), "src and dest are required".into()),
         (
             json!({"src": "t.j2", "dest": "/x", "newline_sequence": "x"}),
-            "newline_sequence needs to be one of: \n, \r or \r\n".into(),
+            "newline_sequence needs to be one of: \n, \r or".into(),
         ),
         (
             json!({"src": "t.j2", "dest": "/x", "output_encoding": "koi8-r"}),

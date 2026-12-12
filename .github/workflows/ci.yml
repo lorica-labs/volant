@@ -593,6 +593,11 @@ jobs:
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,just
+      # The runner image keeps 800 MB of toolchains in /etc/skel, and the tests here create
+      # accounts with home directories: the first copy of it, from a cold disk, took 20 to 60
+      # seconds. The files every Ubuntu skeleton has stay.
+      - name: Trim the home directory skeleton
+        run: sudo rm -rf /etc/skel/.cargo /etc/skel/.rustup /etc/skel/.nvm /etc/skel/.dotnet /etc/skel/.composer /etc/skel/.config
       - name: Start an sshd that accepts a throwaway key
         run: |
           sudo apt-get update

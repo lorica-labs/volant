@@ -78,7 +78,7 @@ The `<runtime>_*` tests run a playbook through a real container runtime, so `jus
 
 Each test file names the variables that pick its images, such as `VOLANT_DOCKER_TEST_IMAGE`. CI pins them by digest.
 
-Two connections have no CI job: Incus, because the runner has no package for it, and `aws_ssm`, because it needs an AWS account. To run the Incus test against your own server, run `just agent-musl`, then `VOLANT_AGENT_DIR=target/agents cargo nextest run -p volant --test lxd_e2e --run-ignored ignored-only -E 'test(/^incus_/)'`.
+Two connections have no CI job: Incus, because the runner has no package for it, and `aws_ssm`, because it needs an AWS account. To run the Incus test against your own server, run `just agent-musl`, then `VOLANT_AGENT_DIR=target/agents cargo nextest run -p volant --test integration --run-ignored ignored-only -E 'test(/^lxd_e2e::incus_/)'`.
 
 ### The compile benchmark
 

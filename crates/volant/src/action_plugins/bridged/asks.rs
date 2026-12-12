@@ -261,8 +261,24 @@ impl Bridged {
                 let cause = map.get("_volant_cause").cloned();
                 // What `Display` said over a link the helper owns, which the driver shows.
                 let display = map.get("_volant_display").cloned();
+                // Over a link the helper owns, ansible-core discovered the interpreter itself and
+                // its action put the fact on the result, as under `TaskExecutor`.
+                let discovered = display
+                    .as_ref()
+                    .and_then(|_| map.get("ansible_facts")?.as_object())
+                    .map(|facts| {
+                        facts
+                            .iter()
+                            .filter(|(key, _)| key.starts_with("discovered_interpreter_"))
+                            .map(|(key, value)| (key.clone(), value.clone()))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
                 let mut result = TaskResult(map);
                 crate::executor::drop_internal_keys(&mut result);
+                if let Some(Value::Object(facts)) = result.0.get_mut("ansible_facts") {
+                    facts.extend(discovered);
+                }
                 for key in raised {
                     result.0.insert(key.into(), Value::Bool(true));
                 }

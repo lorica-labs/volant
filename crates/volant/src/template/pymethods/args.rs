@@ -78,7 +78,8 @@ impl<'a> Call<'a> {
         match self.pos.len() {
             0 => Ok(()),
             n => Err(raise(format!(
-                "str.{name}() takes no arguments ({n} given)"
+                "{}.{name}() takes no arguments ({n} given)",
+                self.owner
             ))),
         }
     }

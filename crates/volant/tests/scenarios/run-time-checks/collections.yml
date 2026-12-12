@@ -1,0 +1,6 @@
+- hosts: h1
+  gather_facts: false
+  collections: [ansible.builtin]
+  tasks:
+    - debug: msg=x
+    - command: "true"

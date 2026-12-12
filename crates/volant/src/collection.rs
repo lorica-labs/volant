@@ -95,6 +95,14 @@ fn resolve(task: &mut PlayTask, search: &RoleSearch, warnings: &mut Vec<String>)
     }
     let mut found = None;
     for collection in listed {
+        // Measured on ansible-core 2.19.12: listing `ansible.builtin` warns about nothing. Its
+        // modules are this engine's own, so a name it has stays as written and the search ends.
+        if matches!(collection.as_str(), "ansible.builtin" | "ansible.legacy") {
+            if volant_protocol::modules::is_builtin(module) {
+                break;
+            }
+            continue;
+        }
         let Some(dir) = home(search, collection) else {
             let (namespace, _) = collection.split_once('.').unwrap_or((collection, ""));
             let installed_namespace = search

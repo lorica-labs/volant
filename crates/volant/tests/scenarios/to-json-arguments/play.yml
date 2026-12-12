@@ -1,0 +1,44 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    m: {b: 1, a: 2, c: [1.5, 1e-5, 1e20, 0.1, 100.0, 1e16, 123456789.123]}
+  tasks:
+    - debug: {msg: "{{ {'b': 1, 'a': 2} | to_json(sort_keys=true) }}"}
+    - debug: {msg: "{{ {'b': 1, 'a': 2} | to_nice_json(sort_keys=false) }}"}
+    - debug: {msg: "{{ m | to_json(separators=(',', ':')) }}"}
+    - debug: {msg: "{{ m | to_json(separators=[',', ':']) }}"}
+    - debug: {msg: "{{ {1: 2, 'a': 1} | to_json(skipkeys=true) }}"}
+    - debug: {msg: "{{ m | to_nice_json(indent=2, separators=(',', ' = ')) }}"}
+    - debug: {msg: "{{ 1e-5 | to_json }} {{ 1e16 | to_json }} {{ 1e15 | to_json }} {{ 0.1 | to_json }} {{ 1.5e300 | to_json }} {{ -0.0 | to_json }} {{ 123456789.123 | to_json }}"}
+    - debug: {msg: "{{ m.c | to_nice_json }}"}
+    - debug: {msg: "{{ m.c | to_json }}"}
+    - debug: {msg: "{{ 'NaN' | from_json }} {{ 'Infinity' | from_json }} {{ '[NaN, -Infinity]' | from_json }}"}
+    - debug: {msg: "{{ ('NaN' | from_json) | type_debug }}"}
+    - debug: {msg: "{{ m | to_json(ensure_ascii=false, indent=1) }}"}
+    - debug: {msg: "{{ m | to_json(allow_nan=false) }}"}
+    - debug: {msg: "{{ m | to_json(check_circular=false, default=none) }}"}
+    - debug: {msg: "{{ m | to_json(bogus=1) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 'é' | to_json(ensure_ascii=false) }} {{ m | to_json(indent='  ') }}"}
+    - debug: {msg: "{{ (1e-5, 2) | to_json }}"}
+    - debug: {msg: "{{ m.c }} {{ m.c[1] }} x {{ m.c }}"}
+    - debug: {var: m}
+    - debug: {msg: "{{ ('NaN' | from_json) | to_json(allow_nan=false) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [1, {'a': [2]}] | to_json(indent=0) }}|{{ [1] | to_json(indent=-2) }}|{{ [1] | to_json(indent='ab') }}|{{ [1] | to_json(indent=true) }}"}
+    - debug: {msg: "{{ {'a': 1} | to_json(separators=(';',)) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1} | to_json(profile='legacy') }}|{{ {'a': 1} | to_json(vault_to_text=true) }}|{{ {'a': 1} | to_json(preprocess_unsafe=true) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1} | to_json(profile='tagless', vault_to_text=true) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1} | to_json(cls=none) }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1} | to_json(profile='nope') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1} | to_json(indent='x', sort_keys=1) }}"}
+    - debug: {msg: "{{ {'a': [1,2]} | to_nice_json(indent=0) }}|{{ 0.1 + 0.2 }}|{{ (0.1 + 0.2) | to_json }}|{{ 3.0 | to_json }}|{{ (2 ** 70) | to_json }} {{ [1.0, 2.5e-7, 12345678901234567.0] | to_json }}"}
+    - debug: {msg: "{{ 2.7 | round(0, 'floor') }} {{ [1, 2] | sum(start=10) }} {{ 'aaa' | replace('a', 'b', 1) }} {{ '1.2.3' is version('1.2', '>', strict=true) }}"}
+    - debug: {msg: "{{ [{'a': 1}, {'a': 3}] | max(attribute='a') }} {{ 'é' | b64encode(encoding='utf-16') }} {{ '//4=' | b64decode(encoding='utf-16') }} {{ '1.0-rc1' is version('1.0', '<', version_type='semver') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ '{\"a\": 1}' | from_json(profile='inventory_legacy') }}"}

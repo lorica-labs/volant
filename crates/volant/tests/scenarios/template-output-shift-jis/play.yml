@@ -1,0 +1,18 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - ansible.builtin.template:
+        src: ok.j2
+        dest: "{{ playbook_dir }}/ok.txt"
+        output_encoding: shift_jis
+        mode: "0644"
+    - ansible.builtin.slurp:
+        src: "{{ playbook_dir }}/ok.txt"
+      register: slurped
+    - ansible.builtin.debug:
+        msg: "{{ slurped.content }}"
+    - ansible.builtin.template:
+        src: bad.j2
+        dest: "{{ playbook_dir }}/bad.txt"
+        output_encoding: SJIS
+      register: bad

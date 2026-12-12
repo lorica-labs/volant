@@ -1,0 +1,1 @@
+{{ inventory_hostname | default("none") }}|{{ x | default("none") }}|{{ lookup("env", "HOME") | length > 0 }}|{{ [1, 2] | join(",") }}|{{ range(2) | list }}

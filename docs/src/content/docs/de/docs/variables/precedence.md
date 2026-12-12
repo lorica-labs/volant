@@ -1,5 +1,5 @@
 ---
-sourceHash: 614f5b77c2be
+sourceHash: a9661c6c74f2
 title: Rangfolge und Facts
 description: Welche Quelle gewinnt, wenn zwei dieselbe Variable definieren, die magischen Variablen und wie Facts gesammelt, benannt und zwischengespeichert werden.
 ---
@@ -49,9 +49,12 @@ Eine feste Menge magischer Variablen liegt über der Sicht jedes Hosts und gewin
 | `hostvars` | Die Variablen jedes Hosts, siehe unten. |
 | `ansible_play_hosts`, `ansible_play_hosts_all` | Die aktiven Hosts des Plays und alle seine Hosts. |
 | `ansible_play_batch`, `play_hosts` | Die Hosts des aktuellen [`serial`-Batches](/de/docs/playbooks/how-a-play-runs/#serial-batches). `play_hosts` ist veraltet. |
+| `ansible_play_name` | Der `name` des Plays, oder sein `hosts`-Muster, wenn das Play keinen Namen hat. |
+| `ansible_limit` | Das `--limit`-Muster des Laufs. Ohne `--limit` undefiniert. |
+| `ansible_index_var` | In einer Schleife mit `index_var` der Name dieser Variablen. Das registrierte Ergebnis jedes Elements enthält beide. |
 | `playbook_dir`, `inventory_dir`, `inventory_file` | Pfade des aktuellen Laufs. |
 | `omit` | Der Platzhalter, der ein Modulargument weglässt. |
-| `vars` | Alle Variablen dieses Hosts, nach Namen gelesen. `vars['a']`, `vars[name]` und `vars.get('a')` rendern ein Template, das die Variable enthält, wie `{{ a }}`. `omit` gehört nicht dazu. |
+| `vars` | Alle Variablen dieses Hosts, nach Namen gelesen. `vars['a']`, `vars[name]` und `vars.get('a')` rendern ein Template, das die Variable enthält, wie `{{ a }}`. `omit` gehört nicht dazu. Es enthält auch `environment`, die `environment`-Ebenen des Tasks wie geschrieben, die äußerste zuerst, und listet `ansible_playbook_python`. `ansible_host` und `ansible_search_path` gehören nicht dazu, wie in ansible-core, und die Liste seiner Schlüssel lässt `volant_version` aus. |
 | `ansible_playbook_python` | Der Python-Interpreter, der ansible-core für Volant ausführt. Wird gefunden, wenn ein Template ihn liest, und ist undefiniert, wenn keiner gefunden wird. |
 | `ansible_check_mode`, `ansible_diff_mode` | Ob der Lauf `--check` und `--diff` hat. Ein eigenes Keyword `check_mode` oder `diff` an einem Play oder Task ändert sie nicht. |
 | `ansible_run_tags`, `ansible_skip_tags` | Die Tags, die der Lauf auswählt und überspringt, siehe [Check-Modus, Diff und Auflistungen](/de/docs/playbooks/check-and-diff/#ansible_run_tags-und-ansible_skip_tags). |
@@ -69,7 +72,7 @@ Jeder Task erhält außerdem `ansible_search_path`, und der Task einer Rolle erh
 
 ## hostvars
 
-`hostvars` enthält, was Inventory, `--extra-vars`, `set_fact` und gesammelte Facts für jeden Host erzeugt haben, dazu die magischen Variablen des Hosts (`group_names`, `inventory_dir`, `playbook_dir` und die Optionen des Laufs), auch für einen Host, den `add_host` angelegt hat. Es enthält nicht die Play- oder Task-Variablen eines anderen Hosts. Es wird neu aufgebaut, sobald sich ein Fact ändert.
+`hostvars` enthält, was Inventory, `--extra-vars`, `set_fact` und gesammelte Facts für jeden Host erzeugt haben, dazu die magischen Variablen des Hosts (`group_names`, `inventory_dir`, `playbook_dir` und die Optionen des Laufs), auch für einen Host, den `add_host` angelegt hat. Es enthält nicht die Play- oder Task-Variablen eines anderen Hosts. Es wird neu aufgebaut, sobald sich ein Fact ändert. Die Host-Listen des Plays, etwa `ansible_play_hosts`, gehören nicht dazu, ebenso wenig `volant_version`.
 
 Jeder Host liest eine gemeinsame Map statt einer eigenen Kopie, sodass ein Task, der `hostvars` nennt, einen Zugriff kostet und keine Kopie des Inventorys.
 

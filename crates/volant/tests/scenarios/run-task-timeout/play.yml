@@ -1,0 +1,11 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - name: slow task stays under its own keyword
+      command: sleep 2
+      timeout: 0
+    - name: slow task meets the default
+      command: sleep 3
+    - name: never reached
+      debug:
+        msg: after

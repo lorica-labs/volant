@@ -42,6 +42,9 @@ pub(super) fn set_up(
     {
         out.warning(&why, false);
     }
+    for notice in config.run.retired_notices() {
+        playbook::print_deprecation(&notice);
+    }
     for notice in &args.adhoc_deprecations {
         playbook::print_deprecation_line(notice);
     }
@@ -53,7 +56,7 @@ pub(super) fn set_up(
     if args.carried.is_some() {
         return load_inventory(args, out, config);
     }
-    announce(out, args.adhoc_pattern.as_ref().map(|_| args));
+    announce(out, Some(args));
     let secrets = match crate::vault::load(&crate::vault::Request {
         ask: args.vault.ask_vault_pass,
         password_files: args.vault.vault_password_file.clone(),

@@ -1,6 +1,6 @@
 ---
 title: "Use ansible-core 2.19 as the compatibility reference"
-description: "Decision record 0002."
+description: "Why Volant reproduces ansible-core 2.19 and treats every difference from it as a bug. Decision record 0002."
 sidebar:
   label: "0002 · Compatibility reference"
   order: 2

@@ -1,5 +1,5 @@
 ---
-sourceHash: a31550e4dcf1
+sourceHash: c2f7cefa4dae
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---
@@ -9,6 +9,8 @@ description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、�
 ## 日期与占位文本
 
 `now(utc=False, fmt=None)` 返回控制节点上的日期和时间，绝不是受管主机上的。它返回一个不带时区的 `datetime`，当 `utc` 为 true 时是 UTC。设置了 `fmt` 时，它返回 `strftime(fmt)` 得到的文本，所以 `{{ now(utc=true, fmt='%Y%m%d') }}` 是 `20261019`。`datetime` 具有属性 `year`、`month`、`day`、`hour`、`minute`、`second`、`microsecond` 和 `tzinfo`，具有方法 `strftime`、`isoformat`、`timestamp`、`weekday` 和 `isoweekday`，并且可以与另一个 `datetime` 比较。作为结果，或通过 `to_json` 输出时，它打印为 `2026-10-19T23:13:50.741151`。在文本中，通过 `string` 或在 `~` 之后，它与 Python 一样用空格代替 `T` 打印。`strftime` 始终使用 C locale：日期和月份名称是英文，`%c` 输出 `Mon Oct 19 23:13:50 2026`。ansible-core 则使用控制节点的 locale。
+
+`to_datetime`、用 YAML 写的日期（playbook、变量文件、`-e @文件`、`from_yaml`）以及 `template_run_date` 给出同一类值。不带时间的 YAML 日期是 `date`：它有 `year`、`month` 和 `day`，有方法 `strftime`、`isoformat`、`weekday` 和 `isoweekday`，打印为 `2020-01-02`。两个 `date` 值或两个 `datetime` 值相减得到 `timedelta`，它有 `days`、`seconds` 和 `total_seconds()`。带时区的日期仍是文本。
 
 `lipsum(n=5, html=True, min=20, max=100)` 与 Jinja 一样，返回 `n` 段随机的占位文本。每段至少有 `min` 个词，少于 `max` 个词。`html` 为 true 时，每段放在 `<p>` 标签中，段与段之间用换行分隔，否则用空行分隔。一次调用最多生成 1000 万个词。
 
@@ -73,6 +75,12 @@ description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、�
 - 带函数的 `sort(key=...)` 不可用。
 
 `.get()`、`.keys()`、`.values()` 和 `.items()` 这类方法，也适用于其他类似映射的值，例如 `hostvars` 和循环变量。
+
+### 数字
+
+`int` 和 `float` 的这些方法与 Python 中一致：`bit_length`、`bit_count`、`to_bytes`、`as_integer_ratio`、`conjugate` 和 `is_integer`，以及 float 的 `hex`。`real`、`imag`、`numerator` 和 `denominator` 可以作为属性读取。`bool` 算作 `int`，所以 `(true).real` 是 `1`。超过 128 位的整数在这里没有这些方法。
+
+重复次数小于一的字符串或列表（`'x' * -1`）为空。超出 float 范围的浮点字面量（例如 `1e400`）会报错 `name 'inf' is not defined`，与 ansible-core 相同。
 
 ### 字节
 
@@ -235,11 +243,10 @@ Volant 会拒绝无法在没有风险的前提下加载的 YAML 文本。错误�
 
 ### 模板文件方面的缺口
 
-- `template_run_date` 和 `template_mtime` 是 Python 对 `datetime` 取 `str` 得到的文本，而不是 `datetime` 值：打印结果相同，但 `type_debug` 返回 `str`。
-- `#jinja2:` 行中的 `line_statement_prefix` 和 `line_comment_prefix` 会按名字被拒绝。Volant 的模板引擎与 Jinja2 在行语句之后的空行以及行注释的换行符上存在差异。
+- `template_mtime` 是 Python 对 `datetime` 取 `str` 得到的文本，而不是 `datetime` 值：打印结果相同，但 `type_debug` 返回 `str`。
 - 超过 64 个字符的定界符和超过 16 KiB 的 `#jinja2:` 行会被拒绝，错误消息会点名该选项。`#jinja2:` 值中的括号最多嵌套 200 层，与 Python 一致。
 - 以空白开头的 `variable_end_string` 或 `block_end_string` 会按名字被拒绝。空的定界符同样被拒绝，而 Jinja2 对它的解读取决于模板。
-- 不在[模板](/zh-cn/docs/variables/templating/)所列范围内的 `output_encoding`，例如 `koi8-r`、`shift_jis` 或 `utf-7`，会按名字被拒绝。
+- 不在[模板](/zh-cn/docs/variables/templating/)所列范围内的 `output_encoding`，例如 `koi8-r` 或 `utf-7`，会按名字被拒绝。
 
 ### bytes 方面的缺口
 

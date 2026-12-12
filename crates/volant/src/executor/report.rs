@@ -31,6 +31,14 @@ pub(super) fn mark_item(
     templar: &crate::template::Templar,
 ) {
     super::run::keep_item_tags(task, item, r);
+    // Measured on ansible-core 2.19.12: an item's result holds its `index_var` beside
+    // `ansible_index_var`, registered and shown.
+    if let Some(name) = &task.index_var
+        && item.element.is_some()
+        && let Some(index) = item.vars.get(name)
+    {
+        r.0.insert(name.clone(), index.clone());
+    }
     if let Some(hidden) = super::prepare::item_no_log(task, item, templar) {
         r.0.insert(NO_LOG_KEY.into(), hidden.into());
     }
@@ -374,7 +382,7 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
 }
 
 /// The `_ansible_` keys of every mapping inside `value`, taken out.
-fn strip_internal(value: &mut Value) {
+pub(super) fn strip_internal(value: &mut Value) {
     match value {
         Value::Object(map) => {
             map.retain(|k, _| !k.starts_with("_ansible_"));

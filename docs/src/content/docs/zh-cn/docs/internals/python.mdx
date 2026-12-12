@@ -1,5 +1,5 @@
 ---
-sourceHash: 43ec0f56208f
+sourceHash: c9ac135dda0f
 title: 预热的 Python 路径
 description: Volant 如何在不为每个 task 启动解释器的情况下运行 ansible-core 的 Python 模块。
 ---
@@ -75,9 +75,8 @@ blob 以原始字节传输，在压缩后更短时使用 deflate 压缩，agent 
 |---|---|
 | 一个它能构建的模块 | 把它加入 union 并运行 |
 | 一个它所在 collection 通过 action plugin 运行的模块，无论是直接的还是通过 `runtime.yml` 路由的 | 在 Python 辅助进程中运行该 action plugin，作为 ansible-core 自己的 plugin |
-| 一个需要 Windows 主机或网络连接的 action plugin | 停止运行：该模块需要它所在 collection 的 action plugin，这个版本不运行 |
 | 没有这个名称的模块 | 停止运行，并给出参照版本的原句 |
-| 一个它无法运行的模块：已被移除、仅限 PowerShell，或构建失败 | 停止运行，并给出原因 |
+| 一个它无法运行的模块：已被移除或构建失败 | 停止运行，并给出原因 |
 
 在 union 里，内置模块保留它的短名称，collection 模块以完整名称为键。各自带有名为 `sysctl` 的模块的两个 collection 不会混在一起，`community.general.command` 也永远不会被误认为 `command`。
 

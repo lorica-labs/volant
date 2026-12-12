@@ -91,9 +91,10 @@ pub(super) fn render(partial: &[(&str, &str)]) -> String {
          task's `when` has held, and a value the keyword cannot take fails the task with the \
          reference's sentence. `gather_facts`, `force_handlers`, `strategy` and `order` of a play \
          are rendered when the play starts, with the play's variables and the extra vars. A \
-         literal that is not a boolean is refused when the playbook loads. A `timeout` that is \
-         negative or not a number fails its task when it runs, as in Ansible, even when written \
-         as a literal.\n\n\
+         literal that is not a boolean is refused when the playbook loads, except a word given \
+         to `become`. That word, a `timeout` that is negative or not a number, and a \
+         `changed_when` or `failed_when` that is not an expression fail their task when it runs, \
+         as in Ansible, even when written as literals.\n\n\
          This page is generated from the tables the loader and the pre-flight read, so it always \
          describes the release it ships with. A status says what Volant does with the keyword, \
          not that every value works: the [known gaps](/docs/start/compatibility/#known-gaps) list the \

@@ -8,6 +8,7 @@ mod blob;
 mod channel;
 mod controller;
 mod deprecation;
+mod failed;
 mod include_vars;
 mod interpreter;
 mod judge;
@@ -30,6 +31,7 @@ pub(super) use batch::{first_batch_id, run_agent_batch};
 pub(super) use channel::Relinker;
 pub(super) use controller::pause_lines;
 pub(crate) use controller::utc_timestamp;
+pub(super) use failed::{failed_result_value, failed_task_value};
 pub(super) use interpreter::{
     Asked, DISCOVERED_INTERPRETER, Fallback, Found, action_fqcn, asked_interpreter,
     discovers_interpreter, discovery_due, fallback, legacy_discovery, python_for,
@@ -52,9 +54,7 @@ pub(super) use record::{
     FACT_HOST_KEY, fact_targets, record_facts, record_inventory_results, record_local_facts,
     record_registered, record_unrun,
 };
-pub(super) use register::{
-    failed_task_value, keep_item_tags, notified_handlers, registered_value, take_warnings,
-};
+pub(super) use register::{keep_item_tags, notified_handlers, registered_value, take_warnings};
 pub(super) use replayed::Replayed;
 pub(crate) use retry::RAISED_KEY;
 pub(super) use retry::{

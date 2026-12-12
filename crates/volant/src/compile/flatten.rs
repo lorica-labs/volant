@@ -213,6 +213,7 @@ pub(crate) fn compile_with(
     let mut builder = Builder {
         static_vars,
         steps: Vec::new(),
+        unselected: Vec::new(),
         blocks: Vec::new(),
         roles: Vec::new(),
         handlers: Vec::new(),
@@ -238,6 +239,7 @@ pub(crate) fn compile_with(
     // merge is what
     // makes a play-wide `environment` reach a task inside a role inside a block, with no second
     // path to keep in step with this one.
+    let run = crate::config::run();
     let empty = PlayTask {
         tags: play.tags.clone(),
         when: play.import_when.clone(),
@@ -248,10 +250,14 @@ pub(crate) fn compile_with(
         check_mode: play.check_mode.clone(),
         diff: play.diff.clone(),
         run_once: play.run_once,
-        timeout: play.timeout,
+        timeout: play
+            .timeout
+            .or(run.timeout_default(play.deferred.timeout.is_some())),
         throttle: play.throttle.clone(),
         debugger: play.debugger.clone(),
-        any_errors_fatal: play.any_errors_fatal,
+        any_errors_fatal: play
+            .any_errors_fatal
+            .or(run.fatal_default(play.deferred.any_errors_fatal.is_some())),
         ignore_errors: play.ignore_errors.clone(),
         ignore_unreachable: play.ignore_unreachable,
         connect: play.connect.clone(),
@@ -388,8 +394,11 @@ pub(crate) fn compile_with(
     let mut steps = builder.steps;
     let mut handlers = builder.handlers;
     let warnings = crate::collection::resolve_all(&mut steps, &mut handlers, search);
+    let mut unselected = builder.unselected;
+    let _ = crate::collection::resolve_all(&mut unselected, &mut [], search);
     Ok(Compiled {
         steps: steps.into_iter().map(Arc::new).collect(),
+        unselected: unselected.into_iter().map(|step| step.task).collect(),
         blocks: builder.blocks,
         roles,
         exported,

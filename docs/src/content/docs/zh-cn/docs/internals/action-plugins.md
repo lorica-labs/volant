@@ -1,5 +1,5 @@
 ---
-sourceHash: 796d9c2d62e0
+sourceHash: 3ca6e4b73023
 title: Action plugin
 description: Volant 如何运行 ansible-core 通过控制节点上的 action plugin 运行的模块，用 Rust 或通过 Python 桥接。
 ---
@@ -45,7 +45,7 @@ plugin 在 `templates/` 下找到模板，用 task 的变量和它自己的分�
 
 - `'state' cannot be specified on a template`
 - `src and dest are required`
-- `newline_sequence needs to be one of: \n, \r or \r\n`
+- `newline_sequence needs to be one of: \n, \r or`
 - `Block, variable and comment start strings must be different.`
 - `TemplateOverrides.<name> must be <class 'str'> instead of <class 'NoneType'>`，针对为空或为 null 的分隔符选项
 - `output_encoding '<encoding>' is not supported yet on 'template': only utf-8, ... are`

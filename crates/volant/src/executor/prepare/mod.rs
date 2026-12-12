@@ -78,7 +78,7 @@ pub(super) fn prepare(
     // A looped `set_fact` hands what it sets to the items after it, so it keeps the variables
     // before they resolve each other: see `carry`.
     let carries = task.loop_items.is_some() && short_name(&task.module) == "set_fact";
-    let (base, mut carry) = if carries {
+    let (mut base, mut carry) = if carries {
         let merged = merged_vars(
             host,
             Named::ByTheRun,
@@ -107,6 +107,12 @@ pub(super) fn prepare(
         );
         (base, None)
     };
+    // Measured on ansible-core 2.19.12: `environment` reads the task's layers as written,
+    // outermost first, whatever a variable of that name holds, and renders their templates.
+    let environment = Value::Array(task.environment.clone());
+    let origin = crate::tags::origin_described("the task's environment");
+    let tree = crate::tags::uniform(&environment, origin, true);
+    base.insert_tagged("environment".into(), environment, tree);
     // Every item of a loop starts from these variables. They are shared rather than copied
     // into each item, so that the memory of a loop does not grow with the size of what the host
     // holds, a registered result for one.
@@ -204,6 +210,7 @@ pub(super) fn prepare(
             );
             if let Some(name) = &task.index_var {
                 vars.insert(name.clone(), Value::from(index));
+                vars.insert("ansible_index_var".into(), Value::String(name.clone()));
             }
             if options.extended {
                 let last = list.len() - 1;

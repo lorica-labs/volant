@@ -201,7 +201,7 @@ Everything else about the run is unchanged: loops, `when`, `register`, `changed_
 - The lines the plugin prints at `-vvv`, such as `<host> ESTABLISH ... CONNECTION`, are printed under the task at the same verbosity.
 - `ansible_password`, the plugin's other secret variables and the become password are written `********` in every line and every result.
 - No more helper processes run at once than `forks` allows.
-- `become` takes the escalation method of the task, `sudo` or `su`, whether the task, its block or its play asks for it. Written as a template such as `become: "{{ item }}"`, it is rendered for each loop item.
+- `become` takes the escalation method of the task, `sudo`, `su` or, over `winrm` and `psrp`, `runas`, whether the task, its block or its play asks for it. Written as a template such as `become: "{{ item }}"`, it is rendered for each loop item.
 
 Each task pays for starting the plugin's connection, as `ansible-playbook` does, so this route is slower per task than the agent's.
 
@@ -237,6 +237,22 @@ The plugin reads its options as `ansible-playbook` does:
 Any other `ansible_winrm_<name>` goes to pywinrm when it takes that argument: `server_cert_validation`, `ca_trust_path`, `cert_pem`, `cert_key_pem`, `read_timeout_sec`, `operation_timeout_sec`, `message_encryption`, `credssp_disable_tlsv1_2`, `kerberos_delegation` and the others. A name it does not take prints ansible-core's warning, `ansible_winrm_<name> unsupported by pywinrm (is an up-to-date version of pywinrm installed?)`.
 
 The transports of a list are tried in order. When none connects, the host is unreachable with their errors joined, such as `ssl: <error>, ntlm: <error>`; a refused password reads `<transport>: the specified credentials were rejected by the server`. A connection that times out fails the task with `the connection attempt timed out` and leaves the host reachable, as it does under `ansible-playbook`. The transports that work from the managed runtime are listed on the [runtime page](/docs/reference/runtime/).
+
+### Windows hosts over PSRP
+
+`ansible_connection: psrp` runs ansible-core's `ansible.builtin.psrp` plugin the same way, with `pypsrp` from the same `windows` set. It reaches the same hosts as `winrm` through a PowerShell runspace pool, which the helper closes when the task ends, on every path. Its options are the `ansible_psrp_<name>` variables of `ansible-doc -t connection ansible.builtin.psrp`, plus `ansible_host`, `ansible_user`, `ansible_password` and `ansible_port`. With neither `ansible_port` nor `ansible_psrp_protocol` the plugin connects with `https` on 5986; port 5985 alone means `http`; `ansible_psrp_protocol: http` alone means port 5985. `ansible_psrp_auth` defaults to `negotiate`, and `ansible_psrp_cert_validation: ignore` turns certificate validation off.
+
+A refused password makes the host unreachable with `failed to authenticate with the server: <error>`, and a host that cannot be reached with `Failed to connect to the host via PSRP: <error>`. `auth: credssp` without a password fails the task with `For credssp auth, the password must be specified`, and a `ansible_psrp_ca_cert` that does not exist with `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`.
+
+### Modules and facts on Windows hosts
+
+Over `winrm` and `psrp`, a PowerShell module of a Windows collection runs as ansible-core builds it: the helper wraps the module with its `module_utils` and sends it over the connection, so check mode, `diff`, `no_log`, `environment`, `module_defaults`, `async` and `become` behave as under `ansible-playbook`. A module that exists only as PowerShell, such as `ansible.windows.async_status`, is found before the first connection like any other. `gather_facts` runs `ansible.windows.setup`, the module ansible-core picks for a Windows connection, and `setup` and `slurp` written without a collection run the `ansible.windows` modules as well. A Python module such as `ansible.builtin.ping` sent to a Windows host fails as it does under `ansible-playbook`, with `Module result deserialization failed: No start of json char found`.
+
+The action plugins of the Windows collections run in the helper with the host's connection, as `TaskExecutor` runs them: `win_copy` and `win_template` find `src` on the controller and upload it over the connection, `win_powershell` runs its script with its parameters, and `win_reboot` and `win_updates` wait for the host inside the task. `-vvv` shows the connection's `PUT` lines.
+
+### runas on Windows hosts
+
+`become_method: runas` runs a task as another Windows user over `winrm` or `psrp`, through ansible-core's `ansible.builtin.runas` plugin. `become_user`, the become password and `become_flags` (`logon_type` and `logon_flags`) reach the plugin as they do under `ansible-playbook`, and its errors fail the task in its own words, such as `become_flags entry 'X' is in an invalid format, must be a key=value pair`. Over any other connection, `runas` fails the task with `become_method 'runas' runs only over the winrm and psrp connections`. The `powershell` and `cmd` shells, chosen with `ansible_shell_type`, work over these two connections as well.
 
 ### Connections that keep a process
 
@@ -277,7 +293,7 @@ Volant reads these per host, from the inventory or from any other variable sourc
 | `ansible_remote_tmp` | Directory that holds the agent cache on that host |
 | `ansible_become` | Escalate or not, overriding the `become` keyword |
 | `ansible_become_user`, `ansible_sudo_user`, `ansible_su_user` | Target user for escalation |
-| `ansible_become_method` | `sudo` or `su` |
+| `ansible_become_method` | `sudo` or `su`; `runas` over `winrm` and `psrp` |
 | `ansible_become_password`, `ansible_become_pass`, `ansible_sudo_pass`, `ansible_su_pass` | Escalation password |
 | `ansible_become_exe`, `ansible_sudo_exe`, `ansible_su_exe` | The escalation program |
 | `ansible_become_flags`, `ansible_sudo_flags`, `ansible_su_flags` | Its flags |
@@ -349,7 +365,7 @@ Each connection costs the controller three file descriptors. A hard limit of 102
 
 ## Become
 
-`become` runs tasks as another user through `sudo` or `su`.
+`become` runs tasks as another user through `sudo` or `su`, or through `runas` on a Windows host.
 
 ```yaml
 - hosts: web
@@ -387,7 +403,7 @@ Over a `local` connection `sudo` runs as ansible-core's local connection runs it
 2. The task keyword beats the play keyword.
 3. The `ansible.cfg` defaults and `-b`, `--become-user` and `--become-method` apply last.
 
-`become_method` is `sudo` or `su`. Any other method is not supported yet, and so are the fully qualified spellings `ansible.builtin.sudo` and `ansible.builtin.su`. Volant stops before a task runs and names the method, rather than escalating through a mechanism you did not ask for. When a run escalates and the method comes from `--become-method`, `ansible.cfg` or `ansible_become_method`, the run ends with exit code 2 before any task.
+`become_method` is `sudo` or `su`, or `runas` on a host reached over `winrm` or `psrp`. Any other method is not supported yet, and so are the fully qualified spellings `ansible.builtin.sudo` and `ansible.builtin.su`. Volant stops before a task runs and names the method, rather than escalating through a mechanism you did not ask for. When a run escalates and the method comes from `--become-method`, `ansible.cfg` or `ansible_become_method`, the run ends with exit code 2 before any task.
 
 `become_user` can be a template such as `{{ app_user }}`. One that changes per loop item is rendered for each item, and an item that escalates to another user runs over a link of its own.
 
@@ -417,7 +433,6 @@ Over a `local` connection `su` runs on a terminal of its own. A wrong password f
 
 ## Not there yet
 
-- The `psrp` connection, `become_method: runas` and the action plugins of the Windows collections, such as `win_copy` and `win_reboot`.
 - The connection plugins other than `ssh` and `local`, listed in the [support matrix](/docs/reference/parity/#collection-connection).
 - `doas`, `pbrun` and the other become methods. They can be added as other ways to start the agent, without a protocol change.
 

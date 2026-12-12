@@ -17,11 +17,13 @@ pub(crate) use json_doc::uuid_prefix;
 mod junit;
 mod lines;
 pub mod log;
+mod names;
 mod oneline;
 mod python;
 mod recap;
 mod recap_json;
 mod result;
+mod retry;
 mod shorten;
 mod shown;
 mod style;
@@ -35,6 +37,7 @@ pub use error::{
 };
 pub(crate) use error::{source_context, warn_once};
 pub use junit::Junit;
+pub(crate) use names::{marked, placed as placed_warning, warning as name_warning};
 pub use python::{PythonCallbacks, PythonTask};
 pub(crate) use recap_json::{ansible_json, ansible_json_indented};
 pub use shorten::shorten;
@@ -62,6 +65,8 @@ pub const VERBOSE_ALWAYS: &str = "_ansible_verbose_always";
 pub struct Renderer {
     out: Box<dyn Write>,
     color: bool,
+    /// Lines kept for the first playbook banner.
+    pending: Vec<String>,
     width: usize,
     verbosity: u8,
     /// Every `[WARNING]:` line written so far, which is never written twice.
@@ -92,6 +97,8 @@ pub struct Renderer {
     tree: Option<std::path::PathBuf>,
     /// Which result lines show, and the banner held back for them.
     shows: banner::Shows,
+    /// The playbook the run is on, for its retry file.
+    playbook_file: Option<std::path::PathBuf>,
     /// Writing to stderr, which `set_choice` keeps.
     on_stderr: bool,
     /// The callbacks `callbacks_enabled` adds beside the stdout one.
@@ -163,9 +170,11 @@ impl Renderer {
             oneline: false,
             tree: None,
             shows: banner::Shows::default(),
+            playbook_file: None,
             on_stderr: false,
             python: None,
             python_stdout: false,
+            pending: Vec::new(),
         }
     }
 
@@ -206,9 +215,11 @@ impl Renderer {
             oneline: false,
             tree: None,
             shows: banner::Shows::default(),
+            playbook_file: None,
             on_stderr: false,
             python: None,
             python_stdout: false,
+            pending: Vec::new(),
         }
     }
 
@@ -306,8 +317,12 @@ impl Renderer {
     /// What the reference prints when a playbook starts at `-vv`: its banner, at `-vvvv` the
     /// options it was run with, and how many plays it holds.
     pub fn playbook(&mut self, file: &std::path::Path, plays: usize, options: &[String]) {
+        self.playbook_file = Some(file.to_path_buf());
         self.junit(|junit| junit.playbook(file));
         self.hear_playbook(file);
+        for line in std::mem::take(&mut self.pending) {
+            self.verbose(2, &line);
+        }
         if self.verbosity < 2 {
             return;
         }
@@ -323,6 +338,11 @@ impl Renderer {
             }
         }
         self.verbose(2, &format!("{plays} plays in {}", file.display()));
+    }
+
+    /// A `-vv` line to show in front of the first playbook banner.
+    pub fn before_playbook(&mut self, line: String) {
+        self.pending.push(line);
     }
 
     /// The banner a handler gets instead of a task's, measured on ansible-core 2.19.12:

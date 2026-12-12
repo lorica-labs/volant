@@ -1,5 +1,5 @@
 ---
-sourceHash: 8866142f4eb9
+sourceHash: c5b8b778b904
 title: 块与 handler
 description: 失败如何在块中传递，rescue 和 always 做什么，以及 handler 何时运行。
 ---
@@ -29,7 +29,7 @@ description: 失败如何在块中传递，rescue 和 always 做什么，以及 
 | 有 | 主机先由内向外运行失败 task 与最近的 rescue 之间每个块的 `always`，再运行那个 rescue。汇总里把它计为 `rescued`，它仍留在 play 中。 |
 | 没有 | 主机运行每个外层块的 `always`，由内向外，然后离开 play。 |
 
-在这个 rescue 内部，主机上会设置两个 fact：`ansible_failed_task`，即按原样书写的 task；以及 `ansible_failed_result`，即失败的那个结果。两者在块结束之后和后面的 play 中仍然可以读取。
+在这个 rescue 内部，主机上会设置两个 fact：`ansible_failed_task`，即按原样书写的 task；以及 `ansible_failed_result`，即失败的那个结果。两者在块结束之后和后面的 play 中仍然可以读取。无法加载其文件的 include 不会设置这两个 fact。
 
 只有没有人 rescue 的失败，才会把主机从存活主机的集合中移除。
 
@@ -51,7 +51,7 @@ description: 失败如何在块中传递，rescue 和 always 做什么，以及 
 ## 让多台主机失败
 
 - `any_errors_fatal`，可写在 play、块或 task 上：当一个 task 在某台主机上失败或无法连接到它时，批次中的所有主机都会在运行完这个 task 之后，在这个 task 处失败。围绕这个 task 的 `rescue` 会在每台主机上运行。只有失败的那台主机在汇总里被计为 `rescued`。
-- `max_fail_percentage`，写在 play 上：每个 task 之后，如果批次中失败的比例超过该值，运行就会停止。`NO MORE HOSTS LEFT` 会像 Ansible 一样打印两次，之后不再运行任何 play。恰好损失该比例的批次则会继续。
+- `max_fail_percentage`，写在 play 上：每个 task 之后，如果批次中失败的比例超过该值，运行就会停止。`NO MORE HOSTS LEFT` 会像 Ansible 一样打印两次，之后不再运行任何 play。恰好损失该比例的批次则会继续。在 `any_errors_fatal` 下，失败后被 `rescue` 接住的主机不计入失败，批次中的其他主机全部计入。如果因此停止运行，其他主机会立即退出，被接住的主机再运行一个 task，此后每有一个 task 失败就再多运行一个。此时每个这样的 task 之后都会打印一次 `NO MORE HOSTS LEFT`，结束时再打印一次。
 - `ignore_unreachable`，可写在 play、块或 task 上：无法连接的主机会打印它的错误和 `...ignoring`，留在 play 中，并被计为 `ok` 和 `ignored`。play 的 `ignore_errors` 覆盖失败，但不覆盖不可达的主机。 在循环中，每一项都会尝试连接主机并报告自己的不可达结果，只有每一项的 `ignore_unreachable` 都成立时主机才会留下。
 
 ## Handler
@@ -110,13 +110,12 @@ play 的 `handlers:` 列表中的 handler，会像 task 一样、也像 role 中
 - `ansible.cfg` 的 `[defaults]` 节中的 `force_handlers = true`
 - 命令行上的 `--force-handlers`
 
-play 关键字的优先级高于另外两项。在 `force_handlers` 下，失败的主机会走完 play 的其余部分，报告每个 task，并运行它被通知过的 handler。汇总仍然统计这次失败。
+play 关键字的优先级高于另外两项。在 `force_handlers` 下，失败的主机会走完 play 的其余部分，报告每个 task，并运行它被通知过的 handler。它在自己失败的那一段结束处运行这些 handler（依次是 `pre_tasks`、角色和 `tasks`、`post_tasks`），而不是在途中的 `meta: flush_handlers` 处。汇总仍然统计这次失败。如果在那之前 `meta: end_play`、`end_batch` 或它自己的 `end_host` 结束了它，它不运行任何 handler，运行不再把它算作失败，并且会参加下一个 play。
 
 Handler 不会出现在任何列表输出中，三个自动的刷新点也不会。
 
 ## 与 Ansible 的差异
 
-- 在 `ansible_failed_task` 中，这个版本不执行的关键字读作 `null`，而不是 ansible-core 的默认值。像 `connection: "ssh"` 这样的默认值，描述的是 Volant 并不遵守的东西。
 - `ansible_failed_task` 的 `args` 保存的是 playbook 所写的内容，不含 ansible-core 添加的十九个 `_ansible_*` 键。
 - `ansible_connection` 指定了这个版本不支持的传输方式的主机，会被报告为不可达，所以 rescue 不会捕获它。Ansible 把它当作普通的 task 失败，并加以 rescue。
 - `notify` 和 handler 的 `name` 可以是模板。它们在 task 报告 `changed` 时按每台主机渲染，渲染为列表的模板会通知其中的每个名字。`listen` 始终是字面文字。无法渲染的 `notify` 会像在 Ansible 中一样，在 task 运行之前让它失败，rescue 或 `ignore_errors` 可以接住这个失败。在循环中，Volant 让整个 task 失败，而 Ansible 让那个 item 失败。

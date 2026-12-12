@@ -168,6 +168,9 @@ pub(crate) fn to_template(value: &serde_json::Value) -> Value {
     if let Some(text) = json_non_finite(value) {
         return Value::from(text.parse::<f64>().unwrap_or(f64::NAN));
     }
+    if let Some(date) = value.as_str().and_then(super::clock::from_wrapper) {
+        return date;
+    }
     match value {
         Json::Null => Value::from(()),
         Json::Bool(b) => Value::from(*b),
@@ -241,6 +244,9 @@ pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Er
     if let Some(text) = non_finite(value) {
         return Ok(non_finite_json(text));
     }
+    if let Some(kept) = super::clock::kept(value) {
+        return Ok(Json::String(kept));
+    }
     if super::omit::is(value) {
         return Ok(Json::String(crate::vars::omit_token().to_string()));
     }
@@ -310,6 +316,11 @@ pub(crate) fn json_non_finite(value: &serde_json::Value) -> Option<&str> {
 /// reads.
 pub(crate) fn json_text(value: &serde_json::Value) -> String {
     let text = value.to_string();
+    // A date the YAML loader wrapped is written as the ISO text it holds, as the reference
+    // writes a `date`.
+    if text.contains(" | volant_date }}") {
+        return json_text(&dates_as_text(value));
+    }
     // serde_json writes the prefix's NUL as `\u0000`.
     if !text.contains(r"\u0000volant:float:") {
         return text;
@@ -319,6 +330,20 @@ pub(crate) fn json_text(value: &serde_json::Value) -> String {
         .fold(text, |text, word| {
             text.replace(&format!(r#""\u0000volant:float:{word}""#), word)
         })
+}
+
+fn dates_as_text(value: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value as Json;
+    match value {
+        Json::String(s) => crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::String),
+        Json::Array(items) => Json::Array(items.iter().map(dates_as_text).collect()),
+        Json::Object(map) => Json::Object(
+            map.iter()
+                .map(|(k, v)| (k.clone(), dates_as_text(v)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
 }
 
 #[cfg(test)]

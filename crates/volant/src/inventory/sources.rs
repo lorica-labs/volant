@@ -309,7 +309,9 @@ pub fn load_sources_with(
         }
         Ok(false) => {
             loaded.inventory.detached = true;
-            cx.warn("No inventory was parsed, only implicit localhost is available".into());
+            if crate::config::run().unparsed_warning {
+                cx.warn("No inventory was parsed, only implicit localhost is available".into());
+            }
         }
         Err(fatal) => loaded.error = Some(fatal),
     }

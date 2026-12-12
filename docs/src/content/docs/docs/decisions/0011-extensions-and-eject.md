@@ -1,6 +1,6 @@
 ---
 title: "Extend Ansible only through what can be ejected back to it"
-description: "Decision record 0011."
+description: "How Volant extends Ansible only through content that can be ejected back to ansible-playbook. Decision record 0011."
 sidebar:
   label: "0011 · Extensions and eject"
   order: 11

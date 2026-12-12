@@ -165,17 +165,30 @@ impl ErrorBlock {
 
     /// The block of a host the task could not reach: its message is the reason, which the
     /// reference words `Task failed: ...` too.
+    /// `causes` follow the task's own `Task failed.` behind `<<< caused by >>>`.
     pub fn unreachable(
         msg: &str,
         origin: Option<&crate::playbook::Origin>,
         censored: bool,
+        causes: &[&str],
     ) -> Self {
         let message = task_failed(msg);
         Self {
             message: if censored { censor(&message) } else { message },
             origin: origin.cloned(),
             unknown: None,
-            causes: Vec::new(),
+            causes: if censored {
+                Vec::new()
+            } else {
+                causes
+                    .iter()
+                    .map(|msg| Cause {
+                        msg: (*msg).to_string(),
+                        origin: None,
+                        help: None,
+                    })
+                    .collect()
+            },
             lead: None,
             on_stderr: false,
         }
@@ -346,7 +359,8 @@ impl Renderer {
             return;
         }
         self.flush_banner();
-        let mut text = block_text(block);
+        // `Display.display` turns Windows line endings into Unix ones.
+        let mut text = block_text(block).replace("\r\n", "\n");
         if !self.errored.insert(text.clone()) {
             return;
         }
@@ -461,9 +475,10 @@ impl Renderer {
             let _ = writeln!(self.out, "{}", self.paint(UNREACHABLE, &line));
             return;
         }
+        // A host delegating to itself shows no arrow, measured.
         let who = match delegate {
-            Some(d) => format!("{host} -> {d}"),
-            None => host.to_string(),
+            Some(d) if d != host => format!("{host} -> {d}"),
+            _ => host.to_string(),
         };
         let json = match body {
             serde_json::Value::Object(body) => self.dump_result(body, false, None),

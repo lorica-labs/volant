@@ -1,5 +1,5 @@
 ---
-sourceHash: e55f6a3ea0ad
+sourceHash: 803bc7015a67
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---
@@ -202,7 +202,7 @@ Tout le reste de l'exécution est inchangé : boucles, `when`, `register`, `chan
 - Les lignes que le plugin affiche à `-vvv`, comme `<host> ESTABLISH ... CONNECTION`, s'affichent sous la tâche à la même verbosité.
 - `ansible_password`, les autres variables secrètes du plugin et le mot de passe de become sont écrits `********` dans chaque ligne et chaque résultat.
 - Jamais plus de processus assistants ne tournent à la fois que `forks` ne le permet.
-- `become` prend la méthode d'escalade de la tâche, `sudo` ou `su`, que la tâche, son bloc ou son play le demande. Écrit comme un template, par exemple `become: "{{ item }}"`, il est rendu pour chaque élément de la boucle.
+- `become` prend la méthode d'escalade de la tâche, `sudo`, `su` ou, via `winrm` et `psrp`, `runas`, que la tâche, son bloc ou son play le demande. Écrit comme un template, par exemple `become: "{{ item }}"`, il est rendu pour chaque élément de la boucle.
 
 Chaque tâche paie le démarrage de la connexion du plugin, comme avec `ansible-playbook`, donc cette voie est plus lente par tâche que celle de l'agent.
 
@@ -238,6 +238,22 @@ Le plugin lit ses options comme le fait `ansible-playbook` :
 Toute autre variable `ansible_winrm_<name>` est passée à pywinrm s'il accepte cet argument : `server_cert_validation`, `ca_trust_path`, `cert_pem`, `cert_key_pem`, `read_timeout_sec`, `operation_timeout_sec`, `message_encryption`, `credssp_disable_tlsv1_2`, `kerberos_delegation` et les autres. Un nom qu'il n'accepte pas affiche l'avertissement d'ansible-core, `ansible_winrm_<name> unsupported by pywinrm (is an up-to-date version of pywinrm installed?)`.
 
 Les transports d'une liste sont essayés dans l'ordre. Quand aucun ne se connecte, l'hôte est injoignable avec leurs erreurs réunies, par exemple `ssl: <error>, ntlm: <error>` ; un mot de passe refusé donne `<transport>: the specified credentials were rejected by the server`. Une connexion qui expire fait échouer la tâche avec `the connection attempt timed out` et l'hôte reste joignable, comme sous `ansible-playbook`. Les transports utilisables depuis le runtime géré sont listés sur la [page du runtime](/fr/docs/reference/runtime/).
+
+### Hôtes Windows via PSRP
+
+`ansible_connection: psrp` exécute de la même façon le plugin `ansible.builtin.psrp` d'ansible-core, avec `pypsrp` du même jeu `windows`. Il atteint les mêmes hôtes que `winrm` à travers un pool de runspaces PowerShell, que le helper ferme à la fin de la tâche, quel que soit le chemin. Ses options sont les variables `ansible_psrp_<name>` de `ansible-doc -t connection ansible.builtin.psrp`, plus `ansible_host`, `ansible_user`, `ansible_password` et `ansible_port`. Sans `ansible_port` ni `ansible_psrp_protocol`, le plugin se connecte en `https` sur 5986 ; le port 5985 seul donne `http` ; `ansible_psrp_protocol: http` seul donne le port 5985. `ansible_psrp_auth` vaut `negotiate` par défaut, et `ansible_psrp_cert_validation: ignore` désactive la validation du certificat.
+
+Un mot de passe refusé rend l'hôte injoignable avec `failed to authenticate with the server: <error>`, et un hôte hors d'atteinte avec `Failed to connect to the host via PSRP: <error>`. `auth: credssp` sans mot de passe fait échouer la tâche avec `For credssp auth, the password must be specified`, et un `ansible_psrp_ca_cert` qui n'existe pas avec `Could not find a suitable TLS CA certificate bundle, invalid path: <path>`.
+
+### Modules et faits sur les hôtes Windows
+
+Via `winrm` et `psrp`, un module PowerShell d'une collection Windows s'exécute tel qu'ansible-core le construit : le helper l'enveloppe avec ses `module_utils` et l'envoie sur la connexion, si bien que le mode check, `diff`, `no_log`, `environment`, `module_defaults`, `async` et `become` se comportent comme sous `ansible-playbook`. Un module qui n'existe qu'en PowerShell, comme `ansible.windows.async_status`, est trouvé avant la première connexion comme les autres. `gather_facts` exécute `ansible.windows.setup`, le module qu'ansible-core choisit pour une connexion Windows, et `setup` et `slurp` écrits sans collection exécutent eux aussi les modules d'`ansible.windows`. Un module Python comme `ansible.builtin.ping` envoyé à un hôte Windows échoue comme sous `ansible-playbook`, avec `Module result deserialization failed: No start of json char found`.
+
+Les plugins d'action des collections Windows s'exécutent dans le helper avec la connexion de l'hôte, comme `TaskExecutor` les exécute : `win_copy` et `win_template` trouvent `src` sur le contrôleur et l'envoient sur la connexion, `win_powershell` exécute son script avec ses paramètres, et `win_reboot` et `win_updates` attendent l'hôte à l'intérieur de la tâche. `-vvv` affiche les lignes `PUT` de la connexion.
+
+### runas sur les hôtes Windows
+
+`become_method: runas` exécute une tâche sous un autre utilisateur Windows via `winrm` ou `psrp`, avec le plugin `ansible.builtin.runas` d'ansible-core. `become_user`, le mot de passe d'élévation et `become_flags` (`logon_type` et `logon_flags`) arrivent au plugin comme sous `ansible-playbook`, et ses erreurs font échouer la tâche dans ses propres termes, par exemple `become_flags entry 'X' is in an invalid format, must be a key=value pair`. Sur toute autre connexion, `runas` fait échouer la tâche avec `become_method 'runas' runs only over the winrm and psrp connections`. Les shells `powershell` et `cmd`, choisis avec `ansible_shell_type`, fonctionnent aussi sur ces deux connexions.
 
 ### Connexions qui gardent un processus
 
@@ -278,7 +294,7 @@ Volant lit celles-ci par hôte, depuis l'inventaire ou depuis toute autre source
 | `ansible_remote_tmp` | Répertoire qui contient le cache de l'agent sur cet hôte |
 | `ansible_become` | Élever les privilèges ou non, en remplaçant le mot-clé `become` |
 | `ansible_become_user`, `ansible_sudo_user`, `ansible_su_user` | Utilisateur cible de l'élévation |
-| `ansible_become_method` | `sudo` ou `su` |
+| `ansible_become_method` | `sudo` ou `su` ; `runas` via `winrm` et `psrp` |
 | `ansible_become_password`, `ansible_become_pass`, `ansible_sudo_pass`, `ansible_su_pass` | Mot de passe de l'élévation |
 | `ansible_become_exe`, `ansible_sudo_exe`, `ansible_su_exe` | Le programme d'élévation |
 | `ansible_become_flags`, `ansible_sudo_flags`, `ansible_su_flags` | Ses options |
@@ -350,7 +366,7 @@ Chaque connexion coûte trois descripteurs de fichier au contrôleur. Une limite
 
 ## Become
 
-`become` exécute des tâches sous un autre utilisateur par `sudo` ou `su`.
+`become` exécute des tâches sous un autre utilisateur par `sudo` ou `su`, ou par `runas` sur un hôte Windows.
 
 ```yaml
 - hosts: web
@@ -388,7 +404,7 @@ Sur une connexion `local`, `sudo` tourne comme le lance la connexion `local` d'a
 2. Le mot-clé de la tâche l'emporte sur celui du play.
 3. Les valeurs par défaut d'`ansible.cfg` et `-b`, `--become-user` et `--become-method` s'appliquent en dernier.
 
-`become_method` vaut `sudo` ou `su`. Toute autre méthode n'est pas encore prise en charge, de même que les écritures qualifiées `ansible.builtin.sudo` et `ansible.builtin.su`. Volant s'arrête avant l'exécution d'une tâche et nomme la méthode, plutôt que d'élever les privilèges par un mécanisme que vous n'avez pas demandé. Quand une exécution élève ses privilèges et que la méthode vient de `--become-method`, d'`ansible.cfg` ou de `ansible_become_method`, l'exécution se termine avec le code 2 avant toute tâche.
+`become_method` vaut `sudo` ou `su`, ou `runas` sur un hôte joint par `winrm` ou `psrp`. Toute autre méthode n'est pas encore prise en charge, de même que les écritures qualifiées `ansible.builtin.sudo` et `ansible.builtin.su`. Volant s'arrête avant l'exécution d'une tâche et nomme la méthode, plutôt que d'élever les privilèges par un mécanisme que vous n'avez pas demandé. Quand une exécution élève ses privilèges et que la méthode vient de `--become-method`, d'`ansible.cfg` ou de `ansible_become_method`, l'exécution se termine avec le code 2 avant toute tâche.
 
 `become_user` peut être un modèle comme `{{ app_user }}`. Un modèle qui change à chaque élément de boucle est rendu pour chaque élément, et un élément qui s'élève vers un autre utilisateur passe par une liaison à lui.
 
@@ -418,7 +434,6 @@ Sur une connexion `local`, `su` s'exécute sur un terminal à part. Un mauvais m
 
 ## Pas encore disponible
 
-- La connexion `psrp`, `become_method: runas` et les action plugins des collections Windows, comme `win_copy` et `win_reboot`.
 - Les plugins de connexion autres que `ssh` et `local`, listés dans la [matrice de prise en charge](/fr/docs/reference/parity/#collection-connection).
 - `doas`, `pbrun` et les autres méthodes become. Elles pourront être ajoutées comme autres façons de démarrer l'agent, sans changer le protocole.
 

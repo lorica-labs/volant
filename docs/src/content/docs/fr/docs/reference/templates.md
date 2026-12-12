@@ -1,5 +1,5 @@
 ---
-sourceHash: a31550e4dcf1
+sourceHash: c2f7cefa4dae
 title: Référence du langage de modèles
 description: Les méthodes Python, les règles sur les chaînes, les expressions régulières et les limites du Jinja2 de Volant, avec chaque différence avec ansible-core.
 ---
@@ -9,6 +9,8 @@ Cette page liste ce qu'un modèle peut appeler et où Volant diffère d'ansible-
 ## Date et texte de remplissage
 
 `now(utc=False, fmt=None)` donne la date et l'heure du contrôleur, jamais d'un hôte géré. Elle renvoie un `datetime` sans fuseau horaire, en UTC quand `utc` est vrai. Quand `fmt` est défini, elle renvoie à la place le texte que donne `strftime(fmt)` : `{{ now(utc=true, fmt='%Y%m%d') }}` vaut donc `20261019`. Le `datetime` a les attributs `year`, `month`, `day`, `hour`, `minute`, `second`, `microsecond` et `tzinfo`, les méthodes `strftime`, `isoformat`, `timestamp`, `weekday` et `isoweekday`, et se compare à un autre `datetime`. Comme résultat ou par `to_json`, il s'affiche `2026-10-19T23:13:50.741151`. Dans un texte, par `string` ou après `~`, il s'affiche avec une espace à la place du `T`, comme le fait Python. `strftime` utilise toujours la locale C : les noms de jours et de mois sont en anglais et `%c` donne `Mon Oct 19 23:13:50 2026`. ansible-core utilise la locale du contrôleur.
+
+`to_datetime`, une date écrite en YAML (un playbook, un fichier de variables, `-e @fichier`, `from_yaml`) et `template_run_date` donnent le même genre de valeur. Une date YAML sans heure est un `date` : il a `year`, `month` et `day`, les méthodes `strftime`, `isoformat`, `weekday` et `isoweekday`, et s'affiche `2020-01-02`. Deux valeurs `date` ou deux valeurs `datetime` se soustraient en un `timedelta`, qui a `days`, `seconds` et `total_seconds()`. Une date avec un fuseau horaire reste du texte.
 
 `lipsum(n=5, html=True, min=20, max=100)` donne `n` paragraphes de texte de remplissage aléatoire, comme le fait Jinja. Chacun a au moins `min` mots et moins de `max`. Avec `html` vrai, chaque paragraphe est entouré de balises `<p>` et un saut de ligne les sépare, sinon c'est une ligne vide. Un appel produit au plus 10 millions de mots.
 
@@ -73,6 +75,12 @@ Ce qui diffère d'ansible-core :
 - `sort(key=...)` avec une fonction n'est pas disponible.
 
 Des méthodes comme `.get()`, `.keys()`, `.values()` et `.items()` fonctionnent aussi sur d'autres valeurs de type mapping, comme `hostvars` et la variable de boucle.
+
+### Nombres
+
+Ces méthodes de `int` et `float` fonctionnent comme en Python : `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` et `is_integer`, plus `hex` sur un float. `real`, `imag`, `numerator` et `denominator` se lisent comme attributs. Un `bool` compte comme un `int`, donc `(true).real` vaut `1`. Un entier de plus de 128 bits n'a aucune de ces méthodes ici.
+
+Une chaîne ou une liste répétée moins d'une fois (`'x' * -1`) est vide. Un littéral flottant trop grand pour un float, comme `1e400`, échoue avec `name 'inf' is not defined`, comme dans ansible-core.
 
 ### Bytes
 
@@ -234,11 +242,10 @@ Volant refuse un texte YAML qu'il ne peut pas charger sans risque. L'erreur nomm
 
 ### Manques des fichiers modèles
 
-- `template_run_date` et `template_mtime` sont du texte sous la forme du `str` Python d'un `datetime`, pas des valeurs `datetime` : ils s'affichent pareil, et `type_debug` donne `str`.
-- `line_statement_prefix` et `line_comment_prefix` dans une ligne `#jinja2:` sont refusés par leur nom. Le moteur de modèles de Volant et Jinja2 diffèrent sur une ligne vide après une instruction de ligne et sur le saut de ligne d'un commentaire de ligne.
+- `template_mtime` est du texte sous la forme du `str` Python d'un `datetime`, pas une valeur `datetime` : il s'affiche pareil, et `type_debug` donne `str`.
 - Un délimiteur de plus de 64 caractères et une ligne `#jinja2:` de plus de 16 KiB sont refusés avec une erreur qui nomme l'option. Les parenthèses dans une valeur `#jinja2:` s'imbriquent sur 200 niveaux, comme dans Python.
 - Un `variable_end_string` ou un `block_end_string` qui commence par une espace est refusé par son nom. Un délimiteur vide est refusé aussi, là où Jinja2 le lit d'une façon qui dépend du modèle.
-- Un `output_encoding` absent de ceux que liste la page [Templates](/fr/docs/variables/templating/), comme `koi8-r`, `shift_jis` ou `utf-7`, est refusé par son nom.
+- Un `output_encoding` absent de ceux que liste la page [Templates](/fr/docs/variables/templating/), comme `koi8-r` ou `utf-7`, est refusé par son nom.
 
 ### Manques des bytes
 

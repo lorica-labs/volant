@@ -1,0 +1,16 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - name: "{{ item }}"
+      debug:
+        msg: hi
+      loop: [a]
+    - name: "a {{ n1 }} b {{ n2 }} c"
+      debug:
+        msg: hi
+    - name: "d {{ 1 / 0 }} e {{ n3 }}"
+      debug:
+        msg: hi
+    - name: "f {{ 'x' | nofilter }}"
+      debug:
+        msg: hi

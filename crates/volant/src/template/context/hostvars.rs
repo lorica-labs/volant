@@ -120,8 +120,22 @@ struct HostView {
     walked: std::sync::atomic::AtomicBool,
 }
 
+/// Names a task reads that `hostvars[name]` does not hold. Measured on ansible-core 2.19.12, the
+/// reference builds a host's `hostvars` entry without the play's host lists, and it has no
+/// `volant_version`.
+const NOT_IN_HOSTVARS: [&str; 5] = [
+    "ansible_play_batch",
+    "ansible_play_hosts",
+    "ansible_play_hosts_all",
+    "play_hosts",
+    "volant_version",
+];
+
 impl Object for HostView {
     fn get_value(self: &Arc<Self>, key: &minijinja::Value) -> Option<minijinja::Value> {
+        if key.as_str().is_some_and(|k| NOT_IN_HOSTVARS.contains(&k)) {
+            return None;
+        }
         let found = self.ctx.as_object()?.get_value(key);
         if self.tainted.load(Ordering::Relaxed) {
             self.reader.store(true, Ordering::Relaxed);
@@ -142,8 +156,18 @@ impl Object for HostView {
 
     fn enumerate(self: &Arc<Self>) -> Enumerator {
         self.walked.store(true, Ordering::Relaxed);
-        self.ctx
+        match self
+            .ctx
             .as_object()
-            .map_or(Enumerator::Empty, minijinja::value::DynObject::enumerate)
+            .map(minijinja::value::DynObject::enumerate)
+        {
+            Some(Enumerator::Values(keys)) => Enumerator::Values(
+                keys.into_iter()
+                    .filter(|k| !k.as_str().is_some_and(|k| NOT_IN_HOSTVARS.contains(&k)))
+                    .collect(),
+            ),
+            Some(other) => other,
+            None => Enumerator::Empty,
+        }
     }
 }

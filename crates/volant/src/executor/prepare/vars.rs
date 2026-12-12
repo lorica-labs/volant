@@ -176,6 +176,7 @@ pub(in crate::executor) fn merged_vars(
     // calls (`first_found`, `template`) reads these two names to find its file, and a pass that
     // resolves the task's variables without them first is a pass that lookup cannot complete on.
     insert_search_path(&mut vars, origin, playbook_dir);
+    apart_from_vars(&mut vars, "ansible_search_path");
     // `PlayContext.update_vars`: a task's variables name the address it connects to even when
     // nothing set one. Measured on ansible-core 2.19.12, `lookup('vars', 'ansible_host')` is the
     // inventory name then, and `hostvars[x]` still has no `ansible_host`.
@@ -189,12 +190,28 @@ pub(in crate::executor) fn merged_vars(
         let address = ssh_host.unwrap_or_else(|| Value::String(host.to_string()));
         let tree = vars.tree(from).cloned();
         vars.insert_tagged("ansible_host".into(), address, tree);
+        apart_from_vars(&mut vars, "ansible_host");
     }
     if let Some(role) = own_role {
         insert_role_names(&mut vars, role);
     }
     insert_play_role_names(&mut vars, &compiled.roles);
+    vars.insert(
+        "ansible_play_name".into(),
+        Value::String(plan.play_name.clone()),
+    );
     vars
+}
+
+/// Lists `name` under [`crate::template::NOT_IN_VARS`]: a variable the engine set that the
+/// reference's `vars` does not hold.
+fn apart_from_vars(vars: &mut HostVars, name: &str) {
+    let mut names = match vars.get(crate::template::NOT_IN_VARS) {
+        Some(Value::Array(names)) => names.clone(),
+        _ => Vec::new(),
+    };
+    names.push(Value::String(name.to_string()));
+    vars.insert(crate::template::NOT_IN_VARS.into(), Value::Array(names));
 }
 
 /// The play's role lists, which every task of the play reads, measured on 2.19.12:

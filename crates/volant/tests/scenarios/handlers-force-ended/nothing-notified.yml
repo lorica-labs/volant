@@ -1,0 +1,7 @@
+- hosts: h1,h2
+  gather_facts: false
+  force_handlers: true
+  tasks:
+    - fail:
+      when: inventory_hostname == 'h2'
+    - meta: end_play

@@ -150,6 +150,11 @@ fn allow_broken_conditionals() -> bool {
 /// identifier, so no playbook can write it as a variable or shadow it.
 pub(crate) const HOSTVARS_KEYS: &str = "volant::hostvars_keys";
 
+/// A task variable listing the names the engine set on the task that the reference's `vars` does
+/// not hold: it sets them after it copies `vars`. They read as variables and `vars` leaves them
+/// out.
+pub(crate) const NOT_IN_VARS: &str = "__volant_not_in_vars";
+
 /// The name `Context` answers with itself, for `lookup('template')`, which renders a file
 /// against the same variables and the same trust as the render that called it. Unreachable from
 /// a playbook for the same reason as `HOSTVARS_KEYS`; through `lookup('vars', ...)` it hands back
@@ -170,6 +175,8 @@ const MATTR_KEY: &str = "volant::mattr:";
 /// see [`vm::route_calls`].
 const REM_KEY: &str = "volant::rem";
 const REMT_KEY: &str = "volant::remt";
+/// The name `*` is compiled to call, see [`pymethods::numbers::mul`].
+const MUL_KEY: &str = "volant::mul";
 /// The names `+` and `-` are routed through in a template that calls `now()`.
 const ADD_KEY: &str = "volant::add";
 const SUB_KEY: &str = "volant::sub";

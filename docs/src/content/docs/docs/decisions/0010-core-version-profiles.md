@@ -1,6 +1,6 @@
 ---
 title: "Choose the ansible-core release per project, and keep what Ansible removes"
-description: "Decision record 0010."
+description: "How a project chooses the ansible-core release Volant reproduces, and keeps what Ansible removes. Decision record 0010."
 sidebar:
   label: "0010 · Core version profiles"
   order: 10

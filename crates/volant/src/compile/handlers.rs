@@ -74,6 +74,7 @@ impl Builder<'_> {
                     ),
                 ));
             };
+            super::builder::statically_imported(&path);
             self.depth += 1;
             if self.depth > DEPTH {
                 return Err(Refusal::at(1, RECURSION));

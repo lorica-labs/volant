@@ -381,7 +381,7 @@ pub(super) fn conditional_error(err: &TemplateError) -> String {
 
 /// The sentence of a condition that cannot be evaluated, without `Task failed: `.
 pub(super) fn conditional_sentence(err: &TemplateError) -> String {
-    if err.0 == crate::template::UNTRUSTED {
+    if err.0 == crate::template::UNTRUSTED || err.0 == crate::playbook::MUST_BE_STRINGS {
         err.0.clone()
     } else {
         format!("Error while evaluating conditional: {}", err.0)

@@ -1,0 +1,5 @@
+{
+  "code": 1,
+  "stderr": "[ERROR]: The requested handler 'nonexistent' was not found in either the main handlers list nor in the listening handlers list\n",
+  "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [notifies nothing that exists] ********************************************\n"
+}

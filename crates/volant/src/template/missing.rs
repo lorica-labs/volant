@@ -278,6 +278,125 @@ pub(super) fn without_undefined(value: &minijinja::Value) -> minijinja::Value {
     }
 }
 
+thread_local! {
+    /// What the last attribute or item read that found nothing says, as ansible-core words it.
+    static MISSED_READ: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Notes that reading `key` of `parent` found nothing, for [`named`] to word the failure by when
+/// the expression's text does not say which read it was: `{'a': 1}['b']`, `(1.5).x`.
+pub(super) fn note_missed_read(parent: &minijinja::Value, key: &minijinja::Value) {
+    if parent.is_undefined() {
+        return;
+    }
+    let said = match (key.as_str(), key.as_i64()) {
+        (Some(name), _) => Some(format!(
+            "object of type '{}' has no attribute '{name}'",
+            py_type(parent)
+        )),
+        (None, Some(i)) => element(parent, i).err().flatten(),
+        _ => None,
+    };
+    if said.is_some() {
+        MISSED_READ.with(|m| *m.borrow_mut() = said);
+    }
+}
+
+thread_local! {
+    /// How deep the renders running on this thread nest.
+    static DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Set for the next expression this thread evaluates: see [`super::Templar::evaluate_marked`].
+    static MARK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Held while a render runs. The outermost one forgets what the reads of an earlier render
+/// said, which only that render's failure could be worded by.
+pub(super) struct Rendering;
+
+pub(super) fn rendering() -> Rendering {
+    if DEPTH.get() == 0 {
+        HANDED.with(|h| h.borrow_mut().take());
+        MISSED_READ.with(|m| m.borrow_mut().take());
+    }
+    DEPTH.set(DEPTH.get() + 1);
+    Rendering
+}
+
+impl Drop for Rendering {
+    fn drop(&mut self) {
+        DEPTH.set(DEPTH.get().saturating_sub(1));
+    }
+}
+
+/// Whether the expression that starts now marks the one undefined value inside its result.
+pub(super) fn marking() -> bool {
+    MARK.replace(false)
+}
+
+/// `value` with its one undefined item, at any depth, replaced by `marker`; `None` when it holds
+/// more than one, whose sentences the engine cannot tell apart.
+pub(super) fn marked(value: &minijinja::Value, marker: &str) -> Option<minijinja::Value> {
+    fn count(value: &minijinja::Value) -> usize {
+        if value.is_undefined() {
+            return 1;
+        }
+        match value.kind() {
+            ValueKind::Seq | ValueKind::Map => value.try_iter().map_or(0, |items| {
+                items
+                    .map(|key| match value.kind() {
+                        ValueKind::Map => value.get_item(&key).map_or(0, |v| count(&v)),
+                        _ => count(&key),
+                    })
+                    .sum()
+            }),
+            _ => 0,
+        }
+    }
+    fn replace(value: &minijinja::Value, marker: &str) -> minijinja::Value {
+        if value.is_undefined() {
+            return minijinja::Value::from(marker);
+        }
+        let Ok(items) = value.try_iter() else {
+            return value.clone();
+        };
+        match value.kind() {
+            ValueKind::Seq => minijinja::Value::from_iter(items.map(|i| replace(&i, marker))),
+            ValueKind::Map => minijinja::Value::from_object(
+                items
+                    .map(|key| {
+                        let item = value.get_item(&key).unwrap_or_default();
+                        (key, replace(&item, marker))
+                    })
+                    .collect::<indexmap::IndexMap<_, _>>(),
+            ),
+            _ => value.clone(),
+        }
+    }
+    (count(value) == 1).then(|| replace(value, marker))
+}
+
+impl super::Templar {
+    /// `evaluate_tagged` of a `debug: var` expression whose value holds one undefined item: that
+    /// item written as `<< error 1 - why >>`, as ansible-core 2.19.12 keeps it. `None` when the
+    /// value is undefined itself, or holds more than one.
+    pub fn evaluate_marked<'a>(
+        &self,
+        expr: &str,
+        vars: impl Into<super::Vars<'a>>,
+    ) -> Option<serde_json::Value> {
+        MARK.set(true);
+        let out = self.evaluate_tagged(expr, vars);
+        MARK.set(false);
+        let value = out.ok()?.0;
+        MARKED.with(|m| m.borrow_mut().take()).map(|_| value)
+    }
+}
+
+thread_local! {
+    /// What the item [`marked`] replaced said, for [`super::Templar::evaluate_marked`].
+    pub(super) static MARKED: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
 /// What `undef()` says with no hint of its own.
 pub(super) const MANDATORY: &str = "Mandatory variable has not been overridden";
 
@@ -319,7 +438,9 @@ pub(super) fn named(error: TemplateError, source: &str, ctx: &minijinja::Value) 
         return error;
     }
     super::written::set_inner(None);
-    let found = reason(source, ctx).or_else(|| HANDED.with(|h| h.borrow_mut().take()));
+    let found = reason(source, ctx)
+        .or_else(|| HANDED.with(|h| h.borrow_mut().take()))
+        .or_else(|| MISSED_READ.with(|m| m.borrow_mut().take()));
     // Reading a variable can render it, which may leave a failure behind for the next render.
     let _ = take_failure(ctx);
     found.map_or(error, TemplateError)

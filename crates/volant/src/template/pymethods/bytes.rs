@@ -22,7 +22,7 @@ use super::limits::check;
 mod methods;
 mod ops;
 pub(in crate::template::pymethods) use methods::{THROUGH_STR, through_str};
-pub(crate) use ops::{add, keeping, slice};
+pub(crate) use ops::{add, is_keeping, keeping, slice};
 
 /// Set when a template first made a bytes value. A result is walked for bytes only after that,
 /// so a run that never calls `encode` pays nothing.
@@ -105,17 +105,23 @@ impl Object for Bytes {
 }
 
 /// Python's `repr` of the bytes `text` holds, when it is the wrapper a loop kept bytes in, or a
-/// `!!binary` value: the `(item=b'abc')` of a loop label.
+/// `!!binary` value: the `(item=b'abc')` of a loop label. A kept date is its `str`.
 pub(crate) fn kept_repr(text: &str) -> Option<String> {
+    if let Some(date) = super::super::clock::from_wrapper(text) {
+        return Some(super::super::env::container_repr(&date).unwrap_or_default());
+    }
     let data = crate::yaml::binary_text(text)?;
     let bytes = volant_protocol::encoding::b64_decode(&data).ok()?;
     Some(Bytes(bytes).python_repr())
 }
 
-/// `value` with each bytes wrapper read as its text, as a result shows bytes.
+/// `value` with each bytes or date wrapper read as its text, as a result shows them.
 pub(crate) fn kept_text(value: &serde_json::Value) -> serde_json::Value {
     use serde_json::Value as Json;
     match value {
+        Json::String(s) if crate::yaml::date_text(s).is_some() => {
+            crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::String)
+        }
         Json::String(s) => crate::yaml::binary_text(s)
             .and_then(|data| volant_protocol::encoding::b64_decode(&data).ok())
             .map_or_else(

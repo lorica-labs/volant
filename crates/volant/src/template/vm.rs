@@ -20,6 +20,7 @@ mod expression;
 mod literals;
 mod pure;
 mod raw;
+pub(super) mod statements;
 mod syntax;
 mod unary;
 pub(super) use syntax::{as_expression, as_template, jinja as jinja_syntax};
@@ -62,7 +63,11 @@ pub(crate) fn holds_trusted_template(value: &Value, tree: Option<&crate::tags::T
 /// data: a read turns it into bytes, where a render would make it text.
 pub(crate) fn holds_template(value: &Value) -> bool {
     match value {
-        Value::String(s) => Templar::is_stored_template(s) && crate::yaml::binary_text(s).is_none(),
+        Value::String(s) => {
+            Templar::is_stored_template(s)
+                && crate::yaml::binary_text(s).is_none()
+                && crate::yaml::date_text(s).is_none()
+        }
         Value::Array(items) => items.iter().any(holds_template),
         Value::Object(map) => map.values().any(holds_template),
         _ => false,
@@ -276,6 +281,7 @@ fn run(
     template: &compiled::Template,
     ctx: &minijinja::Value,
 ) -> Result<(String, Emitted), minijinja::Error> {
+    let _rendering = super::missing::rendering();
     let code = template.borrow_dependent();
     let (compiled, captures) = (&code.template, code.captures);
     let env =
@@ -311,6 +317,7 @@ fn internal_filter<'a, 's: 'a>(
     let wrapper = source.is_some_and(|s| {
         crate::yaml::vault_text(s)
             .or_else(|| crate::yaml::binary_text(s))
+            .or_else(|| crate::yaml::date_text(s))
             .is_some()
     });
     if wrapper {
@@ -320,7 +327,10 @@ fn internal_filter<'a, 's: 'a>(
         let mut idx = 0;
         while let Some(op) = instructions.get(idx) {
             if let Instruction::ApplyFilter(name, ..) = op
-                && matches!(*name, "volant_unsafe" | "volant_vault" | "volant_binary")
+                && matches!(
+                    *name,
+                    "volant_unsafe" | "volant_vault" | "volant_binary" | "volant_date"
+                )
             {
                 return Err(bridged::raise(format!("{NO_FILTER}'{name}'.")));
             }

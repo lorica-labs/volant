@@ -33,6 +33,7 @@ impl Renderer {
     /// callback prints no recap; the `json` one prints its document here.
     pub fn recap(&mut self, stats: &Stats, custom: Option<&CustomStats>) {
         if !self.json_finish(stats, custom) {
+            self.retry_file(stats);
             self.recap_lines(stats);
             if let Some(custom) = custom {
                 self.custom_stats(custom);

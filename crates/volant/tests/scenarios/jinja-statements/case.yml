@@ -1,0 +1,2 @@
+# Jinja statements as ansible-core 2.19.12 reads them: `include ... without context` gives the file no variables, `autoescape` escapes nothing, a `#jinja2:` line sets `line_comment_prefix`, and `{{ 1 +}}` is a syntax error.
+args: [-i, inv.ini, play.yml]

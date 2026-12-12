@@ -149,17 +149,9 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
     "- hosts: all\n  become: true\n  become_method: doas\n  tasks: []\n",
     &["doas", "not supported yet"]
 )]
-#[case::become_method_play_runas(
-    "- hosts: all\n  become: true\n  become_method: runas\n  tasks: []\n",
-    &["runas", "not supported yet"]
-)]
 #[case::become_method_task_doas(
     "- hosts: all\n  tasks:\n    - name: T\n      command: id\n      become_method: doas\n",
     &["doas", "T"]
-)]
-#[case::become_method_task_runas(
-    "- hosts: all\n  tasks:\n    - name: T\n      command: id\n      become_method: runas\n",
-    &["runas", "T"]
 )]
 #[case::no_module(
     "- hosts: all\n  tasks:\n    - name: Nothing\n",
@@ -223,10 +215,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
 #[case::gather_facts_two(
     "- hosts: all\n  gather_facts: 2\n  tasks:\n    - command: echo hi\n",
     &["The value 2 could not be converted to 'bool'."]
-)]
-#[case::become_word(
-    "- hosts: all\n  tasks:\n    - command: echo hi\n      become: maybe\n",
-    &["Error processing keyword 'become': The value 'maybe' could not be converted to 'bool'."]
 )]
 #[case::become_float(
     "- hosts: all\n  tasks:\n    - command: echo hi\n      become: 1.5\n",
@@ -983,15 +971,11 @@ fn a_templated_run_once_and_any_errors_fatal_show_before_they_are_rendered() {
 }
 
 /// A literal that is no boolean is still refused at load, in the reference's words, and so is a
-/// negative or fractional number of seconds; only a template waits.
+/// negative or fractional number of seconds; only a template and a `become` word wait.
 #[rstest]
 #[case::no_log(
     "no_log: maybe",
     "Error processing keyword 'no_log': The value 'maybe' could not be converted to 'bool'."
-)]
-#[case::escalation(
-    "become: maybe",
-    "Error processing keyword 'become': The value 'maybe' could not be converted to 'bool'."
 )]
 #[case::run_once(
     "run_once: 2",
@@ -1005,4 +989,18 @@ fn a_literal_that_is_not_what_the_keyword_takes_is_still_refused_at_load(
     let text = format!("- hosts: all\n  tasks:\n    - command: echo\n      {line}\n");
     let err = parse(&text, "x.yml").expect_err("refused");
     assert!(format!("{err:#}").contains(says), "{err:#}");
+}
+
+/// Measured on ansible-core 2.19.12: `become: maybe` fails its task when it runs, so the word
+/// loads and waits where a template waits.
+#[test]
+fn a_become_word_waits_for_the_task_to_run() {
+    let text = "- hosts: all\n  tasks:\n    - command: echo\n      become: maybe\n";
+    let book = parse(text, "x.yml").expect("loads");
+    let task = &book.plays[0].tasks[0];
+    let TaskOrBlock::Task(task) = task else {
+        panic!("a task")
+    };
+    assert_eq!(task.r#become, None);
+    assert_eq!(task.deferred.r#become.as_deref(), Some("maybe"));
 }

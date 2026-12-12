@@ -68,6 +68,9 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             continue;
         };
         config.display.ini(&section, key.trim(), value, origin)?;
+        config
+            .run
+            .ini(&section, key.trim(), value.trim(), origin, base)?;
         if section == "galaxy" || section.starts_with("galaxy_server.") {
             config
                 .galaxy

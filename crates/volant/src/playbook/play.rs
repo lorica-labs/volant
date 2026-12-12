@@ -75,7 +75,7 @@ pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
     };
     let hosts = host_patterns.join(",");
     let name = field(yaml, "name")
-        .and_then(Yaml::as_str)
+        .and_then(|name| name.as_str().filter(|name| !name.is_empty()))
         .unwrap_or(&hosts)
         .to_string();
     let mut deferred = Deferred::default();

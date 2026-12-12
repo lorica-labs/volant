@@ -226,8 +226,20 @@ pub(super) fn flatten(value: Value, levels: Option<i64>, kwargs: Kwargs) -> Resu
     let levels = kwargs.get::<Option<i64>>("levels")?.or(levels);
     let skip_nulls = kwargs.get::<Option<bool>>("skip_nulls")?.unwrap_or(true);
     kwargs.assert_all_used()?;
-    let serde_json::Value::Array(items) = data(&value)? else {
-        return Err(invalid("flatten expects a list"));
+    // Python iterates whatever it is given: the characters of a text, the keys of a mapping.
+    let items = match data(&value)? {
+        serde_json::Value::Array(items) => items,
+        serde_json::Value::String(text) => text
+            .chars()
+            .map(|c| serde_json::Value::String(c.to_string()))
+            .collect(),
+        serde_json::Value::Object(map) => map.into_iter().map(|(k, _)| k.into()).collect(),
+        _ => {
+            return Err(invalid(format!(
+                "'{}' object is not iterable",
+                super::super::pymethods::type_of(&value)
+            )));
+        }
     };
     Ok(from_json_value(serde_json::Value::Array(flatten_items(
         items, levels, skip_nulls,

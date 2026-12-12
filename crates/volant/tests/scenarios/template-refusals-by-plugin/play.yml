@@ -1,0 +1,15 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - template: {src: s.j2, dest: /tmp/volant-refusal-1, newline_sequence: x}
+      register: a
+      ignore_errors: true
+    - debug: var=a.msg
+    - template: {src: s.j2, dest: /tmp/volant-refusal-2, output_encoding: nope}
+      register: b
+      ignore_errors: true
+    - debug: var=b.msg
+    - template: {src: s.j2, dest: /tmp/volant-refusal-3, output_encoding: ascii}
+      register: c
+      ignore_errors: true
+    - debug: var=c.msg

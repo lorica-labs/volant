@@ -384,16 +384,16 @@ fn an_integer_past_pythons_digit_limit_is_refused() {
     );
 }
 
-/// A date and a datetime have no counterpart in the value model: they load as the string that
-/// ansible-core prints for them.
+/// A date or a naive datetime loads in the wrapper a read turns into a `date` or a `datetime`; one
+/// with a time zone loads as the string ansible-core prints for it.
 #[test]
 fn a_date_is_the_text_ansible_core_prints_for_it() {
     assert_loads_as(&[
-        ("a: 2020-01-02\n", json!({"a": "2020-01-02"})),
+        ("a: 2020-01-02\n", json!({"a": date_data("2020-01-02")})),
         ("a: 2020-1-2\n", json!({"a": "2020-1-2"})),
         (
             "a: 2020-01-02 10:11:12\n",
-            json!({"a": "2020-01-02T10:11:12"}),
+            json!({"a": date_data("2020-01-02T10:11:12")}),
         ),
         (
             "a: 2020-01-02T10:11:12Z\n",
@@ -403,7 +403,10 @@ fn a_date_is_the_text_ansible_core_prints_for_it() {
             "a: 2020-01-02t10:11:12.5+01:00\n",
             json!({"a": "2020-01-02T10:11:12.500000+01:00"}),
         ),
-        ("a: !!timestamp 2020-1-2\n", json!({"a": "2020-01-02"})),
+        (
+            "a: !!timestamp 2020-1-2\n",
+            json!({"a": date_data("2020-01-02")}),
+        ),
         (
             "a: !!timestamp '2020-01-02 10:11:12 -5'\n",
             json!({"a": "2020-01-02T10:11:12-05:00"}),

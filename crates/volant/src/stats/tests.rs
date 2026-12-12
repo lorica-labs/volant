@@ -92,3 +92,18 @@ fn hosts_are_listed_sorted() {
     s.record("db", Outcome::Ok, false);
     assert_eq!(s.hosts().map(|(n, _)| n).collect::<Vec<_>>(), ["db", "web"]);
 }
+
+/// What a retry file lists: the hosts that failed or went dark, once each, in name order.
+#[test]
+fn the_retry_hosts_are_the_failed_and_unreachable_ones() {
+    let mut s = Stats::default();
+    s.fail("b");
+    s.fail("a");
+    s.unreachable("a");
+    s.unreachable("c");
+    s.failed_unreported("d");
+    s.record("e", Outcome::Ok, false);
+    assert_eq!(s.retry_hosts(), ["a", "b", "c", "d"]);
+    s.clear_errors("b", false);
+    assert_eq!(s.retry_hosts(), ["a", "c", "d"]);
+}

@@ -114,6 +114,7 @@ pub(crate) fn expand_include(
     }
     let mut builder = Builder {
         steps: Vec::new(),
+        unselected: Vec::new(),
         blocks: Vec::new(),
         roles: Vec::new(),
         handlers: Vec::new(),
@@ -180,6 +181,7 @@ pub(crate) fn expand_include(
     let _ = crate::collection::resolve_all(&mut steps, &mut handlers, &base.search);
     let expanded = Compiled {
         steps: steps.into_iter().map(Arc::new).collect(),
+        unselected: Vec::new(),
         blocks: builder.blocks,
         roles: builder.roles,
         exported: RoleVars::default(),

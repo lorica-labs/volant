@@ -1,0 +1,5 @@
+{
+  "code": 1,
+  "stderr": "[ERROR]: Could not match supplied host pattern, ignoring: nosuchhost\n",
+  "stdout": ""
+}

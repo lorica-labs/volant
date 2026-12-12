@@ -287,6 +287,10 @@ fn the_dict_type_and_its_method_are_no_result() {
     for (template, kind) in [
         ("{{ dict }}", "type"),
         ("{{ dict.fromkeys }}", "builtin_function_or_method"),
+        // A `range` is no result either, however deep it lies.
+        ("{{ range(3) }}", "range"),
+        ("{{ [1, range(2)] }}", "range"),
+        ("{{ {'a': {'b': range(2)}} }}", "range"),
     ] {
         let err = render(template).unwrap_err();
         assert!(

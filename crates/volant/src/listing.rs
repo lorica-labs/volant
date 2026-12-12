@@ -86,6 +86,15 @@ fn line(out: &mut String, text: &str) {
     }
 }
 
+/// The listing on stdout, behind the play counts `-vv` shows.
+pub(crate) fn print(entries: &[PlaybookEntry], mode: Listing, out: &mut crate::render::Renderer) {
+    for entry in entries {
+        let count = entry.plays.len();
+        out.verbose(2, &format!("{count} plays in {}", entry.argument));
+    }
+    print!("{}", render(entries, mode));
+}
+
 pub(crate) fn render(entries: &[PlaybookEntry], mode: Listing) -> String {
     let mut out = String::new();
     for entry in entries {

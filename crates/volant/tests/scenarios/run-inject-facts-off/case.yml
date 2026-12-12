@@ -1,0 +1,3 @@
+# `inject_facts_as_vars = false` leaves the gathered facts under `ansible_facts` only; `ansible_local` stays a variable.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

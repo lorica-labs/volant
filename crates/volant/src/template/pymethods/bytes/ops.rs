@@ -85,6 +85,11 @@ thread_local! {
     static KEEP: Cell<bool> = const { Cell::new(false) };
 }
 
+/// Whether a loop's list is rendering, which keeps a `date` or a `datetime` as one too.
+pub(crate) fn is_keeping() -> bool {
+    KEEP.get()
+}
+
 /// Runs `render` with bytes kept as such in what it hands back, see [`kept`].
 pub(crate) fn keeping<T>(render: impl FnOnce() -> T) -> T {
     let before = KEEP.replace(true);

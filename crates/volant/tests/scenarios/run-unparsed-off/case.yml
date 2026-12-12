@@ -1,0 +1,4 @@
+# `inventory_unparsed_warning = false` silences the warning for an inventory no plugin could read.
+needs: [ansible-core]
+args: [-i, no.ini, play.yml]
+stderr: true

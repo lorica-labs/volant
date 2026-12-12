@@ -71,7 +71,11 @@ pub struct Progress {
     /// and no entry knows nobody failed.
     pub fatal: BTreeSet<usize>,
     /// The batch lost more hosts than `max_fail_percentage` allows. Every host still running
-    /// leaves at its next step, and the run ends behind the batch.
+    /// leaves at its next step, and the run ends behind the batch. A host whose own failure sent
+    /// it to a `rescue` or an `always` runs that step first, and one more for each that fails
+    /// there. Measured on ansible-core 2.19.12, three hosts under `any_errors_fatal` and
+    /// `max_fail_percentage: 10`, h2 failing into a rescue: h2 runs the rescue's first task and
+    /// nothing else, h1 and h3 leave at once.
     pub aborted: bool,
     /// The `meta: end_batch` and `meta: end_play` steps whose condition held on the host that
     /// ran them. Written together with that step's `run_once` verdict, so a host that reads the
@@ -220,6 +224,13 @@ pub(in crate::executor) enum Event {
     Finished {
         host: String,
         failed: bool,
+        /// The host failed under `force_handlers`, and `meta: end_play`, `end_batch` or its own
+        /// `end_host` ended it before the flush point closing the section it failed in: the
+        /// failure stops counting for the exit code and the next play runs it. Measured on
+        /// ansible-core 2.19.12: no handler runs for that host, the run exits 0, the recap still
+        /// counts `failed=1`. A failure in an earlier section, whose flush the host has already
+        /// passed, stays a failure (exit 2).
+        forgiven: bool,
         /// This host failed without ever reporting a task: the one runner of a `run_once` step
         /// failed and took the rest of the batch out of the play with it. Measured on
         /// ansible-core 2.19.12: those hosts have no recap line, because they ran nothing, and
@@ -288,16 +299,6 @@ pub(in crate::executor) enum MetaEffect {
     RefreshInventory,
 }
 
-/// Leads the reason of a host an action plugin returned unreachable rather than lost: measured on
-/// ansible-core 2.19.12, it prints no error block and registers `"failed": false`.
-pub(in crate::executor) const RETURNED: &str = "\u{0}returned:";
-
-/// The reason without [`RETURNED`], and whether it led.
-pub(in crate::executor) fn returned(msg: &str) -> (bool, &str) {
-    msg.strip_prefix(RETURNED)
-        .map_or((false, msg), |msg| (true, msg))
-}
-
 /// One loop item a host could not be reached for: its label and its unreachable result.
 /// Measured on ansible-core 2.19.12: each item tries the connection and reports
 /// `failed: [h] (item=1) => {..., "unreachable": true}`, then the task's `UNREACHABLE!` line holds
@@ -341,7 +342,7 @@ impl Unreached {
     }
 
     pub(super) fn show(&self, host: &str, out: &mut Renderer) {
-        let (plain, msg) = returned(&self.msg);
+        let (plain, msg) = super::reason::returned(&self.msg);
         // Measured on ansible-core 2.19.12: a `no_log` task's unreachable host gets its block,
         // the reason censored.
         if !plain {
@@ -349,6 +350,7 @@ impl Unreached {
                 msg,
                 self.origin.as_ref(),
                 self.censored,
+                &super::reason::caused(&self.msg),
             ));
         }
         show_lost(

@@ -608,6 +608,15 @@ def resolve_one(name):
     for hop in module.redirect_list:
         if collection_of(hop) is not None:
             track_collection(collection_of(hop))
+    windows = False
+    if not module.resolved:
+        # A PowerShell module with no `.py` beside it (`ansible.windows.async_status`), which
+        # ansible-core finds for a Windows host's connection and sends as it is.
+        from ansible.plugins.loader import module_loader
+
+        found = module_loader.find_plugin_with_context(name, mod_type=".ps1")
+        if found.resolved:
+            module, windows = found, True
     if not module.resolved:
         # An action plugin with no module of its name: the reference refuses a task only when
         # neither loader answers to it.
@@ -643,6 +652,8 @@ def resolve_one(name):
         except Exception:
             built = False
         return {"action_plugin": handler, "with_module": built, "raw_params": raw_params(handler)}
+    if windows:
+        return {"action_plugin": "ansible.builtin.normal", "with_module": False}
     try:
         build(name)
     except ShippedAsItself:
@@ -881,9 +892,11 @@ def without_markers(value, sent):
     return value
 
 
-def plain(value):
+def plain(value, dates=False):
     """`value` as JSON holds it: lazy containers, tuples and sets as lists and mappings, text
-    subclasses (`Markup`, tagged strings) as `str`, dates as ISO text, bytes as UTF-8 text."""
+    subclasses (`Markup`, tagged strings) as `str`, dates as ISO text, bytes as UTF-8 text.
+    With `dates`, a date or a naive datetime goes in the wrapper the template engine reads back
+    as the same value (`crate::yaml::date_data`)."""
     if value is None or isinstance(value, bool):
         return value
     # What the controller's JSON reader would refuse is refused here, for this call alone.
@@ -906,6 +919,8 @@ def plain(value):
             return bytes(value).decode("utf-8")
         except UnicodeDecodeError as failure:
             raise RuntimeError("the result holds bytes that are not UTF-8: %s" % failure)
+    if dates and isinstance(value, datetime.date) and getattr(value, "tzinfo", None) is None:
+        return '{{ "%s" | volant_date }}' % value.isoformat()
     if isinstance(value, (datetime.date, datetime.time)):
         return value.isoformat()
     messages = sys.modules.get("ansible.module_utils._internal._messages")
@@ -917,13 +932,14 @@ def plain(value):
         return error_summary(value)
     if isinstance(value, collections.abc.Mapping):
         return {
-            str.__str__(k) if isinstance(k, str) else str(k): plain(v) for k, v in value.items()
+            str.__str__(k) if isinstance(k, str) else str(k): plain(v, dates)
+            for k, v in value.items()
         }
     if isinstance(value, (collections.abc.Iterable)):
-        return [plain(item) for item in value]
+        return [plain(item, dates) for item in value]
     shown = summary_shown(value)
     if shown is not None:
-        return plain(shown)
+        return plain(shown, dates)
     raise RuntimeError("a value of type %s cannot be returned" % type(value).__name__)
 
 
@@ -1338,7 +1354,7 @@ def call(request):
                 "volant_marks__": marks,
             },
         )
-        return {"value": plain(value)}
+        return {"value": plain(value, dates=True)}
     except Exception as failure:
         # Named rather than imported: the class lives in ansible-core's private templating
         # package, and its name is what 2.19 keeps stable.
@@ -1857,6 +1873,9 @@ def owned_connection(link, context, task, task_vars, templar, kept=None):
     task_keys["timeout"] = context.timeout
     if context.become and not task_keys.get("become_user"):
         task_keys["become_user"] = context.become_user
+    # The controller settles the flags the link escalates with, as it settles the user.
+    if context.become and not task_keys.get("become_flags") and context.become_flags:
+        task_keys["become_flags"] = context.become_flags
     if context.password:
         task_keys["password"] = context.password
     task_keys.pop("retries", None)
@@ -2168,6 +2187,19 @@ def run_action(ident, request):
                                     "events": [{"msg": e.msg} for e in event.events],
                                 }
                             }
+                        elif result.get("exception") and result.get("failed") and owned:
+                            # An error the action put on its result, which `TaskExecutor` words
+                            # as the action's (`AnsibleActionCapturedError`) unless the module
+                            # captured it.
+                            from ansible._internal._errors import _captured
+
+                            module = getattr(result["exception"], "error_type", None) is \
+                                _captured.AnsibleModuleCapturedError
+                            result["_volant_cause"] = {"action": not module}
+                            if event is not None:
+                                fields = event_fields(event)
+                                fields.pop("formatted_source_context", None)
+                                result["_volant_cause"]["event"] = fields
                 finally:
                     action.cleanup()
             finally:

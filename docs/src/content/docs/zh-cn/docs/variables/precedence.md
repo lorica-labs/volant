@@ -1,5 +1,5 @@
 ---
-sourceHash: 614f5b77c2be
+sourceHash: a9661c6c74f2
 title: 优先级与 facts
 description: 两个来源定义同一个变量时哪个胜出、魔法变量，以及 facts 如何收集、命名和缓存。
 ---
@@ -49,9 +49,12 @@ vars 插件为 `all`、主机所在的每个组以及主机本身给出变量，
 | `hostvars` | 每台主机的变量，见下文。 |
 | `ansible_play_hosts`、`ansible_play_hosts_all` | play 的存活主机，以及它的所有主机。 |
 | `ansible_play_batch`、`play_hosts` | 当前 [`serial` 批次](/zh-cn/docs/playbooks/how-a-play-runs/#serial-批次)的主机。`play_hosts` 已弃用。 |
+| `ansible_play_name` | play 的 `name`；play 没有名称时为它的 `hosts` 模式。 |
+| `ansible_limit` | 本次运行的 `--limit` 模式。没有 `--limit` 时未定义。 |
+| `ansible_index_var` | 在带 `index_var` 的循环中，为该变量的名称。每个元素注册的结果同时包含两者。 |
 | `playbook_dir`、`inventory_dir`、`inventory_file` | 当前运行的路径。 |
 | `omit` | 用来丢弃某个模块参数的占位符。 |
-| `vars` | 该主机的全部变量，按名称读取。`vars['a']`、`vars[name]` 和 `vars.get('a')` 会渲染变量中的模板，与 `{{ a }}` 相同。其中不包含 `omit`。 |
+| `vars` | 该主机的全部变量，按名称读取。`vars['a']`、`vars[name]` 和 `vars.get('a')` 会渲染变量中的模板，与 `{{ a }}` 相同。其中不包含 `omit`。它还包含 `environment`，即 task 按原样书写的 `environment` 层，从最外层开始，并列出 `ansible_playbook_python`。与 ansible-core 一样，`ansible_host` 和 `ansible_search_path` 不在其中，列出它的键时也不包含 `volant_version`。 |
 | `ansible_playbook_python` | 为 Volant 运行 ansible-core 的 Python 解释器。模板读取它时才去查找，找不到时为未定义。 |
 | `ansible_check_mode`、`ansible_diff_mode` | 运行是否带有 `--check` 和 `--diff`。play 或 task 自己的 `check_mode` 或 `diff` 关键字不会改变它们。 |
 | `ansible_run_tags`、`ansible_skip_tags` | 运行选择和跳过的 tag，见[检查模式、diff 与列表输出](/zh-cn/docs/playbooks/check-and-diff/#ansible_run_tags-与-ansible_skip_tags)。 |
@@ -69,7 +72,7 @@ vars 插件为 `all`、主机所在的每个组以及主机本身给出变量，
 
 ## hostvars
 
-`hostvars` 保存 inventory、`--extra-vars`、`set_fact` 和收集到的 facts 为每台主机产生的内容，以及该主机的魔法变量（`group_names`、`inventory_dir`、`playbook_dir` 和本次运行的选项），由 `add_host` 创建的主机也一样。它不包含另一台主机的 play 变量或 task 变量。只要有 fact 发生变化，它就会重建。
+`hostvars` 保存 inventory、`--extra-vars`、`set_fact` 和收集到的 facts 为每台主机产生的内容，以及该主机的魔法变量（`group_names`、`inventory_dir`、`playbook_dir` 和本次运行的选项），由 `add_host` 创建的主机也一样。它不包含另一台主机的 play 变量或 task 变量。只要有 fact 发生变化，它就会重建。play 的主机列表（如 `ansible_play_hosts`）不在其中，`volant_version` 也不在。
 
 每台主机读取的是同一份共享的映射，而不是自己的副本，所以引用 `hostvars` 的 task 付出的是一次查找的代价，而不是复制一遍 inventory。
 

@@ -388,6 +388,55 @@ pub(in crate::executor) fn display_line(
     Some((line, shade))
 }
 
+/// The causes the failure's summary chains, as the error block words them: an error an action put
+/// on its result follows the task's own `Task failed: Action failed.`; otherwise the first link
+/// says the task and the module failed and gives the module's own message, the others follow
+/// behind `caused by`.
+pub(super) fn chain_cause(
+    result: &mut TaskResult,
+    cause: Option<&Value>,
+    action_cause: bool,
+    by_failed: &str,
+) {
+    // The action's error follows the task's own, `Task failed: Action failed.`.
+    if action_cause
+        && let Some(links) = cause.and_then(verbose_segments)
+        && !result.0.contains_key(crate::render::CHAIN_KEY)
+    {
+        let mut chain = vec![crate::render::lead(&crate::render::task_failed(by_failed))];
+        chain.extend(
+            links
+                .iter()
+                .map(|link| crate::render::cause(link, None, None)),
+        );
+        result
+            .0
+            .insert(crate::render::CHAIN_KEY.into(), Value::Array(chain));
+    }
+    if let Some(mut links) = cause.and_then(verbose_segments)
+        && links.len() > 1
+        && !result.0.contains_key(crate::render::CHAIN_KEY)
+    {
+        let lead = links.remove(0);
+        // An exception the helper caught is already the task's error, `Task failed.`.
+        let raised_here = cause.and_then(|c| c.get("raised")) == Some(&Value::Bool(true));
+        let lead = if raised_here {
+            lead
+        } else {
+            crate::render::task_failed(&crate::render::concat_message(by_failed, &lead))
+        };
+        let mut chain = vec![crate::render::lead(&lead)];
+        chain.extend(
+            links
+                .iter()
+                .map(|link| crate::render::cause(link, None, None)),
+        );
+        result
+            .0
+            .insert(crate::render::CHAIN_KEY.into(), Value::Array(chain));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -411,5 +460,20 @@ mod tests {
             result.0["ansible_facts"],
             json!({"ansible_bogus_interpreter": "kept for clean_facts to warn about", "test_fact": 1})
         );
+    }
+
+    #[test]
+    fn an_action_error_follows_the_task_failed_lead() {
+        let cause = json!({"event": {
+            "msg": "Module result deserialization failed.",
+            "help_text": "See stdout/stderr for the returned output.",
+            "chain": {"msg_reason": "caused by", "follow": true,
+                      "event": {"msg": "No start of json char found"}},
+        }});
+        let mut result = TaskResult::default();
+        chain_cause(&mut result, Some(&cause), true, "Action failed.");
+        let chain = &result.0[crate::render::CHAIN_KEY];
+        assert_eq!(chain[0]["msg"], "Task failed: Action failed.");
+        assert_eq!(chain.as_array().map(Vec::len), Some(2), "{chain}");
     }
 }

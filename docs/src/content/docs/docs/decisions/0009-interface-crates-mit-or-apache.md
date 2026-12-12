@@ -1,6 +1,6 @@
 ---
 title: "Keep the engine GPL and license interface crates MIT OR Apache-2.0"
-description: "Decision record 0009."
+description: "Why the Volant engine stays GPL while crates that only describe a public interface are MIT OR Apache-2.0. Decision record 0009."
 sidebar:
   label: "0009 · Interface licenses"
   order: 9

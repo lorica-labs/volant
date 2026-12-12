@@ -8,7 +8,7 @@ use std::str::FromStr;
 use minijinja::value::{Kwargs, ValueKind};
 use minijinja::{Error, Value};
 
-use volant_protocol::encoding::{b64_decode, b64_encode, sha1_hex};
+use volant_protocol::encoding::{b64_encode, sha1_hex};
 
 use super::{invalid, json};
 
@@ -34,12 +34,29 @@ pub(super) fn dirname(value: Value) -> Result<Value, Error> {
 pub(super) fn split(
     value: Value,
     sep: Option<String>,
-    maxsplit: Option<i64>,
+    maxsplit: Option<Value>,
+    kwargs: Kwargs,
 ) -> Result<Value, Error> {
+    let named = kwargs.get::<Option<Value>>("maxsplit")?;
+    kwargs.assert_all_used()?;
     let text = value
         .as_str()
         .ok_or_else(|| invalid("split requires a string"))?;
-    let limit = maxsplit.filter(|n| *n >= 0).map(|n| n as usize + 1);
+    // Python's `str.split` reads `maxsplit` as an index: a bool is 0 or 1.
+    let maxsplit = match maxsplit.or(named) {
+        None => None,
+        Some(n) if n.kind() == ValueKind::Bool => Some(i64::from(n.is_true())),
+        Some(n) if n.is_integer() => n.as_i64(),
+        Some(other) => {
+            return Err(invalid(format!(
+                "'{}' object cannot be interpreted as an integer",
+                super::super::pymethods::type_of(&other)
+            )));
+        }
+    };
+    let limit = maxsplit
+        .and_then(|n| usize::try_from(n).ok())
+        .map(|n| n.saturating_add(1));
     let parts: Vec<&str> = match (sep, limit) {
         (None, None) => text.split_whitespace().collect(),
         (None, Some(n)) => text
@@ -96,13 +113,66 @@ pub(super) fn b64decode(
 ) -> Result<String, Error> {
     let (encoding, urlsafe) = b64_options(encoding, &kwargs)?;
     let mut text = text_of(&value);
-    text.retain(|c| !c.is_ascii_whitespace());
     if urlsafe {
         text = text.replace('-', "+").replace('_', "/");
     }
-    let bytes = b64_decode(&text).map_err(|e| invalid(format!("b64decode: {e}")))?;
+    let bytes = loose_b64(&text).map_err(invalid)?;
     crate::action_plugins::decode_escaping(&bytes, &encoding)
         .map_err(|e| b64_failed("b64decode", &e))
+}
+
+/// Python's `base64.b64decode` without `validate`: a character outside the alphabet is skipped,
+/// `=` counts only as padding after two or three characters of a group, and reading goes on
+/// after the padding (CPython 3.13).
+fn loose_b64(text: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    let (mut at, mut pads, mut count, mut left) = (0u8, 0u8, 0usize, 0u32);
+    for c in text.bytes() {
+        if c == b'=' {
+            if at >= 2 {
+                pads = pads.saturating_add(1);
+            }
+            continue;
+        }
+        let digit = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => continue,
+        };
+        pads = 0;
+        count += 1;
+        left = (left << 6) | u32::from(digit);
+        at = (at + 1) % 4;
+        match at {
+            2 => out.push((left >> 4) as u8),
+            3 => out.push((left >> 2) as u8),
+            0 => {
+                out.push(left as u8);
+                left = 0;
+            }
+            _ => {}
+        }
+        // What the bytes written so far have not used of the last character.
+        left &= match at {
+            1 => 0x3f,
+            2 => 0x0f,
+            3 => 0x03,
+            _ => 0,
+        };
+    }
+    if at == 1 {
+        return Err(format!(
+            "Invalid base64-encoded string: number of data characters ({count}) cannot be 1 more \
+             than a multiple of 4"
+        ));
+    }
+    if at >= 2 && at + pads < 4 {
+        return Err("Incorrect padding".to_string());
+    }
+    Ok(out)
 }
 
 pub(super) fn b64encode(
@@ -128,11 +198,18 @@ pub(super) fn b64encode(
 /// The port of `comment` in ansible-core's `plugins/filter/core.py`, parameter for parameter:
 /// each style gives a decoration and, for the block styles, a beginning and an end; any of
 /// them, and the prefix and postfix lines built from the decoration, can be set by keyword.
-pub(super) fn comment(
-    text: String,
-    style: Option<String>,
-    kwargs: Kwargs,
-) -> Result<String, Error> {
+pub(super) fn comment(text: Value, style: Option<String>, kwargs: Kwargs) -> Result<String, Error> {
+    // The port calls `text.replace` first, which only a string has.
+    let Some(text) = text.as_str().map(str::to_owned) else {
+        let kind = match super::super::pymethods::type_of(&text) {
+            "list" => "_AnsibleLazyTemplateList",
+            "dict" => "_AnsibleLazyTemplateDict",
+            other => other,
+        };
+        return Err(invalid(format!(
+            "'{kind}' object has no attribute 'replace'"
+        )));
+    };
     let style = kwargs
         .get::<Option<String>>("style")?
         .or(style)

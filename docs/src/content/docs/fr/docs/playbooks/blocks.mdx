@@ -1,5 +1,5 @@
 ---
-sourceHash: 8866142f4eb9
+sourceHash: c5b8b778b904
 title: Blocs et handlers
 description: Comment un échec se propage à travers les blocs, ce que font rescue et always, et quand les handlers s'exécutent.
 ---
@@ -29,7 +29,7 @@ L'hôte remonte depuis la tâche en échec à la recherche d'un bloc englobant q
 | Oui | L'hôte exécute le `always` de chaque bloc situé entre la tâche en échec et le rescue le plus proche, le plus interne d'abord, puis ce rescue. Il est compté `rescued` dans le récapitulatif et reste dans le play. |
 | Non | L'hôte exécute le `always` de chaque bloc englobant, le plus interne d'abord, puis quitte le play. |
 
-Dans ce rescue, deux facts sont définis sur l'hôte : `ansible_failed_task`, la tâche telle qu'elle a été écrite, et `ansible_failed_result`, le résultat qui a échoué. Les deux restent lisibles après le bloc et dans les plays suivants.
+Dans ce rescue, deux facts sont définis sur l'hôte : `ansible_failed_task`, la tâche telle qu'elle a été écrite, et `ansible_failed_result`, le résultat qui a échoué. Les deux restent lisibles après le bloc et dans les plays suivants. Un include dont le fichier ne peut pas être chargé ne définit ni l'un ni l'autre.
 
 Seul un échec que personne n'a rattrapé retire un hôte de l'ensemble des hôtes actifs.
 
@@ -51,7 +51,7 @@ Un échec dans un `always` termine cette section : le reste est sauté. L'hôte
 ## Faire échouer plusieurs hôtes
 
 - `any_errors_fatal`, sur un play, un bloc ou une tâche : quand une tâche échoue sur un hôte ou ne peut pas l'atteindre, tous les hôtes du lot échouent à cette tâche une fois que tous l'ont exécutée. Un `rescue` autour de la tâche s'exécute sur chaque hôte. Seul l'hôte qui a échoué est compté `rescued` dans le récapitulatif.
-- `max_fail_percentage`, sur un play : après chaque tâche, si plus que cette part du lot a échoué, l'exécution s'arrête. `NO MORE HOSTS LEFT` s'affiche deux fois, comme Ansible l'affiche, et aucun play suivant ne s'exécute. Un lot qui perd exactement cette part continue.
+- `max_fail_percentage`, sur un play : après chaque tâche, si plus que cette part du lot a échoué, l'exécution s'arrête. `NO MORE HOSTS LEFT` s'affiche deux fois, comme Ansible l'affiche, et aucun play suivant ne s'exécute. Un lot qui perd exactement cette part continue. Sous `any_errors_fatal`, un hôte dont l'échec est pris par un `rescue` ne compte pas, et tous les autres hôtes du lot comptent. Si cela arrête l'exécution, les autres hôtes sortent aussitôt et l'hôte rattrapé exécute une tâche de plus, plus une pour chaque tâche qui échoue ensuite. `NO MORE HOSTS LEFT` s'affiche alors après chacune de ces tâches, puis une fois de plus à la fin.
 - `ignore_unreachable`, sur un play, un bloc ou une tâche : un hôte qui ne peut pas être joint affiche son erreur et `...ignoring`, reste dans le play et est compté `ok` et `ignored`. Le `ignore_errors` d'un play couvre les échecs mais pas un hôte injoignable. Dans une boucle, chaque élément essaie l'hôte et rapporte son propre résultat injoignable, et l'hôte ne reste que si le `ignore_unreachable` de chaque élément tient.
 
 ## Handlers
@@ -110,13 +110,12 @@ Par défaut, un hôte qui a échoué n'exécute pas les handlers pour lesquels i
 - `force_handlers = true` dans la section `[defaults]` d'`ansible.cfg`
 - `--force-handlers` en ligne de commande
 
-Le mot-clé du play est prioritaire sur les deux autres. Sous `force_handlers`, un hôte en échec parcourt le reste du play, signale chaque tâche et exécute les handlers pour lesquels il a été notifié. Le récapitulatif compte toujours l'échec.
+Le mot-clé du play est prioritaire sur les deux autres. Sous `force_handlers`, un hôte en échec parcourt le reste du play, signale chaque tâche et exécute les handlers pour lesquels il a été notifié. Il les exécute là où se termine la section dans laquelle il a échoué (`pre_tasks`, puis les rôles et `tasks`, puis `post_tasks`), pas à un `meta: flush_handlers` en chemin. Le récapitulatif compte toujours l'échec. Si `meta: end_play`, `end_batch` ou son propre `end_host` l'arrête avant ce point, il n'exécute aucun handler, l'exécution ne le compte plus comme en échec, et il participe au play suivant.
 
 Les handlers n'apparaissent dans aucune liste, pas plus que les trois points de flush automatiques.
 
 ## Différences avec Ansible
 
-- Dans `ansible_failed_task`, un mot-clé que cette version n'exécute pas se lit `null` plutôt que comme la valeur par défaut d'ansible-core. Une valeur par défaut comme `connection: "ssh"` décrirait quelque chose que Volant ne respecte pas.
 - Les `args` de `ansible_failed_task` contiennent ce que le playbook a écrit, sans les dix-neuf clés `_ansible_*` qu'ansible-core ajoute.
 - Un hôte dont l'`ansible_connection` nomme un transport que cette version n'a pas est signalé injoignable : un rescue ne l'attrape donc pas. Ansible traite cela comme un échec de tâche ordinaire et le rattrape.
 - Un `notify` et le `name` d'un handler peuvent être des modèles. Ils sont rendus pour chaque hôte quand la tâche signale `changed`, et un modèle rendu en liste notifie chaque nom qu'elle contient. `listen` est toujours le texte littéral. Un `notify` qui ne peut pas être rendu fait échouer la tâche avant son exécution, comme dans Ansible, et un rescue ou `ignore_errors` peut prendre cet échec. Dans une boucle, Volant fait échouer toute la tâche là où Ansible fait échouer l'élément.

@@ -139,6 +139,30 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Run notified handlers even on hosts that failed.
 </Option>
 
+<Option name="task_timeout" id="defaults-task-timeout" default="0" env="ANSIBLE_TASK_TIMEOUT">
+  The `timeout` a task gets when it sets none, in seconds. A task that runs longer fails with the timeout message, the implicit fact gathering included. Zero means no limit, and `timeout: 0` on a task opts that task out.
+</Option>
+
+<Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
+  With it off, gathered facts are only under `ansible_facts`. The `ansible_os_family` form is no longer a variable; `ansible_local` still is, and `set_fact` still writes the names it is given.
+</Option>
+
+<Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">
+  The default of the `any_errors_fatal` play keyword. A play that sets the keyword keeps its own value.
+</Option>
+
+<Option name="error_on_missing_handler" id="defaults-error-on-missing-handler" default="true" env="ANSIBLE_ERROR_ON_MISSING_HANDLER">
+  With it off, a `notify` that names no handler is a warning and the run goes on. By default it fails the task.
+</Option>
+
+<Option name="retry_files_enabled" id="defaults-retry-files-enabled" default="false" env="ANSIBLE_RETRY_FILES_ENABLED">
+  When a host fails or is unreachable, write `<playbook>.retry` with the names of those hosts, one per line, and print `to retry, use: --limit @<file>` before the recap.
+</Option>
+
+<Option name="retry_files_save_path" id="defaults-retry-files-save-path" env="ANSIBLE_RETRY_FILES_SAVE_PATH">
+  The directory of the retry file. Without it, the file goes beside the playbook.
+</Option>
+
 <Option name="duplicate_dict_key" id="defaults-duplicate-dict-key" default="warn" env="ANSIBLE_DUPLICATE_YAML_DICT_KEY">
   What a YAML key written twice in one mapping gets: `warn` keeps the last value and prints where the second key is, `error` refuses the file, `ignore` keeps the last value and says nothing.
 </Option>
@@ -267,6 +291,14 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Fail the run at the first source no plugin could read.
 </Option>
 
+<Option name="host_pattern_mismatch" id="inventory-host-pattern-mismatch" default="warning" env="ANSIBLE_HOST_PATTERN_MISMATCH">
+  What a host pattern that matches nothing does: `warning` prints it and goes on, `error` ends the run with exit code 1 before any play, `ignore` says nothing. It applies to a play's `hosts`, to `--limit` and to `--host`.
+</Option>
+
+<Option name="inventory_unparsed_warning" id="inventory-inventory-unparsed-warning" default="true" env="ANSIBLE_INVENTORY_UNPARSED_WARNING">
+  Print `No inventory was parsed, only implicit localhost is available` when no source could be read. Off silences that line only.
+</Option>
+
 <Option name="export" id="inventory-export" default="false" env="ANSIBLE_INVENTORY_EXPORT">
   Make `volant inventory` keep each variable where it is set, as `--export` does. `--export` turns it on for one run; nothing turns it off from the command line, as in `ansible-inventory`. See [the inventory command](/docs/reference/cli/inventory/).
 </Option>
@@ -288,7 +320,7 @@ A file that exists but cannot be read is skipped, and the run continues with the
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  The escalation method: `sudo` or `su`. Other methods stop the run before it starts.
+  The escalation method: `sudo` or `su`, or `runas` for a Windows host. Other methods stop the run before it starts.
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">
@@ -314,6 +346,17 @@ A file that exists but cannot be read is skipped, and the run continues with the
 <Option name="skip" id="tags-skip" flag="--skip-tags" env="ANSIBLE_SKIP_TAGS">
   Tags skipped by default. `--skip-tags` adds to this list.
 </Option>
+
+## Settings with no effect
+
+These settings of ansible-core change nothing here.
+
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` and `[jinja2] dont_type_filters` are deprecated and do nothing. Volant warns about them as ansible-core does.
+- `action_warnings` and `system_warnings`: ansible-core 2.19.12 printed the same module and inventory warnings with them off.
+- `allow_embedded_templates`, `invalid_task_attribute_failed` and `playbook_vars_root`: ansible-core 2.19.12 gave the same result with them changed, for a template inside a string, an unknown play keyword and an imported playbook.
+- `agnostic_become_prompt` changes the text of the `sudo` prompt, and Volant sets its own.
+- `log_filter` filters Python loggers, and the controller has none.
+- `become_plugins` names a directory of become plugins. Volant runs only the methods it knows.
 
 ## [volant]
 

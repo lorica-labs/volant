@@ -1,0 +1,5 @@
+# `key=value` arguments beside `args:`, a `bool` that coerces, and a `break_when` written as one
+# template each say they are deprecated.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+stderr: true

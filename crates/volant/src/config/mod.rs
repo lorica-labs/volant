@@ -19,6 +19,7 @@ pub(crate) use locate::{helper_config, locate};
 mod paramiko;
 mod parse;
 mod paths;
+mod run;
 mod settings;
 mod vars_plugins;
 
@@ -30,6 +31,8 @@ use parse::parse;
 pub(crate) use parse::{error_tracebacks, strict_utf8};
 pub(crate) use paths::{configured_async_dir, expand_home};
 use paths::{default_collections_path, default_roles_path};
+pub(crate) use run::run;
+pub use run::{Mismatch, Run};
 pub use settings::HostNamedPaths;
 use settings::{
     boolean, cache_plugin, forks, gathering, host_named_dest_dirs, host_named_paths, integer,
@@ -104,6 +107,8 @@ pub struct Config {
     pub callbacks: Callbacks,
     /// The vars plugins a run loads.
     pub vars_plugins: VarsPlugins,
+    /// The run settings: see [`Run`].
+    pub run: Run,
     /// `[defaults] force_color` or `ANSIBLE_FORCE_COLOR`: colour the output even when it is not a
     /// terminal. It wins over `nocolor` and `NO_COLOR`, as measured on ansible-core 2.19.12;
     /// only `--no-color` wins over it.
@@ -362,6 +367,7 @@ impl Config {
         }
         color::read_env(&mut config)?;
         config.display.env()?;
+        config.run.env()?;
         callbacks::env(&mut config.callbacks)?;
         vars_plugins::env(&mut config.vars_plugins);
         // The environment wins over the file; an empty or unknown word reads as false, measured.

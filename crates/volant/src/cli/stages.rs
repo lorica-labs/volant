@@ -92,6 +92,36 @@ pub(super) fn collection_names(compiled: &[Vec<Compiled>]) -> Vec<(String, Strin
         .collect()
 }
 
+/// The names the reference resolves when it loads the playbook, refused as a run refuses them:
+/// for a listing or a syntax check, every task's, which nothing else resolves; for a run, those of
+/// the tasks the tag selection dropped that no task left in names too. The run's own `helper` is
+/// asked when it has one.
+pub(super) fn resolve_names(
+    compiled: &[Vec<Compiled>],
+    plugin_dirs: &[PathBuf],
+    helper: Option<&mut python::PythonBuilder>,
+    listing: bool,
+) -> anyhow::Result<()> {
+    let named = collection_names(compiled);
+    let dropped = compiled
+        .iter()
+        .flatten()
+        .flat_map(preflight::unselected_modules);
+    let asked: Vec<(String, String)> = if listing {
+        named.into_iter().chain(dropped).collect()
+    } else {
+        dropped
+            .filter(|(_, module)| !named.iter().any(|(_, m)| m == module))
+            .collect()
+    };
+    preflight::check_names(&asked, plugin_dirs, helper).map_err(|e| {
+        Refusal::or(
+            4,
+            preflight::locate_unresolved(e, compiled.iter().flatten()),
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

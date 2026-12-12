@@ -12,8 +12,8 @@ use crate::vars::HostVars;
 use super::argspec::refusal;
 use super::local::set_fact_data;
 use super::output::{
-    CAUSE_KEY, RAISED_SKIP, brief_message, grouped_segment, python_falsy, shown_traceback,
-    verbose_segments,
+    CAUSE_KEY, RAISED_SKIP, brief_message, chain_cause, grouped_segment, python_falsy,
+    shown_traceback,
 };
 
 /// One module result, ready to report: `changed_when` and `failed_when` decide its outcome
@@ -168,7 +168,20 @@ pub(in crate::executor) fn break_after(
     }
     for condition in &task.break_when {
         crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        match templar.condition(condition, &vars) {
+        let held = templar.condition(condition, &vars);
+        // As for `when`: a condition that is one template is deprecated when it renders to
+        // anything but an expression.
+        if held.is_ok()
+            && crate::playbook::possibly_all_template(condition.trim())
+            && templar
+                .render(condition.trim(), &vars)
+                .is_ok_and(|rendered| !rendered.is_string())
+        {
+            crate::playbook::deprecate_conditional_template(
+                task.value_origins.get("loop_control.break_when"),
+            );
+        }
+        match held {
             Ok(true) => {}
             Ok(false) => return false,
             Err(err) => {
@@ -317,8 +330,14 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
             .or_else(|| result.0.get("exception"))
             .and_then(grouped_segment);
         let missing = missing_interpreter(result);
+        // An error an action put on its result over a link the helper owns.
+        let action_cause = cause.as_ref().and_then(|c| c.get("action")) == Some(&Value::Bool(true));
         let by = match result.0.get("exception") {
-            Some(e) if !local && !missing && !python_falsy(e) && grouped.is_none() => "Module",
+            Some(e)
+                if !local && !missing && !python_falsy(e) && grouped.is_none() && !action_cause =>
+            {
+                "Module"
+            }
             _ => "Action",
         };
         // A module that raised sends no `msg`, only the summary of its exception, which the
@@ -385,31 +404,7 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
                 ]),
             );
         }
-        // The causes the module's summary chains: the first link says the task and the module
-        // failed and gives the module's own message, the others follow behind `caused by`.
-        if let Some(mut links) = cause.as_ref().and_then(verbose_segments)
-            && links.len() > 1
-            && !result.0.contains_key(crate::render::CHAIN_KEY)
-        {
-            let lead = links.remove(0);
-            // An exception the helper caught is already the task's error, `Task failed.`.
-            let raised_here =
-                cause.as_ref().and_then(|c| c.get("raised")) == Some(&Value::Bool(true));
-            let lead = if raised_here {
-                lead
-            } else {
-                crate::render::task_failed(&crate::render::concat_message(&by_failed, &lead))
-            };
-            let mut chain = vec![crate::render::lead(&lead)];
-            chain.extend(
-                links
-                    .iter()
-                    .map(|link| crate::render::cause(link, None, None)),
-            );
-            result
-                .0
-                .insert(crate::render::CHAIN_KEY.into(), Value::Array(chain));
-        }
+        chain_cause(result, cause.as_ref(), action_cause, &by_failed);
         // A failure raised before the action ran already carries its block's message.
         result
             .0
@@ -444,6 +439,9 @@ pub(super) fn all_hold(
     templar: &Templar,
 ) -> Result<bool, TemplateError> {
     for c in conditions {
+        if c.starts_with(crate::playbook::NOT_A_CONDITION) {
+            return Err(TemplateError(crate::playbook::MUST_BE_STRINGS.into()));
+        }
         crate::profile::count(crate::profile::Counter::RenderWhen, 1);
         if !templar.condition(c, vars)? {
             return Ok(false);

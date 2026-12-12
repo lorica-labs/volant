@@ -1,6 +1,6 @@
 ---
 title: "Fetch and unpack galaxy content inside Volant"
-description: "Decision record 0012."
+description: "How Volant talks to Ansible Galaxy and unpacks collections and roles in process, without Python. Decision record 0012."
 sidebar:
   label: "0012 · Galaxy HTTP and archives"
   order: 12

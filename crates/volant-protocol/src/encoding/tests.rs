@@ -82,3 +82,14 @@ fn sha1_is_the_checksum_stat_reports() {
     );
     assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
 }
+
+#[test]
+fn md5_matches_the_rfc_1321_answers() {
+    let sum = |text: &str| md5_hex_of(text.as_bytes()).unwrap();
+    assert_eq!(sum(""), "d41d8cd98f00b204e9800998ecf8427e");
+    assert_eq!(sum("abc"), "900150983cd24fb0d6963f7d28e17f72");
+    assert_eq!(
+        sum("12345678901234567890123456789012345678901234567890123456789012345678901234567890"),
+        "57edf4a22be3c955ac49da2e2107b67a"
+    );
+}

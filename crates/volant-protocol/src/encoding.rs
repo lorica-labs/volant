@@ -6,6 +6,10 @@
 //! lines, so it comes from `miniz_oxide`, pure Rust. One copy for both crates, so the controller
 //! and the agent cannot read the same bytes two ways.
 
+mod md5;
+
+pub use md5::Md5;
+
 /// The most a blob may decode to. The agent refuses a `put_blob` announcing more, reading the
 /// frame after it through without holding it.
 pub const BLOB_LIMIT: usize = 256 * 1024 * 1024;
@@ -130,6 +134,20 @@ pub fn sha1_hex_of(mut reader: impl std::io::Read) -> std::io::Result<String> {
         match reader.read(&mut block) {
             Ok(0) => return Ok(sha1.digest().to_string()),
             Ok(n) => sha1.update(&block[..n]),
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(err) => return Err(err),
+        }
+    }
+}
+
+/// Lowercase hex MD5 of what `reader` yields, read a block at a time.
+pub fn md5_hex_of(mut reader: impl std::io::Read) -> std::io::Result<String> {
+    let mut md5 = Md5::new();
+    let mut block = vec![0u8; 1 << 20];
+    loop {
+        match reader.read(&mut block) {
+            Ok(0) => return Ok(md5.hex()),
+            Ok(n) => md5.update(&block[..n]),
             Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
             Err(err) => return Err(err),
         }

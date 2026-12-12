@@ -346,9 +346,11 @@ impl VarStore {
         base.extend(&self.extra);
         // The host's magic variables as well, measured on ansible-core 2.19.12: `hostvars[x]`
         // carries `group_names`, `inventory_dir`, `playbook_dir` and the run's options, an
-        // `add_host` host's too. Not `omit`, which only a task's own variables hold.
+        // `add_host` host's too. Not `omit`, which only a task's own variables hold, and not
+        // `volant_version`, which the reference has no counterpart of to list.
         let mut magic = self.magic(host);
         magic.remove("omit");
+        magic.remove("volant_version");
         base.extend_untagged(&magic);
         let made = self.added.iter().any(|change| {
             matches!(change, Added::Host(name, _) | Added::Member(name, _) if name == host)

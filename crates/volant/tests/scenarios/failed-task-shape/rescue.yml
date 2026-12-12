@@ -1,0 +1,51 @@
+- hosts: h1
+  gather_facts: false
+  connection: local
+  handlers:
+    - name: h
+      debug: msg=h
+  tasks:
+    - block:
+        - fail: msg=boom
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_task | dict2items | selectattr('key', 'in', ['action','any_errors_fatal','async','become','become_method','check_mode','collections','connection','delay','diff','environment','module_defaults','name','no_log','notify','poll','retries','run_once','tags','throttle','timeout','until','when']) | items2dict }}"
+        - debug:
+            msg: "{{ ansible_failed_task.loop_control | dict2items | rejectattr('key', 'eq', 'uuid') | items2dict }}"
+    - block:
+        - command: /bin/false
+          loop: [1]
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_task | dict2items | selectattr('key', 'in', ['action','any_errors_fatal','async','become','become_method','check_mode','collections','connection','delay','diff','environment','module_defaults','name','no_log','notify','poll','retries','run_once','tags','throttle','timeout','until','when']) | items2dict }}"
+        - debug:
+            msg: "{{ ansible_failed_task.loop_control | dict2items | rejectattr('key', 'eq', 'uuid') | items2dict }}"
+    - block:
+        - command: /bin/false
+          environment: {A: "{{ 'b' }}"}
+          when: true
+          delay: 3
+          retries: 0
+          until: r is success
+          register: r
+          tags: [t]
+          become_method: su
+          throttle: 2
+          timeout: 30
+          notify: h
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_task | dict2items | selectattr('key', 'in', ['action','any_errors_fatal','async','become','become_method','check_mode','collections','connection','delay','diff','environment','module_defaults','name','no_log','notify','poll','retries','run_once','tags','throttle','timeout','until','when']) | items2dict }}"
+        - debug:
+            msg: "{{ ansible_failed_task.loop_control | dict2items | rejectattr('key', 'eq', 'uuid') | items2dict }}"
+    - block:
+        - command: /bin/false
+          loop: [1]
+          environment: {A: b}
+          when: item == 1
+          loop_control: {index_var: i, pause: 0, label: x}
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_task | dict2items | selectattr('key', 'in', ['action','any_errors_fatal','async','become','become_method','check_mode','collections','connection','delay','diff','environment','module_defaults','name','no_log','notify','poll','retries','run_once','tags','throttle','timeout','until','when']) | items2dict }}"
+        - debug:
+            msg: "{{ ansible_failed_task.loop_control | dict2items | rejectattr('key', 'eq', 'uuid') | items2dict }}"

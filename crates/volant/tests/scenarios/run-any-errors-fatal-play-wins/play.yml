@@ -1,0 +1,10 @@
+- hosts: all
+  gather_facts: false
+  any_errors_fatal: false
+  tasks:
+    - name: fails on h1
+      command: /bin/false
+      when: inventory_hostname == 'h1'
+    - name: h2 goes on
+      debug:
+        msg: after

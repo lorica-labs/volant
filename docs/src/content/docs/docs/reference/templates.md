@@ -9,6 +9,8 @@ This page lists what a template can call and where Volant differs from ansible-c
 
 `now(utc=False, fmt=None)` gives the date and time on the controller, never on a managed host. It returns a `datetime` with no time zone, in UTC when `utc` is true. When `fmt` is set it returns the text `strftime(fmt)` gives instead, so `{{ now(utc=true, fmt='%Y%m%d') }}` is `20261019`. The `datetime` has the attributes `year`, `month`, `day`, `hour`, `minute`, `second`, `microsecond` and `tzinfo`, the methods `strftime`, `isoformat`, `timestamp`, `weekday` and `isoweekday`, and compares with another `datetime`. As a result or through `to_json` it prints as `2026-10-19T23:13:50.741151`. In text, through `string` or after `~`, it prints with a space instead of the `T`, as Python does. `strftime` always uses the C locale: day and month names are English and `%c` reads `Mon Oct 19 23:13:50 2026`. ansible-core uses the locale of the controller.
 
+`to_datetime`, a date written in YAML (a playbook, a vars file, `-e @file`, `from_yaml`) and `template_run_date` give the same kind of value. A YAML date with no time is a `date`: it has `year`, `month` and `day`, the methods `strftime`, `isoformat`, `weekday` and `isoweekday`, and prints as `2020-01-02`. Two `date` values or two `datetime` values subtract to a `timedelta`, which has `days`, `seconds` and `total_seconds()`. A date with a time zone stays text.
+
 `lipsum(n=5, html=True, min=20, max=100)` gives `n` paragraphs of random filler text, as Jinja does. Each one has at least `min` and fewer than `max` words. With `html` true each paragraph sits in `<p>` tags and a newline separates them, otherwise a blank line does. One call makes at most 10 million words.
 
 ## Python methods
@@ -72,6 +74,12 @@ What differs from ansible-core:
 - `sort(key=...)` with a function is not available.
 
 Methods such as `.get()`, `.keys()`, `.values()` and `.items()` also work on other mapping-like values, such as `hostvars` and the loop variable.
+
+### Numbers
+
+These `int` and `float` methods run as in Python: `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` and `is_integer`, and `hex` on a float. `real`, `imag`, `numerator` and `denominator` read as attributes. A `bool` counts as an `int`, so `(true).real` is `1`. An integer wider than 128 bits has none of these methods here.
+
+A string or a list repeated fewer than one time (`'x' * -1`) is empty. A float literal too large for a float, such as `1e400`, fails with `name 'inf' is not defined`, as in ansible-core.
 
 ### Bytes
 
@@ -233,11 +241,10 @@ Volant refuses a YAML text that it cannot load without risk. The error names the
 
 ### Template file gaps
 
-- `template_run_date` and `template_mtime` are text in Python's `str` of a `datetime`, not `datetime` values: they print the same, and `type_debug` says `str`.
-- `line_statement_prefix` and `line_comment_prefix` in a `#jinja2:` line are refused by name. Volant's template engine and Jinja2 differ on a blank line after a line statement and on the newline of a line comment.
+- `template_mtime` is text in Python's `str` of a `datetime`, not a `datetime` value: it prints the same, and `type_debug` says `str`.
 - A delimiter longer than 64 characters and a `#jinja2:` line longer than 16 KiB are refused with an error that names the option. Parentheses in a `#jinja2:` value nest to 200 levels, as in Python.
 - A `variable_end_string` or `block_end_string` that begins with whitespace is refused by name. An empty delimiter is refused too, where Jinja2 reads it in a way that depends on the template.
-- An `output_encoding` outside the ones [Templating](/docs/variables/templating/) lists, such as `koi8-r`, `shift_jis` or `utf-7`, is refused by name.
+- An `output_encoding` outside the ones [Templating](/docs/variables/templating/) lists, such as `koi8-r` or `utf-7`, is refused by name.
 
 ### Gaps in bytes
 

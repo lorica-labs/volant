@@ -1,0 +1,13 @@
+# The reference resolves every module name when it loads the playbook, so a name nothing answers
+# to stops a syntax check, every listing, and a run whose tags leave the task out, as it stops a
+# run. A module a `library/` beside the playbook holds still resolves when the tags drop it.
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, --syntax-check, typo.yml]
+  - args: [-i, inv.ini, --list-tasks, typo.yml]
+  - args: [-i, inv.ini, --list-hosts, typo.yml]
+  - args: [-i, inv.ini, --list-tags, typo.yml]
+  - args: [-i, inv.ini, -t, nomatch, typo.yml]
+  - args: [-i, inv.ini, typo.yml]
+  - args: [-i, inv.ini, library.yml]
+  - args: [-i, inv.ini, --list-tasks, library.yml]

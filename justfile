@@ -167,7 +167,9 @@ test-touched base="origin/main":
                 print "(package(" c ") & test(/^" module(substr(rest, 5)) "::/))"
             } else if (rest ~ /^tests\/[^\/]+\.rs$/) {
                 name = substr(rest, 7); sub(/\.rs$/, "", name)
-                print "(package(" c ") & binary(" name "))"
+                # A crate with tests/integration.rs holds its test files as modules of that one binary.
+                if (name != "integration" && system("test -f crates/" c "/tests/integration.rs") == 0) print "(package(" c ") & binary(integration) & test(/^" name "::/))"
+                else print "(package(" c ") & binary(" name "))"
             } else if (rest ~ /^tests\//) {
                 print "(package(" c ") & kind(test))"
             }
@@ -230,7 +232,7 @@ test:
 # Run it when a native module, an action plugin or a golden recording changes; CI runs it in `ssh`.
 test-reference:
     "${VOLANT_PYTHON:-$(uv tool dir)/ansible-core/bin/python}" -c 'import ansible' || { echo "no ansible-core"; exit 1; }
-    VOLANT_PYTHON="${VOLANT_PYTHON:-$(uv tool dir)/ansible-core/bin/python}" cargo nextest run --workspace --ignore-default-filter --no-tests=fail -E 'binary(reference_modules) - test(=a_native_answer_is_held_to_the_path_its_index_names) | test(=every_runs_keyword_changes_something_observable)'
+    VOLANT_PYTHON="${VOLANT_PYTHON:-$(uv tool dir)/ansible-core/bin/python}" cargo nextest run --workspace --ignore-default-filter --no-tests=fail -E 'test(/^reference_modules::/) - test(=reference_modules::a_native_answer_is_held_to_the_path_its_index_names) | test(=playbook_cli::every_runs_keyword_changes_something_observable)'
 
 # One crate, one test pattern: the loop while you are iterating. `check` is the gate, not the loop.
 test-one crate pattern:
@@ -288,7 +290,7 @@ docs-keywords:
 
 # Regenerate the parity page from the engine and tests/parity/reference.json
 docs-parity:
-    VOLANT_UPDATE_DOCS=1 cargo test -p volant --test parity the_parity_page_matches_the_engine
+    VOLANT_UPDATE_DOCS=1 cargo test -p volant --test integration parity::the_parity_page_matches_the_engine
 
 # Serve the documentation site with live reload (needs Node.js)
 # Stamp each translated documentation page with the hash of its English page, once it has caught up
@@ -520,7 +522,7 @@ container-test +runtimes:
         else
             as=()
         fi
-        env "${as[@]}" cargo nextest run -p volant --test "${runtime}_e2e" --run-ignored ignored-only --no-tests=fail --test-threads 1 -E "test(/^${runtime}_/) - test(/ten_idle_minutes/)" || failed+=("$runtime")
+        env "${as[@]}" cargo nextest run -p volant --test integration --run-ignored ignored-only --no-tests=fail --test-threads 1 -E "test(/^${runtime}_e2e::${runtime}_/) - test(/ten_idle_minutes/)" || failed+=("$runtime")
     done
     [ ${#failed[@]} = 0 ] || { echo "failed: ${failed[*]}"; exit 1; }
 
@@ -535,7 +537,7 @@ ssh-test: ssh-test-e2e ssh-test-needs
 ssh-test-e2e: agent-musl
     test -n "${VOLANT_SSH_TEST_KEY:-}" || { echo "VOLANT_SSH_TEST_KEY is not set"; exit 1; }
     "${VOLANT_PYTHON:-}" -c 'import ansible' 2>/dev/null || { echo "VOLANT_PYTHON must name a python with ansible-core"; exit 1; }
-    VOLANT_REQUIRE_REFERENCE=1 VOLANT_AGENT_DIR="$PWD/target/agents" cargo nextest run --workspace --run-ignored ignored-only --no-tests=fail -E 'test(/^ssh_/)'
+    VOLANT_REQUIRE_REFERENCE=1 VOLANT_AGENT_DIR="$PWD/target/agents" cargo nextest run --workspace --run-ignored ignored-only --no-tests=fail -E '(test(/^ssh_/) - binary(integration)) | test(/^ssh_e2e::ssh_/)'
 
 # The second half of `ssh-test`: what needs the recorded ansible-core, sudo or systemd.
 ssh-test-needs: agent-musl
@@ -558,7 +560,7 @@ ssh-test-needs: agent-musl
     cargo build -p volant-agent --features test-natives
     mkdir -p target/test-natives
     cp target/debug/volant-agent target/test-natives/volant-agent
-    VOLANT_REQUIRE_REFERENCE=1 VOLANT_SCENARIOS_WITH_NEEDS=1 VOLANT_TEST_NATIVES_AGENT_DIR="$PWD/target/test-natives" cargo nextest run --workspace --ignore-default-filter --no-tests=fail -E 'binary(reference_modules) | binary(compat_record) | binary(host_named_paths) | binary(fetch_dest) | test(/^a_scenario_matches_the_reference::/) | test(=python::tests::a_collection_the_controller_cannot_run_is_answered_name_by_name) | test(=python::tests::the_controller_resolves_what_its_collections_hold) | test(=bridge::connections::tests::the_controller_resolves_connection_names) | test(=a_task_an_action_plugin_backs_retries_through_the_driver) | test(=every_runs_keyword_changes_something_observable) | test(=retries_are_rendered_per_item) | test(=a_host_name_read_through_a_filter_stays_text) | test(=a_group_named_from_a_host_value_reads_through_variables) | test(/^a_name_a_host_printed_stays_text_on_every_route/) | test(=a_lookup_reads_the_controller_after_the_tasks_in_front_of_it) | test(=a_task_behind_a_fact_writing_module_renders_the_new_facts) | test(=a_module_in_the_playbook_s_library_or_a_role_s_runs) | test(=a_module_written_in_the_playbook_s_library_rebuilds_a_kept_union) | test(=a_warning_repeated_by_two_items_prints_once) | test(=library_directories_join_the_search_in_the_reference_s_order) | test(=a_library_module_answers_its_short_name_and_never_ansible_builtin) | test(=a_task_an_action_plugin_backs_leaves_the_link_for_the_next_task) | test(=python::tests::dropping_the_builder_leaves_no_ansible_local_directory) | test(=python::tests::only_ansible_core_s_own_module_is_core) | test(/^bridge::tests::owned::/) | binary(owned_cli) | binary(aggregate_cli) | binary(persistent_cli) | binary(network_cli) | test(=python::tests::the_helper_names_the_files_a_union_came_from) | test(/^a_file_one_tool_encrypts_the_other_decrypts/) | test(=a_file_one_tool_rekeys_the_other_reads_under_the_new_secret) | test(=a_block_one_tool_wrote_the_other_opens)'
+    VOLANT_REQUIRE_REFERENCE=1 VOLANT_SCENARIOS_WITH_NEEDS=1 VOLANT_TEST_NATIVES_AGENT_DIR="$PWD/target/test-natives" cargo nextest run --workspace --ignore-default-filter --no-tests=fail -E 'test(/^reference_modules::/) | test(/^compat_record::/) | test(/^host_named_paths::/) | test(/^fetch_dest::/) | test(/^reference::a_scenario_matches_the_reference::/) | test(=python::tests::a_collection_the_controller_cannot_run_is_answered_name_by_name) | test(=python::tests::the_controller_resolves_what_its_collections_hold) | test(=bridge::connections::tests::the_controller_resolves_connection_names) | test(=playbook_cli::a_task_an_action_plugin_backs_retries_through_the_driver) | test(=playbook_cli::every_runs_keyword_changes_something_observable) | test(=playbook_cli::retries_are_rendered_per_item) | test(=playbook_cli::a_host_name_read_through_a_filter_stays_text) | test(=playbook_cli::a_group_named_from_a_host_value_reads_through_variables) | test(/^playbook_cli::a_name_a_host_printed_stays_text_on_every_route/) | test(=playbook_cli::a_lookup_reads_the_controller_after_the_tasks_in_front_of_it) | test(=playbook_cli::a_task_behind_a_fact_writing_module_renders_the_new_facts) | test(=playbook_cli::a_module_in_the_playbook_s_library_or_a_role_s_runs) | test(=playbook_cli::a_module_written_in_the_playbook_s_library_rebuilds_a_kept_union) | test(=playbook_cli::a_warning_repeated_by_two_items_prints_once) | test(=playbook_cli::library_directories_join_the_search_in_the_reference_s_order) | test(=playbook_cli::a_library_module_answers_its_short_name_and_never_ansible_builtin) | test(=playbook_cli::a_task_an_action_plugin_backs_leaves_the_link_for_the_next_task) | test(=python::tests::dropping_the_builder_leaves_no_ansible_local_directory) | test(=python::tests::only_ansible_core_s_own_module_is_core) | test(/^bridge::tests::owned::/) | test(/^owned_cli::/) | test(/^aggregate_cli::/) | test(/^persistent_cli::/) | test(/^network_cli::/) | test(=python::tests::the_helper_names_the_files_a_union_came_from) | test(/^vault_cli::a_file_one_tool_encrypts_the_other_decrypts/) | test(=vault_cli::a_file_one_tool_rekeys_the_other_reads_under_the_new_secret) | test(=vault_cli::a_block_one_tool_wrote_the_other_opens)'
     just facts-compare
 
 # Gather facts twice on one host, through the native setup and through the Python one, and
@@ -567,7 +569,7 @@ ssh-test-needs: agent-musl
 # either way: it names the machine, and a native that hands back says why and compares nothing.
 facts-compare host="": agent-musl
     "${VOLANT_PYTHON:-}" -c 'import ansible' 2>/dev/null || { echo "VOLANT_PYTHON must name a python with ansible-core"; exit 1; }
-    VOLANT_FACTS_HOST='{{host}}' VOLANT_AGENT_DIR="$PWD/target/agents" cargo nextest run -p volant --run-ignored ignored-only --no-tests=fail --no-capture -E 'test(=native_facts_equal_python_facts_on_this_machine)'
+    VOLANT_FACTS_HOST='{{host}}' VOLANT_AGENT_DIR="$PWD/target/agents" cargo nextest run -p volant --run-ignored ignored-only --no-tests=fail --no-capture -E 'test(=facts::native_facts_equal_python_facts_on_this_machine)'
 
 # The commit the bench corpus is pinned to, so the thing being timed cannot change under the
 # recipe. Refreshed by hand with `git ls-remote https://github.com/ansible-lockdown/UBUNTU22-CIS
@@ -1047,7 +1049,7 @@ corpus name="" runs="3": _corpus-image
       case "$status" in
         error) echo "corpus: $entry: $err"; exit_code=1 ;;
         skipped) echo "corpus: $entry skipped: $err" ;;
-        *) VOLANT_CORPUS="$entry" VOLANT_CORPUS_DIR="$root" cargo nextest run -p volant --test corpus --run-ignored only || exit_code=1 ;;
+        *) VOLANT_CORPUS="$entry" VOLANT_CORPUS_DIR="$root" cargo nextest run -p volant --test integration --run-ignored only -E 'test(/^corpus::/)' || exit_code=1 ;;
       esac
     done
     exit $exit_code

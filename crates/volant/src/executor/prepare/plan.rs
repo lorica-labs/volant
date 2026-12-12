@@ -49,6 +49,8 @@ pub(in crate::executor) struct PlayPlan {
     pub(in crate::executor) queue: Vec<String>,
     pub(in crate::executor) turns: crate::executor::driver::Turns,
     pub(in crate::executor) play_vars: crate::tags::Tagged,
+    /// `ansible_play_name`: the play's name, or its `hosts` when it has none.
+    pub(in crate::executor) play_name: String,
     /// The `vars_files` maps of each host, in the order the play lists the files.
     pub(in crate::executor) vars_files: HashMap<String, Arc<crate::vars::VarsFiles>>,
     /// Every host the play resolved, whatever batch it belongs to and whether it has failed or

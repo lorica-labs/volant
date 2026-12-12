@@ -1,0 +1,21 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    listed: [2020-01-02, {k: 2020-01-02 03:04:05}]
+  tasks:
+    - debug: {msg: "{{ (('2020-01-03 00:00:00' | to_datetime) - ('2020-01-01 00:00:00' | to_datetime)).days }}"}
+    - debug: {msg: "{{ ('2020-01-03 00:00:00' | to_datetime).year }} {{ ('2020-01-03' | to_datetime('%Y-%m-%d')) | type_debug }}"}
+    - debug: {msg: "{{ '2020-01-03 01:02:03' | to_datetime }}"}
+    - debug: {msg: "{{ '2020-01-02' | from_yaml | type_debug }} {{ '2020-01-02' | from_yaml }} {{ ('2020-01-02' | from_yaml).year }}"}
+    - debug: {msg: "{{ ('a: 2020-01-02 03:04:05' | from_yaml).a | type_debug }}"}
+    - debug: {msg: "{{ d | type_debug }} {{ dt | type_debug }} {{ d }} {{ d.year }} {{ d.strftime('%d/%m') }}"}
+    - debug: {var: d}
+    - debug: {var: dt}
+    - debug: {var: listed}
+    - debug: {msg: "x {{ listed }}"}
+    - debug: {msg: "{{ (d - ('2019-12-31' | from_yaml)).days }} {{ d | to_json }} {{ [d] }}"}
+    - debug: {msg: "{{ d.isoformat() }} {{ d.weekday() }} {{ d | string }} {{ d == ('2020-01-02' | from_yaml) }}"}
+    - debug: {msg: "{{ dt - dt }} {{ dt + (dt - dt) }} {{ (dt - ('2020-01-01 00:00:00' | to_datetime)).total_seconds() }}"}
+    - debug: {msg: "{{ lookup('template', 'run_date.j2') }}"}
+    - debug: {msg: "{{ item | type_debug }} {{ item.year }}"}
+      loop: [2020-01-02, "{{ dt }}"]

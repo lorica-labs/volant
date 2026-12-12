@@ -35,8 +35,8 @@ fn module_word_end(text: &str) -> usize {
 ///
 /// Measured on ansible-core 2.19.12: `action: command hostname` and `action: {module: command,
 /// cmd: hostname}` both run, the mapping with a deprecation warning. In the mapping, `module:`
-/// may carry `key=value` words after the name, which win over the keys beside it, and an `args:`
-/// mapping wins over both (`_normalize_old_style_args`). A first word with a `=` in it is a
+/// may carry `key=value` words after the name, which win over the keys beside it, and `args:`,
+/// a mapping or the module's words, wins over both (`_normalize_old_style_args`). A first word with a `=` in it is a
 /// `module=command` spelling the reference cannot resolve, which fails the task rather than the
 /// load, and a mapping with no `module:` has "no module/action".
 pub(super) fn action_statement<'a>(node: &Yaml<'a>) -> anyhow::Result<(String, Yaml<'a>)> {
@@ -60,6 +60,7 @@ pub(super) fn action_statement<'a>(node: &Yaml<'a>) -> anyhow::Result<(String, Y
             let (mut name, mut words) = (None, String::new());
             let mut args = saphyr::Mapping::new();
             let mut inner = saphyr::Mapping::new();
+            let mut inner_words = None;
             for (key, value) in entries {
                 match (key.as_str(), value) {
                     (Some("module"), Yaml::Value(Scalar::String(module))) => {
@@ -72,6 +73,10 @@ pub(super) fn action_statement<'a>(node: &Yaml<'a>) -> anyhow::Result<(String, Y
                     // A template is an argument splat, which the task reads for itself.
                     (Some("args"), Yaml::Value(Scalar::String(text)))
                         if possibly_all_template(text) => {}
+                    // Measured: `args: pwd` reads as the module's own words, `pwd` for `command`.
+                    (Some("args"), Yaml::Value(Scalar::String(text))) => {
+                        inner_words = Some(text.to_string());
+                    }
                     _ => {
                         args.insert(key.clone(), value.clone());
                     }
@@ -80,16 +85,23 @@ pub(super) fn action_statement<'a>(node: &Yaml<'a>) -> anyhow::Result<(String, Y
             let Some(name) = name.filter(|name| !name.is_empty()) else {
                 bail!("no module/action detected in task.");
             };
-            if !words.is_empty() {
+            let said = |words: String, into: &mut saphyr::Mapping<'a>| -> anyhow::Result<()> {
                 let said = Yaml::Value(Scalar::String(words.into()));
                 for (key, value) in super::fields::module_args(&name, &said)? {
                     if let Value::String(value) = value {
-                        args.insert(
+                        into.insert(
                             Yaml::Value(Scalar::String(key.into())),
                             Yaml::Value(Scalar::String(value.into())),
                         );
                     }
                 }
+                Ok(())
+            };
+            if !words.is_empty() {
+                said(words, &mut args)?;
+            }
+            if let Some(words) = inner_words {
+                said(words, &mut args)?;
             }
             args.extend(inner);
             Ok((name, Yaml::Mapping(args)))

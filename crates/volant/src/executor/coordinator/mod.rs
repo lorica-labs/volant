@@ -10,10 +10,8 @@ use tokio::sync::{Semaphore, mpsc, watch};
 
 use crate::agent::AgentSource;
 use crate::compile::{Compiled, StepKind};
-use crate::inventory::Host;
-use crate::playbook::Play;
-use crate::render::Renderer;
 use crate::stats::{Outcome, Stats};
+use crate::{inventory::Host, playbook::Play, render::Renderer};
 
 use super::debugger;
 use super::driver::{Definitions, Marks, drive_host, mark_boundaries};
@@ -26,6 +24,7 @@ mod display;
 mod events;
 mod meta;
 mod publish;
+pub(in crate::executor) mod reason;
 mod types;
 
 use arrivals::{Arrivals, arrivals};
@@ -38,10 +37,7 @@ use meta::{MetaContext, apply_meta};
 use publish::{Coordinator, Frontier, Rendering, keep_links, take_links, task_name};
 pub(in crate::executor) use publish::{escalated_links, render_name};
 pub use types::Progress;
-pub(in crate::executor) use types::{
-    BatchEnd, Event, LostItem, MetaEffect, RETURNED, Shade, already_ran, returned,
-};
-use types::{Round, Unreached};
+pub(in crate::executor) use types::{BatchEnd, Event, LostItem, MetaEffect, Shade, already_ran};
 
 /// Plays one batch of hosts: the coordinator, its drivers, and everything the play's step list
 /// does between them. Without `serial` a play is one batch and this is the whole of it.
@@ -108,6 +104,7 @@ pub(super) async fn run_batch(
         },
         turns: crate::executor::driver::Turns::default(),
         play_vars: play.vars.clone(),
+        play_name: play.name.clone(),
         vars_files: vars_files.clone(),
         all_play_hosts: all.into(),
         r#become: (play.r#become, play.deferred.r#become.clone()),
@@ -129,6 +126,7 @@ pub(super) async fn run_batch(
         fatal: BTreeSet::new(),
         aborted: false,
         aborted_at: None,
+        rescued_at: BTreeMap::new(),
         failed_here: HashSet::new(),
         last_failure: None,
         limit: max_fail.map(|(limit, _)| limit),
@@ -139,18 +137,16 @@ pub(super) async fn run_batch(
         completion: arrivals::Completion::default(),
         rendering: Some(Rendering::new(&plan, &plan_tx, state, options)),
     };
-    let mut round = Round {
+    let mut round = types::Round {
         dormant: dormant.to_vec(),
-        ..Round::default()
+        ..types::Round::default()
     };
     if resumed.is_some() {
         // Nothing is spliced in a round that brings hosts back: the list already holds what the
         // round before spliced, so a driver waiting on a splice finds every one landed.
         coordinator.spliced_through = Some(usize::MAX);
     }
-    // Whether the two `NO MORE HOSTS LEFT` of `max_fail_percentage` are out. They follow the last
-    // line of the step the batch was lost at.
-    let mut said_no_more = false;
+    // Whether the hosts of a batch `max_fail_percentage` lost are filed among the failed.
     let mut marked_failed = false;
     let mut done: HashSet<(String, usize)> = HashSet::new();
     let mut index = 0;
@@ -228,6 +224,7 @@ pub(super) async fn run_batch(
                         .send(Event::Finished {
                             host: reported,
                             failed: true,
+                            forgiven: false,
                             silent_failure: false,
                             links: Vec::new(),
                         })
@@ -256,7 +253,7 @@ pub(super) async fn run_batch(
     // What a host that could not be reached owes the terminal, by host and the step its batch
     // began at. The host leaves the play on arrival; its block and line print where the host
     // stands in the step's order, like a result, instead of in front of the hosts before it.
-    let mut unreached: HashMap<(String, usize), Unreached> = HashMap::new();
+    let mut unreached: HashMap<(String, usize), types::Unreached> = HashMap::new();
     // The results a driver holds at the debugger prompt, by host and step, until the operator
     // answers. See `Event::Debug`.
     let mut held: HashMap<(String, usize), Held> = HashMap::new();
@@ -327,6 +324,11 @@ pub(super) async fn run_batch(
                 if coordinator.aborted && !marked_failed {
                     marked_failed = true;
                     state.failed_hosts.extend(play_hosts.iter().cloned());
+                    // The run exits 2 even when no task failed for good: a rescue took the one
+                    // failure and every other host left without a failed task of its own.
+                    for host in &play_hosts {
+                        stats.failed_unreported(host);
+                    }
                 }
                 let key = (host.clone(), index);
                 let answering = held.get(&key).is_some_and(Held::ready);
@@ -506,11 +508,16 @@ pub(super) async fn run_batch(
                     Some(Event::Finished {
                         host,
                         failed,
+                        forgiven,
                         silent_failure,
                         links,
                     }) => {
                         if silent_failure {
                             stats.failed_unreported(&host);
+                        }
+                        if forgiven {
+                            stats.clear_errors(&host, true);
+                            state.failed_hosts.remove(&host);
                         }
                         if round.files_failure(&host, failed) {
                             // The host is leaving the run for good: keeping its connection open
@@ -548,7 +555,7 @@ pub(super) async fn run_batch(
                         }
                     }
                     Some(left @ Event::Unreachable { .. }) => {
-                        let (host, at, blame) = Unreached::of(left);
+                        let (host, at, blame) = types::Unreached::of(left);
                         // A host its driver holds at the prompt leaves the play only once the
                         // operator keeps the result: `r` tries to reach it again.
                         let waiting = at.and_then(|at| held.remove(&(host.clone(), at)));
@@ -594,11 +601,10 @@ pub(super) async fn run_batch(
                 }
             }
         }
-        // The reference says so once for the task and once for the play, behind the last line the
-        // task printed.
-        if !said_no_more && coordinator.aborted_at.is_some_and(|at| at <= index) {
-            said_no_more = true;
-            out.no_more_hosts();
+        // The reference says so behind the last line of each task that ran once the batch was
+        // lost, and once more when the play ends, below. A host a `rescue` took at the step that
+        // lost the batch runs one more task there, see `owed_at` in the driver.
+        if header_shown && coordinator.aborted_at.is_some_and(|at| at <= index) {
             out.no_more_hosts();
         }
         // Every host is now either done with this step or out of the play, which is the moment
@@ -690,7 +696,7 @@ pub(super) async fn run_batch(
     }
     // A block the step loop never reached for a host that left: it still prints, in the order it
     // would have, in front of what the drain below finds.
-    let mut missed: Vec<((String, usize), Unreached)> = unreached.into_iter().collect();
+    let mut missed: Vec<((String, usize), types::Unreached)> = unreached.into_iter().collect();
     missed.sort_by_key(|((host, at), _)| (*at, play_hosts.iter().position(|h| h == host)));
     for ((host, at), blame) in missed {
         header_for(at, &plan, &play_hosts, &progress_tx, state, &names, out);
@@ -705,7 +711,7 @@ pub(super) async fn run_batch(
     while let Some(event) = rx.recv().await {
         match event {
             left @ Event::Unreachable { .. } => {
-                let (host, at, blame) = Unreached::of(left);
+                let (host, at, blame) = types::Unreached::of(left);
                 blame.show(&host, out);
                 if let Some(at) = at {
                     prompt!(unreachable_ask(), &host, at);
@@ -715,11 +721,16 @@ pub(super) async fn run_batch(
             Event::Finished {
                 host,
                 failed,
+                forgiven,
                 silent_failure,
                 links,
             } => {
                 if silent_failure {
                     stats.failed_unreported(&host);
+                }
+                if forgiven {
+                    stats.clear_errors(&host, true);
+                    state.failed_hosts.remove(&host);
                 }
                 if round.files_failure(&host, failed) {
                     state.failed_hosts.insert(host);
@@ -822,6 +833,9 @@ pub(super) async fn run_batch(
             out.unreachable(&host, &format!("driver panicked: {err}"), &[], false, None);
             state.failed_hosts.insert(host);
         }
+    }
+    if coordinator.aborted_at.is_some() {
+        out.no_more_hosts();
     }
     let revived = std::mem::take(&mut round.revived);
     Ok(BatchEnd {

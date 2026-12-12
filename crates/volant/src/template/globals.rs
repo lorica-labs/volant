@@ -174,6 +174,17 @@ pub(super) fn unstorable(value: &Value) -> Option<&'static str> {
         Some("type")
     } else if value.downcast_object_ref::<FromKeys>().is_some() {
         Some("builtin_function_or_method")
+    } else if value.downcast_object_ref::<super::env::Range>().is_some() {
+        Some("range")
+    } else if super::env::RANGE_MADE.load(Ordering::Relaxed) {
+        match value.kind() {
+            ValueKind::Seq => value.try_iter().ok()?.find_map(|item| unstorable(&item)),
+            ValueKind::Map => value
+                .try_iter()
+                .ok()?
+                .find_map(|key| unstorable(&value.get_item(&key).ok()?)),
+            _ => None,
+        }
     } else {
         None
     }

@@ -171,6 +171,7 @@ pub(super) fn become_for(
     let own = match method {
         BecomeMethod::Sudo => "sudo",
         BecomeMethod::Su => "su",
+        BecomeMethod::Runas => "runas",
     };
     let named = |suffix: &str| {
         [

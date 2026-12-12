@@ -208,6 +208,15 @@ export default defineConfig({
             { label: 'Switch without risk', slug: 'docs/start/switch-without-risk' },
             { label: 'Ansible command names', slug: 'docs/start/ansible-command-names' },
             { label: 'When a run fails', slug: 'docs/start/troubleshooting' },
+            { label: 'Questions', slug: 'docs/start/faq' },
+          ],
+        },
+        {
+          label: 'Compare',
+          items: [
+            { label: 'Volant vs ansible-playbook', slug: 'docs/compare/ansible-playbook' },
+            { label: 'Volant vs Mitogen', slug: 'docs/compare/mitogen' },
+            { label: 'Ansible vs Salt, Puppet, Chef', slug: 'docs/compare/configuration-management' },
           ],
         },
         {

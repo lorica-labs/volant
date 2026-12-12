@@ -9,7 +9,7 @@ use super::super::order::OPERATORS;
 use super::super::pymethods::mutable::MUTATORS;
 use super::super::{
     ADD_KEY, BYTES_ADD_KEY, CONCAT_KEY, CONST_KEY, ITEM_KEY, MITEM_KEY, MKLIST_KEY, MKMAP_KEY,
-    QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY, SUB_KEY,
+    MUL_KEY, QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY, SUB_KEY,
 };
 #[cfg(doc)]
 use super::concat;
@@ -34,7 +34,9 @@ fn scan(instructions: &Instructions<'_>) -> (bool, bool, bool, Vec<String>, Vec<
             macros.push(name.to_string());
         }
         match op {
-            Instruction::CallFunction("now", _) => clock = true,
+            // A `date` or a `datetime` may come from any variable: every `-` is routed, and the
+            // `+` of a template that subtracts, which is how a `timedelta` is made.
+            Instruction::CallFunction("now", _) | Instruction::Sub => clock = true,
             Instruction::CallMethod("encode", _) => bytes = true,
             Instruction::BeginCapture(..) => open.push(false),
             Instruction::Emit => open.iter_mut().for_each(|printed| *printed = true),
@@ -131,6 +133,7 @@ pub(in crate::template) fn route_calls(
             // A `datetime` takes part in `+` and `-` only through the routed operator.
             Instruction::Add if clock => *op = Instruction::CallFunction(ADD_KEY, Some(2)),
             Instruction::Sub if clock => *op = Instruction::CallFunction(SUB_KEY, Some(2)),
+            Instruction::Mul => *op = Instruction::CallFunction(MUL_KEY, Some(2)),
             Instruction::Rem => {
                 let key = if tuple_before { REMT_KEY } else { REM_KEY };
                 *op = Instruction::CallFunction(key, Some(2));

@@ -1,5 +1,5 @@
 ---
-sourceHash: 796d9c2d62e0
+sourceHash: 3ca6e4b73023
 title: Action-Plugins
 description: Wie Volant die Module ausführt, die ansible-core über ein Action-Plugin auf dem Controller ausführt, in Rust oder auf der Python-Bridge.
 ---
@@ -45,7 +45,7 @@ Abgelehnt, bevor der Host etwas gefragt wird:
 
 - `'state' cannot be specified on a template`
 - `src and dest are required`
-- `newline_sequence needs to be one of: \n, \r or \r\n`
+- `newline_sequence needs to be one of: \n, \r or`
 - `Block, variable and comment start strings must be different.`
 - `TemplateOverrides.<name> must be <class 'str'> instead of <class 'NoneType'>`, bei einer Trennzeichen-Option, die leer oder null ist
 - `output_encoding '<encoding>' is not supported yet on 'template': only utf-8, ... are`

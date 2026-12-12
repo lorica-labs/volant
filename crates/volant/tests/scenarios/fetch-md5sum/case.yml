@@ -1,0 +1,4 @@
+# `fetch` reports the MD5 of the local file, also when nothing changed, and in that case no remote
+# sum.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

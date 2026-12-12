@@ -20,8 +20,8 @@ use super::pymethods::mutable::{identity, mutable};
 use super::templar::Templar;
 use super::{
     ADD_KEY, ATTR_KEY, BYTES_ADD_KEY, CONCAT_KEY, CONST_KEY, CONTEXT_KEY, ITEM_KEY, MACRO_KEY,
-    MATTR_KEY, MITEM_KEY, MKLIST_KEY, MKMAP_KEY, QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY, SUB_KEY,
-    Tainted, TemplateError, VAR_KEY,
+    MATTR_KEY, MITEM_KEY, MKLIST_KEY, MKMAP_KEY, MUL_KEY, QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY,
+    SUB_KEY, Tainted, TemplateError, VAR_KEY,
 };
 
 /// The name, in the variables an extended loop shares between its items, under which the list of
@@ -221,6 +221,12 @@ pub(super) struct Context {
 }
 
 impl Context {
+    /// A context for the same run with none of this render's variables: what a file included
+    /// `without context` renders with.
+    pub(super) fn bare(&self) -> minijinja::Value {
+        context_of(&self.templar, (&Map::new()).into()).0
+    }
+
     /// The mutable form of `value` when it is a plain list or mapping: the same object for each
     /// read of the same value, so that two names for one list name one list.
     pub(super) fn mutable_read(&self, value: minijinja::Value) -> minijinja::Value {
@@ -319,6 +325,7 @@ impl Object for Context {
             MKMAP_KEY,
             REM_KEY,
             REMT_KEY,
+            MUL_KEY,
             ADD_KEY,
             SUB_KEY,
             BYTES_ADD_KEY,

@@ -184,8 +184,6 @@ pub(crate) fn note_action_plugins(resolved: &BTreeMap<String, Resolved>) {
             with_module,
             raw_params,
         } = answer
-            && !crate::action_plugins::waits_for_later(name)
-            && !crate::action_plugins::waits_for_later(fqcn)
         {
             crate::action_plugins::note_collection_action(name, fqcn, *with_module);
             if *raw_params {

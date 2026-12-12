@@ -142,6 +142,8 @@ pub(super) fn decode(bytes: &[u8], codec: Codec) -> Result<String, String> {
         }),
         Codec::Cp1252 => narrow(bytes, "charmap", UNDEFINED, |b| charmap(b, cp1252)),
         Codec::Latin9 => narrow(bytes, "charmap", UNDEFINED, |b| charmap(b, latin9)),
+        // `decode_text` never lets it through: this release writes Shift JIS and does not read it.
+        Codec::ShiftJis => Err("unknown encoding: shift_jis".to_string()),
         Codec::Utf16(order) => wide(bytes, order, false),
         Codec::Utf32(order) => wide(bytes, order, true),
     }

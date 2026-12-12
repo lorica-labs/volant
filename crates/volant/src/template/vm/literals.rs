@@ -90,3 +90,32 @@ pub(in crate::template) fn unfold_comparisons(
     out.push_str(&source[from..]);
     Cow::Owned(out)
 }
+
+/// Fails for a float literal too large for a float, such as `1e400`. Python reads it as
+/// infinity, which Jinja2 writes into the code it generates as the bare name `inf`, so the
+/// reference fails on that name. A product that overflows at run time is infinity there too.
+pub(in crate::template) fn no_infinite_literal(
+    source: &str,
+    in_expr: bool,
+    syntax: SyntaxConfig,
+) -> Result<(), minijinja::Error> {
+    let bytes = source.as_bytes();
+    let exponent = bytes
+        .windows(2)
+        .any(|w| w[0].is_ascii_digit() && matches!(w[1], b'e' | b'E'));
+    let long_digits = bytes
+        .split(|b| !b.is_ascii_digit())
+        .any(|run| run.len() > 300);
+    if !exponent && !long_digits {
+        return Ok(());
+    }
+    let infinite = tokenize(source, in_expr, syntax)
+        .filter_map(Result::ok)
+        .any(|(token, _)| matches!(token, Token::Float(f) if f.is_infinite()));
+    if infinite {
+        return Err(crate::template::bridged::raise(
+            "Error rendering template: name 'inf' is not defined".to_string(),
+        ));
+    }
+    Ok(())
+}

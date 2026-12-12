@@ -1,0 +1,5 @@
+- hosts: h1,nosuchhost
+  gather_facts: false
+  tasks:
+    - debug:
+        msg: hi

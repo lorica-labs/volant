@@ -151,20 +151,22 @@ fn row(category: &str, name: &str, status: Status, note: &str) -> Row {
 }
 
 /// Names outside this milestone, with why. Decided here, never on the page.
-const LATER: &[(&str, &str, &str)] = &[
-    ("become", "runas", "Windows"),
-    ("connection", "psrp", "Windows"),
-    ("shell", "cmd", "Windows"),
-    ("shell", "powershell", "Windows"),
-];
+const LATER: &[(&str, &str, &str)] = &[];
 
 /// ansible-core's own connections that run as they are in the Python helper, with the libraries
 /// of the runtime's `windows` extras.
-const WINDOWS_CONNECTIONS: [&str; 1] = ["winrm"];
+const WINDOWS_CONNECTIONS: [&str; 2] = ["psrp", "winrm"];
 
 /// The note of a connection in [`WINDOWS_CONNECTIONS`].
 const WINDOWS_NOTE: &str =
     "ansible-core's plugin, run in the Python helper; needs the windows runtime extras";
+
+/// The note of the escalation and the shells only a connection in [`WINDOWS_CONNECTIONS`] uses.
+const OVER_WINDOWS: &str = "ansible-core's plugin, over the winrm or psrp connection";
+
+/// The note of a collection's PowerShell module, which ansible-core wraps and sends over the
+/// connection.
+const WINDOWS_HOST: &str = "needs a Windows host: runs over the winrm or psrp connection";
 
 /// The note of a collection module or action plugin that needs a network device.
 const DEVICE: &str = "needs a device: runs over ansible-core's persistent connection";
@@ -401,7 +403,7 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
         ("inventory", |n: &str| {
             volant::inventory::plugin_names().any(|p| p == n)
         }),
-        ("shell", |n: &str| n == "sh"),
+        ("shell", |n: &str| matches!(n, "sh" | "cmd" | "powershell")),
         ("vars", |n: &str| n == "host_group_vars"),
         ("cache", |n: &str| n == "memory" || n == "jsonfile"),
         ("callback", |n: &str| {
@@ -429,6 +431,9 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
                 ("connection", name, _) if WINDOWS_CONNECTIONS.contains(&name) => {
                     (Status::Runs, WINDOWS_NOTE.to_string())
                 }
+                ("become", "runas", _) | ("shell", "cmd" | "powershell", _) => {
+                    (Status::Runs, OVER_WINDOWS.to_string())
+                }
                 ("connection", "paramiko_ssh" | "_paramiko_ssh", Status::Runs) => (
                     Status::Runs,
                     "maps to the ssh transport; deprecated in ansible-core 2.19.12".to_string(),
@@ -454,8 +459,10 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
             rows.push(row(&format!("collection {kind}"), name, s, note));
         };
         for m in names(c, &["module"]) {
-            // A module that runs through an action plugin runs on the bridge, as that plugin.
+            // A module that runs through an action plugin runs on the bridge, as that plugin. A
+            // Windows module runs over winrm or psrp.
             match (later(&m), c["module_action"][&m].as_str()) {
+                (Some("Windows"), _) => push("module", &m, Status::Runs, WINDOWS_HOST),
                 (Some(why), _) => push("module", &m, Status::Later, why),
                 (None, _) if device(&m) => push("module", &m, Status::Runs, DEVICE),
                 (None, Some(_)) => push("module", &m, Status::Runs, "through its action plugin"),
@@ -464,6 +471,7 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
         }
         for a in &actions {
             match later(a) {
+                Some("Windows") => push("action plugin", a, Status::Runs, WINDOWS_HOST),
                 Some(why) => push("action plugin", a, Status::Later, why),
                 None if device(a) => push("action plugin", a, Status::Runs, DEVICE),
                 None => push(
@@ -691,10 +699,10 @@ fn the_probes_classify_what_they_should() {
     ));
 }
 
-/// A Windows or network collection holds its modules and action plugins for later, while its
-/// filters, tests and lookups stay in scope.
+/// A Windows collection's modules and action plugins run over winrm or psrp, and a network
+/// collection's filters stay in scope.
 #[test]
-fn a_windows_or_network_collection_waits_only_for_its_modules_and_actions() {
+fn a_windows_collection_runs_over_winrm_and_psrp() {
     let rows = matrix(&probe_dir("traits"));
     let of = |category: &str, prefix: &str| -> Vec<Status> {
         rows.iter()
@@ -705,7 +713,7 @@ fn a_windows_or_network_collection_waits_only_for_its_modules_and_actions() {
     let windows_modules = of("collection module", "ansible.windows.");
     assert!(!windows_modules.is_empty());
     assert!(
-        windows_modules.iter().all(|s| *s == Status::Later),
+        windows_modules.iter().all(|s| *s == Status::Runs),
         "{windows_modules:?}"
     );
     let network_filters = of("collection filter", "ansible.netcommon.");
@@ -733,10 +741,10 @@ fn an_option_is_judged_on_every_spelling() {
     assert_eq!(status("-C, --check"), Some(Status::Runs));
 }
 
-/// A collection's module waits for a later release only when it needs Windows; one that needs a
-/// network device runs over its persistent connection.
+/// A collection's module that needs Windows runs over winrm or psrp, and one that needs a network
+/// device over its persistent connection.
 #[test]
-fn a_module_waits_only_when_it_needs_another_platform() {
+fn a_module_of_another_platform_runs_over_its_connection() {
     let rows = matrix(&probe_dir("platform"));
     let status = |name: &str| {
         rows.iter()
@@ -748,7 +756,7 @@ fn a_module_waits_only_when_it_needs_another_platform() {
         Some(Status::Runs)
     );
     assert_eq!(status("cisco.ios.ios_acls"), Some(Status::Runs));
-    assert_eq!(status("ansible.windows.win_copy"), Some(Status::Later));
+    assert_eq!(status("ansible.windows.win_copy"), Some(Status::Runs));
 }
 
 /// Every builtin action plugin of the reference is implemented here or refused by name: a new one
@@ -771,25 +779,4 @@ fn every_builtin_action_plugin_is_implemented_or_refused() {
             "action plugin '{a}' is neither implemented nor refused"
         );
     }
-}
-
-/// The engine refuses by name the collection plugins and modules this page marks `later`, from a
-/// list written out of the same reference data.
-#[test]
-fn the_names_the_engine_refuses_are_the_ones_marked_later() {
-    let mut waiting = std::collections::BTreeSet::new();
-    for c in reference()["collections"].as_object().unwrap().values() {
-        let held = |name: &str| {
-            !c["module_action"][name].is_null()
-                || c["action"].as_array().unwrap().iter().any(|a| a == name)
-        };
-        for name in c["later"].as_object().unwrap().keys().filter(|n| held(n)) {
-            waiting.insert(name.clone());
-        }
-    }
-    let written: Vec<&str> = include_str!("../src/later_actions.txt").lines().collect();
-    assert_eq!(
-        written,
-        waiting.iter().map(String::as_str).collect::<Vec<_>>()
-    );
 }

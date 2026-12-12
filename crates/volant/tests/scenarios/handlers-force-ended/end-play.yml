@@ -1,0 +1,18 @@
+- hosts: h1,h2
+  gather_facts: false
+  force_handlers: true
+  tasks:
+    - debug: msg=notifies
+      changed_when: true
+      notify: h
+    - fail:
+      when: inventory_hostname == 'h2'
+    - meta: end_play
+    - debug: msg=after
+  handlers:
+    - name: h
+      debug: msg=handler-ran
+- hosts: h1,h2
+  gather_facts: false
+  tasks:
+    - debug: msg=next-play

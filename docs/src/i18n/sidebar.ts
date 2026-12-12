@@ -27,6 +27,21 @@ export const sidebarLabels: Labels = {
     es: 'Cuando una ejecución falla',
     'zh-cn': '运行失败时',
   },
+  Questions: { fr: 'Questions fréquentes', de: 'Häufige Fragen', es: 'Preguntas frecuentes', 'zh-cn': '常见问题' },
+  Compare: { fr: 'Comparer', de: 'Vergleiche', es: 'Comparar', 'zh-cn': '对比' },
+  'Volant vs ansible-playbook': {
+    fr: 'Volant ou ansible-playbook',
+    de: 'Volant und ansible-playbook',
+    es: 'Volant frente a ansible-playbook',
+    'zh-cn': 'Volant 与 ansible-playbook',
+  },
+  'Volant vs Mitogen': { fr: 'Volant ou Mitogen', de: 'Volant und Mitogen', es: 'Volant frente a Mitogen', 'zh-cn': 'Volant 与 Mitogen' },
+  'Ansible vs Salt, Puppet, Chef': {
+    fr: 'Ansible, Salt, Puppet, Chef',
+    de: 'Ansible, Salt, Puppet, Chef',
+    es: 'Ansible, Salt, Puppet, Chef',
+    'zh-cn': 'Ansible、Salt、Puppet、Chef',
+  },
   Playbooks: { fr: 'Playbooks', de: 'Playbooks', es: 'Playbooks', 'zh-cn': 'Playbook' },
   'Running plays': { fr: 'Exécuter des plays', de: 'Plays ausführen', es: 'Ejecutar plays', 'zh-cn': '运行 play' },
   'Roles, includes and imports': {

@@ -251,6 +251,9 @@ pub(crate) struct BlockSpan {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Compiled {
     pub steps: Vec<Arc<Step>>,
+    /// The tasks the tag selection dropped. Measured on ansible-core 2.19.12, their modules are
+    /// resolved when the playbook loads all the same: `-t nomatch` fails on a misspelled one.
+    pub unselected: Vec<PlayTask>,
     pub blocks: Vec<BlockSpan>,
     /// One entry per role instance the play runs, in the order they run. A step naming one
     /// reads its variables from here; a step naming none reads [`Compiled::exported`].

@@ -1,0 +1,9 @@
+# A `--limit` that leaves no host to target is an error, for a run and for a listing, whether the
+# name is missing, a wildcard matches nothing or the exclusion takes every host.
+needs: [ansible-core]
+stderr: true
+runs:
+  - args: [-i, inv.ini, play.yml, -l, nosuchhost]
+  - args: [-i, inv.ini, play.yml, -l, nosuchhost, --list-hosts]
+  - args: [-i, inv.ini, play.yml, -l, "nosuch*"]
+  - args: [-i, inv.ini, play.yml, -l, "h1:!h1", --list-tasks]

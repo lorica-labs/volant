@@ -1,0 +1,5 @@
+# `ANSIBLE_INJECT_FACT_VARS=false` is the same setting from the environment, and `set_fact` still writes flat names.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]
+env:
+  ANSIBLE_INJECT_FACT_VARS: "false"

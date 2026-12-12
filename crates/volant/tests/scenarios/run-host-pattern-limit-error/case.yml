@@ -1,0 +1,4 @@
+# The same setting applies to a `--limit` that names a host the inventory does not have.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml, --limit, "h1,nosuchhost"]
+stderr: true

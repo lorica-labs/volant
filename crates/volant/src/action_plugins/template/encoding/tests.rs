@@ -98,7 +98,8 @@ fn a_character_that_does_not_fit_is_named_as_python_names_it() {
 /// A codec Python has but this release does not write is named, not guessed at.
 #[test]
 fn a_codec_not_written_yet_is_refused_by_name() {
-    for name in ["bogus", "koi8-r", "shift_jis", "utf-7", "unicode_escape"] {
+    assert_eq!(encode("x", "bogus").unwrap_err(), "unknown encoding: bogus");
+    for name in ["koi8-r", "utf-7", "unicode_escape"] {
         let err = encode("x", name).unwrap_err();
         assert!(
             err.starts_with(&format!(
@@ -116,8 +117,9 @@ fn a_codec_not_written_yet_is_refused_by_name() {
 /// A name is echoed in the error up to 64 characters.
 #[test]
 fn a_long_name_is_cut_in_the_error() {
-    let err = encode("x", &"z".repeat(1_000_000)).unwrap_err();
-    assert!(err.starts_with(&format!("output_encoding '{}...' is not", "z".repeat(64))));
+    let name = format!("cp{}", "9".repeat(1_000_000));
+    let err = encode("x", &name).unwrap_err();
+    assert!(err.starts_with(&format!("output_encoding '{}...' is not", &name[..64])));
     assert!(err.len() < 300, "{}", err.len());
 }
 
@@ -244,4 +246,34 @@ fn a_byte_a_codec_cannot_read_is_named_as_python_names_it() {
             "{name} {bytes:?}"
         );
     }
+}
+
+/// Python's `shift_jis` holds JIS X 0201 and JIS X 0208, and refuses the Windows-31J extras.
+#[test]
+fn shift_jis_follows_pythons_codec() {
+    for name in ["shift_jis", "Shift-JIS", "sjis", "csShiftJIS"] {
+        assert_eq!(
+            encode("a日本語\u{ff76}", name).unwrap(),
+            [0x61, 0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea, 0xb6],
+            "{name}"
+        );
+    }
+    // Where Python and Windows-31J disagree: `〜` is the JIS wave dash, `～` is no JIS character.
+    assert_eq!(encode("\u{301c}", "sjis").unwrap(), [0x81, 0x60]);
+    for (text, shown) in [
+        ("\u{ff5e}", "'\\uff5e' in position 0"),
+        ("\u{2460}", "'\\u2460' in position 0"),
+        ("ab\u{2764}", "'\\u2764' in position 2"),
+        ("\u{80}", "'\\x80' in position 0"),
+    ] {
+        let err = encode(text, "shift_jis").unwrap_err();
+        assert_eq!(
+            err,
+            format!("'shift_jis' codec can't encode character {shown}: illegal multibyte sequence")
+        );
+    }
+    assert_eq!(
+        encode("\u{2764}\u{2765}", "shift_jis").unwrap_err(),
+        "'shift_jis' codec can't encode characters in position 0-1: illegal multibyte sequence"
+    );
 }

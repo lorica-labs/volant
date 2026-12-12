@@ -1,0 +1,4 @@
+# Dates from `to_datetime`, `from_yaml`, YAML files and `template_run_date` are `date` and
+# `datetime` values: attributes, `strftime`, subtraction to a `timedelta`, and ISO text on output.
+args: [-i, inv.ini, -e, "@vars.yml", play.yml]
+needs: ["ansible-core"]

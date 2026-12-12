@@ -1,0 +1,5 @@
+# `output_encoding: shift_jis` writes Python's Shift JIS, and fails on a character it cannot hold
+# with Python's message.
+needs: [ansible-core]
+stderr: true
+args: [-i, inv.ini, play.yml]

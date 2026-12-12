@@ -284,9 +284,10 @@ impl Renderer {
         // `ok:`, `changed:`, the `fatal:` of a failure and a loop item's own line all carry the
         // arrow. `skipping:` is the one that does not: a task a `when` left out never reached
         // the delegate, and the reference prints `skipping: [h1]` for it.
+        // A host delegating to itself shows no arrow, measured.
         let who = match delegate {
-            Some(d) => format!("{host} -> {d}"),
-            None => host.to_string(),
+            Some(d) if d != host => format!("{host} -> {d}"),
+            _ => host.to_string(),
         };
         let line = match outcome {
             Outcome::Ok => self.paint(OK, &format!("ok: [{who}]{item}{tail}")),

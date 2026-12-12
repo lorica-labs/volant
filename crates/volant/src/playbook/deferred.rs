@@ -40,6 +40,9 @@ pub struct Deferred {
     /// each host when the task runs, with the arguments the statement gave it as written: a
     /// `key=value` string or a mapping.
     pub module: Option<DeferredModule>,
+    /// Where `become` was written when it waits here, for the error that fails the task at
+    /// whichever layer wrote it: the task, a block around it or the play.
+    pub become_origin: Option<super::Origin>,
 }
 
 /// A module template and the arguments its `action:` statement gave it, as written.

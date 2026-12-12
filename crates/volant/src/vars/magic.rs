@@ -89,6 +89,11 @@ impl VarStore {
             "ansible_skip_tags".to_string(),
             Value::from(self.skip_tags.clone()),
         );
+        // Measured on ansible-core 2.19.12: `--limit h1` makes it `h1`, and a run with no
+        // `--limit` leaves it undefined.
+        if let Some((pattern, _)) = &self.limit {
+            vars.insert("ansible_limit".to_string(), Value::String(pattern.clone()));
+        }
         vars.insert("ansible_version".to_string(), ansible_version());
         vars.insert(
             "volant_version".to_string(),

@@ -4,8 +4,8 @@
 //! goes to minijinja's filter, which already rounds and adds as Python does.
 
 use minijinja::filters as f;
-use minijinja::value::{Kwargs, StringInput, ValueKind};
-use minijinja::{Error, ErrorKind, State, Value};
+use minijinja::value::{Kwargs, StringInput};
+use minijinja::{Error, State, Value};
 
 fn failed(filter: &str, msg: &str) -> Error {
     crate::template::bridged::raise(format!(
@@ -43,42 +43,13 @@ fn no_kwargs() -> Kwargs {
 
 /// `value[attribute]`, a dotted path read part by part and a number read as an index, as Jinja2's
 /// `make_attrgetter` reads it.
-fn attribute_of(value: &Value, path: &str) -> Value {
+pub(super) fn attribute_of(value: &Value, path: &str) -> Value {
     path.split('.').fold(value.clone(), |at, part| {
         let key = part
             .parse::<i64>()
             .map_or_else(|_| Value::from(part), Value::from);
         at.get_item(&key).unwrap_or(Value::UNDEFINED)
     })
-}
-
-/// `sum(iterable, attribute=None, start=0)`.
-pub(super) fn sum(state: &State, values: Value, kwargs: Kwargs) -> Result<Value, Error> {
-    let attribute = kwargs.get::<Option<String>>("attribute")?;
-    let start = kwargs.get::<Option<Value>>("start")?;
-    kwargs.assert_all_used()?;
-    let values = match &attribute {
-        Some(path) => values
-            .try_iter()?
-            .map(|item| attribute_of(&item, path))
-            .collect(),
-        None => values,
-    };
-    let total = f::sum(state, values, None, None, no_kwargs())?;
-    match start {
-        None => Ok(total),
-        Some(start) if start.kind() != ValueKind::Number => Err(Error::new(
-            ErrorKind::InvalidOperation,
-            format!("can only sum numbers, got {}", start.kind()),
-        )),
-        Some(start) => f::sum(
-            state,
-            Value::from(vec![start, total]),
-            None,
-            None,
-            no_kwargs(),
-        ),
-    }
 }
 
 /// `replace(s, old, new, count=None)`: Python's `str.replace`, where a negative count replaces
@@ -100,4 +71,28 @@ pub(super) fn replace(
             }))
         }
     }
+}
+
+/// `first` or `last`, whose undefined value for an empty list says why, as ansible-core's does:
+/// `No first item, sequence was empty.`
+fn end_item(value: Value, which: &str) -> Result<Value, Error> {
+    let item = if which == "first" {
+        f::first(&value)?
+    } else {
+        f::last(value.clone())?
+    };
+    if item.is_undefined() && value.len() == Some(0) {
+        return Ok(super::super::missing::undefined_saying(format!(
+            "No {which} item, sequence was empty."
+        )));
+    }
+    Ok(item)
+}
+
+pub(super) fn first(value: Value) -> Result<Value, Error> {
+    end_item(value, "first")
+}
+
+pub(super) fn last(value: Value) -> Result<Value, Error> {
+    end_item(value, "last")
 }

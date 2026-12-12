@@ -1,5 +1,5 @@
 ---
-sourceHash: 9917b8f2fbc1
+sourceHash: 9ae2e9deace0
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -140,6 +140,30 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
   即使在失败的主机上，也运行已被 notify 的 handler。
 </Option>
 
+<Option name="task_timeout" id="defaults-task-timeout" default="0" env="ANSIBLE_TASK_TIMEOUT">
+  未设置 `timeout` 的任务所用的超时秒数。运行更久的任务会以超时消息失败，隐式的事实收集也在内。0 表示不限制，任务上的 `timeout: 0` 可让该任务不受此限。
+</Option>
+
+<Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
+  关闭后，收集到的事实只在 `ansible_facts` 下。`ansible_os_family` 这种形式不再是变量；`ansible_local` 仍是变量，`set_fact` 也仍会写入给定的名字。
+</Option>
+
+<Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">
+  play 关键字 `any_errors_fatal` 的默认值。设置了该关键字的 play 保留自己的值。
+</Option>
+
+<Option name="error_on_missing_handler" id="defaults-error-on-missing-handler" default="true" env="ANSIBLE_ERROR_ON_MISSING_HANDLER">
+  关闭后，`notify` 指向不存在的 handler 只是警告，运行继续。默认情况下它会使任务失败。
+</Option>
+
+<Option name="retry_files_enabled" id="defaults-retry-files-enabled" default="false" env="ANSIBLE_RETRY_FILES_ENABLED">
+  有主机失败或不可达时，写入 `<playbook>.retry`，每行一个主机名，并在汇总前打印 `to retry, use: --limit @<文件>`。
+</Option>
+
+<Option name="retry_files_save_path" id="defaults-retry-files-save-path" env="ANSIBLE_RETRY_FILES_SAVE_PATH">
+  retry 文件所在的目录。未设置时，文件放在 playbook 旁边。
+</Option>
+
 <Option name="duplicate_dict_key" id="defaults-duplicate-dict-key" default="warn" env="ANSIBLE_DUPLICATE_YAML_DICT_KEY">
   同一映射中写了两次的 YAML 键如何处理：`warn` 保留最后一个值并指出第二个键的位置，`error` 拒绝该文件，`ignore` 保留最后一个值且不提示。
 </Option>
@@ -268,6 +292,14 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
   在遇到第一个没有任何插件能读取的来源时就让运行失败。
 </Option>
 
+<Option name="host_pattern_mismatch" id="inventory-host-pattern-mismatch" default="warning" env="ANSIBLE_HOST_PATTERN_MISMATCH">
+  主机模式没有匹配任何主机时的处理：`warning` 打印后继续，`error` 在任何 play 之前以退出码 1 结束运行，`ignore` 不输出。它适用于 play 的 `hosts`、`--limit` 和 `--host`。
+</Option>
+
+<Option name="inventory_unparsed_warning" id="inventory-inventory-unparsed-warning" default="true" env="ANSIBLE_INVENTORY_UNPARSED_WARNING">
+  没有任何来源可读时，打印 `No inventory was parsed, only implicit localhost is available`。关闭后只去掉这一行。
+</Option>
+
 <Option name="export" id="inventory-export" default="false" env="ANSIBLE_INVENTORY_EXPORT">
   让 `volant inventory` 把每个变量保留在它被设置的地方，与 `--export` 的作用相同。`--export` 只对一次运行开启它；命令行上没有任何选项能把它关掉，与 `ansible-inventory` 一样。见 [inventory 命令](/zh-cn/docs/reference/cli/inventory/)。
 </Option>
@@ -289,7 +321,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  提升权限的方法：`sudo` 或 `su`。其他方法会让运行在开始前就停止。
+  提升权限的方法：`sudo` 或 `su`，Windows 主机上为 `runas`。其他方法会让运行在开始前就停止。
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">
@@ -315,6 +347,17 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 <Option name="skip" id="tags-skip" flag="--skip-tags" env="ANSIBLE_SKIP_TAGS">
   默认跳过的 tag。`--skip-tags` 会追加到这个列表。
 </Option>
+
+## 不起作用的设置
+
+ansible-core 的这些设置在这里不会改变任何行为。
+
+- `jinja2_extensions`、`null_representation`、`error_on_undefined_vars` 和 `[jinja2] dont_type_filters` 已弃用，不起任何作用。Volant 会像 ansible-core 一样发出警告。
+- `action_warnings` 和 `system_warnings`：关闭它们后，ansible-core 2.19.12 打印的模块警告和清单警告没有变化。
+- `allow_embedded_templates`、`invalid_task_attribute_failed` 和 `playbook_vars_root`：对字符串中的模板、未知的 play 关键字和导入的 playbook，修改这些设置后 ansible-core 2.19.12 的结果相同。
+- `agnostic_become_prompt` 改变 `sudo` 提示符的文本，而 Volant 使用自己的提示符。
+- `log_filter` 过滤 Python 日志记录器，控制节点上没有这样的记录器。
+- `become_plugins` 指定 become 插件目录。Volant 只运行它认识的提权方式。
 
 ## [volant]
 

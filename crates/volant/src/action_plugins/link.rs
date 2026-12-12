@@ -16,6 +16,10 @@ pub(crate) struct LinkFacts {
     pub remote_user: Option<String>,
     /// The method and the user the link escalates to, when it does.
     pub escalation: Option<(String, String)>,
+    /// The flags and the password of that escalation, for a connection the helper owns, whose
+    /// become plugin reads them off its play context.
+    pub become_flags: Option<String>,
+    pub become_password: Option<String>,
     /// `ssh_common_args` and `ssh_extra_args` of an ssh link, as one string each.
     pub ssh_common_args: Option<String>,
     pub ssh_extra_args: Option<String>,
@@ -55,6 +59,8 @@ impl LinkFacts {
         };
         if let crate::transport::Transport::Python(target) = transport {
             facts.owned = Some(target.plugin.clone());
+            facts.become_flags = escalation.and_then(|e| e.flags.as_deref().and_then(words));
+            facts.become_password = escalation.and_then(|e| e.password.clone());
         }
         if let crate::transport::Transport::Ssh(target) = transport {
             facts.private_key = target

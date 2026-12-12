@@ -329,13 +329,11 @@ fn lookup(
                 Some(v) if !v.is_undefined() => v,
                 _ => match &default_value {
                     Some(d) => d.clone(),
-                    None => {
-                        // The reference raises an undefined-variable error here, with no
-                        // `The lookup plugin` part.
-                        return Err(super::bridged::raise(format!(
-                            "No variable named '{term_text}' was found."
-                        )));
-                    }
+                    // The reference hands back an undefined value that says why: `default`
+                    // replaces it, and anything else fails with its sentence alone.
+                    None => super::missing::undefined_saying(format!(
+                        "No variable named '{term_text}' was found."
+                    )),
                 },
             },
             "pipe" | "ansible.builtin.pipe" => {

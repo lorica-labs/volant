@@ -6,6 +6,12 @@ import { stripLocale } from './i18n';
 // once, in English.
 export const onRequest = defineRouteMiddleware((context) => {
   const route = context.locals.starlightRoute;
+  // Search results show the title: one that does not say Ansible gets it from the site's name.
+  for (const entry of route.head) {
+    if (entry.tag === 'title' && entry.content && !/ansible/i.test(entry.content)) {
+      entry.content = entry.content.replace(/ \| Volant$/, ' | Volant for Ansible');
+    }
+  }
   if (!route.isFallback) return;
   const english = new URL(stripLocale(context.url.pathname), context.site).href;
   route.head = route.head.filter((entry) => !(entry.tag === 'link' && entry.attrs?.rel === 'alternate' && entry.attrs.hreflang));

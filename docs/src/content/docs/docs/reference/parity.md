@@ -23,16 +23,16 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | filter | 122 | 0 | 0 | 0 |
 | test | 82 | 0 | 0 | 0 |
 | lookup | 25 | 0 | 0 | 0 |
-| become | 2 | 0 | 0 | 1 |
+| become | 3 | 0 | 0 | 0 |
 | strategy | 4 | 0 | 0 | 0 |
 | inventory | 9 | 0 | 0 | 0 |
-| shell | 1 | 0 | 0 | 2 |
+| shell | 3 | 0 | 0 | 0 |
 | vars | 1 | 0 | 0 | 0 |
 | cache | 2 | 0 | 0 | 0 |
 | callback | 5 | 0 | 0 | 0 |
-| connection | 5 | 0 | 0 | 1 |
-| collection module | 9266 | 0 | 0 | 177 |
-| collection action plugin | 2073 | 0 | 0 | 11 |
+| connection | 6 | 0 | 0 | 0 |
+| collection module | 9443 | 0 | 0 | 0 |
+| collection action plugin | 2084 | 0 | 0 | 0 |
 | collection inventory | 50 | 0 | 0 | 0 |
 | collection lookup | 95 | 0 | 0 | 0 |
 | collection connection | 11 | 0 | 0 | 19 |
@@ -627,7 +627,7 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 
 | Name | Status | Note |
 |---|---|---|
-| `runas` | <span class="kw kw-no">later</span> | Windows |
+| `runas` | <span class="kw kw-runs">runs</span> | ansible-core's plugin, over the winrm or psrp connection |
 | `su` | <span class="kw kw-runs">runs</span> |  |
 | `sudo` | <span class="kw kw-runs">runs</span> |  |
 
@@ -638,7 +638,7 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | `_paramiko_ssh` | <span class="kw kw-runs">runs</span> | maps to the ssh transport; deprecated in ansible-core 2.19.12 |
 | `local` | <span class="kw kw-runs">runs</span> |  |
 | `paramiko_ssh` | <span class="kw kw-runs">runs</span> | maps to the ssh transport; deprecated in ansible-core 2.19.12 |
-| `psrp` | <span class="kw kw-no">later</span> | Windows |
+| `psrp` | <span class="kw kw-runs">runs</span> | ansible-core's plugin, run in the Python helper; needs the windows runtime extras |
 | `ssh` | <span class="kw kw-runs">runs</span> |  |
 | `winrm` | <span class="kw kw-runs">runs</span> | ansible-core's plugin, run in the Python helper; needs the windows runtime extras |
 
@@ -669,8 +669,8 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 
 | Name | Status | Note |
 |---|---|---|
-| `cmd` | <span class="kw kw-no">later</span> | Windows |
-| `powershell` | <span class="kw kw-no">later</span> | Windows |
+| `cmd` | <span class="kw kw-runs">runs</span> | ansible-core's plugin, over the winrm or psrp connection |
+| `powershell` | <span class="kw kw-runs">runs</span> | ansible-core's plugin, over the winrm or psrp connection |
 | `sh` | <span class="kw kw-runs">runs</span> |  |
 
 ## vars
@@ -785,12 +785,12 @@ For each collection, how many of its rows run, out of the total, for its modules
 | `ansible.netcommon` | 8.2.0 | 16/16 | 9/9 | 0/0 | 0/0 | 11/11 | 0/0 |
 | `ansible.posix` | 2.1.0 | 14/14 | 0/0 | 0/0 | 0/0 | 2/2 | 0/0 |
 | `ansible.utils` | 6.0.0 | 4/4 | 32/32 | 25/25 | 4/4 | 4/4 | 0/0 |
-| `ansible.windows` | 3.3.0 | later | 1/1 | 0/0 | 0/0 | later | 0/0 |
+| `ansible.windows` | 3.3.0 | 64/64 | 1/1 | 0/0 | 0/0 | 5/5 | 0/0 |
 | `arista.eos` | 12.0.0 | 33/33 | 0/0 | 0/0 | 0/0 | 42/42 | 0/0 |
 | `awx.awx` | 24.6.1 | 47/47 | 0/0 | 0/0 | 3/3 | 0/0 | 1/1 |
 | `azure.azcollection` | 3.12.0 | 391/391 | 0/0 | 0/0 | 2/2 | 1/1 | 2/2 |
 | `check_point.mgmt` | 6.7.0 | 403/403 | 0/0 | 0/0 | 0/0 | 4/4 | 0/0 |
-| `chocolatey.chocolatey` | 1.5.3 | later | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
+| `chocolatey.chocolatey` | 1.5.3 | 5/5 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 | `cisco.aci` | 2.13.0 | 287/287 | 1/1 | 0/0 | 1/1 | 0/0 | 1/1 |
 | `cisco.dnac` | 6.43.0 | 1141/1141 | 0/0 | 0/0 | 0/0 | 1057/1057 | 0/0 |
 | `cisco.intersight` | 2.12.0 | 110/110 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
@@ -824,7 +824,7 @@ For each collection, how many of its rows run, out of the total, for its modules
 | `community.sap_libs` | 1.5.0 | 9/9 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 | `community.sops` | 2.2.7 | 2/2 | 2/2 | 0/0 | 1/1 | 1/1 | 0/0 |
 | `community.vmware` | 5.10.0 | 176/176 | 0/0 | 0/0 | 0/0 | 0/0 | 2/2 |
-| `community.windows` | 3.1.0 | later | 0/0 | 0/0 | 1/1 | later | 0/0 |
+| `community.windows` | 3.1.0 | 55/55 | 0/0 | 0/0 | 1/1 | 1/1 | 0/0 |
 | `community.zabbix` | 4.1.1 | 46/46 | 0/0 | 0/0 | 0/0 | 0/0 | 1/1 |
 | `containers.podman` | 1.18.0 | 31/31 | 0/0 | 0/0 | 0/0 | 0/0 | 2/2 |
 | `cyberark.conjur` | 1.3.9 | 0/0 | 0/0 | 0/0 | 1/1 | 0/0 | 0/0 |
@@ -851,9 +851,9 @@ For each collection, how many of its rows run, out of the total, for its modules
 | `kaytus.ksmanage` | 2.0.0 | 130/130 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 | `kubernetes.core` | 6.2.0 | 20/20 | 1/1 | 0/0 | 2/2 | 16/16 | 0/0 |
 | `kubevirt.core` | 2.2.3 | 3/3 | 0/0 | 0/0 | 0/0 | 0/0 | 1/1 |
-| `lowlydba.sqlserver` | 2.7.0 | later | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
-| `microsoft.ad` | 1.10.0 | later | 6/6 | 0/0 | 0/0 | later | 1/1 |
-| `microsoft.iis` | 1.1.0 | later | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
+| `lowlydba.sqlserver` | 2.7.0 | 32/32 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
+| `microsoft.ad` | 1.10.0 | 13/13 | 6/6 | 0/0 | 0/0 | 5/5 | 1/1 |
+| `microsoft.iis` | 1.1.0 | 8/8 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 | `netapp.cloudmanager` | 21.24.0 | 13/13 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 | `netapp.ontap` | 23.2.0 | 162/162 | 2/2 | 0/0 | 0/0 | 0/0 | 0/0 |
 | `netapp.storagegrid` | 21.15.0 | 34/34 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |

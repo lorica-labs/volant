@@ -1,6 +1,6 @@
 ---
 title: "`become` runs a second agent under `sudo`"
-description: "Decision record 0004."
+description: "How become works in Volant: a second agent started under sudo for each target user. Decision record 0004."
 sidebar:
   label: "0004 · become under sudo"
   order: 4

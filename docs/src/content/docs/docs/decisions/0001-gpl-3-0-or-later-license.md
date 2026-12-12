@@ -1,6 +1,6 @@
 ---
 title: "Use GPL-3.0-or-later for the whole repository"
-description: "Decision record 0001."
+description: "Why Volant is licensed GPL-3.0-or-later, the licence of Ansible and of most collections. Decision record 0001."
 sidebar:
   label: "0001 · License"
   order: 1

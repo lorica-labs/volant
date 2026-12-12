@@ -35,7 +35,7 @@ Volant reads the playbooks, roles and inventories you already have, in Ansible's
 *Volant* is French for steering wheel: the thing you drive with. Here, it is what you drive your infrastructure with.
 
 > [!WARNING]
-> Volant is in **pre-alpha**. It runs real playbooks end to end, but not every playbook yet. Most of what it does not support yet is named before it connects to a host. A few gaps are not: see the [known gaps](https://volant.sh/docs/start/compatibility/#known-gaps).
+> Volant is in **pre-alpha**. It runs real playbooks end to end, but not every playbook yet. Most of what it does not support yet is named before it connects to a host. A few gaps are not: see the [known gaps](https://volant.sh/docs/start/compatibility/#known-gaps). The `alpha` in version numbers such as `0.1.0-alpha.14` is how semantic versioning marks a pre-release, not a step past pre-alpha.
 
 ## Why it is fast
 
@@ -105,7 +105,7 @@ localhost                  : ok=1    changed=1    unreachable=0    failed=0    s
 | **Listings** | `--list-tasks`, `--list-tags`, `--list-hosts` and `--syntax-check`, byte for byte like Ansible |
 | **Galaxy** | `volant galaxy` installs, builds, downloads, lists and verifies collections, and installs, lists and removes roles, with no Python |
 
-Not there yet: custom action, callback and vars plugins, the `stdout_callback` setting, and a few templating features. See [Will my playbook run?](https://volant.sh/docs/start/compatibility/) and the [roadmap](https://volant.sh/docs/project/roadmap/).
+Not there yet: Windows hosts, connection plugins other than `ssh`, `local`, `paramiko_ssh` and the network ones, `become` methods other than `sudo` and `su`, and a few templating features. See [Will my playbook run?](https://volant.sh/docs/start/compatibility/) and the [roadmap](https://volant.sh/docs/project/roadmap/).
 
 ## Promises
 

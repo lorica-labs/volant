@@ -201,10 +201,8 @@ pub(in crate::executor) fn resolve(
                 // the task still fails on the keyword.
                 Err(err) => {
                     hidden = true;
-                    out.warnings.push(format!(
-                        "Invalid no_log value for task, output will be masked: {}",
-                        err.0
-                    ));
+                    out.warnings
+                        .push(masked_warning(&err.0, waiting.origins.get("no_log")));
                     out.fail(err);
                     break;
                 }
@@ -254,6 +252,23 @@ fn negative(key: &str, n: i64) -> TemplateError {
 
 /// Whether a layer holds a keyword for [`resolve`]. `become`, `gather_facts` and `force_handlers`
 /// are rendered where they are read, with the play's own and the task's.
+/// The warning of a `no_log` that is no boolean. Measured on ansible-core 2.19.12: the line, then
+/// its chain, the keyword's sentence and the value's, both at where the value was written.
+fn masked_warning(message: &str, origin: Option<&crate::playbook::Origin>) -> String {
+    const HEAD: &str = "Invalid no_log value for task, output will be masked";
+    let Some(origin) = origin else {
+        return format!("{HEAD}: {message}");
+    };
+    let place = crate::render::source_context(origin);
+    let value = message
+        .strip_prefix("Error processing keyword 'no_log': ")
+        .unwrap_or(message);
+    format!(
+        "{HEAD}: {message}\n\n{HEAD}.\n\n<<< caused by >>>\n\nError processing keyword \
+         'no_log'.\n{place}\n\n<<< caused by >>>\n\n{value}\n{place}"
+    )
+}
+
 fn has_work(waiting: &Deferred) -> bool {
     [
         &waiting.any_errors_fatal,

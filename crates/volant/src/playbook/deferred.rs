@@ -5,9 +5,10 @@ use anyhow::bail;
 use saphyr::{Scalar, Yaml};
 
 use crate::template::Templar;
-use crate::yaml::field;
+use crate::yaml::{as_bool, field};
 
 use super::keywords::boolean;
+use super::origin::value_origin;
 
 /// The keywords of a play, a block, a role entry or a task whose value is a template.
 ///
@@ -40,9 +41,9 @@ pub struct Deferred {
     /// each host when the task runs, with the arguments the statement gave it as written: a
     /// `key=value` string or a mapping.
     pub module: Option<DeferredModule>,
-    /// Where `become` was written when it waits here, for the error that fails the task at
+    /// Where each boolean keyword waiting here was written, for the error that fails the task at
     /// whichever layer wrote it: the task, a block around it or the play.
-    pub become_origin: Option<super::Origin>,
+    pub origins: std::collections::BTreeMap<&'static str, super::Origin>,
 }
 
 /// A module template and the arguments its `action:` statement gave it, as written.
@@ -57,34 +58,77 @@ impl Deferred {
         }
     }
 
-    /// Whether any keyword of this layer waits to be rendered.
+    /// The text a boolean keyword waits with, by the keyword's name.
+    pub fn text(&self, key: &str) -> Option<&str> {
+        self.flag(key)?.as_deref()
+    }
+
+    fn flag(&self, key: &str) -> Option<&Option<String>> {
+        Some(match key {
+            "become" => &self.r#become,
+            "no_log" => &self.no_log,
+            "run_once" => &self.run_once,
+            "any_errors_fatal" => &self.any_errors_fatal,
+            "ignore_unreachable" => &self.ignore_unreachable,
+            "delegate_facts" => &self.delegate_facts,
+            "gather_facts" => &self.gather_facts,
+            "force_handlers" => &self.force_handlers,
+            _ => return None,
+        })
+    }
+
+    fn flag_mut(&mut self, key: &str) -> Option<&mut Option<String>> {
+        Some(match key {
+            "become" => &mut self.r#become,
+            "no_log" => &mut self.no_log,
+            "run_once" => &mut self.run_once,
+            "any_errors_fatal" => &mut self.any_errors_fatal,
+            "ignore_unreachable" => &mut self.ignore_unreachable,
+            "delegate_facts" => &mut self.delegate_facts,
+            "gather_facts" => &mut self.gather_facts,
+            "force_handlers" => &mut self.force_handlers,
+            _ => return None,
+        })
+    }
+
+    /// Whether any keyword of this layer waits to be rendered. A place kept for a keyword that
+    /// no longer waits says nothing.
     pub fn any(&self) -> bool {
-        self != &Self::default()
+        let texts = Self {
+            origins: std::collections::BTreeMap::new(),
+            ..self.clone()
+        };
+        texts != Self::default()
     }
 }
 
-/// A template written for a keyword: the text of a string that holds Jinja syntax.
-fn template<'a>(yaml: &'a Yaml, key: &str) -> Option<&'a str> {
-    match field(yaml, key) {
-        Some(Yaml::Value(Scalar::String(s))) if Templar::is_template(s) => Some(s),
-        _ => None,
-    }
-}
-
-/// A boolean keyword that may be a template. A template goes to `slot` and the keyword reads as
-/// unset; anything else is read, and refused when it is not a boolean, as [`boolean`] does.
+/// A boolean keyword that may be a template. A template waits in `deferred` with where it was
+/// written, and the keyword reads as unset; anything else is read, and refused when it is not a
+/// boolean, as [`boolean`] does.
+///
+/// A word that is no boolean waits as a template does: measured on ansible-core 2.19.12,
+/// `no_log: maybe`, `run_once: maybe` and the other task keywords fail the task when it runs,
+/// which `ignore_errors` and `rescue` take. The two play keywords the engine reads when the play
+/// starts, `gather_facts` and `force_handlers`, refuse the playbook at load instead, measured.
 pub(super) fn boolean_or_template(
     yaml: &Yaml,
-    key: &str,
-    slot: &mut Option<String>,
+    key: &'static str,
+    deferred: &mut Deferred,
 ) -> anyhow::Result<Option<bool>> {
-    match template(yaml, key) {
-        Some(text) => {
-            *slot = Some(text.to_string());
-            Ok(None)
-        }
-        None => boolean(yaml, key),
+    let Some(node @ Yaml::Value(Scalar::String(text))) = field(yaml, key) else {
+        return boolean(yaml, key);
+    };
+    let word = as_bool(node).is_none() && !matches!(key, "gather_facts" | "force_handlers");
+    if !Templar::is_template(text) && !word {
+        return boolean(yaml, key);
     }
+    if let Some(slot) = deferred.flag_mut(key) {
+        *slot = Some(text.to_string());
+    }
+    if let Some(origin) = value_origin(node) {
+        deferred.origins.insert(key, origin);
+    }
+    Ok(None)
 }
 
 /// A keyword counting seconds that may be a template: `timeout`, `async` and `poll`.

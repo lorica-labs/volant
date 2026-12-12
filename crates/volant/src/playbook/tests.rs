@@ -970,12 +970,12 @@ fn a_templated_run_once_and_any_errors_fatal_show_before_they_are_rendered() {
     assert!(!t[2].barrier() && !t[2].fails_all());
 }
 
-/// A literal that is no boolean is still refused at load, in the reference's words, and so is a
-/// negative or fractional number of seconds; only a template and a `become` word wait.
+/// A literal that is no boolean nor a word is still refused at load, in the reference's words, and
+/// so is a negative or fractional number of seconds; only a template and a word wait.
 #[rstest]
 #[case::no_log(
-    "no_log: maybe",
-    "Error processing keyword 'no_log': The value 'maybe' could not be converted to 'bool'."
+    "no_log: 2",
+    "Error processing keyword 'no_log': The value 2 could not be converted to 'bool'."
 )]
 #[case::run_once(
     "run_once: 2",
@@ -991,16 +991,38 @@ fn a_literal_that_is_not_what_the_keyword_takes_is_still_refused_at_load(
     assert!(format!("{err:#}").contains(says), "{err:#}");
 }
 
-/// Measured on ansible-core 2.19.12: `become: maybe` fails its task when it runs, so the word
-/// loads and waits where a template waits.
-#[test]
-fn a_become_word_waits_for_the_task_to_run() {
-    let text = "- hosts: all\n  tasks:\n    - command: echo\n      become: maybe\n";
-    let book = parse(text, "x.yml").expect("loads");
-    let task = &book.plays[0].tasks[0];
-    let TaskOrBlock::Task(task) = task else {
+/// Measured on ansible-core 2.19.12: a word that is no boolean fails its task when it runs, so it
+/// loads and waits where a template waits, with where it was written.
+#[rstest]
+fn a_boolean_word_waits_for_the_task_to_run(
+    #[values(
+        "become",
+        "no_log",
+        "run_once",
+        "any_errors_fatal",
+        "ignore_unreachable",
+        "delegate_facts"
+    )]
+    key: &str,
+) {
+    let text = format!("- hosts: all\n  tasks:\n    - command: echo\n      {key}: maybe\n");
+    let book = parse(&text, "x.yml").expect("loads");
+    let TaskOrBlock::Task(task) = &book.plays[0].tasks[0] else {
         panic!("a task")
     };
-    assert_eq!(task.r#become, None);
-    assert_eq!(task.deferred.r#become.as_deref(), Some("maybe"));
+    assert_eq!(task.deferred.text(key), Some("maybe"));
+    assert_eq!(task.deferred.origins[key].line, 4);
+}
+
+/// The two play keywords read when the play starts still refuse a word at load, measured.
+#[rstest]
+fn a_play_word_read_at_start_is_refused_at_load(
+    #[values("gather_facts", "force_handlers")] key: &str,
+) {
+    let text = format!("- hosts: all\n  {key}: maybe\n  tasks: []\n");
+    let err = parse(&text, "x.yml").expect_err("refused");
+    assert!(
+        format!("{err:#}").contains("could not be converted to 'bool'"),
+        "{err:#}"
+    );
 }

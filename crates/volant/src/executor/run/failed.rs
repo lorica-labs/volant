@@ -53,15 +53,17 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, environment: Vec<V
         if kw.name == "local_action" || kw.name.starts_with("with_") {
             continue;
         }
+        // A boolean keyword that waits as written reads as written, `maybe` or a template.
+        if let Some(raw) = task.deferred.text(kw.name) {
+            out.insert(kw.name.to_string(), json!(raw));
+            continue;
+        }
         let value = match kw.name {
             "action" => json!(short_name(&task.module)),
             "any_errors_fatal" => json!(task.any_errors_fatal.unwrap_or(false)),
             "args" => Value::Object(task.args.clone()),
             "async" => json!(task.async_val),
-            "become" => match &task.deferred.r#become {
-                Some(raw) => json!(raw),
-                None => json!(task.r#become.unwrap_or(false)),
-            },
+            "become" => json!(task.r#become.unwrap_or(false)),
             "become_user" => json!(task.become_user),
             "become_method" => json!(task.connect.become_method.as_deref().unwrap_or("sudo")),
             "become_exe" => json!(task.connect.become_exe),

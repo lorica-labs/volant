@@ -83,7 +83,7 @@ pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
     // does it is in the list for the start to leave out.
     let refused = |err| keyword_refusal(yaml, err);
     let gather_written =
-        boolean_or_template(yaml, "gather_facts", &mut deferred.gather_facts).map_err(refused)?;
+        boolean_or_template(yaml, "gather_facts", &mut deferred).map_err(refused)?;
     let gather_facts = gather_written.unwrap_or(true);
     let gather_written = gather_written.is_some() || deferred.gather_facts.is_some();
     super::origin::warn_reserved_keys(field(yaml, "vars"));
@@ -142,18 +142,15 @@ pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
         Some(v) => Some(to_json(v).context("'serial'")?),
     };
     let (r#become, become_user) = escalation(yaml, "", &mut deferred).map_err(refused)?;
-    let force_handlers = boolean_or_template(yaml, "force_handlers", &mut deferred.force_handlers)
-        .map_err(refused)?;
+    let force_handlers =
+        boolean_or_template(yaml, "force_handlers", &mut deferred).map_err(refused)?;
     let timeout = timeout(yaml, "", &mut deferred)?;
-    let no_log = boolean_or_template(yaml, "no_log", &mut deferred.no_log).map_err(refused)?;
-    let run_once =
-        boolean_or_template(yaml, "run_once", &mut deferred.run_once).map_err(refused)?;
+    let no_log = boolean_or_template(yaml, "no_log", &mut deferred).map_err(refused)?;
+    let run_once = boolean_or_template(yaml, "run_once", &mut deferred).map_err(refused)?;
     let any_errors_fatal =
-        boolean_or_template(yaml, "any_errors_fatal", &mut deferred.any_errors_fatal)
-            .map_err(refused)?;
+        boolean_or_template(yaml, "any_errors_fatal", &mut deferred).map_err(refused)?;
     let ignore_unreachable =
-        boolean_or_template(yaml, "ignore_unreachable", &mut deferred.ignore_unreachable)
-            .map_err(refused)?;
+        boolean_or_template(yaml, "ignore_unreachable", &mut deferred).map_err(refused)?;
     Ok(Play {
         origin: task_origin(map),
         name,
@@ -384,12 +381,10 @@ fn parse_role_entry(yaml: &Yaml) -> anyhow::Result<RoleEntry> {
     let (r#become, become_user) = escalation(yaml, &context, &mut deferred)?;
     let (delegate_facts, delegate_to) = delegation(yaml, &context, &mut deferred)?;
     let timeout = timeout(yaml, &context, &mut deferred)?;
-    let no_log = boolean_or_template(yaml, "no_log", &mut deferred.no_log)?;
-    let run_once = boolean_or_template(yaml, "run_once", &mut deferred.run_once)?;
-    let any_errors_fatal =
-        boolean_or_template(yaml, "any_errors_fatal", &mut deferred.any_errors_fatal)?;
-    let ignore_unreachable =
-        boolean_or_template(yaml, "ignore_unreachable", &mut deferred.ignore_unreachable)?;
+    let no_log = boolean_or_template(yaml, "no_log", &mut deferred)?;
+    let run_once = boolean_or_template(yaml, "run_once", &mut deferred)?;
+    let any_errors_fatal = boolean_or_template(yaml, "any_errors_fatal", &mut deferred)?;
+    let ignore_unreachable = boolean_or_template(yaml, "ignore_unreachable", &mut deferred)?;
     Ok(RoleEntry {
         public: true,
         validate: true,

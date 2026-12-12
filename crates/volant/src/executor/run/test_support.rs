@@ -22,6 +22,7 @@ pub(super) fn local_item(args: Value) -> Item {
     Item {
         deferred: false,
         escalation: None,
+        delegate: None,
         element: None,
         label: None,
         args: vars(args),
@@ -348,6 +349,7 @@ pub(super) fn bare_item() -> Item {
     Item {
         deferred: false,
         escalation: None,
+        delegate: None,
         element: None,
         label: None,
         args: Map::new(),

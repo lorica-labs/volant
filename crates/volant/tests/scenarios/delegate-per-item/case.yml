@@ -1,0 +1,5 @@
+# `delegate_to` naming the loop variable runs each item on its own host, `delegate_facts` puts
+# each item's facts on its own delegate, and a task delegated to its own host shows no arrow.
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-i, inv.ini, facts.yml]

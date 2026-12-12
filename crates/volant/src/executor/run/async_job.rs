@@ -107,6 +107,16 @@ pub(in crate::executor) struct AgentLook<'a, C> {
     pub(in crate::executor) batch_id: &'a mut u64,
 }
 
+impl<'a, C> AgentLook<'a, C> {
+    pub(in crate::executor) fn new(link: &'a mut C, host: &'a str, batch_id: &'a mut u64) -> Self {
+        Self {
+            link,
+            host,
+            batch_id,
+        }
+    }
+}
+
 impl<C: AgentChannel> Look for AgentLook<'_, C> {
     async fn look(
         &mut self,

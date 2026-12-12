@@ -1,14 +1,20 @@
 name: Release-plz
 
+# A merge to main publishes what a merged release pull request bumped. The release pull request
+# itself is refreshed once a day and on demand, not after every merge: each refresh pushes to its
+# branch and starts a full CI run there, which the next merge used to cancel.
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "37 5 * * *"
+  workflow_dispatch:
 
 permissions: {}
 
 jobs:
   release:
-    if: github.repository_owner == 'lorica-labs'
+    if: github.repository_owner == 'lorica-labs' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -29,7 +35,7 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
   release-pr:
-    if: github.repository_owner == 'lorica-labs'
+    if: github.repository_owner == 'lorica-labs' && github.event_name != 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write

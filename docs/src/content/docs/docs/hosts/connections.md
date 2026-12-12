@@ -389,7 +389,7 @@ Over a `local` connection `sudo` runs as ansible-core's local connection runs it
 
 `become_method` is `sudo` or `su`. Any other method is not supported yet, and so are the fully qualified spellings `ansible.builtin.sudo` and `ansible.builtin.su`. Volant stops before a task runs and names the method, rather than escalating through a mechanism you did not ask for. When a run escalates and the method comes from `--become-method`, `ansible.cfg` or `ansible_become_method`, the run ends with exit code 2 before any task.
 
-`become_user` can be a template such as `{{ app_user }}`. One that changes per loop item is refused, because one batch escalates to one user.
+`become_user` can be a template such as `{{ app_user }}`. One that changes per loop item is rendered for each item, and an item that escalates to another user runs over a link of its own.
 
 `become_exe` and `become_flags` are read from the keyword and from `ansible_become_exe` and `ansible_become_flags`, the host variable winning. Both are split into words the way a shell splits them, and an unbalanced quote fails the task.
 

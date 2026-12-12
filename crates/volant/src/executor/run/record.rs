@@ -127,11 +127,24 @@ pub(in crate::executor) fn record_facts(
         let Some(facts) = result.0.get("ansible_facts").and_then(Value::as_object) else {
             continue;
         };
-        for target in targets {
+        let own = fact_host(result);
+        for target in own.as_ref().map_or(targets, std::slice::from_ref) {
             removed.extend(vars.gather_facts(target, facts));
         }
     }
     removed
+}
+
+/// The key a result carries the host its facts go to under, when that is the delegate of its own
+/// item under `delegate_facts` rather than the task's: see `report::mark_item`.
+pub(in crate::executor) const FACT_HOST_KEY: &str = "_volant_fact_host";
+
+fn fact_host(result: &TaskResult) -> Option<String> {
+    result
+        .0
+        .get(FACT_HOST_KEY)
+        .and_then(Value::as_str)
+        .map(str::to_string)
 }
 
 /// The key `set_stats` answers under: not a host setting, so not read through `host_setting`.
@@ -322,6 +335,8 @@ pub(in crate::executor) fn record_local_facts(
             included_data(result)
         };
         let tags = super::include_vars::result_tags(result);
+        let own = fact_host(result);
+        let hosts = own.as_ref().map_or(hosts, std::slice::from_ref);
         let cacheable = set_fact
             && item.args.get("cacheable").is_some_and(|v| match v {
                 Value::Bool(on) => *on,

@@ -57,7 +57,7 @@ mod unreachable;
 mod waits;
 
 pub(in crate::executor) use boundaries::{Definitions, Marks, mark_boundaries};
-use boundaries::{calls_lookup, meets, strict, writes_facts};
+use boundaries::{calls_lookup, meets, strict};
 pub(crate) use boundaries::{expressions, strings, task_strings};
 use host::Driver;
 pub(in crate::executor) use pinned::Turns;
@@ -891,14 +891,7 @@ pub(super) async fn drive_host(
             // raise quotes the playbook's own `environment` source and never a rendered value,
             // and the reference leaves it in plain sight under `no_log`.
             for message in warnings {
-                let _ = tx
-                    .send(Event::Warning {
-                        host: name.clone(),
-                        index: pos,
-                        message,
-                        censored: false,
-                    })
-                    .await;
+                driver.warn(pos, message).await;
             }
             let Some((prepared, throttle)) = driver
                 .read_throttle(step, pos, prepared, &templar, &options.abort)
@@ -946,28 +939,10 @@ pub(super) async fn drive_host(
                     }
                     let action = crate::compile::meta_action(task);
                     let ignores_when = NO_WHEN.contains(&action);
-                    if ignores_when && !task.when.is_empty() {
-                        let _ = tx
-                            .send(Event::Warning {
-                                host: name.clone(),
-                                index: pos,
-                                message: format!("{action} task does not support when conditional"),
-                                censored: false,
-                            })
-                            .await;
-                    }
-                    driver.banner(pos).await;
-                    // An action nobody has ends the run at the banner, whatever the `when` says:
-                    // the reference raises it before it reads the condition.
-                    if !crate::compile::META_ACTIONS.contains(&action) {
-                        let at = task
-                            .origin
-                            .as_ref()
-                            .map(|o| format!("\n{}", crate::render::source_context(o)))
-                            .unwrap_or_default();
-                        options
-                            .abort
-                            .raise_plain(format!("invalid meta action requested: {action}{at}"));
+                    if !driver
+                        .open_meta(pos, task, ignores_when, &options.abort)
+                        .await
+                    {
                         break 'run;
                     }
                     let held = ignores_when || !matches!(prepared, Prepared::Skipped(_));
@@ -1224,7 +1199,7 @@ pub(super) async fn drive_host(
                             }
                         };
                         let mut r = r;
-                        crate::executor::run::keep_item_tags(task, item, &mut r);
+                        crate::executor::report::mark_item(task, item, &mut r);
                         let broke = break_after(task, item, &mut r, &templar);
                         labels.push(label_after(task, item, &mut r, &templar));
                         results.push((item.element.clone(), r));
@@ -1462,24 +1437,11 @@ pub(super) async fn drive_host(
                     batch_delegate = delegate_name;
                     batch_transport = Some(transport);
                     batch_retry = retried.then_some(plans);
-                    // A looping task ends the batch because its items travel with
-                    // `ignore_errors` set, so the agent runs all of them the way Ansible does.
-                    // Only `report_task` may decide the task failed, from the aggregate, and
-                    // nothing behind it in the same batch is allowed to run before it has.
-                    //
-                    // A task that writes facts ends it as well: every task behind it in the batch
-                    // is rendered now, before those facts exist, and one that reads them would
-                    // run with nothing or with the values from before.
-                    let boundary = task.register.is_some()
-                        || writes_facts(task)
-                        || task.loop_items.is_some()
-                        || !task.changed_when.is_empty()
-                        || !task.failed_when.is_empty()
-                        || batch_retry.is_some()
-                        || batch_action.is_some()
-                        || task.ignores_unreachable()
-                        || throttled
-                        || debugger::may_open(task, debugger::by_default(plan.strategy));
+                    let boundary = rendered::ends_batch(
+                        task,
+                        batch_retry.is_some() || batch_action.is_some() || throttled,
+                        plan.strategy,
+                    );
                     if let Some(module) = payload {
                         // Off the same variables the connection was resolved from, which is the
                         // point: the module runs where the link goes, so its interpreter has to
@@ -1488,13 +1450,9 @@ pub(super) async fn drive_host(
                         let asked = asked_interpreter(target_vars, &templar);
                         payloads.insert(pos, (module, asked));
                     }
-                    // A task refused for its raw parameters fails before it is sent anywhere. A
-                    // connection the helper runs leaves discovery to ansible-core there, which
-                    // finds no interpreter to look for on a Windows host and prints nothing.
-                    if refusal(task).is_none()
-                        && !matches!(batch_transport, Some(Transport::Python(_)))
-                        && discovers_interpreter(&task.module, target_vars)
-                    {
+                    // A task refused for its raw parameters fails before it is sent anywhere.
+                    let owned = matches!(batch_transport, Some(Transport::Python(_)));
+                    if refusal(task).is_none() && discovers_interpreter(task, target_vars, owned) {
                         let own = fallback(target_vars);
                         discovering.insert(pos, (!silent_discovery(target_vars), own));
                         if discovery_due(&store, &target) {
@@ -1982,11 +1940,7 @@ pub(super) async fn drive_host(
                         let Some(raw) = raw else { continue 'items };
                         let raw = if polls(task) && replayed.is_none() {
                             match poll_job(
-                                &mut AgentLook {
-                                    link,
-                                    host: &name,
-                                    batch_id: &mut batch_id,
-                                },
+                                &mut AgentLook::new(link, &name, &mut batch_id),
                                 &name,
                                 task,
                                 item,
@@ -2183,7 +2137,7 @@ pub(super) async fn drive_host(
                             break;
                         }
                     };
-                    crate::executor::run::keep_item_tags(task, item, &mut r);
+                    crate::executor::report::mark_item(task, item, &mut r);
                     labels.push(label_after(task, item, &mut r, &templar));
                     results.push((item.element.clone(), r));
                 }

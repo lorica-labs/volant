@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Timestamps in the shape Ansible's command module reports (`start`, `end`, `delta`).
-//! Always UTC; Ansible uses the host's local time, which is a documented difference.
+//! In the host's local time, as `datetime.datetime.now()` gives it in Ansible's own module: the
+//! zone comes from `TZ` or `/etc/localtime`, read by the C library, which a static musl binary
+//! carries too.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -8,7 +10,31 @@ pub fn now() -> String {
     let since = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
-    format_timestamp(since)
+    format_timestamp(since, utc_offset(since.as_secs() as i64))
+}
+
+/// Seconds the host's local time is ahead of UTC at the instant `secs` since the epoch.
+// `time_t` and `tm_gmtoff` are 64 bits on most hosts and 32 on some, so the casts are no-ops
+// on one and narrowing on the other; a timestamp past 2038 is not a concern for a start time.
+// `libc` marks `time_t` deprecated on musl to announce its move to 64 bits, which the cast follows.
+#[cfg(unix)]
+#[allow(deprecated, clippy::unnecessary_cast, clippy::cast_possible_truncation)]
+fn utc_offset(secs: i64) -> i64 {
+    let time = secs as libc::time_t;
+    let mut local = std::mem::MaybeUninit::<libc::tm>::zeroed();
+    // SAFETY: `localtime_r` only writes the `tm` it is given, which lives through the call.
+    let filled = unsafe { !libc::localtime_r(&raw const time, local.as_mut_ptr()).is_null() };
+    // SAFETY: `local` was zeroed, and `localtime_r` filled it when it did not fail.
+    if filled {
+        (unsafe { local.assume_init() }.tm_gmtoff) as i64
+    } else {
+        0
+    }
+}
+
+#[cfg(not(unix))]
+fn utc_offset(_secs: i64) -> i64 {
+    0
 }
 
 pub fn delta(elapsed: Duration) -> String {
@@ -22,8 +48,8 @@ pub fn delta(elapsed: Duration) -> String {
     )
 }
 
-fn format_timestamp(since_epoch: Duration) -> String {
-    let secs = since_epoch.as_secs() as i64;
+fn format_timestamp(since_epoch: Duration, offset: i64) -> String {
+    let secs = since_epoch.as_secs() as i64 + offset;
     let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
     let day_secs = secs.rem_euclid(86_400);
     format!(

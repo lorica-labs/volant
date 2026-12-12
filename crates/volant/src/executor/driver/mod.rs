@@ -1488,13 +1488,9 @@ pub(super) async fn drive_host(
                         let asked = asked_interpreter(target_vars, &templar);
                         payloads.insert(pos, (module, asked));
                     }
-                    // A task refused for its raw parameters fails before it is sent anywhere. A
-                    // connection the helper runs leaves discovery to ansible-core there, which
-                    // finds no interpreter to look for on a Windows host and prints nothing.
-                    if refusal(task).is_none()
-                        && !matches!(batch_transport, Some(Transport::Python(_)))
-                        && discovers_interpreter(&task.module, target_vars)
-                    {
+                    // A task refused for its raw parameters fails before it is sent anywhere.
+                    let owned = matches!(batch_transport, Some(Transport::Python(_)));
+                    if refusal(task).is_none() && discovers_interpreter(task, target_vars, owned) {
                         let own = fallback(target_vars);
                         discovering.insert(pos, (!silent_discovery(target_vars), own));
                         if discovery_due(&store, &target) {
@@ -1982,11 +1978,7 @@ pub(super) async fn drive_host(
                         let Some(raw) = raw else { continue 'items };
                         let raw = if polls(task) && replayed.is_none() {
                             match poll_job(
-                                &mut AgentLook {
-                                    link,
-                                    host: &name,
-                                    batch_id: &mut batch_id,
-                                },
+                                &mut AgentLook::new(link, &name, &mut batch_id),
                                 &name,
                                 task,
                                 item,

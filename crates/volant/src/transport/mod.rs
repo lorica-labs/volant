@@ -52,5 +52,24 @@ pub(crate) use shell::validate_remote_tmp;
 pub use ssm::SsmTarget;
 pub(crate) use trace::shell_quote;
 
+/// `transport`, unless the task escalates with `runas` over a link the agent runs on: ansible-core
+/// applies that method inside its `winrm` and `psrp` plugins, so only the helper escalates with it.
+pub fn runas_over(
+    transport: Transport,
+    escalation: Option<&Escalation>,
+) -> anyhow::Result<Transport> {
+    match escalation {
+        Some(e)
+            if e.method == BecomeMethod::Runas && !matches!(transport, Transport::Python(_)) =>
+        {
+            Err(ConnectionFailsTask::refused(
+                "become_method 'runas' runs only over the winrm and psrp connections",
+            )
+            .into())
+        }
+        _ => Ok(transport),
+    }
+}
+
 #[cfg(test)]
 mod tests;

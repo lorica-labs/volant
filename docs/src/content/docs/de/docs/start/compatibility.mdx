@@ -1,5 +1,5 @@
 ---
-sourceHash: de4fac87381d
+sourceHash: d512a49938b4
 title: Läuft mein Playbook?
 description: Prüfen Sie ein bestehendes Ansible-Projekt in wenigen Sekunden gegen dieses Release, ohne einen Host anzufassen.
 ---
@@ -54,7 +54,7 @@ Eine Datei, die nur ein dynamisches `include_tasks` oder `include_role` nennt, w
 | Funktioniert `copy`? | Ja. Der Controller liest die Datei oder nimmt `content:` und sendet sie an den Host. Ein Verzeichnis als `src` funktioniert ebenfalls. Siehe [Module](/de/docs/reference/modules/). |
 | Funktioniert `async`? | Ja: `async`, `poll` und `poll: 0` mit `async_status`. Ein Modul, das ansible-core nicht unter `async` ausführen kann, schlägt auf jedem Host mit `This action (<name>) does not support async.` fehl. Siehe [Plays ausführen](/de/docs/playbooks/how-a-play-runs/#async-tasks). |
 | Funktioniert `--diff`? | Ja, mit `--check` oder allein. Ein Host braucht Python für `apt`, `user`, `group`, `file`, `lineinfile` und `systemd`, wenn ein Lauf einen Check oder einen Diff verlangt. Siehe [Check-Modus, Diff und Auflistungen](/de/docs/playbooks/check-and-diff/). |
-| Funktionieren `become`, Vault und `ansible.cfg`? | `become` über `sudo` oder `su`, Vault und `ansible.cfg` funktionieren. `doas` und andere Methoden nicht. Siehe [Verbindungen und become](/de/docs/hosts/connections/). |
+| Funktionieren `become`, Vault und `ansible.cfg`? | `become` über `sudo` oder `su` (`runas` auf Windows-Hosts), Vault und `ansible.cfg` funktionieren. `doas` und andere Methoden nicht. Siehe [Verbindungen und become](/de/docs/hosts/connections/). |
 | Funktionieren eigene Plugins? | Teilweise. Action-, Connection-, Inventory-, Callback-, Cache- und Vars-Plugins neben dem Playbook oder in einer Rolle laufen über ansible-core. Siehe die [bekannten Lücken](#bekannte-lücken). |
 
 ## Auf einen Blick
@@ -69,7 +69,7 @@ Eine Datei, die nur ein dynamisches `include_tasks` oder `include_role` nennt, w
 | Module | die Module von ansible-core für Linux-Hosts, darunter `copy`, `template`, `dnf`, `service`, `uri` und `reboot`, sowie die Module installierter Collections mit ihren Action-Plugins, sowie Action-Plugins in einem `action_plugins/` neben dem Playbook oder in einer Rolle | das Action-Plugin einer Collection, das Windows braucht |
 | Inventories | INI-, YAML- und TOML-Dateien, Verzeichnisse, Skripte, `constructed`, `generator` und Collection-Plugins, mehrere `-i`, `group_vars`, `host_vars`, der Fact-Cache `jsonfile` | nichts mehr offen |
 | Verbindungen | `ssh` mit Schlüsseln, einem ssh-agent oder einem Passwort (`-k` oder `ansible_password`, braucht OpenSSH 8.4 oder neuer), `local`, sowie `network_cli`, `netconf` und `httpapi` für Netzwerkgeräte | andere Connection-Plugins, Windows |
-| Rechteausweitung | `become` über `sudo` oder `su`, mit oder ohne Passwort | `doas` und andere Methoden |
+| Rechteausweitung | `become` über `sudo` oder `su`, mit oder ohne Passwort; `runas` auf Windows-Hosts | `doas` und andere Methoden |
 | Templating | Jinja2 mit den Filtern, Tests und Lookups von Ansible, `!unsafe`, Filter und Lookups aus Collections | einige Filterargumente, aufgeführt unter [Templating](/de/docs/variables/templating/) |
 | Laufmodi | normale Läufe, [`--check` und `--diff`](/de/docs/playbooks/check-and-diff/), [Vault](/de/docs/variables/vault/), `--start-at-task`, `--step`, die vier Auflistungsbefehle | nichts mehr offen |
 
@@ -97,7 +97,7 @@ Die Vorabprüfung bricht den Lauf vor der ersten Verbindung ab, vor jedem Banner
 | Ein eingebautes Modul, das dieses Release nicht mitbringt | `module 'x' is not available in this release` | 4 |
 | Ein Modul oder eine Collection, die sich nicht auflösen lässt, als Schlüssel der Task geschrieben (in `action:` oder `local_action:` genannt, scheitert die Task erst beim Ausführen, mit `Cannot resolve 'x' to an action or module.`) | `couldn't resolve module/action 'x' ...`, mit dem Installationsbefehl für eine fehlende Collection | 4 |
 | Ein Collection-Modul, das ein Action-Plugin für Windows braucht | `module 'x' needs an action plugin from its collection, which this release does not run` | 4 |
-| Eine `become_method` außer `sudo` und `su` | `become_method 'x' is not supported yet` | 2 |
+| Eine `become_method` außer `sudo`, `su` und `runas` | `become_method 'x' is not supported yet` | 2 |
 | Eine Rolle in `roles:` oder `import_role`, die niemand findet | `the role 'x' was not found in ...` | 1 |
 
 Die Ablehnung bei `pause` gilt nur für einen Schritt, der immer läuft. Ein `when`, ein `loop` oder ein `rescue` darum herum verschiebt die Prüfung auf den Moment, in dem das `pause` erreicht wird. Ein Lauf, den die Prüfung abbricht, endet mit Exit-Code 4, dem Code, den Ansible für ein Playbook verwendet, das es nicht laden kann. [Exit-Codes](/de/docs/reference/exit-codes/) listet jeden Code auf.

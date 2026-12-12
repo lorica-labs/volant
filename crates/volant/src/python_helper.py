@@ -1862,6 +1862,9 @@ def owned_connection(link, context, task, task_vars, templar, kept=None):
     task_keys["timeout"] = context.timeout
     if context.become and not task_keys.get("become_user"):
         task_keys["become_user"] = context.become_user
+    # The controller settles the flags the link escalates with, as it settles the user.
+    if context.become and not task_keys.get("become_flags") and context.become_flags:
+        task_keys["become_flags"] = context.become_flags
     if context.password:
         task_keys["password"] = context.password
     task_keys.pop("retries", None)

@@ -151,11 +151,7 @@ fn row(category: &str, name: &str, status: Status, note: &str) -> Row {
 }
 
 /// Names outside this milestone, with why. Decided here, never on the page.
-const LATER: &[(&str, &str, &str)] = &[
-    ("become", "runas", "Windows"),
-    ("shell", "cmd", "Windows"),
-    ("shell", "powershell", "Windows"),
-];
+const LATER: &[(&str, &str, &str)] = &[];
 
 /// ansible-core's own connections that run as they are in the Python helper, with the libraries
 /// of the runtime's `windows` extras.
@@ -164,6 +160,9 @@ const WINDOWS_CONNECTIONS: [&str; 2] = ["psrp", "winrm"];
 /// The note of a connection in [`WINDOWS_CONNECTIONS`].
 const WINDOWS_NOTE: &str =
     "ansible-core's plugin, run in the Python helper; needs the windows runtime extras";
+
+/// The note of the escalation and the shells only a connection in [`WINDOWS_CONNECTIONS`] uses.
+const OVER_WINDOWS: &str = "ansible-core's plugin, over the winrm or psrp connection";
 
 /// The note of a collection module or action plugin that needs a network device.
 const DEVICE: &str = "needs a device: runs over ansible-core's persistent connection";
@@ -400,7 +399,7 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
         ("inventory", |n: &str| {
             volant::inventory::plugin_names().any(|p| p == n)
         }),
-        ("shell", |n: &str| n == "sh"),
+        ("shell", |n: &str| matches!(n, "sh" | "cmd" | "powershell")),
         ("vars", |n: &str| n == "host_group_vars"),
         ("cache", |n: &str| n == "memory" || n == "jsonfile"),
         ("callback", |n: &str| {
@@ -427,6 +426,9 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
                 }
                 ("connection", name, _) if WINDOWS_CONNECTIONS.contains(&name) => {
                     (Status::Runs, WINDOWS_NOTE.to_string())
+                }
+                ("become", "runas", _) | ("shell", "cmd" | "powershell", _) => {
+                    (Status::Runs, OVER_WINDOWS.to_string())
                 }
                 ("connection", "paramiko_ssh" | "_paramiko_ssh", Status::Runs) => (
                     Status::Runs,

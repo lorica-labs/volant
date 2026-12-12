@@ -104,6 +104,12 @@ fn play_context_of(ctx: &Context<'_>, running: &Map<String, Value>) -> Value {
         play_context["become"] = json!(true);
         play_context["become_method"] = json!(method);
         play_context["become_user"] = json!(user);
+        if let Some(flags) = &ctx.link.become_flags {
+            play_context["become_flags"] = json!(flags);
+        }
+        if let Some(password) = &ctx.link.become_password {
+            play_context["become_pass"] = json!(password);
+        }
     }
     play_context
 }

@@ -1,5 +1,5 @@
 ---
-sourceHash: da02460d308f
+sourceHash: 1e492168f34d
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -321,7 +321,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  提升权限的方法：`sudo` 或 `su`。其他方法会让运行在开始前就停止。
+  提升权限的方法：`sudo` 或 `su`，Windows 主机上为 `runas`。其他方法会让运行在开始前就停止。
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">

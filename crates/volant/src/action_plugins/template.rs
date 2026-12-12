@@ -289,7 +289,15 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
                 format!("could not render {src}: {err}")
             }
         })?;
-    let bytes = encode(&out, encoding.as_deref().unwrap_or("utf-8"))?;
+    // A character the codec cannot hold is an error the reference does not catch, so its block
+    // says `Task failed: ` and the message with no `Action failed: ` between.
+    let bytes = encode(&out, encoding.as_deref().unwrap_or("utf-8")).map_err(|err| {
+        if err.contains(" codec can't encode ") {
+            format!("Task failed: {err}")
+        } else {
+            err
+        }
+    })?;
 
     let mut args: Map<String, Value> = args
         .iter()

@@ -1,5 +1,5 @@
 ---
-sourceHash: 6874b1c1e49e
+sourceHash: 354f9eb044e6
 title: Templating
 description: Jinja2 auf dem Controller, der strikte Modus, Bedingungen, die Filter, Tests und Lookups von Volant und wie Template-Dateien gerendert werden.
 ---
@@ -150,7 +150,7 @@ Die erste Zeile einer Template-Datei kann die Optionen überschreiben. Sie begin
 
 Die Schlüssel sind die sechs Trennzeichen, `trim_blocks`, `lstrip_blocks`, `newline_sequence` und `keep_trailing_newline`. Die Zeile schlägt die Optionen des Tasks. Ein falscher Schlüssel, ein falscher Typ oder zwei gleiche Startstrings lassen das Rendern mit der Meldung von ansible-core fehlschlagen. Die Zeile wird aus der Ausgabe entfernt. Ein `#jinja2:`, das nicht ganz am Anfang der Datei steht, ist einfacher Text.
 
-`output_encoding` schreibt UTF-8, UTF-8 mit Signatur, Latin-1, ASCII, cp1252, ISO 8859-15, UTF-16 und UTF-32, unter den Namen und Aliasen, die Python kennt (`latin-1`, `iso8859_1`, `utf_16_le`, `windows-1252`). UTF-16 und UTF-32 ohne Bytereihenfolge schreiben eine Byte-Order-Mark und dann Little-Endian. Ein Zeichen, das die Kodierung nicht enthalten kann, lässt den Task mit der Meldung von Python fehlschlagen, die das Zeichen und seine Position nennt. Jede andere Kodierung wird namentlich abgelehnt.
+`output_encoding` schreibt UTF-8, UTF-8 mit Signatur, Latin-1, ASCII, cp1252, ISO 8859-15, Shift JIS, UTF-16 und UTF-32, unter den Namen und Aliasen, die Python kennt (`latin-1`, `iso8859_1`, `utf_16_le`, `windows-1252`). UTF-16 und UTF-32 ohne Bytereihenfolge schreiben eine Byte-Order-Mark und dann Little-Endian. Ein Zeichen, das die Kodierung nicht enthalten kann, lässt den Task mit der Meldung von Python fehlschlagen, die das Zeichen und seine Position nennt. Jede andere Kodierung wird namentlich abgelehnt.
 
 Der eigene abschließende Zeilenumbruch der Datei bleibt beim Rendern erhalten. [Action-Plugins](/de/docs/internals/action-plugins/#template) behandelt den Rest dessen, was das Modul `template` tut.
 

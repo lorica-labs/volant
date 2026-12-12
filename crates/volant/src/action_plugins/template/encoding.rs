@@ -14,6 +14,7 @@ enum Codec {
     Ascii,
     Cp1252,
     Latin9,
+    ShiftJis,
     Utf16(Order),
     Utf32(Order),
 }
@@ -70,6 +71,11 @@ const NAMES: &[(&str, Codec)] = &[
     ("iso_8859_15", Codec::Latin9),
     ("l9", Codec::Latin9),
     ("latin9", Codec::Latin9),
+    ("shift_jis", Codec::ShiftJis),
+    ("csshiftjis", Codec::ShiftJis),
+    ("shiftjis", Codec::ShiftJis),
+    ("sjis", Codec::ShiftJis),
+    ("s_jis", Codec::ShiftJis),
     ("utf_16", Codec::Utf16(Order::Marked)),
     ("u16", Codec::Utf16(Order::Marked)),
     ("utf16", Codec::Utf16(Order::Marked)),
@@ -160,21 +166,29 @@ pub(super) fn encode(text: &str, name: &str) -> Result<Vec<u8>, String> {
             };
             format!(
                 "output_encoding '{shown}' is not supported yet on 'template': only utf-8, \
-                 utf-8-sig, latin-1, ascii, cp1252, iso-8859-15, utf-16 and utf-32 are"
+                 utf-8-sig, latin-1, ascii, cp1252, iso-8859-15, shift_jis, utf-16 and utf-32 are"
             )
         });
     };
     encode_with(codec, text)
 }
 
+/// The codec the filters (`b64encode`, `encode`) know by `name`: Shift JIS is written by
+/// `output_encoding` only, so they refuse it by name.
+fn filter_codec(name: &str) -> Result<Codec, String> {
+    codec_of(name)
+        .filter(|codec| *codec != Codec::ShiftJis)
+        .ok_or_else(|| unknown(name))
+}
+
 /// `text.encode(name)`, Python's error for a name it does not know included.
 pub(crate) fn encode_text(text: &str, name: &str) -> Result<Vec<u8>, String> {
-    encode_with(codec_of(name).ok_or_else(|| unknown(name))?, text)
+    encode_with(filter_codec(name)?, text)
 }
 
 /// `bytes.decode(name)`.
 pub(crate) fn decode_text(bytes: &[u8], name: &str) -> Result<String, String> {
-    let codec = codec_of(name).ok_or_else(|| unknown(name))?;
+    let codec = filter_codec(name)?;
     decode::decode(bytes, codec)
 }
 
@@ -228,6 +242,7 @@ fn encode_with(codec: Codec, text: &str) -> Result<Vec<u8>, String> {
         }),
         Codec::Cp1252 => narrow(text, "charmap", UNDEFINED, cp1252),
         Codec::Latin9 => narrow(text, "charmap", UNDEFINED, latin9),
+        Codec::ShiftJis => sjis::encode(text),
         Codec::Utf16(order) => Ok(wide(text, order, false)),
         Codec::Utf32(order) => Ok(wide(text, order, true)),
     }
@@ -311,17 +326,29 @@ fn narrow(
             at += 1;
             continue;
         }
-        let end = (at..chars.len())
-            .find(|&i| byte(chars[i]).is_some())
-            .unwrap_or(chars.len());
-        let what = if end - at == 1 {
-            format!("character {} in position {at}", escape(chars[at]))
-        } else {
-            format!("characters in position {at}-{}", end - 1)
-        };
-        return Err(format!("'{codec}' codec can't encode {what}: {reason}"));
+        return Err(refused(&chars, at, codec, reason, |c| byte(c).is_some()));
     }
     Ok(out)
+}
+
+/// Python's error for the characters from `at` on that the codec has no bytes for: those up to
+/// the first one `holds`.
+fn refused(
+    chars: &[char],
+    at: usize,
+    codec: &str,
+    reason: &str,
+    holds: impl Fn(char) -> bool,
+) -> String {
+    let end = (at..chars.len())
+        .find(|&i| holds(chars[i]))
+        .unwrap_or(chars.len());
+    let what = if end - at == 1 {
+        format!("character {} in position {at}", escape(chars[at]))
+    } else {
+        format!("characters in position {at}-{}", end - 1)
+    };
+    format!("'{codec}' codec can't encode {what}: {reason}")
 }
 
 /// Python's `\xNN`, `\uNNNN` or `\UNNNNNNNN` spelling of a character in an error text.
@@ -367,5 +394,6 @@ fn wide(text: &str, order: Order, four: bool) -> Vec<u8> {
 }
 
 mod decode;
+mod sjis;
 #[cfg(test)]
 mod tests;

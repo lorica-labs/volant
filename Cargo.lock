@@ -1342,6 +1342,7 @@ dependencies = [
  "blake3",
  "clap",
  "ctr",
+ "encoding_rs",
  "fancy-regex",
  "flate2",
  "hmac",

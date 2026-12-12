@@ -1,0 +1,27 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - ansible.builtin.copy:
+        content: "hello\n"
+        dest: "{{ playbook_dir }}/src.txt"
+        mode: "0644"
+    - ansible.builtin.fetch:
+        src: "{{ playbook_dir }}/src.txt"
+        dest: "{{ playbook_dir }}/out/"
+      register: first
+    - ansible.builtin.debug:
+        var: first
+    - ansible.builtin.fetch:
+        src: "{{ playbook_dir }}/src.txt"
+        dest: "{{ playbook_dir }}/out/"
+      register: again
+    - ansible.builtin.debug:
+        var: again
+    - ansible.builtin.fetch:
+        src: "{{ playbook_dir }}/src.txt"
+        dest: "{{ playbook_dir }}/out/flat.txt"
+        flat: true
+        validate_checksum: false
+      register: flat
+    - ansible.builtin.debug:
+        msg: "{{ flat.md5sum }} {{ flat.changed }}"

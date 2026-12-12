@@ -522,6 +522,8 @@ fn a_file_is_written_under_its_host_and_left_alone_once_there() {
     let dest = dir.join("fetched");
     let data = b"{{ 1 + 1 }}\n";
     let sum = sha1_hex(data);
+    // The MD5 of `{{ 1 + 1 }}\n`.
+    let md5 = "f02ce26468b57a0756d332b46b3d3d1a";
     let args = json!({"src": "/tmp/v/d/one.txt", "dest": dest.display().to_string()});
     let file = dest.join("probe-hostname/tmp/v/d/one.txt");
 
@@ -540,7 +542,7 @@ fn a_file_is_written_under_its_host_and_left_alone_once_there() {
     assert_eq!(
         result,
         json!({"changed": true, "checksum": sum, "dest": file.display().to_string(),
-               "md5sum": null, "remote_checksum": sum, "remote_md5sum": null})
+               "md5sum": md5, "remote_checksum": sum, "remote_md5sum": null})
     );
     assert_eq!(std::fs::read(&file).unwrap(), data);
     assert_eq!(temps(file.parent().unwrap()), Vec::<PathBuf>::new());
@@ -551,7 +553,7 @@ fn a_file_is_written_under_its_host_and_left_alone_once_there() {
     assert_eq!(
         result,
         json!({"changed": false, "checksum": sum, "dest": file.display().to_string(),
-               "file": "/tmp/v/d/one.txt", "md5sum": null, "remote_checksum": null})
+               "file": "/tmp/v/d/one.txt", "md5sum": md5})
     );
 }
 

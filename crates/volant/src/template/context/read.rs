@@ -146,21 +146,22 @@ impl Context {
         // the failures of its variable, and takes only those.
         let earlier = self.failure.lock().expect("template failure").take();
         let earlier_failed = self.failed.swap(false, Ordering::Relaxed);
-        let earlier_vaults = std::mem::take(&mut *self.vaults.lock().expect("template vaults"));
+        let earlier_held = std::mem::take(&mut *self.held.lock().expect("template held values"));
         // The render under way keeps what it has read so far; the nested one starts clean so that
         // it can tell whether this variable's own text came from a host.
         let before = self.tainted.swap(false, Ordering::Relaxed);
         let mut from_host = false;
-        let rendered = self
-            .templar
-            .render_read(raw, tree, &ctx, &self.tainted, &mut from_host);
+        let rendered = crate::template::vm::apart(|| {
+            self.templar
+                .render_read(raw, tree, &ctx, &self.tainted, &mut from_host)
+        });
         from_host |= self.tainted.load(Ordering::Relaxed);
         self.tainted.store(before || from_host, Ordering::Relaxed);
         self.resolving.lock().expect("template resolving").pop();
         {
-            let mut vaults = self.vaults.lock().expect("template vaults");
-            let later = std::mem::replace(&mut *vaults, earlier_vaults);
-            vaults.extend(later);
+            let mut held = self.held.lock().expect("template held values");
+            let later = std::mem::replace(&mut *held, earlier_held);
+            held.extend(later);
         }
         if earlier_failed {
             *self.failure.lock().expect("template failure") = earlier;
@@ -198,6 +199,23 @@ impl Context {
                 }
             }
             Err(error) => {
+                let class = if error.0.starts_with("Syntax error in template") {
+                    "AnsibleTemplateSyntaxError"
+                } else if super::super::bridged::is_plugin_failure(&error.0) {
+                    super::held::PLUGIN_FAILED
+                } else {
+                    "AnsibleTemplateError"
+                };
+                if let Some(marker) = self.captured(class, error.0.clone(), error.clone()) {
+                    return (marker, false);
+                }
+                // A syntax error is placed in the variable's template, under the value.
+                if class == "AnsibleTemplateSyntaxError" {
+                    let written = raw
+                        .as_str()
+                        .and_then(|text| crate::template::written::written_at(key, text));
+                    crate::template::written::set_inner(Some((error.0.clone(), written)));
+                }
                 self.fail(error);
                 (minijinja::Value::UNDEFINED, false)
             }
@@ -323,6 +341,6 @@ pub(in crate::template) fn take_failure(ctx: &minijinja::Value) -> Option<Templa
         return None;
     }
     let failure = ctx.failure.lock().expect("template failure").take();
-    let vault = ctx.untaken_vault();
-    failure.or(vault)
+    let held = ctx.untaken();
+    failure.or(held)
 }

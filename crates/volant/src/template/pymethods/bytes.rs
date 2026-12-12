@@ -351,6 +351,12 @@ pub(crate) fn unstored(said: &str) -> Option<String> {
     })
 }
 
+/// Notes `said`, a refusal worded as ansible-core's, as one about the value whose `repr` is
+/// `repr`: the reference shows that value under it.
+pub(crate) fn note_unstored(said: &str, repr: String) {
+    UNSTORED.with(|u| *u.borrow_mut() = Some((said.to_string(), repr)));
+}
+
 /// The message of a result that cannot become JSON: the refusal to store a type is worded as
 /// ansible-core words it, any other failure as a conversion.
 pub(crate) fn result_error(error: &str) -> String {

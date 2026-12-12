@@ -204,5 +204,9 @@ const MKMAP_KEY: &str = "volant::mkmap";
 /// variable `q`.
 pub(crate) const QUERY_KEY: &str = "volant::query";
 
+/// The global that code holding `ansible._protomatter.dump_object` or `true_type` calls first, see
+/// [`vm::route_calls`]: from then on a plugin's error is a marker those filters read.
+const CAPTURE_KEY: &str = "volant::capture";
+
 #[cfg(test)]
 mod tests;

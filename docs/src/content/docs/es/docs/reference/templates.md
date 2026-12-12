@@ -222,7 +222,7 @@ Un host administrado tampoco puede cambiar sus propios ajustes de conexión medi
 
 ## Los plugins de `ansible._protomatter`
 
-ansible-core tiene algunos filtros y tests bajo `ansible._protomatter` para sus propias pruebas de integración: `origin`, `tag_names`, `tagged`, `tagged_with`, `apply_trust`, `dump_object`, `finalize`, `python_literal_eval`, `true_type` y `unmask`. Volant también los tiene, para que esas pruebas se ejecuten contra él. Muestran lo que Volant sabe de un valor, como el archivo y la línea donde se escribió. No son una interfaz pública, ni en ansible-core ni en Volant, y pueden cambiar en cualquier versión.
+ansible-core tiene algunos filtros y tests bajo `ansible._protomatter` para sus propias pruebas de integración: `origin`, `tag_names`, `tagged`, `tagged_with`, `apply_trust`, `dump_object`, `finalize`, `python_literal_eval`, `true_type` y `unmask`. Volant también los tiene, para que esas pruebas se ejecuten contra él. Muestran lo que Volant sabe de un valor, como el archivo y la línea donde se escribió. No son una interfaz pública, ni en ansible-core ni en Volant, y pueden cambiar en cualquier versión. Como en ansible-core, un error dentro de una expresión que leen `dump_object` o `true_type`, como un lookup fallido o una variable cuyo template no se analiza, se convierte en un marcador: `dump_object` da `{"exception": ...}` con el `message` del error, `true_type` responde `CapturedExceptionMarker`, y si nada lo lee la tarea sigue fallando con el error.
 
 ## Límites de YAML
 

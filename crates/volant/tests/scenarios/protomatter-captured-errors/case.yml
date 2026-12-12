@@ -1,0 +1,6 @@
+# An error inside an expression that `ansible._protomatter.dump_object` or `true_type` reads
+# becomes a marker those filters lay out, and a lookup's `PluginInfo` stays one; an error nothing
+# reads still fails the task, and `from_json`, `undef` and a syntax error are worded as in Python.
+args: [-i, inv.ini, play.yml]
+stderr: true
+needs: [ansible-core]

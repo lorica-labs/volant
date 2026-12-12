@@ -222,7 +222,7 @@ Volant 按变量而不是按字符串跟踪信任。Ansible 给每个字符串�
 
 ## `ansible._protomatter` 插件
 
-ansible-core 在 `ansible._protomatter` 下保留了几个过滤器和测试，供它自己的集成测试使用：`origin`、`tag_names`、`tagged`、`tagged_with`、`apply_trust`、`dump_object`、`finalize`、`python_literal_eval`、`true_type` 和 `unmask`。Volant 也提供它们，让这些测试可以在 Volant 上运行。它们显示 Volant 对一个值所知道的信息，例如写下它的文件和行。无论在 ansible-core 还是 Volant 中，它们都不是公开接口，任何版本都可能改变。
+ansible-core 在 `ansible._protomatter` 下保留了几个过滤器和测试，供它自己的集成测试使用：`origin`、`tag_names`、`tagged`、`tagged_with`、`apply_trust`、`dump_object`、`finalize`、`python_literal_eval`、`true_type` 和 `unmask`。Volant 也提供它们，让这些测试可以在 Volant 上运行。它们显示 Volant 对一个值所知道的信息，例如写下它的文件和行。无论在 ansible-core 还是 Volant 中，它们都不是公开接口，任何版本都可能改变。 与 ansible-core 一样，`dump_object` 或 `true_type` 读取的表达式中的错误（例如失败的 lookup，或模板无法解析的变量）会变成标记：`dump_object` 给出带有错误 `message` 的 `{"exception": ...}`，`true_type` 返回 `CapturedExceptionMarker`；若没有任何东西读取它，任务仍以该错误失败。
 
 ## YAML 的限制
 

@@ -49,6 +49,7 @@ pub mod playbook;
 pub mod preflight;
 pub(crate) mod profile;
 pub(crate) mod prompt;
+pub(crate) mod pyjson;
 pub(crate) mod python;
 pub(crate) mod render;
 pub(crate) mod roles;

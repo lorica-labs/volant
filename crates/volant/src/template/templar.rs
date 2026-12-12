@@ -349,6 +349,15 @@ impl Templar {
             return Err(error);
         }
         let mut value = value.map_err(|e| super::order::tagged(named(e, expr, ctx), expr, ctx))?;
+        // A lazy value handed back as it is: what stands in for it here is never read.
+        if super::context::pass_lazy(ctx, &value) {
+            return Ok(Value::Null);
+        }
+        // Leaving the template system: a lazy value becomes plain data here, its members read,
+        // so that what follows finds and marks an undefined member as in any list or mapping.
+        if let Some(plain) = super::context::materialized(&value) {
+            value = plain;
+        }
         if omit && !value.is_undefined() {
             value = without_undefined(&value);
         }
@@ -356,7 +365,12 @@ impl Templar {
         // comparing, ...); an attribute lookup that never gets used stays a lazy Undefined, alone
         // or inside a list or mapping, that serde_json would otherwise turn into `null`. Force
         // the same error here.
-        if holds_undefined(&value) {
+        let undefined = holds_undefined(&value);
+        // Looking for one renders the members of a lazy value: a failure of one is the answer.
+        if let Some(error) = take_failure(ctx) {
+            return Err(error);
+        }
+        if undefined {
             let failed = named(
                 convert_error(minijinja::Error::from(ErrorKind::UndefinedError)),
                 expr,
@@ -381,8 +395,14 @@ impl Templar {
             value = kept;
         }
         super::tagged::set_result(ctx, Some(&value));
-        super::pymethods::bytes::to_json(&value)
-            .map_err(|e| TemplateError(super::pymethods::bytes::result_error(&e)))
+        let out = super::pymethods::bytes::to_json(&value)
+            .map_err(|e| TemplateError(super::pymethods::bytes::result_error(&e)))?;
+        // The members of a lazy value render as the value is written out: a failure of one is
+        // the expression's.
+        if let Some(error) = take_failure(ctx) {
+            return Err(error);
+        }
+        Ok(out)
     }
 
     /// A `when` clause. Ansible accepts `{{ }}` around it with a warning; the result must be a

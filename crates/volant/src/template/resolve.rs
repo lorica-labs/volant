@@ -174,9 +174,19 @@ impl Templar {
         if let Some(kept) = key.and_then(|key| self.memo().get(key)) {
             return (kept.value, kept.tree, kept.from_host);
         }
+        // A list or mapping is read lazily, a member when something reads it, and so is a
+        // variable that is one: rendering them here would render every member, read or not.
+        let as_written = || (value.clone(), Some(tree.clone()), false);
+        if value.is_array() || value.is_object() {
+            return as_written();
+        }
         let mut any = false;
-        let (rendered, fresh) =
-            self.render_value_lenient(value, Some(tree), ctx, tainted, &mut any);
+        let ((rendered, fresh), lazy) = super::context::passing_lazy(ctx, || {
+            self.render_value_lenient(value, Some(tree), ctx, tainted, &mut any)
+        });
+        if lazy.is_some() {
+            return as_written();
+        }
         // A render that failed leaves the value as written: it runs again next time, where its
         // failure is the reader's.
         if let Some(key) = key

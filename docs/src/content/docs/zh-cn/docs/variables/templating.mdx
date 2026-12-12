@@ -56,7 +56,7 @@ tasks:
       msg: "{{ url | length }} {{ port | int + 1 }}"   # 25 8081
 ```
 
-这适用于 play、块和 task 的 `vars`、`group_vars`、role 的 defaults、`vars_files`、`include_vars` 和额外变量，也适用于包含模板的列表或映射。渲染失败的成员，在有东西读取它之前不会抛出任何错误。
+这适用于 play、块和 task 的 `vars`、`group_vars`、role 的 defaults、`vars_files`、`include_vars` 和额外变量，也适用于包含模板的列表或映射。这样的列表或映射中的成员只在被读取时才渲染，因此没有被读取的成员不会抛出错误，也不会执行任何 lookup，即使通过另一个持有整个值的变量也是如此。输出整个值时（例如 `debug: var=` 或任务参数），会读取所有成员。
 
 读取一个没有值的名字的变量，自己也没有值：`default` 和 `is defined` 把它看作未定义。读取自身的变量，无论是直接还是通过其他变量，都会失败，并给出 `Recursive loop detected in template: maximum recursion depth exceeded`，在 `default` 后面也一样，与 ansible-core 一致。
 

@@ -1,0 +1,27 @@
+- hosts: localhost
+  gather_facts: false
+  vars:
+    tripwire: "{{ playbook_dir }}/bang"
+    top_level: "{{ intermediate }}"
+    intermediate: "{{ lowest }}"
+    lowest:
+      key1: static data
+      key2:
+        sub:
+          trip: '{{ lookup("pipe", "touch " ~ tripwire) }}'
+      listed: ["{{ 1 + 1 }}", '{{ lookup("pipe", "touch " ~ tripwire) }}']
+  tasks:
+    - set_fact:
+        read: "{{ top_level.key1 }} {{ intermediate.listed[0] }} {{ lowest.listed | length }}"
+    - stat:
+        path: "{{ tripwire }}"
+      register: before
+    - debug:
+        msg: "{{ read }} {{ before.stat.exists }}"
+    - debug:
+        var: top_level
+    - stat:
+        path: "{{ tripwire }}"
+      register: after
+    - debug:
+        msg: "{{ after.stat.exists }}"

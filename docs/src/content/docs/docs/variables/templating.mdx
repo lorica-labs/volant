@@ -55,7 +55,7 @@ tasks:
       msg: "{{ url | length }} {{ port | int + 1 }}"   # 25 8081
 ```
 
-This holds in play, block and task `vars`, `group_vars`, role defaults, `vars_files`, `include_vars` and extra vars, and for a list or mapping that holds templates. A member that fails to render raises nothing until something reads it.
+This holds in play, block and task `vars`, `group_vars`, role defaults, `vars_files`, `include_vars` and extra vars, and for a list or mapping that holds templates. A member of such a list or mapping renders only when something reads it, so a member nothing reads raises nothing and runs no lookup, even through another variable that holds the whole value. Writing the value out, as `debug: var=` or a task's arguments do, reads every member.
 
 A variable that reads a name with no value has none either: `default` and `is defined` see it as undefined. A variable that reads itself, directly or through others, fails with `Recursive loop detected in template: maximum recursion depth exceeded`, also behind `default`, as in ansible-core.
 

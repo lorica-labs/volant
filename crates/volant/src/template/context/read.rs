@@ -137,6 +137,9 @@ impl Context {
         raw: &Value,
         tree: Option<&TagTree>,
     ) -> (minijinja::Value, bool) {
+        if raw.is_array() || raw.is_object() {
+            return (super::lazy::Lazy::value(self, key, raw, tree), true);
+        }
         {
             let mut stack = self.resolving.lock().expect("template resolving");
             if stack.len() >= MAX_RESOLVING || stack.iter().any(|name| name == key) {
@@ -156,9 +159,12 @@ impl Context {
         // it can tell whether this variable's own text came from a host.
         let before = self.tainted.swap(false, Ordering::Relaxed);
         let mut from_host = false;
-        let rendered = crate::template::vm::apart(|| {
-            self.templar
-                .render_read(raw, tree, &ctx, &self.tainted, &mut from_host)
+        // A variable that is another one holding a lazy value is that value, still lazy.
+        let (rendered, passed) = super::lazy::passing(&ctx, || {
+            crate::template::vm::apart(|| {
+                self.templar
+                    .render_read(raw, tree, &ctx, &self.tainted, &mut from_host)
+            })
         });
         from_host |= self.tainted.load(Ordering::Relaxed);
         self.tainted.store(before || from_host, Ordering::Relaxed);
@@ -178,6 +184,9 @@ impl Context {
                 .expect("template soiled")
                 .insert(key.to_string());
             self.any_soiled.store(true, Ordering::Relaxed);
+        }
+        if let Some(lazy) = passed {
+            return (lazy, true);
         }
         match rendered {
             Ok((value, tree)) => (self.registry.keeping(&value, tree.as_ref()), true),
@@ -225,6 +234,28 @@ impl Context {
                 (minijinja::Value::UNDEFINED, false)
             }
         }
+    }
+
+    /// A member of a lazy value, named by the path to it: rendered as a variable is when it holds
+    /// a template, as it is otherwise, and kept for the rest of the render either way.
+    pub(super) fn member(
+        self: &Arc<Self>,
+        name: &str,
+        raw: &Value,
+        tree: Option<&TagTree>,
+    ) -> minijinja::Value {
+        if let Some(value) = self.memo.lookup(name) {
+            return value;
+        }
+        let (value, keep) = if holds_trusted_template(raw, tree) {
+            self.resolve(name, raw, tree)
+        } else {
+            (self.registry.keeping(raw, tree), true)
+        };
+        if keep {
+            self.memo.store(name, &value);
+        }
+        value
     }
 
     pub(super) fn read(self: &Arc<Self>, key: &str) -> Option<(minijinja::Value, bool)> {

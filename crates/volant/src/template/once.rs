@@ -126,6 +126,9 @@ impl Templar {
                     super::tagged::set_result(ctx, Some(&value));
                     let value = super::pymethods::bytes::to_json(&value)
                         .map_err(|e| TemplateError(super::pymethods::bytes::result_error(&e)))?;
+                    if let Some(error) = take_failure(ctx) {
+                        return Err(error);
+                    }
                     return Ok(with_line_ends(value, text));
                 }
                 Node::Text => {}

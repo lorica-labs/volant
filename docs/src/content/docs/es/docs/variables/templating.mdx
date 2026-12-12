@@ -56,7 +56,7 @@ tasks:
       msg: "{{ url | length }} {{ port | int + 1 }}"   # 25 8081
 ```
 
-Esto vale en las `vars` de play, de bloque y de tarea, en `group_vars`, en los defaults de rol, en `vars_files`, en `include_vars` y en las variables extra, y para una lista o un mapa que contenga plantillas. Un miembro que no se renderiza no lanza nada hasta que algo lo lee.
+Esto vale en las `vars` de play, de bloque y de tarea, en `group_vars`, en los defaults de rol, en `vars_files`, en `include_vars` y en las variables extra, y para una lista o un mapa que contenga plantillas. Un miembro de esa lista o ese mapa solo se renderiza cuando algo lo lee, así que un miembro que nada lee no lanza nada ni ejecuta ningún lookup, tampoco a través de otra variable que contenga el valor entero. Escribir el valor, como hacen `debug: var=` o los argumentos de una tarea, lee todos los miembros.
 
 Una variable que lee un nombre sin valor tampoco tiene valor: `default` e `is defined` la ven como sin definir. Una variable que se lee a sí misma, directamente o a través de otras, falla con `Recursive loop detected in template: maximum recursion depth exceeded`, también detrás de `default`, como en ansible-core.
 

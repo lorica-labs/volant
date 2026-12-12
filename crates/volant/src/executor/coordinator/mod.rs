@@ -108,6 +108,7 @@ pub(super) async fn run_batch(
         },
         turns: crate::executor::driver::Turns::default(),
         play_vars: play.vars.clone(),
+        play_name: play.name.clone(),
         vars_files: vars_files.clone(),
         all_play_hosts: all.into(),
         r#become: (play.r#become, play.deferred.r#become.clone()),

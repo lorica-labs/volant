@@ -66,15 +66,20 @@ impl Bytes {
         out
     }
 
-    /// The bytes as the text a result shows, which is how ansible-core reads them.
-    pub(crate) fn text(&self) -> Result<&str, String> {
-        std::str::from_utf8(&self.0).map_err(|e| {
-            format!(
-                "bytes that are not UTF-8 cannot be a result: {} is not valid at byte {}",
-                self.python_repr(),
-                e.valid_up_to()
-            )
-        })
+    /// The bytes as the text a result shows. ansible-core decodes them with `surrogateescape`,
+    /// and its display prints `?` for each byte that is not UTF-8, with a warning once: the
+    /// text here holds that `?` already.
+    pub(crate) fn text(&self) -> std::borrow::Cow<'_, str> {
+        if let Ok(text) = std::str::from_utf8(&self.0) {
+            return text.into();
+        }
+        let mut out = String::with_capacity(self.0.len());
+        for chunk in self.0.utf8_chunks() {
+            out.push_str(chunk.valid());
+            out.extend(std::iter::repeat_n('?', chunk.invalid().len()));
+        }
+        super::super::filters::surrogates::warn_replaced();
+        out.into()
     }
 }
 
@@ -378,7 +383,7 @@ fn settle(value: &Value) -> Result<Value, String> {
         if let Some(kept) = ops::kept(bytes) {
             return Ok(kept);
         }
-        return bytes.text().map(Value::from);
+        return Ok(Value::from(bytes.text().as_ref()));
     }
     if !holds(value) {
         return Ok(value.clone());

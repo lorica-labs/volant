@@ -46,10 +46,7 @@ pub(super) fn environment(base_dir: PathBuf, bridge: Option<&Arc<Bridge>>) -> En
         }
         // Bytes print as the text they hold, as ansible-core joins them into the text.
         if let Some(bytes) = super::pymethods::bytes::of(value) {
-            let text = bytes
-                .text()
-                .map_err(|e| minijinja::Error::new(ErrorKind::InvalidOperation, e))?;
-            return out.write_str(text).map_err(|_| {
+            return out.write_str(&bytes.text()).map_err(|_| {
                 minijinja::Error::new(ErrorKind::WriteFailure, "failed to write output")
             });
         }

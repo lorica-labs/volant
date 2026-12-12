@@ -15,7 +15,7 @@ mod json;
 mod ordering;
 mod python;
 mod regex;
-mod surrogates;
+pub(super) mod surrogates;
 mod text;
 
 use collections::{SetFilter, combine, dict2items, extract, flatten, items2dict, set_filter};

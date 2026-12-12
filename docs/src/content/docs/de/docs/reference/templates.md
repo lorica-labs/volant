@@ -1,5 +1,5 @@
 ---
-sourceHash: fea4b84f783c
+sourceHash: 2ded6b83d7e3
 title: Referenz der Template-Sprache
 description: Die Python-Methoden, String-Regeln, regulären Ausdrücke und Grenzen des Jinja2 von Volant, mit jedem Unterschied zu ansible-core.
 ---
@@ -255,5 +255,5 @@ Volant lehnt einen YAML-Text ab, den es nicht ohne Risiko laden kann. Der Fehler
 
 - Ein Bytes-Wert, den eine Variable hält (`set_fact`, `vars:`), wird als sein Text gespeichert: Sein `| length` zählt Zeichen, und `.decode()` schlägt fehl.
 - `fromhex`, `maketrans` und `translate` schlagen mit ihrem Namen fehl.
-- Ein Bytes-Wert, der kein UTF-8 ist, kann weder ein Ergebnis sein noch in Text ausgegeben werden: ansible-core gibt stattdessen `?` aus. `to_yaml`, `dict2items`, `flatten`, `hash`, `checksum`, `md5`, `sha1` und jeder Filter, der in Python läuft, lehnen Bytes mit Namen ab.
+- Ein Bytes-Wert, der kein UTF-8 ist, wird zu Text mit einem `?` für jedes ungültige Byte, wie ansible-core ihn ausgibt. ansible-core behält die Bytes, bis es sie ausgibt, und Volant gibt die Warnung schon beim Erzeugen des Texts aus, auch für einen Wert, der nie ausgegeben wird. `to_yaml`, `dict2items`, `flatten`, `hash`, `checksum`, `md5`, `sha1` und jeder Filter, der in Python läuft, lehnen Bytes mit Namen ab.
 - `encode` und `decode` lehnen die Kodierungen, die nicht oben aufgeführt sind (`cp1252`, `shift_jis`), `decode` von `utf-16` und `utf-32` und die Fehlerbehandlungen `namereplace`, `surrogateescape` und `surrogatepass` bei `decode` mit Namen ab.

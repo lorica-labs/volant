@@ -477,13 +477,13 @@ pub(super) fn unreachable_ending(
         .and_then(crate::executor::run::output::verbose_segments)
         .filter(|links| links.len() > 1)
     {
-        chained.push_str(crate::executor::coordinator::CAUSED);
+        chained.push_str(crate::executor::coordinator::reason::CAUSED);
         chained.push_str(&links[1..].join("\0"));
     }
     if result.0.get("_volant_returned") == Some(&Value::Bool(true)) {
         return Err(Err(format!(
             "{}{chained}",
-            crate::executor::coordinator::RETURNED
+            crate::executor::coordinator::reason::RETURNED
         )));
     }
     Err(Err(chained))

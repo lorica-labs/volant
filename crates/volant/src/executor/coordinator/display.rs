@@ -294,7 +294,7 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
     {
         stats.record(host, Outcome::Ignored, false);
         let causes = super::reason::caused(msg);
-        let (plain, msg) = super::returned(msg);
+        let (plain, msg) = super::reason::returned(msg);
         if !plain {
             out.error(&crate::render::ErrorBlock::unreachable(
                 msg,

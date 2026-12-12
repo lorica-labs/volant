@@ -31,7 +31,7 @@ pub(super) async fn ignore_unreachable(
     store: &Mutex<VarStore>,
     register_hosts: &[String],
 ) {
-    let (plain, reason) = crate::executor::coordinator::returned(&msg);
+    let (plain, reason) = crate::executor::coordinator::reason::returned(&msg);
     let mut result = TaskResult::default();
     result.0.insert("changed".into(), Value::Bool(false));
     if plain {

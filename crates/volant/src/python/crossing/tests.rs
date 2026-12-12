@@ -107,6 +107,9 @@ fn a_traced_list_keeps_the_paths_the_helper_read() {
 /// file is `None`, and a bare name is found on the `PATH` where it runs.
 #[test]
 fn the_interpreter_stats_the_files_it_was_asked_about() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let tmp = crate::testing::scratch();
     let file = crate::testing::write(tmp.path(), "basic.py", "print()\n");
     let here = crate::union_cache::Source::now(&file).unwrap();

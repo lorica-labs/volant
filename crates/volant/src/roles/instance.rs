@@ -85,7 +85,7 @@ pub fn identity(path: &Path, asked: &str) -> (String, Option<String>) {
     {
         return (role.to_string(), Some(format!("{namespace}.{collection}")));
     }
-    let name = if asked.contains('/') {
+    let name = if asked.contains(['/', std::path::MAIN_SEPARATOR]) {
         Path::new(asked)
             .file_name()
             .and_then(|n| n.to_str())

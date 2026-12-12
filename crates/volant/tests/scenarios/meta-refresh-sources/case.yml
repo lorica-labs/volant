@@ -5,3 +5,4 @@
 runs:
   - {args: [-i, inv.ini, -i, "hl1,", play.yml]}
   - {args: [-i, inv.ini, -i, "hl1,", -l, h1, play.yml]}
+needs: [unix-controller]

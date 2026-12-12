@@ -19,7 +19,7 @@ pub const REFERENCE_CONFIG: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/golden/reference/ansible.cfg"
 );
-const TMP: &str = "<golden-tmp>";
+use super::golden_tmp::TMP;
 const SERVER: &str = "<golden-server>";
 const PORT: &str = "<golden-port>";
 
@@ -106,8 +106,13 @@ pub struct Repo {
 
 /// A `.quiet-git` directory under `tmp` holding a `git` that runs the real one and prints
 /// nothing, as `golden/reference/galaxy.py` runs the reference: `git`'s own wording changes
-/// between its versions. Returns `PATH` with that directory first.
+/// between its versions. Returns `PATH` with that directory first. The wrapper is a shell
+/// script, which Windows does not run as `git`: there `PATH` is as it was, and the cases that
+/// run `git` are skipped.
 pub fn quiet_git(tmp: &Path) -> std::ffi::OsString {
+    if cfg!(windows) {
+        return std::env::var_os("PATH").unwrap_or_default();
+    }
     let real = Command::new("sh")
         .args(["-c", "command -v git"])
         .output()
@@ -242,8 +247,7 @@ pub fn normalise(text: &str, tmp: &Path, port: u16) -> String {
     )
     .expect("valid");
     let install_date = regex::Regex::new(r"(?m)^install_date: '[^'\n]*'$").expect("valid");
-    let text = text
-        .replace(&*tmp.to_string_lossy(), TMP)
+    let text = super::golden_tmp::mask(&system_dirs(text), &[tmp])
         .replace(&format!("127.0.0.1:{port}"), &format!("127.0.0.1:{PORT}"));
     let text = galaxy_tmp.replace_all(&text, "<golden-galaxy-tmp>/$1-<golden-random>$2");
     let text = install_date.replace_all(&text, "install_date: '<golden-date>'");
@@ -259,6 +263,18 @@ pub fn normalise(text: &str, tmp: &Path, port: u16) -> String {
     let text = cache.replace_all(&text, "${1}<golden-galaxy-tmp>/${2}");
     let git = regex::Regex::new(r"Command '([\[(])'[^']*/git', ").expect("valid");
     git.replace_all(&text, "Command '${1}'git', ").into_owned()
+}
+
+/// `text` with Windows's system directory for Ansible, `%PROGRAMDATA%\ansible`, written as the
+/// recording on Linux has it, `/usr/share/ansible`, after a `:` where it ends a list.
+fn system_dirs(text: &str) -> String {
+    let Some(data) = std::env::var_os("PROGRAMDATA").filter(|_| cfg!(windows)) else {
+        return text.to_string();
+    };
+    let system = Path::new(&data).join("ansible").display().to_string();
+    text.replace(&system, "/usr/share/ansible")
+        .replace(&system.replace('\\', "/"), "/usr/share/ansible")
+        .replace(";/usr/share/ansible", ":/usr/share/ansible")
 }
 
 /// Copies the files a case's run reads, every file of its directory but `case.yml` and

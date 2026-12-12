@@ -4,6 +4,8 @@
 
 #[path = "common/galaxy.rs"]
 mod galaxy;
+#[path = "common/golden_tmp.rs"]
+mod golden_tmp;
 #[path = "common/process.rs"]
 mod process;
 
@@ -42,6 +44,15 @@ fn a_galaxy_case_matches_the_reference(
     #[files("tests/golden/galaxy/*/expected.json")] expected: PathBuf,
 ) {
     let (name, case) = galaxy::case(expected.parent().expect("a case directory"));
+    if cfg!(windows) && !case.repos.is_empty() {
+        eprintln!("skipped: {name} runs git through a shell script that silences it");
+        return;
+    }
+    // Windows has one system directory for roles where Linux has two.
+    if cfg!(windows) && case.stderr.contains("/etc/ansible/roles") {
+        eprintln!("skipped: {name} lists the default roles path of Linux");
+        return;
+    }
     let mut differences = Vec::new();
     let Some(server) = GalaxyServer::start() else {
         return;
@@ -50,6 +61,12 @@ fn a_galaxy_case_matches_the_reference(
     // Canonical: the macOS temporary directory is a link, and the paths Volant prints are
     // resolved ones.
     let tmp = held.path().canonicalize().expect("a real path");
+    // Without the `\\?\` of a canonical Windows path, behind which the `/` of a case's
+    // `<golden-tmp>/x` is no separator.
+    let tmp = match tmp.to_str().and_then(|t| t.strip_prefix(r"\\?\")) {
+        Some(plain) => PathBuf::from(plain),
+        None => tmp,
+    };
     let home = tmp.as_path().join("home");
     std::fs::create_dir(&home).expect("a home");
     let mut inputs = galaxy::copy_inputs(&name, tmp.as_path());
@@ -63,6 +80,7 @@ fn a_galaxy_case_matches_the_reference(
             .args(galaxy::argv(args, &server, tmp.as_path()))
             .current_dir(tmp.as_path())
             .env("HOME", &home)
+            .env("USERPROFILE", &home)
             .env("PATH", &path);
         for (key, _) in std::env::vars_os() {
             if key.to_string_lossy().starts_with("ANSIBLE_") {

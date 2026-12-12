@@ -20,6 +20,12 @@ use compare::{MODULE_GOLDEN, NativeProfile, check_native_path, module_file, play
 #[path = "../../volant-agent/tests/setup_exits/mod.rs"]
 mod setup_exits;
 
+#[path = "common/golden_tmp.rs"]
+mod golden_tmp;
+
+#[path = "common/linux.rs"]
+mod linux;
+
 #[path = "common/process.rs"]
 mod process;
 
@@ -70,6 +76,14 @@ fn every_golden_case_matches_the_reference() {
         // Answered by the Python helper, which `reference_modules.rs` runs.
         if case["bridge"] == true {
             bridged += 1;
+            continue;
+        }
+        // `pipe` runs its command in a shell: on Windows, the WSL distribution's.
+        if case["template"]
+            .as_str()
+            .is_some_and(|t| t.contains("'pipe'"))
+            && !linux::needs_linux()
+        {
             continue;
         }
         // A case's `vars` are the play's, which the reference trusts. Its `untrusted` names are the
@@ -390,7 +404,18 @@ impl Case {
                         unmet.push("a running systemd".to_string());
                     }
                 }
-                other => panic!("{name}: needs {other} is none of ansible-core, sudo, systemd"),
+                // The play hands a path of the controller to a task on a local host. On Windows
+                // that host is WSL, where `C:\play\x` names nothing.
+                "unix-controller" => {
+                    if cfg!(windows) {
+                        unmet.push(
+                            "a Unix controller, whose local host reads its paths".to_string(),
+                        );
+                    }
+                }
+                other => panic!(
+                    "{name}: needs {other} is none of ansible-core, sudo, systemd, unix-controller"
+                ),
             }
         }
         (unmet, python)
@@ -561,9 +586,19 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
     // The text PyYAML reads, which the recorder gets: no backslash doubled in a template literal.
     yaml::as_reference(&mut doc);
     let spec = Case::parse(&name, &doc);
-    // The `ssh` job sets this: a scenario that needs nothing has already run in the `test` job.
-    if spec.needs.is_empty() && std::env::var_os("VOLANT_SCENARIOS_WITH_NEEDS").is_some() {
+    // The `ssh` job sets this: a scenario that needs nothing of the machine has already run in the
+    // `test` job.
+    let host_needs = spec.needs.iter().any(|need| need != "unix-controller");
+    if !host_needs && std::env::var_os("VOLANT_SCENARIOS_WITH_NEEDS").is_some() {
         eprintln!("skipped: {name} needs nothing and runs in the test job");
+        return;
+    }
+    #[cfg(not(unix))]
+    if !spec.links.is_empty() {
+        eprintln!("skipped: {name} makes links, which this test makes on Unix only");
+        return;
+    }
+    if !linux::needs_linux() {
         return;
     }
     let (unmet, python) = spec.unmet(&name);
@@ -683,11 +718,10 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
                 let _ = std::fs::remove_dir_all(&copy);
                 // The generator reads the reference's stdout in Python's text mode, where `\r\n` and a
                 // lone `\r` both read as `\n` (a `pause` prompt ends in `\r`): read this one the same way.
-                let got = String::from_utf8_lossy(&out.stdout)
-                    .replace(&canonical.display().to_string(), "<golden-tmp>")
-                    .replace(&copy.display().to_string(), "<golden-tmp>")
-                    .replace("\r\n", "\n")
-                    .replace('\r', "\n");
+                let got =
+                    golden_tmp::mask(&String::from_utf8_lossy(&out.stdout), &[&canonical, &copy])
+                        .replace("\r\n", "\n")
+                        .replace('\r', "\n");
                 let shown = format!(
                     "{name}: {}\n--- stderr\n{}",
                     args.join(" "),
@@ -706,9 +740,10 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
                     "stdout of {shown}"
                 );
                 if spec.stderr {
-                    let err = String::from_utf8_lossy(&out.stderr)
-                        .replace(&canonical.display().to_string(), "<golden-tmp>")
-                        .replace(&copy.display().to_string(), "<golden-tmp>");
+                    let err = golden_tmp::mask(
+                        &String::from_utf8_lossy(&out.stderr),
+                        &[&canonical, &copy],
+                    );
                     let wanted = want["stderr"].as_str().expect("a recorded stderr");
                     assert_eq!(err, wanted, "stderr of {shown}");
                 }
@@ -756,6 +791,13 @@ fn inventory_sources_match_the_reference() {
     assert!(!cases.is_empty(), "no recorded inventory source case");
     for (name, case) in cases {
         if case["cli_only"] == true {
+            continue;
+        }
+        // An inventory script runs in a shell: on Windows, the WSL distribution's.
+        let script = case["sources"].as_array().unwrap().iter().any(|s| {
+            std::fs::read(root.join(s.as_str().unwrap())).is_ok_and(|text| text.starts_with(b"#!"))
+        });
+        if script && !linux::needs_linux() {
             continue;
         }
         let sources: Vec<Source> = case["sources"]
@@ -843,7 +885,7 @@ fn inventory_sources_match_the_reference() {
                 .concat(),
             );
         }
-        let stderr = stderr.replace(&shown_root, "<golden-tmp>");
+        let stderr = golden_tmp::mask(&stderr, &[&root]);
         let rc = loaded.error.as_ref().map_or(0, |f| f.code);
         if case["rc"] != rc {
             failures.push(format!("{name}: exit {}, ours {rc}", case["rc"]));

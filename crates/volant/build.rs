@@ -35,6 +35,12 @@ fn main() {
     println!("cargo:rustc-env=VOLANT_BUILD_DATE={}", civil_date(epoch));
 
     embed_agents();
+
+    // Linux gives the main thread 8 MiB of stack and Windows 1 MiB, which a deep but valid
+    // playbook (fifty `hosts` templates, each naming the next) overflows. The same 8 MiB here.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-bins=/STACK:8388608");
+    }
 }
 
 /// Writes `embedded_agents.rs` into `OUT_DIR`. With `VOLANT_EMBED_AGENTS_DIR` naming a directory

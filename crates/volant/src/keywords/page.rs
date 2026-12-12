@@ -91,11 +91,12 @@ pub(super) fn render(partial: &[(&str, &str)]) -> String {
          task's `when` has held, and a value the keyword cannot take fails the task with the \
          reference's sentence. `gather_facts`, `force_handlers`, `strategy` and `order` of a play \
          are rendered when the play starts, with the play's variables and the extra vars. A word \
-         that is not a boolean, such as `maybe`, given to one of those task keywords, a \
-         `timeout` that is negative or not a number, and a `when`, `until`, `changed_when` or \
-         `failed_when` that is not an expression, such as `when: 1`, fail their task when it \
-         runs, as in Ansible, even when written as literals. Any other literal that is not a boolean, such as `2`, is refused when the \
-         playbook loads, and so is a word given to `gather_facts` or `force_handlers`.\n\n\
+         or a number that is not a boolean, such as `maybe` or `2`, given to one of those task \
+         keywords, a `timeout` that is negative or not a number, and a `when`, `until`, \
+         `changed_when` or `failed_when` that is not an expression, such as `when: 1`, fail \
+         their task when it runs, as in Ansible, even when written as literals. A list or a \
+         mapping given where a boolean belongs is refused when the playbook loads, and so is a \
+         word or a number given to `gather_facts` or `force_handlers`.\n\n\
          This page is generated from the tables the loader and the pre-flight read, so it always \
          describes the release it ships with. A status says what Volant does with the keyword, \
          not that every value works: the [known gaps](/docs/start/compatibility/#known-gaps) list the \

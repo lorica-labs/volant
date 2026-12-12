@@ -106,8 +106,8 @@ impl Deferred {
 /// written, and the keyword reads as unset; anything else is read, and refused when it is not a
 /// boolean, as [`boolean`] does.
 ///
-/// A word that is no boolean waits as a template does: measured on ansible-core 2.19.12,
-/// `no_log: maybe`, `run_once: maybe` and the other task keywords fail the task when it runs,
+/// A word or a number that is no boolean waits as a template does: measured on ansible-core
+/// 2.19.12, `no_log: maybe`, `run_once: 2` and the other task keywords fail the task when it runs,
 /// which `ignore_errors` and `rescue` take. The two play keywords the engine reads when the play
 /// starts, `gather_facts` and `force_handlers`, refuse the playbook at load instead, measured.
 pub(super) fn boolean_or_template(
@@ -115,15 +115,22 @@ pub(super) fn boolean_or_template(
     key: &'static str,
     deferred: &mut Deferred,
 ) -> anyhow::Result<Option<bool>> {
-    let Some(node @ Yaml::Value(Scalar::String(text))) = field(yaml, key) else {
-        return boolean(yaml, key);
+    let Some(node) = field(yaml, key) else {
+        return Ok(None);
     };
-    let word = as_bool(node).is_none() && !matches!(key, "gather_facts" | "force_handlers");
-    if !Templar::is_template(text) && !word {
-        return boolean(yaml, key);
-    }
+    let waits = as_bool(node).is_none() && !matches!(key, "gather_facts" | "force_handlers");
+    let text = match node {
+        Yaml::Value(Scalar::String(text)) if Templar::is_template(text) || waits => {
+            text.to_string()
+        }
+        // A number that is no boolean waits as a template that renders to it, measured:
+        // `run_once: 2` fails with `The value 2`, unquoted.
+        Yaml::Value(Scalar::Integer(n)) if waits => format!("{{{{ {n} }}}}"),
+        Yaml::Value(Scalar::FloatingPoint(n)) if waits => format!("{{{{ {n} }}}}"),
+        _ => return boolean(yaml, key),
+    };
     if let Some(slot) = deferred.flag_mut(key) {
-        *slot = Some(text.to_string());
+        *slot = Some(text);
     }
     if let Some(origin) = value_origin(node) {
         deferred.origins.insert(key, origin);

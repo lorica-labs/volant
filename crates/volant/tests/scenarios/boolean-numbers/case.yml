@@ -1,0 +1,5 @@
+# A boolean task keyword written as a number that is no boolean, `run_once: 2`: the playbook
+# loads and the task fails when it runs with the number unquoted, which `rescue` takes. `0` and
+# `1` are booleans and run as such.
+runs:
+  - args: [-i, inv.ini, numbers.yml]

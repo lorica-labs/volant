@@ -149,6 +149,13 @@ fn keyword_causes(task: &PlayTask, message: &str) -> Option<Value> {
     )]))
 }
 
+/// Whether `raw` is the template a number written as is waits as (`playbook::deferred`).
+fn written_number(raw: &str) -> bool {
+    raw.strip_prefix("{{ ")
+        .and_then(|n| n.strip_suffix(" }}"))
+        .is_some_and(|n| n.parse::<f64>().is_ok())
+}
+
 /// The keyword an `Error processing keyword '...'` sentence names.
 fn keyword_named(sentence: &str) -> Option<&str> {
     sentence
@@ -215,7 +222,7 @@ pub(in crate::executor) fn mark_keyword(
     let sentence = err.0.strip_prefix("Task failed: ").unwrap_or(&err.0);
     if keyword_named(sentence)
         .and_then(|key| task.deferred.text(key))
-        .is_some_and(|raw| !Templar::is_template(raw))
+        .is_some_and(|raw| !Templar::is_template(raw) || written_number(raw))
     {
         result
             .0

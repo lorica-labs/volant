@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 use tokio::sync::watch;
 use volant_protocol::modules::{
-    CHECK_MODE_ARG, DIFF_ARG, MODULE_TMP_ARG, NO_LOG_ARG, RLIMIT_NOFILE_ARG, short_name,
+    CHECK_MODE_ARG, DIFF_ARG, MODULE_TMP_ARG, RLIMIT_NOFILE_ARG, short_name,
 };
 use volant_protocol::{BatchOutcome, Task, TaskResult};
 
@@ -461,11 +461,8 @@ pub(in crate::executor::run) fn with_modes(
     item: &Item,
     mut args: Map<String, Value>,
 ) -> Map<String, Value> {
-    for (key, on) in [
-        (CHECK_MODE_ARG, item.check_mode),
-        (DIFF_ARG, item.diff),
-        (NO_LOG_ARG, Some(task.censors())),
-    ] {
+    crate::config::target_args(&item.vars, task.censors(), &mut args);
+    for (key, on) in [(CHECK_MODE_ARG, item.check_mode), (DIFF_ARG, item.diff)] {
         args.remove(key);
         if on == Some(true) {
             args.insert(key.into(), Value::Bool(true));

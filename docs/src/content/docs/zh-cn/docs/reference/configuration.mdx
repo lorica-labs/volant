@@ -1,5 +1,5 @@
 ---
-sourceHash: f64da9efb7b1
+sourceHash: cf344f4d0636
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -296,6 +296,14 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
   加在每个缓存文件名前面。
 </Option>
 
+<Option name="syslog_facility" id="defaults-syslog-facility" default="LOG_USER" env="ANSIBLE_SYSLOG_FACILITY">
+  Python 模块在主机上记录日志时使用的 syslog facility。`ansible_syslog_facility` 会覆盖它。
+</Option>
+
+<Option name="no_target_syslog" id="defaults-no-target-syslog" default="false" env="ANSIBLE_NO_TARGET_SYSLOG">
+  对系统日志而言，像 `no_log` 那样运行每个模块，因此任何模块都不会把调用参数写入系统日志。`ansible_no_target_syslog` 会覆盖它。
+</Option>
+
 ## [diff]
 
 <Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
@@ -366,6 +374,12 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
   即使 `become_user` 就是连接登录的用户也照样提权。默认关闭：这样的任务会像在 ansible-core 中一样不提权运行。`y`、`yes`、`on`、`true`、`t` 和 `1` 以外的词都视为关闭。
+</Option>
+
+## [selinux]
+
+<Option name="special_context_filesystems" id="selinux-special-context-filesystems" default="fuse, nfs, vboxsf, ramfs, 9p, vfat" env="ANSIBLE_SELINUX_SPECIAL_FS">
+  以逗号分隔的文件系统列表：在这些文件系统上，模块无法设置 SELinux 上下文时不会失败。
 </Option>
 
 ## [ssh_connection]

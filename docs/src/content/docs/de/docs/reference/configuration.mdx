@@ -1,5 +1,5 @@
 ---
-sourceHash: f64da9efb7b1
+sourceHash: cf344f4d0636
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -296,6 +296,14 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
   Wird jedem Cache-Dateinamen vorangestellt.
 </Option>
 
+<Option name="syslog_facility" id="defaults-syslog-facility" default="LOG_USER" env="ANSIBLE_SYSLOG_FACILITY">
+  Die Syslog-Facility, unter der ein Python-Modul auf dem Host protokolliert. `ansible_syslog_facility` überschreibt sie.
+</Option>
+
+<Option name="no_target_syslog" id="defaults-no-target-syslog" default="false" env="ANSIBLE_NO_TARGET_SYSLOG">
+  Führt jedes Modul für das Systemprotokoll wie unter `no_log` aus, sodass keines dort seine Argumente schreibt. `ansible_no_target_syslog` überschreibt die Einstellung.
+</Option>
+
 ## [diff]
 
 <Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
@@ -366,6 +374,12 @@ Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und
 
 <Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
   Rechte auch dann erweitern, wenn `become_user` der Benutzer ist, als der sich die Verbindung anmeldet. Standardmäßig aus: ein solcher Task läuft dann ohne Rechteerweiterung, wie in ansible-core. Ein anderes Wort als `y`, `yes`, `on`, `true`, `t` und `1` gilt als aus.
+</Option>
+
+## [selinux]
+
+<Option name="special_context_filesystems" id="selinux-special-context-filesystems" default="fuse, nfs, vboxsf, ramfs, 9p, vfat" env="ANSIBLE_SELINUX_SPECIAL_FS">
+  Die durch Kommas getrennten Dateisysteme, auf denen ein Modul nicht fehlschlägt, wenn es keinen SELinux-Kontext setzen kann.
 </Option>
 
 ## [ssh_connection]

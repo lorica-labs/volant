@@ -1,5 +1,5 @@
 ---
-sourceHash: f64da9efb7b1
+sourceHash: cf344f4d0636
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -296,6 +296,14 @@ Un archivo que existe pero no se puede leer se omite, y la ejecución continúa 
   Se antepone al nombre de cada archivo de caché.
 </Option>
 
+<Option name="syslog_facility" id="defaults-syslog-facility" default="LOG_USER" env="ANSIBLE_SYSLOG_FACILITY">
+  La facility de syslog con la que un módulo de Python registra en el host. `ansible_syslog_facility` la sustituye.
+</Option>
+
+<Option name="no_target_syslog" id="defaults-no-target-syslog" default="false" env="ANSIBLE_NO_TARGET_SYSLOG">
+  Ejecuta cada módulo como lo hace `no_log` para el registro del sistema, de modo que ninguno escribe allí sus argumentos. `ansible_no_target_syslog` lo sustituye.
+</Option>
+
 ## [diff]
 
 <Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
@@ -366,6 +374,12 @@ Un archivo que existe pero no se puede leer se omite, y la ejecución continúa 
 
 <Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
   Escalar incluso cuando `become_user` es el usuario con el que la conexión inicia sesión. Desactivado por defecto: esa tarea se ejecuta entonces sin escalar, como en ansible-core. Una palabra distinta de `y`, `yes`, `on`, `true`, `t` y `1` cuenta como desactivado.
+</Option>
+
+## [selinux]
+
+<Option name="special_context_filesystems" id="selinux-special-context-filesystems" default="fuse, nfs, vboxsf, ramfs, 9p, vfat" env="ANSIBLE_SELINUX_SPECIAL_FS">
+  Los sistemas de archivos, separados por comas, en los que un módulo no falla cuando no puede fijar un contexto SELinux.
 </Option>
 
 ## [ssh_connection]

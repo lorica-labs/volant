@@ -138,6 +138,12 @@ pub const DIFF_ARG: &str = "_ansible_diff";
 pub const RLIMIT_NOFILE_ARG: &str = "_volant_rlimit_nofile";
 pub const NO_LOG_ARG: &str = "_ansible_no_log";
 
+/// Where `AnsibleModule.log` writes, and the file systems a module treats as unable to keep an
+/// SELinux context. Only a Python module reads them; the controller sends each one only when the
+/// configuration or the host changes it.
+pub const SYSLOG_FACILITY_ARG: &str = "_ansible_syslog_facility";
+pub const SELINUX_SPECIAL_FS_ARG: &str = "_ansible_selinux_special_fs";
+
 /// Set when the task runs with pipelining, where the reference hands the module no temporary
 /// directory and the module makes one under `remote_tmp` itself, creating `remote_tmp` when it is
 /// missing. The agent takes it out of the arguments with the ones above.

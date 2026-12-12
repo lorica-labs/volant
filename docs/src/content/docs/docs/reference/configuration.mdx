@@ -295,6 +295,14 @@ A file that exists but cannot be read is skipped, and the run continues with the
   Put in front of each cache file name.
 </Option>
 
+<Option name="syslog_facility" id="defaults-syslog-facility" default="LOG_USER" env="ANSIBLE_SYSLOG_FACILITY">
+  The syslog facility a Python module logs under on the host. `ansible_syslog_facility` overrides it.
+</Option>
+
+<Option name="no_target_syslog" id="defaults-no-target-syslog" default="false" env="ANSIBLE_NO_TARGET_SYSLOG">
+  Runs every module as `no_log` does for the system log, so none writes what it was called with there. `ansible_no_target_syslog` overrides it.
+</Option>
+
 ## [diff]
 
 <Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">
@@ -365,6 +373,12 @@ A file that exists but cannot be read is skipped, and the run continues with the
 
 <Option name="become_allow_same_user" id="privilege-escalation-become-allow-same-user" default="false" env="ANSIBLE_BECOME_ALLOW_SAME_USER">
   Escalate even when `become_user` is the user the connection logs in as. Off by default: such a task then runs without escalating, as in ansible-core. A word other than `y`, `yes`, `on`, `true`, `t` and `1` reads as off.
+</Option>
+
+## [selinux]
+
+<Option name="special_context_filesystems" id="selinux-special-context-filesystems" default="fuse, nfs, vboxsf, ramfs, 9p, vfat" env="ANSIBLE_SELINUX_SPECIAL_FS">
+  The file systems, separated by commas, on which a module does not fail when it cannot set an SELinux context.
 </Option>
 
 ## [ssh_connection]

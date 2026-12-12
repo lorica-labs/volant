@@ -1,0 +1,44 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - debug: msg=run_once
+          run_once: "{{ 'may' ~ 'be' }}"
+      rescue:
+        - debug: var=ansible_failed_task.run_once
+    - block:
+        - debug: msg=any_errors_fatal
+          any_errors_fatal: "{{ 'may' ~ 'be' }}"
+      rescue:
+        - debug: var=ansible_failed_task.any_errors_fatal
+    - block:
+        - debug: msg=ignore_unreachable
+          ignore_unreachable: "{{ 'may' ~ 'be' }}"
+      rescue:
+        - debug: var=ansible_failed_task.ignore_unreachable
+    - block:
+        - debug: msg=delegate_facts
+          delegate_facts: "{{ 'may' ~ 'be' }}"
+      rescue:
+        - debug: var=ansible_failed_task.delegate_facts
+    - block:
+        - debug: msg=become
+          become: "{{ 'may' ~ 'be' }}"
+      rescue:
+        - debug: var=ansible_failed_task.become
+    - block:
+        - debug: msg=check_mode
+          check_mode: "{{ 'may' ~ 'be' }}"
+      rescue:
+        - debug: var=ansible_failed_task.check_mode
+    - block:
+        - debug: msg=diff
+          diff: "{{ 'may' ~ 'be' }}"
+      rescue:
+        - debug: var=ansible_failed_task.diff
+    - block:
+        - fail: msg=boom
+          check_mode: "{{ false }}"
+          run_once: "{{ 1 == 1 }}"
+      rescue:
+        - debug: msg="{{ ansible_failed_task.check_mode }} {{ ansible_failed_task.run_once }}"

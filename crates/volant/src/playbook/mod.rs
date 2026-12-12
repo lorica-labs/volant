@@ -15,7 +15,7 @@ mod splat;
 pub(crate) use splat::with_module;
 mod task;
 
-pub use deferred::Deferred;
+pub use deferred::{BOOLEAN_KEYWORDS, Deferred};
 pub use fields::Debugger;
 pub(crate) use fields::{
     MUST_BE_STRINGS, MUST_BE_STRINGS_HELP, NOT_A_CONDITION, broken_condition, invalid_variable_name,

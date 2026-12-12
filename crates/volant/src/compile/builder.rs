@@ -84,6 +84,8 @@ pub(super) fn sorted(map: &Map<String, Value>) -> Vec<(&String, &Value)> {
 
 pub(super) struct Builder<'a> {
     pub(super) steps: Vec<Step>,
+    /// The steps `--tags` and `--skip-tags` dropped, whose modules are still resolved.
+    pub(super) unselected: Vec<Step>,
     pub(super) blocks: Vec<BlockSpan>,
     pub(super) roles: Vec<RoleVars>,
     /// Every role's handlers, in the order the roles run. The play's own are appended behind
@@ -147,6 +149,8 @@ impl Builder<'_> {
         step.task.tags = self.rendered_tags(&step.task.tags);
         if self.selection.selects(&step.task.tags) {
             self.steps.push(step);
+        } else {
+            self.unselected.push(step);
         }
     }
 

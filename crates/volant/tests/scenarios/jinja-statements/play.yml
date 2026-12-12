@@ -1,0 +1,27 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    item: outer
+    x: play
+    y: "<i>"
+  tasks:
+    - debug:
+        msg:
+          - "{{ lookup('template', 'loop.j2') }}"
+          - "{{ lookup('template', 'inc2.j2') }}"
+          - "{{ lookup('template', 'ctxmain.j2') }}"
+    - debug:
+        msg: "{{ lookup('template', 'loop.j2') }}"
+      loop: [a]
+    - debug:
+        msg:
+          - "{{ lookup('template', 'esc.j2') }}"
+          - "{% autoescape true %}{{ '<' }}{{ y }}{% endautoescape %}"
+    - debug:
+        msg:
+          - "{{ lookup('template', 'lc.j2') }}"
+          - "{{ lookup('template', 'lc3.j2') }}"
+    - name: a syntax error
+      ignore_errors: true
+      debug:
+        msg: "{{ 1 +}}"

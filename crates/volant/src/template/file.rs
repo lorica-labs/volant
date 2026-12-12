@@ -24,7 +24,7 @@ pub struct Syntax {
     pub comment_end: String,
     /// `line_statement_prefix`: only a `#jinja2:` line sets it.
     pub line_statement_prefix: Option<String>,
-    /// `line_comment_prefix`: only a `#jinja2:` line sets it, and a render refuses it.
+    /// `line_comment_prefix`: only a `#jinja2:` line sets it.
     pub line_comment_prefix: Option<String>,
 }
 
@@ -116,12 +116,8 @@ impl Syntax {
                 return Err(format!("{name} must not begin with whitespace"));
             }
         }
-        // minijinja and Jinja2 differ on a line comment: it takes its newline with it in one only.
-        // Measured on ansible-core 2.19.12, so refused. A line statement is written as a tag
-        // before the render instead, by `line_statements`.
-        if self.line_comment_prefix.is_some() {
-            return Err("line_comment_prefix is not supported yet".to_string());
-        }
+        // Line statements and line comments are rewritten before the render, by
+        // `line_statements` and `line_comments`, so the lexer never sees their prefixes.
         let mut builder = SyntaxConfig::builder();
         builder
             .variable_delimiters(self.variable_start.clone(), self.variable_end.clone())
@@ -235,6 +231,9 @@ impl Templar {
             })
             .map_err(|msg| TemplateError(format!("Syntax error in template: {msg}")))?;
         let mut normalized = body.replace("\r\n", "\n").replace('\r', "\n");
+        if let Some(prefix) = &effective.syntax.line_comment_prefix {
+            normalized = line_comments(&normalized, prefix, &effective.syntax);
+        }
         if let Some(prefix) = &effective.syntax.line_statement_prefix {
             normalized = line_statements(&normalized, prefix, &effective.syntax);
         }
@@ -298,6 +297,69 @@ fn line_statements(text: &str, prefix: &str, syntax: &Syntax) -> String {
         }
     }
     out
+}
+
+/// `text` without its line comments, as Jinja2's lexer reads one in the text between tags: the
+/// blanks before `prefix` and the rest of the line go, the line end stays. Measured on
+/// ansible-core 2.19.12, `a ## x` renders `a` and a line that is only a comment leaves an empty
+/// line. A tag is copied whole, and so is the body of a `raw` block.
+fn line_comments(text: &str, prefix: &str, syntax: &Syntax) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    let mut in_raw = false;
+    while !rest.is_empty() {
+        let opener = [
+            (&syntax.variable_start, &syntax.variable_end),
+            (&syntax.block_start, &syntax.block_end),
+            (&syntax.comment_start, &syntax.comment_end),
+        ]
+        .into_iter()
+        .find(|(start, _)| rest.starts_with(start.as_str()));
+        if let Some((start, end)) = opener {
+            let len = tag_len(rest, start.len(), end);
+            let tag = &rest[..len];
+            if start == &syntax.block_start {
+                let word = tag[start.len()..].trim_start_matches(['-', '+', ' ', '\t', '\n']);
+                if word.starts_with("raw") {
+                    in_raw = true;
+                } else if word.starts_with("endraw") {
+                    in_raw = false;
+                }
+            }
+            out.push_str(tag);
+            rest = &rest[len..];
+            continue;
+        }
+        // The scan reaches the first blank before a prefix first, so the blanks go with it.
+        if !in_raw && rest.trim_start_matches([' ', '\t']).starts_with(prefix) {
+            let end = rest.find('\n').unwrap_or(rest.len());
+            rest = &rest[end..];
+            continue;
+        }
+        let c = rest.chars().next().unwrap_or_default();
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
+
+/// The length of the tag at the start of `text`, opened by `open` bytes and closed by `end`,
+/// skipping quoted strings; the whole text when it never closes.
+fn tag_len(text: &str, open: usize, end: &str) -> usize {
+    let mut quote: Option<char> = None;
+    let mut chars = text[open..].char_indices();
+    while let Some((at, c)) = chars.next() {
+        match quote {
+            Some(_) if c == '\\' => {
+                chars.next();
+            }
+            Some(q) if c == q => quote = None,
+            None if c == '"' || c == '\'' => quote = Some(c),
+            None if text[open + at..].starts_with(end) => return open + at + end.len(),
+            Some(_) | None => {}
+        }
+    }
+    text.len()
 }
 
 /// The count of literal `\n` characters at the very end of `s`, stopping at the first character

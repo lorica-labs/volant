@@ -140,8 +140,8 @@ async fn run_all(
     };
     let selection = tag_selection(args, &config, mode);
     // Every playbook is loaded, then every one is checked, so the second playbook's refusal comes
-    // before the first touches a host. A listing skips the check: it runs nothing, so a playbook
-    // this release cannot execute still lists. The loader's and the compiler's refusals apply.
+    // before the first touches a host. A listing skips the check, so a playbook this release
+    // cannot execute still lists; a module name nothing answers to still stops it, further down.
     let checking = std::time::Instant::now();
     if !mode.wanted() {
         crate::lock::before_run(&config, args.locked, out)?;
@@ -169,14 +169,14 @@ async fn run_all(
             Err(code) => return Ok(code),
         },
     };
-    // `resolve` recomputes inventory-load-time warnings (e.g. a host/group homonym) on every
-    // call, matching Ansible's own semantics for a single resolution; but a playbook with N plays
-    // calls `resolve` N times, and Ansible only ever prints such a warning once per run, at
-    // inventory load. Deduplicating here, at the point of printing, keeps `resolve`'s contract
-    // (its `Resolution.warnings` always reflects the truth for that one call, which callers other
-    // than this CLI loop may rely on) while matching the reference's once-per-run output.
+    // `resolve` recomputes inventory-load-time warnings (a host/group homonym) on every call, and
+    // a playbook with N plays calls it N times, where Ansible prints such a warning once per run,
+    // at inventory load. Deduplicated here, at the point of printing, so `resolve` keeps saying
+    // the truth for each call while the output matches the reference's.
     let mut warned: HashSet<String> = HashSet::new();
     if mode.wanted() {
+        let reach = stages::reach_of(&files, &playbooks, &compiled)?;
+        stages::resolve_names(&compiled, &reach.plugin_dirs, None, true)?;
         let mut entries: Vec<listing::PlaybookEntry> = Vec::new();
         let mut hosts_of = ListingHosts::new(args, &sources, &bridge, &selection, limit.as_ref());
         for (argument, (pb, steps)) in args.playbooks.iter().zip(playbooks.iter().zip(&compiled)) {
@@ -252,7 +252,7 @@ async fn run_all(
     let built = python::union_for_run(&reach, &named, &mut |warning| {
         out.warning(&warning, false);
     });
-    let (python, helper) = match built {
+    let (python, mut helper) = match built {
         Ok(built) => built,
         Err(e) => {
             // The reference's ad hoc run fails each host with a module nothing answers to.
@@ -269,6 +269,7 @@ async fn run_all(
             ));
         }
     };
+    stages::resolve_names(&compiled, &reach.plugin_dirs, helper.as_mut(), false)?;
     crate::action_plugins::facts_modules::settle(python.as_ref());
     for play in compiled.iter().flatten() {
         preflight::check_collection_actions(play).map_err(|e| Refusal::or(4, e))?;
@@ -418,8 +419,7 @@ async fn run_all(
     let options = RunOptions {
         defaults,
         forks,
-        // The play's own keyword speaks over this; measured, the flag and `[defaults]
-        // force_handlers` are the same request.
+        // Under the play's own keyword; the flag and `[defaults] force_handlers` are one request.
         force_handlers: args.force_handlers || config.force_handlers,
         batching: config.batching,
         host_named_paths: config.host_named_paths,

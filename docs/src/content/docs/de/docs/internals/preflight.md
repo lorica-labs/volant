@@ -1,5 +1,5 @@
 ---
-sourceHash: c4b1f2254acc
+sourceHash: 33d0f547ba84
 title: Die Vorabprüfung
 description: Wie die Prüfung funktioniert, die benennt, was dieses Release noch nicht unterstützt, wann sie läuft und wie sie sich von ansible-core unterscheidet.
 ---
@@ -46,7 +46,7 @@ Drei Fälle sind keine Vorabprüfungsfälle mehr. Sie schlagen fehl, wenn der Ta
 
 [Exit-Codes](/de/docs/reference/exit-codes/) listet jeden Code auf, den Volant verwendet.
 
-Auflistungen und `--syntax-check` rufen die Vorabprüfung nie auf, sodass Sie ein Playbook lesen können, bevor das Release erscheint, das es ausführt.
+Auflistungen und `--syntax-check` rufen die Vorabprüfung nie auf, sodass Sie ein Playbook lesen können, bevor das Release erscheint, das es ausführt. Sie lösen trotzdem jeden Modulnamen auf, wie die Referenz beim Laden eines Playbooks, und ein Name, auf den nichts antwortet, stoppt sie mit Exit-Code 4. Ein Lauf löst auch die Namen der Tasks auf, die seine Tags auslassen.
 
 ## Unterschiede zu Ansible
 

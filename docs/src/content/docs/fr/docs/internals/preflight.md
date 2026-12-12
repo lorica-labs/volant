@@ -1,5 +1,5 @@
 ---
-sourceHash: c4b1f2254acc
+sourceHash: 33d0f547ba84
 title: La vérification préalable
 description: Comment fonctionne la vérification qui nomme ce que cette version ne prend pas encore en charge, quand elle s'exécute et en quoi elle diffère d'ansible-core.
 ---
@@ -46,7 +46,7 @@ Trois cas ne relèvent plus de la vérification préalable. Ils échouent quand 
 
 [Codes de sortie](/fr/docs/reference/exit-codes/) liste tous les codes que Volant utilise.
 
-Les listes et `--syntax-check` n'appellent jamais la vérification préalable : vous pouvez donc lire un playbook avant la version qui l'exécute.
+Les listes et `--syntax-check` n'appellent jamais la vérification préalable : vous pouvez donc lire un playbook avant la version qui l'exécute. Elles résolvent quand même chaque nom de module, comme la référence au chargement d'un playbook, et un nom auquel rien ne répond les arrête avec le code de sortie 4. Une exécution résout aussi les noms des tâches que ses tags écartent.
 
 ## Différences avec Ansible
 

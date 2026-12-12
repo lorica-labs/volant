@@ -1,5 +1,5 @@
 ---
-sourceHash: b34723d6bc5e
+sourceHash: 6a6429ff9fcd
 title: ¿Se ejecutará mi playbook?
 description: Comprueba un proyecto de Ansible existente contra esta versión en unos segundos, sin tocar ningún host.
 ---
@@ -20,7 +20,7 @@ Para saber si un playbook se ejecuta, lanza `volant check .` en la raíz del rep
 
    Cada playbook recibe un veredicto: `ready`, `refused` con el motivo, el archivo y la línea, o `unknown` cuando solo una ejecución puede saberlo. No es `volant playbook --check`, que ejecuta el playbook en modo de comprobación contra los hosts. Consulta [`volant check`](/es/docs/reference/cli/check/).
 
-2. Léelo sin ejecutarlo. Los listados y `--syntax-check` nunca se detienen ante un módulo o una palabra clave no admitidos, así que funcionan incluso con un playbook que esta versión todavía no puede ejecutar:
+2. Léelo sin ejecutarlo. Los listados y `--syntax-check` nunca se detienen ante un módulo o una palabra clave no admitidos, así que funcionan incluso con un playbook que esta versión todavía no puede ejecutar. Un nombre de módulo al que nada responde, como una errata, los detiene igual que detiene una ejecución:
 
    ```sh
    volant playbook -i inventory.ini site.yml --syntax-check

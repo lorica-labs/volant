@@ -1,5 +1,5 @@
 ---
-sourceHash: 3b8706dcebc7
+sourceHash: c2f7cefa4dae
 title: Référence du langage de modèles
 description: Les méthodes Python, les règles sur les chaînes, les expressions régulières et les limites du Jinja2 de Volant, avec chaque différence avec ansible-core.
 ---
@@ -75,6 +75,12 @@ Ce qui diffère d'ansible-core :
 - `sort(key=...)` avec une fonction n'est pas disponible.
 
 Des méthodes comme `.get()`, `.keys()`, `.values()` et `.items()` fonctionnent aussi sur d'autres valeurs de type mapping, comme `hostvars` et la variable de boucle.
+
+### Nombres
+
+Ces méthodes de `int` et `float` fonctionnent comme en Python : `bit_length`, `bit_count`, `to_bytes`, `as_integer_ratio`, `conjugate` et `is_integer`, plus `hex` sur un float. `real`, `imag`, `numerator` et `denominator` se lisent comme attributs. Un `bool` compte comme un `int`, donc `(true).real` vaut `1`. Un entier de plus de 128 bits n'a aucune de ces méthodes ici.
+
+Une chaîne ou une liste répétée moins d'une fois (`'x' * -1`) est vide. Un littéral flottant trop grand pour un float, comme `1e400`, échoue avec `name 'inf' is not defined`, comme dans ansible-core.
 
 ### Bytes
 
@@ -237,7 +243,6 @@ Volant refuse un texte YAML qu'il ne peut pas charger sans risque. L'erreur nomm
 ### Manques des fichiers modèles
 
 - `template_mtime` est du texte sous la forme du `str` Python d'un `datetime`, pas une valeur `datetime` : il s'affiche pareil, et `type_debug` donne `str`.
-- `line_statement_prefix` et `line_comment_prefix` dans une ligne `#jinja2:` sont refusés par leur nom. Le moteur de modèles de Volant et Jinja2 diffèrent sur une ligne vide après une instruction de ligne et sur le saut de ligne d'un commentaire de ligne.
 - Un délimiteur de plus de 64 caractères et une ligne `#jinja2:` de plus de 16 KiB sont refusés avec une erreur qui nomme l'option. Les parenthèses dans une valeur `#jinja2:` s'imbriquent sur 200 niveaux, comme dans Python.
 - Un `variable_end_string` ou un `block_end_string` qui commence par une espace est refusé par son nom. Un délimiteur vide est refusé aussi, là où Jinja2 le lit d'une façon qui dépend du modèle.
 - Un `output_encoding` absent de ceux que liste la page [Templates](/fr/docs/variables/templating/), comme `koi8-r` ou `utf-7`, est refusé par son nom.

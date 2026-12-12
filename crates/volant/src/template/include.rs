@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use minijinja::{Environment, Error, ErrorKind, TemplateSource};
+use minijinja::{Environment, Error, ErrorKind, State, TemplateSource, Value};
 
 thread_local! {
     /// The search path of the file render running on this thread, when it set one.
@@ -119,4 +119,41 @@ pub(crate) fn asked_in(text: &str) -> Option<PathBuf> {
 /// Whether `text` is the refusal of an include the loader did not find.
 pub(crate) fn is_not_found(text: &str) -> bool {
     text.starts_with("Error rendering template: '") && text.contains("' not found in search path")
+}
+
+/// `{% include name without context %}`, rewritten by [`super::vm::statements`]: the file
+/// rendered with none of the render's variables. `name` may list several files, the first found
+/// wins; `ignore_missing` turns a file found nowhere into nothing.
+pub(super) fn bare(state: &State, name: Value, ignore_missing: bool) -> Result<String, Error> {
+    let root = state
+        .lookup(super::CONTEXT_KEY)
+        .and_then(|root| {
+            root.downcast_object_ref::<super::context::Context>()
+                .map(super::context::Context::bare)
+        })
+        .unwrap_or_default();
+    let names: Vec<Value> = if name.kind() == minijinja::value::ValueKind::Seq {
+        name.try_iter()?.collect()
+    } else {
+        vec![name]
+    };
+    let mut missed = None;
+    for candidate in &names {
+        let Some(file) = candidate.as_str() else {
+            continue;
+        };
+        match state.env().get_template(file) {
+            Ok(template) => return template.render(&root),
+            Err(err) if err.kind() == ErrorKind::TemplateNotFound => missed = Some(err),
+            Err(err) => return Err(err),
+        }
+    }
+    match missed {
+        Some(_) if ignore_missing => Ok(String::new()),
+        Some(err) => Err(err),
+        None => Err(Error::new(
+            ErrorKind::InvalidOperation,
+            "include name must be a string or a list of strings",
+        )),
+    }
 }

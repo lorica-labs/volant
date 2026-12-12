@@ -12,11 +12,11 @@
     - debug: {msg: "{{ status.msg }} / {{ status.skipped }}"}
     - shell: echo hi
       async: 10
-      poll: 1
+      poll: 3
     - file: {path: "{{ playbook_dir }}/touched", state: touch}
       async: 10
-      poll: 1
+      poll: 3
     - nocheck:
       async: 10
-      poll: 1
+      poll: 3
     - debug: msg=after

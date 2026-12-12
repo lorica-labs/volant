@@ -1,0 +1,4 @@
+# A play name is rendered against the play's variables, an empty name falls back to what an
+# unnamed play or task takes, and a host that delegates to itself shows no arrow.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

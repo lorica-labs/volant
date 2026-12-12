@@ -77,11 +77,7 @@ pub(super) const OMITTED: &str =
 
 /// A warning shown at `origin` and registered as `text` alone, as the reference's `debug` does.
 pub(super) fn placed_warning(text: &str, origin: Option<&crate::playbook::Origin>) -> Value {
-    let place = origin
-        .map(|origin| format!("{}\n\n", crate::render::source_context(origin)))
-        .unwrap_or_default();
-    let raw = crate::render::RAW_WARNING;
-    Value::String(format!("{raw}[WARNING]: {text}\n{place}\u{0}{text}"))
+    Value::String(crate::render::placed_warning(text, origin))
 }
 
 /// The failure of a `debug` whose arguments its argument spec refuses.

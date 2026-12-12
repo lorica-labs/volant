@@ -108,14 +108,23 @@ impl Driver<'_> {
 
     /// What the coordinator prints over the step at `index` before it runs: its name as rendered
     /// for this host, when it is a template, and the banner itself when the step `runs` now.
-    pub(super) async fn starting(&self, index: usize, spoken: Option<String>, runs: bool) {
+    pub(super) async fn starting(
+        &self,
+        index: usize,
+        spoken: Option<(String, Option<String>)>,
+        runs: bool,
+    ) {
         let host = self.name.to_string();
+        let (spoken, warning) = spoken.unzip();
         if let Some(name) = spoken {
             let host = host.clone();
             let _ = self.tx.send(Event::Named { host, index, name }).await;
         }
         if runs {
             let _ = self.tx.send(Event::Started { host, index }).await;
+        }
+        if let Some(warning) = warning.flatten() {
+            self.warn(index, warning).await;
         }
     }
 

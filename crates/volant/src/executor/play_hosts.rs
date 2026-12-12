@@ -23,7 +23,7 @@ use super::python_type;
 use crate::compile::Compiled;
 use crate::playbook::Play;
 use crate::stats::Refusal;
-use crate::template::Templar;
+use crate::template::{Templar, Vars};
 use crate::vars::{Scope, VarStore, VarsFiles};
 
 /// What the render reads besides the play.
@@ -42,7 +42,12 @@ pub(crate) fn is_templated(play: &Play) -> bool {
     play.host_patterns.iter().any(|p| Templar::is_template(p))
 }
 
-/// The play with its `hosts` rendered, or the play itself when it holds no template.
+/// Whether the play has a `hosts` or a `name` that needs rendering.
+pub(crate) fn needs_render(play: &Play) -> bool {
+    is_templated(play) || Templar::is_template(&play.name)
+}
+
+/// The play with its `hosts` and `name` rendered, or the play itself when it holds no template.
 ///
 /// A play with no `name` takes the rendered pattern for its name, as the reference does.
 ///
@@ -53,7 +58,7 @@ pub(crate) fn render_hosts<'a>(
     play: &'a Play,
     context: &Context<'_>,
 ) -> anyhow::Result<Cow<'a, Play>> {
-    if !is_templated(play) {
+    if !needs_render(play) {
         return Ok(Cow::Borrowed(play));
     }
     // The reference renders the name of a play first, and a play with no name has its pattern
@@ -100,6 +105,12 @@ pub(crate) fn render_hosts<'a>(
             .expect("vars lock")
             .play_view(&scope, context.with_hostvars);
     }
+    // A name that is the `hosts` text, a list's included, is one nobody wrote.
+    let name = if play.name != play.hosts && Templar::is_template(&play.name) {
+        Some(rendered_name(play, context.templar, view.vars())?)
+    } else {
+        None
+    };
     let mut patterns: Vec<String> = Vec::new();
     let mut shown = None;
     let mut nameless = false;
@@ -144,9 +155,32 @@ pub(crate) fn render_hosts<'a>(
     if unnamed {
         play.name = shown.unwrap_or_else(|| play.hosts.clone());
         play.nameless = nameless;
+    } else if let Some(name) = name {
+        play.name = name;
     }
     play.host_patterns = patterns;
     Ok(Cow::Owned(play))
+}
+
+/// A name the author wrote, rendered against the play's variables, the extra vars and the hosts
+/// the play will run on, before the hosts: measured on ansible-core 2.19.12, one that does not
+/// render is `Error processing keyword 'name'` at the name itself, exit 4, before the banner.
+fn rendered_name(play: &Play, templar: &Templar, vars: Vars<'_>) -> anyhow::Result<String> {
+    let (rendered, _) = templar
+        .render_one_pass_tainted(&play.name, vars)
+        .map_err(|err| {
+            let message = format!("Error processing keyword 'name': {}", err.0);
+            match crate::template::written_at("name", &play.name) {
+                Some(origin) => {
+                    let located = crate::playbook::Located { message, origin };
+                    Refusal::at(4, located.text().trim_end())
+                }
+                None => Refusal::at(4, message),
+            }
+        })?;
+    Ok(rendered
+        .as_str()
+        .map_or_else(|| rendered.to_string(), str::to_string))
 }
 
 fn string_item(item: &Value) -> Option<String> {

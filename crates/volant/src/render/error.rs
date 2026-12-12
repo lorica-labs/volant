@@ -475,9 +475,10 @@ impl Renderer {
             let _ = writeln!(self.out, "{}", self.paint(UNREACHABLE, &line));
             return;
         }
+        // A host delegating to itself shows no arrow, measured.
         let who = match delegate {
-            Some(d) => format!("{host} -> {d}"),
-            None => host.to_string(),
+            Some(d) if d != host => format!("{host} -> {d}"),
+            _ => host.to_string(),
         };
         let json = match body {
             serde_json::Value::Object(body) => self.dump_result(body, false, None),

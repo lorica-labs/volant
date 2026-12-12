@@ -16,8 +16,9 @@ pub fn now() -> String {
 /// Seconds the host's local time is ahead of UTC at the instant `secs` since the epoch.
 // `time_t` and `tm_gmtoff` are 64 bits on most hosts and 32 on some, so the casts are no-ops
 // on one and narrowing on the other; a timestamp past 2038 is not a concern for a start time.
+// `libc` marks `time_t` deprecated on musl to announce its move to 64 bits, which the cast follows.
 #[cfg(unix)]
-#[allow(clippy::unnecessary_cast, clippy::cast_possible_truncation)]
+#[allow(deprecated, clippy::unnecessary_cast, clippy::cast_possible_truncation)]
 fn utc_offset(secs: i64) -> i64 {
     let time = secs as libc::time_t;
     let mut local = std::mem::MaybeUninit::<libc::tm>::zeroed();

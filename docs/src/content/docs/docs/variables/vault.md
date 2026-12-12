@@ -26,7 +26,7 @@ A password given without a label, and a `1.1` header, are under the label in `va
 - The `vault` and `unvault` filters, the `vault_encrypted` and `vaulted_file` tests, and the `unvault` lookup.
 - A vaulted `src` of `copy`, `template` and `script`, and a vaulted archive of `unarchive`. The run decrypts it into a private temporary directory before the plugin reads it. `decrypt: false` on `copy` or `unarchive` keeps the ciphertext.
 
-A `!vault` value that no secret opens fails the task that reads it, with the three blocks ansible-core prints. `debug: var=x` exits 2, with the cause at the line where the value is written. `is vault_encrypted` answers for the variables of the current host.
+A `!vault` value that no secret opens fails the task that reads it, with the three blocks ansible-core prints. `debug: var=x` exits 2, with the cause at the line where the value is written. `is vault_encrypted` answers for the variables of the current host. As in ansible-core, the `unvault` filter still opens such a value with a secret of its own, and a secret that does not open it fails with `Unable to decrypt` and the cause at the value.
 
 ## Secrets stay on the controller
 

@@ -27,7 +27,7 @@ Ein Passwort ohne Label und ein `1.1`-Header stehen unter dem Label aus `vault_i
 - Die Filter `vault` und `unvault`, die Tests `vault_encrypted` und `vaulted_file` und das Lookup `unvault`.
 - Ein verschlüsseltes `src` von `copy`, `template` und `script` sowie ein verschlüsseltes Archiv bei `unarchive`. Der Lauf entschlüsselt es in ein privates temporäres Verzeichnis, bevor das Plugin es liest. `decrypt: false` bei `copy` oder `unarchive` behält den Chiffretext.
 
-Ein `!vault`-Wert, den kein Geheimnis öffnet, lässt den Task fehlschlagen, der ihn liest, mit den drei Blöcken, die ansible-core ausgibt. `debug: var=x` endet mit 2, mit der Ursache in der Zeile, in der der Wert geschrieben steht. `is vault_encrypted` antwortet für die Variablen des aktuellen Hosts.
+Ein `!vault`-Wert, den kein Geheimnis öffnet, lässt den Task fehlschlagen, der ihn liest, mit den drei Blöcken, die ansible-core ausgibt. `debug: var=x` endet mit 2, mit der Ursache in der Zeile, in der der Wert geschrieben steht. `is vault_encrypted` antwortet für die Variablen des aktuellen Hosts. Wie in ansible-core öffnet der Filter `unvault` einen solchen Wert trotzdem mit einem eigenen Geheimnis, und ein Geheimnis, das ihn nicht öffnet, scheitert mit `Unable to decrypt` und der Ursache am Wert.
 
 ## Geheimnisse bleiben auf dem Controller
 

@@ -27,7 +27,7 @@ Una contraseña dada sin etiqueta, y una cabecera `1.1`, están bajo la etiqueta
 - Los filtros `vault` y `unvault`, los tests `vault_encrypted` y `vaulted_file`, y el lookup `unvault`.
 - Un `src` cifrado de `copy`, `template` y `script`, y un archivo comprimido cifrado de `unarchive`. La ejecución lo descifra en un directorio temporal privado antes de que el plugin lo lea. `decrypt: false` en `copy` o `unarchive` conserva el texto cifrado.
 
-Un valor `!vault` que ningún secreto abre hace fallar la tarea que lo lee, con los tres bloques que imprime ansible-core. `debug: var=x` termina con 2, con la causa en la línea donde está escrito el valor. `is vault_encrypted` responde para las variables del host actual.
+Un valor `!vault` que ningún secreto abre hace fallar la tarea que lo lee, con los tres bloques que imprime ansible-core. `debug: var=x` termina con 2, con la causa en la línea donde está escrito el valor. `is vault_encrypted` responde para las variables del host actual. Como en ansible-core, el filtro `unvault` abre igualmente ese valor con un secreto propio, y un secreto que no lo abre falla con `Unable to decrypt` y la causa en el valor.
 
 ## Los secretos se quedan en el controlador
 

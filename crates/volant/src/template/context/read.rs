@@ -146,6 +146,7 @@ impl Context {
         // the failures of its variable, and takes only those.
         let earlier = self.failure.lock().expect("template failure").take();
         let earlier_failed = self.failed.swap(false, Ordering::Relaxed);
+        let earlier_vaults = std::mem::take(&mut *self.vaults.lock().expect("template vaults"));
         // The render under way keeps what it has read so far; the nested one starts clean so that
         // it can tell whether this variable's own text came from a host.
         let before = self.tainted.swap(false, Ordering::Relaxed);
@@ -156,6 +157,11 @@ impl Context {
         from_host |= self.tainted.load(Ordering::Relaxed);
         self.tainted.store(before || from_host, Ordering::Relaxed);
         self.resolving.lock().expect("template resolving").pop();
+        {
+            let mut vaults = self.vaults.lock().expect("template vaults");
+            let later = std::mem::replace(&mut *vaults, earlier_vaults);
+            vaults.extend(later);
+        }
         if earlier_failed {
             *self.failure.lock().expect("template failure") = earlier;
             self.failed.store(true, Ordering::Relaxed);
@@ -180,6 +186,16 @@ impl Context {
                     .expect("template undefined")
                     .insert(key.to_string(), (error.0, written));
                 (minijinja::Value::UNDEFINED, false)
+            }
+            // A `!vault` the run cannot open is handed on, for `unvault` to open with its own
+            // secret; any other use fails the render.
+            Err(error) if error.0.starts_with(crate::vault::UNDECRYPTABLE) => {
+                if let Some(ciphertext) = raw.as_str().and_then(crate::yaml::vault_text) {
+                    (self.undecryptable(ciphertext, error), false)
+                } else {
+                    self.fail(error);
+                    (minijinja::Value::UNDEFINED, false)
+                }
             }
             Err(error) => {
                 self.fail(error);
@@ -306,5 +322,7 @@ pub(in crate::template) fn take_failure(ctx: &minijinja::Value) -> Option<Templa
     if !ctx.failed.swap(false, Ordering::Relaxed) {
         return None;
     }
-    ctx.failure.lock().expect("template failure").take()
+    let failure = ctx.failure.lock().expect("template failure").take();
+    let vault = ctx.untaken_vault();
+    failure.or(vault)
 }

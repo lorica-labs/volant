@@ -27,7 +27,7 @@ Volant 读取和写入 ansible-core 2.19.12 的 vault 1.1 和 1.2 格式。结�
 - `vault` 和 `unvault` 过滤器、`vault_encrypted` 和 `vaulted_file` 测试器，以及 `unvault` lookup。
 - `copy`、`template` 和 `script` 的 vault 加密 `src`，以及 `unarchive` 的 vault 加密归档。运行会在插件读取之前，把它解密到一个私有的临时目录中。`copy` 或 `unarchive` 上的 `decrypt: false` 会保留密文。
 
-任何机密都打不开的 `!vault` 值，会让读取它的 task 失败，并附上 ansible-core 打印的三个块。`debug: var=x` 以退出码 2 结束，原因指向写下该值的那一行。`is vault_encrypted` 针对当前主机的变量应答。
+任何机密都打不开的 `!vault` 值，会让读取它的 task 失败，并附上 ansible-core 打印的三个块。`debug: var=x` 以退出码 2 结束，原因指向写下该值的那一行。`is vault_encrypted` 针对当前主机的变量应答。与 ansible-core 一样，`unvault` 过滤器仍可用自己的机密打开这样的值；打不开时以 `Unable to decrypt` 失败，原因指向该值。
 
 ## 机密留在控制节点
 

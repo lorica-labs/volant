@@ -1,5 +1,5 @@
 ---
-sourceHash: 1b054d891987
+sourceHash: 13bd9612020a
 title: 测试
 description: Volant 如何对照 ansible-core 进行检查，各种已记录的应答，以及如何添加场景。
 ---
@@ -18,15 +18,15 @@ Volant 的行为必须与 ansible-core 2.19.12 一致。因此，测试套件的
 | `shadow` | 选定场景经由 `volant.compat.record` 回调的一次运行，压缩保存在 `crates/volant/tests/golden/shadow` 中；同时会在回调支持的每个 ansible-core 版本下检查回调自带的示例（`just compat-matrix`） | 每个 job，由 `shadow_golden.rs` 重放每份记录，要求没有差异 |
 | `module` | 每个原生模块在真实机器上的应答 | `ssh` job 和 `just test-reference`，通过 `reference_modules.rs` |
 | `galaxy` | 针对假 Galaxy 服务器（`golden/reference/galaxy_server.py`）运行的一条 `ansible-galaxy` 命令：退出码、标准输出和标准错误、服务器收到的请求，以及留下的文件及其 SHA-256，保存在 `crates/volant/tests/golden/galaxy/<case>/expected.json` | 每个 job，由 `galaxy_golden.rs` 运行，服务器需要 Python 3 |
-| `command-names` | `tests/command-names` 中脚本的输出，这些脚本调用 `ansible`、`ansible-playbook`、`ansible-vault`、`ansible-inventory`、`ansible-doc`、`ansible-config`、`ansible-galaxy`、`ansible-pull` 和 `ansible-console` | `command-names` job |
+| `command-names` | `tests/command-names` 中脚本的输出，这些脚本调用 `ansible`、`ansible-playbook`、`ansible-vault`、`ansible-inventory`、`ansible-doc`、`ansible-config`、`ansible-galaxy`、`ansible-pull` 和 `ansible-console` | `runtime-binary` job |
 
 记录中没有任何内容是手工编辑的。修改输入，在安装了 ansible-core 2.19.12 的情况下运行 `just golden <kind>`，然后阅读 diff。在未改动的树上运行它，文件会与原来完全一样。`module` 类别还需要 `sudo`、systemd、apt 和 cron，因为它会在机器上创建一个账户和一个 unit。
 
 `galaxy` 用例是一个包含 `args` 的 `case.yml`，`args` 是 `ansible-galaxy` 之后的参数，其中 `<golden-server>` 代表服务器的 URL，`<golden-tmp>` 代表本次运行的临时目录。服务器自己构建集合和角色，时间和所有者都是固定的，因此同一个归档在任何地方的 SHA-256 都相同。记录中临时目录写作 `<golden-tmp>`，端口写作 `<golden-port>`。用例目录中的其他文件会被复制到命令运行的临时目录中，因此 `-r requirements.yml` 可以指向其中之一。 `galaxy_golden.rs` 把每条记录的请求对服务器重放一遍，并对子命令已原生实现的每个用例运行 `volant galaxy`。
 
-## command-names job
+## command-names 检查
 
-`command-names` job 运行在没有 `ansible` 也没有 Python 的 `debian:stable-slim` 容器中。它用 `volant shims install` 把 `ansible-*` 这些名字链接到静态的 `volant`，然后完全按用户为 ansible 编写的方式运行 `tests/command-names` 的脚本。每个脚本把输出写入一个文件，并与 `tests/command-names/expected/<script>.out` 比较，后者是 `just golden command-names` 录制的 ansible-core 2.19.12 的记录。脚本失败时，该 job 会上传输出文件。
+`runtime-binary` job 在没有 `ansible` 也没有 Python 的 `debian:stable-slim` 容器中运行这些检查。它用 `volant shims install` 把 `ansible-*` 这些名字链接到静态的 `volant`，然后完全按用户为 ansible 编写的方式运行 `tests/command-names` 的脚本。每个脚本把输出写入一个文件，并与 `tests/command-names/expected/<script>.out` 比较，后者是 `just golden command-names` 录制的 ansible-core 2.19.12 的记录。脚本失败时，该 job 会上传输出文件。
 
 ## 添加场景
 

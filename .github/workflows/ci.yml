@@ -189,7 +189,7 @@ jobs:
   test:
     name: test (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.action == 'true'
     strategy:
       fail-fast: false
       # One macOS job: its tests take under two minutes, and a second shard only repeated the setup
@@ -248,6 +248,22 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           # A failed upload is not a reason to fail main: coverage is for information only.
           fail_ci_if_error: false
+      # The setup action of this commit with the newest release, as a workflow uses it: the
+      # controller, the ansible-* names and the managed runtime, then an ad hoc ping through them.
+      # Last, so the names it puts on PATH reach no test.
+      - if: needs.changes.outputs.action == 'true'
+        # actionlint does not parse the `$/` form zizmor asks for.
+        uses: ./setup-volant # zizmor: ignore[self-repository]
+        with:
+          shims: true
+          runtime: true
+      - if: needs.changes.outputs.action == 'true'
+        name: Ad hoc ping through the ansible name
+        run: |
+          set -eu
+          volant --version
+          test "$(command -v ansible)" = "$RUNNER_TEMP/volant-bin/ansible"
+          ansible all -i localhost, -c local -m ping
 
   # A refactor or perf pull request changes no behaviour: no golden or snapshot moves, and the
   # list of tests is the one the merge base has, so a test is neither dropped nor renamed.
@@ -348,12 +364,6 @@ jobs:
           tool: just
       - name: The controller and the agent are static
         run: just link-check x86_64-unknown-linux-musl=dist/volant x86_64-unknown-linux-musl=target/x86_64-unknown-linux-musl/release/volant-agent
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: runtime-clean
-          path: dist
-          retention-days: 1
-      # Two checks too short for a runner of their own, after the upload so the jobs below start.
       # The static controller in an image built FROM scratch: no libc, no shell, no /etc/passwd.
       - name: The controller runs in an image built FROM scratch
         run: |
@@ -370,43 +380,49 @@ jobs:
             ./volant runtime install --extras windows
             "$(./volant runtime path)" -c "import winrm, pypsrp"
           '
-
-  # A machine with no Python and no ansible: the first playbook that needs the helper installs
-  # Volant's runtime, the second installs nothing.
-  runtime-clean:
-    needs: runtime-binary
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    container: debian:stable-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab
-    steps:
-      - name: Install curl, the only tool the download needs
-        run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: runtime-clean
-          path: dist
-      - name: The machine has no Python and no ansible
-        run: |
-          ! command -v python3 && ! command -v python && ! command -v ansible
-      - name: First run installs the runtime
-        working-directory: dist
+      # Two Debian machines with no Python and no ansible, kept running for the steps below, each
+      # with its own copy of the controller. In `clean`, the first playbook that needs the helper
+      # installs Volant's runtime and the second installs nothing. In `names`, ordinary ansible
+      # scripts run through the `ansible-*` names and compare their output with a recording of
+      # ansible-core.
+      - name: Start the machines with no Python and no ansible
+        env:
+          DEBIAN: debian:stable-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab
         run: |
           set -euo pipefail
+          cp -r dist names
+          mkdir -p "$RUNNER_TEMP/command-names"
+          docker run -d --name clean -v "$PWD/dist:/dist" -w /dist "$DEBIAN" sleep infinity
+          docker run -d --name names -v "$PWD/names:/dist" -w /dist \
+            -v "$RUNNER_TEMP/command-names:/tmp/command-names" "$DEBIAN" sleep infinity
+          docker exec clean sh -c 'apt-get update && apt-get install -y --no-install-recommends curl ca-certificates'
+          docker exec names sh -c 'apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git'
+          for machine in clean names; do
+            for tool in ansible ansible-playbook python3 python; do
+              if docker exec "$machine" sh -c "command -v $tool"; then
+                echo "$tool exists on $machine" >&2
+                exit 1
+              fi
+            done
+          done
+      - name: First run installs the runtime
+        run: |
+          docker exec -i clean sh -eu <<'EOF'
           chmod +x volant
           ./volant playbook -i runtime-clean/inventory.yml runtime-clean/site.yml 2> first.err
           cat first.err
           grep -q "^Installing Volant's Python runtime" first.err
+          EOF
       - name: Second run installs nothing
-        working-directory: dist
         run: |
-          set -euo pipefail
+          docker exec -i clean sh -eu <<'EOF'
           ./volant playbook -i runtime-clean/inventory.yml runtime-clean/site.yml 2> second.err
           cat second.err
           ! grep -q "Installing Volant's Python runtime" second.err
+          EOF
       - name: A collection filter after installing its collection
-        working-directory: dist
         run: |
-          set -euo pipefail
+          docker exec -i clean sh -eu <<'EOF'
           # Galaxy first. When its downloads fail, the same install takes the collection and the
           # one it depends on from their release tags: `--collections` hands each argument to
           # `ansible-galaxy collection install`, which reads `git+<url>,<tag>`.
@@ -418,54 +434,27 @@ jobs:
               git+https://github.com/ansible-collections/community.library_inventory_filtering.git,1.1.5
           fi
           ./volant playbook -i runtime-clean/inventory.yml runtime-clean/collection.yml
+          EOF
       - name: The windows extras install into the runtime
-        working-directory: dist
         run: |
-          set -euo pipefail
+          docker exec -i clean sh -eu <<'EOF'
           ./volant runtime install --extras windows
           "$(./volant runtime path)" -c "import winrm, pypsrp"
           ./volant runtime status | grep -q "extras: windows"
-
-  # Ordinary ansible scripts on a machine with no ansible and no Python, run through the
-  # `ansible-*` names. Each script compares its output with a recording of ansible-core.
-  command-names:
-    needs: runtime-binary
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    container: debian:stable-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab
-    steps:
-      - name: Install the download tools and git
-        run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: runtime-clean
-          path: dist
-      - name: The machine has no ansible and no Python
+          EOF
+      - name: Link the ansible programs and install the runtime
         run: |
-          for tool in ansible ansible-playbook python3 python; do
-            if command -v "$tool"; then
-              echo "$tool exists on this machine" >&2
-              exit 1
-            fi
-          done
-      - name: Link the ansible programs
-        run: |
-          set -eu
-          chmod +x dist/volant
-          mkdir dist/bin
-          dist/volant shims install --dir "$GITHUB_WORKSPACE/dist/bin"
-          echo "$GITHUB_WORKSPACE/dist/bin" >> "$GITHUB_PATH"
-      - name: The programs resolve to the links
-        run: |
-          set -eu
-          test "$(command -v ansible-playbook)" = "$GITHUB_WORKSPACE/dist/bin/ansible-playbook"
-      - name: Install the runtime
-        # The step that needs the network: the Python runtime that ping, ansible-doc and ansible-config run on.
-        run: dist/volant runtime install
+          docker exec -i names sh -eu <<'EOF'
+          chmod +x volant
+          mkdir bin
+          ./volant shims install --dir /dist/bin
+          test "$(PATH=/dist/bin:$PATH command -v ansible-playbook)" = /dist/bin/ansible-playbook
+          ./volant runtime install
+          EOF
       - name: Playbook, ad hoc, vault and inventory scripts
-        working-directory: dist/command-names
         run: |
-          set -eu
+          docker exec -i -w /dist/command-names names sh -eu <<'EOF'
+          export PATH="/dist/bin:$PATH"
           failed=0
           for script in playbook adhoc vault inventory; do
             echo "::group::$script"
@@ -473,13 +462,17 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+          EOF
       - name: Runtime tools script
-        working-directory: dist/command-names
-        run: sh runtime-tools.sh
-      - name: Pull and console scripts
-        working-directory: dist/command-names
         run: |
-          set -eu
+          docker exec -i -w /dist/command-names names sh -eu <<'EOF'
+          export PATH="/dist/bin:$PATH"
+          sh runtime-tools.sh
+          EOF
+      - name: Pull and console scripts
+        run: |
+          docker exec -i -w /dist/command-names names sh -eu <<'EOF'
+          export PATH="/dist/bin:$PATH"
           failed=0
           for script in pull console; do
             echo "::group::$script"
@@ -487,39 +480,13 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+          EOF
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: command-names-output
-          path: /tmp/command-names/out
+          path: ${{ runner.temp }}/command-names/out
           retention-days: 3
-
-  # The setup action of this commit with the newest release, as a workflow uses it: the
-  # controller, the ansible-* names and the managed runtime, then an ad hoc ping through them.
-  setup-action:
-    needs: changes
-    if: needs.changes.outputs.action == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      # actionlint does not parse the `$/` form zizmor asks for.
-      - uses: ./setup-volant # zizmor: ignore[self-repository]
-        with:
-          shims: true
-          runtime: true
-      - run: volant --version
-      - name: Ad hoc ping through the ansible name
-        run: |
-          set -eu
-          test "$(command -v ansible)" = "$RUNNER_TEMP/volant-bin/ansible"
-          ansible all -i localhost, -c local -m ping
 
   # The glibc controller as a release builds it: cargo-zigbuild, with the glibc floor of the
   # release in the target. aarch64 is built here too and checked on its ELF tables.
@@ -773,9 +740,6 @@ jobs:
       - test
       - refactor-guard
       - runtime-binary
-      - runtime-clean
-      - command-names
-      - setup-action
       - glibc-floor
       - ssh-tests
       - containers

@@ -1,0 +1,30 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - include_tasks: inc.yml
+          when: nosuch
+          register: r
+      rescue:
+        - debug: var=ansible_failed_result
+    - block:
+        - include_tasks: inc.yml
+          when: 1
+      rescue:
+        - debug: msg=two
+    - block:
+        - include_role:
+            name: r
+          when: nosuch
+      rescue:
+        - debug: msg=three
+    - block:
+        - include_tasks: inc.yml
+          loop: 5
+      rescue:
+        - debug: var=ansible_failed_result
+    - include_tasks: inc.yml
+      when: nosuch
+      ignore_errors: true
+      register: r2
+    - debug: var=r2

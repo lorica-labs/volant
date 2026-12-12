@@ -1,0 +1,4 @@
+# An include whose `when` cannot be evaluated, or whose `loop` is no list, prints the error block
+# a task's own failure prints, and the failed result is unchanged with no traceback.
+runs:
+  - args: [-i, inv.ini, include.yml]

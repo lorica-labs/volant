@@ -55,7 +55,10 @@ pub(super) fn item_error(
     if item.load_failed {
         return Some(load_error(&item.result));
     }
-    (item.failed && item.result.0.contains_key(crate::render::CHAIN_KEY))
+    let placed = [crate::render::CHAIN_KEY, crate::render::ERROR_KEY]
+        .iter()
+        .any(|key| item.result.0.contains_key(*key));
+    (item.failed && placed)
         .then(|| crate::render::ErrorBlock::of(&item.result, task.origin.as_ref(), censored))
 }
 

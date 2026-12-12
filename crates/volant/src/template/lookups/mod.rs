@@ -62,7 +62,8 @@ pub fn register(env: &mut Environment<'static>, base_dir: PathBuf, bridge: Optio
             && super::bridged_name(PluginKind::Lookup, &name)
         {
             // The plugin shapes its own answer: `wantlist` and `errors` go with the call.
-            return super::bridged::lookup(state, bridge, &name, &terms, &kwargs);
+            return super::bridged::lookup(state, bridge, &name, &terms, &kwargs)
+                .or_else(|err| super::context::capture(state, super::context::PLUGIN_FAILED, err));
         }
         let wantlist = kwargs.get::<Option<bool>>("wantlist")?.unwrap_or(false);
         // As `_invoke_lookup` does: `warn` and `ignore` turn a failed lookup into `None` (`[]`
@@ -84,7 +85,10 @@ pub fn register(env: &mut Environment<'static>, base_dir: PathBuf, bridge: Optio
                     Value::from(())
                 });
             }
-            Err(err) => return Err(failed(&name, err)),
+            Err(err) => {
+                let failed = failed(&name, err);
+                return super::context::capture(state, super::context::PLUGIN_FAILED, failed);
+            }
         };
         Ok(if wantlist {
             Value::from(results)

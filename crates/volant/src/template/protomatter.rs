@@ -70,9 +70,9 @@ pub(super) fn register(env: &mut Environment<'static>) {
         tag(state, &copy, crate::tags::intern(set));
         Ok(copy)
     });
-    filter(env, "dump_object", |_, value, _| Ok(value));
+    markers(env);
     filter(env, "finalize", |_, value, _| Ok(value));
-    filter(env, "python_literal_eval", |_, value, args| {
+    filter(env, "python_literal_eval", |state, value, args| {
         let ignore: bool = args.get::<Option<bool>>("ignore_errors")?.unwrap_or(false);
         args.assert_all_used()?;
         let Some(text) = value.as_str() else {
@@ -87,15 +87,15 @@ pub(super) fn register(env: &mut Environment<'static>) {
         match crate::inventory::literal_eval(text) {
             Some(json) => Ok(super::bigint::to_template(&json)),
             None if ignore => Ok(value),
-            None => Err(Error::new(
-                ErrorKind::InvalidOperation,
-                format!("malformed node or string: {text:?}"),
-            )),
+            None => super::context::capture(
+                state,
+                super::context::PLUGIN_FAILED,
+                Error::new(
+                    ErrorKind::InvalidOperation,
+                    format!("malformed node or string: {text:?}"),
+                ),
+            ),
         }
-    });
-    filter(env, "true_type", |state, value, _| {
-        let tagged = !tags_of(state, &value).is_none();
-        Ok(Value::from(true_type(&value, tagged)))
     });
     filter(env, "unmask", |_, value, args| {
         let names: Value = args
@@ -149,6 +149,34 @@ pub(super) fn register(env: &mut Environment<'static>) {
     );
 }
 
+/// The filters that read what an error became: see `context::held`.
+fn markers(env: &mut Environment<'static>) {
+    // A captured error is its exception, a plugin object the mapping of its fields.
+    filter(env, "dump_object", |_, value, _| {
+        if let Some((class, message)) = super::context::take_error(&value) {
+            let exception = Value::from_object(Exception { class, message });
+            return Ok(Value::from(std::collections::BTreeMap::from([(
+                "exception",
+                exception,
+            )])));
+        }
+        Ok(value
+            .downcast_object_ref::<PluginInfo>()
+            .map_or(value.clone(), |info| info.0.clone()))
+    });
+    // The one that names an undefined value's type too.
+    env.add_filter(
+        format!("{NAMESPACE}.true_type"),
+        |state: &State, value: Value| {
+            if super::context::take_error(&value).is_some() {
+                return Value::from("CapturedExceptionMarker");
+            }
+            let tagged = !tags_of(state, &value).is_none();
+            Value::from(true_type(&value, tagged))
+        },
+    );
+}
+
 /// The Python class of `value`, `_AnsibleTagged…` for one that carries tags.
 fn true_type(value: &Value, tagged: bool) -> String {
     let base = match value.kind() {
@@ -161,7 +189,7 @@ fn true_type(value: &Value, tagged: bool) -> String {
         ValueKind::Seq if value.is_tuple() => "tuple",
         ValueKind::Seq => "list",
         ValueKind::Map => "dict",
-        _ => return "object".into(),
+        _ => return object_type(value).unwrap_or("object").into(),
     };
     if !tagged {
         return base.into();
@@ -180,4 +208,62 @@ pub(crate) fn origin_only(origin: crate::tags::OriginId) -> TagSetId {
         origin: Some(origin),
         ..TagSet::default()
     })
+}
+
+/// A plugin's description, `ansible.module_utils._internal._messages.PluginInfo`, as a lookup of
+/// the Python helper answered it: the mapping of its fields. It is no result: a template that
+/// renders one fails as the reference does.
+#[derive(Debug)]
+pub(super) struct PluginInfo(pub(super) Value);
+
+impl minijinja::value::Object for PluginInfo {
+    fn repr(self: &Arc<Self>) -> minijinja::value::ObjectRepr {
+        minijinja::value::ObjectRepr::Plain
+    }
+
+    /// Python's `repr` of the dataclass.
+    fn render(self: &Arc<Self>, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let field = |name: &str| self.0.get_attr(name).unwrap_or_default();
+        let kind = field("type");
+        let kind = match kind.as_str() {
+            Some(text) => format!("<PluginType.{}: '{text}'>", text.to_uppercase()),
+            None => "None".to_string(),
+        };
+        write!(
+            f,
+            "PluginInfo(resolved_name='{}', type={kind})",
+            field("resolved_name")
+        )
+    }
+}
+
+/// The exception of a captured error, as `dump_object` lays it out: its message, and the class
+/// it was raised as for anything that asks its type.
+#[derive(Debug)]
+struct Exception {
+    class: &'static str,
+    message: String,
+}
+
+impl minijinja::value::Object for Exception {
+    fn repr(self: &Arc<Self>) -> minijinja::value::ObjectRepr {
+        minijinja::value::ObjectRepr::Plain
+    }
+
+    fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
+        (key.as_str() == Some("message")).then(|| Value::from(self.message.as_str()))
+    }
+
+    fn render(self: &Arc<Self>, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+/// The Python class of a plugin object or of a captured error's exception.
+pub(super) fn object_type(value: &Value) -> Option<&'static str> {
+    if value.downcast_object_ref::<PluginInfo>().is_some() {
+        Some("PluginInfo")
+    } else {
+        value.downcast_object_ref::<Exception>().map(|e| e.class)
+    }
 }

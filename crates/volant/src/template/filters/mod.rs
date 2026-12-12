@@ -283,6 +283,8 @@ pub fn register(
             "_OmitType"
         } else if super::pymethods::bytes::of(&v).is_some() {
             "bytes"
+        } else if let Some(class) = super::protomatter::object_type(&v) {
+            class
         } else {
             super::type_name(&json(&v))
         }

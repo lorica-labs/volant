@@ -316,8 +316,8 @@ fn parsed_json(value: &Value) -> Result<serde_json::Value, Error> {
         .ok_or_else(|| invalid("from_json requires a string"))?;
     let (text, lone) = super::surrogates::stand_in(text);
     let text = non_finite_words(&text);
-    let mut parsed: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| invalid(format!("from_json: {e}")))?;
+    let mut parsed: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|e| invalid(crate::pyjson::python_json_error(text.as_bytes(), &e)))?;
     if lone {
         super::surrogates::resolve(&mut parsed).map_err(|e| {
             // The reference chains the refusal, with how to turn the check off, behind the
@@ -340,7 +340,8 @@ fn parsed_json(value: &Value) -> Result<serde_json::Value, Error> {
 }
 
 /// One YAML document read by the engine's own reader; anything that is not a string, `None`
-/// included, comes back as it is.
+/// included, comes back as it is. Its strings are data, never rendered, so the backslashes of
+/// their template literals stay as written (see `yaml::written_strings`).
 pub(super) fn from_yaml(value: Value) -> Result<Value, Error> {
     let Some(text) = value.as_str() else {
         return Ok(value);
@@ -356,7 +357,10 @@ pub(super) fn from_yaml(value: Value) -> Result<Value, Error> {
     match docs.first() {
         None => Ok(Value::from(())),
         Some(doc) => crate::yaml::to_json(doc)
-            .map(from_json_value)
+            .map(|mut value| {
+                crate::yaml::written_strings(&mut value);
+                from_json_value(value)
+            })
             .map_err(|e| invalid(format!("from_yaml: {e:#}"))),
     }
 }

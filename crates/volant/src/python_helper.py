@@ -863,6 +863,8 @@ EXPRESSIONS = {
 # What an undefined value travels as between the controller and this helper. Here it is
 # ansible-core's marker of one, so a lookup answers it, or reads it, as it does in the reference.
 UNDEFINED_MARK = "__volant_undefined__"
+# What a `PluginInfo` a lookup answers travels as: the controller has no such object.
+PLUGIN_INFO_MARK = "__volant_plugin_info__"
 
 
 def with_markers(value, sent):
@@ -886,6 +888,11 @@ def without_markers(value, sent):
     undefined. A marker the plugin made itself stays, and fails the call as it always did."""
     if any(value is marker for marker in sent):
         return {UNDEFINED_MARK: value._undefined_message}
+    messages = sys.modules.get("ansible.module_utils._internal._messages")
+    if messages is not None and isinstance(value, messages.PluginInfo):
+        kind = value.type
+        fields = {"resolved_name": value.resolved_name, "type": getattr(kind, "value", kind)}
+        return {PLUGIN_INFO_MARK: fields}
     if isinstance(value, dict):
         return {key: without_markers(item, sent) for key, item in value.items()}
     if isinstance(value, (list, tuple)):

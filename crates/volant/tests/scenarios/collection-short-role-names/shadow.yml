@@ -1,0 +1,4 @@
+- hosts: h1
+  gather_facts: false
+  collections: [n.c]
+  roles: [r]

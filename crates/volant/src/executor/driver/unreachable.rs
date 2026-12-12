@@ -15,6 +15,16 @@ use crate::executor::coordinator::{Event, LostItem};
 use crate::executor::prepare::{Item, item_ignores_unreachable};
 use crate::executor::run::{fact_targets, record_registered};
 use crate::template::Templar;
+/// A connection error as `register` keeps it: under `no_log` the reference's connection leaves
+/// out what the other end said.
+fn shown(task: &PlayTask, reason: &str) -> String {
+    if task.censors() {
+        crate::render::censor(reason)
+    } else {
+        reason.to_string()
+    }
+}
+
 /// An unreachable host under `ignore_unreachable`: the step shows the reason and the host stays.
 /// What a `register` on the task reads is the reference's own unreachable result.
 #[expect(
@@ -39,7 +49,7 @@ pub(super) async fn ignore_unreachable(
     }
     result
         .0
-        .insert("msg".into(), Value::String(reason.to_string()));
+        .insert("msg".into(), Value::String(shown(task, reason)));
     result.0.insert("unreachable".into(), Value::Bool(true));
     // Measured on ansible-core 2.19.12: a host the connection lost registers the same
     // `exception` a failure does; an action that returned `unreachable` itself registers none.
@@ -55,6 +65,9 @@ pub(super) async fn ignore_unreachable(
             .iter()
             .map(|(_, item)| {
                 let mut kept = item.clone();
+                if let Some(Value::String(msg)) = kept.get_mut("msg") {
+                    *msg = shown(task, msg);
+                }
                 kept.insert("exception".into(), "(traceback unavailable)".into());
                 Value::Object(kept)
             })

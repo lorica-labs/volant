@@ -80,6 +80,9 @@ pub(super) fn environment(base_dir: PathBuf, bridge: Option<&Arc<Bridge>>) -> En
     env.add_function("cycler", globals::cycler);
     env.add_function("joiner", minijinja_contrib::globals::joiner);
     env.add_function("undef", globals::undef);
+    env.add_function(super::CAPTURE_KEY, |state: &State| {
+        super::context::start_capturing(state);
+    });
     super::clock::register(&mut env);
     env.add_function("lipsum", super::lipsum::lipsum);
     env.add_function(ITEM_KEY, chained_item);

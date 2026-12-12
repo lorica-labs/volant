@@ -36,7 +36,7 @@ Les résultats de modules sont non fiables et ne sont jamais rendus comme des mo
 
 Le contrôleur a besoin de Python 3 avec `ansible-core`. Quand `VOLANT_PYTHON` est défini, Volant l'utilise et rien d'autre. Sinon il essaie son [runtime géré](/fr/docs/reference/runtime/), puis l'environnement virtuel actif, puis `python3` dans votre `PATH`. Si aucun n'a ansible-core, il installe le runtime géré.
 
-Sur un contrôleur Windows, l'assistant tourne dans WSL, sous un interpréteur Linux : [Modules Python](/fr/docs/start/windows/#modules-python) décrit comment il démarre et quels chemins sont traduits.
+Sur un contrôleur Windows, l'assistant tourne dans WSL, sous un interpréteur Linux : [Modules Python](/fr/docs/start/windows/#modules-python) décrit comment il démarre et quels chemins sont traduits.
 
 L'hôte a besoin d'un interpréteur Python 3, mais pas d'ansible-core : le blob contient le module et tous les fichiers qu'il importe. L'agent signale les interpréteurs qu'il trouve quand il démarre.
 
@@ -115,7 +115,7 @@ Construire l'union coûte un démarrage de Python, un import d'ansible-core et l
 
 Une entrée est retrouvée grâce à tout ce que la construction a lu et qui n'est pas un fichier : la version de Volant, l'interpréteur, les modules et collections demandés, l'environnement `ANSIBLE_*` et `PYTHON*`, l'`ansible.cfg` qu'ansible-core lirait et le répertoire de travail. Elle liste aussi chaque fichier source que l'assistant a lu, avec sa taille et sa date de modification. Une exécution ne réutilise l'entrée que si chacun de ces fichiers est inchangé et si le zip a encore le hash enregistré. Mettre à jour ansible-core ou une collection sur place reconstruit donc l'union.
 
-Sur un contrôleur Windows, les fichiers que l'assistant a lus sont des fichiers Linux de la distribution WSL. Le contrôleur les vérifie là-bas, tous en un seul appel à l'interpréteur : vu à travers `\\wsl.localhost`, un fichier Linux ne suit pas ses liens symboliques et ne montre pas le mtime que lit Linux.
+Sur un contrôleur Windows, les fichiers que l'assistant a lus sont des fichiers Linux de la distribution WSL. Le contrôleur les vérifie là-bas, tous en un seul appel à l'interpréteur : vu à travers `\\wsl.localhost`, un fichier Linux ne suit pas ses liens symboliques et ne montre pas le mtime que lit Linux.
 
 Un cache illisible, corrompu ou impossible à écrire ne fait jamais échouer une exécution : l'union est reconstruite, et un répertoire non inscriptible affiche un avertissement par exécution. Le cache garde jusqu'à 1 GiB. Au-delà, les entrées qu'aucune exécution n'a utilisées depuis le plus longtemps partent en premier, et une entrée qu'aucune exécution n'a utilisée depuis 30 jours est supprimée. Pour le vider, supprimez le répertoire.
 

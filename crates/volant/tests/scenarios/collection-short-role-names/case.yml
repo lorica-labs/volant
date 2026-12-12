@@ -1,0 +1,10 @@
+# A play's `collections` is searched for a short role name before any roles path: from `roles:`,
+# `import_role` and `include_role`, ahead of a `roles/r` of the same name, and by a collection
+# role's dependency in its own collection. The role is shown by its full name, and a missing one
+# names the collections searched in front of the paths.
+runs:
+  - args: [-i, inv.ini, short.yml]
+  - args: [-i, inv.ini, shadow.yml]
+  - args: [-i, inv.ini, tasks.yml]
+  - args: [-i, inv.ini, dep.yml]
+  - args: [-i, inv.ini, missing.yml]

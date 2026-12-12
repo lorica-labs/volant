@@ -8,8 +8,8 @@ use super::super::env::{attr_call, const_call, macro_call, var_call};
 use super::super::order::OPERATORS;
 use super::super::pymethods::mutable::MUTATORS;
 use super::super::{
-    ADD_KEY, BYTES_ADD_KEY, CONCAT_KEY, CONST_KEY, ITEM_KEY, MITEM_KEY, MKLIST_KEY, MKMAP_KEY,
-    MUL_KEY, QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY, SUB_KEY,
+    ADD_KEY, BYTES_ADD_KEY, CAPTURE_KEY, CONCAT_KEY, CONST_KEY, ITEM_KEY, MITEM_KEY, MKLIST_KEY,
+    MKMAP_KEY, MUL_KEY, QUERY_KEY, REM_KEY, REMT_KEY, SLICE_KEY, SUB_KEY,
 };
 #[cfg(doc)]
 use super::concat;
@@ -173,10 +173,13 @@ pub(in crate::template) fn route_calls(
         }
         idx += 1;
     }
+    let capturing = start_capturing(instructions);
     if !links.is_empty() {
         // Running off the end of the code is how a render ends, `extends` included: the code
         // that runs into what is appended jumps past it instead.
-        instructions.add(Instruction::Jump(u32::MAX));
+        if !capturing {
+            instructions.add(Instruction::Jump(u32::MAX));
+        }
         for (at, keep) in links {
             let start = append_at(instructions, at, Instruction::CallFunction(keep, Some(2)));
             append_at(instructions, at, Instruction::UnpackList(2));
@@ -187,6 +190,39 @@ pub(in crate::template) fn route_calls(
         }
     }
     captures
+}
+
+/// Makes code that holds a filter reading captured errors call the capturing global first:
+/// ansible-core hands those filters the marker an error became, where any other use raises it.
+/// Says whether it did, having closed the code with a jump past what it appended.
+fn start_capturing(instructions: &mut Instructions<'_>) -> bool {
+    let reads_markers = (0..).map_while(|at| instructions.get(at)).any(|op| {
+        matches!(
+            op,
+            Instruction::ApplyFilter(
+                "ansible._protomatter.dump_object" | "ansible._protomatter.true_type",
+                ..
+            )
+        )
+    });
+    let Some(first) = instructions.get(0).cloned().filter(|_| reads_markers) else {
+        return false;
+    };
+    // Running off the end of the code is how a render ends: the code that runs into what is
+    // appended jumps past it instead.
+    instructions.add(Instruction::Jump(u32::MAX));
+    let start = append_at(
+        instructions,
+        0,
+        Instruction::CallFunction(CAPTURE_KEY, Some(0)),
+    );
+    append_at(instructions, 0, Instruction::DiscardTop);
+    append_at(instructions, 0, first);
+    append_at(instructions, 0, Instruction::Jump(1));
+    if let Some(op) = instructions.get_mut(0) {
+        *op = Instruction::Jump(start);
+    }
+    true
 }
 
 /// The operator a link of a chained comparison holds, from the debug form of its operator (`Lt`);

@@ -19,7 +19,7 @@ runs:
       - var=fromcli
       - -e
       - |-
-        {"fromcli":{"no_trust":{"__ansible_unsafe":"{{'hello'}}"},"trust":"{{ 1 }}"}}
+        {"fromcli":{"no_trust":{"__ansible_unsafe":"{{\"hello\"}}"},"trust":"{{ 1 }}"}}
   - args: ['{{"h1"}}', -i, inv.ini, -m, ping, --list-hosts]
   - args: [nosuch, -i, inv.ini, -m, ping]
   - args: ["h1,nosuch", -i, inv.ini, -m, ping]

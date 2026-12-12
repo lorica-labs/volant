@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use minijinja::value::{Enumerator, Object};
 use serde_json::{Map, Value};
 
+mod held;
 mod hostvars;
 mod read;
 mod vars;
-mod vaulted;
 
 pub(in crate::template) use vars::copied;
 
@@ -80,9 +80,9 @@ impl Object for LoopView {
     }
 }
 
+pub(super) use held::{PLUGIN_FAILED, capture, start_capturing, take as take_vault, take_error};
 pub(super) use hostvars::Hostvars;
 pub(super) use read::{forgiving, take_failure};
-pub(super) use vaulted::take as take_vault;
 
 /// What a template renders against: one host's own variables, and — on the path where a host
 /// runs a task — the whole inventory's view behind `hostvars`.
@@ -220,9 +220,11 @@ pub(super) struct Context {
     /// template was written.
     undefined_in: Mutex<HashMap<String, (String, Option<crate::playbook::Origin>)>>,
     failed: AtomicBool,
-    /// The undecryptable `!vault` values read so far, whose failure is the render's unless
-    /// `unvault` took them: see `vaulted`.
-    vaults: Mutex<Vec<Arc<vaulted::Undecryptable>>>,
+    /// The undecryptable `!vault` values and captured errors so far, whose failure is the
+    /// render's unless something took them: see `held`.
+    held: Mutex<Vec<Arc<held::Held>>>,
+    /// Whether an error becomes a marker for the expression to carry, see `held`.
+    capturing: AtomicBool,
 }
 
 impl Context {
@@ -444,7 +446,8 @@ pub(super) fn context_of(templar: &Templar, vars: Vars<'_>) -> (minijinja::Value
         failure: Mutex::new(None),
         undefined_in: Mutex::default(),
         failed: AtomicBool::new(false),
-        vaults: Mutex::default(),
+        held: Mutex::default(),
+        capturing: AtomicBool::new(false),
     });
     (ctx, tainted)
 }

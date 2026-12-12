@@ -198,7 +198,8 @@ pub(super) fn conditions(yaml: &Yaml, key: &str, context: &str) -> anyhow::Resul
 /// What a `changed_when` or `failed_when` that is no expression holds: measured on ansible-core
 /// 2.19.12, `changed_when: 1` fails the task when it is judged, with `changed_when_result` set to
 /// [`MUST_BE_STRINGS`], rather than the load.
-pub(crate) const NOT_A_CONDITION: &str = "\u{1}volant: not a condition";
+/// The value as written follows it, as JSON, for `ansible_failed_task`.
+pub(crate) const NOT_A_CONDITION: &str = "\u{1}volant: not a condition ";
 pub(crate) const MUST_BE_STRINGS: &str = "Conditional expressions must be strings.";
 
 pub(super) fn condition(node: &Yaml, key: &str, context: &str) -> anyhow::Result<String> {
@@ -208,7 +209,9 @@ pub(super) fn condition(node: &Yaml, key: &str, context: &str) -> anyhow::Result
     match node {
         Yaml::Value(Scalar::String(s)) => Ok(s.to_string()),
         Yaml::Value(Scalar::Boolean(b)) => Ok(if *b { "True" } else { "False" }.to_string()),
-        _ if matches!(key, "changed_when" | "failed_when") => Ok(NOT_A_CONDITION.to_string()),
+        other if matches!(key, "changed_when" | "failed_when") => {
+            Ok(format!("{NOT_A_CONDITION}{}", to_json(other)?))
+        }
         other => bail!(
             "{context}'{key}' must be an expression or a list of expressions, found {other:?}"
         ),

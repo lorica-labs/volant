@@ -370,7 +370,6 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
         ("check_mode", field(yaml, "check_mode")),
         ("diff", field(yaml, "diff")),
         ("ignore_errors", field(yaml, "ignore_errors")),
-        ("become", field(yaml, "become")),
         ("loop", loop_node),
         ("var", var),
         // A list of conditions is not placed: the reference points at the one that failed.

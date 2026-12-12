@@ -93,7 +93,10 @@ fn keyword_causes(task: &PlayTask, message: &str) -> Option<Value> {
         .strip_prefix('\'')?
         .split('\'')
         .next()?;
-    let origin = task.value_origins.get(key)?;
+    let origin = match key {
+        "become" => task.deferred.become_origin.as_ref(),
+        _ => task.value_origins.get(key),
+    }?;
     // A literal `timeout` that is no number, and a `become` that does not convert: measured, the
     // keyword's sentence and the value's, both at the value, as for `retries` (`run::retry`).
     let literal_timeout = key == "timeout"

@@ -22,3 +22,20 @@
       ignore_errors: true
     - debug:
         msg: "{{ f.failed }} {{ f.failed_when_result }}"
+    - block:
+        - command: "true"
+          changed_when: 1
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_task.changed_when }} {{ ansible_failed_task.become }}"
+    - block:
+        - command: "true"
+      become: maybe
+      ignore_errors: true
+
+- hosts: h1
+  gather_facts: false
+  become: maybe
+  tasks:
+    - command: "true"
+      ignore_errors: true

@@ -74,6 +74,9 @@ pub(super) fn escalation(
         }
         (flag, _) => flag?,
     };
+    if deferred.r#become.is_some() {
+        deferred.become_origin = field(yaml, "become").and_then(value_origin);
+    }
     let user = match field(yaml, "become_user") {
         None | Some(Yaml::Value(Scalar::Null)) => None,
         Some(Yaml::Value(Scalar::String(s))) => Some(s.to_string()),

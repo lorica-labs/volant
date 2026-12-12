@@ -444,7 +444,7 @@ pub(super) fn all_hold(
     templar: &Templar,
 ) -> Result<bool, TemplateError> {
     for c in conditions {
-        if c == crate::playbook::NOT_A_CONDITION {
+        if c.starts_with(crate::playbook::NOT_A_CONDITION) {
             return Err(TemplateError(crate::playbook::MUST_BE_STRINGS.into()));
         }
         crate::profile::count(crate::profile::Counter::RenderWhen, 1);

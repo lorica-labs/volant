@@ -149,6 +149,11 @@ pub(super) fn merge(outer: &PlayTask, inner: &PlayTask) -> PlayTask {
         .clone()
         .or_else(|| outer.collections.clone());
     task.connect = inner.connect.over(&outer.connect);
+    if inner.r#become.is_none() && inner.deferred.r#become.is_none() {
+        task.deferred
+            .become_origin
+            .clone_from(&outer.deferred.become_origin);
+    }
     (task.r#become, task.deferred.r#become) = layered_keyword(
         (inner.r#become, &inner.deferred.r#become),
         (outer.r#become, &outer.deferred.r#become),

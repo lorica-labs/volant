@@ -1,8 +1,8 @@
 # Keyword values the reference checks when the task runs rather than when the playbook loads: a
 # `become` word and a `changed_when` or `failed_when` that is no expression fail their task, which
-# `ignore_errors` takes. `args` given as words in an `action` mapping, a `register` name that
-# cannot name a variable (refused at load), and `collections: [ansible.builtin]`, which warns
-# about nothing.
+# `ignore_errors` takes, whichever layer wrote it. `args` given as words in an `action` mapping, a
+# `register` name that cannot name a variable (refused at load), and `collections:
+# [ansible.builtin]`, which warns about nothing.
 needs: [ansible-core]
 runs:
   - args: [-i, inv.ini, keywords.yml]

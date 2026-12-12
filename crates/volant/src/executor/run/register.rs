@@ -252,30 +252,3 @@ pub(super) fn warning_text(warning: &Value) -> String {
     }
     message
 }
-
-/// ansible-core's `validate_variable_name`: why this value cannot name a variable, or `None`.
-pub(super) fn invalid_variable_name(name: &Value) -> Option<String> {
-    let valid = |s: &str| {
-        s.chars()
-            .next()
-            .is_some_and(|c| c == '_' || c.is_ascii_alphabetic())
-            && s.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
-            && !["true", "false", "none", "True", "False", "None", "not"].contains(&s)
-    };
-    let (shown, kind) = match name {
-        Value::String(s) if valid(s) => return None,
-        Value::String(s) => (format!(" '{s}'"), ""),
-        Value::Number(n) if n.is_f64() => (format!(" '{n}'"), "float"),
-        Value::Number(n) => (format!(" '{n}'"), "int"),
-        Value::Bool(b) => (format!(" '{}'", if *b { "True" } else { "False" }), "bool"),
-        Value::Null => (" 'None'".to_string(), "NoneType"),
-        Value::Array(_) => (String::new(), "list"),
-        Value::Object(_) => (String::new(), "dict"),
-    };
-    let of = if kind.is_empty() {
-        String::new()
-    } else {
-        format!(" of type '{kind}'")
-    };
-    Some(format!("Invalid variable name{shown}{of}."))
-}

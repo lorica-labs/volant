@@ -168,7 +168,7 @@ pub(in crate::executor) fn set_fact_names<'a>(
             let (name, tainted) = templar
                 .render_value_tainted(&Value::String(key.clone()), &item.vars)
                 .map_err(|e| TaskResult::failed_with(format!("Task failed: {}", e.0)))?;
-            if let Some(why) = super::register::invalid_variable_name(&name) {
+            if let Some(why) = crate::playbook::invalid_variable_name(&name) {
                 return Err(TaskResult::failed_with(format!("Task failed: {why}")));
             }
             let Value::String(name) = name else {

@@ -17,6 +17,7 @@ mod task;
 
 pub use deferred::Deferred;
 pub use fields::Debugger;
+pub(crate) use fields::{MUST_BE_STRINGS, NOT_A_CONDITION, invalid_variable_name};
 pub use keywords::{BECOME_METHODS, Flag, META, is_meta};
 pub(crate) use keywords::{
     deprecate_conditional_template, deprecate_play_hosts, deprecation_header, names_no_action,

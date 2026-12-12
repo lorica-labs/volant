@@ -14,7 +14,7 @@ use crate::yaml::{field, to_json};
 use super::action::action_statement;
 use super::deferred::{Deferred, boolean_or_template, seconds_or_template};
 use super::fields::{
-    condition, conditions, debugger, mapping, names, tags, task_args, throttle, timeout,
+    condition, conditions, debugger, mapping, names, register, tags, task_args, throttle, timeout,
 };
 use super::keywords::{META, connect_keywords, delegation, escalation, flag};
 use super::load::task_list;
@@ -307,34 +307,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
     let when = conditions(yaml, "when", &context)?;
     let changed_when = conditions(yaml, "changed_when", &context)?;
     let failed_when = conditions(yaml, "failed_when", &context)?;
-    let register = match field(yaml, "register") {
-        None => None,
-        Some(Yaml::Value(Scalar::String(s))) => Some(s.to_string()),
-        // Measured on ansible-core 2.19.12, exit 4 before the first play: the refusal at the
-        // value, with the rule for variable names under its cause.
-        Some(node) => {
-            let value = to_json(node).unwrap_or_default();
-            let cause = format!(
-                "Invalid variable name '{}' of type '{}'.",
-                crate::playbook::python_repr(&value),
-                crate::executor::python_type(&value)
-            );
-            match value_origin(node) {
-                Some(origin) => {
-                    return Err(super::origin::chained_refusal(
-                        &format!("Invalid 'register' specified: {cause}"),
-                        "Invalid 'register' specified.",
-                        &cause,
-                        Some(
-                            "Variable names must be strings starting with a letter or underscore character, and contain only letters, numbers and underscores.",
-                        ),
-                        origin,
-                    ));
-                }
-                None => bail!("task '{label}': Invalid 'register' specified: {cause}"),
-            }
-        }
-    };
+    let register = register(yaml, &label)?;
     // `loop` and every `with_<lookup>`, read in the order the reference's `preprocess_data` reads
     // them. A `with_` key is a loop whatever follows the prefix: whether that is a lookup plugin
     // is asked of the controller's ansible-core before the first connection, because collections
@@ -397,6 +370,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
         ("check_mode", field(yaml, "check_mode")),
         ("diff", field(yaml, "diff")),
         ("ignore_errors", field(yaml, "ignore_errors")),
+        ("become", field(yaml, "become")),
         ("loop", loop_node),
         ("var", var),
         // A list of conditions is not placed: the reference points at the one that failed.

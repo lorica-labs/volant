@@ -1,0 +1,24 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - command: "true"
+      become: maybe
+      ignore_errors: true
+    - block:
+        - command: "true"
+          become: "{{ 'maybe' }}"
+      rescue:
+        - debug:
+            msg: "{{ ansible_failed_result.msg }}"
+    - command: "true"
+      changed_when: 1
+      register: c
+      ignore_errors: true
+    - debug:
+        msg: "{{ c.failed }} {{ c.changed_when_result }}"
+    - command: "true"
+      failed_when: 0
+      register: f
+      ignore_errors: true
+    - debug:
+        msg: "{{ f.failed }} {{ f.failed_when_result }}"

@@ -30,6 +30,7 @@ mod ssh;
 mod ssm;
 mod tar;
 pub mod trace;
+mod wsl;
 
 pub use bootstrap::{space_needed_kib, triple_for};
 pub use chroot::ChrootSettings;
@@ -53,6 +54,7 @@ pub use resolve::{ConnectionNames, Resolution, ResolveConnection};
 pub(crate) use shell::validate_remote_tmp;
 pub use ssm::SsmTarget;
 pub(crate) use trace::shell_quote;
+pub use wsl::check_local_agent;
 
 /// `transport`, unless the task escalates with `runas` over a link the agent runs on: ansible-core
 /// applies that method inside its `winrm` and `psrp` plugins, so only the helper escalates with it.

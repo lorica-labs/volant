@@ -1,8 +1,9 @@
 # Steps dist inserts into every build-local-artifacts job of release.yml, before `dist build`
-# (github-build-setup in dist-workspace.toml). They build the three agents the controller embeds
-# for the job's target and name their directory in VOLANT_EMBED_AGENTS_DIR, which
+# (github-build-setup in dist-workspace.toml). They build the agents the controller embeds for
+# the job's target and name their directory in VOLANT_EMBED_AGENTS_DIR, which
 # crates/volant/build.rs reads. The musl agents are built with zig, the one toolchain that links
-# them from every runner, macOS included. The local agent of a Linux job is its own musl agent.
+# them from every runner, macOS included. The local agent of a Linux job is its own musl agent; a
+# Windows job has none, its local tasks run the musl agent in WSL.
 # A separate target directory keeps these builds apart from the one dist makes next.
 - name: Install zig
   uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
@@ -32,6 +33,8 @@
         ;;
       *-unknown-linux-gnu)
         cp "$agents/volant-agent-${TARGET%%-*}-unknown-linux-musl" "$agents/volant-agent"
+        ;;
+      *-pc-windows-*)
         ;;
       *)
         cargo build --locked -p volant-agent --profile dist --target "$TARGET"

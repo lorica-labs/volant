@@ -35,15 +35,21 @@ fn main() {
 }
 
 /// The agents a release carries inside the controller: the one it runs local tasks with, and
-/// the two it uploads to Linux hosts.
-const EMBEDDED_AGENTS: [&str; 3] = [
-    "volant-agent",
-    "volant-agent-x86_64-unknown-linux-musl",
-    "volant-agent-aarch64-unknown-linux-musl",
-];
+/// the two it uploads to Linux hosts. A Windows controller runs local tasks with the Linux agent
+/// in WSL, so it carries no agent of its own.
+fn embedded_agents() -> Vec<&'static str> {
+    let own = std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows");
+    own.then_some("volant-agent")
+        .into_iter()
+        .chain([
+            "volant-agent-x86_64-unknown-linux-musl",
+            "volant-agent-aarch64-unknown-linux-musl",
+        ])
+        .collect()
+}
 
 /// Writes `embedded_agents.rs` into `OUT_DIR`. With `VOLANT_EMBED_AGENTS_DIR` naming a directory
-/// that holds the three files above, it embeds them; unset or empty, it embeds nothing and the
+/// that holds the files above, it embeds them; unset or empty, it embeds nothing and the
 /// controller looks for agents on disk only. A variable that is set and a file that is missing
 /// fail the build: a release that quietly shipped without its agents is the thing to avoid.
 fn embed_agents() {
@@ -56,7 +62,7 @@ fn embed_agents() {
             "VOLANT_EMBED_AGENTS_DIR must be an absolute path, not {}",
             dir.display()
         );
-        for name in EMBEDDED_AGENTS {
+        for name in embedded_agents() {
             let path = dir.join(name);
             assert!(
                 path.is_file(),

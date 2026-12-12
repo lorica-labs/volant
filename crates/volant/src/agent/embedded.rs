@@ -226,3 +226,8 @@ pub(crate) fn check_private(_dir: &Path) -> io::Result<()> {
 
 #[cfg(all(test, unix))]
 mod tests;
+
+// The build script's list of agents, tested here on every platform.
+#[cfg(test)]
+#[path = "../../build/agents.rs"]
+mod build_agents;

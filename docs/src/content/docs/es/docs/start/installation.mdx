@@ -1,5 +1,5 @@
 ---
-sourceHash: 77becf77d972
+sourceHash: 8e861ce7189b
 title: Instalación
 description: Instala Volant con un solo comando, comprueba qué necesitan el controlador y los hosts, y mantenlo al día.
 ---
@@ -12,7 +12,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 curl -fsSL https://volant.sh/install.sh | sh
 ```
 
-El script funciona en Linux y macOS, en x86_64 y arm64. En Linux usa la compilación estática. Necesita `curl`, `tar` y `sha256sum` o `shasum`, además de `xz` en Linux. Descarga la versión más reciente para tu máquina, comprueba su suma SHA-256, la descomprime en `~/.local/share/volant` y enlaza `volant` y `volant-playbook` en `~/.local/bin`. El script no pide acceso de root y no escribe nada fuera de esos dos directorios. Lo que Volant escribe después, al ejecutarse, está en [Lo que Volant deja en tus máquinas](/es/docs/#lo-que-volant-deja-en-tus-máquinas). Puedes [leer el script](https://volant.sh/install.sh) antes de ejecutarlo. Todavía no hay una versión para Windows. [Volant en Windows](/es/docs/start/windows/) explica qué ejecuta un controlador Windows en WSL.
+El script funciona en Linux y macOS, en x86_64 y arm64. En Linux usa la compilación estática. Necesita `curl`, `tar` y `sha256sum` o `shasum`, además de `xz` en Linux. Descarga la versión más reciente para tu máquina, comprueba su suma SHA-256, la descomprime en `~/.local/share/volant` y enlaza `volant` y `volant-playbook` en `~/.local/bin`. El script no pide acceso de root y no escribe nada fuera de esos dos directorios. Lo que Volant escribe después, al ejecutarse, está en [Lo que Volant deja en tus máquinas](/es/docs/#lo-que-volant-deja-en-tus-máquinas). Puedes [leer el script](https://volant.sh/install.sh) antes de ejecutarlo. El script no funciona en Windows: descarga la compilación de Windows a mano, como explica [En Windows](#en-windows).
 
 No necesitas tener Ansible instalado. En la primera ejecución que necesite Python, Volant descarga su propia copia de Python y ansible-core, unos 155 MB, y la guarda en `~/.local/share/volant/runtime`. Imprime una línea cuando lo hace. [Lo que Volant deja en tus máquinas](/es/docs/#lo-que-volant-deja-en-tus-máquinas) enumera todo lo que escribe.
 
@@ -96,7 +96,7 @@ En Windows la caché está en `%LOCALAPPDATA%\volant\cache`. [Configuración](/e
 
 ## Compilaciones y plataformas
 
-Cada versión incluye un archivo por plataforma. Linux tiene una compilación estática y otra con glibc. macOS tiene una sola, que enlaza las bibliotecas del sistema.
+Cada versión incluye un archivo por plataforma. Linux tiene una compilación estática y otra con glibc. macOS tiene una sola, que enlaza las bibliotecas del sistema. Windows tiene una sola, en un zip.
 
 | Plataforma | Archivo | Enlazado | Mínimo | Necesita además |
 |---|---|---|---|---|
@@ -106,10 +106,21 @@ Cada versión incluye un archivo por plataforma. Linux tiene una compilación es
 | Linux arm64, glibc | `volant-aarch64-unknown-linux-gnu.tar.xz` | Dinámico, solo glibc | glibc 2.17 | cliente `ssh`, Python para los módulos de Python |
 | macOS, Apple silicon | `volant-aarch64-apple-darwin.tar.xz` | Dinámico, solo bibliotecas del sistema | macOS 11 | cliente `ssh`, Python para los módulos de Python |
 | macOS, Intel | `volant-x86_64-apple-darwin.tar.xz` | Dinámico, solo bibliotecas del sistema | macOS 10.12 | cliente `ssh`, Python para los módulos de Python |
+| Windows x86_64 | `volant-x86_64-pc-windows-msvc.zip` | Runtime de C estático, solo DLL del sistema | Windows 10 | cliente OpenSSH, WSL para `local` |
 
 Las dos compilaciones de Linux ejecutan el mismo código y llevan los mismos agentes. La estática funciona en cualquier distribución, incluidas Alpine y un contenedor sin libc. La de glibc necesita glibc 2.17 o posterior, lo que cubre Debian 8, Ubuntu 14.04, RHEL y CentOS 7 y todo lo posterior, y recibe las actualizaciones de seguridad de la libc del sistema.
 
 El script de instalación siempre toma la compilación estática en Linux. `volant-installer.sh` toma la de glibc con glibc 2.17 o posterior y la estática en cualquier otro Linux. `cargo binstall` toma la de glibc en cualquier host con glibc y la estática en Alpine. En un host con glibc anterior a 2.17, descarga el archivo estático a mano.
+
+### En Windows
+
+La compilación de Windows es un zip con `volant.exe` y `volant-playbook.exe`. Descomprímelo y añade su carpeta a tu `PATH`. Enlaza el runtime de C de forma estática, así que no necesita el Visual C++ Redistributable. Los ejecutables todavía no están firmados, por lo que SmartScreen puede avisar la primera vez que ejecutes uno. Aún no hay script de instalación para Windows, y el runtime gestionado no se instala allí.
+
+Por ahora un controlador Windows cubre menos que uno en Linux:
+
+- Los hosts SSH funcionan con el cliente OpenSSH que trae Windows 10 y 11. OpenSSH para Windows no puede compartir conexiones: si tu `~/.ssh/config` define `ControlMaster` para un host que maneja Volant, todas las llamadas a `ssh` hacia él fallan, así que quita ese ajuste para esos hosts.
+- `connection: local` y `localhost` se ejecutan en WSL, con el agente Linux incluido en `volant.exe`. [`local` en un controlador Windows](/es/docs/hosts/connections/#local-en-un-controlador-windows) lo explica, y [Volant en Windows](/es/docs/start/windows/) enumera lo demás que se ejecuta en WSL. Sin WSL, los hosts locales son inalcanzables.
+- Los módulos de Python y la recogida de facts todavía no funcionan: Volant no puede iniciar su helper de Python en Windows. Un playbook funciona si tiene `gather_facts: false` y todas sus tareas se ejecutan en el agente: `command`, `shell`, `raw` y los módulos que [Módulos](/es/docs/reference/modules/) muestra como nativos, siempre que sus argumentos no salgan de lo que implementa el agente.
 
 ### En un contenedor
 
@@ -127,7 +138,7 @@ Una imagen scratch no tiene `ssh`, ni Python, ni shell, ni `/etc/passwd`. Con so
 
 <Tabs>
   <TabItem label="Controlador">
-    - Linux o macOS.
+    - Linux o macOS. Windows 10 u 11 en x86_64 funciona con los límites que enumera [En Windows](#en-windows).
     - El cliente OpenSSH en tu `PATH`. Volant ejecuta `ssh` por sí mismo, así que se aplica tu `~/.ssh/config`.
     - `curl` o `wget`, y `tar`, la primera vez que un playbook necesita Python.
     - Para usar el script de instalación o descomprimir una versión a mano, `curl`, `tar`, `sha256sum` o `shasum`, y `xz` en Linux.
@@ -161,10 +172,10 @@ Vuelve a ejecutar el comando de instalación. Instala la versión más reciente 
     cargo binstall volant@0.1.0-alpha.10
     ```
 
-    Descarga un binario de la versión con sus agentes incluidos. En un host con glibc es la compilación de glibc, y en Alpine la estática.
+    Descarga un binario de la versión con sus agentes incluidos. En un host con glibc es la compilación de glibc, en Alpine la estática y en Windows el zip.
   </TabItem>
   <TabItem label="Descarga manual">
-    Cada versión de la [página de versiones](https://github.com/lorica-labs/volant/releases) tiene un archivo por plataforma, con el nombre `volant-<target>.tar.xz` como en la tabla anterior, y un archivo `.sha256` a su lado. Descomprímelo (requiere `xz`) y pon `volant` en tu `PATH`:
+    Cada versión de la [página de versiones](https://github.com/lorica-labs/volant/releases) tiene un archivo por plataforma, con el nombre `volant-<target>.tar.xz` como en la tabla anterior (un `.zip` para Windows), y un archivo `.sha256` a su lado. Descomprímelo (requiere `xz`) y pon `volant` en tu `PATH`:
 
     ```sh
     tar -xJf volant-x86_64-unknown-linux-musl.tar.xz

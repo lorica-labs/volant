@@ -156,6 +156,8 @@ jobs:
             *-unknown-linux-gnu)
               cp "$agents/volant-agent-${TARGET%%-*}-unknown-linux-musl" "$agents/volant-agent"
               ;;
+            *-pc-windows-*)
+              ;;
             *)
               cargo build --locked -p volant-agent --profile dist --target "$TARGET"
               cp "$CARGO_TARGET_DIR/$TARGET/dist/volant-agent" "$agents/volant-agent"

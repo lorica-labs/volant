@@ -29,6 +29,66 @@ pub(super) const SERVER_ALIVE_COUNT_MAX: u32 = 3;
 /// The client a connection runs unless `ansible_ssh_executable` names another.
 pub(super) const SSH_PROGRAM: &str = "ssh";
 
+/// Whether this platform's `ssh` can share a connection. OpenSSH for Windows cannot: measured
+/// with OpenSSH_for_Windows_9.5p2, a `ControlMaster auto` and a `ControlPath` in the operator's
+/// `~/.ssh/config` fail every call with `getsockname failed: Not a socket` and exit status -1.
+pub(super) const CLIENT_SHARES: bool = cfg!(unix);
+
+/// The client a connection runs unless `ansible_ssh_executable` names another: `ssh` from
+/// `PATH`, and on Windows the system's own OpenSSH client when `PATH` has none.
+pub(super) fn ssh_program() -> String {
+    #[cfg(windows)]
+    {
+        static FOUND: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        FOUND
+            .get_or_init(|| {
+                windows_ssh(
+                    std::env::var_os("PATH").as_deref(),
+                    crate::dirs::system_ssh(),
+                )
+            })
+            .clone()
+    }
+    #[cfg(not(windows))]
+    SSH_PROGRAM.to_string()
+}
+
+/// `ssh` when a directory of `path` holds `ssh.exe`, else `system` when that file is there.
+#[cfg(windows)]
+pub(super) fn windows_ssh(path: Option<&std::ffi::OsStr>, system: Option<PathBuf>) -> String {
+    let on_path =
+        path.is_some_and(|path| std::env::split_paths(path).any(|d| d.join("ssh.exe").is_file()));
+    match system {
+        Some(system) if !on_path && system.is_file() => system.display().to_string(),
+        _ => SSH_PROGRAM.to_string(),
+    }
+}
+
+/// Why `ssh` did not start, after `starting ssh: `. On Windows a client that is not there names
+/// the optional feature that installs it.
+pub(super) fn not_started(e: &std::io::Error) -> String {
+    if cfg!(windows) && e.kind() == std::io::ErrorKind::NotFound {
+        format!(
+            "{e}: install the OpenSSH Client optional feature of Windows, or name the client in ansible_ssh_executable"
+        )
+    } else {
+        e.to_string()
+    }
+}
+
+/// Warns, once a run, when the operator's own `ssh` arguments set connection sharing on a client
+/// that has none. They are left on the command line, after the options that turn sharing off.
+pub(super) fn warn_unshared(common: &[String], extra: &[String]) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    if !CLIENT_SHARES && common.iter().chain(extra).any(|w| names_control(w)) {
+        ONCE.call_once(|| {
+            eprintln!(
+                "[WARNING]: ControlMaster is not supported by OpenSSH for Windows: each ssh call opens its own connection"
+            );
+        });
+    }
+}
+
 /// The `ssh -G` keywords that only time a connection and say nothing of where it goes. A
 /// socket name must not change with them: `reboot`'s `connect_timeout` changes
 /// `connecttimeout` for its reconnection only.
@@ -52,15 +112,20 @@ pub(super) const STOP_MASTER_TIMEOUT: Duration = Duration::from_secs(5);
 /// bootstrap `ssh` of the host would only return once the master exits, `ControlPersist` after
 /// its last client, and the link's master would hold Volant's own standard error past its exit.
 pub(super) fn user_sets_control(common: &[String], extra: &[String]) -> bool {
-    common.iter().chain(extra).any(|word| {
-        let lower = word.to_ascii_lowercase();
-        ["controlmaster", "controlpath", "controlpersist"]
-            .iter()
-            .any(|name| lower.contains(name))
-            || word.starts_with("-S")
-            || word == "-M"
-            || asks_for_debug(word)
-    })
+    common
+        .iter()
+        .chain(extra)
+        .any(|word| names_control(word) || asks_for_debug(word))
+}
+
+/// Whether one word of the operator's `ssh` arguments sets connection sharing.
+fn names_control(word: &str) -> bool {
+    let lower = word.to_ascii_lowercase();
+    ["controlmaster", "controlpath", "controlpersist"]
+        .iter()
+        .any(|name| lower.contains(name))
+        || word.starts_with("-S")
+        || word == "-M"
 }
 
 /// Whether one word is a cluster of `ssh` flags holding `-v`. The letter of an option that
@@ -252,14 +317,15 @@ pub(crate) fn started_open_file_limit() -> Option<u64> {
 
 /// Whether an `ssh -G` dump shows connection sharing already set up. Measured with OpenSSH
 /// 10.2: nothing configured prints `controlmaster false` and `controlpersist no` and no
-/// `controlpath` line at all.
+/// `controlpath` line at all. Never on a client that cannot share, whose calls turn sharing off.
 pub(super) fn config_sets_control(dump: &str) -> bool {
-    dump.lines().any(|line| match line.split_once(' ') {
-        Some(("controlpath", _)) => true,
-        Some(("controlmaster", value)) => value != "false",
-        Some(("controlpersist", value)) => value != "no",
-        _ => false,
-    })
+    CLIENT_SHARES
+        && dump.lines().any(|line| match line.split_once(' ') {
+            Some(("controlpath", _)) => true,
+            Some(("controlmaster", value)) => value != "false",
+            Some(("controlpersist", value)) => value != "no",
+            _ => false,
+        })
 }
 
 /// The machine an `ssh -G` dump says the connection goes to.

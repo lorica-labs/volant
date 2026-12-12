@@ -21,7 +21,7 @@ mod source;
 #[cfg(test)]
 pub use blobs::forget_frames;
 pub use blobs::{BlobFrame, BlobMemory, frame, keep_frame};
-pub use source::AgentSource;
+pub use source::{AgentFile, AgentSource};
 
 /// How long a bare `drop` waits for the agent to notice end of stream and clean up its task
 /// before giving up and letting `kill_on_drop` kill the agent outright. This blocks whatever
@@ -263,8 +263,8 @@ impl AgentLink {
         let status = waited.await.ok()?.ok()?;
         self.died = true;
         let code = status.code().or_else(|| frames::signal_code(status))?;
-        // `ssh` says 255 for a connection it lost; the agent never exits with it.
-        if code == 255 {
+        // `ssh` says 255 for a connection it lost, -1 on Windows; the agent never exits with it.
+        if matches!(code, 255 | -1) {
             return None;
         }
         let text = std::mem::take(&mut *self.trailing.lock().expect("agent trailing"));

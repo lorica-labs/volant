@@ -29,6 +29,12 @@ use super::shell::shell_word;
 use std::fmt::Write as _;
 use volant_protocol::modules::MADE_TMP_MARKER;
 
+/// The line [`AgentCommands::link_command`] prints before it starts the agent.
+pub(super) const START_MARK: &str = "volant-start";
+
+/// The start of the line [`AgentCommands::link_command`] prints when it needs the agent sent.
+pub(super) const UPLOAD_MARK: &str = "volant-upload";
+
 /// Shell functions, defined once per command line.
 ///
 /// `ent LINE PATH` reads the mode, the owner and the group out of one line of `ls -ldn` into `m`,
@@ -196,7 +202,17 @@ pub(super) trait AgentCommands: Reach {
     /// owns are removed.
     fn upload_command(&self, size: u64) -> String {
         format!(
-            "umask 077; {checks}prepare || exit $?; \
+            "umask 077; {checks}{steps}; exit 0",
+            checks = self.agent_checks(),
+            steps = self.upload_steps(&size.to_string(), &space_needed_kib(size).to_string()),
+        )
+    }
+
+    /// The steps of [`AgentCommands::upload_command`] after the checks, for `size` bytes and
+    /// `need` KiB of free space, each a number or a shell word that expands to one.
+    fn upload_steps(&self, size: &str, need: &str) -> String {
+        format!(
+            "prepare || exit $?; \
              t=\"$d/volant-agent.tmp.$$\"; \
              avail=$(df -Pk \"$d\" | awk 'NR==2 {{print $4}}'); \
              case \"$avail\" in ''|*[!0-9]*) avail={need};; esac; \
@@ -206,10 +222,39 @@ pub(super) trait AgentCommands: Reach {
              chmod 755 \"$t\" || {{ rm -f \"$t\"; exit 1; }}; \
              mv \"$t\" \"$a\" || {{ rm -f \"$t\"; exit 1; }}; \
              find \"$d\" -name 'volant-agent.tmp.*' -mmin +60 -delete 2>/dev/null; \
-             sweep; \
-             exit 0",
+             sweep"
+        )
+    }
+
+    /// The probe, the upload and the start in one command, for a client that shares no
+    /// connection. The cached agent is started, after the line [`START_MARK`], when the
+    /// directory passes the checks and the program answers `--version --build-id` with the line
+    /// `expected` gives for this machine's `uname -m` pattern. Otherwise the command prints
+    /// [`UPLOAD_MARK`] and the machine type, and reads a line with the byte count and the KiB
+    /// of free space it needs, then that many bytes: the upload of
+    /// [`AgentCommands::upload_command`], in a subshell so its `umask` stays out of the agent.
+    /// The copy that landed must then pass the checks and answer the expected line before it is
+    /// started. A closed input ends the command with [`EXIT_NOT_FUSED`], as does a copy that
+    /// answers another line, which is then on stdout.
+    fn link_command(&self, expected: &[(&str, String)]) -> String {
+        let mut cases = String::new();
+        for (arch, line) in expected {
+            let _ = write!(cases, "{arch}) w={};; ", shell_word(line));
+        }
+        format!(
+            "{checks}m=$(uname -m) || exit {EXIT_UNAME_FAILED}; w=; case \"$m\" in {cases}esac; \
+             if [ -z \"$w\" ] || [ ! -x \"$a\" ] || ! verify 2>/dev/null \
+             || [ \"$(\"$a\" --version --build-id 2>/dev/null)\" != \"$w\" ]; then \
+             echo \"{UPLOAD_MARK} $m\"; read -r n need && [ -n \"$w\" ] || exit {EXIT_NOT_FUSED}; \
+             ( umask 077; {steps} ) || exit $?; \
+             verify || exit {EXIT_AGENT_DIR_UNSAFE}; \
+             v=$(\"$a\" --version --build-id) \
+             || {{ echo \"$a: exit status $?\" >&2; exit {EXIT_AGENT_UNRUNNABLE}; }}; \
+             [ \"$v\" = \"$w\" ] || {{ echo \"$v\"; exit {EXIT_NOT_FUSED}; }}; fi; \
+             echo {START_MARK}; {run}",
             checks = self.agent_checks(),
-            need = space_needed_kib(size),
+            steps = self.upload_steps("\"$n\"", "\"$need\""),
+            run = run_agent(""),
         )
     }
 }

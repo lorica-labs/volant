@@ -32,7 +32,8 @@ fn target(vars: Value, settings: ParamikoSettings) -> SshTarget {
     target_with(vars, &defaults(settings), &ConnectionKeywords::default())
 }
 
-/// The options between the connection timeout and the address, as one line.
+/// The options between the connection timeout and the address, as one line, without the ones
+/// that turn connection sharing off on a client that has none.
 fn options(target: &SshTarget) -> String {
     let argv = target.ssh_argv("true");
     let from = argv
@@ -41,7 +42,9 @@ fn options(target: &SshTarget) -> String {
         .unwrap()
         + 1;
     let to = argv.iter().position(|w| w == "web1").unwrap();
-    argv[from..to].join(" ")
+    argv[from..to]
+        .join(" ")
+        .replace("-o ControlMaster=no -o ControlPath=none ", "")
 }
 
 #[rstest]

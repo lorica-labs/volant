@@ -10,9 +10,10 @@ use tokio::process::Command;
 use crate::agent::{AgentLink, AgentSource};
 
 use super::agent_dir::AgentCommands;
-use super::bootstrap::{Captured, EXIT_SSH_FAILURE, bootstrap, bootstrap_probe_ran, run_bootstrap};
+use super::bootstrap::{Captured, bootstrap, bootstrap_probe_ran, run_bootstrap, ssh_failed};
 use super::control::{
-    STOP_MASTER_TIMEOUT, TIMING_ONLY, config_sets_control, dump_hostname, ssh_dump,
+    CLIENT_SHARES, STOP_MASTER_TIMEOUT, TIMING_ONLY, config_sets_control, dump_hostname,
+    not_started, ssh_dump,
 };
 use super::defaults::{BecomeMethod, ConnectError, Escalation, SshTarget};
 use super::escalation::unreachable_message;
@@ -159,8 +160,13 @@ impl SshTarget {
         {
             return self.open_su(agents, e).await;
         }
+        // Where `ssh` shares no connection, every call is a full handshake: the probe, the
+        // upload and the start go in one, on a host that ran before and on one that did not.
+        if !CLIENT_SHARES && let Some(link) = self.open_in_one(agents, escalation).await? {
+            return Ok(link);
+        }
         // On a host that ran before, the probe and the start go in one `ssh`.
-        if let Some(link) = self.open_fused(agents, escalation).await {
+        if CLIENT_SHARES && let Some(link) = self.open_fused(agents, escalation).await {
             return Ok(link);
         }
         let (escalated, probed) = match escalation {
@@ -188,7 +194,7 @@ impl SshTarget {
             .stderr(Stdio::inherit())
             .kill_on_drop(true)
             .spawn()
-            .map_err(|e| ConnectError::Unreachable(format!("starting ssh: {e}")))?;
+            .map_err(|e| ConnectError::Unreachable(format!("starting ssh: {}", not_started(&e))))?;
         AgentLink::new_with_preamble(child, preamble(escalated))
             .await
             .map_err(|e| ConnectError::Unreachable(format!("{e:#}")))
@@ -310,7 +316,7 @@ impl SshTarget {
             .stderr(stderr)
             .kill_on_drop(true)
             .spawn()
-            .map_err(|e| ConnectError::Unreachable(format!("starting ssh: {e}")))
+            .map_err(|e| ConnectError::Unreachable(format!("starting ssh: {}", not_started(&e))))
     }
 
     /// One bootstrap command behind `su`, captured the way `run_capturing` captures one
@@ -378,7 +384,7 @@ impl SshTarget {
             stdout: String::from_utf8_lossy(&out).into_owned(),
             stderr: stderr.await.unwrap_or_default(),
         };
-        if captured.code == Some(EXIT_SSH_FAILURE) {
+        if ssh_failed(captured.code) {
             return Err(ConnectError::Unreachable(unreachable_message(
                 &captured.stderr,
                 password,

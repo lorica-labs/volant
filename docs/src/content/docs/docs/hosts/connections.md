@@ -365,6 +365,16 @@ Volant leaves sharing to you when your own `ssh` arguments or configuration alre
 
 Each connection costs the controller three file descriptors. A hard limit of 1024 open files stops a run at about 330 connections, or about 169 escalating hosts. [The agent on your hosts](/docs/internals/agent/#one-connection-per-host) has the socket location, the keepalive settings and the check to run before a wide run.
 
+### From a Windows controller
+
+On Windows, Volant runs the OpenSSH client that Windows ships as an optional feature. It takes `ssh.exe` from `PATH`, then `%SystemRoot%\System32\OpenSSH\ssh.exe`, unless `ansible_ssh_executable` names another program. With no client installed, the host is unreachable with `starting ssh: program not found`, followed by the name of the feature to add: OpenSSH Client, in Settings > System > Optional features.
+
+This client cannot share a connection, so every `ssh` call opens its own. Volant puts `-o ControlMaster=no -o ControlPath=none` ahead of your own arguments, so a `~/.ssh/config` written for Linux keeps working. If your `ssh` arguments set `ControlMaster`, `ControlPath` or `ControlPersist`, they stay on the command line and Volant warns once: `ControlMaster is not supported by OpenSSH for Windows`.
+
+Each call costs a full key exchange, so a link checks the cached agent, uploads it when the host lacks it, and starts it in a single `ssh` call. A host reached without `become`, or with a `sudo` that asks for no password, takes that one call. `su`, and a `sudo` that asks for a password, open the link the longer way, with separate calls for the probe, the upload and the start.
+
+Keys can come from the `ssh-agent` service of Windows, which is off by default: start it with `Set-Service ssh-agent -StartupType Automatic` and `Start-Service ssh-agent` in an administrator PowerShell, then add your key with `ssh-add`. A password given with `-k`, `--connection-password-file` or `ansible_password` reaches `ssh.exe` through `SSH_ASKPASS`, as on Linux.
+
 ## Become
 
 `become` runs tasks as another user through `sudo` or `su`, or through `runas` on a Windows host.

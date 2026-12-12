@@ -366,6 +366,16 @@ Volant überlässt das Teilen Ihnen, wenn Ihre eigenen `ssh`-Argumente oder Ihre
 
 Jede Verbindung kostet den Controller drei Dateideskriptoren. Ein hartes Limit von 1024 offenen Dateien stoppt einen Lauf bei etwa 330 Verbindungen oder etwa 169 Hosts mit Rechteausweitung. [Der Agent auf Ihren Hosts](/de/docs/internals/agent/#eine-verbindung-pro-host) nennt den Ort des Sockets, die Keepalive-Einstellungen und die Prüfung, die Sie vor einem breiten Lauf ausführen sollten.
 
+### Von einem Windows-Controller aus
+
+Unter Windows startet Volant den OpenSSH-Client, den Windows als optionales Feature mitliefert. Es nimmt `ssh.exe` aus dem `PATH`, sonst `%SystemRoot%\System32\OpenSSH\ssh.exe`, sofern `ansible_ssh_executable` kein anderes Programm nennt. Ist kein Client installiert, ist der Host mit `starting ssh: program not found` unerreichbar, gefolgt vom Namen des Features, das Sie hinzufügen müssen: OpenSSH-Client, unter Einstellungen > System > Optionale Features.
+
+Dieser Client kann keine Verbindung teilen, also öffnet jeder `ssh`-Aufruf seine eigene. Volant setzt `-o ControlMaster=no -o ControlPath=none` vor Ihre eigenen Argumente, damit eine für Linux geschriebene `~/.ssh/config` weiter funktioniert. Setzen Ihre `ssh`-Argumente `ControlMaster`, `ControlPath` oder `ControlPersist`, bleiben sie auf der Befehlszeile, und Volant warnt einmal: `ControlMaster is not supported by OpenSSH for Windows`.
+
+Jeder Aufruf kostet einen vollständigen Schlüsselaustausch. Deshalb prüft eine Verbindung den zwischengespeicherten Agenten, lädt ihn hoch, wenn er dem Host fehlt, und startet ihn in einem einzigen `ssh`-Aufruf. Ein Host ohne `become` oder mit einem `sudo`, das kein Passwort verlangt, braucht diesen einen Aufruf. `su` und ein `sudo`, das ein Passwort verlangt, öffnen die Verbindung auf dem längeren Weg, mit getrennten Aufrufen für die Prüfung, den Upload und den Start.
+
+Schlüssel kann der Windows-Dienst `ssh-agent` liefern, der standardmäßig aus ist: Starten Sie ihn in einer PowerShell mit Administratorrechten mit `Set-Service ssh-agent -StartupType Automatic` und `Start-Service ssh-agent` und fügen Sie dann Ihren Schlüssel mit `ssh-add` hinzu. Ein Passwort aus `-k`, `--connection-password-file` oder `ansible_password` erreicht `ssh.exe` über `SSH_ASKPASS`, wie unter Linux.
+
 ## Become
 
 `become` führt Tasks über `sudo` oder `su` als anderer Benutzer aus, auf einem Windows-Host über `runas`.

@@ -366,6 +366,16 @@ Volant vous laisse gérer le partage quand vos propres arguments `ssh` ou votre 
 
 Chaque connexion coûte trois descripteurs de fichier au contrôleur. Une limite stricte de 1024 fichiers ouverts arrête une exécution à environ 330 connexions, ou à environ 169 hôtes qui élèvent leurs privilèges. [L'agent sur vos hôtes](/fr/docs/internals/agent/#une-connexion-par-hôte) donne l'emplacement du socket, les réglages de keepalive et la vérification à faire avant une exécution large.
 
+### Depuis un contrôleur Windows
+
+Sous Windows, Volant lance le client OpenSSH que Windows fournit comme fonctionnalité facultative. Il prend `ssh.exe` dans le `PATH`, sinon `%SystemRoot%\System32\OpenSSH\ssh.exe`, sauf si `ansible_ssh_executable` nomme un autre programme. Sans client installé, l'hôte est injoignable avec `starting ssh: program not found`, suivi du nom de la fonctionnalité à ajouter : Client OpenSSH, dans Paramètres > Système > Fonctionnalités facultatives.
+
+Ce client ne sait pas partager une connexion, donc chaque appel à `ssh` ouvre la sienne. Volant place `-o ControlMaster=no -o ControlPath=none` avant vos propres arguments, pour qu'un `~/.ssh/config` écrit pour Linux continue de fonctionner. Si vos arguments `ssh` définissent `ControlMaster`, `ControlPath` ou `ControlPersist`, ils restent sur la ligne de commande et Volant prévient une fois : `ControlMaster is not supported by OpenSSH for Windows`.
+
+Chaque appel coûte un échange de clés complet, alors un lien vérifie l'agent en cache, le dépose quand l'hôte ne l'a pas, et le démarre en un seul appel à `ssh`. Un hôte sans `become`, ou avec un `sudo` qui ne demande pas de mot de passe, prend cet unique appel. `su`, et un `sudo` qui demande un mot de passe, ouvrent le lien par le chemin long, avec des appels séparés pour la sonde, le dépôt et le démarrage.
+
+Les clés peuvent venir du service `ssh-agent` de Windows, désactivé par défaut : démarrez-le avec `Set-Service ssh-agent -StartupType Automatic` et `Start-Service ssh-agent` dans un PowerShell administrateur, puis ajoutez votre clé avec `ssh-add`. Un mot de passe donné par `-k`, `--connection-password-file` ou `ansible_password` parvient à `ssh.exe` par `SSH_ASKPASS`, comme sous Linux.
+
 ## Become
 
 `become` exécute des tâches sous un autre utilisateur par `sudo` ou `su`, ou par `runas` sur un hôte Windows.

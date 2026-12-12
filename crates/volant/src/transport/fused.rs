@@ -28,6 +28,8 @@ use super::bootstrap::{EXIT_NOT_FUSED, triple_for};
 use super::defaults::{BecomeMethod, Escalation, SshTarget};
 use super::escalation::{SudoForm, escalated_command};
 
+mod one_call;
+
 /// The machine types the controller ships an agent for, as `case` patterns of `uname -m`, with
 /// the name [`triple_for`] knows each by.
 const MACHINES: [(&str, &str); 2] = [("x86_64|amd64", "x86_64"), ("aarch64|arm64", "aarch64")];
@@ -46,13 +48,7 @@ impl SshTarget {
         if escalation.is_some_and(|e| e.method != BecomeMethod::Sudo) {
             return None;
         }
-        let key = format!(
-            "{}:{}:{}:{}",
-            self.address,
-            self.port.unwrap_or(22),
-            self.user.as_deref().unwrap_or(""),
-            escalation.map_or("", |e| e.user.as_str())
-        );
+        let key = self.refusal_key(escalation);
         if lock().contains(&key) {
             return None;
         }
@@ -93,6 +89,19 @@ impl SshTarget {
     }
 }
 
+impl SshTarget {
+    /// The host, user and escalation an attempt is remembered by in [`REFUSED`].
+    fn refusal_key(&self, escalation: Option<&Escalation>) -> String {
+        format!(
+            "{}:{}:{}:{}",
+            self.address,
+            self.port.unwrap_or(22),
+            self.user.as_deref().unwrap_or(""),
+            escalation.map_or("", |e| e.user.as_str())
+        )
+    }
+}
+
 fn lock() -> std::sync::MutexGuard<'static, BTreeSet<String>> {
     REFUSED
         .lock()
@@ -118,36 +127,65 @@ async fn expected(agents: &AgentSource) -> Vec<(&'static str, String)> {
 }
 
 /// The link's stderr, held back until the handshake says whose it is: the agent's, copied on to
-/// the controller's stderr from then on, or a refusing `sudo`'s, dropped unread.
-struct Held(oneshot::Sender<bool>);
+/// the controller's stderr from then on, or a refusing `sudo`'s, dropped unread, or a failed
+/// command's, read to its end for the reason it gives.
+struct Held(oneshot::Sender<Then>, tokio::task::JoinHandle<Vec<u8>>);
+
+/// What becomes of a held stderr.
+enum Then {
+    Forward,
+    Drop,
+    Keep,
+}
 
 impl Held {
     fn new(mut pipe: ChildStderr) -> Held {
         let (tx, mut rx) = oneshot::channel();
-        tokio::spawn(async move {
+        let task = tokio::spawn(async move {
             let mut held = Vec::new();
             let mut chunk = [0u8; 4096];
-            let forward = loop {
+            let then = loop {
                 tokio::select! {
-                    decided = &mut rx => break decided.unwrap_or(false),
+                    decided = &mut rx => break decided.unwrap_or(Then::Drop),
                     read = pipe.read(&mut chunk) => match read {
-                        Ok(0) | Err(_) => break (&mut rx).await.unwrap_or(false),
+                        Ok(0) | Err(_) => break (&mut rx).await.unwrap_or(Then::Drop),
                         Ok(n) => held.extend_from_slice(&chunk[..n]),
                     },
                 }
             };
-            if !forward {
-                return;
+            match then {
+                Then::Drop => return Vec::new(),
+                Then::Keep => {
+                    while let Ok(n @ 1..) = pipe.read(&mut chunk).await {
+                        held.extend_from_slice(&chunk[..n]);
+                    }
+                    return held;
+                }
+                Then::Forward => {}
             }
             let _ = std::io::stderr().write_all(&held);
             while let Ok(n @ 1..) = pipe.read(&mut chunk).await {
                 let _ = std::io::stderr().write_all(&chunk[..n]);
             }
+            Vec::new()
         });
-        Held(tx)
+        Held(tx, task)
     }
 
     fn release(self, forward: bool) {
-        let _ = self.0.send(forward);
+        let _ = self
+            .0
+            .send(if forward { Then::Forward } else { Then::Drop });
+    }
+
+    /// Everything the command wrote on its stderr, once it has ended. A descendant that keeps
+    /// the pipe open gets two seconds.
+    async fn said(self) -> String {
+        let _ = self.0.send(Then::Keep);
+        let bytes = tokio::time::timeout(std::time::Duration::from_secs(2), self.1).await;
+        String::from_utf8_lossy(&bytes.ok().and_then(Result::ok).unwrap_or_default()).into_owned()
     }
 }
+
+#[cfg(all(test, unix))]
+mod tests;

@@ -397,10 +397,10 @@ impl Server {
             }
             match self.frames.recv_timeout(CANCEL_POLL) {
                 Ok(frame) => {
-                    let frame = serde_json::from_slice(&frame?)?;
+                    let mut frame = serde_json::from_slice(&frame?)?;
                     self.timing = timing(&frame);
                     self.note_preload(&frame, &payload.module_fqn);
-                    return Ok(Some(Run::Done(result(&frame))));
+                    return Ok(Some(Run::Done(result(&mut frame))));
                 }
                 Err(RecvTimeoutError::Timeout) => {
                     if cancelled() {

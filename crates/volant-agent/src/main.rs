@@ -192,7 +192,7 @@ fn serve(remote_tmp: &str, lines: bool) -> io::Result<()> {
         Box::new(stdout)
     });
     let mut send = |msg: &FromAgent| -> io::Result<()> {
-        write_frame(&mut out, &serde_json::to_vec(msg)?)?;
+        write_frame(&mut out, &python::encoded(msg)?)?;
         match msg {
             FromAgent::FileBytes { data, .. } if !data.is_empty() => write_frame(&mut out, data),
             _ => Ok(()),

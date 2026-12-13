@@ -82,7 +82,12 @@ fn given(result: &Map<String, Value>, warning: &str) {
     let warned = result
         .get("warnings")
         .and_then(Value::as_array)
-        .is_some_and(|all| all.iter().any(|said| said.as_str() == Some(warning)));
+        .is_some_and(|all| all.iter().any(|said| said.as_str() == Some(warning)))
+        // A large result is not parsed here: the sentence is looked for in its text.
+        || result
+            .get(crate::python::AS_TEXT)
+            .and_then(Value::as_str)
+            .is_some_and(|text| text.contains(warning));
     if warned {
         PENDING.store(false, Ordering::Relaxed);
     }

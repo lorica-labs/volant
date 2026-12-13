@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value};
 use volant_protocol::{PythonPayload, TaskResult};
 
-use super::frame::{self, result};
+use super::frame::{self, encoded, result};
 use super::server::{SERVER, child_environment};
 use super::{Server, Timing, batch_started, run};
 use crate::testing::{args, done, scratch};
@@ -835,7 +835,7 @@ fn a_task_that_sets_pythonpath_gets_an_interpreter_started_with_it() {
 /// The oversized-result sentence quotes the bound the server sent in its frame.
 #[test]
 fn the_oversized_result_sentence_quotes_the_server_s_own_limit() {
-    let result = result(&json!({
+    let result = result(&mut json!({
         "exit": 0,
         "signal": null,
         "stdout": "",
@@ -2009,4 +2009,28 @@ fn the_first_task_runs_in_the_server_warm_started() {
         start_ticks(&server) <= marked,
         "the task started a server of its own"
     );
+}
+
+/// A large result goes through as the module wrote it, and reads on the controller as the parsed
+/// one would: `changed` filled in, `failed` still seen by the agent.
+#[test]
+fn a_large_result_is_passed_through_as_text() {
+    let files = "x".repeat(100 * 1024);
+    let written = format!("{{\"failed\": true, \"big\": 1.50, \"files\": \"{files}\"}}\n");
+    let passed = result(&mut json!({"stdout": written, "exit": 1}));
+    assert!(passed.failed());
+    assert!(!passed.0.contains_key("files"), "the result was parsed");
+    let sent = |result| {
+        let msg = volant_protocol::FromAgent::TaskResult {
+            batch: 1,
+            index: 2,
+            result,
+            ran: None,
+        };
+        serde_json::from_slice::<volant_protocol::FromAgent>(&encoded(&msg).unwrap()).unwrap()
+    };
+    let Value::Object(parsed) = serde_json::from_str(&written).unwrap() else {
+        panic!("not an object");
+    };
+    assert_eq!(sent(passed), sent(crate::modules::module_result(parsed)));
 }

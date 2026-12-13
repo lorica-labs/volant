@@ -80,10 +80,8 @@ fn a_loop_over_a_long_result_does_not_copy_it_for_every_item() {
     );
 }
 
-/// A `set_fact` that adds each item to a list holds a list per item, so its memory grows with the
-/// square of the loop's length. The results were held twice while the item lines printed, once
-/// for the lines and once for the loop's own result: measured on a debug build, 2000 items peaked
-/// at 414 MB with the second copy and 236 MB without it.
+/// A `set_fact` growing a list holds one list per item, and those results once, not twice.
+/// Measured on a debug build, 2000 items: 414 MB with the second copy, 236 MB without it.
 #[test]
 fn a_loop_that_grows_a_list_holds_its_results_once() {
     const ITEMS: usize = 2000;

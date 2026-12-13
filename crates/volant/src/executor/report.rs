@@ -88,7 +88,7 @@ pub(super) async fn report_task(
     host: &str,
     index: usize,
     task: &PlayTask,
-    results: &[(Option<Value>, TaskResult)],
+    results: Vec<(Option<Value>, TaskResult)>,
     labels: &[Option<String>],
     ignored: &[Option<bool>],
     retries: &[Vec<RetryLine>],
@@ -100,12 +100,11 @@ pub(super) async fn report_task(
 ) -> Option<TaskResult> {
     // A label that raised ends the task after the items before it: they print their lines, and
     // the failure stands for the whole task in place of the loop's aggregate.
-    let raised = crate::executor::prepare::raised_by_label(results).cloned();
-    let results = if raised.is_some() {
-        &results[..results.len() - 1]
-    } else {
-        results
-    };
+    let raised = crate::executor::prepare::raised_by_label(&results).cloned();
+    let mut results = results;
+    if raised.is_some() {
+        results.pop();
+    }
     // Measured on ansible-core 2.19.12: a task delegated to its own host shows no arrow,
     // `changed: [h1]` under `delegate_to: h1`, as the default callback's `host_label` compares the
     // two names.
@@ -130,7 +129,7 @@ pub(super) async fn report_task(
         || (raised.is_some() && !task.ignores_errors());
     let any_failed = results.iter().any(|(_, r)| r.is_failed_among(decided));
     let aggregate = (is_loop && raised.is_none())
-        .then(|| aggregate(task, results, labels, dump, any_failed, censored));
+        .then(|| aggregate(task, &results, labels, dump, any_failed, censored));
     // The result the debugger judges: the task's own, or the loop's aggregate.
     let judged = match &aggregate {
         Some((aggregate, _)) => Some(classify_as(
@@ -176,7 +175,9 @@ pub(super) async fn report_task(
         say_saved().await;
     }
     let mut first_failure: Option<TaskResult> = None;
-    for (i, (element, r)) in results.iter().enumerate() {
+    // Each item's result goes to the coordinator as it is, which keeps it until the task is
+    // done: a copy would hold every item twice more.
+    for (i, (element, r)) in results.into_iter().enumerate() {
         let censored =
             r.0.get(NO_LOG_KEY)
                 .and_then(Value::as_bool)
@@ -194,14 +195,14 @@ pub(super) async fn report_task(
                 })
                 .await;
         }
-        let outcome = classify(r, ignores(i), rescuable);
+        let outcome = classify(&r, ignores(i), rescuable);
         if r.is_failed_among(decided) && first_failure.is_none() {
             first_failure = Some(r.clone());
         }
         let label = labels.get(i).cloned().flatten();
         let error = (r.failed() && !r.0.contains_key(crate::render::NO_BLOCK_KEY)).then(|| {
             let origin = task.origin.as_ref().filter(|_| !task.implicit);
-            let mut block = ErrorBlock::of(r, origin, censored);
+            let mut block = ErrorBlock::of(&r, origin, censored);
             if task.origin.is_none() && !censored {
                 block.unknown = generated_source(task);
             }
@@ -210,9 +211,14 @@ pub(super) async fn report_task(
         // A loop item's line shows the loop's own keys, as its registered result holds them:
         // measured on ansible-core 2.19.12 for a failed item and an `assert`'s, on the agent path
         // and the controller side alike. The `_ansible_` keys stay for the renderer to read.
-        let mut shown = r.clone();
+        let hidden = censored || asks_to_be_hidden(&r);
+        let to = match r.0.get(DELEGATE_KEY) {
+            Some(to) => to.as_str().filter(|to| *to != host).map(str::to_string),
+            None => delegate.map(str::to_string),
+        };
+        let mut shown = r;
         shown.0.remove(ERROR_KEY);
-        if is_loop && let Some(element) = element {
+        if is_loop && let Some(element) = &element {
             item_keys(task, &mut shown.0, element);
         }
         // A templated `diff` was rendered per item for the module, which only reports a diff
@@ -221,7 +227,7 @@ pub(super) async fn report_task(
         let asked = match task.diff {
             None | Some(Flag::Fixed(false)) => false,
             Some(Flag::Fixed(true)) => true,
-            Some(Flag::Template(_)) => r.0.contains_key("diff"),
+            Some(Flag::Template(_)) => shown.0.contains_key("diff"),
         };
         if asked {
             shown.0.insert(DIFF_KEY.into(), Value::Bool(true));
@@ -239,11 +245,8 @@ pub(super) async fn report_task(
                 // A result that asks to be hidden (`include_vars` of a vaulted file) is censored
                 // on its own line whatever the task's `no_log` says. Its error block is not: the
                 // reference words that block from the task's own `no_log` alone.
-                censored: censored || asks_to_be_hidden(r),
-                delegate: match r.0.get(DELEGATE_KEY) {
-                    Some(to) => to.as_str().filter(|to| *to != host).map(str::to_string),
-                    None => delegate.map(str::to_string),
-                },
+                censored: hidden,
+                delegate: to,
                 error: error.map(Box::new),
                 task_origin: task.origin.clone(),
             })

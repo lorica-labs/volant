@@ -1,5 +1,5 @@
 ---
-sourceHash: 3ca6e4b73023
+sourceHash: 657d829c6e43
 title: Action plugin
 description: Volant 如何运行 ansible-core 通过控制节点上的 action plugin 运行的模块，用 Rust 或通过 Python 桥接。
 ---
@@ -20,7 +20,7 @@ plugin 先对目标运行 `stat`，除非 `force: false`，否则会要求返回
 
 `remote_src: true` 会跳过这一切：`copy` 单独运行，使用 task 自己的参数，`src` 指向主机上已有的文件。
 
-超过 16 MiB 的文件不会被整个读入：插件在控制节点上计算它的哈希，并以 16 MiB 的块发送到主机，agent 在块到达时把它们写入磁盘。`unarchive` 也这样发送它的归档。
+超过 16 MiB 的文件不会被整个读入：插件在控制节点上计算它的哈希，并以 1 MiB 的块发送到主机，agent 在块到达时把它们写入磁盘。`unarchive` 也这样发送它的归档。
 
 在向主机询问任何事之前就会被拒绝的情况，信息用的是 ansible-core 自己的措辞：
 

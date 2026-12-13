@@ -132,29 +132,29 @@ fn hash_of_self(
 /// controller closing stdin, which mid-batch reads as a cancel, so a panic in it is sent on as an
 /// error instead: the batch then ends broken and the agent exits non-zero.
 fn guard_reader(
-    tx: &mpsc::Sender<io::Result<blobs::Incoming>>,
-    read: impl FnOnce(&mpsc::Sender<io::Result<blobs::Incoming>>),
+    tx: &mpsc::SyncSender<io::Result<blobs::Incoming>>,
+    read: impl FnOnce(&mpsc::SyncSender<io::Result<blobs::Incoming>>),
 ) {
     if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read(tx))).is_err() {
         let _ = tx.send(Err(io::Error::other("the agent's stdin reader panicked")));
     }
 }
 
-fn serve(remote_tmp: &str, lines: bool) -> io::Result<()> {
-    // A reader thread turns stdin into messages so the executor can notice `Cancel`
-    // while a task is running. It also reads the blob frame after each `put_blob`, so nothing
-    // else ever takes a blob for a message.
-    let (tx, rx) = mpsc::channel::<io::Result<blobs::Incoming>>();
+/// A reader thread turns stdin into messages so the executor can notice `Cancel` while a task
+/// is running. It also reads the blob frame after each `put_blob`, so nothing else ever takes a
+/// blob for a message.
+///
+/// One message is queued, no more. A file's pieces arrive faster than a slow disk takes them,
+/// and a reader that is not read from stops reading the pipe, which stops the controller.
+fn read_ahead(
+    open: impl FnOnce() -> Box<dyn io::BufRead> + Send + 'static,
+) -> mpsc::Receiver<io::Result<blobs::Incoming>> {
+    let (tx, rx) = mpsc::sync_channel(1);
     thread::spawn(move || {
         guard_reader(&tx, |tx| {
-            let stdin = io::stdin().lock();
-            let mut stdin: Box<dyn io::BufRead> = if lines {
-                Box::new(BufReader::new(volant_protocol::lines::Reader::new(stdin)))
-            } else {
-                Box::new(BufReader::new(stdin))
-            };
+            let mut input = open();
             loop {
-                match blobs::read_incoming(&mut stdin) {
+                match blobs::read_incoming(&mut input) {
                     Ok(Some(Ok(incoming))) => {
                         if tx.send(Ok(incoming)).is_err() {
                             break;
@@ -171,6 +171,18 @@ fn serve(remote_tmp: &str, lines: bool) -> io::Result<()> {
                 }
             }
         });
+    });
+    rx
+}
+
+fn serve(remote_tmp: &str, lines: bool) -> io::Result<()> {
+    let rx = read_ahead(move || {
+        let stdin = io::stdin().lock();
+        if lines {
+            Box::new(BufReader::new(volant_protocol::lines::Reader::new(stdin)))
+        } else {
+            Box::new(BufReader::new(stdin))
+        }
     });
 
     let stdout = io::stdout().lock();

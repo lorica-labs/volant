@@ -7,8 +7,10 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 use volant_protocol::{FromAgent, TaskResult, ToAgent};
 
-use super::blob::PIECE_LEN;
 use super::channel::AgentChannel;
+
+/// The most one `read_file` asks for: a quarter of a frame.
+const PIECE_LEN: u64 = 16 * 1024 * 1024;
 
 /// Reads the host's file `remote` into the controller file `local`, a piece of at most
 /// [`PIECE_LEN`] at a time, each within `patience`: the SHA-1 of what was written. `local` is

@@ -1,0 +1,22 @@
+[
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Specified inventory, host pattern and/or --limit leaves us with no hosts to target.\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Specified inventory, host pattern and/or --limit leaves us with no hosts to target.\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Specified inventory, host pattern and/or --limit leaves us with no hosts to target.\n",
+    "stdout": ""
+  },
+  {
+    "code": 0,
+    "stderr": "[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'\n",
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"hi\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  }
+]

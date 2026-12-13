@@ -189,3 +189,25 @@ fn an_extra_variable_comes_from_the_cli_option_and_is_trusted() {
     assert!(set.trusted);
     assert_eq!(origin_text(set.origin.unwrap()), "<CLI option '-e'>");
 }
+
+/// Renders that read one name at once share one conversion: each kept its own when they raced.
+#[test]
+fn a_name_read_at_once_by_many_renders_is_converted_once() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let layer = Tagged::default();
+    let made = AtomicUsize::new(0);
+    let start = std::sync::Barrier::new(8);
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                start.wait();
+                layer.converted("x", || {
+                    made.fetch_add(1, Ordering::SeqCst);
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                    minijinja::Value::from(1)
+                })
+            });
+        }
+    });
+    assert_eq!(made.load(Ordering::SeqCst), 1);
+}

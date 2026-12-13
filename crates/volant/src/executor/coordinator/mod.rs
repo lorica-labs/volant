@@ -32,8 +32,8 @@ use display::{
     arrived, handler_started, header_for, hear_section, report_result, step_banner, switch_header,
 };
 use events::{
-    Held, answer, book, debug_ask, debugging, host_finished, show_now, shows_a_line, step_of,
-    streams, unreachable_ask, unreachable_left, verdict,
+    Held, answer, book, debug_ask, debugging, host_finished, item_streams, show_now, shows_a_line,
+    step_of, streams, unreachable_ask, unreachable_left, verdict,
 };
 use meta::{MetaContext, apply_meta};
 use publish::{Coordinator, Frontier, Rendering, keep_links, take_links};
@@ -431,6 +431,13 @@ pub(super) async fn run_batch(
                                 && let Some(waiting) = held.remove(&key)
                             {
                                 answer!(waiting, &key.0, key.1);
+                            }
+                        } else if !held.contains_key(&key)
+                            && item_streams(&event, (host, index), pending.get(&key))
+                        {
+                            step_header!(host);
+                            for line in pending.remove(&key).into_iter().flatten().chain([event]) {
+                                report_result(line, stats, out);
                             }
                         } else {
                             pending.entry(key).or_default().push(event);

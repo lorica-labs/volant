@@ -261,6 +261,18 @@ pub(super) fn streams(event: &Event, queued: Option<&Vec<Event>>) -> bool {
         && queued.is_none_or(|q| !q.iter().any(|e| matches!(e, Event::Result { .. })))
 }
 
+/// Whether a loop item's line of the host whose turn it is prints on arrival. Queued, every
+/// item's whole result would stay in memory until the loop ends. A `meta` banner waiting in the
+/// queue keeps the order the step's end gives it.
+pub(super) fn item_streams(
+    event: &Event,
+    turn: (&str, usize),
+    queued: Option<&Vec<Event>>,
+) -> bool {
+    matches!(event, Event::Result { host, index, counts: false, .. } if (host.as_str(), *index) == turn)
+        && queued.is_none_or(|q| !q.iter().any(|e| matches!(e, Event::Banner { .. })))
+}
+
 /// The step key of a result, whether it fails its host, and whether it ends its block's run.
 pub(super) fn verdict(event: &Event) -> ((String, usize), bool, bool) {
     let Event::Result {

@@ -29,3 +29,31 @@ fn a_private_directory_is_refused_once_someone_else_may_write_to_it() {
     restrict(&private).unwrap();
     check_not_public(&private).unwrap();
 }
+
+/// Links of one run that make the same private directory at once each find it private, even
+/// under a directory that lets every account write: one that found it a moment after another
+/// made it once saw the access list it had inherited, refused it, and lost its agent.
+#[test]
+fn a_directory_made_private_is_never_seen_open() {
+    use crate::agent::embedded::{check_private, create_private};
+    use std::sync::{Arc, Barrier};
+
+    let root = scratch();
+    open_to_everyone(root.path());
+    for round in 0..20 {
+        let dir = root.path().join(round.to_string());
+        let barrier = Arc::new(Barrier::new(8));
+        let links: Vec<_> = (0..8)
+            .map(|_| {
+                let (dir, barrier) = (dir.clone(), Arc::clone(&barrier));
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    create_private(&dir).and_then(|()| check_private(&dir))
+                })
+            })
+            .collect();
+        for link in links {
+            link.join().unwrap().unwrap();
+        }
+    }
+}

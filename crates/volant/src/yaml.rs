@@ -461,6 +461,15 @@ pub fn to_json(node: &Yaml) -> anyhow::Result<Value> {
     walk::to_json(node, true)
 }
 
+/// Converts a node of a file that is data and never rendered (`galaxy.yml`, `meta/runtime.yml`,
+/// a lock file) to JSON: a string holds the text as written, backslashes in a template literal
+/// included, as ansible-core's loader returns it.
+pub fn to_data_json(node: &Yaml) -> anyhow::Result<Value> {
+    let mut value = to_json(node)?;
+    written_strings(&mut value);
+    Ok(value)
+}
+
 /// Converts a node of a variables file or section to JSON: a `!unsafe` string is its text, and
 /// its tags are what say it is no template (see [`tags_of`]).
 pub fn to_tagged_json(node: &Yaml) -> anyhow::Result<Value> {

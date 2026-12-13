@@ -160,7 +160,7 @@ fn roles(paths: &[PathBuf]) -> Vec<Entry> {
 fn yaml_value(file: &Path, key: &str) -> Option<String> {
     let text = std::fs::read_to_string(file).ok()?;
     let docs = crate::yaml::load(&text, &file.display().to_string()).ok()?;
-    let value = crate::yaml::to_json(docs.first()?).ok()?;
+    let value = crate::yaml::to_data_json(docs.first()?).ok()?;
     match &value[key] {
         serde_json::Value::String(s) => Some(s.clone()),
         serde_json::Value::Null => None,

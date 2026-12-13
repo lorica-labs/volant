@@ -378,11 +378,8 @@ pub(super) fn from_yaml(value: Value) -> Result<Value, Error> {
     // `load` refuses a second document, so there is at most one.
     match docs.first() {
         None => Ok(Value::from(())),
-        Some(doc) => crate::yaml::to_json(doc)
-            .map(|mut value| {
-                crate::yaml::written_strings(&mut value);
-                from_json_value(value)
-            })
+        Some(doc) => crate::yaml::to_data_json(doc)
+            .map(from_json_value)
             .map_err(|e| invalid(format!("from_yaml: {e:#}"))),
     }
 }

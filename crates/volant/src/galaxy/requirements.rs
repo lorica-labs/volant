@@ -106,7 +106,7 @@ fn load(path: &Path) -> anyhow::Result<Value> {
     let text = std::fs::read_to_string(path)?;
     let docs = crate::yaml::load(&text, &path.display().to_string())?;
     docs.first()
-        .map_or(Ok(Value::Null), |doc| crate::yaml::to_json(doc))
+        .map_or(Ok(Value::Null), crate::yaml::to_data_json)
 }
 
 /// The entries under a key, as Python iterates them: a list item by item, a string character by

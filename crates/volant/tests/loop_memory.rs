@@ -119,6 +119,25 @@ fn a_looped_include_holds_its_expansions_compactly() {
     );
 }
 
+/// A registered result is held by the host's facts, its `hostvars` view and the next task's
+/// variables, one copy each. Measured on a debug build: 125 MB, against 92 MB unregistered.
+#[test]
+fn a_registered_result_is_not_copied_once_more() {
+    const LINES: usize = 300_000;
+    const BOUND_MB: u64 = 140;
+    let dir = std::env::temp_dir().join(format!("volant-register-memory-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the directory is made");
+    let playbook = format!(
+        "- hosts: h1\n  gather_facts: false\n  tasks:\n    - command: seq 1 {LINES}\n      register: r\n    - assert: {{that: r.stdout_lines | length == {LINES}}}\n"
+    );
+    let peak = peak_megabytes(&dir, &playbook, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        peak < BOUND_MB,
+        "registering {LINES} lines peaked at {peak} MB, the bound is {BOUND_MB} MB"
+    );
+}
+
 /// An extended loop hands every item the list of all the items: one list for the loop, not one
 /// copy per item, and each item still reads the whole list and its own place in it.
 #[test]

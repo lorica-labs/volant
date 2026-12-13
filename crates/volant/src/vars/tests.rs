@@ -844,6 +844,7 @@ fn a_write_or_a_leaving_host_rebuilds_only_its_own_entries() {
             (built(&store, "h1"), built(&store, "h2")),
             (Some(1), Some(1))
         );
+        assert!(!first["h2"].is_built(), "an entry nobody read is not built");
 
         store.set_host_fact("h1", "r", json!({"rc": 0}));
         let second = store.hostvars_shared("h2");

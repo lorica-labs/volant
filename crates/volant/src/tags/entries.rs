@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The tagged children of a mapping, in the mapping's order, found by name without a scan.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use super::TagTree;
 
@@ -11,12 +11,15 @@ const SCANNED: usize = 8;
 /// The children of a mapping's tree. A walk over a mapping asks for every name in turn, and a
 /// scan per name made that walk quadratic in the mapping's size, so past `SCANNED` children
 /// the first lookup sorts their positions by name once and the next ones search by halves.
+///
+/// Both are shared: the layers of every host's variables clone the trees of the same files, and
+/// a clone is a pointer, not a copy of the tree.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(from = "Vec<(String, TagTree)>", into = "Vec<(String, TagTree)>")]
 pub struct Entries {
-    list: Vec<(String, TagTree)>,
+    list: Arc<Vec<(String, TagTree)>>,
     /// Positions in `list`, sorted by name, equal names in list order.
-    by_name: OnceLock<Vec<usize>>,
+    by_name: Arc<OnceLock<Vec<usize>>>,
 }
 
 impl Entries {
@@ -57,15 +60,15 @@ impl std::ops::Deref for Entries {
 impl From<Vec<(String, TagTree)>> for Entries {
     fn from(list: Vec<(String, TagTree)>) -> Self {
         Self {
-            list,
-            by_name: OnceLock::new(),
+            list: Arc::new(list),
+            by_name: Arc::default(),
         }
     }
 }
 
 impl From<Entries> for Vec<(String, TagTree)> {
     fn from(entries: Entries) -> Self {
-        entries.list
+        Arc::unwrap_or_clone(entries.list)
     }
 }
 
@@ -80,7 +83,7 @@ impl IntoIterator for Entries {
     type IntoIter = std::vec::IntoIter<(String, TagTree)>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.list.into_iter()
+        Arc::unwrap_or_clone(self.list).into_iter()
     }
 }
 

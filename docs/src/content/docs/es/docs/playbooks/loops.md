@@ -1,5 +1,5 @@
 ---
-sourceHash: a518b6925ec5
+sourceHash: ba95db4df203
 title: Bucles y reintentos
 description: loop, with_items y loop_control, y cómo until, retries y delay repiten una tarea.
 ---
@@ -19,7 +19,7 @@ Esta página responde a cómo repetir una tarea sobre una lista de elementos con
   register: accounts
 ```
 
-`loop` y `with_items` no pueden aparecer a la vez en la misma tarea. `with_items` aplana un nivel de listas anidadas y `loop` no, como en Ansible. Registrar una tarea con bucle recoge una lista `results` con una entrada por elemento.
+`loop` y `with_items` no pueden aparecer a la vez en la misma tarea. `with_items` aplana un nivel de listas anidadas y `loop` no, como en Ansible. Registrar una tarea con bucle recoge una lista `results` con una entrada por elemento. Con `extended`, cada entrada guarda su `ansible_loop` sin `allitems`: ansible-core comparte una sola lista entre todas las entradas y Volant tendría que copiarla en cada una.
 
 `loop_control` lee `loop_var`, `label`, `index_var`, `pause`, `extended`, `extended_allitems` y `break_when`. Una subclave que ansible-core no conoce se rechaza al cargar el playbook. Funcionan todas las formas `with_<lookup>`. Consulta [Palabras clave](/es/docs/reference/keywords/#under-loop_control) y [Bucles `with_`](#bucles-with_).
 

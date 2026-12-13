@@ -89,6 +89,11 @@ pub(super) fn loop_options(
     })
 }
 
+/// Whether the task's loop is `extended`, rendered against `vars`.
+pub(in crate::executor) fn extended(task: &PlayTask, vars: &HostVars, templar: &Templar) -> bool {
+    loop_options(task, vars, templar).is_ok_and(|options| options.extended)
+}
+
 /// A loop that is `omit` as a whole. Measured on ansible-core 2.19.12: no `Task failed: ` in
 /// front, and the error points at the loop's value.
 pub(in crate::executor) const OMIT_SCALAR: &str = "A template was resolved to an Omit scalar.";

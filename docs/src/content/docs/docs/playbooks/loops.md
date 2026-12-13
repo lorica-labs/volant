@@ -18,7 +18,7 @@ This page answers how to repeat a task over a list of items with `loop` and `wit
   register: accounts
 ```
 
-`loop` and `with_items` cannot both appear on the same task. `with_items` flattens one level of nested lists and `loop` does not, as in Ansible. Registering a looped task collects a `results` list with one entry per item.
+`loop` and `with_items` cannot both appear on the same task. `with_items` flattens one level of nested lists and `loop` does not, as in Ansible. Registering a looped task collects a `results` list with one entry per item. Under `extended`, each entry holds its `ansible_loop` without `allitems`: ansible-core shares one list between every entry, and Volant would have to copy it into each one.
 
 `loop_control` reads `loop_var`, `label`, `index_var`, `pause`, `extended`, `extended_allitems` and `break_when`. A sub-key ansible-core does not know is rejected when the playbook loads. Every `with_<lookup>` form runs. See [Keywords](/docs/reference/keywords/#under-loop_control) and [`with_` loops](#with_-loops).
 

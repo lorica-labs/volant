@@ -1,5 +1,5 @@
 ---
-sourceHash: a518b6925ec5
+sourceHash: ba95db4df203
 title: 循环与重试
 description: loop、with_items 和 loop_control，以及 until、retries 和 delay 如何重复运行一个 task。
 ---
@@ -19,7 +19,7 @@ description: loop、with_items 和 loop_control，以及 until、retries 和 del
   register: accounts
 ```
 
-`loop` 和 `with_items` 不能同时出现在同一个 task 上。`with_items` 会把嵌套列表展平一层，`loop` 不会，与 Ansible 一致。为带循环的 task 使用 `register` 时，会收集到一个 `results` 列表，每一项对应一个条目。
+`loop` 和 `with_items` 不能同时出现在同一个 task 上。`with_items` 会把嵌套列表展平一层，`loop` 不会，与 Ansible 一致。为带循环的 task 使用 `register` 时，会收集到一个 `results` 列表，每一项对应一个条目。使用 `extended` 时，每个条目都带有自己的 `ansible_loop`，但不含 `allitems`：ansible-core 让所有条目共用同一个列表，而 Volant 必须把它复制到每个条目中。
 
 `loop_control` 读取 `loop_var`、`label`、`index_var`、`pause`、`extended`、`extended_allitems` 和 `break_when`。ansible-core 不认识的子键，会在加载 playbook 时被拒绝。每种 `with_<lookup>` 形式都能运行。见[关键字](/zh-cn/docs/reference/keywords/#under-loop_control)和 [`with_` 循环](#with_-循环)。
 

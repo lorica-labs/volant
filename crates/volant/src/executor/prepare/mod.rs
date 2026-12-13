@@ -51,6 +51,7 @@ use connect::{
 use escalation::{escalation_for, plugin_kind};
 use fields::{failed_fields, render_fields};
 use item::notify_for;
+pub(in crate::executor) use loops::extended;
 pub(in crate::executor) use loops::undefined_causes;
 use loops::{LoopOptions, loop_list, loop_options, named_undefined, with_lookup_items};
 

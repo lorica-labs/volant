@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncReadExt};
 
 use volant_protocol::{BatchOutcome, FromAgent, Task, TaskResult, ToAgent};
 
@@ -85,7 +86,7 @@ async fn place_pieces<C: AgentChannel>(
     link: &mut C,
     host: &str,
     hash: &str,
-    mut source: impl std::io::Read,
+    mut source: impl AsyncRead + Unpin,
     len: u64,
     logs: &mut Vec<String>,
 ) -> Result<bool, String> {
@@ -95,6 +96,7 @@ async fn place_pieces<C: AgentChannel>(
         let size = usize::try_from((len - offset).min(PIECE_LEN)).unwrap_or(0);
         source
             .read_exact(&mut piece[..size])
+            .await
             .map_err(|err| format!("reading the file {hash} at {offset}: {err}"))?;
         let part = ToAgent::PutBlobPart {
             hash: hash.into(),
@@ -112,6 +114,12 @@ async fn place_pieces<C: AgentChannel>(
     }
     let end = ToAgent::EndBlob { hash: hash.into() };
     blob_state(link, host, hash, &end, None, logs).await
+}
+
+async fn open_sized(path: &std::path::Path) -> std::io::Result<(tokio::fs::File, u64)> {
+    let file = tokio::fs::File::open(path).await?;
+    let len = file.metadata().await?.len();
+    Ok((file, len))
 }
 
 /// Puts on the host every file a sub-task stages, whatever the link put there before: the
@@ -135,10 +143,8 @@ pub(super) async fn stage_files<C: AgentChannel>(
                 let frame = crate::agent::file_frame(&blob.hash, bytes, over_pipe);
                 place_blob(link, host, &blob.hash, frame, true, logs).await
             }
-            BlobBody::Disk(path) => match std::fs::File::open(path).and_then(|file| {
-                let len = file.metadata()?.len();
-                Ok((file, len))
-            }) {
+            // Read off the runtime's threads: a slow disk would hold up the other hosts.
+            BlobBody::Disk(path) => match open_sized(path).await {
                 Ok((file, len)) => place_pieces(link, host, &blob.hash, file, len, logs).await,
                 Err(err) => Err(format!("reading {}: {err}", path.display())),
             },

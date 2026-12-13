@@ -28,24 +28,29 @@ impl Driver<'_> {
     ) {
         for (index, items) in indices.zip(results.iter_mut()) {
             for result in items.iter_mut().flatten() {
-                let Some(Value::Array(events)) = result.0.remove("_volant_display") else {
-                    continue;
-                };
-                for event in events {
-                    let Some((line, shade)) = crate::executor::run::display_line(&event) else {
-                        continue;
-                    };
-                    let host = self.name.to_string();
-                    let event = Event::Display {
-                        host,
-                        index,
-                        line,
-                        shade,
-                        banner: true,
-                    };
-                    let _ = self.tx.send(event).await;
-                }
+                self.show_lines(index, result).await;
             }
+        }
+    }
+
+    /// The `_volant_display` lines of one result, sent ahead of it.
+    pub(super) async fn show_lines(&self, index: usize, result: &mut TaskResult) {
+        let Some(Value::Array(events)) = result.0.remove("_volant_display") else {
+            return;
+        };
+        for event in events {
+            let Some((line, shade)) = crate::executor::run::display_line(&event) else {
+                continue;
+            };
+            let host = self.name.to_string();
+            let event = Event::Display {
+                host,
+                index,
+                line,
+                shade,
+                banner: true,
+            };
+            let _ = self.tx.send(event).await;
         }
     }
 

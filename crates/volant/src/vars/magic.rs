@@ -48,6 +48,10 @@ impl VarStore {
                 Value::String(file.display().to_string()),
             );
         }
+        if self.runtime_hosts.contains(host) {
+            vars.insert("inventory_dir".to_string(), Value::Null);
+            vars.insert("inventory_file".to_string(), Value::Null);
+        }
         self.options_magic(&mut vars);
         vars
     }

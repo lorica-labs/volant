@@ -169,6 +169,11 @@ pub(super) fn foresee_inventory(
             .filter_map(|v| v.as_str().map(str::to_string))
             .collect()
     };
+    if let Some(refused) = empty_name(short_name(&task.module), result) {
+        *result = TaskResult::failed_with(refused);
+        return;
+    }
+    say_inventory_change(short_name(&task.module), result);
     let store = store.lock().expect("vars lock");
     let changed = match short_name(&task.module) {
         "add_host" => {
@@ -193,6 +198,87 @@ pub(super) fn foresee_inventory(
         _ => return,
     };
     result.0.insert("changed".into(), Value::Bool(changed));
+}
+
+/// Why `add_host` or `group_by` asked for a host or a group with no name. The reference stops the
+/// whole run on it; here the task fails.
+fn empty_name(kind: &str, result: &TaskResult) -> Option<&'static str> {
+    const GROUP: &str = "Invalid empty/false group name provided: ";
+    let holds_empty = |value: Option<&Value>| {
+        value
+            .and_then(Value::as_array)
+            .is_some_and(|names| names.iter().any(|n| n.as_str() == Some("")))
+    };
+    match kind {
+        "add_host" => {
+            let added = result.0.get("add_host")?.as_object()?;
+            if added.get("host_name")?.as_str() == Some("") {
+                return Some("Invalid empty host name provided: ");
+            }
+            holds_empty(added.get("groups")).then_some(GROUP)
+        }
+        "group_by" => {
+            let empty = result.0.get("add_group")?.as_str() == Some("");
+            (empty || holds_empty(result.0.get("parent_groups"))).then_some(GROUP)
+        }
+        _ => None,
+    }
+}
+
+/// The lines the reference's inventory writes for the change: at `-vv` the host `add_host`
+/// creates, and a warning for a group name with a character no variable name can hold.
+fn say_inventory_change(kind: &str, result: &mut TaskResult) {
+    let (host, groups): (Option<&str>, Vec<&Value>) = match kind {
+        "add_host" => {
+            let added = result.0.get("add_host").and_then(Value::as_object);
+            let groups = added.and_then(|a| a.get("groups")?.as_array());
+            (
+                added.and_then(|a| a.get("host_name")?.as_str()),
+                groups.into_iter().flatten().collect(),
+            )
+        }
+        "group_by" => {
+            let parents = result.0.get("parent_groups").and_then(Value::as_array);
+            let group = result.0.get("add_group");
+            (
+                None,
+                group
+                    .into_iter()
+                    .chain(parents.into_iter().flatten())
+                    .collect(),
+            )
+        }
+        _ => return,
+    };
+    let invalid = |name: &Value| {
+        name.as_str()
+            .is_some_and(|n| n.chars().any(|c| !(c.is_ascii_alphanumeric() || c == '_')))
+    };
+    let warned = groups.into_iter().any(invalid)
+        && std::env::var("ANSIBLE_TRANSFORM_INVALID_GROUP_CHARS").map_or(true, |m| m == "never");
+    let line = host.map(|h| {
+        serde_json::json!({"text": format!("creating host via 'add_host': hostname={h}"), "level": 2})
+    });
+    if warned {
+        append(result, "warnings", Value::String(
+            "Invalid characters were found in group names but not replaced, use -vvvv to see details"
+                .into(),
+        ));
+    }
+    if let Some(line) = line {
+        append(result, "_volant_display", line);
+    }
+}
+
+/// `value` at the end of the list `result` holds under `key`.
+fn append(result: &mut TaskResult, key: &str, value: Value) {
+    if let Value::Array(list) = result
+        .0
+        .entry(key.to_string())
+        .or_insert_with(|| Value::Array(Vec::new()))
+    {
+        list.push(value);
+    }
 }
 
 /// Applies what `add_host`, `group_by` and `set_stats` answered for `host`, once the task is

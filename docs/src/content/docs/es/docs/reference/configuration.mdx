@@ -1,5 +1,5 @@
 ---
-sourceHash: 174c5cc20f46
+sourceHash: 7dfe5b3c3760
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -393,7 +393,7 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  El método de escalado: `sudo` o `su`, o `runas` para un host Windows. Otros métodos detienen la ejecución antes de empezar.
+  El método de escalado: `sudo` o `su`, o `runas` para un host Windows. Otros métodos detienen la ejecución antes de empezar. Ansible, en cambio, hace fallar la tarea cuando ningún plugin tiene ese nombre: Volant rechaza lo que no puede ejecutar antes de tocar un host.
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">

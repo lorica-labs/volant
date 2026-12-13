@@ -392,7 +392,7 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  The escalation method: `sudo` or `su`, or `runas` for a Windows host. Other methods stop the run before it starts.
+  The escalation method: `sudo` or `su`, or `runas` for a Windows host. Other methods stop the run before it starts, where Ansible fails the task for a method no plugin has: Volant refuses what it cannot run before it touches a host.
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">

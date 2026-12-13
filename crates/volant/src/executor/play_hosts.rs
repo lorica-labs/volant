@@ -172,7 +172,11 @@ fn rendered_name(play: &Play, templar: &Templar, vars: Vars<'_>) -> anyhow::Resu
             let message = format!("Error processing keyword 'name': {}", err.0);
             match crate::template::written_at("name", &play.name) {
                 Some(origin) => {
-                    let located = crate::playbook::Located { message, origin };
+                    let located = crate::playbook::Located {
+                        message,
+                        origin,
+                        help: None,
+                    };
                     Refusal::at(4, located.text().trim_end())
                 }
                 None => Refusal::at(4, message),

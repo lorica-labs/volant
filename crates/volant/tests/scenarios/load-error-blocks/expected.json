@@ -28,5 +28,65 @@
     "code": 4,
     "stderr": "[ERROR]: YAML parsing failed: Did not find expected <document start>.\nOrigin: <golden-tmp>/document-start.yml:6:1\n\n4     - debug: {msg: x}\n5 ...\n6 - foo\n  ^ column 1\n\n",
     "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Empty playbook, nothing to do: <golden-tmp>/empty.yml\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: A playbook must be a list of plays, got a <class 'ansible.module_utils._internal._datatag._AnsibleTaggedDict'> instead: <golden-tmp>/mapping.yml\nOrigin: <golden-tmp>/mapping.yml:1:1\n\n1 hosts: all\n  ^ column 1\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: The field 'hosts' is required but was not set.\nOrigin: <golden-tmp>/no-hosts.yml:1:3\n\n1 - tasks:\n    ^ column 3\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'bogus_kw' is not a valid attribute for a Play\nOrigin: <golden-tmp>/play-keyword.yml:2:3\n\n1 - hosts: all\n2   bogus_kw: 1\n    ^ column 3\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'bogus' is not a valid attribute for a Block\nOrigin: <golden-tmp>/block-keyword.yml:5:7\n\n3   tasks:\n4     - block: [{debug: {msg: a}}]\n5       bogus: 1\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'bogus' is not a valid attribute for a LoopControl\nOrigin: <golden-tmp>/loop-control.yml:6:22\n\n4     - debug: {msg: a}\n5       loop: [1]\n6       loop_control: {bogus: 1}\n                       ^ column 22\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Unable to retrieve file contents.\nCould not find or access '<golden-tmp>/nope.yml' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '<golden-tmp>/nope.yml'\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error loading tasks: failed at splitting arguments, either an unbalanced jinja2 block or quotes: echo 'unbalanced\nOrigin: <golden-tmp>/unbalanced.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - command: \"echo 'unbalanced\"\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: YAML parsing failed: Colons in unquoted values must be followed by a non-space character.\nOrigin: <golden-tmp>/colon.yml:5:22\n\n3   tasks:\n4     - name: x\n5       raw: echo 'name: ansible'\n                       ^ column 22\n\n\nFor example:\n\n    raw: echo 'name: ansible'\n\nShould be:\n\n    raw: \"echo 'name: ansible'\"\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: YAML parsing failed: Values starting with a quote must end with the same quote.\nOrigin: <golden-tmp>/quote.yml:2:6\n\n1 - hosts: all\n2   a: \"foo\" in bar\n       ^ column 6\n\n\nFor example:\n\n    raw: \"foo\" in bar\n\nShould be:\n\n    raw: '\"foo\" in bar'\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: YAML parsing failed: Tabs are usually invalid in YAML.\nOrigin: <golden-tmp>/tab.yml:2:1\n\n1 - hosts: all\n2  tasks: []\n  ^ column 1\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: YAML parsing failed: While parsing a flow sequence did not find expected ',' or ']'.\nOrigin: <golden-tmp>/flow.yml:4:8\n\n2   vars:\n3     a: [1, 2\n4   tasks: []\n         ^ column 8\n\n",
+    "stdout": ""
   }
 ]

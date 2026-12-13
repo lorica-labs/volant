@@ -1,7 +1,8 @@
 # Errors that stop a run before or between tasks print the reference's `[ERROR]` block: a play
 # keyword that is no boolean and a `register` that is no name at the value, a missing import with
 # its three sentences, a handler nothing answers to, and a second YAML document with and without
-# `---`.
+# `---`. So do a file that is no list of plays, a play without hosts, unknown keywords, arguments
+# that do not split and the common YAML mistakes.
 stderr: true
 runs:
   - args: [-i, inv.ini, keyword.yml]
@@ -10,3 +11,15 @@ runs:
   - args: [-i, inv.ini, register.yml]
   - args: [-i, inv.ini, second-document.yml]
   - args: [-i, inv.ini, document-start.yml]
+  - args: [-i, inv.ini, empty.yml]
+  - args: [-i, inv.ini, mapping.yml]
+  - args: [-i, inv.ini, no-hosts.yml]
+  - args: [-i, inv.ini, play-keyword.yml]
+  - args: [-i, inv.ini, block-keyword.yml]
+  - args: [-i, inv.ini, loop-control.yml]
+  - args: [-i, inv.ini, missing-playbook.yml]
+  - args: [-i, inv.ini, unbalanced.yml]
+  - args: [-i, inv.ini, colon.yml]
+  - args: [-i, inv.ini, quote.yml]
+  - args: [-i, inv.ini, tab.yml]
+  - args: [-i, inv.ini, flow.yml]

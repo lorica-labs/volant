@@ -4,7 +4,7 @@ This is a public open source repository. Everything visible in it follows the ru
 
 ## Non-negotiable
 
-- Never mention an AI assistant anywhere: commits, pull requests, issues, code, docs. No `Co-Authored-By` trailer. This file and `.claude/skills/` are the only exceptions.
+- Commits, pull requests and issues describe the change, not the tooling that made it. No `Co-Authored-By` trailer.
 - No tool-specific comments in code. Deliberate simplifications are documented in `docs/superpowers/architecture.md`, which is git-ignored.
 - `docs/superpowers/` holds specs, plans, `progress.md`, `errors.md`, `architecture.md`, `infra.md`. Never commit it. Update `progress.md` after each task and `errors.md` when something breaks.
 - Never write infrastructure hostnames, addresses or usernames in the repository. Use the SSH aliases from `docs/superpowers/infra.md`.

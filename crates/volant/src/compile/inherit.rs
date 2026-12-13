@@ -42,11 +42,15 @@ pub(crate) fn lay_under(role: &mut RoleVars, exported: &RoleVars, group: Option<
     ]);
 }
 
-/// Layers in one copy, the lowest first.
+/// Layers in one map, the lowest first. A layer that adds nothing costs nothing: what a public
+/// role lays over what the play lends is in it already, so the roles of a play read one map. A
+/// copy for each role grew with the square of their number.
 fn stacked(layers: &[&Tagged]) -> Tagged {
     let mut out = Tagged::default();
     for layer in layers {
-        extend(&mut out, layer);
+        if !out.holds(layer) {
+            extend(&mut out, layer);
+        }
     }
     out
 }
@@ -203,4 +207,47 @@ pub(super) fn merge(outer: &PlayTask, inner: &PlayTask) -> PlayTask {
     vars.overlay(&inner.vars);
     task.vars = vars;
     task
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn tagged(name: &str, value: &str) -> Tagged {
+        let mut vars = Tagged::default();
+        vars.insert(name.to_string(), json!(value), None);
+        vars
+    }
+
+    /// The roles of a play read one map of what they all lend, however many they are, and a
+    /// role whose own value another role overrides still reads its own.
+    #[test]
+    fn roles_share_what_the_play_lends() {
+        let role = |name: &str, value: &str| RoleVars {
+            defaults: tagged(name, value),
+            ..RoleVars::default()
+        };
+        // The last two set one name.
+        let mut roles = [
+            role("a", "1"),
+            role("b", "2"),
+            role("c", "3"),
+            role("c", "4"),
+        ];
+        let mut exported = RoleVars::default();
+        for role in &roles {
+            extend(&mut exported.defaults, &role.defaults);
+        }
+        for role in &mut roles {
+            lay_under(role, &exported, None);
+        }
+        let lent = exported.defaults.as_map();
+        for role in [&roles[0], &roles[1], &roles[3]] {
+            assert!(std::ptr::eq(role.defaults.as_map(), lent), "one map");
+        }
+        assert_eq!(roles[2].defaults["c"], json!("3"));
+        assert_eq!(roles[2].defaults["a"], json!("1"));
+    }
 }

@@ -237,7 +237,7 @@ pub(super) fn play_role_lists(
     plan: &PlayPlan,
     roles: &[crate::roles::RoleVars],
 ) -> Arc<[Value; 4]> {
-    let mut kept = plan.role_lists.lock().expect("role lists lock");
+    let mut kept = plan.kept.role_lists.lock().expect("role lists lock");
     if let Some((count, lists)) = kept.as_ref()
         && *count == roles.len()
     {

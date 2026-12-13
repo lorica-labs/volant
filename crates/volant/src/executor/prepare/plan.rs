@@ -38,11 +38,8 @@ pub(in crate::executor) struct PlayPlan {
     pub(in crate::executor) lockstep: bool,
     /// How the hosts of the play move through it relative to one another.
     pub(in crate::executor) strategy: Strategy,
-    /// One gate per step carrying a `throttle`, made by the first host to reach it; each host
-    /// brings its own limit to it, as each does in the reference. A step's
-    /// index names it for as long as the play runs: a splice only moves the steps behind a point
-    /// no host has passed, so no gate is made for an index before the list has settled there.
-    pub(in crate::executor) throttles: Mutex<HashMap<usize, Arc<Gate>>>,
+    /// What the hosts build as they reach it and share for the rest of the play.
+    pub(in crate::executor) kept: Kept,
     /// The hosts of the batch in the order they take forks, and where each stands: under `free`
     /// and `host_pinned` for the first fork, under `linear` for each step when forks are fewer
     /// than hosts (empty otherwise). A host queues for a fork only when the ones before it have.
@@ -64,6 +61,16 @@ pub(in crate::executor) struct PlayPlan {
     pub(in crate::executor) python: Option<Arc<crate::python::Union>>,
     /// `--step`: what the operator answered to each task of the batch.
     pub(in crate::executor) step: Option<crate::executor::debugger::Stepper>,
+}
+
+/// The part of a [`PlayPlan`] its hosts fill in as they go.
+#[derive(Default)]
+pub(in crate::executor) struct Kept {
+    /// One gate per step carrying a `throttle`, made by the first host to reach it; each host
+    /// brings its own limit to it, as each does in the reference. A step's
+    /// index names it for as long as the play runs: a splice only moves the steps behind a point
+    /// no host has passed, so no gate is made for an index before the list has settled there.
+    pub(in crate::executor) throttles: Mutex<HashMap<usize, Arc<Gate>>>,
     /// The play's role lists, with the number of roles they were built from: an `include_role`
     /// only adds roles, so the count says when they are out of date.
     pub(in crate::executor) role_lists: Mutex<Option<(usize, Arc<[serde_json::Value; 4]>)>>,

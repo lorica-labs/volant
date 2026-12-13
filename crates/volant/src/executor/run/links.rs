@@ -9,8 +9,8 @@ use crate::transport::{ConnectError, ConnectionDefaults, Escalation, Transport};
 
 /// The connection for the next batch, under `key`'s target user and over `key`'s transport: the
 /// one kept from an earlier play if its agent still answers, a fresh one otherwise. A kept
-/// connection gets exactly one liveness check per play, and one more each time a task of this
-/// run rebooted its host ([`crate::executor::Reboots`]) - the driver that rebooted it dropped only its own links,
+/// remote connection gets exactly one liveness check per play, and one more each time a task of
+/// this run rebooted its host ([`crate::executor::Reboots`]) - the driver that rebooted it dropped only its own links,
 /// and another host delegating to it would otherwise reuse one the reboot killed. A failed check
 /// gets exactly one reconnection; a failed reconnection is the host's `UNREACHABLE`.
 ///
@@ -35,17 +35,11 @@ pub(in crate::executor) async fn reuse_or_connect<'a>(
         return Ok(links.get_mut(key).expect("inserted just above"));
     }
     // A host reaching the controller as the connecting user borrows an idle agent there before
-    // starting one of its own; see `LocalPool`. One parked in this play is the same process some
-    // host of the play already checked, and is not asked again; one from a play before is.
+    // starting one of its own; see `LocalPool`.
     if !links.contains_key(key)
         && LocalPool::shares(key)
-        && let Some((link, fresh)) = options.local.take()
+        && let Some(link) = options.local.take()
     {
-        if fresh && options.reboots.of(&key.host) == 0 {
-            checked.insert(key.clone(), 0);
-        } else {
-            checked.remove(key);
-        }
         links.insert(key.clone(), link);
     }
     // Why the kept connection was not reused, kept only in case the reconnection below fails
@@ -59,6 +53,13 @@ pub(in crate::executor) async fn reuse_or_connect<'a>(
         }
     }
     let reboots = options.reboots.of(&key.host);
+    // An agent on the controller is greeted when it starts and not again: there is no connection
+    // to lose, and while its process runs it would answer as it did. It answers `Hello` by
+    // searching `PATH` for interpreters, which is most of a second on a long one such as WSL's,
+    // once per play and host if asked.
+    if key.transport == Transport::Local && links.get_mut(key).is_some_and(|link| !link.exited()) {
+        checked.insert(key.clone(), reboots);
+    }
     let (stale, retired) = check_kept(
         links,
         checked,
@@ -108,10 +109,7 @@ pub(in crate::executor) async fn reuse_or_connect<'a>(
 /// `forks`, used 1.7 GB. With the pool a run holds the agents of the hosts running at once and at
 /// most `cap` idle ones.
 pub struct LocalPool {
-    /// Each idle link, and whether it was checked in the play under way. Without that mark every
-    /// task of a local host sent `Hello` again, which the agent answers by searching `PATH` for
-    /// interpreters: most of a second per task on a long `PATH` such as WSL's.
-    idle: std::sync::Mutex<Vec<(AgentLink, bool)>>,
+    idle: std::sync::Mutex<Vec<AgentLink>>,
     cap: usize,
 }
 
@@ -129,23 +127,16 @@ impl LocalPool {
         key.transport == Transport::Local && key.become_user.is_none()
     }
 
-    /// An idle link whose agent has not exited, and whether it was checked in this play.
-    fn take(&self) -> Option<(AgentLink, bool)> {
+    /// An idle link whose agent has not exited.
+    fn take(&self) -> Option<AgentLink> {
         let mut idle = self.idle.lock().expect("local pool lock");
-        while let Some((mut link, fresh)) = idle.pop() {
+        while let Some(mut link) = idle.pop() {
             if !link.exited() {
-                return Some((link, fresh));
+                return Some(link);
             }
             tokio::spawn(link.shutdown());
         }
         None
-    }
-
-    /// Has every idle link checked again before its next use, as a new play does.
-    pub fn new_play(&self) {
-        for (_, fresh) in self.idle.lock().expect("local pool lock").iter_mut() {
-            *fresh = false;
-        }
     }
 
     #[cfg(all(test, unix))]
@@ -156,20 +147,16 @@ impl LocalPool {
     /// Keeps `link` for the next host, or closes it when the pool is full, its agent is gone or
     /// it is the stand-in of a host that never answered.
     pub fn give(&self, link: AgentLink) {
-        self.keep(link, false);
-    }
-
-    fn keep(&self, link: AgentLink, fresh: bool) {
         let mut idle = self.idle.lock().expect("local pool lock");
         if idle.len() < self.cap && !link.died() && !link.is_stand_in() {
-            idle.push((link, fresh));
+            idle.push(link);
         } else {
             drop(idle);
             tokio::spawn(link.shutdown());
         }
     }
 
-    /// Hands the shareable links of a host over to the pool, each with whether it was checked.
+    /// Hands the shareable links of a host over to the pool.
     pub(in crate::executor) fn park(
         &self,
         links: &mut HashMap<LinkKey, AgentLink>,
@@ -177,9 +164,9 @@ impl LocalPool {
     ) {
         let keys: Vec<LinkKey> = links.keys().filter(|k| Self::shares(k)).cloned().collect();
         for key in keys {
-            let fresh = checked.remove(&key).is_some();
+            checked.remove(&key);
             if let Some(link) = links.remove(&key) {
-                self.keep(link, fresh);
+                self.give(link);
             }
         }
     }
@@ -188,7 +175,7 @@ impl LocalPool {
     pub async fn shutdown(&self) {
         let idle = std::mem::take(&mut *self.idle.lock().expect("local pool lock"));
         let mut closing = tokio::task::JoinSet::new();
-        for (link, _) in idle {
+        for link in idle {
             closing.spawn(link.shutdown());
         }
         while closing.join_next().await.is_some() {}

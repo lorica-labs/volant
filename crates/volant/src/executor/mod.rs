@@ -122,7 +122,6 @@ pub async fn run_play(
     out: &mut Renderer,
     stats: &mut Stats,
 ) -> anyhow::Result<PlayEnd> {
-    options.local.new_play();
     let end = play_batches(play, compiled, hosts, agents, options, state, out, stats).await;
     if let Some(bridge) = state.templar.bridge() {
         bridge.reset_persistent(None);

@@ -5532,16 +5532,17 @@ async fn the_local_pool_hands_a_parked_agent_to_the_next_host() {
     )
     .await
     .expect("h2 borrows the parked agent");
-    // Parked in this play, it is not asked `Hello` again.
+    // It is not asked `Hello` again.
     assert_eq!(link.interpreters(), mark);
     link.handshake()
         .await
         .expect("the parked agent still answers");
     assert_eq!(options.local.idle(), 0);
-    // Kept past the play, it is.
+    // Nor in a later play, which starts with nothing checked, whether it comes back through the
+    // pool or was kept for its host.
     link.set_interpreters(mark.clone());
     options.local.park(&mut h2_links, &mut h2_checked);
-    options.local.new_play();
+    h2_checked.clear();
     let link = reuse_or_connect(
         &mut h2_links,
         &mut h2_checked,
@@ -5552,7 +5553,19 @@ async fn the_local_pool_hands_a_parked_agent_to_the_next_host() {
     )
     .await
     .expect("h2 takes it back");
-    assert_ne!(link.interpreters(), mark);
+    assert_eq!(link.interpreters(), mark);
+    h2_checked.clear();
+    let link = reuse_or_connect(
+        &mut h2_links,
+        &mut h2_checked,
+        &to_h2,
+        None,
+        &source,
+        &options,
+    )
+    .await
+    .expect("h2 keeps it");
+    assert_eq!(link.interpreters(), mark);
     options.local.shutdown().await;
     for (_, link) in h1_links.drain().chain(h2_links.drain()) {
         link.shutdown().await;

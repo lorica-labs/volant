@@ -24,7 +24,17 @@ use volant_protocol::frame::write_frame;
 use volant_protocol::{FromAgent, LogLevel, PROTOCOL_VERSION, ToAgent};
 
 fn main() {
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
+    // The options a local host's agent starts with, in any order, before anything else.
+    while let Some(option) = args.next_if(|a| a == "--remote-tmp" || a == "--open-files") {
+        match (option.as_str(), args.next()) {
+            // A local host's `remote_tmp`: an ssh host's is in the agent's own path.
+            ("--remote-tmp", Some(dir)) => blobs::name_remote_tmp(dir),
+            #[cfg(unix)]
+            ("--open-files", Some(soft)) => set_open_file_limit(&soft),
+            _ => {}
+        }
+    }
     match args.next().as_deref() {
         // What the live comparison of facts reads: the keys the native `setup` can produce.
         Some("--native-fact-keys") => {
@@ -42,12 +52,6 @@ fn main() {
         // The two halves of a background job, started by the agent itself: see `jobs`.
         Some("--async-job") => std::process::exit(jobs::watch()),
         Some("--async-run") => std::process::exit(jobs::run()),
-        // A local host's `remote_tmp`: an ssh host's is in the agent's own path.
-        Some("--remote-tmp") => {
-            if let Some(dir) = args.next() {
-                blobs::name_remote_tmp(dir);
-            }
-        }
         // A target with no shell: the agent puts itself in its cache directory. See `place`.
         #[cfg(unix)]
         Some("--place") => {
@@ -88,6 +92,29 @@ fn main() {
         eprintln!("volant-agent: {err}");
         std::process::exit(1);
     }
+}
+
+/// Sets this process's soft limit on open files to `soft`, capped at the hard limit. A local
+/// host's controller raised its own limit for its links, and its agent hands its modules the
+/// limit the run started with, as `ansible-playbook` does. Setting it here rather than through
+/// a shell in front of the agent lets it start where there is no `sh`, as in an image built
+/// `FROM scratch`. A value that does not parse, or a limit the system refuses, leaves it as is.
+#[cfg(unix)]
+fn set_open_file_limit(soft: &str) {
+    let Ok(soft) = soft.parse::<libc::rlim_t>() else {
+        return;
+    };
+    let mut limit = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: `getrlimit` writes into the struct it is given, which lives for the whole call.
+    if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) } != 0 {
+        return;
+    }
+    limit.rlim_cur = soft.min(limit.rlim_max);
+    // SAFETY: as above; the struct is only read.
+    unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) };
 }
 
 /// A `SIGHUP` that does nothing, for an agent behind `su`: its terminal hangs up when the link

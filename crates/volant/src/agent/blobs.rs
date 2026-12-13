@@ -74,45 +74,101 @@ type Slot = Arc<OnceLock<Result<Arc<BlobFrame>, String>>>;
 /// host.
 ///
 /// Keyed by the content hash alone, so an entry here can never be stale: other bytes are another
-/// key.
-static FRAMES: Mutex<BTreeMap<String, Slot>> = Mutex::new(BTreeMap::new());
+/// key. It holds [`KEPT_BYTES`] of frames at most, the least recently sent dropped first: a file
+/// that differs per host adds one per host, and its sender has the bytes to frame it again.
+static FRAMES: Mutex<Frames> = Mutex::new(Frames {
+    slots: BTreeMap::new(),
+    clock: 0,
+});
+
+/// The most bytes of frames [`FRAMES`] keeps: two of the largest a blob sent whole can be.
+const KEPT_BYTES: usize = 32 * 1024 * 1024;
+
+struct Frames {
+    /// Each slot, with the turn it was last asked for.
+    slots: BTreeMap<String, (Slot, u64)>,
+    clock: u64,
+}
+
+fn frames() -> std::sync::MutexGuard<'static, Frames> {
+    FRAMES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn len_of(slot: &Slot) -> usize {
+    match slot.get() {
+        Some(Ok(frame)) => frame.bytes.len(),
+        _ => 0,
+    }
+}
+
+impl Frames {
+    /// The slot of `hash`, the most recently asked for from now on.
+    fn slot(&mut self, hash: &str) -> Slot {
+        self.clock += 1;
+        let entry = self.slots.entry(hash.to_string()).or_default();
+        entry.1 = self.clock;
+        Arc::clone(&entry.0)
+    }
+
+    /// Drops the frames asked for longest ago until the rest fits in [`KEPT_BYTES`].
+    fn trim(&mut self) {
+        let mut held: usize = self.slots.values().map(|(slot, _)| len_of(slot)).sum();
+        if held <= KEPT_BYTES {
+            return;
+        }
+        let mut oldest: Vec<(u64, String, usize)> = self
+            .slots
+            .iter()
+            .map(|(hash, (slot, used))| (*used, hash.clone(), len_of(slot)))
+            .filter(|(.., len)| *len > 0)
+            .collect();
+        oldest.sort_unstable();
+        for (_, hash, len) in oldest {
+            if held <= KEPT_BYTES {
+                break;
+            }
+            self.slots.remove(&hash);
+            held -= len;
+        }
+    }
+}
 
 /// Keeps `frame` as the one the blob named `hash` goes up in.
 pub fn keep_frame(hash: &str, frame: BlobFrame) {
-    FRAMES
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(
-            hash.to_string(),
-            Arc::new(OnceLock::from(Ok(Arc::new(frame)))),
-        );
+    let mut frames = frames();
+    frames.clock += 1;
+    let used = frames.clock;
+    let slot = Arc::new(OnceLock::from(Ok(Arc::new(frame))));
+    frames.slots.insert(hash.to_string(), (slot, used));
+    frames.trim();
 }
 
 /// Forgets every frame this process kept, as a new run starts with none.
 #[cfg(test)]
 pub fn forget_frames() {
-    FRAMES
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clear();
+    frames().slots.clear();
+}
+
+/// What the table holds, as each hash and the length of its frame.
+#[cfg(all(test, unix))]
+pub(super) fn frames_kept() -> Vec<(String, usize)> {
+    let frames = frames();
+    let slots = frames.slots.iter();
+    slots
+        .map(|(hash, (slot, _))| (hash.clone(), len_of(slot)))
+        .collect()
 }
 
 /// The frame the blob named `hash`, whose bytes are `b64`, goes up in: the one kept for it, or
-/// made now from `b64` by [`BlobFrame::packed`], once for the whole process however many hosts
-/// ask at the same moment, and on a blocking thread rather than on an async worker.
+/// made now from `b64` by [`BlobFrame::packed`], once however many hosts ask at the same moment,
+/// and on a blocking thread rather than on an async worker.
 pub async fn frame(hash: &str, b64: &str) -> Result<Arc<BlobFrame>, String> {
-    let slot = Arc::clone(
-        FRAMES
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .entry(hash.to_string())
-            .or_default(),
-    );
+    let slot = frames().slot(hash);
     if let Some(made) = slot.get() {
         return made.clone();
     }
     let (named, b64) = (hash.to_string(), b64.to_string());
-    tokio::task::spawn_blocking(move || {
+    let made = tokio::task::spawn_blocking(move || {
         slot.get_or_init(|| {
             volant_protocol::encoding::b64_decode(&b64)
                 .map(|raw| Arc::new(BlobFrame::packed(raw)))
@@ -121,7 +177,9 @@ pub async fn frame(hash: &str, b64: &str) -> Result<Arc<BlobFrame>, String> {
         .clone()
     })
     .await
-    .map_err(|err| format!("framing the blob {hash}: {err}"))?
+    .map_err(|err| format!("framing the blob {hash}: {err}"))?;
+    frames().trim();
+    made
 }
 
 /// What one link knows about the module payloads the agent behind it holds: `Ok` for a payload

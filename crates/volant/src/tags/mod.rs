@@ -8,7 +8,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
-use std::sync::{Arc, LazyLock, PoisonError, RwLock};
+use std::sync::{Arc, LazyLock, OnceLock, PoisonError, RwLock};
+
+use indexmap::IndexSet;
 
 mod entries;
 mod tagged;
@@ -82,20 +84,28 @@ struct Origin {
 /// a megabyte). A per-run arena dropped with the run would bound it.
 struct Tables {
     strings: HashSet<Arc<str>>,
-    origins: Vec<Origin>,
-    origin_ids: HashMap<Origin, u32>,
-    sets: Vec<TagSet>,
-    set_ids: HashMap<TagSet, u32>,
+    /// An origin's index is its id.
+    origins: IndexSet<Origin>,
+    /// The sets by id, in blocks a thread can keep hold of while more sets are added.
+    sets: Vec<Block>,
+    /// One entry per set, so its length is the next id.
+    set_ids: HashMap<Arc<TagSet>, u32>,
 }
 
+/// The sets of [`BLOCK`] ids in a row, each written once, before its id is handed out.
+type Block = Arc<[OnceLock<Arc<TagSet>>]>;
+
+const BLOCK: usize = 1024;
+
 static TABLES: LazyLock<RwLock<Tables>> = LazyLock::new(|| {
-    RwLock::new(Tables {
+    let mut tables = Tables {
         strings: HashSet::new(),
-        origins: Vec::new(),
-        origin_ids: HashMap::new(),
-        sets: vec![TagSet::default()],
-        set_ids: HashMap::from([(TagSet::default(), 0)]),
-    })
+        origins: IndexSet::new(),
+        sets: Vec::new(),
+        set_ids: HashMap::new(),
+    };
+    tables.add(TagSet::default());
+    RwLock::new(tables)
 });
 
 fn tables() -> std::sync::RwLockReadGuard<'static, Tables> {
@@ -103,22 +113,22 @@ fn tables() -> std::sync::RwLockReadGuard<'static, Tables> {
 }
 
 thread_local! {
-    /// This thread's copy of the sets. A set is never changed or removed once interned, so a
-    /// copy stays true, and only an id it has not seen yet sends it back to the table. Every
-    /// render asks the table about tags, from every thread, which made its lock the busiest of
-    /// a run on many hosts.
-    static SEEN: std::cell::RefCell<Vec<TagSet>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The blocks of sets this thread has asked for. A set is never changed or removed once
+    /// interned, so only an id past them sends it back to the table. Every render asks about
+    /// tags, from every thread, which made the table's lock the busiest of a run on many hosts.
+    /// The blocks are shared: a copy of the sets for each thread grew with threads times values.
+    static SEEN: std::cell::RefCell<Vec<Block>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// `read` over the set `id` names, from this thread's copy.
 fn with_set<T>(id: TagSetId, read: impl FnOnce(&TagSet) -> T) -> T {
     SEEN.with_borrow_mut(|seen| {
         let at = id.0 as usize;
-        if at >= seen.len() {
+        if at / BLOCK >= seen.len() {
             let known = seen.len();
             seen.extend_from_slice(&tables().sets[known..]);
         }
-        read(&seen[at])
+        read(seen[at / BLOCK][at % BLOCK].get().expect("an interned id"))
     })
 }
 
@@ -149,13 +159,22 @@ impl Tables {
             line,
             col,
         };
-        if let Some(&id) = self.origin_ids.get(&origin) {
-            return OriginId(id);
+        let (id, _) = self.origins.insert_full(origin);
+        OriginId(u32::try_from(id).expect("fewer than 2^32 origins"))
+    }
+
+    /// Adds `set`, which the table does not hold, and gives it its id.
+    fn add(&mut self, set: TagSet) -> u32 {
+        let at = self.set_ids.len();
+        let id = u32::try_from(at).expect("fewer than 2^32 tag sets");
+        if at.is_multiple_of(BLOCK) {
+            self.sets
+                .push((0..BLOCK).map(|_| OnceLock::new()).collect());
         }
-        let id = u32::try_from(self.origins.len()).expect("fewer than 2^32 origins");
-        self.origins.push(origin.clone());
-        self.origin_ids.insert(origin, id);
-        OriginId(id)
+        let set = Arc::new(set);
+        self.sets[at / BLOCK][at % BLOCK].get_or_init(|| Arc::clone(&set));
+        self.set_ids.insert(set, id);
+        id
     }
 }
 
@@ -212,10 +231,7 @@ pub fn intern(set: TagSet) -> TagSetId {
     if let Some(&id) = tables.set_ids.get(&set) {
         return TagSetId(id);
     }
-    let id = u32::try_from(tables.sets.len()).expect("fewer than 2^32 tag sets");
-    tables.sets.push(set.clone());
-    tables.set_ids.insert(set, id);
-    TagSetId(id)
+    TagSetId(tables.add(set))
 }
 
 /// Set once a set with `Deprecated` is interned: until then no render looks for one.
@@ -272,7 +288,7 @@ fn with_host_mark(id: TagSetId) -> TagSetId {
 
 /// Whether `id` names a set this process interned: one read back from JSON may not.
 pub fn is_known(id: TagSetId) -> bool {
-    (id.0 as usize) < tables().sets.len()
+    (id.0 as usize) < tables().set_ids.len()
 }
 
 pub fn get(id: TagSetId) -> TagSet {

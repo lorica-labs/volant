@@ -1007,7 +1007,7 @@ fn a_graft_puts_in_the_expansion_s_own_steps() {
             hosts,
         }],
     );
-    let put: Vec<*const Step> = base.steps[1..3].iter().map(Arc::as_ptr).collect();
+    let put: Vec<*const Step> = base.steps[1..=own.len()].iter().map(Arc::as_ptr).collect();
     assert_eq!(put, own);
     assert_eq!(
         base.steps[1].hosts.as_deref(),

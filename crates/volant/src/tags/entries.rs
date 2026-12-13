@@ -19,7 +19,14 @@ const SCANNED: usize = 8;
 pub struct Entries {
     list: Arc<Vec<(String, TagTree)>>,
     /// Positions in `list`, sorted by name, equal names in list order.
-    by_name: Arc<OnceLock<Vec<usize>>>,
+    by_name: Arc<OnceLock<Index>>,
+}
+
+#[derive(Debug)]
+struct Index {
+    order: Vec<usize>,
+    /// Whether no two children share a name.
+    unique: bool,
 }
 
 impl Entries {
@@ -28,16 +35,37 @@ impl Entries {
         if self.list.len() <= SCANNED {
             return self.list.iter().find(|(k, _)| k == key).map(|(_, t)| t);
         }
-        let order = self.by_name.get_or_init(|| {
-            let mut order: Vec<usize> = (0..self.list.len()).collect();
-            order.sort_by(|a, b| self.list[*a].0.cmp(&self.list[*b].0));
-            order
-        });
+        let order = &self.index().order;
         let first = order.partition_point(|i| self.list[*i].0.as_str() < key);
         order
             .get(first)
             .filter(|i| self.list[**i].0 == key)
             .map(|i| &self.list[*i].1)
+    }
+
+    /// [`Entries::get`] for the `at`th key of a mapping walked in order. The tree of a mapping
+    /// lists its children in the mapping's order, so the child at the same place is the one,
+    /// found without a search, when no two children share a name.
+    pub fn get_nth(&self, at: usize, key: &str) -> Option<&TagTree> {
+        if self.list.len() > SCANNED
+            && let Some((name, tree)) = self.list.get(at)
+            && name == key
+            && self.index().unique
+        {
+            return Some(tree);
+        }
+        self.get(key)
+    }
+
+    fn index(&self) -> &Index {
+        self.by_name.get_or_init(|| {
+            let mut order: Vec<usize> = (0..self.list.len()).collect();
+            order.sort_by(|a, b| self.list[*a].0.cmp(&self.list[*b].0));
+            let unique = order
+                .windows(2)
+                .all(|w| self.list[w[0]].0 != self.list[w[1]].0);
+            Index { order, unique }
+        })
     }
 }
 

@@ -248,3 +248,24 @@ fn a_known_origin_is_found_without_the_write_lock() {
     };
     assert_eq!(tables().origins.get_index_of(&key), Some(id.0 as usize));
 }
+
+/// A child found by its place in a walk is the one a search by name finds, even when the
+/// mapping's order differs or two children share a name.
+#[test]
+fn a_child_found_by_place_is_the_one_found_by_name() {
+    let leaf = |n: u32| TagTree::Leaf(TagSetId(n));
+    let names: Vec<String> = (0..12).map(|i| format!("k{i}")).collect();
+    let unique: Entries = names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.clone(), leaf(i as u32)))
+        .collect();
+    for (at, name) in names.iter().enumerate() {
+        assert_eq!(unique.get_nth(at, name), unique.get(name));
+        assert_eq!(unique.get_nth(11 - at, name), unique.get(name));
+    }
+    let mut twice: Vec<(String, TagTree)> = names.iter().map(|n| (n.clone(), leaf(1))).collect();
+    twice.push(("k3".into(), leaf(2)));
+    let twice = Entries::from(twice);
+    assert_eq!(twice.get_nth(12, "k3"), Some(&leaf(1)));
+}

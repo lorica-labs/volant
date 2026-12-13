@@ -145,8 +145,10 @@ impl Renderer {
 
     /// `line` and its newline on stdout, without a copy of a line that can be megabytes long.
     fn write_line(&mut self, line: &str) {
-        let _ = std::io::Write::write_all(&mut self.out, line.as_bytes());
-        let _ = std::io::Write::write_all(&mut self.out, b"\n");
+        // One write, so one hold of the stream's lock: a `-vvv` connection line, written by the
+        // task that opens a link, would otherwise land between the line and its end.
+        let whole = [line, "\n"].concat();
+        let _ = std::io::Write::write_all(&mut self.out, whole.as_bytes());
     }
 
     /// [`Renderer::failure_line`] for a failed result, stdout for any other.
@@ -234,4 +236,45 @@ impl Renderer {
 
 fn marker(checked: bool) -> &'static str {
     if checked { " [CHECK MODE]" } else { "" }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+    use std::sync::{Arc, Mutex};
+
+    use crate::render::{Renderer, log};
+
+    /// The writes a stream was asked for, each of which holds its lock once.
+    struct Writes(Arc<Mutex<Vec<String>>>);
+
+    impl Write for Writes {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            let part = &buf[..buf.len().min(4)];
+            let text = String::from_utf8_lossy(part).into_owned();
+            self.0.lock().unwrap().push(text);
+            Ok(part.len())
+        }
+
+        fn write_all(&mut self, buf: &[u8]) -> std::io::Result<()> {
+            let text = String::from_utf8_lossy(buf).into_owned();
+            self.0.lock().unwrap().push(text);
+            Ok(())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A result and its line end reach stdout in one write, through the log's `Tee` too, so a
+    /// line another task prints cannot come between them.
+    #[test]
+    fn a_result_line_and_its_end_are_one_write() {
+        let writes = Arc::new(Mutex::new(Vec::new()));
+        let out = log::Tee(Box::new(Writes(writes.clone())));
+        let mut renderer = Renderer::with_writer(Box::new(out), false, 79, 3);
+        renderer.write_line("ok: [h] => {\n}");
+        assert_eq!(*writes.lock().unwrap(), ["ok: [h] => {\n}\n"]);
+    }
 }

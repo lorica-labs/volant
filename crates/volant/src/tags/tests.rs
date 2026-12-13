@@ -211,3 +211,27 @@ fn a_name_read_at_once_by_many_renders_is_converted_once() {
     });
     assert_eq!(made.load(Ordering::SeqCst), 1);
 }
+
+/// A thread reads the table's own blocks of sets, past the first block too: a copy of the sets
+/// for each thread grew with threads times loaded values.
+#[test]
+fn threads_share_the_table_s_sets() {
+    let ids: Vec<TagSetId> = (0..2 * BLOCK)
+        .map(|n| {
+            intern(TagSet {
+                vaulted: Some(Arc::from(format!("shared-{n}"))),
+                ..TagSet::default()
+            })
+        })
+        .collect();
+    let last = *ids.last().expect("ids");
+    let block = std::thread::spawn(move || {
+        for (n, &id) in ids.iter().enumerate() {
+            assert_eq!(get(id).vaulted.as_deref(), Some(&*format!("shared-{n}")));
+        }
+        SEEN.with_borrow(|seen| Arc::clone(&seen[last.0 as usize / BLOCK]))
+    })
+    .join()
+    .expect("the reader");
+    assert!(Arc::ptr_eq(&block, &tables().sets[last.0 as usize / BLOCK]));
+}

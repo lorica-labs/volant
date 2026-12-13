@@ -2031,9 +2031,8 @@ fn a_registered_result_is_shared_by_every_task_not_copied() {
     );
 }
 
-/// The facts a module returns leave the host's gathered facts in one copy, not one per name:
-/// `setup` under `changed_when` returns every name it gathered, and a copy per name made the
-/// write quadratic in the facts.
+/// The facts a module returns leave the gathered ones in one copy, not one per name: `setup`
+/// under `changed_when` returns every gathered name, which made the write quadratic.
 #[test]
 fn returned_facts_leave_the_gathered_ones_in_one_copy() {
     let gathered: Map<String, Value> = (0..8000)

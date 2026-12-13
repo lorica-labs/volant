@@ -6,16 +6,17 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
+use super::recipe::Recipe;
 use super::{HostvarsMap, Scope, VarStore};
 use crate::inventory::{LOCALHOST_NAMES, is_localhost};
 use crate::tags::{TagMap, TagTree, Tagged};
 
 /// One host's entry in `hostvars`: its variables as one object, which is what most readers want,
-/// and their tags beside it.
+/// and their tags beside it, built from `recipe` at the first read.
 #[derive(Debug, Default, Clone)]
 pub struct HostEntry {
-    map: Arc<Map<String, Value>>,
-    tags: Arc<TagMap>,
+    built: std::sync::OnceLock<Parts>,
+    recipe: Arc<Recipe>,
     /// The variables as a `hostvars` read sees them, built at the first read: see
     /// [`HostEntry::read_view`].
     view: std::sync::OnceLock<ReadView>,
@@ -34,7 +35,7 @@ pub struct ReadView {
 
 impl PartialEq for HostEntry {
     fn eq(&self, other: &Self) -> bool {
-        self.map == other.map && self.tags == other.tags
+        self.parts() == other.parts()
     }
 }
 
@@ -42,33 +43,50 @@ impl std::ops::Deref for HostEntry {
     type Target = Map<String, Value>;
 
     fn deref(&self) -> &Map<String, Value> {
-        &self.map
+        &self.parts().0
     }
 }
 
 impl From<Tagged> for HostEntry {
     fn from(vars: Tagged) -> Self {
-        let tags = Arc::clone(vars.tags());
-        Self {
-            map: Arc::new(vars.into_values()),
-            tags,
-            view: std::sync::OnceLock::new(),
-        }
+        let entry = Self::default();
+        _ = entry.built.set(parts_of(&vars));
+        entry
     }
 }
 
+/// A built entry: the variables and their trees.
+type Parts = (Arc<Map<String, Value>>, Arc<TagMap>);
+
+fn parts_of(vars: &Tagged) -> Parts {
+    (Arc::clone(vars.shared_values()), Arc::clone(vars.tags()))
+}
+
 impl HostEntry {
+    /// An entry built from `recipe` when it is first read.
+    pub fn lazy(recipe: Recipe) -> Self {
+        Self {
+            recipe: Arc::new(recipe),
+            ..Self::default()
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_built(&self) -> bool {
+        self.built.get().is_some()
+    }
+
+    fn parts(&self) -> &Parts {
+        self.built.get_or_init(|| parts_of(&self.recipe.build()))
+    }
+
     /// A view with no tags: none of its strings is a template.
     pub fn untagged(value: Value) -> Self {
         let map = match value {
             Value::Object(map) => map,
             _ => Map::new(),
         };
-        Self {
-            map: Arc::new(map),
-            tags: Arc::default(),
-            view: std::sync::OnceLock::new(),
-        }
+        Self::from(Tagged::from(map))
     }
 
     /// The variables as a `hostvars` read sees them: `build` makes them from the entry the first
@@ -81,14 +99,14 @@ impl HostEntry {
     ) -> ReadView {
         self.view
             .get_or_init(|| ReadView {
-                map: build(&self.map),
+                map: build(&self.parts().0),
                 converted: Arc::default(),
             })
             .clone()
     }
 
     pub fn tags(&self) -> &Arc<TagMap> {
-        &self.tags
+        &self.parts().1
     }
 
     /// Whether every string of the host that holds a template may be rendered as one.
@@ -108,7 +126,8 @@ impl HostEntry {
                 }
             }
         }
-        self.map.iter().all(|(k, v)| all(v, self.tags.get(k)))
+        let (map, tags) = self.parts();
+        map.iter().all(|(k, v)| all(v, tags.get(k)))
     }
 }
 
@@ -215,7 +234,7 @@ impl VarStore {
             let view = match self.controller_alias(spelling) {
                 Some(alias) => map.get(alias).cloned().unwrap_or_default(),
                 None => implicit_view
-                    .get_or_insert_with(|| Arc::new(HostEntry::from(self.host_view(implicit))))
+                    .get_or_insert_with(|| Arc::new(HostEntry::lazy(self.host_view(implicit))))
                     .clone(),
             };
             map.insert(spelling.to_string(), view);

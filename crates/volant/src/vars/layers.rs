@@ -13,6 +13,7 @@ use super::is_data_name;
 #[cfg(test)]
 use super::load::extend;
 use super::load::extend_except;
+use super::recipe::Recipe;
 use super::settings::{From, Source};
 use super::{Added, HostEntry, HostFacts, HostSources, Scope, VarStore, VarsFiles};
 use crate::tags::Tagged;
@@ -257,16 +258,16 @@ impl VarStore {
     /// Inventory-level sources for one host, without play, facts, extra or magic variables.
     /// This is what other hosts see through `hostvars`.
     pub(super) fn host_base(&self, host: &str) -> Tagged {
-        self.host_base_in(host, false)
+        self.host_base_in(host, false).build()
     }
 
     /// `host_base`, and with `lazy` the implicit host's interpreter left as `PENDING_PYTHON`
     /// for `settled` to fill in. Finding the controller's interpreter starts a Python, which a
     /// run that never reads `hostvars['localhost']` must not pay for.
-    fn host_base_in(&self, host: &str, lazy: bool) -> Tagged {
+    fn host_base_in(&self, host: &str, lazy: bool) -> Recipe {
         // A spelling of the controller that the inventory lists under another one is that host.
         let host = self.controller_alias(host).unwrap_or(host);
-        let mut vars = Tagged::default();
+        let mut vars = Recipe::default();
         // Inventory group vars and inventory host vars arrive already merged in Ansible's
         // group order from `Inventory::resolve`; the `group_vars` files slot in between, `all`
         // first, so the merged inventory view is applied first and the files after. Measured on
@@ -352,7 +353,7 @@ impl VarStore {
     }
 
     /// The group variables of `host` in the order `precedence` names their sources.
-    fn group_layers(&self, vars: &mut Tagged, host: &str, order: &[Source]) {
+    fn group_layers(&self, vars: &mut Recipe, host: &str, order: &[Source]) {
         // The playbook's `group_vars` are the last root, with the vars plugins' maps beside it.
         let (before, after) = self.plugin_layout();
         let play = self.group_files.len().saturating_sub(before + 1 + after);
@@ -385,15 +386,11 @@ impl VarStore {
     /// What other hosts see of one host: inventory sources, its facts, then extra vars, and its
     /// own identity. The reference carries `inventory_hostname` inside `hostvars[x]`, so a task
     /// naming another host can ask who that host is.
-    pub(super) fn host_view(&self, host: &str) -> Tagged {
+    pub(super) fn host_view(&self, host: &str) -> Recipe {
         let mut base = self.host_base_in(host, true);
         match self.gathered.get(host) {
-            Some(gathered) => {
-                for (name, value) in &**gathered {
-                    base.insert_from_host(name.clone(), value.clone());
-                }
-            }
-            None => base.extend_untagged(no_facts()),
+            Some(gathered) => base.insert_all_from_host(gathered),
+            None => base.extend_untagged(Arc::clone(no_facts())),
         }
         if let Some(included) = self.included.get(host) {
             base.extend(included);
@@ -409,7 +406,7 @@ impl VarStore {
         let mut magic = self.magic(host);
         magic.remove("omit");
         magic.remove("volant_version");
-        base.extend_untagged(&magic);
+        base.extend_untagged(Arc::new(magic));
         let made = self.added.iter().any(|change| {
             matches!(change, Added::Host(name, _) | Added::Member(name, _) if name == host)
         });
@@ -447,6 +444,6 @@ impl VarStore {
         {
             *self.views_built.entry(host.to_string()).or_default() += 1;
         }
-        HostEntry::from(self.host_view(host))
+        HostEntry::lazy(self.host_view(host))
     }
 }

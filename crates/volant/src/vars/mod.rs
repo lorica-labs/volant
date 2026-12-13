@@ -12,6 +12,7 @@ mod load;
 mod magic;
 mod play_view;
 mod plugins;
+mod recipe;
 mod refresh;
 pub(crate) mod reserved;
 mod settings;

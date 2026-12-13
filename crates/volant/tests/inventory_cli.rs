@@ -174,6 +174,30 @@ fn output_writes_the_file_and_prints_nothing() {
     assert_eq!(format!("{written}\n"), printed);
 }
 
+/// A group one source puts under `all` comes before the groups no source gives a parent, which
+/// the reference attaches to `all` once every source is read. Measured on ansible-core 2.19.12.
+#[test]
+fn a_source_puts_its_all_children_first() {
+    let dir = tempfile::tempdir().expect("a scratch directory");
+    let root = dir.path();
+    write(root, "a.ini", "[web]\nw1\n");
+    write(
+        root,
+        "b.yml",
+        "all: {children: {cache: {hosts: {c1: {}}}}}\n",
+    );
+    let sources = ["-i", "a.ini", "-i", "b.yml"];
+    let (code, stdout, _) = run_in(root, &[&sources[..], &["--graph"]].concat());
+    let wanted = "@all:\n  |--@ungrouped:\n  |--@cache:\n  |  |--c1\n  |--@web:\n  |  |--w1\n";
+    assert_eq!((code, stdout.as_str()), (0, wanted));
+    let (code, stdout, _) = run_in(root, &[&sources[..], &["--list"]].concat());
+    let listed: serde_json::Value = serde_json::from_str(&stdout).expect("a JSON listing");
+    assert_eq!(
+        (code, &listed["all"]["children"]),
+        (0, &serde_json::json!(["ungrouped", "cache", "web"]))
+    );
+}
+
 /// A template literal's backslashes print as each source holds them, whatever the template engine
 /// is given to read them as written.
 #[test]

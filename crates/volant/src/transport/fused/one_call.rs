@@ -53,7 +53,10 @@ impl SshTarget {
         if lock().contains(&key) {
             return Ok(None);
         }
-        let mut started = self.spawn_in_one(agents, escalation).await?;
+        let Some(expected) = expected(agents).await else {
+            return Ok(None);
+        };
+        let mut started = self.spawn_in_one(&expected, escalation).await?;
         // A kept link whose agent no longer answers is let go; the keeper then starts a new one,
         // once it has none left for this link.
         while started.kept {
@@ -63,7 +66,7 @@ impl SshTarget {
             if matches!(shook, Ok(Ok(()))) {
                 return Ok(Some(link));
             }
-            started = self.spawn_in_one(agents, escalation).await?;
+            started = self.spawn_in_one(&expected, escalation).await?;
         }
         let Started {
             mut process,
@@ -145,10 +148,10 @@ impl SshTarget {
     /// keep between runs, else a child of this controller.
     async fn spawn_in_one(
         &self,
-        agents: &AgentSource,
+        expected: &[(&str, String)],
         escalation: Option<&Escalation>,
     ) -> Result<Started, ConnectError> {
-        let script = self.link_command(&expected(agents).await);
+        let script = self.link_command(expected);
         let escalated = escalation.map(|e| (e, SudoForm::NoPrompt));
         let remote = match escalated {
             None => script,

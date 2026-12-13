@@ -278,3 +278,20 @@ fn the_kept_frames_stay_under_their_bound() {
     let kept: Vec<&str> = frames.iter().map(|(hash, _)| hash.as_str()).collect();
     assert_eq!(kept, ["file-6", "file-7", "file-8", "file-9"]);
 }
+
+/// An agent the controller embeds but cannot put on disk is an error, apart from one it does not
+/// embed at all, so a link that needs it does not take one for the other.
+#[test]
+fn an_embedded_agent_that_cannot_be_extracted_is_not_taken_for_a_missing_one() {
+    const HELD: &[(&str, &[u8])] = &[("volant-agent-x86_64-unknown-linux-musl", b"embedded")];
+    let embedded = embedded::Embedded::new(HELD, Err("the directory is open to others".into()));
+    let source = AgentSource::ordered(None, Some(embedded), None);
+    let err = source
+        .held_for_target("x86_64-unknown-linux-musl")
+        .unwrap_err();
+    assert!(err.contains("the directory is open to others"), "{err}");
+    assert_eq!(
+        source.held_for_target("aarch64-unknown-linux-musl"),
+        Ok(None)
+    );
+}

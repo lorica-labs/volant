@@ -1,5 +1,5 @@
 ---
-sourceHash: 798c17477b87
+sourceHash: 3921d38a548f
 title: Priorité et facts
 description: Quelle source l'emporte quand deux définissent la même variable, les variables magiques, et comment les facts sont collectés, nommés et mis en cache.
 ---
@@ -41,6 +41,8 @@ Un fact collecté perd face aux variables propres du play. Un playbook qui défi
 :::
 
 ## Variables magiques
+
+Dans ansible-core, une variable de play, un `set_fact` ou `-e` peut remplacer `inventory_hostname`, `inventory_hostname_short` et `group_names`. Volant garde toujours les valeurs de l'inventaire. La connexion, la destination de `fetch` et les contrôles sur les données envoyées par un hôte géré lisent tous ces noms, et la valeur d'un `set_fact` peut venir d'un hôte géré.
 
 Un ensemble fixe de variables magiques se place au sommet de la vue de chaque hôte et l'emporte toujours :
 

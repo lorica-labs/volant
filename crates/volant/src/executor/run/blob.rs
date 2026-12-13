@@ -415,9 +415,10 @@ pub(super) async fn blob_preflight<C: AgentChannel>(
         let first = link.memory().seen(&union.hash).is_none();
         ensure_blob(link, host, &union.hash, &union.zip_b64, logs).await?;
         // The first batch that names the union is usually the facts, run natively: the server
-        // the run's modules need starts behind it and the tasks after it. A write that fails
-        // here fails the batch's own a moment later.
-        if first {
+        // the run's modules need starts behind it and the tasks after it. A run whose modules
+        // all have natives gets none, and a task one hands back starts it then. A write that
+        // fails here fails the batch's own a moment later.
+        if first && union.needs_server(link.natives()) {
             let warm = ToAgent::Warm {
                 interpreter: payload.interpreter.clone(),
                 blob: union.hash.clone(),

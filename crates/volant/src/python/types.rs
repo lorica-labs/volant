@@ -105,6 +105,21 @@ impl Union {
         }
     }
 
+    /// Whether an agent that answers for `natives` is likely to need a Python server: some module
+    /// of the run has no native of its own there. A union that names none is taken to need one.
+    pub fn needs_server(&self, natives: &[String]) -> bool {
+        let native = |facts: &ModuleFacts| {
+            // In the union of every `copy` and `template` for their diff, which few runs ask.
+            facts.module_fqn == "ansible.modules.slurp"
+                || !self.natives.force_python(facts)
+                    && facts
+                        .module_fqn
+                        .strip_prefix("ansible.modules.")
+                        .is_some_and(|name| natives.iter().any(|native| native == name))
+        };
+        self.modules.is_empty() || !self.modules.values().all(native)
+    }
+
     /// The collection name `module` resolves to, when the run built it from a collection: a
     /// `runtime.yml` redirect leads from the name a task wrote to this one.
     pub fn resolved_fqcn(&self, module: &str) -> Option<String> {

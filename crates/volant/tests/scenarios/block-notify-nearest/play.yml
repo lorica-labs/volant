@@ -1,0 +1,43 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - debug: {msg: own}
+          changed_when: true
+          notify: own
+      notify: blk
+  handlers:
+    - {name: blk, debug: {msg: blk}}
+    - {name: own, debug: {msg: own}}
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - block:
+            - debug: {msg: inner}
+              changed_when: true
+          notify: inner
+      notify: outer
+  handlers:
+    - {name: inner, debug: {msg: inner}}
+    - {name: outer, debug: {msg: outer}}
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - block:
+            - debug: {msg: plain}
+              changed_when: true
+      notify: outer
+  handlers:
+    - {name: outer, debug: {msg: outer}}
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - debug: {msg: listed}
+          changed_when: true
+          notify: []
+      notify: blk
+  handlers:
+    - {name: blk, debug: {msg: blk}}

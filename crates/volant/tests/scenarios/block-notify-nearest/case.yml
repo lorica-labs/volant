@@ -1,0 +1,4 @@
+# The nearest `notify` wins: a task's own over its block's, an inner block's over an outer one's,
+# and a task with none takes its block's. A task that writes `notify: []` notifies nothing.
+runs:
+  - args: [-i, inv.ini, play.yml]

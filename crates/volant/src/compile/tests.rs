@@ -988,7 +988,7 @@ fn a_splice_grows_the_section_it_lands_at_the_end_of() {
 }
 
 /// A notify takes the first handler of a name and every listener; a block's notify reaches
-/// its tasks.
+/// the tasks without one of their own.
 #[test]
 fn a_notify_takes_the_first_handler_of_that_name_and_every_listener() {
     let c = compiled(
@@ -1012,7 +1012,7 @@ fn a_notify_takes_the_first_handler_of_that_name_and_every_listener() {
     - block:
         - name: inherits
           command: "true"
-        - name: adds its own
+        - name: has its own
           command: "true"
           notify: own
       notify: h
@@ -1028,7 +1028,7 @@ fn a_notify_takes_the_first_handler_of_that_name_and_every_listener() {
     assert_eq!(resolve_notify(&c, "listening", &names), [2]);
     assert!(resolve_notify(&c, "nobody", &names).is_empty());
     assert_eq!(c.steps[1].task.notify, ["h"]);
-    assert_eq!(c.steps[2].task.notify, ["own", "h"]);
+    assert_eq!(c.steps[2].task.notify, ["own"]);
 }
 
 /// Every keyword a play shares with a task reaches the handlers of its own `handlers` list, and a

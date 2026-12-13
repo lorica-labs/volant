@@ -15,7 +15,7 @@ use tokio::sync::mpsc;
 use super::{KEEPER, KEPT_FOR, Request, receive, send, tag};
 
 /// When this program was started as a keeper, serves its pipe until it has held nothing for
-/// [`KEPT_FOR`], then exits; otherwise returns.
+/// `KEPT_FOR`, then exits; otherwise returns.
 pub fn serve_if_asked() {
     let Some(pipe) = std::env::var_os(KEEPER) else {
         return;

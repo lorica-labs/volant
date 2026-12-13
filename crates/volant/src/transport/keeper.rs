@@ -403,20 +403,63 @@ fn open(pipe: &str) -> io::Result<NamedPipeClient> {
 }
 
 /// Starts this program as the keeper of `pipe`, apart from this run's console, so it outlives
-/// the run and a Ctrl-C there.
+/// the run and a Ctrl-C there. It inherits no handle: one it held, such as the pipe a caller
+/// reads this run's output from, would stay open until the keeper exits.
 fn start_keeper(pipe: &str) -> io::Result<()> {
-    use crate::spawn::SpawnAlone as _;
-    use std::os::windows::process::CommandExt as _;
-    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    std::process::Command::new(std::env::current_exe()?)
-        .env(KEEPER, pipe)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW)
-        .spawn_alone()
-        .map(drop)
+    use std::os::windows::ffi::OsStrExt as _;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
+        PROCESS_INFORMATION, STARTUPINFOW,
+    };
+    let exe = std::env::current_exe()?;
+    let path: Vec<u16> = exe.as_os_str().encode_wide().chain([0]).collect();
+    let mut line: Vec<u16> = std::iter::once(u16::from(b'"'))
+        .chain(exe.as_os_str().encode_wide())
+        .chain([u16::from(b'"'), 0])
+        .collect();
+    let mut environment = Vec::new();
+    let keeper = (KEEPER.into(), pipe.into());
+    for (name, value) in std::env::vars_os()
+        .filter(|(name, _)| name != KEEPER)
+        .chain([keeper])
+    {
+        environment.extend(name.encode_wide());
+        environment.push(u16::from(b'='));
+        environment.extend(value.encode_wide());
+        environment.push(0);
+    }
+    environment.push(0);
+    let startup = STARTUPINFOW {
+        cb: u32::try_from(size_of::<STARTUPINFOW>()).unwrap_or(u32::MAX),
+        ..Default::default()
+    };
+    let mut started = PROCESS_INFORMATION::default();
+    // SAFETY: every string is NUL-terminated and outlives the call, the environment block ends
+    // with an empty entry, and both handles returned are closed below.
+    let done = unsafe {
+        CreateProcessW(
+            path.as_ptr(),
+            line.as_mut_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            0,
+            CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+            environment.as_ptr().cast(),
+            std::ptr::null(),
+            &startup,
+            &mut started,
+        )
+    };
+    if done == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: both handles were just returned by `CreateProcessW` and are closed once.
+    unsafe {
+        CloseHandle(started.hProcess);
+        CloseHandle(started.hThread);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 //! the terminal.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use serde_json::Map;
 use tokio::sync::{Semaphore, mpsc, watch};
@@ -16,7 +16,7 @@ use crate::{inventory::Host, playbook::Play, render::Renderer};
 use super::debugger;
 use super::driver::{Definitions, Marks, drive_host, mark_boundaries};
 use super::include::IncludeGroup;
-use super::prepare::{PlayPlan, Strategy};
+use super::prepare::{Kept, PlayPlan, Strategy};
 use super::{RunOptions, RunState};
 
 mod arrivals;
@@ -98,7 +98,7 @@ pub(super) async fn run_batch(
         // and the banner of the task before it has been shown.
         lockstep: max_fail.is_some() || options.step.is_some(),
         strategy: Strategy::named(play.strategy.as_deref()),
-        throttles: Mutex::default(),
+        kept: Kept::default(),
         queue: if Strategy::named(play.strategy.as_deref()).free() || options.forks < hosts.len() {
             play_hosts.clone()
         } else {

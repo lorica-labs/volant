@@ -176,6 +176,7 @@ impl Driver<'_> {
         let limit = usize::try_from(limit).unwrap_or(usize::MAX);
         let gate = Arc::clone(
             self.plan
+                .kept
                 .throttles
                 .lock()
                 .expect("throttle lock")

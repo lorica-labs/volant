@@ -68,7 +68,15 @@ impl VarStore {
         vars
     }
 
+    /// The run's options, built once: they move only when the run sets them, before any task.
     fn options_magic(&self, vars: &mut Map<String, Value>) {
+        let options = self.options.get_or_init(|| self.build_options_magic());
+        vars.extend(options.iter().map(|(k, v)| (k.clone(), v.clone())));
+    }
+
+    fn build_options_magic(&self) -> Map<String, Value> {
+        let mut options = Map::new();
+        let vars = &mut options;
         vars.insert("omit".to_string(), Value::String(omit_token().to_string()));
         vars.insert(
             "ansible_check_mode".to_string(),
@@ -103,12 +111,18 @@ impl VarStore {
             "volant_version".to_string(),
             Value::String(env!("CARGO_PKG_VERSION").to_string()),
         );
+        options
     }
 }
 
 /// The ansible-core release Volant reproduces, as the `ansible_version` dictionary roles
 /// consult. The number lives in tests/golden/ANSIBLE_VERSION and nowhere else.
 pub fn ansible_version() -> Value {
+    static VERSION: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    VERSION.get_or_init(parse_ansible_version).clone()
+}
+
+fn parse_ansible_version() -> Value {
     let full = include_str!("../../tests/golden/ANSIBLE_VERSION").trim();
     let mut parts = full.split('.').map(|p| p.parse::<u64>().unwrap_or(0));
     let (major, minor, revision) = (

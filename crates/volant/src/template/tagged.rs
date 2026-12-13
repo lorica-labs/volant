@@ -398,6 +398,35 @@ pub(crate) fn to_template_tagged(
     out
 }
 
+/// [`to_template_tagged`] for the variable `name` of a map that does not change, converted once
+/// into `cache` for all the renders that read it.
+pub(crate) fn to_template_cached(
+    value: &serde_json::Value,
+    name: &str,
+    tags: Option<&Arc<TagMap>>,
+    registry: &TagRegistry,
+    cache: &crate::vars::Converted,
+) -> Value {
+    let found = tags.and_then(|t| Some((t, t.get_full(name)?)));
+    let known = cache
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(name)
+        .cloned();
+    let out = known.unwrap_or_else(|| {
+        let out = built(value, found.map(|(_, (_, _, tree))| tree));
+        cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(name.to_string(), out.clone());
+        out
+    });
+    if let Some((tags, (index, ..))) = found {
+        registry.read(&out, tags, index);
+    }
+    out
+}
+
 /// [`to_template_tagged`] for the variable `name` of `layer`, converted once for all the renders
 /// that read it until the layer is written.
 pub(crate) fn to_template_layer(

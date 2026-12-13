@@ -982,7 +982,9 @@ fn inventory_matches_the_reference() {
         }
     }
     for (pattern, want) in expected["patterns"].as_object().unwrap() {
-        let res = inv.resolve(pattern);
+        // The reference resolved each pattern in a run of its own, where the implicit localhost
+        // takes its name afresh: a fresh copy of the inventory for each.
+        let res = inv.clone().resolve(pattern);
         let got: Vec<&str> = res.hosts.iter().map(|h| h.name.as_str()).collect();
         if serde_json::to_value(&got).unwrap() != want["hosts"] {
             failures.push(format!(

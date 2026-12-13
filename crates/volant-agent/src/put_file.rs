@@ -84,8 +84,10 @@ pub fn read(path: &str, offset: u64, len: u64) -> FromAgent {
         }
         let mut file = fs::File::open(path)?;
         file.seek(SeekFrom::Start(offset))?;
-        let mut data = Vec::new();
-        file.take(len.min(READ_LIMIT)).read_to_end(&mut data)?;
+        let most = len.min(READ_LIMIT);
+        // Sized once: growing from empty moves a whole piece some twenty times.
+        let mut data = Vec::with_capacity(usize::try_from(most).unwrap_or(0));
+        file.take(most).read_to_end(&mut data)?;
         Ok(data)
     };
     match read() {

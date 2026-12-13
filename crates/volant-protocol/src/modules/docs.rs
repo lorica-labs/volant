@@ -105,7 +105,7 @@ The exceptions are the modules ansible-core runs through an action plugin. What 
         let _ = writeln!(out, "| `{m}` | {how} |");
     }
     out.push_str(
-        "\n## Through an action plugin\n\nThe controller runs these as the reference's action plugins do: it picks or renders what reaches the host, then sends it as ordinary modules over the connection the task already has. `reboot` also waits for the host: it reconnects until the host answers with a new boot id. [Action plugins](/docs/internals/action-plugins/) describes each one.\n\n| Module | What it does |\n|---|---|\n",
+        "\n## Through an action plugin\n\nThe controller runs these as the reference's action plugins do: it picks or renders what reaches the host, then sends it as ordinary modules over the connection the task already has. `reboot` also waits for the host: it reconnects until the host answers with a new boot id. [Action plugins](/docs/internals/action-plugins/) describes each one.\n\nAn empty host name in `add_host`, or an empty group name in `add_host` or `group_by`, fails the task, so `ignore_errors` and `rescue` apply. Ansible stops the whole run there, with exit code 1.\n\n| Module | What it does |\n|---|---|\n",
     );
     for (m, summary) in ACTION_PLUGINS {
         let _ = writeln!(out, "| `{m}` | {summary} |");

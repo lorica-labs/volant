@@ -95,6 +95,8 @@ The exceptions are the modules ansible-core runs through an action plugin. What 
 
 The controller runs these as the reference's action plugins do: it picks or renders what reaches the host, then sends it as ordinary modules over the connection the task already has. `reboot` also waits for the host: it reconnects until the host answers with a new boot id. [Action plugins](/docs/internals/action-plugins/) describes each one.
 
+An empty host name in `add_host`, or an empty group name in `add_host` or `group_by`, fails the task, so `ignore_errors` and `rescue` apply. Ansible stops the whole run there, with exit code 1.
+
 | Module | What it does |
 |---|---|
 | `add_host` | Add a host, or groups to a host, in the running play's inventory. |
@@ -113,5 +115,3 @@ The controller runs these as the reference's action plugins do: it picks or rend
 | `unarchive` | Extract an archive read on the controller, or one already on the host. |
 | `uri` | Send an HTTP request from the host. |
 | `wait_for_connection` | Wait until the host answers again. |
-
-An empty host name in `add_host`, or an empty group name in `add_host` or `group_by`, fails the task, so `ignore_errors` and `rescue` apply. Ansible stops the whole run there, with exit code 1.

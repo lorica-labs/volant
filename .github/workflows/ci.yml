@@ -284,8 +284,10 @@ jobs:
           cargo run -q -p volant --bin volant -- runtime install --extras windows
           "$(cargo run -q -p volant --bin volant -- runtime path)" -c "import winrm, pypsrp"
       # volant.exe as the release builds it, the Linux agents inside, then a local play with no
-      # agent beside it: the embedded agent reaches WSL and the task runs there.
-      - if: matrix.os == 'windows-latest'
+      # agent beside it: the embedded agent reaches WSL and the task runs there. Seven minutes of
+      # fat LTO: a pull request runs it when it changes how the release is built, as the release
+      # builds below.
+      - if: matrix.os == 'windows-latest' && needs.changes.outputs.build == 'true'
         name: Smoke test of the release build
         shell: bash
         run: |

@@ -183,9 +183,10 @@ impl Templar {
     /// 2. Jinja2 itself renders with `keep_trailing_newline=False`, which can drop more than the
     ///    reference keeps once a block tag's `trim_blocks` also eats a newline right beside it;
     ///    the reference's own fix is not to change that, but to count the trailing `\n` of the
-    ///    original text and of Jinja's result afterwards, and append the difference. Doing the
-    ///    same here, on the *original*, non-normalised text, is what makes `trailing_newlines`
-    ///    read `text` rather than the normalised copy that was actually rendered.
+    ///    original text and of Jinja's result afterwards, and append the difference to a result
+    ///    that is text: a render that emits nothing gets none. Doing the same here, on the
+    ///    *original*, non-normalised text, is what makes `trailing_newlines` read `text` rather
+    ///    than the normalised copy that was actually rendered.
     /// 3. The newline sequence of a `#jinja2:` line turns the template's own line ends, and the
     ///    appended ones are the task's `newline_sequence`, as in the reference.
     pub fn render_file<'a>(
@@ -255,14 +256,17 @@ impl Templar {
                 super::missing::named(e, inside.as_deref().unwrap_or(&normalized), &ctx)
             })?,
         };
-        let node = match emitted.single(&rendered) {
-            Node::Value(value) => Some(value),
-            Node::None | Node::Text => None,
+        let (node, nothing) = match emitted.single(&rendered) {
+            Node::Value(value) => (Some(value), false),
+            Node::None => (None, true),
+            Node::Text => (None, false),
         };
         if effective.newline_sequence != "\n" {
             rendered = rendered.replace('\n', &effective.newline_sequence);
         }
-        let wanted = trailing_newlines(text);
+        // A render that emits nothing is `None` to the reference, which adds newlines to a
+        // string only: `{% if false %}x{% endif %}\n` writes an empty file.
+        let wanted = if nothing { 0 } else { trailing_newlines(text) };
         let got = trailing_newlines(&rendered);
         if wanted > got {
             rendered.push_str(&options.newline_sequence.repeat(wanted - got));

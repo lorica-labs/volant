@@ -1,5 +1,5 @@
 ---
-sourceHash: 40fd5a4a758b
+sourceHash: ddec245f7bf3
 title: Templating
 description: Jinja2 sur le contrôleur, mode strict, conditions, filtres, tests et lookups fournis par Volant, et rendu des fichiers modèles.
 ---
@@ -150,7 +150,7 @@ Les clés sont les six délimiteurs, `trim_blocks`, `lstrip_blocks`, `newline_se
 
 `output_encoding` écrit en UTF-8, UTF-8 avec signature, Latin-1, ASCII, cp1252, ISO 8859-15, Shift JIS, UTF-16 et UTF-32, sous les noms et alias que Python connaît (`latin-1`, `iso8859_1`, `utf_16_le`, `windows-1252`). UTF-16 et UTF-32 sans ordre écrivent une marque d'ordre des octets puis du little-endian. Un caractère que l'encodage ne peut pas contenir fait échouer la tâche avec le message de Python, qui nomme le caractère et sa position. Tout autre encodage est refusé par son nom.
 
-Le retour à la ligne final du fichier survit au rendu. [Plugins d'action](/fr/docs/internals/action-plugins/#template) couvre le reste de ce que fait le module `template`.
+Le retour à la ligne final du fichier survit au rendu. Un rendu qui n'émet rien, comme un `if` faux ou un simple `{% set %}`, écrit un fichier vide, comme ansible-core. [Plugins d'action](/fr/docs/internals/action-plugins/#template) couvre le reste de ce que fait le module `template`.
 
 La façon dont les accolades qu'un bloc `raw` ou une expression construit restent littérales est décrite dans [Accolades littérales](/fr/docs/reference/templates/#accolades-littérales).
 

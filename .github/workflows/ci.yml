@@ -273,10 +273,36 @@ jobs:
       # 39 % longer and half again the CPU. Main runs them once under llvm-cov instead, for the
       # coverage figure, which is for information and fails nothing. Main also builds the plain tests, which llvm-cov keeps out of its own target
       # directory: the cache a pull request restores then holds the build it runs.
-      - if: matrix.os != 'ubuntu-latest' || github.event_name == 'pull_request'
+      - if: matrix.os == 'macos-latest' || (matrix.os == 'ubuntu-latest' && github.event_name == 'pull_request')
         env:
           NEXTEST_PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'default' }}
         run: cargo nextest run --workspace --no-tests=fail
+      # On Windows the tests once ran for most of an hour, until the run was cancelled, with
+      # nothing in the log to say what held them. Past 25 minutes the processes still running are
+      # listed, the test binaries' command lines naming their tests, and the step fails. After the
+      # tests, the processes they started and left running are listed: one that holds the step's
+      # output open keeps the step from ending.
+      - if: matrix.os == 'windows-latest'
+        env:
+          NEXTEST_PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'default' }}
+        shell: pwsh
+        timeout-minutes: 30
+        run: |
+          $start = Get-Date
+          $tests = Start-Process cargo -ArgumentList 'nextest', 'run', '--workspace', '--no-tests=fail' -NoNewWindow -PassThru
+          $null = $tests.Handle
+          $finished = $tests.WaitForExit(25 * 60 * 1000)
+          Write-Output $(if ($finished) { 'Processes the tests left running:' } else { 'The tests still run after 25 minutes. Processes:' })
+          Get-CimInstance Win32_Process |
+            Where-Object { -not $finished -or $_.CreationDate -gt $start } |
+            Sort-Object ParentProcessId |
+            Format-Table ProcessId, ParentProcessId, Name, CommandLine -Wrap |
+            Out-String -Width 400
+          if (-not $finished) {
+            taskkill /F /T /PID $tests.Id
+            exit 1
+          }
+          exit $tests.ExitCode
       - if: matrix.os == 'macos-latest'
         name: The windows extras install into the runtime
         run: |

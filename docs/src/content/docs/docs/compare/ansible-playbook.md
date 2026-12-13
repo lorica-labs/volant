@@ -13,7 +13,7 @@ Volant is not a new automation language. It runs the playbooks, roles, inventori
 | Command line | `ansible-playbook` | `volant playbook`, with the same options, or `ansible-playbook` through [Ansible command names](/docs/start/ansible-command-names/) |
 | Controller | Python with ansible-core installed | One static binary; Python and ansible-core are downloaded on first use, only when a playbook needs a Python module |
 | Per task on a host | Build the payload, send it, start Python, import, run | Send the task over the open link; answer it in Rust or fork a Python process that has its imports loaded |
-| Managed hosts | Linux, Windows, network devices | Linux over SSH and local connections; network devices through ansible.netcommon; Windows later |
+| Managed hosts | Linux, Windows, network devices | Linux over SSH and local connections; Windows over WinRM and PSRP; network devices through ansible.netcommon |
 | Reference behaviour | Itself | ansible-core 2.19.12: any difference is a bug |
 | Licence | GPL-3.0-or-later | GPL-3.0-or-later |
 

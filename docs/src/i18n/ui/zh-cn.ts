@@ -53,10 +53,10 @@ export const zhCn: Deep<Strings> = {
       'Volant 读取你现有的 playbook、role 和 inventory，通过 SSH 在 Linux 主机上运行，比 ansible-playbook 快得多。',
     heading: '你的 Ansible playbook，由一个用&nbsp;Rust&nbsp;编写的高速引擎运行。',
     lede: 'Volant 读取你现有的 playbook、role 和 inventory，通过 SSH 运行。无需转换。',
-    platforms: '支持 Linux 和 macOS，x86_64 与 arm64。不需要安装 Ansible。尚不支持 Windows。',
+    platforms: '支持 Linux 和 macOS（x86_64 与 arm64），以及 Windows（x86_64，使用 irm https://volant.sh/install.ps1 | iex）。不需要安装 Ansible。',
     quickstart: '快速上手',
     source: 'GitHub 源码',
-    badge: 'pre-alpha',
+    badge: 'beta',
     status:
       '它能运行真实的 playbook，但还不是所有 playbook。请在可以承担改动的主机上试用，并查看<a class="text-link" href="/docs/#what-volant-leaves-on-your-machines">它会在你的机器上留下什么</a>。',
     runTitle: '一次运行，五台主机。',
@@ -112,7 +112,7 @@ export const zhCn: Deep<Strings> = {
     promises: [
       ['你的文件仍归你', '没有转换步骤，也没有新格式。同样的文件继续可用于 ansible-playbook。'],
       ['先拒绝', '这个版本无法运行的内容，大多会在第一次连接之前被点名，并且不会运行任何东西。'],
-      ['优先 Linux 与 SSH', '目前支持通过 SSH 的 Linux 主机和本地连接。Windows 和网络设备以后再支持。'],
+      ['Linux、Windows 与网络主机', '通过 SSH 和本地连接管理 Linux 主机，通过 WinRM 和 PSRP 管理 Windows 主机，通过 ansible.netcommon 管理网络设备。'],
       ['无遥测', '除 playbook 要求的网络调用和运行时下载外，Volant 不发起任何网络请求。'],
     ],
     openTitle: '公开构建。',
@@ -190,11 +190,11 @@ export const zhCn: Deep<Strings> = {
     lede: 'Volant 加载 ansible-core 2.19 的全部语法并复现其行为，因此任何差异都是 bug。测试套件列出 ansible-core 附带的每个关键字、选项和插件，并检查本版本对它们的处理。',
     coreRuns: '的 ansible-core 可运行：{total} 个名称中 {runs} 个，另有 {partial} 个部分可用',
     collectionsRun:
-      '的 collection 模块和插件可运行：{total} 个中 {runs} 个。其余 {later} 个大多要等 Windows 和网络设备支持。',
+      '的 collection 模块和插件可运行：{total} 个中 {runs} 个。',
     also: '正在检查一个项目？<a class="text-link" href="/docs/start/compatibility/">我的 playbook 能运行吗？</a>列出了三条命令，<a class="text-link" href="#known-gaps-note">已知缺口</a>列出了哪些情况会无提示地失败。',
     runs: '可运行',
     partialLegend: '部分：缺少某个参数或值',
-    laterLegend: '以后：Windows、其他连接方式、其他输出 callback',
+    laterLegend: '以后：计划在此版本之后',
     source: '数字取自测试套件生成的支持矩阵。',
     groups: {
       language: 'playbook 语言',

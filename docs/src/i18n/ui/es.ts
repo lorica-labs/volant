@@ -53,10 +53,10 @@ export const es: Deep<Strings> = {
       'Volant lee los playbooks, roles e inventarios que ya tienes y los ejecuta en hosts Linux por SSH, mucho más rápido que ansible-playbook.',
     heading: 'Tus playbooks de Ansible, ejecutados por un motor rápido escrito&nbsp;en&nbsp;Rust.',
     lede: 'Volant lee los playbooks, roles e inventarios que ya tienes y los ejecuta por SSH. Nada que convertir.',
-    platforms: 'Linux y macOS, x86_64 y arm64. No hace falta Ansible. Windows todavía no está soportado.',
+    platforms: 'Linux y macOS en x86_64 y arm64, Windows en x86_64 con irm https://volant.sh/install.ps1 | iex. No hace falta Ansible.',
     quickstart: 'Inicio rápido',
     source: 'Código en GitHub',
-    badge: 'pre-alpha',
+    badge: 'beta',
     status:
       'Ejecuta playbooks reales, pero todavía no todos. Pruébalo en un host que puedas permitirte tocar y mira <a class="text-link" href="/docs/#what-volant-leaves-on-your-machines">lo que deja en tus máquinas</a>.',
     runTitle: 'Una ejecución, cinco hosts.',
@@ -112,7 +112,7 @@ export const es: Deep<Strings> = {
     promises: [
       ['Tus archivos siguen siendo tuyos', 'Sin paso de conversión ni formato nuevo. Los mismos archivos siguen funcionando con ansible-playbook.'],
       ['Primero los rechazos', 'La mayor parte de lo que esta versión no puede ejecutar se nombra antes de la primera conexión, y no se ejecuta nada.'],
-      ['Primero Linux por SSH', 'Hoy, hosts Linux por SSH y conexiones locales. Windows y los dispositivos de red llegarán después.'],
+      ['Hosts Linux, Windows y de red', 'Hosts Linux por SSH y conexiones locales, hosts Windows por WinRM y PSRP, dispositivos de red mediante ansible.netcommon.'],
       ['Sin telemetría', 'Volant no hace ninguna llamada de red aparte de las que pide tu playbook y la descarga del runtime.'],
     ],
     openTitle: 'Construido en abierto.',
@@ -191,11 +191,11 @@ export const es: Deep<Strings> = {
     lede: 'Volant carga toda la gramática de ansible-core 2.19 y reproduce su comportamiento, así que cualquier diferencia es un bug. La suite de pruebas lista cada palabra clave, opción y plugin que incluye ansible-core y comprueba qué hace esta versión con cada uno.',
     coreRuns: 'de ansible-core se ejecuta: {runs} de {total} nombres, {partial} más en parte',
     collectionsRun:
-      'de los módulos y plugins de las colecciones: {runs} de {total}. La mayoría de los {later} restantes llegan con el soporte de Windows y de dispositivos de red.',
+      'de los módulos y plugins de las colecciones: {runs} de {total}.',
     also: '¿Compruebas un proyecto? <a class="text-link" href="/docs/start/compatibility/">¿Se ejecutará mi playbook?</a> muestra los tres comandos, y las <a class="text-link" href="#known-gaps-note">carencias conocidas</a> listan lo que falla sin mensaje.',
     runs: 'se ejecuta',
     partialLegend: 'parcial: falta un argumento o un valor',
-    laterLegend: 'después: Windows, otras conexiones, otros callbacks de salida',
+    laterLegend: 'después: previsto tras esta versión',
     source: 'Los números se leen de la matriz de compatibilidad que genera la suite de pruebas.',
     groups: {
       language: 'El lenguaje de los playbooks',

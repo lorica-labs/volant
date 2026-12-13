@@ -53,10 +53,10 @@ export const de: Deep<Strings> = {
       'Volant liest die Playbooks, Roles und Inventories, die Sie schon haben, und führt sie per SSH auf Linux-Hosts aus, deutlich schneller als ansible-playbook.',
     heading: 'Ihre Ansible-Playbooks, ausgeführt von einer schnellen Engine in&nbsp;Rust.',
     lede: 'Volant liest die Playbooks, Roles und Inventories, die Sie schon haben, und führt sie per SSH aus. Nichts muss umgestellt werden.',
-    platforms: 'Linux und macOS, x86_64 und arm64. Ansible wird nicht benötigt. Windows wird noch nicht unterstützt.',
+    platforms: 'Linux und macOS auf x86_64 und arm64, Windows auf x86_64 mit irm https://volant.sh/install.ps1 | iex. Ansible wird nicht benötigt.',
     quickstart: 'Schnellstart',
     source: 'Quellcode auf GitHub',
-    badge: 'Pre-Alpha',
+    badge: 'Beta',
     status:
       'Es führt echte Playbooks aus, aber noch nicht jedes. Probieren Sie es auf einem Host aus, an dem Sie Änderungen verschmerzen können, und lesen Sie, <a class="text-link" href="/docs/#what-volant-leaves-on-your-machines">was es auf Ihren Rechnern hinterlässt</a>.',
     runTitle: 'Ein Lauf, fünf Hosts.',
@@ -112,7 +112,7 @@ export const de: Deep<Strings> = {
     promises: [
       ['Ihre Dateien bleiben Ihre', 'Kein Konvertierungsschritt und kein neues Format. Dieselben Dateien funktionieren weiter mit ansible-playbook.'],
       ['Ablehnungen kommen zuerst', 'Das meiste, was diese Version nicht ausführen kann, wird vor der ersten Verbindung benannt, und es läuft nichts.'],
-      ['Zuerst Linux über SSH', 'Heute Linux-Hosts über SSH und lokale Verbindungen. Windows und Netzwerkgeräte folgen später.'],
+      ['Linux-, Windows- und Netzwerkhosts', 'Linux-Hosts über SSH und lokale Verbindungen, Windows-Hosts über WinRM und PSRP, Netzwerkgeräte über ansible.netcommon.'],
       ['Keine Telemetrie', 'Volant macht keine Netzwerkaufrufe außer denen, die Ihr Playbook verlangt, und dem Download der Runtime.'],
     ],
     openTitle: 'Offen entwickelt.',
@@ -191,11 +191,11 @@ export const de: Deep<Strings> = {
     lede: 'Volant lädt die gesamte Grammatik von ansible-core 2.19 und reproduziert dessen Verhalten, daher ist jede Abweichung ein Bug. Die Testsuite listet jedes Keyword, jede Option und jedes Plugin auf, das ansible-core mitbringt, und prüft, was diese Version damit tut.',
     coreRuns: 'von ansible-core laufen: {runs} von {total} Namen, {partial} weitere teilweise',
     collectionsRun:
-      'der Module und Plugins der Collections: {runs} von {total}. Die meisten der {later} übrigen kommen mit der Unterstützung für Windows und Netzwerkgeräte.',
+      'der Module und Plugins der Collections: {runs} von {total}.',
     also: 'Ein Projekt prüfen? <a class="text-link" href="/docs/start/compatibility/">Läuft mein Playbook?</a> zeigt die drei Befehle, und die <a class="text-link" href="#known-gaps-note">bekannten Lücken</a> listen auf, was ohne Meldung fehlschlägt.',
     runs: 'läuft',
     partialLegend: 'teilweise: ein Argument oder ein Wert fehlt',
-    laterLegend: 'später: Windows, andere Verbindungen, andere Output-Callbacks',
+    laterLegend: 'später: nach dieser Version geplant',
     source: 'Die Zahlen stammen aus der Support-Matrix, die die Testsuite erzeugt.',
     groups: {
       language: 'Die Playbook-Sprache',

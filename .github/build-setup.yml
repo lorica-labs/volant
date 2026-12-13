@@ -11,7 +11,7 @@
     version: 0.15.2
     use-cache: false
 - name: Install cargo-zigbuild
-  uses: taiki-e/install-action@7623a79cdfecb99d681017af368ca353d9f49bb5 # v2
+  uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
   with:
     tool: cargo-zigbuild@0.23.4
 - name: Build the agents the controller embeds

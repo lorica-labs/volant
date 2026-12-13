@@ -306,6 +306,34 @@ fn hostvars_hides_the_unlisted_controller_from_iteration(
     assert_eq!(t.render(source, vars).unwrap(), want, "{source}");
 }
 
+/// A host's `hostvars` entry and its converted values are built at the first read and shared by
+/// every later render, never copied per read.
+#[test]
+fn a_hostvars_entry_is_built_once_for_every_render() {
+    let hosts = Arc::new(crate::testing::written_hostvars(vars(
+        json!({"h1": {"x": [1, 2]}}),
+    )));
+    let own = Map::new();
+    let read = || Vars {
+        map: &own,
+        arc: None,
+        tags: None,
+        hostvars: Some(&hosts),
+        shared: None,
+        facts: None,
+        data_lists: None,
+        base: None,
+    };
+    let source = "{{ hostvars['h1'].x | length }}";
+    assert_eq!(templar().render(source, read()).unwrap(), json!(2));
+    let first = hosts["h1"].read_view(|_| unreachable!("the render built it"));
+    assert_eq!(templar().render(source, read()).unwrap(), json!(2));
+    let second = hosts["h1"].read_view(|_| unreachable!("the render built it"));
+    assert!(Arc::ptr_eq(&first.map, &second.map));
+    assert!(Arc::ptr_eq(&first.converted, &second.converted));
+    assert!(first.converted.lock().unwrap().contains_key("x"));
+}
+
 /// `ansible_playbook_python` is the controller's Python, beats a variable of the same name and
 /// is undefined when no interpreter resolves, as in ansible-core 2.19.12.
 #[rstest::rstest]

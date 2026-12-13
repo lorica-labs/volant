@@ -38,22 +38,18 @@ pub(crate) const PENDING_PYTHON: &str = "\u{0}volant:controller-python";
 /// the controller's own Python, and finding it starts one, so the entry carries a stand-in and
 /// the interpreter is looked up here, the first time an entry that still has the stand-in is
 /// read. It is left out when no interpreter resolves.
-pub fn settled(entry: &Value) -> std::borrow::Cow<'_, Value> {
-    let pending = entry
-        .as_object()
-        .and_then(|map| host_setting(map, "ansible_python_interpreter"))
+pub fn settled(entry: &Map<String, Value>) -> std::borrow::Cow<'_, Map<String, Value>> {
+    let pending = host_setting(entry, "ansible_python_interpreter")
         .and_then(Value::as_str)
         .is_some_and(|python| python == PENDING_PYTHON);
     if !pending {
         return std::borrow::Cow::Borrowed(entry);
     }
     let mut entry = entry.clone();
-    if let Some(map) = entry.as_object_mut() {
-        match crate::runtime::resolve::controller_python() {
-            Some(python) => map.insert("ansible_python_interpreter".into(), Value::String(python)),
-            None => map.shift_remove("ansible_python_interpreter"),
-        };
-    }
+    match crate::runtime::resolve::controller_python() {
+        Some(python) => entry.insert("ansible_python_interpreter".into(), Value::String(python)),
+        None => entry.shift_remove("ansible_python_interpreter"),
+    };
     std::borrow::Cow::Owned(entry)
 }
 
@@ -61,7 +57,7 @@ pub fn settled(entry: &Value) -> std::borrow::Cow<'_, Value> {
 pub fn settled_all(hostvars: &crate::vars::HostvarsMap) -> Map<String, Value> {
     hostvars
         .iter()
-        .map(|(host, entry)| (host.clone(), settled(entry).into_owned()))
+        .map(|(host, entry)| (host.clone(), Value::Object(settled(entry).into_owned())))
         .collect()
 }
 

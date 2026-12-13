@@ -48,7 +48,7 @@ pub use load::{
 pub(crate) use load::{hash_merge, load_vars_dir, merge_hash};
 pub use magic::ansible_version;
 pub(crate) use settings::yaml_extensions;
-pub use shared::HostEntry;
+pub use shared::{Converted, HostEntry, ReadView};
 pub use sources::HostSources;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};

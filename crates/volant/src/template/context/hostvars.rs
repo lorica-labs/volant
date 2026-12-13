@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use super::super::HOSTVARS_KEYS;
 use super::super::templar::Templar;
-use super::{Memo, Tainted, Vars, context_of};
+use super::{Memo, Tainted, Vars};
 use crate::inventory::is_localhost;
 
 /// `hostvars`: a map whose values are converted one host at a time. Iterating it still costs
@@ -36,9 +36,11 @@ impl Object for Hostvars {
         self.memo.get(key, || {
             self.hosts.get(key).map(|entry| {
                 crate::profile::count(crate::profile::Counter::RenderHostvars, 1);
-                let view =
-                    super::read::with_playbook_python(crate::vars::settled(entry).into_owned());
-                minijinja::Value::from_object(self.view_with(&view, entry))
+                let view = entry.read_view(|map| match crate::vars::settled(map) {
+                    std::borrow::Cow::Borrowed(_) => Arc::clone(map),
+                    std::borrow::Cow::Owned(settled) => Arc::new(settled),
+                });
+                minijinja::Value::from_object(self.view_with(view, entry))
             })
         })
     }
@@ -78,13 +80,12 @@ impl Object for Hostvars {
 
 impl Hostvars {
     /// One host's variables as a render of that host reads them.
-    fn view_with(&self, view: &Value, entry: &crate::vars::HostEntry) -> HostView {
-        let empty = Map::new();
-        let (ctx, tainted) = context_of(
+    fn view_with(&self, view: crate::vars::ReadView, entry: &crate::vars::HostEntry) -> HostView {
+        let (ctx, tainted) = super::context_converting(
             &self.templar,
             Vars {
-                map: view.as_object().unwrap_or(&empty),
-                arc: None,
+                map: &view.map,
+                arc: Some(&view.map),
                 tags: Some(entry.tags()),
                 hostvars: None,
                 shared: self.listed.as_ref(),
@@ -92,12 +93,13 @@ impl Hostvars {
                 facts: None,
                 base: None,
             },
+            Some(view.converted),
         );
         HostView {
             ctx,
             tainted,
             reader: Arc::clone(&self.tainted),
-            written: view.as_object().cloned().unwrap_or_default(),
+            written: view.map,
             walked: std::sync::atomic::AtomicBool::new(false),
         }
     }
@@ -115,7 +117,7 @@ struct HostView {
     tainted: Tainted,
     reader: Tainted,
     /// The host's variables as written, for one whose template does not render.
-    written: Map<String, Value>,
+    written: Arc<Map<String, Value>>,
     /// Whether the host is being read as a whole, every variable in turn.
     walked: std::sync::atomic::AtomicBool,
 }
@@ -161,13 +163,36 @@ impl Object for HostView {
             .as_object()
             .map(minijinja::value::DynObject::enumerate)
         {
-            Some(Enumerator::Values(keys)) => Enumerator::Values(
-                keys.into_iter()
-                    .filter(|k| !k.as_str().is_some_and(|k| NOT_IN_HOSTVARS.contains(&k)))
-                    .collect(),
-            ),
+            Some(Enumerator::Values(mut keys)) => {
+                with_playbook_python(&mut keys, self.written.len());
+                Enumerator::Values(
+                    keys.into_iter()
+                        .filter(|k| !k.as_str().is_some_and(|k| NOT_IN_HOSTVARS.contains(&k)))
+                        .collect(),
+                )
+            }
             Some(other) => other,
             None => Enumerator::Empty,
         }
+    }
+}
+
+/// The host's names with `ansible_playbook_python` among them as the reference lists it: the
+/// controller's Python for every host, after the host's own variables when the host has none,
+/// and left out when no interpreter resolves. A read of it is answered before the host's
+/// variables, so the entry itself is never copied to hold it.
+fn with_playbook_python(keys: &mut Vec<minijinja::Value>, own: usize) {
+    let at = keys
+        .iter()
+        .position(|k| k.as_str() == Some(super::read::PLAYBOOK_PYTHON));
+    match (crate::runtime::resolve::controller_python().is_some(), at) {
+        (true, None) => keys.insert(
+            own.min(keys.len()),
+            minijinja::Value::from(super::read::PLAYBOOK_PYTHON),
+        ),
+        (false, Some(i)) => {
+            keys.remove(i);
+        }
+        _ => {}
     }
 }

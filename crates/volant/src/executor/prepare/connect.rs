@@ -146,7 +146,7 @@ pub(super) fn delegate_of_item(
     if let Ok(Some((name, _))) = &delegate {
         let mut own = vars.hostvars.get(name).map_or_else(
             || serde_json::json!({}),
-            |entry| settled(entry).into_owned(),
+            |entry| Value::Object(settled(entry).into_owned()),
         );
         // Measured on ansible-core 2.19.12: a delegate with neither `ansible_host` nor
         // `ansible_ssh_host` of its own is reached at its inventory name, which its entry here

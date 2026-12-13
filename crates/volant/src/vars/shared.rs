@@ -12,17 +12,37 @@ use crate::tags::{TagMap, TagTree, Tagged};
 
 /// One host's entry in `hostvars`: its variables as one object, which is what most readers want,
 /// and their tags beside it.
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Default, Clone)]
 pub struct HostEntry {
-    value: Value,
+    map: Arc<Map<String, Value>>,
     tags: Arc<TagMap>,
+    /// The variables as a `hostvars` read sees them, built at the first read: see
+    /// [`HostEntry::read_view`].
+    view: std::sync::OnceLock<ReadView>,
+}
+
+/// The template value of each variable of a `hostvars` entry a render read, by name.
+pub type Converted = std::sync::Mutex<std::collections::HashMap<String, minijinja::Value>>;
+
+/// A `hostvars` entry as every render reads it: the variables, and each one converted for the
+/// template engine at its first read.
+#[derive(Debug, Clone, Default)]
+pub struct ReadView {
+    pub map: Arc<Map<String, Value>>,
+    pub converted: Arc<Converted>,
+}
+
+impl PartialEq for HostEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.map == other.map && self.tags == other.tags
+    }
 }
 
 impl std::ops::Deref for HostEntry {
-    type Target = Value;
+    type Target = Map<String, Value>;
 
-    fn deref(&self) -> &Value {
-        &self.value
+    fn deref(&self) -> &Map<String, Value> {
+        &self.map
     }
 }
 
@@ -30,8 +50,9 @@ impl From<Tagged> for HostEntry {
     fn from(vars: Tagged) -> Self {
         let tags = Arc::clone(vars.tags());
         Self {
-            value: Value::Object(vars.into_values()),
+            map: Arc::new(vars.into_values()),
             tags,
+            view: std::sync::OnceLock::new(),
         }
     }
 }
@@ -39,10 +60,31 @@ impl From<Tagged> for HostEntry {
 impl HostEntry {
     /// A view with no tags: none of its strings is a template.
     pub fn untagged(value: Value) -> Self {
+        let map = match value {
+            Value::Object(map) => map,
+            _ => Map::new(),
+        };
         Self {
-            value,
+            map: Arc::new(map),
             tags: Arc::default(),
+            view: std::sync::OnceLock::new(),
         }
+    }
+
+    /// The variables as a `hostvars` read sees them: `build` makes them from the entry the first
+    /// time, and every read after, from any host's render, shares that one map and the values
+    /// converted from it. A read used to copy and convert the host's whole map, so a task reading
+    /// every host's facts from every host copied them hosts times hosts.
+    pub fn read_view(
+        &self,
+        build: impl FnOnce(&Arc<Map<String, Value>>) -> Arc<Map<String, Value>>,
+    ) -> ReadView {
+        self.view
+            .get_or_init(|| ReadView {
+                map: build(&self.map),
+                converted: Arc::default(),
+            })
+            .clone()
     }
 
     pub fn tags(&self) -> &Arc<TagMap> {
@@ -66,9 +108,7 @@ impl HostEntry {
                 }
             }
         }
-        self.value
-            .as_object()
-            .is_none_or(|map| map.iter().all(|(k, v)| all(v, self.tags.get(k))))
+        self.map.iter().all(|(k, v)| all(v, self.tags.get(k)))
     }
 }
 

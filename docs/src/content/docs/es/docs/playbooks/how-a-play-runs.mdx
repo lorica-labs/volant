@@ -1,5 +1,5 @@
 ---
-sourceHash: ee3552a36c4a
+sourceHash: ba5348ec718b
 title: Ejecución de plays
 description: En qué orden se ejecutan los hosts y las tareas, cómo lo cambian las estrategias, los lotes con serial, el depurador, las tareas asíncronas y los prompts, y cuándo se detiene una ejecución.
 ---
@@ -43,7 +43,7 @@ El texto que devuelve un host son datos y nunca se evalúa. Un resultado registr
 
 ### Otras estrategias
 
-`strategy: free` deja que cada host recorra el play a su propio ritmo. Se imprime un banner cada vez que la tarea cambia respecto a la de la última línea, así que la salida sigue a los hosts y no la lista de tareas. Los hosts siguen encontrándose en las tareas `meta` que actúan sobre todo el lote (`end_play`, `end_batch`, `clear_facts`, `clear_host_errors` y `refresh_inventory`), en los handlers y en los includes dinámicos.
+`strategy: free` deja que cada host recorra el play a su propio ritmo. Se imprime un banner cada vez que la tarea cambia respecto a la de la última línea, así que la salida sigue a los hosts y no la lista de tareas. Los hosts siguen encontrándose en las tareas `meta` que actúan sobre todo el lote (`end_play`, `end_batch`, `clear_facts`, `clear_host_errors` y `refresh_inventory`), en los handlers y en los includes dinámicos. En un `meta: flush_handlers`, cada host espera a que llegue el más lento antes de que se ejecute ningún handler, mientras que ansible-core ejecuta los handlers de cada host en cuanto ese host llega. El estado final es el mismo, pero el orden de las líneas cambia. Un flush que se ejecuta no imprime el banner `TASK [meta]` con `free`, como en ansible-core.
 
 `strategy: host_pinned` es `free` con un host sujeto a un solo fork desde su primera tarea hasta la última, así que `-f 1` ejecuta los hosts uno tras otro. Con menos forks que hosts, los hosts se ejecutan por oleadas: los resultados coinciden con ansible-core, y el tiempo y el orden de las líneas pueden diferir.
 

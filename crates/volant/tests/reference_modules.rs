@@ -607,6 +607,38 @@ fn run_group(group: &str, host: bool) {
     );
 }
 
+/// The guard of `same_names`: the instance unit a CI runner started between two runs passes,
+/// a listing that lost several units does not.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_unit_that_moves_between_the_runs_is_not_a_difference() {
+    let listing = |names: &[&str]| {
+        let units: Map<String, Value> = names
+            .iter()
+            .map(|n| ((*n).to_string(), Value::Null))
+            .collect();
+        serde_json::json!({"ansible_facts": {"services": units}})
+    };
+    let differences = |names: &[&str]| {
+        let mut failures = Vec::new();
+        same_names(
+            "case",
+            &listing(&["cron.service"]),
+            &listing(names),
+            &mut failures,
+        );
+        failures.len()
+    };
+    assert_eq!(
+        differences(&["cron.service", "systemd-fsck@sdb1.service"]),
+        0
+    );
+    assert_eq!(
+        differences(&["a.service", "b.service", "c.service", "d.service"]),
+        1
+    );
+}
+
 /// The generator's fixture under `dir`, mode for mode: `stat-*` report these, and
 /// `copy-module-remote-src` creates its file under the umask the caller set.
 #[cfg(target_os = "linux")]

@@ -91,6 +91,11 @@ pub struct Inventory {
     unsafe_vars: HashMap<(String, String), HashSet<String>>,
     /// A source failed and none parsed: its groups stay, but `all` holds nothing.
     detached: bool,
+    /// The spelling of the controller that first conjured the implicit host. The reference keeps
+    /// that one host for the whole run, so a later `localhost`, `127.0.0.1` or `::1` is the same
+    /// host under its first name: measured on ansible-core 2.19.12, `-l 127.0.0.1` against an
+    /// empty inventory runs `hosts: localhost` on `127.0.0.1`.
+    implicit: std::sync::OnceLock<String>,
 }
 
 #[derive(Debug)]
@@ -400,7 +405,7 @@ impl Inventory {
         if is_localhost(term) {
             return vec![match self.controller_alias(term) {
                 Some(alias) => alias.to_string(),
-                None => res.implicit.get_or_insert_with(|| term.to_string()).clone(),
+                None => self.implicit.get_or_init(|| term.to_string()).clone(),
             }];
         }
         res.unmatched.push(term.to_string());

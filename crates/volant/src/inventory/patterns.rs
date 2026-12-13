@@ -268,6 +268,4 @@ pub struct Resolution {
     /// The first `~regex` term that does not compile: the reference stops on it with
     /// `Invalid host list pattern`, so the caller refuses the run.
     pub invalid: Option<String>,
-    /// The first spelling of the implicit controller host a pattern names: it stands for the host.
-    pub(super) implicit: Option<String>,
 }

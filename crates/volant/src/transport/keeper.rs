@@ -407,8 +407,20 @@ fn open(pipe: &str) -> io::Result<NamedPipeClient> {
 fn start_keeper(pipe: &str) -> io::Result<()> {
     use crate::spawn::SpawnAlone as _;
     use std::os::windows::process::CommandExt as _;
+    use windows_sys::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation};
+    use windows_sys::Win32::System::Console::{
+        GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+    };
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    // A child gets every handle of this process that can be inherited, whatever its own stdio
+    // is. This run's stdout and stderr, when they are pipes, would stay open in the keeper, and
+    // whoever reads them would wait for the keeper to end. The run's own children get copies.
+    for std in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        // SAFETY: `GetStdHandle` only reads; clearing the flag of a missing or invalid handle
+        // fails, which leaves nothing to keep open.
+        unsafe { SetHandleInformation(GetStdHandle(std), HANDLE_FLAG_INHERIT, 0) };
+    }
     std::process::Command::new(std::env::current_exe()?)
         .env(KEEPER, pipe)
         .stdin(std::process::Stdio::null())

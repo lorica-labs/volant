@@ -56,7 +56,8 @@ mod tag {
     pub const STDIN: u8 = 3;
     /// From the run: close the agent's stdin.
     pub const CLOSE_STDIN: u8 = 4;
-    /// From the run: the link is done with and its agent idle; keep it.
+    /// From the run: the link is done with and its agent idle; keep it. The keeper answers
+    /// [`EXIT`] 0 once the link is filed, or closed if it cannot be kept.
     pub const RELEASE: u8 = 5;
     /// From the run: stop the `ssh`.
     pub const KILL: u8 = 6;
@@ -164,13 +165,18 @@ impl Lent {
     }
 
     /// Hands the link back to the keeper, which keeps it: called with the link's stdin, which
-    /// this closes once everything written to it is sent.
+    /// this closes once everything written to it is sent. Returns once the keeper has filed the
+    /// link, so a [`forget`] that follows finds it.
     pub(crate) async fn hand_back(&mut self, stdin: impl Sized) {
         self.keep.store(true, Ordering::SeqCst);
         drop(stdin);
-        if let Some(pump) = self.pump.take() {
-            let _ = tokio::time::timeout(Duration::from_secs(2), pump).await;
-        }
+        let filed = async {
+            if let Some(pump) = self.pump.take() {
+                let _ = pump.await;
+            }
+            let _ = self.exit.wait_for(Option::is_some).await;
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(2), filed).await;
         self.handed_back = true;
     }
 }
@@ -249,7 +255,9 @@ async fn lend(pipe: &str, request: &Request) -> Option<Result<Relayed, String>> 
     send(&mut pipe, tag::LEND, &serde_json::to_vec(request).ok()?)
         .await
         .ok()?;
-    let (tag, body) = receive(&mut pipe).await.ok()?;
+    // A keeper answers at once, having only started a process; one that does not is wedged.
+    let answer = tokio::time::timeout(Duration::from_secs(5), receive(&mut pipe));
+    let (tag, body) = answer.await.ok()?.ok()?;
     match tag {
         tag::LENT => Some(Ok(relay(pipe, body.first() == Some(&1)))),
         tag::FAILED => Some(Err(String::from_utf8_lossy(&body).into_owned())),
@@ -355,14 +363,16 @@ const PIPE_BUSY: i32 = 231;
 /// is none, once a run. `None` when there is none to reach, after a warning when a pipe of that
 /// name is not this user's.
 async fn connect(pipe: &str, start: bool) -> Option<NamedPipeClient> {
-    static STARTED: AtomicBool = AtomicBool::new(false);
     static WARNED: std::sync::Once = std::sync::Once::new();
+    let mut started = false;
     for _ in 0..100 {
         match open(pipe) {
             Ok(client) => return Some(client),
             Err(e) if e.raw_os_error() == Some(PIPE_BUSY) => {}
             Err(e) if e.kind() == io::ErrorKind::NotFound && start => {
-                if !STARTED.swap(true, Ordering::SeqCst) && start_keeper(pipe).is_err() {
+                // Two links starting one each is harmless: the second keeper finds the pipe
+                // taken and exits.
+                if !std::mem::replace(&mut started, true) && start_keeper(pipe).is_err() {
                     return None;
                 }
             }

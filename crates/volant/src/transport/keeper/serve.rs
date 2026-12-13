@@ -284,6 +284,9 @@ async fn lend(conn: NamedPipeServer, request: Request, shared: &Shared) {
     let mut input = Some(input);
     loop {
         tokio::select! {
+            // The run's frames first: output sent to a run that has just handed the link back
+            // would find its pipe closed and stop a link it meant to keep.
+            biased;
             frame = frames.recv() => match frame {
                 Some((tag::STDIN, bytes)) if !bytes.is_empty() => {
                     if let Some(input) = &input {
@@ -304,6 +307,7 @@ async fn lend(conn: NamedPipeServer, request: Request, shared: &Shared) {
                     } else {
                         tokio::spawn(close(link));
                     }
+                    let _ = send(&mut to_run, tag::EXIT, &0i32.to_le_bytes()).await;
                     return;
                 }
                 Some((tag::KILL, _)) => {

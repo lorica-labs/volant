@@ -1,5 +1,5 @@
 ---
-sourceHash: 3ca6e4b73023
+sourceHash: 657d829c6e43
 title: Plugins d'action
 description: Comment Volant exécute les modules qu'ansible-core exécute par un plugin d'action sur le contrôleur, en Rust ou sur le pont Python.
 ---
@@ -20,7 +20,7 @@ Le plugin exécute d'abord `stat` sur la destination, en demandant un SHA-1 sauf
 
 `remote_src: true` saute tout cela : `copy` s'exécute seul, avec les arguments de la tâche, et `src` nomme un fichier déjà présent sur l'hôte.
 
-Un fichier de plus de 16 Mio n'est jamais lu en entier : le plugin le hache sur le contrôleur et l'envoie à l'hôte par morceaux de 16 Mio, que l'agent écrit sur le disque à mesure qu'ils arrivent. `unarchive` envoie son archive de la même façon.
+Un fichier de plus de 16 Mio n'est jamais lu en entier : le plugin le hache sur le contrôleur et l'envoie à l'hôte par morceaux de 1 Mio, que l'agent écrit sur le disque à mesure qu'ils arrivent. `unarchive` envoie son archive de la même façon.
 
 Rejeté avant que l'hôte soit interrogé, avec les mots d'ansible-core :
 

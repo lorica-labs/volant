@@ -26,6 +26,8 @@ fn invalid(why: String) -> io::Error {
 /// Writes the piece at `offset` of the `total` bytes of `hash`. The first piece checks there is
 /// room for all of them and starts the file over; every other one must land where the one
 /// before it ended. A piece that fails takes the file with it, so the `end_blob` finds nothing.
+/// The pieces behind it are dropped without a word: a line each would fill the agent's output,
+/// which nobody reads before the last piece is written.
 pub(super) fn write(
     remote_tmp: &str,
     hash: &str,
@@ -34,6 +36,9 @@ pub(super) fn write(
     bytes: &[u8],
 ) -> io::Result<()> {
     let at = assembling(remote_tmp, hash)?;
+    if offset != 0 && !at.exists() {
+        return Ok(());
+    }
     let written = write_at(remote_tmp, &at, offset, total, bytes);
     if written.is_err() {
         let _ = fs::remove_file(&at);

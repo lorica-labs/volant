@@ -19,7 +19,7 @@ The plugin runs `stat` on the destination first, asking for a SHA-1 unless `forc
 
 `remote_src: true` skips all of this: `copy` runs alone, with the task's own arguments, and `src` names a file already on the host.
 
-A file past 16 MiB is never read whole: the plugin hashes it on the controller and sends it to the host in pieces of 16 MiB, which the agent writes to disk as they arrive. `unarchive` sends its archive the same way.
+A file past 16 MiB is never read whole: the plugin hashes it on the controller and sends it to the host in pieces of 1 MiB, which the agent writes to disk as they arrive. `unarchive` sends its archive the same way.
 
 Rejected before the host is asked anything, in ansible-core's own words:
 

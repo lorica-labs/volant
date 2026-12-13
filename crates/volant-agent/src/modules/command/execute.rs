@@ -475,10 +475,12 @@ pub(crate) fn execute(
     let mut result = Map::new();
     result.insert("cmd".into(), display);
     result.insert("rc".into(), json!(rc));
-    result.insert("stdout".into(), json!(stdout));
-    result.insert("stderr".into(), json!(stderr));
-    result.insert("stdout_lines".into(), lines(&stdout));
-    result.insert("stderr_lines".into(), lines(&stderr));
+    let (stdout_lines, stderr_lines) = (lines(&stdout), lines(&stderr));
+    // Moved in: `json!` would copy each output.
+    result.insert("stdout".into(), Value::String(stdout));
+    result.insert("stderr".into(), Value::String(stderr));
+    result.insert("stdout_lines".into(), stdout_lines);
+    result.insert("stderr_lines".into(), stderr_lines);
     result.insert("start".into(), json!(start));
     // Read before `end`, which may start a process to learn the task's zone.
     let delta = clock::delta(started.elapsed());

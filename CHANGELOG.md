@@ -51,6 +51,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- *(template)* keep a chain of templated variables in the render memo ([#1884](https://github.com/lorica-labs/volant/pull/1884))
 - *(template)* bound the render memo in bytes and hash its key once ([#1880](https://github.com/lorica-labs/volant/pull/1880))
 - *(ssh)* cut the become password at its first line end ([#1882](https://github.com/lorica-labs/volant/pull/1882))
 - reserve read buffers and read staged files without blocking ([#1877](https://github.com/lorica-labs/volant/pull/1877))

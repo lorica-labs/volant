@@ -265,8 +265,11 @@ mod script {
         let dir = distro.runtimes().join(id);
         std::fs::create_dir_all(dir.join("python/bin")).unwrap();
         std::fs::write(dir.join("RUNTIME.json"), "{}").unwrap();
+        let Some(python3) = crate::testing::python3() else {
+            return;
+        };
         let python3 = Command::new("sh")
-            .args(["-c", "command -v python3"])
+            .args(["-c", &format!("command -v {python3}")])
             .output()
             .unwrap();
         let python3 = String::from_utf8_lossy(&python3.stdout).trim().to_string();

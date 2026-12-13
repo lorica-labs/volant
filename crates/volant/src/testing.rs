@@ -105,11 +105,38 @@ pub(crate) fn native_text(path: &str) -> String {
 mod linux;
 pub(crate) use linux::needs_linux;
 
-/// The interpreter a test runs the helper under: `VOLANT_TEST_PYTHON`, else `python3`. On Windows
-/// it is the distribution's, whose own `python3` may be older than the 3.11 the helper needs
-/// (Ubuntu 22.04 has 3.10).
-pub(crate) fn python3() -> String {
-    std::env::var("VOLANT_TEST_PYTHON").unwrap_or_else(|_| "python3".to_string())
+/// The interpreter a test runs the helper under, as a run picks one: `VOLANT_TEST_PYTHON`, else
+/// `VOLANT_PYTHON`, else Volant's runtime when it is installed, else `python3` (on Windows, the
+/// distribution's). `None`, said once on stderr, when none of them is the 3.11 or later the
+/// helper's `-P` needs: Ubuntu 22.04's `python3` is 3.10.
+pub(crate) fn python3() -> Option<String> {
+    static FOUND: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    FOUND
+        .get_or_init(|| {
+            let explicit = ["VOLANT_TEST_PYTHON", "VOLANT_PYTHON"]
+                .into_iter()
+                .find_map(|name| std::env::var(name).ok());
+            let candidates: Vec<String> = match explicit {
+                Some(python) => vec![python],
+                None => crate::runtime::resolve::managed()
+                    .map(|runtime| runtime.python.display().to_string())
+                    .into_iter()
+                    .chain(["python3".to_string()])
+                    .collect(),
+            };
+            let found = candidates.iter().find(|python| {
+                let flags = [crate::runtime::resolve::NO_CWD_IMPORTS, "-c", ""];
+                let probe = crate::python::crossing::command(python, &flags, &[]).output();
+                probe.is_ok_and(|out| out.status.success())
+            });
+            if found.is_none() {
+                eprintln!(
+                    "skipped: these tests need Python 3.11 or later, and {candidates:?} is not"
+                );
+            }
+            found.cloned()
+        })
+        .clone()
 }
 
 /// A directory removed when it goes out of scope, however the test ends. Only its owner may use

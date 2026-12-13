@@ -438,7 +438,9 @@ fn a_file_in_the_working_directory_is_not_imported_by_the_probe() {
     let tmp = scratch();
     fs::write(tmp.path().join("json.py"), "raise SystemExit(7)\n").unwrap();
     // The control: started without the probe's flags, the same directory does shadow the module.
-    let python = crate::testing::python3();
+    let Some(python) = crate::testing::python3() else {
+        return;
+    };
     let shadowed = crate::python::crossing::command(&python, &["-c", "import json"], &[])
         .current_dir(tmp.path())
         .status()

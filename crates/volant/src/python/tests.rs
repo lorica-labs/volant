@@ -889,11 +889,11 @@ fn with_source(
     args: &[&str],
     dir: Option<&std::path::Path>,
     after: &[u8],
-) -> std::process::Output {
+) -> Option<std::process::Output> {
     use std::io::Write as _;
     let mut argv = vec![crate::runtime::resolve::NO_CWD_IMPORTS, "-c", program];
     argv.extend(args);
-    let mut command = crossing::command(&crate::testing::python3(), &argv, &[]);
+    let mut command = crossing::command(&crate::testing::python3()?, &argv, &[]);
     if let Some(dir) = dir {
         command.current_dir(dir);
     }
@@ -907,7 +907,7 @@ fn with_source(
     write_frame(&mut input, HELPER.as_bytes()).unwrap();
     input.extend_from_slice(after);
     child.stdin.take().unwrap().write_all(&input).unwrap();
-    child.wait_with_output().unwrap()
+    Some(child.wait_with_output().unwrap())
 }
 
 /// The helper's own self-check runs under any `python3`: the union merge refuses a byte
@@ -918,7 +918,9 @@ fn the_helper_refuses_a_byte_conflict_in_the_union() {
         return;
     }
     let [_, _, bootstrap] = helper_args();
-    let out = with_source(bootstrap, &["--self-check"], None, b"");
+    let Some(out) = with_source(bootstrap, &["--self-check"], None, b"") else {
+        return;
+    };
     assert!(
         out.status.success(),
         "{}",
@@ -936,7 +938,9 @@ fn the_helper_does_not_import_a_file_from_the_working_directory() {
     let tmp = scratch();
     std::fs::write(tmp.path().join("json.py"), "raise SystemExit(7)\n").unwrap();
     let [_, _, bootstrap] = helper_args();
-    let out = with_source(bootstrap, &["--self-check"], Some(tmp.path()), b"");
+    let Some(out) = with_source(bootstrap, &["--self-check"], Some(tmp.path()), b"") else {
+        return;
+    };
     assert!(
         out.status.success(),
         "{:?} {}",
@@ -954,7 +958,9 @@ fn a_print_in_the_helper_never_reaches_the_frames() {
     const DRIVER: &str = "import os\ndef r(n, b=b''):\n    while len(b) < n:\n        c = os.read(0, n - len(b))\n        if not c: raise SystemExit(1)\n        b += c\n    return b\nns = {'__name__': 'helper'}\nexec(r(int.from_bytes(r(4), 'big')), ns)\nns['union'] = lambda modules: (print('noise from a plugin loader'), {'zip_b64': ''})[1]\nns['main']()\n";
     let mut request = Vec::new();
     write_frame(&mut request, br#"{"modules": ["ping"]}"#).unwrap();
-    let out = with_source(DRIVER, &[], None, &request);
+    let Some(out) = with_source(DRIVER, &[], None, &request) else {
+        return;
+    };
     let mut stdout = Cursor::new(out.stdout);
     let frame = read_frame(&mut stdout)
         .expect("stdout starts with a frame")
@@ -979,7 +985,10 @@ fn the_helper_answers_one_frame_over_its_own_pipes() {
     if !crate::testing::needs_linux() {
         return;
     }
-    let mut builder = PythonBuilder::under(&crate::testing::python3()).expect("python3 is on PATH");
+    let Some(python) = crate::testing::python3() else {
+        return;
+    };
+    let mut builder = PythonBuilder::under(&python).expect("the helper starts");
     match builder.union(&["ping".to_string()]) {
         Ok((union, _)) => assert!(!union.zip_b64.is_empty(), "an empty blob was accepted"),
         Err(refused) => assert!(

@@ -1,5 +1,5 @@
 ---
-sourceHash: 034ad9191160
+sourceHash: b9fbd367ef76
 title: ¿Se ejecutará mi playbook?
 description: Comprueba un proyecto de Ansible existente contra esta versión en unos segundos, sin tocar ningún host.
 ---
@@ -111,7 +111,7 @@ Estas diferencias con `ansible-playbook` aparecen sin ningún mensaje antes de l
 | SIGTERM | Es a propósito. Volant se detiene limpiamente: cancela las tareas en curso, elimina el directorio que guarda la contraseña de conexión, imprime el recap y termina con el código 99, igual que con Ctrl-C. `ansible-playbook` no captura SIGTERM. Muere de inmediato con el código 143 y no imprime recap. Medido con `kill -TERM` durante un `command: sleep`: 99 con Volant, 143 con ansible-core 2.19.12. |
 | `_ansible_ansiballz_pydevd_config` | Es a propósito. Se ignora. ansible-core reserva este ajuste para su propio uso: conecta un depurador al wrapper de módulos. Volant ejecuta los módulos de Python con su propio ejecutor, y sus módulos nativos sin Python. |
 | Un bucle que hace crecer una lista, como un `set_fact` que añade cada elemento a una lista | Usa más memoria, pero termina antes. Como ansible-core, Volant guarda el resultado de cada elemento hasta que acaba el bucle, así que la memoria crece con el cuadrado del número de elementos. Un valor ocupa más en Volant que en Python, donde las listas de todos los elementos apuntan a los mismos valores. Medido: 4000 elementos ocupan 860 MB y tardan 2 segundos, frente a 470 MB y 30 segundos con ansible-core 2.19.12. |
-| Un resultado registrado grande, como un `find` sobre miles de archivos | Usa más memoria en el controlador. Los facts del host, su entrada en `hostvars` y las variables de cada tarea que se ejecuta después guardan su propia copia del resultado, mientras que Python hace que todos apunten al mismo objeto. Medido: un `find` de 6000 archivos, 3,2 MB de JSON, alcanza 162 MB, frente a 53 MB con ansible-core 2.19.12. |
+| Un resultado registrado grande, como un `find` sobre miles de archivos | Usa más memoria en el controlador. El almacén de variables guarda su propia copia del resultado, y cada tarea que se ejecuta después construye otra para sus variables, mientras que Python hace que todos apunten al mismo objeto. Una tarea que lee el resultado a través de `hostvars` añade dos más, para la entrada de ese host. Medido: un `find` de 6000 archivos, 3,2 MB de JSON, alcanza 163 MB, y 227 MB cuando una tarea posterior lo lee a través de `hostvars`, frente a 53 MB con ansible-core 2.19.12. |
 
 [Plantillas](/es/docs/variables/templating/) enumera los filtros y argumentos que fallan. La [página de paridad](/es/docs/reference/parity/) marca un filtro como `partial` cuando falla uno de sus argumentos.
 

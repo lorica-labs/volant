@@ -1,5 +1,5 @@
 ---
-sourceHash: 034ad9191160
+sourceHash: b9fbd367ef76
 title: Läuft mein Playbook?
 description: Prüfen Sie ein bestehendes Ansible-Projekt in wenigen Sekunden gegen dieses Release, ohne einen Host anzufassen.
 ---
@@ -111,7 +111,7 @@ Diese Punkte weichen von `ansible-playbook` ab, ohne eine Meldung vor dem Lauf o
 | SIGTERM | Absicht. Volant beendet sich sauber: Es bricht die laufenden Tasks ab, entfernt das Verzeichnis mit dem Verbindungspasswort, gibt den Recap aus und endet mit Exit-Code 99, wie bei Strg-C. `ansible-playbook` fängt SIGTERM nicht ab. Es stirbt sofort mit Code 143 und gibt keinen Recap aus. Gemessen mit `kill -TERM` während eines `command: sleep`: 99 unter Volant, 143 unter ansible-core 2.19.12. |
 | `_ansible_ansiballz_pydevd_config` | Absicht. Wird ignoriert. ansible-core behält diese Einstellung dem eigenen Gebrauch vor: Sie hängt einen Debugger an den Modul-Wrapper. Volant führt Python-Module mit einem eigenen Runner aus und seine nativen Module ohne Python. |
 | Eine Schleife, die eine Liste wachsen lässt, etwa ein `set_fact`, das jedes Element an eine Liste anhängt | Mehr Speicher, aber schneller fertig. Wie ansible-core behält Volant das Ergebnis jedes Elements bis zum Ende der Schleife, der Speicher wächst also mit dem Quadrat der Elementzahl. Ein Wert braucht in Volant mehr Platz als in Python, wo die Listen aller Elemente auf dieselben Werte zeigen. Gemessen: 4.000 Elemente brauchen 860 MB und 2 Sekunden, gegenüber 470 MB und 30 Sekunden bei ansible-core 2.19.12. |
-| Ein großes registriertes Ergebnis, etwa ein `find` über Tausende Dateien | Mehr Speicher auf dem Controller. Die Facts des Hosts, sein Eintrag in `hostvars` und die Variablen jedes folgenden Tasks halten je eine eigene Kopie des Ergebnisses, wo Python alle auf dasselbe Objekt zeigen lässt. Gemessen: ein `find` über 6.000 Dateien, 3,2 MB JSON, erreicht 162 MB, gegenüber 53 MB bei ansible-core 2.19.12. |
+| Ein großes registriertes Ergebnis, etwa ein `find` über Tausende Dateien | Mehr Speicher auf dem Controller. Der Variablenspeicher hält eine eigene Kopie des Ergebnisses, und jeder folgende Task baut für seine Variablen eine weitere, wo Python alle auf dasselbe Objekt zeigen lässt. Ein Task, der das Ergebnis über `hostvars` liest, fügt für den Eintrag dieses Hosts zwei weitere hinzu. Gemessen: ein `find` über 6.000 Dateien, 3,2 MB JSON, erreicht 163 MB, und 227 MB, wenn ein späterer Task es über `hostvars` liest, gegenüber 53 MB bei ansible-core 2.19.12. |
 
 [Templating](/de/docs/variables/templating/) listet die Filter und Argumente auf, die fehlschlagen. Die [Paritätsseite](/de/docs/reference/parity/) markiert einen Filter als `partial`, wenn eines seiner Argumente fehlschlägt.
 

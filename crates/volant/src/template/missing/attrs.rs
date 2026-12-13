@@ -18,7 +18,7 @@ pub(in crate::template) fn selectattr(
     test: Option<Cow<'_, str>>,
     args: Rest<ValueOrKwargs>,
 ) -> Result<Vec<Value>, Error> {
-    every_item_has(&value, &attr, test.as_deref())?;
+    every_item_has(&mut *state, &value, &attr, test.as_deref())?;
     minijinja::filters::selectattr(state, value, attr, test, args)
 }
 
@@ -30,7 +30,7 @@ pub(in crate::template) fn rejectattr(
     test: Option<Cow<'_, str>>,
     args: Rest<ValueOrKwargs>,
 ) -> Result<Vec<Value>, Error> {
-    every_item_has(&value, &attr, test.as_deref())?;
+    every_item_has(&mut *state, &value, &attr, test.as_deref())?;
     minijinja::filters::rejectattr(state, value, attr, test, args)
 }
 
@@ -46,7 +46,20 @@ pub(in crate::template) fn attr(value: &Value, name: &Value) -> Result<Value, Er
     minijinja::filters::attr(value, name)
 }
 
-fn every_item_has(value: &Value, attr: &str, test: Option<&str>) -> Result<(), Error> {
+fn every_item_has(
+    state: &mut State,
+    value: &Value,
+    attr: &str,
+    test: Option<&str>,
+) -> Result<(), Error> {
+    // A test nobody ships fails first, as the reference looks the test up before any item.
+    if let Some(t) = test
+        && state
+            .perform_test(t, &[Value::from(())])
+            .is_err_and(|e| e.kind() == ErrorKind::UnknownTest)
+    {
+        return Ok(());
+    }
     let test = test.map(|t| t.rsplit('.').next().unwrap_or(t));
     if matches!(test, Some("defined" | "undefined")) {
         return Ok(());

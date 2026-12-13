@@ -841,13 +841,14 @@ fn the_oversized_result_sentence_quotes_the_server_s_own_limit() {
         "stdout": "",
         "stderr": "",
         "truncated": true,
+        "size": 5000,
         "limit": 1234,
     }));
     assert!(
         result.0["msg"]
             .as_str()
             .unwrap()
-            .starts_with("the module wrote more than 1234 bytes"),
+            .starts_with("the module wrote 5000 bytes, more than the 1234"),
         "{:?}",
         result.0
     );
@@ -1511,8 +1512,8 @@ fn the_timing_mark_leaves_the_module_s_traceback_alone() {
     "nothing to work with here"
 )]
 #[case::too_large_to_carry(
-    "\n    import sys\n    sys.stdout.write(\"y\" * (5 * 1024 * 1024))\n",
-    "more than 4194304 bytes, which is more than a result can carry"
+    "\n    import sys\n    sys.stdout.write(\"y\" * (64 * 1024 * 1024))\n",
+    "wrote 67108864 bytes, more than the 66060288 a result can carry"
 )]
 fn a_module_that_delivers_no_result_fails_the_task(#[case] body: &str, #[case] needle: &str) {
     let blob = stub_blob(body);
@@ -2033,4 +2034,34 @@ fn a_large_result_is_passed_through_as_text() {
         panic!("not an object");
     };
     assert_eq!(sent(passed), sent(crate::modules::module_result(parsed)));
+}
+
+/// A result past what a frame to the controller carries fails its task naming both sizes, rather
+/// than going out as a frame the controller cannot read. One of many megabytes under it goes
+/// through, which the server's own frame does not escape on the way.
+#[test]
+fn a_result_over_the_frame_fails_and_a_large_one_under_it_passes() {
+    let blob = stub_blob(
+        "\n    print(json.dumps({\"changed\": False, \"content\": \"y\" * (20 * 1024 * 1024)}))\n",
+    );
+    let mut server = Server::start(HOST_PYTHON, blob.path(), &|| false).unwrap();
+    let passed = done(server.run(
+        &payload("ansible.modules.probe"),
+        &args(json!({})),
+        &Context::default(),
+        &|| false,
+    ));
+    assert!(!passed.failed(), "{:?}", passed.0.get("msg"));
+    assert!(frame::bounded(passed).0.contains_key(frame::AS_TEXT));
+
+    let over = TaskResult(Map::from_iter([(
+        "stdout".to_string(),
+        Value::String("y".repeat(64 * 1024 * 1024)),
+    )]));
+    let refused = frame::bounded(over);
+    assert!(refused.failed());
+    assert_eq!(
+        refused.0["msg"],
+        "the result is 67108877 bytes, over the limit of 67108864 bytes for one result"
+    );
 }

@@ -17,7 +17,7 @@ use volant_protocol::frame::{read_frame, write_frame};
 use volant_protocol::{PythonPayload, TaskResult};
 
 use super::Timing;
-use super::frame::{excerpt, fail, ready, result, stale, started, timing};
+use super::frame::{excerpt, fail, ready, reply, result, stale, started, timing};
 use crate::modules::command::{CANCEL_POLL, kill_group};
 use crate::modules::{Context, Run};
 /// The parent, handed to the interpreter with `-c`. Embedded rather than written to the host:
@@ -397,7 +397,7 @@ impl Server {
             }
             match self.frames.recv_timeout(CANCEL_POLL) {
                 Ok(frame) => {
-                    let mut frame = serde_json::from_slice(&frame?)?;
+                    let mut frame = reply(frame?)?;
                     self.timing = timing(&frame);
                     self.note_preload(&frame, &payload.module_fqn);
                     return Ok(Some(Run::Done(result(&mut frame))));
@@ -431,7 +431,7 @@ impl Server {
     fn reap(&mut self, module: &str) {
         match self.frame(Instant::now() + self.reap_timeout) {
             Ok(frame) => {
-                if let Ok(frame) = serde_json::from_slice::<Value>(&frame) {
+                if let Ok(frame) = reply(frame) {
                     self.note_preload(&frame, module);
                 }
             }

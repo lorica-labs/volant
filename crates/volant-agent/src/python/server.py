@@ -39,10 +39,13 @@ import struct
 import time
 
 
-# What one child may put in one frame, per stream. The agent refuses a frame over 64 MiB and JSON
-# escaping can double what goes into one, so a module returning more than this is failed as an
-# oversized result rather than killing the server that carried it.
-STREAM_LIMIT = 4 * 1024 * 1024
+# The most one child may write, per stream; past it the task fails as an oversized result. A frame
+# is at most 64 MiB. Standard output goes into it as it is, after the JSON that says how the child
+# ended, and standard error goes into that JSON, where escaping can make it six times as long.
+FRAME_LIMIT = 64 * 1024 * 1024
+STDOUT_LIMIT = 63 * 1024 * 1024
+STDERR_LIMIT = 4 * 1024 * 1024
+LIMITS = {"stdout": STDOUT_LIMIT, "stderr": STDERR_LIMIT}
 
 
 def set_open_file_limit(wanted):
@@ -90,11 +93,11 @@ def drain(pipes):
     parent is blocked on stdout never gets to the write that would end the read.
     """
     selector = selectors.DefaultSelector()
-    readers = {}
     kept = {}
+    sizes = {}
     for name, fd in pipes.items():
-        readers[name] = []
-        kept[name] = 0
+        kept[name] = bytearray()
+        sizes[name] = 0
         selector.register(fd, selectors.EVENT_READ, name)
     open_count = len(pipes)
     while open_count:
@@ -102,27 +105,42 @@ def drain(pipes):
             chunk = os.read(key.fileobj, 65536)
             if chunk:
                 # Read to the end whatever happens - stopping early would block the child on a
-                # full pipe - but stop keeping what could not fit in a frame. A module returning
-                # more than this fails as an oversized result rather than taking the server down.
-                room = STREAM_LIMIT - kept[key.data]
-                if room > 0:
-                    readers[key.data].append(chunk[:room])
-                    kept[key.data] += min(room, len(chunk))
+                # full pipe - but stop keeping what could not fit in a frame, so that a module
+                # returning more fails as an oversized result without taking the server down.
+                room = LIMITS[key.data] - len(kept[key.data])
+                kept[key.data] += chunk[: max(room, 0)]
+                sizes[key.data] += len(chunk)
             else:
                 selector.unregister(key.fileobj)
                 os.close(key.fileobj)
                 open_count -= 1
     selector.close()
-    return dict(
-        (
-            name,
-            {
-                "text": b"".join(chunks).decode("utf-8", "replace"),
-                "truncated": kept[name] >= STREAM_LIMIT,
-            },
+    return kept, sizes
+
+
+def write_result(stream, header, stdout, sizes):
+    """The last frame of a task: ``header`` as JSON, a NUL, and the module's standard output as it
+    wrote it, neither escaped nor copied. A stream past its limit is sent as the size it had.
+    """
+    over = [name for name, limit in LIMITS.items() if sizes[name] > limit]
+    if not over:
+        body = json.dumps(header).encode()
+        if len(body) + 1 + len(stdout) > FRAME_LIMIT:
+            over = ["stdout"]
+    if over:
+        header.update(
+            truncated=True,
+            size=sizes[over[0]],
+            # Sent so the agent's sentence quotes the bound applied here, not a copy of it.
+            limit=LIMITS[over[0]],
+            stderr=header["stderr"][:4096],
         )
-        for name, chunks in readers.items()
-    )
+        body, stdout = json.dumps(header).encode(), b""
+    stream.write(struct.pack(">I", len(body) + 1 + len(stdout)))
+    stream.write(body)
+    stream.write(b"\x00")
+    stream.write(stdout)
+    stream.flush()
 
 
 def warn_on_tmpdir(basic, warning):
@@ -716,25 +734,22 @@ def main():
         # result frame only arrives once the module is done - which is exactly when it is too
         # late to kill it.
         write_frame(stdout, {"started": pid})
-        streams = drain({"stdout": out_r, "stderr": err_r})
+        kept, sizes = drain({"stdout": out_r, "stderr": err_r})
         _, status = os.waitpid(pid, 0)
         timing = read_timing(timing_r)
         preload = request["module_fqn"] not in preimported and request.get("preload", True)
-        write_frame(
+        write_result(
             stdout,
             {
                 "pid": pid,
                 "exit": os.WEXITSTATUS(status) if os.WIFEXITED(status) else None,
                 "signal": os.WTERMSIG(status) if os.WIFSIGNALED(status) else None,
-                "stdout": streams["stdout"]["text"],
-                "stderr": streams["stderr"]["text"],
-                "truncated": streams["stdout"]["truncated"]
-                or streams["stderr"]["truncated"],
-                # Sent so the agent's sentence quotes the bound applied here, not a copy of it.
-                "limit": STREAM_LIMIT,
+                "stderr": kept["stderr"].decode("utf-8", "replace"),
                 "timing": timing,
                 "preloading": preload,
             },
+            kept["stdout"],
+            sizes,
         )
         # Once the result is sent: the task never waits for it, and its timeout never covers it.
         # The agent is told when it is done, and waits for that before it sends the next request,

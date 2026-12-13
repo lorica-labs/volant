@@ -5636,7 +5636,7 @@ h1
 /// `stderr` together; ordinary lines may pass the bound, one for every 32 bytes.
 #[test]
 fn the_lines_of_output_are_bounded_for_stdout_and_stderr_together() {
-    let max = volant_protocol::shape::MAX_VALUES;
+    let max = super::output::MAX_LINES;
     let (short, long, longer) = (
         "
 ",

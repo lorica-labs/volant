@@ -62,7 +62,7 @@ where
             None => modules::run(task, &cancelled),
         };
         let result = match run {
-            Run::Done(result) => result,
+            Run::Done(result) => crate::python::bounded(result),
             Run::Cancelled => return stop(id, index, &broken, &send),
         };
         ran.micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);

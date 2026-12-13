@@ -23,6 +23,7 @@ use super::marked::{
     undecryptable_in,
 };
 use super::output::summarise_exception;
+use super::retry::raised;
 
 /// What a `debug: var:` naming a value that came from a managed host reports. The reference's
 /// own sentence, measured on ansible-core 2.19.12 against `var: "{{ r.stdout }}"` and against
@@ -168,9 +169,9 @@ pub(in crate::executor) fn set_fact_names<'a>(
         for key in item.args.keys().filter(|k| *k != "cacheable") {
             let (name, tainted) = templar
                 .render_value_tainted(&Value::String(key.clone()), &item.vars)
-                .map_err(|e| TaskResult::failed_with(format!("Task failed: {}", e.0)))?;
+                .map_err(|e| raised(&format!("Task failed: {}", e.0), Vec::new()))?;
             if let Some(why) = crate::playbook::invalid_variable_name(&name) {
-                return Err(TaskResult::failed_with(format!("Task failed: {why}")));
+                return Err(raised(&format!("Task failed: {why}"), Vec::new()));
             }
             let Value::String(name) = name else {
                 unreachable!("a valid variable name is a string")
@@ -182,7 +183,7 @@ pub(in crate::executor) fn set_fact_names<'a>(
             ));
         }
         if names.is_empty() {
-            return Err(TaskResult::failed_with(
+            return Err(unchanged_failure(
                 "No key/value pairs provided, at least one is required for this action to succeed",
             ));
         }

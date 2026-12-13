@@ -1,5 +1,5 @@
 ---
-sourceHash: 3c5c31035886
+sourceHash: e132acacfa0b
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -137,7 +137,7 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 </Option>
 
 <Option name="allow_broken_conditionals" id="defaults-allow-broken-conditionals" default="false" env="ANSIBLE_ALLOW_BROKEN_CONDITIONALS">
-  Eine Bedingung, deren Ergebnis kein boolescher Wert ist, schlägt standardmäßig fehl. Mit `True` zählt der Wahrheitswert ihres Ergebnisses, und es wird eine `[DEPRECATION WARNING]` ausgegeben.
+  Eine Bedingung, deren Ergebnis kein boolescher Wert ist, schlägt standardmäßig fehl. Mit `True` zählt der Wahrheitswert ihres Ergebnisses, und es wird eine `[DEPRECATION WARNING]` ausgegeben. Fehler und Warnung nennen nicht Datei, Zeile und Spalte des Werts, wie ansible-core es tut.
 </Option>
 
 <Option name="log_path" id="defaults-log-path" default="unset" env="ANSIBLE_LOG_PATH">

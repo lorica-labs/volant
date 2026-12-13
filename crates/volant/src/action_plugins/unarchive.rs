@@ -21,7 +21,7 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value};
 use volant_protocol::TaskResult;
 
-use super::copy::{failing, stat, stat_of};
+use super::copy::{failing_with, stat, stat_of};
 use super::files::{Payload, ansible_bool, check_host_named, not_found, search_paths};
 use super::{Context, Plugin, Step, Sub, lost};
 use crate::compile::Origin;
@@ -41,7 +41,7 @@ fn text<'a>(args: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
 pub(super) fn start(ctx: Context<'_>) -> Box<dyn Plugin> {
     match Unarchive::new(&ctx) {
         Ok(plugin) => Box::new(plugin),
-        Err(msg) => failing(msg),
+        Err(msg) => failing_with(raised(msg)),
     }
 }
 

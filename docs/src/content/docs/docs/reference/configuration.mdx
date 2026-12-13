@@ -136,7 +136,7 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="allow_broken_conditionals" id="defaults-allow-broken-conditionals" default="false" env="ANSIBLE_ALLOW_BROKEN_CONDITIONALS">
-  A condition whose result is not a boolean fails by default. Set to `True`, it goes by the truth of its result and prints a `[DEPRECATION WARNING]`.
+  A condition whose result is not a boolean fails by default. Set to `True`, it goes by the truth of its result and prints a `[DEPRECATION WARNING]`. The error and the warning do not name the file, line and column of the value, which ansible-core does.
 </Option>
 
 <Option name="log_path" id="defaults-log-path" default="unset" env="ANSIBLE_LOG_PATH">

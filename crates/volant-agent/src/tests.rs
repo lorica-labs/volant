@@ -6,7 +6,7 @@ use super::*;
 /// would read as a cancel nobody sent.
 #[test]
 fn a_panicking_stdin_reader_reports_an_error() {
-    let (tx, rx) = mpsc::channel();
+    let (tx, rx) = mpsc::sync_channel(1);
     let reader = thread::spawn(move || guard_reader(&tx, |_| panic!("reader bug")));
     let _ = reader.join();
     match rx.recv() {
@@ -14,6 +14,44 @@ fn a_panicking_stdin_reader_reports_an_error() {
         Ok(Ok(_)) => panic!("a message instead of the error"),
         Err(_) => panic!("the reader ended without a word"),
     }
+}
+
+/// Nobody taking the messages stops the reading of the input, so a file's pieces wait in the
+/// pipe, not in the agent.
+#[test]
+fn pieces_nobody_takes_stay_in_the_pipe() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Counts the bytes taken from the input.
+    struct Counting(io::Cursor<Vec<u8>>, Arc<AtomicUsize>);
+    impl io::Read for Counting {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let n = self.0.read(buf)?;
+            self.1.fetch_add(n, Ordering::SeqCst);
+            Ok(n)
+        }
+    }
+
+    let piece = vec![7u8; 1 << 20];
+    let mut input = Vec::new();
+    for n in 0..32 {
+        let part = ToAgent::PutBlobPart {
+            hash: "h".into(),
+            offset: n << 20,
+            len: 1 << 20,
+            total: 32 << 20,
+        };
+        write_frame(&mut input, &serde_json::to_vec(&part).unwrap()).unwrap();
+        write_frame(&mut input, &piece).unwrap();
+    }
+    let taken = Arc::new(AtomicUsize::new(0));
+    let counting = Counting(io::Cursor::new(input), Arc::clone(&taken));
+    let rx = read_ahead(move || Box::new(BufReader::new(counting)));
+    thread::sleep(std::time::Duration::from_millis(300));
+    let held = taken.load(Ordering::SeqCst);
+    assert!(held < 4 << 20, "{held} bytes read with nobody taking them");
+    assert_eq!(rx.iter().count(), 32);
 }
 
 /// A host without procfs still answers the probe with the hash of the file it was started from,

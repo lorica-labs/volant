@@ -1,5 +1,5 @@
 ---
-sourceHash: 3ca6e4b73023
+sourceHash: 657d829c6e43
 title: Action-Plugins
 description: Wie Volant die Module ausführt, die ansible-core über ein Action-Plugin auf dem Controller ausführt, in Rust oder auf der Python-Bridge.
 ---
@@ -20,7 +20,7 @@ Das Plugin führt zuerst `stat` auf dem Ziel aus und verlangt eine SHA-1, außer
 
 `remote_src: true` überspringt all das: `copy` läuft allein, mit den eigenen Argumenten des Tasks, und `src` benennt eine Datei, die schon auf dem Host liegt.
 
-Eine Datei über 16 MiB wird nie ganz gelesen: Das Plugin hasht sie auf dem Controller und schickt sie in Stücken von 16 MiB an den Host, die der Agent beim Eintreffen auf die Platte schreibt. `unarchive` schickt sein Archiv genauso.
+Eine Datei über 16 MiB wird nie ganz gelesen: Das Plugin hasht sie auf dem Controller und schickt sie in Stücken von 1 MiB an den Host, die der Agent beim Eintreffen auf die Platte schreibt. `unarchive` schickt sein Archiv genauso.
 
 Abgelehnt, bevor der Host etwas gefragt wird, in den eigenen Worten von ansible-core:
 

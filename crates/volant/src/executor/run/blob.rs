@@ -74,9 +74,9 @@ async fn place_blob<C: AgentChannel>(
     blob_state(link, host, hash, &put, Some(&frame.bytes), logs).await
 }
 
-/// The most one `put_blob_part` carries: a quarter of a frame, so the agent holds no more than
-/// that of a file at a time, and neither does this side.
-pub(super) const PIECE_LEN: u64 = 16 * 1024 * 1024;
+/// The most one `put_blob_part` carries. Both sides hold this much of a file per host, and the
+/// agent reads no further while it writes, so a slow disk slows the sending down.
+pub(super) const PIECE_LEN: u64 = 1024 * 1024;
 
 /// Sends the `len` bytes `source` yields as the pieces of the staged file `hash`, one piece in
 /// memory at a time, then asks the agent to put them together: whether it holds the file now.

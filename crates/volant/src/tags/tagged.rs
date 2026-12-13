@@ -264,6 +264,14 @@ impl Tagged {
         }
     }
 
+    /// Whether laying `other` over these would change nothing: each of its names is here with
+    /// the same value and tags.
+    pub fn holds(&self, other: &Tagged) -> bool {
+        other.values.iter().all(|(name, value)| {
+            self.values.get(name) == Some(value) && self.tags.get(name) == other.tags.get(name)
+        })
+    }
+
     /// Lays every variable of `other` over these.
     pub fn extend(&mut self, other: &Tagged) {
         self.extend_except(other, &BTreeSet::new());

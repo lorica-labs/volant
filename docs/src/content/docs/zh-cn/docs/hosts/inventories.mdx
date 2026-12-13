@@ -1,5 +1,5 @@
 ---
-sourceHash: 110b4213eb23
+sourceHash: 3d314bdf424c
 title: Inventory 与 facts 缓存
 description: Volant 读取的 inventory 格式、组变量和主机变量的来源、主机模式的语法，以及 facts 如何在多次运行之间保留。
 ---
@@ -70,7 +70,7 @@ ansible_ssh_common_args=-o ProxyJump=bastion
 
 ### 隐式 localhost
 
-控制节点是一台主机，有三个名字：`localhost`、`127.0.0.1` 和 `::1`。当 inventory 没有定义其中任何一个时，Volant 会生成一台隐式主机。它使用本地连接，并以控制节点的 Python 作为 `ansible_python_interpreter`，不属于任何组，`all` 也不会匹配它。通过 `ansible-playbook` 或 `ansible` 链接启动时，若未设置 `VOLANT_PYTHON`，Volant 会从该链接在 `PATH` 上遮住的同名程序中取这个 Python，即其 `#!` 行中的解释器。像 Molecule 这样把 Python 库装在 ansible-core 旁边（例如虚拟环境中）的工具，就能在那里找到它们。指名它的 play（`hosts: localhost`）、`delegate_to: localhost` 和 `hostvars['localhost']` 都能访问到它。对 `hostvars` 的循环不会列出它。当 inventory 有自己的主机时，`--limit` 也不会匹配它：`-l localhost` 不会留下任何可执行的主机，运行以错误结束，与 Ansible 相同。
+控制节点是一台主机，有三个名字：`localhost`、`127.0.0.1` 和 `::1`。当 inventory 没有定义其中任何一个时，Volant 会生成一台隐式主机。它使用本地连接，并以控制节点的 Python 作为 `ansible_python_interpreter`，不属于任何组，`all` 也不会匹配它。通过 `ansible-playbook` 或 `ansible` 链接启动时，若未设置 `VOLANT_PYTHON`，Volant 会从该链接在 `PATH` 上遮住的同名程序中取这个 Python，即其 `#!` 行中的解释器。像 Molecule 这样把 Python 库装在 ansible-core 旁边（例如虚拟环境中）的工具，就能在那里找到它们。指名它的 play（`hosts: localhost`）、`delegate_to: localhost` 和 `hostvars['localhost']` 都能访问到它。对 `hostvars` 的循环不会列出它。当 inventory 有自己的主机时，`--limit` 也不会匹配它：`-l localhost` 不会留下任何可执行的主机，运行以错误结束，与 Ansible 相同。在整个运行期间，隐式主机保留它第一次被调用时的名称：inventory 为空时，`-l 127.0.0.1` 会以 `127.0.0.1` 的名称执行 `hosts: localhost`，跟在 `127.0.0.1` 的 play 之后的 `localhost` play 也是如此。
 
 当 inventory 定义了这三个名字之一，这台主机也会响应另外两个名字，所以 `hosts: 127.0.0.1` 会在 inventory 的 `localhost` 上运行，并带上它的变量。先定义的那个生效。当 inventory 中一台主机都没有时，Volant 会警告只有 `localhost` 可用。把 `localhost_warning` 设为 `false` 可以关闭这条警告。
 

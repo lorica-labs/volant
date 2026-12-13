@@ -51,6 +51,7 @@ impl Inventory {
     pub fn limited_to(&self, keep: &HashSet<String>) -> Inventory {
         let mut out = self.clone();
         out.hosts.retain(|h| keep.contains(&h.name));
+        out.reindex_hosts();
         for group in &mut out.groups {
             group.hosts.retain(|h| keep.contains(h));
         }

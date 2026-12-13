@@ -157,16 +157,16 @@ pub(crate) fn create_private(dir: &Path) -> io::Result<()> {
 }
 
 /// The directory, its parents as they come, and an access list for this user alone when it is
-/// new ([`crate::owner_only`]).
+/// new ([`crate::owner_only`]), given at creation: a run that finds it a moment later, such as
+/// another link of the same run, never sees the list it would have inherited.
 #[cfg(windows)]
 pub(crate) fn create_private(dir: &Path) -> io::Result<()> {
     if let Some(parent) = dir.parent() {
         fs::create_dir_all(parent)?;
     }
-    match fs::create_dir(dir) {
-        Ok(()) => crate::owner_only::restrict(dir),
+    match crate::owner_only::create_dir(dir) {
         Err(err) if err.kind() == io::ErrorKind::AlreadyExists => Ok(()),
-        Err(err) => Err(err),
+        other => other,
     }
 }
 

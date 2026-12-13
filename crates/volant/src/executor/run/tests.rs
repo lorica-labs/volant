@@ -1533,27 +1533,20 @@ async fn a_file_past_the_disk_line_goes_up_in_pieces() {
     )
     .await
     .expect("the agent stored it");
-    let piece = crate::action_plugins::files::ON_DISK_LEN;
-    assert_eq!(
-        agent.sent,
-        [
-            ToAgent::PutBlobPart {
-                hash: blob.hash.clone(),
-                offset: 0,
-                len: piece,
-                total: len,
-            },
-            ToAgent::PutBlobPart {
-                hash: blob.hash.clone(),
-                offset: piece,
-                len: 5,
-                total: len,
-            },
-            ToAgent::EndBlob {
-                hash: blob.hash.clone(),
-            },
-        ]
-    );
+    let piece = super::blob::PIECE_LEN;
+    assert!(piece <= 1 << 20, "what each side holds of a file per host");
+    let mut expected: Vec<ToAgent> = (0..len.div_ceil(piece))
+        .map(|n| ToAgent::PutBlobPart {
+            hash: blob.hash.clone(),
+            offset: n * piece,
+            len: piece.min(len - n * piece),
+            total: len,
+        })
+        .collect();
+    expected.push(ToAgent::EndBlob {
+        hash: blob.hash.clone(),
+    });
+    assert_eq!(agent.sent, expected);
     let sent: Vec<u8> = agent.frames.iter().flat_map(|(_, f)| f.clone()).collect();
     assert!(sent == bytes, "the pieces are the file, in order");
 }

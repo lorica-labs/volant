@@ -18,5 +18,20 @@
     "code": 0,
     "stderr": "[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'\n",
     "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"hi\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'\n",
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [debug] *******************************************************************\nok: [127.0.0.1] => {\n    \"msg\": \"hi\"\n}\n\nPLAY RECAP *********************************************************************\n127.0.0.1                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'\n",
+    "stdout": "\nplaybook: play.yml\n\n  play #1 (localhost): localhost\tTAGS: []\n    pattern: ['localhost']\n    hosts (1):\n      ::1\n"
+  },
+  {
+    "code": 0,
+    "stderr": "[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'\n",
+    "stdout": "\nPLAY [127.0.0.1] ***************************************************************\n\nTASK [debug] *******************************************************************\nok: [127.0.0.1] => {\n    \"msg\": \"first\"\n}\n\nPLAY [localhost] ***************************************************************\n\nTASK [debug] *******************************************************************\nok: [127.0.0.1] => {\n    \"msg\": \"second\"\n}\n\nPLAY RECAP *********************************************************************\n127.0.0.1                  : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
   }
 ]

@@ -97,21 +97,29 @@ fn a_pattern_selects_in_inventory_order(#[case] pattern: &str, #[case] want: &[&
     assert_eq!(names(&inv.resolve(pattern).hosts), want, "{pattern}");
 }
 
-/// The controller is an implicit local host outside `all`, under each of its three spellings.
+/// The controller is an implicit local host outside `all`, under each of its three spellings, and
+/// keeps the first one it was named by: a later spelling is the same host.
 #[test]
 fn the_controller_is_an_implicit_local_host() {
-    let inv = Inventory::empty();
     for name in LOCALHOST_NAMES {
+        let inv = Inventory::empty();
         let res = inv.resolve(name);
         assert_eq!(res.hosts.len(), 1, "{name} matched nothing");
         assert_eq!(res.hosts[0].name, name);
         assert_eq!(res.hosts[0].vars["ansible_connection"], json!("local"));
         assert!(res.unmatched.is_empty(), "{name}: {:?}", res.unmatched);
+        for other in LOCALHOST_NAMES {
+            assert_eq!(
+                names(&inv.resolve(other).hosts),
+                [name],
+                "{name} then {other}"
+            );
+        }
+        assert!(
+            inv.resolve("all").hosts.is_empty(),
+            "implicit localhost is not part of all"
+        );
     }
-    assert!(
-        inv.resolve("all").hosts.is_empty(),
-        "implicit localhost is not part of all"
-    );
 }
 
 /// An unlisted spelling of the controller means the first controller host the inventory defines,
@@ -319,5 +327,38 @@ fn ini_integers_follow_pythons_literal_grammar() {
     assert_eq!(
         vars["grouped"], web1["grouped"],
         "an underscore digit separator still parses"
+    );
+}
+
+/// Reading a source looks each host up by name, among the hosts and among its group's members:
+/// one scan of each list per host made reading an inventory grow with the square of its size.
+#[cfg(target_os = "linux")]
+#[test]
+fn reading_a_source_grows_linearly_with_its_hosts() {
+    use std::fmt::Write as _;
+    let time = |hosts: usize| {
+        // Lines before any section: `ungrouped` gets them, then gets them again on reconcile.
+        let mut text = String::new();
+        for h in 0..hosts {
+            writeln!(text, "h{h} ansible_connection=local").unwrap();
+        }
+        (0..5)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                Inventory::parse_ini(&text).unwrap();
+                start.elapsed()
+            })
+            .min()
+            .unwrap()
+    };
+    let mut last = (std::time::Duration::ZERO, std::time::Duration::ZERO);
+    let linear = (0..3).any(|_| {
+        last = (time(1000), time(8000));
+        last.1 < last.0 * 24
+    });
+    let (small, large) = last;
+    assert!(
+        linear,
+        "1,000 hosts took {small:?} and 8,000 took {large:?}: more than linear"
     );
 }

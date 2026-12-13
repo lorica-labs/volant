@@ -80,6 +80,27 @@ fn a_loop_over_a_long_result_does_not_copy_it_for_every_item() {
     );
 }
 
+/// A `set_fact` that adds each item to a list holds a list per item, so its memory grows with the
+/// square of the loop's length. The results were held twice while the item lines printed, once
+/// for the lines and once for the loop's own result: measured on a debug build, 2000 items peaked
+/// at 414 MB with the second copy and 236 MB without it.
+#[test]
+fn a_loop_that_grows_a_list_holds_its_results_once() {
+    const ITEMS: usize = 2000;
+    const BOUND_MB: u64 = 330;
+    let dir = std::env::temp_dir().join(format!("volant-loop-grows-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the directory is made");
+    let playbook = format!(
+        "- hosts: h1\n  gather_facts: false\n  tasks:\n    - set_fact: {{acc: \"{{{{ (acc | default([])) + [item] }}}}\"}}\n      loop: \"{{{{ range({ITEMS}) | list }}}}\"\n    - assert: {{that: acc | length == {ITEMS}}}\n"
+    );
+    let peak = peak_megabytes(&dir, &playbook, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        peak < BOUND_MB,
+        "a loop that grows a list over {ITEMS} items peaked at {peak} MB, the bound is {BOUND_MB} MB"
+    );
+}
+
 /// An extended loop hands every item the list of all the items: one list for the loop, not one
 /// copy per item, and each item still reads the whole list and its own place in it.
 #[test]

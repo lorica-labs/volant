@@ -684,6 +684,9 @@ pub(super) async fn run_batch(
         if gone.len() == play_hosts.len() && pending.is_empty() {
             break;
         }
+        coordinator
+            .frontier
+            .retire(index, &play_hosts, &mut done, &mut started, &mut names);
         index += 1;
     }
     // A block the step loop never reached for a host that left: it still prints, in the order it

@@ -90,6 +90,7 @@ pub struct Ledger {
 struct Inner {
     phases: BTreeMap<(Phase, Option<String>), u64>,
     tasks: Vec<TaskRecord>,
+    unread: bool,
     natives: BTreeMap<String, Vec<String>>,
     facts: Option<String>,
 }
@@ -130,7 +131,9 @@ impl Profile {
     /// A run's profile, its counting started over: see [`track_repeats`].
     pub fn started(track: bool) -> Self {
         track_repeats(track);
-        Self::default()
+        let profile = Self::default();
+        profile.lock().unread = !track;
+        profile
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -148,8 +151,13 @@ impl Profile {
             .or_default() += micros;
     }
 
+    /// Keeps `record`, unless nothing will read it: a run without `--profile` kept one per task
+    /// for nothing.
     pub fn task(&self, record: TaskRecord) {
-        self.lock().tasks.push(record);
+        let mut inner = self.lock();
+        if !inner.unread {
+            inner.tasks.push(record);
+        }
     }
 
     /// The natives the agent on `host` reported at its last handshake.

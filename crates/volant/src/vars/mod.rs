@@ -12,6 +12,7 @@ mod load;
 mod magic;
 mod play_view;
 mod plugins;
+mod read_map;
 mod recipe;
 mod refresh;
 pub(crate) mod reserved;
@@ -48,6 +49,7 @@ pub use load::{
 };
 pub(crate) use load::{hash_merge, load_vars_dir, merge_hash};
 pub use magic::ansible_version;
+pub use read_map::ReadMap;
 pub(crate) use settings::yaml_extensions;
 pub use shared::{Converted, HostEntry, ReadView};
 pub use sources::HostSources;
@@ -176,7 +178,7 @@ pub struct VarStore {
     /// facts, a layer of their own that ranks over the inventory and under the play. Every name
     /// in it is untrusted.
     /// Shared: a host's task reads them through its own `Arc` rather than a copy.
-    gathered: BTreeMap<String, Arc<Map<String, Value>>>,
+    gathered: BTreeMap<String, Arc<ReadMap>>,
     /// The tags of the gathered names the fact cache gave back tagged: the `set_fact` values
     /// that said `cacheable`, with the place they were written and their trust.
     gathered_tags: BTreeMap<String, Arc<crate::tags::TagMap>>,
@@ -246,7 +248,7 @@ pub struct VarStore {
     /// The inventory-wide values, with the three host lists they were built from. `groups` only
     /// moves when `meta: refresh_inventory` reads the inventory again, but the lists come from the coordinator's last published progress and
     /// move whenever a host drops out, so the map is good for one triple and no longer.
-    shared: Option<(SharedKey, Arc<Map<String, Value>>)>,
+    shared: Option<(SharedKey, Arc<ReadMap>)>,
     /// See [`VarStore::templated_facts`]. Never goes back to `false`: the fact outlives the play.
     templated_facts: bool,
     /// The magic variables of the run's options, built at their first read: see
@@ -317,7 +319,7 @@ type SharedKey = (Arc<[String]>, Arc<[String]>, Arc<[String]>);
 #[derive(Debug)]
 struct HostFacts {
     shadowed: BTreeSet<String>,
-    map: Arc<Map<String, Value>>,
+    map: Arc<ReadMap>,
 }
 
 #[cfg(test)]

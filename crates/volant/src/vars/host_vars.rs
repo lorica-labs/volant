@@ -19,12 +19,12 @@ pub struct HostVars {
     pub map: crate::tags::Tagged,
     pub hostvars: Arc<crate::vars::HostvarsMap>,
     /// `groups` and the play's host lists, shared for the same reason and in the same way.
-    pub shared: Arc<Map<String, Value>>,
+    pub shared: Arc<crate::vars::ReadMap>,
     /// Which of `shared` list a name from a managed host.
     pub data_lists: Arc<BTreeSet<String>>,
     /// The host's gathered facts that answer, shared with the store rather than copied: read
     /// after `shared` and before `map`. See `VarStore::layered_for_host`.
-    pub facts: Arc<Map<String, Value>>,
+    pub facts: Arc<crate::vars::ReadMap>,
     /// The variables the items of a loop share, read after `map` and never written: see
     /// [`HostVars::shared_by_items`]. Empty for a map that stands alone.
     pub base: crate::tags::Stack,
@@ -105,12 +105,12 @@ impl HostVars {
         if self.shared.contains_key(&key) {
             let mut shared = Map::clone(&self.shared);
             shared.remove(&key);
-            self.shared = Arc::new(shared);
+            self.shared = Arc::new(shared.into());
         }
         if self.facts.contains_key(&key) {
             let mut facts = Map::clone(&self.facts);
             facts.shift_remove(&key);
-            self.facts = Arc::new(facts);
+            self.facts = Arc::new(facts.into());
         }
         self.map.insert(key, value, tree)
     }

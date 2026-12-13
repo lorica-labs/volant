@@ -26,9 +26,9 @@ pub struct Layers {
     /// Every layer but the two below.
     pub map: Tagged,
     /// The inventory-wide values: `shared_values`.
-    pub shared: Arc<Map<String, Value>>,
+    pub shared: Arc<crate::vars::ReadMap>,
     /// The gathered facts that answer.
-    pub facts: Arc<Map<String, Value>>,
+    pub facts: Arc<crate::vars::ReadMap>,
     /// Which of `shared` list a name from a managed host.
     pub data_lists: Arc<BTreeSet<String>>,
     /// What is read after `map`, top first: the host's `set_fact`s and registered results, the
@@ -233,7 +233,7 @@ impl VarStore {
     /// The facts of `host` that answer: the gathered map itself when no name of it is in
     /// `shadowed`, a copy without those names otherwise, kept until the host gathers again, the
     /// set changes or the host leaves the play.
-    fn facts_for(&mut self, host: &str, shadowed: BTreeSet<String>) -> Arc<Map<String, Value>> {
+    fn facts_for(&mut self, host: &str, shadowed: BTreeSet<String>) -> Arc<crate::vars::ReadMap> {
         let gathered = self.gathered.get(host).unwrap_or_else(|| no_facts());
         if shadowed.is_empty() {
             return Arc::clone(gathered);
@@ -245,7 +245,7 @@ impl VarStore {
         }
         let mut map = Map::new();
         extend_except(&mut map, gathered, &shadowed);
-        let map = Arc::new(map);
+        let map = Arc::new(crate::vars::ReadMap::from(map));
         #[cfg(test)]
         {
             *self.facts_built.entry(host.to_string()).or_default() += 1;
@@ -408,7 +408,7 @@ impl VarStore {
         let mut base = self.host_base_in(host, true);
         match self.gathered.get(host) {
             Some(gathered) => base.insert_all_from_host(gathered),
-            None => base.extend_untagged(Arc::clone(no_facts())),
+            None => base.extend_untagged(Arc::new(Map::clone(no_facts()))),
         }
         if let Some(included) = self.included.get(host) {
             base.extend(included);

@@ -992,7 +992,7 @@ fn a_gathered_fact_reaches_a_template_lookup() {
     let layers = store.layered_for_host("h1", &play);
     let merged = Tagged::from(store.for_host("h1", &play));
     let inventory_wide = store.shared_values(&play);
-    let render = |map: &Tagged, facts: &Arc<Map<String, Value>>| {
+    let render = |map: &Tagged, facts: &Arc<ReadMap>| {
         let vars = Vars {
             shared: Some(&inventory_wide),
             facts: Some(facts),

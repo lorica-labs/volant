@@ -208,13 +208,10 @@ fn bare_name(key: &str) -> &str {
 /// What a host that has gathered nothing, or whose facts were cleared, answers for its facts:
 /// `ansible_facts` is there and empty. Measured on ansible-core 2.19.12, `ansible_facts | length`
 /// reads 0 on a host that never ran `setup`, and `ansible_facts is defined` is true.
-pub(super) fn no_facts() -> &'static Arc<Map<String, Value>> {
-    static EMPTY: std::sync::OnceLock<Arc<Map<String, Value>>> = std::sync::OnceLock::new();
+pub(super) fn no_facts() -> &'static Arc<crate::vars::ReadMap> {
+    static EMPTY: std::sync::OnceLock<Arc<crate::vars::ReadMap>> = std::sync::OnceLock::new();
     EMPTY.get_or_init(|| {
-        Arc::new(Map::from_iter([(
-            "ansible_facts".to_string(),
-            Value::Object(Map::new()),
-        )]))
+        Arc::new(Map::from_iter([("ansible_facts".to_string(), Value::Object(Map::new()))]).into())
     })
 }
 

@@ -21,7 +21,7 @@ enum Step {
     Overlay(Tagged),
     Insert(String, Value, Option<TagTree>),
     MarkFromHost(String),
-    FromHost(Arc<Map<String, Value>>),
+    FromHost(Arc<crate::vars::ReadMap>),
     Untagged(Arc<Map<String, Value>>),
 }
 
@@ -47,7 +47,7 @@ impl Recipe {
     }
 
     /// Writes each of `values` as a value a managed host sent.
-    pub fn insert_all_from_host(&mut self, values: &Arc<Map<String, Value>>) {
+    pub fn insert_all_from_host(&mut self, values: &Arc<crate::vars::ReadMap>) {
         self.steps.push(Step::FromHost(Arc::clone(values)));
     }
 
@@ -100,7 +100,7 @@ impl Recipe {
                 }
                 Step::MarkFromHost(name) => vars.mark_from_host(name),
                 Step::FromHost(values) => {
-                    for (name, value) in &**values {
+                    for (name, value) in values.iter() {
                         vars.insert_from_host(name.clone(), value.clone());
                     }
                 }

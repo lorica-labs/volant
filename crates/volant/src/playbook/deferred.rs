@@ -152,7 +152,8 @@ pub(super) fn boolean_or_template(
 ///
 /// A negative `timeout` goes to `slot` as well: measured on ansible-core 2.19.12, `timeout:
 /// -1` fails its task when it runs, with `Timeout -1 is invalid, it must be between 0 and
-/// 100000000.`, which `ignore_errors` and `rescue` take, and so does one that is no number.
+/// 100000000.`, which `ignore_errors` and `rescue` take, and so does a value of any of the three
+/// that is no number.
 pub(super) fn seconds_or_template(
     yaml: &Yaml,
     key: &str,
@@ -169,12 +170,17 @@ pub(super) fn seconds_or_template(
         Some(Yaml::Value(Scalar::Integer(i))) => {
             bail!("{context}'{key}': the value {i} is negative, which is not supported yet")
         }
-        Some(Yaml::Value(Scalar::String(s))) if Templar::is_template(s) || key == "timeout" => {
+        Some(Yaml::Value(Scalar::String(s))) => {
             *slot = Some(s.to_string());
             Ok(None)
         }
+        // Converted when the task runs, as a template that renders to it would be: measured on
+        // ansible-core 2.19.12, `async: 1.5` fails its task with `The value 1.5 could not be
+        // converted to 'int'.`, which a `rescue` takes, and `async: '5'` runs with 5.
         Some(other) => {
-            bail!("{context}'{key}' must be a non-negative integer, found {other:?}")
+            let value = crate::playbook::python_repr(&crate::yaml::to_json(other)?);
+            *slot = Some(format!("{{{{ {value} }}}}"));
+            Ok(None)
         }
     }
 }

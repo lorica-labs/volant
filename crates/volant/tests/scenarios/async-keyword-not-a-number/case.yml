@@ -1,0 +1,4 @@
+# An `async` or `poll` that is no whole number fails its task when it runs, with the keyword and
+# the value chained at where it was written, and `ignore_errors` and `rescue` take it.
+args: [-i, inv.ini, play.yml]
+stderr: true

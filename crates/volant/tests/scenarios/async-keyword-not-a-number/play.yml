@@ -1,0 +1,17 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: msg=word
+      async: abc
+      ignore_errors: true
+    - debug: msg=float
+      async: 1.5
+      ignore_errors: true
+    - debug: msg=list
+      async: [1]
+      ignore_errors: true
+    - block:
+        - debug: msg=poll
+          poll: abc
+      rescue:
+        - debug: msg="rescued {{ ansible_failed_result.msg }}"

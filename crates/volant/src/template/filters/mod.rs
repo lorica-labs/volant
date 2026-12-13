@@ -58,7 +58,22 @@ pub fn register(
     add_filter(
         env,
         "vault",
-        |state: &State, data: String, secret: String, kwargs: Kwargs| {
+        |state: &State, data: Value, secret: String, kwargs: Kwargs| {
+            // Measured on ansible-core 2.19.12: only a string is vaulted, `1 | vault('pw')` fails.
+            let Some(data) = data.as_str().map(str::to_owned) else {
+                let class = match super::pymethods::type_of(&data) {
+                    "list" => {
+                        "ansible._internal._templating._lazy_containers._AnsibleLazyTemplateList"
+                    }
+                    "dict" => {
+                        "ansible._internal._templating._lazy_containers._AnsibleLazyTemplateDict"
+                    }
+                    other => other,
+                };
+                return Err(invalid(format!(
+                    "Can only vault strings, instead we got <class '{class}'>."
+                )));
+            };
             let id: Option<String> = kwargs.get("vault_id")?;
             let id = id.unwrap_or_else(|| "filter_default".into());
             // A salt is read as its text, as Python's `to_bytes` reads it: `salt=7` salts with
@@ -150,7 +165,7 @@ pub fn register(
         add_filter(env, "lines", f::lines);
         add_filter(env, "round", jinja::round);
         add_filter(env, "abs", f::abs);
-        add_filter(env, "attr", f::attr);
+        add_filter(env, "attr", super::missing::attrs::attr);
         add_filter(env, "first", jinja::first);
         add_filter(env, "last", jinja::last);
         add_filter(env, "min", ordering::min);
@@ -164,8 +179,8 @@ pub fn register(
         add_filter(env, "indent", python::indent);
         add_filter(env, "select", f::select);
         add_filter(env, "reject", f::reject);
-        add_filter(env, "selectattr", f::selectattr);
-        add_filter(env, "rejectattr", f::rejectattr);
+        add_filter(env, "selectattr", super::missing::attrs::selectattr);
+        add_filter(env, "rejectattr", super::missing::attrs::rejectattr);
         add_filter(env, "map", super::missing::map_naming);
         add_filter(env, "groupby", f::groupby);
         add_filter(env, "unique", ordering::unique);

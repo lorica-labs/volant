@@ -9,8 +9,8 @@ use super::args::{raise, type_of};
 use super::format::{ascii, float, repr, to_str};
 use super::limits::check;
 
-/// `lhs % rhs`. `tuple` says that the right side was written out as a tuple or a list; a tuple
-/// a variable holds is one as well.
+/// `lhs % rhs`. `tuple` says that the right side was written out as a tuple; a tuple a variable
+/// holds is one as well.
 pub(crate) fn percent(lhs: &Value, rhs: &Value, tuple: bool) -> Result<Value, Error> {
     if super::super::holds_undefined(lhs) || super::super::holds_undefined(rhs) {
         return Err(Error::from(ErrorKind::UndefinedError));

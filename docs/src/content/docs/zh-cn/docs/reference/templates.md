@@ -1,5 +1,5 @@
 ---
-sourceHash: b65180d75894
+sourceHash: 679b0291720c
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---
@@ -35,7 +35,7 @@ description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、�
 
 - `casefold` 是转小写再加上 `ß` 到 `ss` 的转换。它不是完整的 Unicode 大小写折叠。
 - `isdigit`、`isalpha` 和其他判断方法在 ASCII 之外遵循 Rust 的 Unicode 表。`'½'.isdigit()` 在这里为 true，在 Python 中为 false。
-- 格式字段可以读取一个条目（`{0[a]}`、`{a[0]}`），但不能读取属性（`{0.real}`）。
+- 格式字段可以读取一个条目（`{0[a]}`、`{a[0]}`）。属性方面，只读取数字的 `real`、`imag`、`numerator` 和 `denominator`（`{0.real}`），以及任何值的 `__class__`。
 - 会让方法构建出超过 256 MiB 文本的宽度、计数或精度（`'a'.ljust(10000000000)`、`'{:.300000000f}'.format(x)`），会让 task 以点名该限制的错误停止。Python 会一直构建文本，直到机器耗尽内存。对索引来说过大的数字，会得到 Python 自己的错误 `Python int too large to convert to C ssize_t`。
 - `encode` 生成 bytes 值，而 Volant 只运行 bytes 的少数几个方法。见[字节](#字节)。
 - 模板字符串中的反斜杠转义（例如 `'\n'`）由模板引擎解释。ansible-core 2.19 则保留这两个字符。当文本必须包含真正的换行符时，请通过变量传入。
@@ -105,7 +105,7 @@ description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、�
 
 作用于两个数字时，`%` 的结果带除数的符号，与 Python 一致：`7 % -3` 是 `-2`。除数为零是错误。`format` 过滤器就是把参数写出来的 `%`，读取同样的格式。
 
-Volant 没有元组类型，所以当 `%` 右侧在模板中直接写出时，如 `(a, b)`、`(a,)` 或 `['a', 'b']`，会被读作元组。变量持有的列表或调用返回的列表是一个参数，与 Python 一样：`'%s' % items` 打印这个列表。`pair` 中放着含两项的列表时，`'%s %s' % pair` 在 ansible-core 中是错误，在这里也是。元组打印为列表：`'%s' % ((1, 2),)` 在这里是 `[1, 2]`，在 ansible-core 中是 `(1, 2)`。
+Volant 没有元组类型，所以当 `%` 右侧在模板中直接写出时，如 `(a, b)` 或 `(a,)`，会被读作元组。列表是一个参数，与 Python 一样，无论是直接写出还是由变量持有：`'%s' % [1, 2]` 和 `'%s' % items` 都打印这个列表。`pair` 中放着含两项的列表时，`'%s %s' % pair` 在 ansible-core 中是错误，在这里也是。元组打印为列表：`'%s' % ((1, 2),)` 在这里是 `[1, 2]`，在 ansible-core 中是 `(1, 2)`。
 
 模板中直接写出的两个数字（`7 % -3`）会在编译模板时折叠，折叠既不遵循 Python 的符号规则，也不会在除数为零时报错。来自变量的数字则会。
 
@@ -242,6 +242,8 @@ Volant 会拒绝无法在没有风险的前提下加载的 YAML 文本。错误�
 - 主体中打印了表达式的 `{% set x %}...{% endset %}` 块会让结果成为字符串，即使其余部分是一个表达式。只含文本的块会保留类型。
 - 单独的 `dict` 和单独的 `dict.fromkeys` 不是结果，与 ansible-core 一致（`Type 'type' is unsupported for variable storage.`），在文本中打印为 `<class 'dict'>` 和 `<built-in method fromkeys of type object>`。
 - `now()` 返回的 `datetime` 只能与另一个 `datetime` 或 `timedelta` 进行 `+` 和 `-` 运算，不参与其他算术运算，并且它缺少方法 `date`、`time`、`astimezone` 和 `timetuple`。
+- `{{ 5. }}` 被读作 `5.0`，而 Jinja2 会以 `expected name or number` 拒绝它。
+- `range()` 返回列表，所以 `range(3) | type_debug` 是 `list` 而不是 `range`。
 - 不带 `with context` 的 `{% import %}` 和 `{% from ... import %}` 仍让宏读取渲染时的变量，而 Jinja2 不会。Volant 的模板引擎把宏绑定到定义它的那次渲染上，因此无法在空变量集下运行导入的宏。
 
 ### 模板文件方面的缺口

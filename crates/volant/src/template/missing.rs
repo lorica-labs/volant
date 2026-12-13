@@ -13,6 +13,7 @@ use regex::Regex;
 
 use super::{TemplateError, UNDEFINED, take_failure};
 
+pub(super) mod attrs;
 mod marking;
 pub(super) use marking::{MARKED, marked, marking, undefined_count};
 

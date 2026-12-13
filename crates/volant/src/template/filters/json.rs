@@ -138,8 +138,10 @@ impl Dumps {
         }
         let truth =
             |name: &str, default: bool| given(name).map(|v| v.map_or(default, |v| v.is_true()));
+        // `indent=None` is compact even for `to_nice_json`: only a missing `indent` takes its 4.
+        let written = kwargs.has("indent");
         let indent = match given("indent")? {
-            None if nice.is_none() => None,
+            None if nice.is_none() || written => None,
             None => Some(" ".repeat(usize::try_from(nice.unwrap_or(0)).unwrap_or(0))),
             Some(v) if v.is_none() => None,
             Some(v) => Some(indent_text(&v)?),

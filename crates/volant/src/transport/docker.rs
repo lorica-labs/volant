@@ -82,7 +82,7 @@ pub(super) fn target(
         })?),
         None => defaults.plugins.docker.timeout,
     };
-    let found = program(std::env::var_os("PATH").as_deref());
+    let found = program(crate::dirs::search_path().as_deref());
     let docker = found
         .as_ref()
         .map_or_else(|| "docker".to_string(), |path| path.display().to_string());

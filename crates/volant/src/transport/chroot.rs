@@ -56,7 +56,7 @@ pub(super) fn target(
         .or(settings.disable_root_check)
         .unwrap_or(false);
     refusal(Path::new(&dir), skip_root_check).map_err(ConnectionFailsTask::refused)?;
-    let found = program(&exe, std::env::var_os("PATH").as_deref());
+    let found = program(&exe, crate::dirs::search_path().as_deref());
     let chroot = found
         .as_ref()
         .map_or_else(|| exe.clone(), |path| path.display().to_string());

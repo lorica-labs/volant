@@ -103,7 +103,7 @@ pub(super) fn target(
         .or_else(|| defaults.remote_user.clone())
         .unwrap_or_else(|| "root".to_string());
     let method = text(flavor.become_variable()).unwrap_or_else(|| "/bin/su".to_string());
-    let found = program(flavor.program(), std::env::var_os("PATH").as_deref());
+    let found = program(flavor.program(), crate::dirs::search_path().as_deref());
     let exe = found.as_ref().map_or_else(
         || flavor.program().to_string(),
         |path| path.display().to_string(),

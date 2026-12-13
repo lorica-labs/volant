@@ -24,6 +24,7 @@ struct Host1 {
 
 impl Host1 {
     fn new() -> Host1 {
+        let mut env = crate::testing::Env::hold();
         let root = scratch();
         for dir in ["bin", "agents", "tmp"] {
             std::fs::create_dir(root.path().join(dir)).unwrap();
@@ -54,9 +55,7 @@ impl Host1 {
                 .join(format!("volant-agent-{triple}")),
         )
         .unwrap();
-        // SAFETY: nextest runs each test in a process of its own, and nothing else in this one
-        // reads the variable while `discover` does.
-        unsafe { std::env::set_var("VOLANT_AGENT_DIR", root.path().join("agents")) };
+        env.set("VOLANT_AGENT_DIR", root.path().join("agents"));
         let agents = AgentSource::discover();
         Host1 { root, agents }
     }

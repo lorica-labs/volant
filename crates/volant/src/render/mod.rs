@@ -139,6 +139,23 @@ fn auto<S: anstream::stream::RawStream + anstream::stream::AsLockedWrite + 'stat
     (Box::new(log::Tee(Box::new(stream))), color)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The file a test reads a renderer's standard output from, in place of the descriptor that
+    /// `cargo test` writes its own progress to.
+    pub(crate) static STDOUT: std::cell::RefCell<Option<std::fs::File>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// [`auto`] over stdout, or over the file this thread's test set in [`STDOUT`].
+fn stdout_auto(choice: ColorChoice) -> (Box<dyn Write>, bool) {
+    #[cfg(test)]
+    if let Some(file) = STDOUT.with_borrow(|file| file.as_ref().map(std::fs::File::try_clone)) {
+        return auto(file.expect("the test's stdout file"), choice);
+    }
+    auto(std::io::stdout(), choice)
+}
+
 impl Renderer {
     /// Stdout renderer. Colour follows the terminal, `NO_COLOR`, `CLICOLOR_FORCE`, or the caller.
     pub fn new(choice: ColorChoice, verbosity: u8) -> Self {
@@ -146,15 +163,14 @@ impl Renderer {
         if choice != ColorChoice::Auto {
             choice.write_global();
         }
-        let stream = AutoStream::new(std::io::stdout(), choice);
-        let color = stream.current_choice() != ColorChoice::Never;
+        let (out, color) = stdout_auto(choice);
         let width = std::env::var("COLUMNS")
             .ok()
             .and_then(|c| c.parse().ok())
             .filter(|w| *w >= 40)
             .unwrap_or(79);
         Self {
-            out: Box::new(log::Tee(Box::new(stream))),
+            out,
             color,
             width,
             verbosity,
@@ -185,7 +201,7 @@ impl Renderer {
         (self.out, self.color) = if self.on_stderr {
             auto(std::io::stderr(), choice)
         } else {
-            auto(std::io::stdout(), choice)
+            stdout_auto(choice)
         };
     }
 

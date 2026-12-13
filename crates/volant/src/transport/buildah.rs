@@ -37,7 +37,7 @@ pub(super) fn target(
         .or_else(|| keywords.user.clone())
         .or_else(|| defaults.remote_user.clone())
         .filter(|user| user != "root");
-    let found = program(std::env::var_os("PATH").as_deref());
+    let found = program(crate::dirs::search_path().as_deref());
     let buildah = found
         .as_ref()
         .map_or_else(|| "buildah".to_string(), |path| path.display().to_string());

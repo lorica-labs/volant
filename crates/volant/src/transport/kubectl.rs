@@ -80,7 +80,7 @@ pub(super) fn target(
             .filter(crate::template::truthy)
             .map(|value| word(&value))
     };
-    let found = super::lxd::program("kubectl", std::env::var_os("PATH").as_deref());
+    let found = super::lxd::program("kubectl", crate::dirs::search_path().as_deref());
     let mut prefix = vec![
         found
             .as_ref()

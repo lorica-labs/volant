@@ -59,6 +59,8 @@ impl Fake {
             clear_cache: false,
             token_path: &home.join("galaxy_token"),
         };
+        // The client reads the proxy of the environment, which another test changes.
+        let _env = crate::testing::Env::hold();
         Server::new(&settings, &files, 0)
     }
 
@@ -260,6 +262,7 @@ fn unreachable(name: &str) -> ServerSettings {
 /// A server that cannot be reached is skipped, and the next one answers.
 #[test]
 fn an_unreachable_server_is_skipped() {
+    let _env = crate::testing::Env::hold();
     let Some(fake) = Fake::start() else {
         return;
     };
@@ -288,22 +291,21 @@ fn an_unreachable_server_is_skipped() {
     assert!(failure.shown().contains("\n\n<<< caused by >>>\n\n"));
 }
 
-/// The proxy of the environment is used, and `no_proxy` lifts it. Each test runs in a process
-/// of its own under nextest, so the variables reach no other test.
+/// The proxy of the environment is used, and `no_proxy` lifts it.
 #[test]
 fn the_proxy_variables_are_honoured() {
+    let mut env = crate::testing::Env::hold();
     let Some(fake) = Fake::start() else {
         return;
     };
     let home = tempfile::tempdir().expect("a home");
-    unsafe {
-        std::env::set_var("http_proxy", "http://127.0.0.1:9");
-        std::env::remove_var("no_proxy");
-        std::env::remove_var("NO_PROXY");
-    }
+    env.set("http_proxy", "http://127.0.0.1:9");
+    env.remove("no_proxy");
+    env.remove("NO_PROXY");
+
     let mut proxied = fake.server(home.path());
     assert!(proxied.collection_versions("demo", "base").is_err());
-    unsafe { std::env::set_var("no_proxy", "127.0.0.1") };
+    env.set("no_proxy", "127.0.0.1");
     let mut direct = fake.server(home.path());
     assert_eq!(
         direct

@@ -22,6 +22,16 @@ pub(crate) const LIST_SEPARATOR: char = if cfg!(windows) { ';' } else { ':' };
 /// [`LIST_SEPARATOR`] as text, to join a list for a message.
 pub(crate) const LIST_SEPARATOR_TEXT: &str = if cfg!(windows) { ";" } else { ":" };
 
+/// The `PATH` the controller looks a program up in. A test sets its own for its thread through
+/// `testing::SearchPath`, so it need not change the environment every other test reads.
+pub(crate) fn search_path() -> Option<OsString> {
+    #[cfg(test)]
+    if let Some(path) = crate::testing::search_path() {
+        return Some(path);
+    }
+    std::env::var_os("PATH")
+}
+
 /// How a message names a list of [`LIST_SEPARATOR`]-separated entries.
 pub(crate) const LIST_KIND: &str = if cfg!(windows) {
     "semicolon-separated"

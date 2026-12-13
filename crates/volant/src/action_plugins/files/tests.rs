@@ -57,7 +57,7 @@ fn a_file_past_the_disk_line_stays_on_disk_unless_vaulted() {
     std::fs::write(&small, b"x").unwrap();
     let payload = Payload::read(&small).unwrap();
     assert_eq!(payload, Payload::Bytes(b"x".to_vec()));
-    let blob = payload.blob().unwrap();
+    let blob = payload.clone().blob().unwrap();
     assert_eq!(blob.body, BlobBody::B64("eA==".into()));
     assert_eq!(blob.hash, blake3::hash(b"x").to_hex().to_string());
     assert_eq!(payload.sha1().unwrap(), sha1_hex(b"x"));
@@ -260,4 +260,16 @@ fn the_contained_refusal_names_the_value() {
         ),
         Err("the 'cmd' of this task was named by a managed host, and '../up.sh' is not inside the files or templates directories of the playbook or the role (host_named_paths = contained)".into())
     );
+}
+
+/// Bytes past one frame that are in hand, rendered or decrypted, are staged as the very buffer
+/// they were in: a base64 copy of them, and the decoded one before sending, tripled them.
+#[test]
+fn bytes_past_one_frame_are_staged_as_they_are() {
+    let bytes = vec![b'x'; usize::try_from(ON_DISK_LEN).unwrap() + 1];
+    let at = bytes.as_ptr();
+    let BlobBody::Raw(staged) = Payload::Bytes(bytes).blob().unwrap().body else {
+        panic!("a large payload is staged raw")
+    };
+    assert_eq!(staged.as_ptr(), at);
 }

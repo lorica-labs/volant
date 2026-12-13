@@ -238,6 +238,9 @@ pub(crate) struct FileBlob {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum BlobBody {
     B64(String),
+    /// Bytes past [`files::ON_DISK_LEN`] that were in hand anyway, rendered or decrypted: sent a
+    /// piece at a time as they are, with no base64 copy of them beside them.
+    Raw(Arc<Vec<u8>>),
     /// A controller file past [`files::ON_DISK_LEN`], read a piece at a time as it is sent.
     Disk(PathBuf),
 }

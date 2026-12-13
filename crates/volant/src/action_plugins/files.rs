@@ -9,6 +9,8 @@ use volant_protocol::encoding::{b64_encode, sha1_hex, sha1_hex_of};
 
 use std::collections::BTreeSet;
 
+use std::sync::Arc;
+
 use super::{BlobBody, FileBlob};
 use crate::compile::Origin;
 use crate::config::HostNamedPaths;
@@ -198,18 +200,22 @@ impl Payload {
 
     /// The bytes as a blob, named by their blake3 as the union is: the agent refuses a blob
     /// whose bytes hash to anything else, a file that changed after it was hashed included.
-    pub(crate) fn blob(&self) -> std::io::Result<FileBlob> {
+    pub(crate) fn blob(self) -> std::io::Result<FileBlob> {
         Ok(match self {
             Payload::Bytes(bytes) => FileBlob {
-                hash: blake3::hash(bytes).to_hex().to_string(),
-                body: BlobBody::B64(b64_encode(bytes)),
+                hash: blake3::hash(&bytes).to_hex().to_string(),
+                body: if bytes.len() as u64 > ON_DISK_LEN {
+                    BlobBody::Raw(Arc::new(bytes))
+                } else {
+                    BlobBody::B64(b64_encode(&bytes))
+                },
             },
             Payload::Disk(path) => {
                 let mut hasher = blake3::Hasher::new();
-                hasher.update_reader(std::fs::File::open(path)?)?;
+                hasher.update_reader(std::fs::File::open(&path)?)?;
                 FileBlob {
                     hash: hasher.finalize().to_hex().to_string(),
-                    body: BlobBody::Disk(path.clone()),
+                    body: BlobBody::Disk(path),
                 }
             }
         })

@@ -54,10 +54,10 @@ export const en = {
       'Volant reads the playbooks, roles and inventories you already have and runs them against Linux hosts over SSH, much faster than ansible-playbook.',
     heading: 'Your Ansible playbooks, run by a fast engine written&nbsp;in&nbsp;Rust.',
     lede: 'Volant reads the playbooks, roles and inventories you already have and runs them over SSH. Nothing to convert.',
-    platforms: 'Linux and macOS, x86_64 and arm64. Ansible is not needed. Windows is not supported yet.',
+    platforms: 'Linux and macOS on x86_64 and arm64, Windows on x86_64 with irm https://volant.sh/install.ps1 | iex. Ansible is not needed.',
     quickstart: 'Quickstart',
     source: 'Source on GitHub',
-    badge: 'pre-alpha',
+    badge: 'beta',
     status:
       'It runs real playbooks, not every playbook yet. Try it on a host you can afford to touch, and see <a class="text-link" href="/docs/#what-volant-leaves-on-your-machines">what it leaves on your machines</a>.',
     runTitle: 'One run, five hosts.',
@@ -113,7 +113,7 @@ export const en = {
     promises: [
       ['Your files stay yours', 'No conversion step and no new format. The same files keep working with ansible-playbook.'],
       ['Refusals come first', 'Most of what this release cannot run is named before the first connection, and nothing runs.'],
-      ['Linux over SSH first', 'Linux hosts over SSH and local connections today. Windows and network devices come later.'],
+      ['Linux, Windows and network hosts', 'Linux hosts over SSH and local connections, Windows hosts over WinRM and PSRP, network devices through ansible.netcommon.'],
       ['No telemetry', 'Volant makes no network call other than the ones your playbook asks for, and the runtime download.'],
     ],
     openTitle: 'Built in the open.',
@@ -194,11 +194,11 @@ export const en = {
     lede: 'Volant loads the whole ansible-core 2.19 grammar and reproduces its behaviour, so any difference is a bug. The test suite lists every keyword, option and plugin ansible-core ships and checks what this release does with each.',
     coreRuns: 'of ansible-core runs: {runs} of {total} names, {partial} more in part',
     collectionsRun:
-      'of the collections’ modules and plugins: {runs} of {total}. Most of the {later} others come with Windows and network device support.',
+      'of the collections’ modules and plugins: {runs} of {total}.',
     also: 'Checking one project? <a class="text-link" href="/docs/start/compatibility/">Will my playbook run?</a> shows the three commands, and the <a class="text-link" href="#known-gaps-note">known gaps</a> list what fails without a message.',
     runs: 'runs',
     partialLegend: 'partial: an argument or a value is missing',
-    laterLegend: 'later: Windows, other connections, other output callbacks',
+    laterLegend: 'later: planned after this release',
     source: 'The numbers are read from the support matrix the test suite generates.',
     groups: {
       language: 'The playbook language',

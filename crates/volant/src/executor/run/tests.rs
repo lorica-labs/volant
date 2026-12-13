@@ -5070,15 +5070,24 @@ fn fake_master(socket: &Path) -> Arc<std::sync::atomic::AtomicUsize> {
     stops
 }
 
+/// A folder for a control socket, removed when the test ends. Under `/tmp`, since a socket's
+/// path is short or refused.
+#[cfg(unix)]
+fn socket_dir(prefix: &str) -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix(prefix)
+        .tempdir_in("/tmp")
+        .expect("a scratch directory")
+}
+
 /// The delegate `h1` rebooted twice while its delegating host kept two links to it, which share
 /// one socket.
 #[cfg(unix)]
 #[tokio::test]
 async fn a_failed_check_stops_the_master_and_retires_the_hosts_other_links() {
     use std::sync::atomic::Ordering::SeqCst;
-    let dir = Path::new("/tmp").join(format!("volant-cm-kept-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a scratch directory");
-    let transport = shared_to_h1(&dir);
+    let dir = socket_dir("volant-cm-kept-");
+    let transport = shared_to_h1(dir.path());
     let socket = socket_of(&transport)
         .await
         .expect("shared; ssh -G must run here");
@@ -5129,9 +5138,8 @@ async fn a_failed_check_stops_the_master_and_retires_the_hosts_other_links() {
 #[tokio::test]
 async fn a_key_with_no_kept_link_does_not_ride_a_master_older_than_the_last_reboot() {
     use std::sync::atomic::Ordering::SeqCst;
-    let dir = Path::new("/tmp").join(format!("volant-cm-unproven-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a scratch directory");
-    let transport = shared_to_h1(&dir);
+    let dir = socket_dir("volant-cm-unproven-");
+    let transport = shared_to_h1(dir.path());
     let socket = socket_of(&transport)
         .await
         .expect("shared; ssh -G must run here");

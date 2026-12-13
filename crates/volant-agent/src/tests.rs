@@ -69,3 +69,41 @@ fn without_procfs_the_hash_is_of_the_absolute_path_the_agent_was_started_by() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[cfg(unix)]
+fn open_file_limit() -> libc::rlimit {
+    let mut limit = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: `getrlimit` writes into the struct it is given, which lives for the call.
+    assert_eq!(
+        unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) },
+        0
+    );
+    limit
+}
+
+/// The agent sets the soft limit it is given, never above the hard limit, and leaves it alone
+/// for a value that does not parse. Nothing in front of the agent does it, so the agent starts
+/// where there is no shell.
+#[cfg(unix)]
+#[test]
+fn the_agent_sets_the_open_file_limit_it_is_given() {
+    let before = open_file_limit();
+    assert!(
+        before.rlim_max > 300,
+        "this test needs a hard limit above 300, found {}",
+        before.rlim_max
+    );
+    set_open_file_limit("300");
+    assert_eq!(open_file_limit().rlim_cur, 300);
+    set_open_file_limit("not a number");
+    assert_eq!(open_file_limit().rlim_cur, 300);
+    if before.rlim_max != libc::RLIM_INFINITY {
+        set_open_file_limit(&(before.rlim_max + 1).to_string());
+        assert_eq!(open_file_limit().rlim_cur, before.rlim_max);
+    }
+    // SAFETY: the struct is only read, and lives for the whole call.
+    unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &before) };
+}

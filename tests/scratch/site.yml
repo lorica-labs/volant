@@ -18,3 +18,10 @@
         argv: [/busybox, test, '!', -e, "{{ item }}"]
       changed_when: false
       loop: [/bin/sh, /etc/passwd, /lib, /lib64, /usr/lib]
+
+    - name: The agent runs its tasks with the open file limit the run started with
+      ansible.builtin.command:
+        argv: [/busybox, sh, -c, ulimit -n]
+      register: nofile
+      changed_when: false
+      failed_when: nofile.stdout != '1024'

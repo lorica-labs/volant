@@ -367,23 +367,15 @@ impl Transport {
                     Some(e) => return local_sudo(host, &agent, e, soft).await,
                     None => {}
                 }
-                // The agent gets the open file limit the run started with from a shell in front
-                // of it, not from a hook between fork and exec: such a hook makes the standard
-                // library fork on macOS, where a pipe made for one agent can then reach another
-                // started at the same moment and keep its link open.
-                let mut command = match soft {
-                    Some(soft) => {
-                        let mut shell = Command::new("sh");
-                        shell.args([
-                            "-c",
-                            "ulimit -Sn \"$1\" 2>/dev/null; shift; exec \"$0\" \"$@\"",
-                            &agent,
-                            &soft.to_string(),
-                        ]);
-                        shell
-                    }
-                    None => Command::new(&agent),
-                };
+                // The agent sets the open file limit the run started with itself, not a hook
+                // between fork and exec, which makes the standard library fork on macOS, where a
+                // pipe made for one agent can then reach another started at the same moment and
+                // keep its link open. Nor a shell in front of it: a host with no `sh`, such as an
+                // image built `FROM scratch`, could not start its agent.
+                let mut command = Command::new(&agent);
+                if let Some(soft) = soft {
+                    command.arg("--open-files").arg(soft.to_string());
+                }
                 if let Some(dir) = agents.local_tmp() {
                     command.arg("--remote-tmp").arg(dir);
                 }

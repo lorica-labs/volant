@@ -515,7 +515,9 @@ scratch-test controller busybox="/bin/busybox":
     install -m 755 "{{controller}}" "$work/volant"
     install -m 755 "{{busybox}}" "$work/busybox"
     docker build -q -t "$image" "$work" > /dev/null
-    docker run --rm --network none "$image" playbook -i /inventory.ini /site.yml
+    # A soft limit under the hard one makes the controller raise its own and hand the agent the
+    # one the run started with, which the agent then sets itself: the image has no shell to do it.
+    docker run --rm --network none --ulimit nofile=1024:4096 "$image" playbook -i /inventory.ini /site.yml
 
 # The ignored end-to-end tests of the container connections named, one after the other, against
 # the runtimes installed here: docker, podman, buildah, chroot, kubectl or lxd. CONTRIBUTING lists

@@ -114,7 +114,7 @@ def _read_pins(name):
 COLLECTIONS = _read_pins("COLLECTIONS")
 
 
-def _installed_collections():
+def _installed_collections(pins=COLLECTIONS):
     """What the controller's ansible-core has, read the way it reads it: a collection's version from
     its own `MANIFEST.json`, on the first configured collection path that carries it; a Python package's from its metadata. Read in this process, whose environment `check_reference` made the
     runs' own."""
@@ -123,7 +123,7 @@ def _installed_collections():
     versions = {}
     from importlib.metadata import PackageNotFoundError, version
 
-    for fqcn in COLLECTIONS:
+    for fqcn in pins:
         if "." not in fqcn:
             try:
                 versions[fqcn] = version(fqcn)
@@ -140,12 +140,12 @@ def _installed_collections():
     return versions
 
 
-def collection_mismatches():
-    """What in COLLECTIONS the controller does not have installed, one line per pin."""
-    installed = _installed_collections()
+def collection_mismatches(pins=COLLECTIONS):
+    """What in `pins`, COLLECTIONS by default, the controller does not have installed, one line per pin."""
+    installed = _installed_collections(pins)
     return [
         f"{name} is {installed.get(name, 'not installed')}, not {version}"
-        for name, version in COLLECTIONS.items()
+        for name, version in pins.items()
         if installed.get(name) != version
     ]
 

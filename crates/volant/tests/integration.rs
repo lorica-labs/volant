@@ -50,6 +50,7 @@ mod ssh_windows_e2e;
 mod tools_cli;
 mod vault_cli;
 mod version;
+mod windows_hosts;
 
 /// With `autotests = false`, a file left out of the list above would never compile or run.
 #[test]

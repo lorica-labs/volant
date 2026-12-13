@@ -8,10 +8,16 @@ use crate::spawn::SpawnAlone as _;
 
 impl AgentLink {
     /// A link whose agent is already gone: the first batch asked over it fails as a lost
-    /// connection does, which is what `wait_for_connection` expects of a host that is down.
+    /// connection does, which is what `wait_for_connection` expects of a host that is down. The
+    /// process exits at once: `sh` on Unix, `cmd.exe` on Windows, which has no `sh`.
     pub fn dead() -> anyhow::Result<Self> {
-        let child = tokio::process::Command::new("sh")
-            .args(["-c", "exit 0"])
+        let (program, args) = if cfg!(windows) {
+            ("cmd.exe", ["/c", "exit 0"])
+        } else {
+            ("sh", ["-c", "exit 0"])
+        };
+        let child = tokio::process::Command::new(program)
+            .args(args)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .spawn_alone()

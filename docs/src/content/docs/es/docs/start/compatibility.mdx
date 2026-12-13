@@ -1,5 +1,5 @@
 ---
-sourceHash: 6fbd04e83cb4
+sourceHash: c026065bd8ce
 title: ¿Se ejecutará mi playbook?
 description: Comprueba un proyecto de Ansible existente contra esta versión en unos segundos, sin tocar ningún host.
 ---
@@ -68,7 +68,7 @@ Un archivo que solo nombra un `include_tasks` o `include_role` dinámico se lee 
 | Delegación | `delegate_to`, `delegate_facts`, `local_action`, `run_once` | |
 | Módulos | los módulos de ansible-core para hosts Linux, incluidos `copy`, `template`, `dnf`, `service`, `uri` y `reboot`, y los módulos de las colecciones instaladas con sus plugins de acción, y los plugins de acción de un `action_plugins/` junto al playbook o en un rol, y los módulos PowerShell de las colecciones Windows por `winrm` o `psrp` | ninguno |
 | Inventarios | archivos INI, YAML y TOML, directorios, scripts, plugins `constructed`, `generator` y de colecciones, varios `-i`, `group_vars`, `host_vars`, la caché de facts `jsonfile` | ninguno |
-| Conexiones | `ssh` con claves, un ssh-agent o una contraseña (`-k` o `ansible_password`, requiere OpenSSH 8.4 o posterior), `local`, y `network_cli`, `netconf` y `httpapi` para dispositivos de red, y `winrm` y `psrp` para hosts Windows | otros plugins de conexión |
+| Conexiones | `ssh` con claves, un ssh-agent o una contraseña (`-k` o `ansible_password`, requiere OpenSSH 8.4 o posterior), `local`, y `network_cli`, `netconf` y `httpapi` para dispositivos de red, y `winrm` y `psrp` para hosts Windows, con el conjunto `windows` del runtime (`volant runtime install --extras windows`) | otros plugins de conexión; Kerberos y CredSSP desde el runtime gestionado |
 | Escalado de privilegios | `become` mediante `sudo` o `su`, con o sin contraseña; `runas` en hosts Windows | `doas` y otros métodos |
 | Plantillas | Jinja2 con los filtros, tests y lookups de Ansible, `!unsafe`, filtros y lookups de colecciones | algunos argumentos de filtros, enumerados en [Plantillas](/es/docs/variables/templating/) |
 | Modos de ejecución | ejecuciones normales, [`--check` y `--diff`](/es/docs/playbooks/check-and-diff/), [vault](/es/docs/variables/vault/), `--start-at-task`, `--step`, los cuatro comandos de listado | ninguno |

@@ -106,12 +106,12 @@ localhost                  : ok=1    changed=1    unreachable=0    failed=0    s
 | **Tasks** | `when`, `loop`, `register`, `until`, `changed_when`, `failed_when`, `ignore_errors`, `no_log`, `environment`, tags, `run_once`, `delegate_to` |
 | **Structure** | blocks with `rescue` and `always`, `import_*` and `include_*` for tasks, roles and playbooks |
 | **Modules** | `command`, `shell`, `raw`, controller modules such as `debug`, `set_fact` and `assert`, most ansible-core Python modules, native versions of `setup`, `stat`, `file`, `apt`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` and `group`, modules from installed collections, and the modules backed by an [action plugin](https://volant.sh/docs/internals/action-plugins/), such as `copy`, `template`, `uri` and `script` |
-| **Hosts** | INI, YAML, TOML, script and plugin inventories, `group_vars` and `host_vars`, the full host-pattern grammar, SSH with keys, `become` through `sudo`, fact gathering with a `jsonfile` cache |
+| **Hosts** | INI, YAML, TOML, script and plugin inventories, `group_vars` and `host_vars`, the full host-pattern grammar, SSH with keys, `become` through `sudo`, Windows hosts over `winrm` and `psrp`, fact gathering with a `jsonfile` cache |
 | **Run modes** | `--check` and `--diff`, vault (`!vault`, vaulted files, `--ask-vault-pass`, `--vault-id`), SSH passwords with `-k` or `ansible_password` |
 | **Listings** | `--list-tasks`, `--list-tags`, `--list-hosts` and `--syntax-check`, byte for byte like Ansible |
 | **Galaxy** | `volant galaxy` installs, builds, downloads, lists and verifies collections, and installs, lists and removes roles, with no Python |
 
-Not there yet: Windows hosts, connection plugins other than `ssh`, `local`, `paramiko_ssh` and the network ones, `become` methods other than `sudo` and `su`, and a few templating features. See [Will my playbook run?](https://volant.sh/docs/start/compatibility/) and the [roadmap](https://volant.sh/docs/project/roadmap/).
+Not there yet: connection plugins other than `ssh`, `local`, `paramiko_ssh`, `winrm`, `psrp` and the network ones, `become` methods other than `sudo`, `su` and `runas`, and a few templating features. See [Will my playbook run?](https://volant.sh/docs/start/compatibility/) and the [roadmap](https://volant.sh/docs/project/roadmap/).
 
 ## Promises
 

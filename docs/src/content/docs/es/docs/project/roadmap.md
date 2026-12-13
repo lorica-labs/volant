@@ -1,5 +1,5 @@
 ---
-sourceHash: 34b2f5b61265
+sourceHash: d9f0a35cd9f2
 title: Hoja de ruta
 description: Hacia qué trabaja Volant, versión por versión, y por dónde empezar a colaborar.
 ---
@@ -13,10 +13,9 @@ Volant está en fase pre-alfa. El [tablero de la hoja de ruta de Volant](https:/
 | [Trabajo interno](https://github.com/lorica-labs/volant/milestone/9) | Funciones del ejecutor más cortas, tablas declarativas, uso de memoria |
 | [Dispositivos de red](https://github.com/lorica-labs/volant/milestone/8) | network_cli, netconf y httpapi, paramiko_ssh y los demás callbacks de salida estándar |
 | [Controlador Windows](https://github.com/lorica-labs/volant/milestone/6) | `volant.exe`, el motor en Windows |
-| [Hosts Windows](https://github.com/lorica-labs/volant/milestone/7) | winrm, psrp, runas y los módulos de PowerShell |
 | [Más allá de ansible-playbook](https://github.com/lorica-labs/volant/milestone/13) | Funciones opcionales que ansible-playbook no tiene: planificar y aplicar, reanudar, ejecuciones que sobreviven a una conexión perdida, un flujo de eventos documentado |
 
-Ya disponible: el conjunto de comandos (`volant adhoc`, `vault`, `inventory` y los nombres de comando `ansible-*`), el cambio seguro (grabar, reproducir y `volant.lock`), las conexiones de contenedores, y `volant galaxy`, `volant pull` y `volant console` en Rust. El [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) indica qué versión trajo cada uno.
+Ya disponible: el conjunto de comandos (`volant adhoc`, `vault`, `inventory` y los nombres de comando `ansible-*`), el cambio seguro (grabar, reproducir y `volant.lock`), las conexiones de contenedores, y `volant galaxy`, `volant pull` y `volant console` en Rust, y los hosts Windows por `winrm` y `psrp`, con `runas` y los módulos de PowerShell. El [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) indica qué versión trajo cada uno.
 
 [Parity gaps](https://github.com/lorica-labs/volant/milestone/12) enumera las diferencias con ansible-core encontradas hasta ahora. No están ligadas a ninguna versión y cualquiera de ellas se puede corregir en cualquier momento. [Parity gaps, third pass](https://github.com/lorica-labs/volant/milestone/14) reúne las medidas en octubre de 2026: un playbook que con Volant da otro resultado, otro código de salida u otra salida.
 

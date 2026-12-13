@@ -265,6 +265,16 @@ Windows collection 的 action 插件在 helper 中使用主机的连接运行，
 
 `become_method: runas` 通过 `winrm` 或 `psrp`，借助 ansible-core 的 `ansible.builtin.runas` 插件，以另一个 Windows 用户的身份运行 task。`become_user`、提权密码和 `become_flags`（`logon_type` 和 `logon_flags`）与在 `ansible-playbook` 下一样传给插件，插件的错误会以其原文让 task 失败，例如 `become_flags entry 'X' is in an invalid format, must be a key=value pair`。在其他任何连接上，`runas` 会让 task 以 `become_method 'runas' runs only over the winrm and psrp connections` 失败。用 `ansible_shell_type` 选择的 `powershell` 和 `cmd` shell 也能在这两种连接上使用。
 
+### 由 Windows 控制节点管理它自己
+
+在 Windows 控制节点上，`winrm` 和 `psrp` 插件运行在 WSL 中的 Python helper 里，所以连接是从 WSL 发起的。在 WSL 2 默认的 NAT 网络下，那里的 `localhost` 指的是 Linux 发行版而不是 Windows，连接会被拒绝。要管理控制节点自身，请把 `ansible_host` 设为 Windows 在 WSL 虚拟网络上的地址，也就是该发行版的默认网关（在 WSL 中运行 `ip route show default` 查看），并让 Windows 防火墙接受来自该网络的 5985 或 5986 连接。Microsoft 文档还给出了另一种方式：在 Windows 11 22H2 或更高版本上，于 `.wslconfig` 中设置 `networkingMode=mirrored` 后，WSL 可以通过 `localhost` 访问 Windows。在 WSL 1 下，`localhost` 本来就是 Windows，这也是下面的 CI job 使用 WSL 1 的原因。
+
+### CI 在 Windows 主机上检查什么
+
+每当 Python helper、某个传输层、某个 action 插件或运行时发生变化，CI 都会对 GitHub 的 `windows-latest` runner 运行一个 play 来检查 Windows 主机。`volant.exe` 分别通过端口 5985 上使用 NTLM 的 `winrm`、端口 5986 上使用 `ssl` 的 `winrm`，以及使用 Negotiate 的 `psrp` 运行它，输出必须与 ansible-core 2.19.12 对同一个 play 的输出一致。这个 play 涵盖 `ansible.windows` 的常用模块、`win_copy` 和 `win_template`、facts、`async`、`runas`、check 模式、`diff`、`no_log`，以及两个无法连接的主机。它不运行 `win_reboot` 和 `win_updates`，因为它们会重启 runner。
+
+在托管运行时中，`winrm` 支持 `basic`、`plaintext`、`ssl`、`certificate` 和 `ntlm` 传输方式，`psrp` 支持 `basic`、`certificate`、`ntlm` 和 `negotiate` 认证。Kerberos 和 CredSSP 需要你自己的 Python 及其系统库，用 `VOLANT_PYTHON` 指定。见[托管运行时](/zh-cn/docs/reference/runtime/)。
+
 ### 保留进程的连接
 
 `network_cli`、`netconf` 和 `httpapi` 像在 `ansible-playbook` 下一样，把与设备的连接保存在单独的进程里。在第一个需要该设备的任务之前，helper 用自己的 Python、插件路径和详细级别运行 ansible-core 的 `ansible-connection` stub。stub 启动该进程，进程在 `~/.ansible/pc` 下的一个 socket 上监听，该目录由 `ANSIBLE_PERSISTENT_CONTROL_PATH_DIR` 或 `[persistent_connection] control_path_dir` 设定。socket 的名字是地址、端口、用户和本次运行的哈希，所以之后同一设备的每个任务都会复用该进程，无论来自哪个 helper。

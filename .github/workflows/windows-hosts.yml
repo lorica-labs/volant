@@ -1,0 +1,127 @@
+name: Windows hosts
+
+# volant.exe against the Windows runner itself over WinRM and PSRP: the play of
+# crates/volant/tests/golden/windows, compared with what ansible-core recorded against a Windows
+# host (crates/volant/tests/windows_hosts.rs). On a pull request that changes the Python helper,
+# a transport, an action plugin, the managed runtime or the test itself, and on every push to main.
+on:
+  pull_request:
+    paths:
+      - crates/volant/src/python*
+      - crates/volant/src/python/**
+      - crates/volant/src/transport/**
+      - crates/volant/src/action_plugins/**
+      - crates/volant/src/runtime/**
+      - crates/volant/tests/golden/windows/**
+      - crates/volant/tests/golden/reference/windows.py
+      - crates/volant/tests/windows_hosts.rs
+      - .github/workflows/windows-hosts.yml
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-hosts-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows-hosts:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The Python helper and the managed runtime run in WSL, as for a Windows user. Debian 13
+      # has Python 3.13: the helper needs 3.11 or newer. The runtime install downloads with curl.
+      # WSL 1 shares the network of Windows, so `localhost` in WSL is the runner's own WinRM;
+      # under WSL 2 it is the distribution's.
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Debian-13
+          wsl-version: 1
+          additional-packages: python3 curl
+      # Everything the later steps print goes to this file too, which the last step searches for
+      # the passwords before the runner masks them.
+      - name: Build volant.exe and the tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked -p volant --test integration --no-run 2>&1 | tee -a "$RUNNER_TEMP/job.log"
+      - name: Install the runtime with the windows extras and collections
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo run -q --locked -p volant --bin volant -- runtime install --extras windows \
+            --collections ansible.windows:3.3.0 community.windows:3.1.0 2>&1 | tee -a "$RUNNER_TEMP/job.log"
+      # Two local accounts with generated passwords, masked before anything can print them: an
+      # administrator for the connection and a second account for runas. WinRM over HTTP on 5985
+      # with Basic and Negotiate, unencrypted messages refused so NTLM's message encryption is
+      # what runs, and over HTTPS on 5986 with a self-signed certificate.
+      - name: Accounts and WinRM listeners
+        # Windows PowerShell: its Enable-PSRemoting registers the endpoint psrp connects to,
+        # where PowerShell 7's registers only its own.
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function New-Password {
+            $bytes = New-Object byte[] 18
+            [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+            'Vt1!' + ([Convert]::ToBase64String($bytes) -replace '[+/=]', 'x')
+          }
+          $admin = New-Password
+          $runas = New-Password
+          Write-Output "::add-mask::$admin"
+          Write-Output "::add-mask::$runas"
+          # UTF-8 without a byte order mark, which `>>` in Windows PowerShell does not write.
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "VOLANT_WIN_PASSWORD=$admin`nVOLANT_WIN_RUNAS_PASSWORD=$runas`n")
+          $administrators = (Get-LocalGroup -SID 'S-1-5-32-544').Name
+          $users = (Get-LocalGroup -SID 'S-1-5-32-545').Name
+          foreach ($account in @(@{ Name = 'volanttest'; Password = $admin; Group = $administrators },
+                                 @{ Name = 'volantrunas'; Password = $runas; Group = $users })) {
+            $secure = ConvertTo-SecureString $account.Password -AsPlainText -Force
+            New-LocalUser -Name $account.Name -Password $secure -PasswordNeverExpires | Out-Null
+            Add-LocalGroupMember -Group $account.Group -Member $account.Name
+          }
+          Enable-PSRemoting -SkipNetworkProfileCheck -Force | Out-Null
+          Set-Item WSMan:\localhost\Service\Auth\Basic -Value $true
+          Set-Item WSMan:\localhost\Service\Auth\Negotiate -Value $true
+          Set-Item WSMan:\localhost\Service\AllowUnencrypted -Value $false
+          # A local administrator keeps its full token over the network.
+          New-ItemProperty -Path HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System `
+            -Name LocalAccountTokenFilterPolicy -Value 1 -PropertyType DWord -Force | Out-Null
+          # The runner image comes with an HTTPS listener of its own.
+          Get-ChildItem WSMan:\localhost\Listener |
+            Where-Object { $_.Keys -contains 'Transport=HTTPS' } |
+            Remove-Item -Recurse -Force
+          $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My
+          New-Item -Path WSMan:\localhost\Listener -Transport HTTPS -Address * `
+            -CertificateThumbPrint $cert.Thumbprint -Force | Out-Null
+          Restart-Service WinRM
+          Get-ChildItem WSMan:\localhost\Listener | ForEach-Object { $_.Keys -join ' ' }
+      - name: The play over winrm with ntlm and ssl, and over psrp
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked -p volant --test integration windows_hosts -- --ignored 2>&1 \
+            | tee -a "$RUNNER_TEMP/job.log"
+      - name: No password in the output
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in VOLANT_WIN_PASSWORD VOLANT_WIN_RUNAS_PASSWORD; do
+            value="${!name:-}"
+            if [ -n "$value" ] && grep -qF -- "$value" "$RUNNER_TEMP/job.log"; then
+              echo "::error::$name appears in the output"
+              exit 1
+            fi
+          done

@@ -265,6 +265,16 @@ Los plugins de acción de las colecciones Windows se ejecutan en el helper con l
 
 `become_method: runas` ejecuta una tarea como otro usuario de Windows por `winrm` o `psrp`, con el plugin `ansible.builtin.runas` de ansible-core. `become_user`, la contraseña de escalado y `become_flags` (`logon_type` y `logon_flags`) llegan al plugin igual que con `ansible-playbook`, y sus errores hacen fallar la tarea con su propio texto, por ejemplo `become_flags entry 'X' is in an invalid format, must be a key=value pair`. Por cualquier otra conexión, `runas` hace fallar la tarea con `become_method 'runas' runs only over the winrm and psrp connections`. Los shells `powershell` y `cmd`, elegidos con `ansible_shell_type`, también funcionan por estas dos conexiones.
 
+### Un controlador Windows que se gestiona a sí mismo
+
+En un controlador Windows, los plugins `winrm` y `psrp` se ejecutan en el helper de Python dentro de WSL, así que la conexión sale de WSL. Con la red NAT por defecto de WSL 2, `localhost` allí es la distribución Linux y no Windows, y la conexión se rechaza. Para gestionar el propio controlador, ponga en `ansible_host` la dirección que Windows tiene en la red virtual de WSL, que es la puerta de enlace por defecto de la distribución (`ip route show default` en WSL), y deje que el firewall de Windows acepte el 5985 o el 5986 desde esa red. Microsoft documenta otra vía: con `networkingMode=mirrored` en `.wslconfig`, en Windows 11 22H2 o posterior, WSL llega a Windows en `localhost`. Con WSL 1, `localhost` ya es Windows, y por eso el job de CI de abajo usa WSL 1.
+
+### Lo que la CI comprueba en hosts Windows
+
+Un play contra el runner `windows-latest` de GitHub comprueba los hosts Windows cada vez que cambia el helper de Python, un transporte, un action plugin o el runtime. `volant.exe` lo ejecuta por `winrm` con NTLM en el puerto 5985, por `winrm` con `ssl` en el 5986 y por `psrp` con Negotiate, y su salida debe coincidir con la que ansible-core 2.19.12 mostró para el mismo play. El play cubre los módulos habituales de `ansible.windows`, `win_copy` y `win_template`, los facts, `async`, `runas`, el modo check, `diff`, `no_log` y dos hosts inalcanzables. Deja fuera `win_reboot` y `win_updates`, que reiniciarían el runner.
+
+Desde el runtime gestionado, `winrm` acepta los transportes `basic`, `plaintext`, `ssl`, `certificate` y `ntlm`, y `psrp` las autenticaciones `basic`, `certificate`, `ntlm` y `negotiate`. Kerberos y CredSSP necesitan un Python propio con sus bibliotecas del sistema, indicado con `VOLANT_PYTHON`. Consulte [El runtime gestionado](/es/docs/reference/runtime/).
+
 ### Conexiones que mantienen un proceso
 
 `network_cli`, `netconf` y `httpapi` mantienen su conexión con el dispositivo en un proceso propio, como bajo `ansible-playbook`. Antes de la primera tarea que necesita el dispositivo, el helper ejecuta el stub `ansible-connection` de ansible-core con el Python, las rutas de plugins y la verbosidad del helper. El stub arranca el proceso, que escucha en un socket bajo `~/.ansible/pc`, fijado por `ANSIBLE_PERSISTENT_CONTROL_PATH_DIR` o `[persistent_connection] control_path_dir`. El nombre del socket es un hash de la dirección, el puerto, el usuario y la ejecución, así que cada tarea posterior para el mismo dispositivo reutiliza el proceso, desde cualquier helper.

@@ -173,6 +173,34 @@ fn a_module_s_imports_are_done_in_the_server_once_its_first_child_runs() {
     );
 }
 
+/// What `AnsibleModule` loads by name as it runs, its profile's serialization modules, is done in
+/// the server with the module's imports, so later children do not import it again.
+#[test]
+fn a_profile_s_serialization_modules_are_imported_in_the_server() {
+    let blob = runpy_blob(&[
+        ("ansible/module_utils/_internal/_json/__init__.py", ""),
+        ("ansible/module_utils/_internal/_json/_profiles/__init__.py", ""),
+        (
+            "ansible/module_utils/_internal/_json/_profiles/_module_legacy_c2m.py",
+            "",
+        ),
+        (
+            "ansible/module_utils/_internal/_json/_profiles/_module_legacy_m2c.py",
+            "",
+        ),
+        (
+            "ansible/modules/probe.py",
+            "import json, sys
+print(json.dumps({\"loaded\": sorted(name.rpartition(\"_\")[2] for name in sys.modules if \"._profiles._module_\" in name)}))\n",
+        ),
+    ]);
+    let mut server = Server::start(HOST_PYTHON, blob.path(), &|| false).unwrap();
+    for expected in [json!([]), json!(["c2m", "m2c"])] {
+        let result = call(&mut server, "ansible.modules.probe");
+        assert_eq!(result.0["loaded"], expected, "{:?}", result.0);
+    }
+}
+
 /// A module's later children take its spec from the server instead of asking the path again.
 #[test]
 fn a_module_s_later_children_take_its_spec_from_the_server() {

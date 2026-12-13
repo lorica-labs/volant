@@ -21,6 +21,12 @@ Install WSL with `wsl --install`. Without WSL, or with no distribution installed
 
 Volant starts a program with `wsl.exe -d <distro> --cd <dir> -e <program>`. The program runs as the distribution's default user, with no login shell, so your shell profile is not read, and it gets none of the controller's environment variables. A distribution that is not running takes 5 to 6 seconds to start on its first use. Later calls take about a tenth of a second.
 
+## Where to keep your playbooks
+
+With `volant.exe`, keep the playbook, its roles and its inventory on a Windows drive. A tree kept inside the distribution and given as `\\wsl.localhost\<distro>\...` or `\\wsl$\<distro>\...` works, but Windows reads each of its files over the WSL file share, which is slow for many small files. On one machine, a play with four roles took several seconds longer that way than from a Windows drive.
+
+If your playbooks already live inside the distribution, run the Linux build of Volant there and keep the tree on the distribution's own disk. Programs inside WSL read a Windows drive through `/mnt/<drive>`, which is slow for them in the same way. The [Python helper](#python-modules) also reads your project through `/mnt/<drive>`, so keep its interpreter and your collections inside the distribution.
+
 ## Scripts and paths
 
 Windows has no execute bit, and WSL shows every file under `/mnt/<drive>` as executable, so neither can tell a script from a data file. On Windows, a password file or an inventory source is run when its first two bytes are `#!`, and read as data otherwise. ansible-core on Linux decides by the execute bit. The script runs in the distribution through its interpreter line.

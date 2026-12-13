@@ -1,5 +1,5 @@
 ---
-sourceHash: 608162744b77
+sourceHash: 85db844db76a
 title: Volant sous Windows
 description: Ce qu'un contrôleur Windows lance dans WSL, quelle distribution il choisit, et comment il distingue un script d'un fichier de données.
 ---
@@ -21,6 +21,12 @@ Installez WSL avec `wsl --install`. Sans WSL, ou sans distribution installée, u
 `VOLANT_WSL_DISTRO` nomme la distribution, puis `wsl_distro` dans la section `[volant]` d'`ansible.cfg`. Sans l'un ni l'autre, Volant prend celle que WSL marque par défaut, que `wsl -l -v` signale par un `*`. Un nom que WSL ne connaît pas échoue avec un message qui le dit.
 
 Volant lance un programme avec `wsl.exe -d <distro> --cd <dir> -e <programme>`. Le programme tourne sous l'utilisateur par défaut de la distribution, sans shell de connexion, donc votre profil de shell n'est pas lu, et il ne reçoit aucune variable d'environnement du contrôleur. Une distribution arrêtée met 5 à 6 secondes à démarrer à sa première utilisation. Les appels suivants prennent environ un dixième de seconde.
+
+## Où garder vos playbooks
+
+Avec `volant.exe`, gardez le playbook, ses rôles et son inventaire sur un lecteur Windows. Un arbre gardé dans la distribution et donné sous la forme `\\wsl.localhost\<distro>\...` ou `\\wsl$\<distro>\...` fonctionne, mais Windows lit chacun de ses fichiers à travers le partage de fichiers de WSL, qui est lent pour beaucoup de petits fichiers. Sur une machine, un play avec quatre rôles a pris ainsi plusieurs secondes de plus que depuis un lecteur Windows.
+
+Si vos playbooks vivent déjà dans la distribution, lancez-y la version Linux de Volant et gardez l'arbre sur le disque propre de la distribution. Les programmes dans WSL lisent un lecteur Windows à travers `/mnt/<drive>`, qui est lent pour eux de la même façon. Le [helper Python](#modules-python) lit aussi votre projet à travers `/mnt/<drive>`, gardez donc son interpréteur et vos collections dans la distribution.
 
 ## Scripts et chemins
 

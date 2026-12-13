@@ -1,5 +1,5 @@
 ---
-sourceHash: ee3552a36c4a
+sourceHash: ba5348ec718b
 title: 运行 play
 description: 主机和 task 按什么顺序运行，策略、serial 批次、调试器、异步 task 和提示如何改变这个顺序，以及运行何时停止。
 ---
@@ -43,7 +43,7 @@ import HostTimeline from '../../../../../components/HostTimeline.astro';
 
 ### 其他策略
 
-`strategy: free` 让每台主机按自己的节奏走完 play。每当 task 与上一行输出所属的 task 不同，就会打印一次横幅，所以输出跟随的是主机，而不是 task 列表。主机仍然会在作用于整个批次的 `meta` task（`end_play`、`end_batch`、`clear_facts`、`clear_host_errors` 和 `refresh_inventory`）、handler 以及动态 include 处会合。
+`strategy: free` 让每台主机按自己的节奏走完 play。每当 task 与上一行输出所属的 task 不同，就会打印一次横幅，所以输出跟随的是主机，而不是 task 列表。主机仍然会在作用于整个批次的 `meta` task（`end_play`、`end_batch`、`clear_facts`、`clear_host_errors` 和 `refresh_inventory`）、handler 以及动态 include 处会合。在 `meta: flush_handlers` 处，每台主机都要等最慢的主机到达后，handler 才会运行；而 ansible-core 会在每台主机到达时立即运行它的 handler。最终状态相同，但输出行的顺序不同。在 `free` 下，实际运行的 flush 不打印 `TASK [meta]` 横幅，与 ansible-core 一致。
 
 `strategy: host_pinned` 是 `free`，只不过每台主机从第一个 task 到最后一个 task 都固定由同一个 fork 负责，所以 `-f 1` 会让主机一台接一台地运行。fork 数少于主机数时，主机分波运行：结果与 ansible-core 一致，时序和输出行的顺序可能不同。
 

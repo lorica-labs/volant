@@ -629,7 +629,11 @@ pub(super) async fn drive_host(
                             }
                         }
                     }
-                    driver.banner(pos).await;
+                    // Under `free` the banner comes with a line under it alone: measured, a flush
+                    // that runs shows none, and one its `when` leaves out shows `skipping:`.
+                    if skipped_flush || !plan.strategy.free() {
+                        driver.banner(pos).await;
+                    }
                     if skipped_flush {
                         driver
                             .meta_skipped(pos, "flush_handlers", None, task.censors())

@@ -1,0 +1,3 @@
+# Under `free` a `meta: flush_handlers` that runs prints no `TASK [meta]` banner, and one its `when`
+# leaves out prints the banner and its `skipping:` line.
+args: [-i, inv.ini, play.yml]

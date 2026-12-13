@@ -1,0 +1,16 @@
+- hosts: h1
+  gather_facts: false
+  strategy: free
+  tasks:
+    - debug: msg=x
+      changed_when: true
+      notify: hh
+    - meta: flush_handlers
+    - debug: msg=post
+    - debug: msg=y
+      changed_when: true
+      notify: hh
+    - meta: flush_handlers
+      when: false
+    - debug: msg=last
+  handlers: [{name: hh, debug: {msg: handler}}]

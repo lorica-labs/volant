@@ -1,0 +1,6 @@
+# Messages of module and action failures and warnings: the name a `copy` failure calls its module
+# by, the error of a module that raised under an action plugin, a `script` that is not there, the
+# warnings of `raw` with `environment` and of a `pause` with no terminal, and a CRLF diff.
+args: [-i, inv.ini, play.yml, --diff]
+stderr: true
+needs: [ansible-core]

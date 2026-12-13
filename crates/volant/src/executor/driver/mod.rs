@@ -36,6 +36,7 @@ use super::run::{
     record_facts, record_inventory_results, record_local_facts, record_registered, refusal,
     release_at_barrier, replayed, retry_plans, run_agent_batch, run_local, running_host_vars,
     shown, silent_discovery, stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
+    warn_raw_environment,
 };
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
@@ -1256,6 +1257,7 @@ pub(super) async fn drive_host(
                         }
                     };
                     let saved = saved_lines(verbosity, &to_notify, &items);
+                    warn_raw_environment(task, &mut results);
                     let warnings = take_warnings(&mut results);
                     for message in &warnings {
                         let _ = tx
@@ -2234,6 +2236,7 @@ pub(super) async fn drive_host(
                     }
                     _ => None,
                 };
+                warn_raw_environment(task, &mut results);
                 let mut warnings = take_warnings(&mut results);
                 let mut said: Vec<(String, bool)> = warnings
                     .iter()

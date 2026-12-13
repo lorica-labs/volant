@@ -4227,7 +4227,11 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
         &["Not waiting for response to prompt as stdin is not interactive".to_string()],
     );
     let w = seen(&mut store);
-    assert!(w.get("warnings").is_none(), "{w}");
+    assert_eq!(
+        w["warnings"],
+        json!(["Not waiting for response to prompt as stdin is not interactive"]),
+        "{w}"
+    );
 }
 
 /// Measured on ansible-core 2.19.12: `module.warn("probe warning")` arrives as

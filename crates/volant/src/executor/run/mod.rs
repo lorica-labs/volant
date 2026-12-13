@@ -54,7 +54,9 @@ pub(super) use record::{
     FACT_HOST_KEY, fact_targets, record_facts, record_inventory_results, record_local_facts,
     record_registered, record_unrun,
 };
-pub(super) use register::{keep_item_tags, notified_handlers, registered_value, take_warnings};
+pub(super) use register::{
+    keep_item_tags, notified_handlers, registered_value, take_warnings, warn_raw_environment,
+};
 pub(super) use replayed::Replayed;
 pub(crate) use retry::RAISED_KEY;
 pub(super) use retry::{

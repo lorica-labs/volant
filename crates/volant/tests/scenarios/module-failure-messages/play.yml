@@ -1,0 +1,20 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - copy: {content: x, dest: copied, bogus: 1}
+      ignore_errors: true
+    - file: {path: frags, state: directory}
+      diff: false
+    - copy: {content: "a\r\n", dest: frags/a}
+    - assemble: {src: frags, dest: assembled, remote_src: true}
+      ignore_errors: true
+    - script: nope.sh
+      ignore_errors: true
+    - raw: "true"
+      environment: {A: b}
+      register: r
+      changed_when: false
+    - debug: {var: r.warnings}
+    - pause: {prompt: q}
+      register: p
+    - debug: {var: p.warnings}

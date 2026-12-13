@@ -289,7 +289,8 @@ fn an_identical_file_is_not_sent() {
 fn assert_sent(sub: &Sub, extra: Value) {
     assert_eq!(sub.module, "copy");
     let mut want = json!({"dest": "/tmp/v/hello.txt", "_original_basename": "hello.txt",
-                          "follow": false, "checksum": HELLO_SHA1});
+                          "follow": false, "checksum": HELLO_SHA1,
+                          "_ansible_module_name": "ansible.legacy.copy"});
     if let (Value::Object(want), Value::Object(extra)) = (&mut want, extra) {
         want.extend(extra);
     }

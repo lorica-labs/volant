@@ -1,5 +1,5 @@
 ---
-sourceHash: ba5348ec718b
+sourceHash: b58e7a1d1b65
 title: Exécution des plays
 description: Dans quel ordre les hôtes et les tâches s'exécutent, comment les stratégies, les lots serial, le débogueur, les tâches async et les invites changent cet ordre, et quand une exécution s'arrête.
 ---
@@ -43,7 +43,7 @@ Le texte qu'un hôte a renvoyé est une donnée et n'est jamais évalué. Un ré
 
 ### Autres stratégies
 
-`strategy: free` laisse chaque hôte parcourir le play à son rythme. Une bannière est affichée chaque fois que la tâche change par rapport à celle à laquelle appartenait la dernière ligne : la sortie suit donc les hôtes, pas la liste des tâches. Les hôtes se retrouvent quand même aux tâches `meta` qui agissent sur tout le lot (`end_play`, `end_batch`, `clear_facts`, `clear_host_errors` et `refresh_inventory`), aux handlers et aux includes dynamiques. À un `meta: flush_handlers`, chaque hôte attend que le plus lent l'atteigne avant qu'un handler tourne, alors qu'ansible-core lance les handlers de chaque hôte dès que cet hôte y arrive. L'état final est le même, mais l'ordre des lignes diffère. Un flush qui s'exécute n'affiche pas de bannière `TASK [meta]` sous `free`, comme dans ansible-core.
+`strategy: free` laisse chaque hôte parcourir le play à son rythme. Une bannière est affichée chaque fois que la tâche change par rapport à celle à laquelle appartenait la dernière ligne : la sortie suit donc les hôtes, pas la liste des tâches. Les hôtes se retrouvent quand même aux tâches `meta` qui agissent sur tout le lot (`end_play`, `end_batch`, `clear_facts`, `clear_host_errors` et `refresh_inventory`), aux handlers et aux includes dynamiques. À un `meta: flush_handlers`, chaque hôte attend que le plus lent l'atteigne avant qu'un handler tourne, alors qu'ansible-core lance les handlers de chaque hôte dès que cet hôte y arrive. L'état final est le même, mais l'ordre des lignes diffère. Un flush qui s'exécute n'affiche pas de bannière `TASK [meta]` sous `free`, comme dans ansible-core. Avec moins de forks que d'hôtes, un fork reste sur son hôte pendant plusieurs tâches d'affilée : les hôtes alternent moins qu'avec ansible-core et davantage de bannières s'affichent.
 
 `strategy: host_pinned` est `free` avec un hôte tenu par un seul fork de sa première tâche à sa dernière : `-f 1` exécute donc les hôtes l'un après l'autre. Avec moins de forks que d'hôtes, les hôtes s'exécutent par vagues : les résultats sont les mêmes qu'avec ansible-core, mais le moment et l'ordre des lignes peuvent différer.
 

@@ -232,6 +232,7 @@ pub fn ran_natively() -> Ran {
 /// missing `changed` and nothing more, whichever code wrote the result, the Python module or
 /// the native standing in for it.
 pub fn module_result(mut result: Map<String, Value>) -> TaskResult {
+    result.shift_remove(crate::python::AS_TEXT);
     if !AS_WRITTEN.load(std::sync::atomic::Ordering::Relaxed) {
         result.entry("changed").or_insert(Value::Bool(false));
     }

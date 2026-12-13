@@ -1,15 +1,90 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the parent's frames say, and the task results made from them.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::sync::atomic::Ordering;
 
+use serde_json::value::RawValue;
 use serde_json::{Map, Value};
-use volant_protocol::TaskResult;
+use volant_protocol::{FromAgent, TaskResult};
 
 use super::Timing;
 /// What an operator is shown of a module's own output when it is not a result.
 const EXCERPT: usize = 2048;
+
+/// The key under which a large result carries the module's own JSON, unparsed: parsed, it takes
+/// several times its length, only to be written out again. Beside it are the keys the agent reads
+/// (`failed`, `rc`). No module can set it: [`crate::modules::module_result`] drops it.
+pub(crate) const AS_TEXT: &str = "\u{0}text";
+
+/// Past this many bytes a result goes through as [`AS_TEXT`].
+const AS_TEXT_PAST: usize = 64 * 1024;
+
+/// `stdout` as a result that is never parsed whole, when it is a large JSON object and nothing
+/// else. A `\ud` escape may be half a surrogate pair, which only a full parse refuses.
+fn as_text(stdout: &mut String) -> Option<TaskResult> {
+    if stdout.len() <= AS_TEXT_PAST
+        || crate::modules::AS_WRITTEN.load(Ordering::Relaxed)
+        || stdout.contains("\\ud")
+    {
+        return None;
+    }
+    let top: BTreeMap<String, &RawValue> = serde_json::from_str(stdout).ok()?;
+    if top.is_empty() {
+        return None;
+    }
+    let mut head = Map::new();
+    for key in ["failed", "rc"] {
+        if let Some(value) = top.get(key) {
+            head.insert(key.to_string(), serde_json::from_str(value.get()).ok()?);
+        }
+    }
+    let unchanged = !top.contains_key("changed");
+    drop(top);
+    let mut text = std::mem::take(stdout);
+    text.truncate(text.trim_end().len());
+    if unchanged {
+        text.pop();
+        text.push_str(",\"changed\":false}");
+    }
+    head.insert(AS_TEXT.to_string(), Value::String(text));
+    Some(TaskResult(head))
+}
+
+/// The bytes of one message to the controller, a result's [`AS_TEXT`] written in place of the
+/// result itself.
+pub(crate) fn encoded(msg: &FromAgent) -> serde_json::Result<Vec<u8>> {
+    let FromAgent::TaskResult {
+        batch,
+        index,
+        result,
+        ran,
+    } = msg
+    else {
+        return serde_json::to_vec(msg);
+    };
+    let Some(Value::String(text)) = result.0.get(AS_TEXT) else {
+        return serde_json::to_vec(msg);
+    };
+    let around = serde_json::to_vec(&FromAgent::TaskResult {
+        batch: *batch,
+        index: *index,
+        result: TaskResult::default(),
+        ran: ran.clone(),
+    })?;
+    let slot: &[u8] = b"\"result\":{}";
+    let at = around
+        .windows(slot.len())
+        .position(|window| window == slot)
+        .map(|at| at + slot.len() - 2)
+        .ok_or_else(|| serde_json::Error::io(io::Error::other("no place for the result")))?;
+    let mut bytes = Vec::with_capacity(around.len() + text.len());
+    bytes.extend_from_slice(&around[..at]);
+    bytes.extend_from_slice(text.as_bytes());
+    bytes.extend_from_slice(&around[at + 2..]);
+    Ok(bytes)
+}
 
 /// Whether a frame is the parent saying it has imported the module_utils and is waiting.
 pub(super) fn ready(frame: &[u8]) -> bool {
@@ -60,8 +135,11 @@ pub(super) fn timing(frame: &Value) -> Timing {
 /// status included: a module that says `failed: true` and exits non-zero is reporting its own
 /// failure, which `TaskResult::failed` already reads. Everything else is a failure of this
 /// engine's making and says so in words an operator can act on.
-pub(super) fn result(frame: &Value) -> TaskResult {
-    let stdout = frame.get("stdout").and_then(Value::as_str).unwrap_or("");
+pub(super) fn result(frame: &mut Value) -> TaskResult {
+    let mut stdout = match frame.get_mut("stdout").map(Value::take) {
+        Some(Value::String(stdout)) => stdout,
+        _ => String::new(),
+    };
     let stderr = frame.get("stderr").and_then(Value::as_str).unwrap_or("");
     let said = if stderr.trim().is_empty() {
         None
@@ -97,9 +175,12 @@ pub(super) fn result(frame: &Value) -> TaskResult {
             said,
         );
     }
-    let parsed = match serde_json::from_str::<Value>(stdout) {
+    if let Some(result) = as_text(&mut stdout) {
+        return result;
+    }
+    let parsed = match serde_json::from_str::<Value>(&stdout) {
         Ok(Value::Object(result)) => Some(result),
-        _ => json_lines(stdout),
+        _ => json_lines(&stdout),
     };
     match parsed {
         Some(mut result) => {

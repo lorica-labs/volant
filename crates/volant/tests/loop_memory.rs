@@ -99,6 +99,26 @@ fn a_loop_that_grows_a_list_holds_its_results_once() {
     );
 }
 
+/// A looped include holds one expansion per item until it is spliced in, each with no more room
+/// than its steps. Measured on a debug build, 10000 items: 216 MB before, 148 MB after.
+#[test]
+fn a_looped_include_holds_its_expansions_compactly() {
+    const ITEMS: usize = 10000;
+    const BOUND_MB: u64 = 185;
+    let dir = std::env::temp_dir().join(format!("volant-loop-include-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the directory is made");
+    std::fs::write(dir.join("one.yml"), "- debug: msg=x\n").expect("the file is written");
+    let playbook = format!(
+        "- hosts: h1\n  gather_facts: false\n  tasks:\n    - include_tasks: one.yml\n      loop: \"{{{{ range({ITEMS}) | list }}}}\"\n"
+    );
+    let peak = peak_megabytes(&dir, &playbook, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        peak < BOUND_MB,
+        "an include looped over {ITEMS} items peaked at {peak} MB, the bound is {BOUND_MB} MB"
+    );
+}
+
 /// An extended loop hands every item the list of all the items: one list for the loop, not one
 /// copy per item, and each item still reads the whole list and its own place in it.
 #[test]

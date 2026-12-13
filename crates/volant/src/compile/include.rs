@@ -181,8 +181,12 @@ pub(crate) fn expand_include(
     // Measured on ansible-core 2.19.12: a file an include reads warns about a listed collection
     // nobody installed as it is read, under the include's banner.
     let warnings = crate::collection::resolve_all(&mut steps, &mut handlers, &base.search);
+    // Collected in place, the list would keep the buffer of the steps themselves under their
+    // pointers: a few kilobytes per expansion, for as long as the play runs.
+    let mut steps: Vec<Arc<Step>> = steps.into_iter().map(Arc::new).collect();
+    steps.shrink_to_fit();
     let expanded = Compiled {
-        steps: steps.into_iter().map(Arc::new).collect(),
+        steps,
         unselected: Vec::new(),
         blocks: builder.blocks,
         roles: builder.roles,
@@ -221,7 +225,7 @@ pub(crate) fn expand_include(
 /// must not be grown twice.
 /// One expansion on its way into the running play.
 pub(crate) struct Grafted {
-    pub expanded: Compiled,
+    pub expanded: Box<Compiled>,
     /// What the statement handed down, for every step of this expansion.
     pub params: IncludeParams,
     /// The hosts whose own statement asked for it.
@@ -234,11 +238,12 @@ pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<G
     let mut steps: Vec<Arc<Step>> = Vec::new();
     let mut spans: Vec<BlockSpan> = Vec::new();
     for Grafted {
-        expanded: mut sub,
+        expanded: sub,
         params,
         hosts,
     } in groups
     {
+        let mut sub = *sub;
         let block_offset = base.blocks.len() + spans.len();
         let role_offset = base.roles.len();
         let step_offset = at + steps.len();

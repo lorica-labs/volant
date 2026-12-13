@@ -94,11 +94,11 @@ pub(super) fn render(partial: &[(&str, &str)]) -> String {
          Ansible. `gather_facts`, `force_handlers`, `strategy` and `order` of a play \
          are rendered when the play starts, with the play's variables and the extra vars. A word \
          or a number that is not a boolean, such as `maybe` or `2`, given to one of those task \
-         keywords, a `timeout` that is negative or not a number, and a `when`, `until`, \
-         `changed_when` or `failed_when` that is not an expression, such as `when: 1`, fail \
-         their task when it runs, as in Ansible, even when written as literals. A list or a \
-         mapping given where a boolean belongs is refused when the playbook loads, and so is a \
-         word or a number given to `gather_facts` or `force_handlers`.\n\n\
+         keywords, a `timeout` that is negative or not a number, an `async` or `poll` that is not \
+         a whole number, and a `when`, `until`, `changed_when` or `failed_when` that is not an \
+         expression, such as `when: 1`, fail their task when it runs, as in Ansible, even as \
+         literals. A list or a mapping given where a boolean belongs is refused at load, and so is \
+         a word or a number given to `gather_facts` or `force_handlers`.\n\n\
          This page is generated from the tables the loader and the pre-flight read, so it always \
          describes the release it ships with. A status says what Volant does with the keyword, \
          not that every value works: the [known gaps](/docs/start/compatibility/#known-gaps) list the \

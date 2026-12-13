@@ -378,6 +378,9 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
         ("retries", field(yaml, "retries")),
         ("delay", field(yaml, "delay")),
         ("timeout", field(yaml, "timeout")),
+        // Named as the reference's sentences name them.
+        ("async_val", field(yaml, "async")),
+        ("poll", field(yaml, "poll")),
         ("notify", field(yaml, "notify")),
         ("check_mode", field(yaml, "check_mode")),
         ("diff", field(yaml, "diff")),

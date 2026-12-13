@@ -248,10 +248,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
     "- hosts: all\n  tasks:\n    - name: t\n      command: \"true\"\n      notify: [3]\n",
     &["task 't': 'notify' must be a name or a list of names"]
 )]
-#[case::async_text(
-    "- hosts: all\n  tasks:\n    - name: t\n      command: \"true\"\n      async: x\n",
-    &["task 't': 'async' must be a non-negative integer"]
-)]
 #[case::poll_negative(
     "- hosts: all\n  tasks:\n    - name: t\n      command: \"true\"\n      poll: -1\n",
     &["task 't': 'poll': the value -1 is negative, which is not supported yet"]
@@ -958,14 +954,13 @@ fn a_templated_run_once_and_any_errors_fatal_show_before_they_are_rendered() {
     assert!(!t[2].barrier() && !t[2].fails_all());
 }
 
-/// A list given where a boolean belongs is still refused at load, in the reference's words, and
-/// so is a negative or fractional number of seconds; a template, a word and a number wait.
+/// A list given where a boolean belongs is still refused at load, in the reference's words; a
+/// template, a word and a number wait.
 #[rstest]
 #[case::no_log(
     "no_log: [1]",
     "Error processing keyword 'no_log': The value [1] could not"
 )]
-#[case::async_keyword("async: abc", "'async' must be a non-negative integer")]
 fn a_literal_that_is_not_what_the_keyword_takes_is_still_refused_at_load(
     #[case] line: &str,
     #[case] says: &str,
@@ -996,6 +991,29 @@ fn a_boolean_word_waits_for_the_task_to_run(
     };
     assert_eq!(task.deferred.text(key), Some("maybe"));
     assert_eq!(task.deferred.origins[key].line, 4);
+}
+
+/// Measured on ansible-core 2.19.12: an `async` or `poll` that is no whole number fails its task
+/// when it runs, so it loads and waits as a template that renders to it.
+#[rstest]
+#[case::word("async: abc", "abc")]
+#[case::float("async: 1.5", "{{ 1.5 }}")]
+#[case::list("poll: [1]", "{{ [1] }}")]
+fn a_number_of_seconds_that_is_no_number_waits_for_the_task_to_run(
+    #[case] line: &str,
+    #[case] waits: &str,
+) {
+    let text = format!("- hosts: all\n  tasks:\n    - command: echo\n      {line}\n");
+    let book = parse(&text, "x.yml").expect("loads");
+    let TaskOrBlock::Task(task) = &book.plays[0].tasks[0] else {
+        panic!("a task")
+    };
+    let slot = task
+        .deferred
+        .async_val
+        .as_deref()
+        .or(task.deferred.poll.as_deref());
+    assert_eq!(slot, Some(waits));
 }
 
 /// The two play keywords read when the play starts still refuse a word at load, measured.

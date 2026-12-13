@@ -1,5 +1,5 @@
 ---
-sourceHash: f8d521a3feda
+sourceHash: c232bd116cad
 title: Conexiones y become
 description: Cómo llega Volant a un host, las variables de host y los ajustes de ansible.cfg que lee, y cómo funciona become mediante sudo y su.
 ---

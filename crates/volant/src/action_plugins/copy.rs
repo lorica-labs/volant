@@ -397,7 +397,9 @@ impl Copy {
     /// The destination differs: the bytes are staged on the host as `src`, and `copy` moves
     /// them into place.
     fn send(&mut self) -> Step {
-        let blob = match self.of.payload.blob() {
+        // Taken, not copied: nothing reads the bytes once they are on their way.
+        let payload = std::mem::replace(&mut self.of.payload, Payload::Bytes(Vec::new()));
+        let blob = match payload.blob() {
             Ok(blob) => blob,
             Err(err) => {
                 return Step::Done(TaskResult::failed_with(format!(

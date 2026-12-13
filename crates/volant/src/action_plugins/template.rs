@@ -24,8 +24,8 @@ use crate::vars::HostVars;
 use volant_protocol::TaskResult;
 
 mod encoding;
-use encoding::encode;
 pub(crate) use encoding::{decode_escaping, encode_text, escaped_bytes};
+use encoding::{encode, escaped_owned};
 
 /// The `Syntax` field one delimiter option sets.
 type Field = fn(&mut Syntax) -> &mut String;
@@ -212,6 +212,24 @@ fn template_vars(
     vars
 }
 
+/// The rendered text as the bytes to send, in `output_encoding`.
+fn output_bytes(out: String, encoding: Option<&str>) -> Result<Vec<u8>, String> {
+    // UTF-8, the default, takes the rendered text as it is rather than a copy of it.
+    // A character the codec cannot hold, or a codec Python does not know, is an error the
+    // reference does not catch, so its block says `Task failed: ` with no `Action failed: `.
+    match encoding {
+        None => Ok(escaped_owned(out)),
+        Some(name) => encode(&out, name),
+    }
+    .map_err(|err| {
+        if err.contains(" codec can't encode ") || err.starts_with("unknown encoding: ") {
+            format!("Task failed: {err}")
+        } else {
+            err
+        }
+    })
+}
+
 /// The rendered template and the arguments `copy` gets, or the task's failure.
 fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf, String> {
     let args = ctx.args;
@@ -295,15 +313,8 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
                 format!("could not render {src}: {err}")
             }
         })?;
-    // A character the codec cannot hold, or a codec Python does not know, is an error the
-    // reference does not catch, so its block says `Task failed: ` with no `Action failed: `.
-    let bytes = encode(&out, encoding.as_deref().unwrap_or("utf-8")).map_err(|err| {
-        if err.contains(" codec can't encode ") || err.starts_with("unknown encoding: ") {
-            format!("Task failed: {err}")
-        } else {
-            err
-        }
-    })?;
+    drop(text);
+    let bytes = output_bytes(out, encoding.as_deref())?;
 
     let mut args: Map<String, Value> = args
         .iter()

@@ -126,15 +126,9 @@ pub(super) async fn stage_files<C: AgentChannel>(
     for (arg, blob) in files {
         let before = logs.len();
         let placed_now = match &blob.body {
-            // Bytes past one frame that were in hand anyway, rendered or decrypted.
-            BlobBody::B64(b64) if b64.len() as u64 / 4 * 3 > ON_DISK_LEN => {
-                match volant_protocol::encoding::b64_decode(b64) {
-                    Ok(bytes) => {
-                        let len = bytes.len() as u64;
-                        place_pieces(link, host, &blob.hash, &bytes[..], len, logs).await
-                    }
-                    Err(err) => Err(format!("decoding the file {}: {err}", blob.hash)),
-                }
+            BlobBody::Raw(bytes) => {
+                let len = bytes.len() as u64;
+                place_pieces(link, host, &blob.hash, bytes.as_slice(), len, logs).await
             }
             // Framed once for every host that is sent the same bytes.
             BlobBody::B64(b64) => {

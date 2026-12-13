@@ -256,6 +256,17 @@ pub(crate) fn decode_escaping(bytes: &[u8], name: &str) -> Result<String, String
     }
 }
 
+/// [`escaped_bytes`] of a text the caller is done with, which is returned as it is when there is
+/// no kept byte to write back.
+pub(crate) fn escaped_owned(text: String) -> Vec<u8> {
+    let kept = |c: char| (ESCAPED + 0x80..=ESCAPED + 0xFF).contains(&u32::from(c));
+    if text.contains(kept) {
+        escaped_bytes(&text)
+    } else {
+        text.into_bytes()
+    }
+}
+
 /// `text` as UTF-8, each byte [`decode_escaping`] kept written back as itself.
 pub(crate) fn escaped_bytes(text: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len());

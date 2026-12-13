@@ -1,5 +1,5 @@
 ---
-sourceHash: f8d521a3feda
+sourceHash: c232bd116cad
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---

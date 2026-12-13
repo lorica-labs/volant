@@ -12,11 +12,11 @@ Volant a un mainteneur et un contributeur extérieur régulier. Chaque changemen
 
 ## À quel rythme il sort
 
-Volant est en alpha. Douze versions sont sorties entre septembre et décembre 2026. Chacune est préparée par release-plz et construite par cargo-dist, avec un fichier de sommes de contrôle et une attestation de provenance pour chaque archive. Le [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) dit ce que chaque version a changé.
+Volant est en bêta. Treize versions sont sorties entre septembre et décembre 2026. Chacune est préparée par release-plz et construite par cargo-dist, avec un fichier de sommes de contrôle et une attestation de provenance pour chaque archive. Le [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) dit ce que chaque version a changé.
 
 Avant qu'un changement soit fusionné, la CI lance la suite de tests sur Linux et macOS, exécute des playbooks en SSH sur de vrais conteneurs, construit le contrôleur statique musl et compare la sortie du moteur avec des enregistrements faits sous ansible-core. La page [Tests](/fr/docs/project/tests/) décrit chacune de ces étapes.
 
-Tant que Volant est en alpha, une option de ligne de commande ou un réglage `[volant]` peut encore changer d'une version à l'autre, et le changelog le signale. Un playbook qui donne un autre résultat sous Volant que sous `ansible-playbook` est un bug, quelle que soit la version.
+Tant que Volant est en bêta, une option de ligne de commande ou un réglage `[volant]` peut encore changer d'une version à l'autre, et le changelog le signale. Un playbook qui donne un autre résultat sous Volant que sous `ansible-playbook` est un bug, quelle que soit la version.
 
 ## Quelle version d'ansible-core il suit
 

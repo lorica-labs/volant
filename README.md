@@ -35,7 +35,7 @@ Volant reads the playbooks, roles and inventories you already have, in Ansible's
 *Volant* is French for steering wheel: the thing you drive with. Here, it is what you drive your infrastructure with.
 
 > [!WARNING]
-> Volant is in **pre-alpha**. It runs real playbooks end to end, but not every playbook yet. Most of what it does not support yet is named before it connects to a host. A few gaps are not: see the [known gaps](https://volant.sh/docs/start/compatibility/#known-gaps). The `alpha` in version numbers such as `0.1.0-alpha.14` is how semantic versioning marks a pre-release, not a step past pre-alpha.
+> Volant is in **beta**. It runs real playbooks end to end, but not every playbook yet. Most of what it does not support yet is named before it connects to a host. A few gaps are not: see the [known gaps](https://volant.sh/docs/start/compatibility/#known-gaps). Try it on a test host before a production one.
 
 ## Why it is fast
 

@@ -12,11 +12,11 @@ Volant hat einen Maintainer und einen regelmäßigen externen Mitwirkenden. Jede
 
 ## Wie oft es erscheint
 
-Volant ist im Alpha-Stadium. Zwischen September und Dezember 2026 sind zwölf Versionen erschienen. Jede wird von release-plz vorbereitet und von cargo-dist gebaut, mit einer Prüfsummendatei und einer Herkunftsbescheinigung (provenance attestation) für jedes Archiv. Das [Änderungsprotokoll](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) nennt, was jede Version geändert hat.
+Volant ist im Beta-Stadium. Zwischen September und Dezember 2026 sind dreizehn Versionen erschienen. Jede wird von release-plz vorbereitet und von cargo-dist gebaut, mit einer Prüfsummendatei und einer Herkunftsbescheinigung (provenance attestation) für jedes Archiv. Das [Änderungsprotokoll](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) nennt, was jede Version geändert hat.
 
 Bevor eine Änderung gemergt wird, führt die CI die Testsuite auf Linux und macOS aus, startet Playbooks über SSH gegen echte Container, baut den statischen musl-Controller und vergleicht die Ausgabe der Engine mit Aufzeichnungen aus ansible-core. Die Seite [Tests](/de/docs/project/tests/) beschreibt jeden dieser Schritte.
 
-Solange Volant im Alpha-Stadium ist, kann sich eine Kommandozeilenoption oder eine `[volant]`-Einstellung zwischen zwei Versionen noch ändern, und das Änderungsprotokoll sagt es dann. Ein Playbook, das unter Volant ein anderes Ergebnis liefert als unter `ansible-playbook`, ist ein Fehler, in jeder Version.
+Solange Volant im Beta-Stadium ist, kann sich eine Kommandozeilenoption oder eine `[volant]`-Einstellung zwischen zwei Versionen noch ändern, und das Änderungsprotokoll sagt es dann. Ein Playbook, das unter Volant ein anderes Ergebnis liefert als unter `ansible-playbook`, ist ein Fehler, in jeder Version.
 
 ## Welcher ansible-core-Version es folgt
 

@@ -11,11 +11,11 @@ Volant has one maintainer and a regular outside contributor. Every change, the m
 
 ## How often it ships
 
-Volant is in alpha. Twelve releases shipped between September and December 2026, each one cut by release-plz and built by cargo-dist, with a checksum file and a provenance attestation for every archive. The [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) lists what each release changed.
+Volant is in beta. Thirteen releases shipped between September and December 2026, each one cut by release-plz and built by cargo-dist, with a checksum file and a provenance attestation for every archive. The [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) lists what each release changed.
 
 Before a change merges, CI runs the test suite on Linux and macOS, runs playbooks over SSH against real containers, builds the static musl controller, and compares the engine's output with recordings from ansible-core. [Tests](/docs/project/tests/) describes each of these.
 
-While Volant is in alpha, a command-line option or a `[volant]` setting can still change between releases, and the changelog says so when it happens. A playbook that gives a different result under Volant than under `ansible-playbook` is a bug, whatever the release.
+While Volant is in beta, a command-line option or a `[volant]` setting can still change between releases, and the changelog says so when it happens. A playbook that gives a different result under Volant than under `ansible-playbook` is a bug, whatever the release.
 
 ## Which ansible-core it follows
 

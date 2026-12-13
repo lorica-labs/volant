@@ -136,4 +136,28 @@ impl super::Coordinator<'_> {
             self.frontier.advance(host, reached);
         }
     }
+
+    /// Forgets what was kept about a step the run is past. Kept to the end of the play, it grew
+    /// with every task a host ran. A step a host's frontier has not reached stays marked done.
+    pub(in crate::executor::coordinator) fn retire(
+        &self,
+        index: usize,
+        hosts: &[String],
+        done: &mut HashSet<(String, usize)>,
+        started: &mut HashMap<usize, HashSet<String>>,
+        names: &mut HashMap<(String, usize), String>,
+    ) {
+        started.remove(&index);
+        for host in hosts {
+            let key = (host.clone(), index);
+            names.remove(&key);
+            if self
+                .frontier
+                .get(host)
+                .is_some_and(|&reached| reached >= index)
+            {
+                done.remove(&key);
+            }
+        }
+    }
 }

@@ -1,5 +1,5 @@
 ---
-sourceHash: 623b6e6b3193
+sourceHash: 608162744b77
 title: Volant sous Windows
 description: Ce qu'un contrôleur Windows lance dans WSL, quelle distribution il choisit, et comment il distingue un script d'un fichier de données.
 ---
@@ -34,7 +34,7 @@ ansible-core ne tourne pas sous Windows, donc le helper Python tourne dans la di
 
 L'interpréteur lit le code du helper depuis un pipe : Windows limite une ligne de commande à 32 767 caractères, et ce code est plus long. Les chemins que lit le helper sont traduits selon les règles ci-dessus : les répertoires du playbook et des rôles avec leurs `library/` et `module_utils/`, `ANSIBLE_CONFIG`, `ANSIBLE_COLLECTIONS_PATH` et toute autre variable `ANSIBLE_*` faite de chemins Windows (une liste entrée par entrée, jointe par `:`), les variables de play qui contiennent un chemin du contrôleur comme `playbook_dir` et `role_path`, et le `src` d'un plugin d'action. Vos variables `ANSIBLE_*` parviennent au helper, et aucune autre variable du contrôleur. Un fichier que le helper renvoie pour l'envoyer à un hôte est lu à travers `\\wsl.localhost\<distro>`.
 
-Le helper lit votre projet à travers `/mnt/<lecteur>`, plus lent que le disque propre de la distribution : sur une machine, lire ainsi 1 500 petits fichiers a pris 68 fois plus de temps que depuis Windows. Gardez l'interpréteur et vos collections dans la distribution. Avec la distribution déjà démarrée, le helper a démarré et construit `ping` en 0,4 à 0,5 seconde sur cette machine. Une exécution suivante vérifie dans la distribution, en un seul appel, les fichiers à partir desquels une [union conservée](/fr/docs/internals/python/#le-cache-de-lunion) a été construite.
+Le helper lit votre projet à travers `/mnt/<lecteur>`, plus lent que le disque propre de la distribution : sur une machine, lire ainsi 1 500 petits fichiers a pris 68 fois plus de temps que depuis Windows. Gardez l'interpréteur et vos collections dans la distribution. Avec la distribution déjà démarrée, le helper a démarré et construit `ping` en 0,4 à 0,5 seconde sur cette machine. Une exécution suivante vérifie dans la distribution, en un seul appel, les fichiers à partir desquels une [union conservée](/fr/docs/internals/python/#le-cache-de-lunion) a été construite. Ce même appel vérifie ce que Volant a appris du runtime lors d'une exécution précédente, qu'il garde dans `%LOCALAPPDATA%\volant\cache\wsl-runtime.json`. Une exécution dont l'union est conservée lance `wsl.exe` une fois avant sa première tâche, et une exécution qui construit son union le lance deux fois, dont une pour le helper. Si le runtime a changé ou a été supprimé depuis, Volant interroge à nouveau la distribution.
 
 ## Le runtime géré dans WSL
 

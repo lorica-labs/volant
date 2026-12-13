@@ -1,5 +1,5 @@
 ---
-sourceHash: 623b6e6b3193
+sourceHash: 608162744b77
 title: Windows 上的 Volant
 description: Windows 控制端在 WSL 中运行什么、选择哪个发行版，以及如何区分脚本和数据文件。
 ---
@@ -34,7 +34,7 @@ ansible-core 不能在 Windows 上运行，所以 Python 辅助进程在发行�
 
 解释器从管道读取辅助进程的源码：Windows 把命令行限制在 32,767 个字符，而源码更长。辅助进程读取的路径按上面的规则转换：playbook 和角色的目录及其 `library/` 与 `module_utils/`、`ANSIBLE_CONFIG`、`ANSIBLE_COLLECTIONS_PATH` 以及任何由 Windows 路径组成的其他 `ANSIBLE_*` 变量（列表逐项转换，用 `:` 连接）、保存控制端路径的 play 变量（如 `playbook_dir` 和 `role_path`），以及 action plugin 的 `src`。你的 `ANSIBLE_*` 变量会传给辅助进程，控制端的其他变量都不会。辅助进程交回用于上传的文件，通过 `\\wsl.localhost\<distro>` 读取。
 
-辅助进程通过 `/mnt/<盘符>` 读取你的项目，这比发行版自己的磁盘慢：在一台机器上，这样读取 1,500 个小文件所用的时间是从 Windows 读取的 68 倍。请把解释器和你的 collection 放在发行版里。发行版已经运行时，辅助进程在那台机器上启动并构建 `ping` 用了 0.4 到 0.5 秒。之后的运行会在发行版内用一次调用检查[保留的 union](/zh-cn/docs/internals/python/#union-缓存) 所依据的文件。
+辅助进程通过 `/mnt/<盘符>` 读取你的项目，这比发行版自己的磁盘慢：在一台机器上，这样读取 1,500 个小文件所用的时间是从 Windows 读取的 68 倍。请把解释器和你的 collection 放在发行版里。发行版已经运行时，辅助进程在那台机器上启动并构建 `ping` 用了 0.4 到 0.5 秒。之后的运行会在发行版内用一次调用检查[保留的 union](/zh-cn/docs/internals/python/#union-缓存) 所依据的文件。这次调用同时检查 Volant 在之前的运行中得知的运行时信息，它保存在 `%LOCALAPPDATA%\volant\cache\wsl-runtime.json`。保留了 union 的运行在第一个任务之前只启动一次 `wsl.exe`，需要构建 union 的运行启动两次，其中一次用于辅助进程。如果运行时此后被修改或删除，Volant 会重新询问发行版。
 
 ## WSL 中的托管运行时
 

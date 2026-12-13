@@ -100,6 +100,17 @@ installed) # id
     d=$(root)/$1
     if installed "$d"; then printf '%s\n' "$d"; fi
     ;;
+facts) # id script: the runtimes directory and the distribution, then, when the runtime is
+    # installed, its directory and what the script, run by its interpreter, says of it: nothing
+    # when the interpreter fails, which leaves the rest of the answer standing
+    R=$(root)
+    printf '%s\n%s\n' "$R" "${WSL_DISTRO_NAME:-}"
+    installed "$R/$1" || exit 0
+    printf '%s\n' "$R/$1"
+    said=$("$R/$1/python/bin/python3" -P -c "$2" "$R/$1/python/bin/python3" "$R/$1/RUNTIME.json" </dev/null 2>/dev/null) \
+        && printf '%s\n' "$said"
+    exit 0
+    ;;
 list)
     for d in "$(root)"/*; do if installed "$d"; then basename "$d"; fi; done
     ;;

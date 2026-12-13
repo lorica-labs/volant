@@ -242,6 +242,58 @@ mod script {
         assert!(!lock.exists());
     }
 
+    /// The facts are one operation: the runtimes directory and the distribution, then, once the
+    /// runtime is installed, what its interpreter says of itself.
+    #[test]
+    fn the_facts_are_one_operation() {
+        let distro = Distro::new(&[], &[]);
+        let id = "cpython-x";
+        let ask = || {
+            let out = distro
+                .command("facts", &[id, &facts::script()])
+                .env("WSL_DISTRO_NAME", "Debian")
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+            facts::Facts::parse(id, String::from_utf8_lossy(&out.stdout).trim_end()).unwrap()
+        };
+        let bare = ask();
+        assert_eq!(bare.root, distro.runtimes().display().to_string());
+        assert_eq!(bare.distro.as_deref(), Some("Debian"));
+        assert_eq!(bare.runtime, None);
+
+        let dir = distro.runtimes().join(id);
+        std::fs::create_dir_all(dir.join("python/bin")).unwrap();
+        std::fs::write(dir.join("RUNTIME.json"), "{}").unwrap();
+        let python3 = Command::new("sh")
+            .args(["-c", "command -v python3"])
+            .output()
+            .unwrap();
+        let python3 = String::from_utf8_lossy(&python3.stdout).trim().to_string();
+        std::os::unix::fs::symlink(python3, dir.join("python/bin/python3")).unwrap();
+        let facts = ask();
+        assert_eq!(
+            facts.runtime.as_ref().unwrap().dir,
+            dir.display().to_string()
+        );
+        let python = facts.python().unwrap();
+        assert_eq!(facts.stat(&python).unwrap().found, python);
+        let record = dir.join("RUNTIME.json").display().to_string();
+        assert_eq!(facts.stat(&record).unwrap().len, 2);
+
+        // An interpreter that cannot run leaves the rest of the answer standing.
+        std::fs::write(dir.join("python/bin/python3.broken"), "").unwrap();
+        std::fs::rename(
+            dir.join("python/bin/python3.broken"),
+            dir.join("python/bin/python3"),
+        )
+        .unwrap();
+        let broken = ask();
+        assert_eq!(broken.root, distro.runtimes().display().to_string());
+        let runtime = broken.runtime.unwrap();
+        assert_eq!((runtime.ansible, runtime.stats.len()), (None, 0));
+    }
+
     /// An archive is installed once the controller accepts the record it holds, and left out
     /// when it refuses it.
     #[test]

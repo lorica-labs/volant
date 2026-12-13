@@ -31,11 +31,14 @@ mod sweep;
 
 #[cfg(test)]
 pub use entry::load;
+#[cfg(all(test, windows))]
+pub use entry::unchanged;
 pub use entry::{open, sources_from, store};
 pub use key::{cache_dir, located};
 #[cfg(test)]
 pub use key::{interpreter_without_running, key};
 pub use probe::{recalled, remember};
+pub(crate) use sweep::write_new;
 
 /// The manifest's own version. An entry written in another format is rebuilt, never read.
 ///

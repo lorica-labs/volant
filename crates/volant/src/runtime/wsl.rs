@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
+mod facts;
+
 use super::install::Installed;
 use super::manifest::{Manifest, Wheel};
 
@@ -59,12 +61,14 @@ fn failed(said: &str, status: std::process::ExitStatus) -> String {
     format!("{why} (in the WSL distribution {})", distribution())
 }
 
-/// The distribution, by name, for a message.
+/// The distribution, by name, for a message. Never asks: a failure to ask is said with it.
 fn distribution() -> String {
-    crate::python::crossing::distro_name().map_or_else(
-        || "WSL marks as default".to_string(),
-        |name| format!("'{name}'"),
-    )
+    crate::wsl::distro()
+        .or_else(facts::held_distro)
+        .map_or_else(
+            || "WSL marks as default".to_string(),
+            |name| format!("'{name}'"),
+        )
 }
 
 /// Whether `runtimes` is a directory of the distribution: on Windows, any that is not written the
@@ -83,12 +87,46 @@ pub(crate) fn seen(dir: &Path) -> PathBuf {
     }
 }
 
-/// The runtimes directory in the distribution: `$XDG_DATA_HOME/volant/runtime`, else
-/// `~/.local/share/volant/runtime`, asked once.
-pub(crate) fn root() -> Result<String, String> {
-    static ROOT: OnceLock<Result<String, String>> = OnceLock::new();
-    ROOT.get_or_init(|| run("root", &[])).clone()
+/// The pinned runtime's name, empty when there is none to ask about.
+fn pinned_id() -> String {
+    super::resolve::pinned()
+        .map(Manifest::id)
+        .unwrap_or_default()
 }
+
+/// What the distribution says of itself and of the pinned runtime ([`mod@facts`]).
+pub(crate) fn facts() -> Result<facts::Facts, String> {
+    facts::facts(&pinned_id())
+}
+
+/// The runtimes directory in the distribution: `$XDG_DATA_HOME/volant/runtime`, else
+/// `~/.local/share/volant/runtime`.
+pub(crate) fn root() -> Result<String, String> {
+    facts().map(|facts| facts.root)
+}
+
+/// The name of the distribution WSL starts by default.
+pub(crate) fn default_distro() -> Option<String> {
+    facts().ok()?.distro
+}
+
+/// What the facts read of `path`, when it is the pinned runtime's interpreter, record or
+/// ansible-core: the stat a run would otherwise start the interpreter for.
+pub(crate) fn known_stat(path: &str) -> Option<crate::python::crossing::Stat> {
+    facts().ok()?.stat(path).cloned()
+}
+
+/// Whether `python` imports ansible-core, when it is the pinned runtime's interpreter: asked
+/// with the facts, which are asked again unless this run vouched for them.
+pub(crate) fn imports_ansible(python: &str) -> Option<bool> {
+    if facts().ok()?.python().as_deref() != Some(python) {
+        return None;
+    }
+    let facts = facts::fresh(&pinned_id()).ok()?;
+    Some(facts.python().as_deref() == Some(python) && facts.runtime?.ansible.is_some())
+}
+
+pub(crate) use facts::{unvouched, vouch};
 
 /// The manifest triple of the distribution: its architecture and its C library.
 pub(crate) fn triple() -> Result<String, String> {
@@ -116,6 +154,9 @@ fn runtime(id: &str, dir: &str) -> Installed {
 
 /// The runtime `id`, when it is installed in the distribution.
 pub(crate) fn installed(id: &str) -> Option<Installed> {
+    if id == pinned_id() {
+        return Some(runtime(id, &facts().ok()?.runtime?.dir));
+    }
     let dir = run("installed", &[id]).ok()?;
     (!dir.is_empty()).then(|| runtime(id, &dir))
 }
@@ -137,7 +178,7 @@ pub(crate) fn interpreter(id: &str) -> Option<String> {
 pub(crate) fn install(manifest: &Manifest) -> Result<Installed, String> {
     let args = install_args(manifest, &triple()?)?;
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let dir = talk(command("install", &args), |_, _| Ok(()))?;
+    let dir = talk_and_forget(command("install", &args), |_, _| Ok(()))?;
     Ok(runtime(&manifest.id(), dir.trim()))
 }
 
@@ -178,7 +219,7 @@ fn wheel_args(wheels: &[Wheel], args: &mut Vec<String>) -> Result<(), String> {
 pub(crate) fn extras(id: &str, set: &str, wheels: &[Wheel]) -> Result<(), String> {
     let args = extras_args(id, set, wheels)?;
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    talk(command("extras", &args), |_, _| Ok(())).map(drop)
+    talk_and_forget(command("extras", &args), |_, _| Ok(())).map(drop)
 }
 
 /// The `extras` operation's arguments: the id, the set, the modules it must import, its record
@@ -203,7 +244,7 @@ pub(crate) fn install_from(
 ) -> Result<Installed, String> {
     let id = manifest.id();
     let archive = crate::python::crossing::path_in(&file.to_string_lossy());
-    let said = talk(
+    let said = talk_and_forget(
         command("install-from", &[&id, &archive, &manifest.ansible_core]),
         |record, answer| {
             let verdict = check(record);
@@ -301,17 +342,28 @@ pub(crate) fn talk(
     Err(failed(&kept, status))
 }
 
+/// [`talk`], then the facts dropped: the operation changed the runtime they describe.
+fn talk_and_forget(
+    command: Command,
+    check: impl Fn(&str, &mut dyn std::io::Write) -> Result<(), String>,
+) -> Result<String, String> {
+    let said = talk(command, check);
+    facts::forget();
+    said
+}
+
 /// Deletes the runtime `id` in the distribution, and says whether it was there.
 pub(crate) fn remove(id: &str) -> Result<bool, String> {
-    Ok(run("remove", &[id])? == "removed")
+    let said = run("remove", &[id]);
+    facts::forget();
+    Ok(said? == "removed")
 }
 
 /// Deletes the runtimes directory of the distribution, and returns the runtimes it held.
 pub(crate) fn remove_all() -> Result<Vec<String>, String> {
-    Ok(run("remove-all", &[])?
-        .lines()
-        .map(str::to_string)
-        .collect())
+    let said = run("remove-all", &[]);
+    facts::forget();
+    Ok(said?.lines().map(str::to_string).collect())
 }
 
 /// Packs the runtime `id` into `file`, a controller path, and returns the archive's SHA-256.

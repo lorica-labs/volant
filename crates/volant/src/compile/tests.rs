@@ -1002,7 +1002,7 @@ fn a_graft_puts_in_the_expansion_s_own_steps() {
         1,
         &parent,
         vec![Grafted {
-            expanded,
+            expanded: Box::new(expanded),
             params,
             hosts,
         }],

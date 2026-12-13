@@ -308,8 +308,31 @@ impl Transport {
         self.connect_for("localhost", agents, escalation).await
     }
 
+    /// Whether a link's bytes cross a pipe and no network: a local host, and a container or a
+    /// directory reached through a command of this machine.
+    fn over_pipe(&self) -> bool {
+        match self {
+            Transport::Local => true,
+            Transport::Exec(target) => target.kind != "kubectl",
+            Transport::Ssh(_) | Transport::Ssm(_) | Transport::Python(_) => false,
+        }
+    }
+
     /// [`Transport::connect`] for `host`, the name a local link's `-vvv` lines carry.
     pub async fn connect_for(
+        &self,
+        host: &str,
+        agents: &AgentSource,
+        escalation: Option<&Escalation>,
+    ) -> Result<AgentLink, ConnectError> {
+        let mut link = self.open(host, agents, escalation).await?;
+        if self.over_pipe() {
+            link.blobs().set_over_pipe();
+        }
+        Ok(link)
+    }
+
+    async fn open(
         &self,
         host: &str,
         agents: &AgentSource,

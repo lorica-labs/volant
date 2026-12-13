@@ -437,7 +437,7 @@ fn long_zip() -> Vec<u8> {
 /// The bytes a frame carries, decoded as the agent decodes them.
 fn unpacked(frame: &BlobFrame) -> Vec<u8> {
     match frame.encoding {
-        volant_protocol::BlobEncoding::Raw => frame.bytes.clone(),
+        volant_protocol::BlobEncoding::Raw => frame.bytes.to_vec(),
         volant_protocol::BlobEncoding::Deflate => {
             volant_protocol::encoding::inflate(&frame.bytes, frame.len as usize).unwrap()
         }

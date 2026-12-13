@@ -295,3 +295,17 @@ fn an_embedded_agent_that_cannot_be_extracted_is_not_taken_for_a_missing_one() {
         Ok(None)
     );
 }
+
+/// A staged file crosses a pipe as the very bytes in hand, neither copied nor deflated; over a
+/// network it is deflated.
+#[tokio::test]
+async fn a_staged_file_goes_up_a_pipe_as_it_is() {
+    let bytes = Arc::new(vec![b'a'; 100 * 1024]);
+    let hash = blake3::hash(&bytes).to_hex().to_string();
+    let piped = file_frame(&hash, &bytes, true).await.unwrap();
+    assert_eq!(piped.encoding, BlobEncoding::Raw);
+    assert!(Arc::ptr_eq(&piped.bytes, &bytes));
+    let sent = file_frame(&hash, &bytes, false).await.unwrap();
+    assert_eq!(sent.encoding, BlobEncoding::Deflate);
+    assert!(sent.bytes.len() < bytes.len() / 10);
+}

@@ -204,7 +204,7 @@ mod tests {
     fn a_staged_file_is_not_shared_within_a_round() {
         let blob = |hash: &str| FileBlob {
             hash: hash.into(),
-            body: crate::action_plugins::BlobBody::B64(String::new()),
+            body: crate::action_plugins::BlobBody::Bytes(std::sync::Arc::default()),
         };
         let copy = |hash: &str| Sub {
             module: "copy",

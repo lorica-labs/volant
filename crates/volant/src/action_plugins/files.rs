@@ -5,7 +5,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
 use volant_protocol::TaskResult;
-use volant_protocol::encoding::{b64_encode, sha1_hex, sha1_hex_of};
+use volant_protocol::encoding::{sha1_hex, sha1_hex_of};
 
 use std::collections::BTreeSet;
 
@@ -204,11 +204,7 @@ impl Payload {
         Ok(match self {
             Payload::Bytes(bytes) => FileBlob {
                 hash: blake3::hash(&bytes).to_hex().to_string(),
-                body: if bytes.len() as u64 > ON_DISK_LEN {
-                    BlobBody::Raw(Arc::new(bytes))
-                } else {
-                    BlobBody::B64(b64_encode(&bytes))
-                },
+                body: BlobBody::Bytes(Arc::new(bytes)),
             },
             Payload::Disk(path) => {
                 let mut hasher = blake3::Hasher::new();

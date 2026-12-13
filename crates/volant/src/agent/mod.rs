@@ -22,7 +22,7 @@ mod stand_in;
 
 #[cfg(test)]
 pub use blobs::forget_frames;
-pub use blobs::{BlobFrame, BlobMemory, frame, keep_frame};
+pub use blobs::{BlobFrame, BlobMemory, file_frame, frame, keep_frame};
 pub(crate) use process::Process;
 pub use source::{AgentFile, AgentSource};
 

@@ -126,13 +126,13 @@ pub(super) async fn stage_files<C: AgentChannel>(
     for (arg, blob) in files {
         let before = logs.len();
         let placed_now = match &blob.body {
-            BlobBody::Raw(bytes) => {
+            BlobBody::Bytes(bytes) if bytes.len() as u64 > ON_DISK_LEN => {
                 let len = bytes.len() as u64;
                 place_pieces(link, host, &blob.hash, bytes.as_slice(), len, logs).await
             }
-            // Framed once for every host that is sent the same bytes.
-            BlobBody::B64(b64) => {
-                let frame = crate::agent::frame(&blob.hash, b64);
+            BlobBody::Bytes(bytes) => {
+                let over_pipe = link.memory().over_pipe();
+                let frame = crate::agent::file_frame(&blob.hash, bytes, over_pipe);
                 place_blob(link, host, &blob.hash, frame, true, logs).await
             }
             BlobBody::Disk(path) => match std::fs::File::open(path).and_then(|file| {
@@ -205,7 +205,15 @@ pub(super) async fn put_file_within<C: AgentChannel>(
     let placed = if bytes.len() as u64 > ON_DISK_LEN {
         place_pieces(link, host, &hash, bytes, bytes.len() as u64, logs).await
     } else {
-        let frame = async { Ok(std::sync::Arc::new(BlobFrame::packed(bytes.to_vec()))) };
+        let over_pipe = link.memory().over_pipe();
+        let frame = async move {
+            let bytes = bytes.to_vec();
+            Ok(std::sync::Arc::new(if over_pipe {
+                BlobFrame::raw(bytes)
+            } else {
+                BlobFrame::packed(bytes)
+            }))
+        };
         place_blob(link, host, &hash, frame, true, logs).await
     }
     .map_err(|err| format!("staging the file for '{remote}': {err}"))?;

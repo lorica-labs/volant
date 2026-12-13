@@ -58,7 +58,7 @@ fn a_file_past_the_disk_line_stays_on_disk_unless_vaulted() {
     let payload = Payload::read(&small).unwrap();
     assert_eq!(payload, Payload::Bytes(b"x".to_vec()));
     let blob = payload.clone().blob().unwrap();
-    assert_eq!(blob.body, BlobBody::B64("eA==".into()));
+    assert_eq!(blob.body, BlobBody::Bytes(Arc::new(b"x".to_vec())));
     assert_eq!(blob.hash, blake3::hash(b"x").to_hex().to_string());
     assert_eq!(payload.sha1().unwrap(), sha1_hex(b"x"));
 
@@ -268,8 +268,8 @@ fn the_contained_refusal_names_the_value() {
 fn bytes_past_one_frame_are_staged_as_they_are() {
     let bytes = vec![b'x'; usize::try_from(ON_DISK_LEN).unwrap() + 1];
     let at = bytes.as_ptr();
-    let BlobBody::Raw(staged) = Payload::Bytes(bytes).blob().unwrap().body else {
-        panic!("a large payload is staged raw")
+    let BlobBody::Bytes(staged) = Payload::Bytes(bytes).blob().unwrap().body else {
+        panic!("a large payload is staged from memory")
     };
     assert_eq!(staged.as_ptr(), at);
 }

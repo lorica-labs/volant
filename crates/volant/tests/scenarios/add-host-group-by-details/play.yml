@@ -1,0 +1,9 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - group_by: {key: "h1-x", parents: "p 1"}
+    - add_host: {name: new1, groups: "g-1", foo: bar}
+    - add_host: {name: plain}
+    - debug: {msg: "{{ hostvars.new1.inventory_dir }} {{ hostvars.new1.inventory_file }}"}
+    - debug: {var: groups}
+    - debug: {var: hostvars.plain.group_names}

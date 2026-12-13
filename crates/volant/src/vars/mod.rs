@@ -205,6 +205,9 @@ pub struct VarStore {
     /// taints the render, so the name is shown as it is and never evaluated.
     data_hosts: BTreeSet<String>,
     data_groups: BTreeSet<String>,
+    /// The hosts `add_host` made, which no inventory file holds: their `inventory_file` and
+    /// `inventory_dir` are null.
+    runtime_hosts: BTreeSet<String>,
     extra: Tagged,
     /// What `ansible_forks` reports, which the reference sets from the run's own `forks`.
     forks: usize,

@@ -1,0 +1,5 @@
+# The `-vv` line of `add_host`, the warning for a group name with a character no variable can
+# hold, a new host of no group, and the null `inventory_dir` of a host no file holds.
+args: [-vv, -i, inv.ini, play.yml]
+stderr: true
+needs: [ansible-core]

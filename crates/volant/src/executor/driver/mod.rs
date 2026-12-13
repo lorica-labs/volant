@@ -1263,6 +1263,9 @@ pub(super) async fn drive_host(
                             })
                             .await;
                     }
+                    for (_, result) in &mut results {
+                        driver.show_lines(pos, result).await;
+                    }
                     {
                         let mut vars = store.lock().expect("vars lock");
                         // Before the result is registered: `add_host` marks its own `changed`.

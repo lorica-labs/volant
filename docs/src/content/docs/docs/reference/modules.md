@@ -113,3 +113,5 @@ The controller runs these as the reference's action plugins do: it picks or rend
 | `unarchive` | Extract an archive read on the controller, or one already on the host. |
 | `uri` | Send an HTTP request from the host. |
 | `wait_for_connection` | Wait until the host answers again. |
+
+An empty host name in `add_host`, or an empty group name in `add_host` or `group_by`, fails the task, so `ignore_errors` and `rescue` apply. Ansible stops the whole run there, with exit code 1.

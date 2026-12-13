@@ -109,6 +109,7 @@ impl VarStore {
             cache_failure: None,
             computed: inventory.computed_vars(),
             data_hosts: BTreeSet::new(),
+            runtime_hosts: BTreeSet::new(),
             data_groups: BTreeSet::new(),
             extra,
             forks: crate::config::DEFAULT_FORKS,
@@ -255,6 +256,7 @@ impl VarStore {
     pub fn add_host(&mut self, name: &str, groups: &[String], vars: &Map<String, Value>) -> bool {
         let new = !self.dynamic.groups()["all"].iter().any(|h| h == name);
         if new {
+            self.runtime_hosts.insert(name.to_string());
             self.added_play_hosts.push(name.to_string());
             self.play_grew = true;
             self.shared = None;
@@ -289,6 +291,12 @@ impl VarStore {
             self.dynamic.add_member(name, group);
             self.added
                 .push(Added::Member(name.to_string(), group.clone()));
+        }
+        // The reference reconciles a host of no group into `ungrouped`.
+        if new && groups.iter().all(|g| g == "all") {
+            self.dynamic.add_member(name, "ungrouped");
+            self.added
+                .push(Added::Member(name.to_string(), "ungrouped".to_string()));
         }
         self.inventory_moved();
         for (key, value) in data {

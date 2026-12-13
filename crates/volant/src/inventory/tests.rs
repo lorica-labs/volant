@@ -97,21 +97,29 @@ fn a_pattern_selects_in_inventory_order(#[case] pattern: &str, #[case] want: &[&
     assert_eq!(names(&inv.resolve(pattern).hosts), want, "{pattern}");
 }
 
-/// The controller is an implicit local host outside `all`, under each of its three spellings.
+/// The controller is an implicit local host outside `all`, under each of its three spellings, and
+/// keeps the first one it was named by: a later spelling is the same host.
 #[test]
 fn the_controller_is_an_implicit_local_host() {
-    let inv = Inventory::empty();
     for name in LOCALHOST_NAMES {
+        let inv = Inventory::empty();
         let res = inv.resolve(name);
         assert_eq!(res.hosts.len(), 1, "{name} matched nothing");
         assert_eq!(res.hosts[0].name, name);
         assert_eq!(res.hosts[0].vars["ansible_connection"], json!("local"));
         assert!(res.unmatched.is_empty(), "{name}: {:?}", res.unmatched);
+        for other in LOCALHOST_NAMES {
+            assert_eq!(
+                names(&inv.resolve(other).hosts),
+                [name],
+                "{name} then {other}"
+            );
+        }
+        assert!(
+            inv.resolve("all").hosts.is_empty(),
+            "implicit localhost is not part of all"
+        );
     }
-    assert!(
-        inv.resolve("all").hosts.is_empty(),
-        "implicit localhost is not part of all"
-    );
 }
 
 /// An unlisted spelling of the controller means the first controller host the inventory defines,

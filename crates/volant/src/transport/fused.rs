@@ -19,7 +19,7 @@ use std::io::Write as _;
 
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 
 use crate::agent::{AgentLink, AgentSource};
 use crate::spawn::SpawnAlone as _;
@@ -144,14 +144,39 @@ enum Then {
 }
 
 impl Held {
-    fn new(mut pipe: impl AsyncRead + Send + Unpin + 'static) -> Held {
+    fn new(pipe: impl AsyncRead + Send + Unpin + 'static) -> Held {
+        Held::watching(pipe, "").0
+    }
+
+    /// A held stderr, and the count of the times `prompt` appeared on it, [`forget`](Held::forget)
+    /// or not. An empty `prompt` is never counted.
+    fn watching(
+        mut pipe: impl AsyncRead + Send + Unpin + 'static,
+        prompt: &'static str,
+    ) -> (Held, watch::Receiver<usize>) {
         let (tx, mut rx) = oneshot::channel();
+        let (seen, prompts) = watch::channel(0);
         let held = std::sync::Arc::new(Mutex::new(Vec::new()));
         let (kept, forwarded) = (std::sync::Arc::clone(&held), std::sync::Arc::clone(&held));
-        let keep = move |bytes: &[u8]| {
+        // The end of what was read, too short to hold a whole prompt: one split between two reads
+        // is still counted once.
+        let mut tail = Vec::new();
+        let mut keep = move |bytes: &[u8]| {
             kept.lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .extend_from_slice(bytes);
+            if prompt.is_empty() {
+                return;
+            }
+            tail.extend_from_slice(bytes);
+            let found = tail
+                .windows(prompt.len())
+                .filter(|w| *w == prompt.as_bytes())
+                .count();
+            if found > 0 {
+                seen.send_modify(|n| *n += found);
+            }
+            tail.drain(..tail.len().saturating_sub(prompt.len() - 1));
         };
         let task = tokio::spawn(async move {
             let mut chunk = [0u8; 4096];
@@ -179,7 +204,7 @@ impl Held {
                 let _ = std::io::stderr().write_all(&chunk[..n]);
             }
         });
-        Held(tx, task, held)
+        (Held(tx, task, held), prompts)
     }
 
     /// Drops what was held so far: what `ssh` and the command said before the agent started,

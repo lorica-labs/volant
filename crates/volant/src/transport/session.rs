@@ -291,9 +291,9 @@ impl SshTarget {
             .map_err(|e| ConnectError::Unreachable(format!("{e:#}")))
     }
 
-    /// How long `su` may stay silent before the link is given up: the connection timeout and
+    /// How long `su`, or a `sudo` asked in one `ssh`, may stay silent before the link is given up: the connection timeout and
     /// two seconds, the reference's own measure for the same wait.
-    fn escalation_timeout(&self) -> Duration {
+    pub(super) fn escalation_timeout(&self) -> Duration {
         self.connect_timeout + Duration::from_secs(2)
     }
 

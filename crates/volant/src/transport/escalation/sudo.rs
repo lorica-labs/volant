@@ -16,19 +16,42 @@ use super::super::shell::single_quoted;
 /// cached, `-S` does not read stdin at all, and the password written there would be read by the
 /// agent as the first bytes of its first frame. `-k` drops that cached authentication, so `-S`
 /// always consumes exactly the one line written for it.
+///
+/// `-S -p <prompt>` is the form of a link opened in one `ssh` with a password to offer, before
+/// anything is known of the host's `sudo`. Its prompt is [`sudo_prompt`], which `sudo` writes on
+/// stderr when, and only when, it reads a password; the controller writes the password once it
+/// sees that prompt, and a `sudo` that needs none starts the command without a word. A second
+/// prompt is the first password refused.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(in crate::transport) enum SudoForm {
     NoPrompt,
     ReadStdin,
+    Prompted,
 }
 
 impl SudoForm {
-    fn flags(self) -> &'static [&'static str] {
+    fn flags(self) -> Vec<&'static str> {
         match self {
-            SudoForm::NoPrompt => &["-n"],
-            SudoForm::ReadStdin => &["-k", "-S", "-p", ""],
+            SudoForm::NoPrompt => vec!["-n"],
+            SudoForm::ReadStdin => vec!["-k", "-S", "-p", ""],
+            SudoForm::Prompted => vec!["-S", "-p", sudo_prompt()],
         }
     }
+
+    /// The form a link opened in one `ssh` starts with: it asks for the password it has to offer.
+    pub(in crate::transport) fn in_one(escalation: &Escalation) -> SudoForm {
+        match escalation.password {
+            Some(_) => SudoForm::Prompted,
+            None => SudoForm::NoPrompt,
+        }
+    }
+}
+
+/// The prompt of [`SudoForm::Prompted`]: a word no host prints by chance, the same for the whole
+/// run, without the `%` that `sudo` would expand.
+pub(in crate::transport) fn sudo_prompt() -> &'static str {
+    static PROMPT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PROMPT.get_or_init(|| become_success().replacen("BECOME-SUCCESS", "SUDO-PROMPT", 1))
 }
 
 /// One escalation and the `sudo` form settled for it, or `None` for a link that does not
@@ -38,12 +61,12 @@ type Escalated<'a> = Option<(&'a Escalation, SudoForm)>;
 /// The `sudo` password, as the bytes written to the child before any frame. Built here and
 /// nowhere else, so the only thing that ever holds it is a `Vec<u8>` on its way to a pipe.
 ///
-/// Nothing is written unless the probe settled on the form that reads stdin. A `sudo` that
-/// needs no authentication leaves the line on the pipe, where the agent reads it as its first
-/// frame header and then never answers.
+/// Nothing is written for the form that never reads stdin. A `sudo` that needs no
+/// authentication leaves the line on the pipe, where the agent reads it as its first frame
+/// header and then never answers; [`SudoForm::Prompted`] writes it only after `sudo` asked.
 pub(in crate::transport) fn preamble(escalated: Escalated<'_>) -> Option<Vec<u8>> {
     let (escalation, form) = escalated?;
-    if form != SudoForm::ReadStdin {
+    if form == SudoForm::NoPrompt {
         return None;
     }
     let password = escalation.password.as_ref()?;
@@ -67,12 +90,12 @@ fn sudo_words(escalation: &Escalation, form: SudoForm) -> Vec<String> {
     };
     match &escalation.flags {
         None => words.push("-H".to_string()),
-        Some(flags) if form == SudoForm::ReadStdin => {
+        Some(flags) if form != SudoForm::NoPrompt => {
             words.extend(flags.iter().filter_map(|flag| interactive(flag)));
         }
         Some(flags) => words.extend(flags.iter().cloned()),
     }
-    words.extend(form.flags().iter().map(ToString::to_string));
+    words.extend(form.flags().into_iter().map(ToString::to_string));
     words
 }
 

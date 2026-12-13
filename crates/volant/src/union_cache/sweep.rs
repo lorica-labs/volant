@@ -10,7 +10,7 @@ use std::time::SystemTime;
 use super::STALE;
 
 /// `bytes` to `dir/name`, through a temporary file only this user can read.
-pub(super) fn write_new(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_new(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     static UNIQUE: AtomicU64 = AtomicU64::new(0);
     let tmp = dir.join(format!(
         "{name}.tmp.{}.{}",

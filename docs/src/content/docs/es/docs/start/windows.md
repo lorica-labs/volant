@@ -1,5 +1,5 @@
 ---
-sourceHash: 623b6e6b3193
+sourceHash: 608162744b77
 title: Volant en Windows
 description: Qué ejecuta un controlador Windows en WSL, qué distribución elige y cómo distingue un script de un archivo de datos.
 ---
@@ -34,7 +34,7 @@ ansible-core no funciona en Windows, así que el helper de Python se ejecuta en 
 
 El intérprete lee el código del helper desde un pipe: Windows limita una línea de comandos a 32.767 caracteres, y ese código es más largo. Las rutas que lee el helper se traducen con las reglas de arriba: los directorios del playbook y de los roles con sus `library/` y `module_utils/`, `ANSIBLE_CONFIG`, `ANSIBLE_COLLECTIONS_PATH` y cualquier otra variable `ANSIBLE_*` hecha de rutas de Windows (una lista entrada por entrada, unida con `:`), las variables de play que guardan una ruta del controlador, como `playbook_dir` y `role_path`, y el `src` de un plugin de acción. Tus variables `ANSIBLE_*` llegan al helper, y ninguna otra variable del controlador. Un archivo que el helper devuelve para subirlo se lee a través de `\\wsl.localhost\<distro>`.
 
-El helper lee tu proyecto a través de `/mnt/<unidad>`, que es más lento que el disco propio de la distribución: en una máquina, leer así 1.500 archivos pequeños tardó 68 veces más que leerlos desde Windows. Mantén el intérprete y tus colecciones dentro de la distribución. Con la distribución ya en marcha, el helper arrancó y construyó `ping` en 0,4 a 0,5 segundos en esa máquina. Una ejecución posterior comprueba dentro de la distribución, en una sola llamada, los archivos con los que se construyó una [union guardada](/es/docs/internals/python/#la-caché-de-la-union).
+El helper lee tu proyecto a través de `/mnt/<unidad>`, que es más lento que el disco propio de la distribución: en una máquina, leer así 1.500 archivos pequeños tardó 68 veces más que leerlos desde Windows. Mantén el intérprete y tus colecciones dentro de la distribución. Con la distribución ya en marcha, el helper arrancó y construyó `ping` en 0,4 a 0,5 segundos en esa máquina. Una ejecución posterior comprueba dentro de la distribución, en una sola llamada, los archivos con los que se construyó una [union guardada](/es/docs/internals/python/#la-caché-de-la-union). Esa misma llamada comprueba lo que Volant supo del runtime en una ejecución anterior, que guarda en `%LOCALAPPDATA%\volant\cache\wsl-runtime.json`. Una ejecución con la union guardada arranca `wsl.exe` una vez antes de su primera tarea, y una que construye su union lo arranca dos veces, una de ellas para el helper. Si el runtime cambió o se eliminó desde entonces, Volant vuelve a preguntar a la distribución.
 
 ## El runtime gestionado en WSL
 

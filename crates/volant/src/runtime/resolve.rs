@@ -297,8 +297,14 @@ pub(crate) fn has_ansible(python: &str) -> bool {
 }
 
 /// [`imports`] of `ansible`, taken from the union cache's directory while a yes kept there still
-/// stands, and kept there when it is a yes: see `union_cache::probe`.
+/// stands, and kept there when it is a yes: see `union_cache::probe`. On Windows the pinned
+/// runtime's answer comes with the runtime's facts (`wsl::facts`), in the same start of `wsl.exe`.
 fn imports_ansible(python: &str) -> bool {
+    if cfg!(windows)
+        && let Some(known) = super::wsl::imports_ansible(python)
+    {
+        return known;
+    }
     let dir = crate::union_cache::cache_dir();
     if dir
         .as_deref()

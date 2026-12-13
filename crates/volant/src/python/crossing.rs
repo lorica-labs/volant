@@ -6,7 +6,6 @@
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 
 use serde_json::{Map, Value};
 
@@ -157,22 +156,9 @@ fn env_value(value: &str) -> String {
 }
 
 /// The distribution the helper runs in, by name: the one named, else the one WSL starts by
-/// default, asked once.
+/// default, as the runtime's facts say it.
 pub(crate) fn distro_name() -> Option<String> {
-    static DEFAULT: OnceLock<Option<String>> = OnceLock::new();
-    crate::wsl::distro().or_else(|| {
-        DEFAULT
-            .get_or_init(|| {
-                let out = crate::wsl::command(None, None, "printenv", &["WSL_DISTRO_NAME"], &[])
-                    .stdin(Stdio::null())
-                    .output()
-                    .ok()
-                    .filter(|out| out.status.success())?;
-                let name = String::from_utf8(out.stdout).ok()?;
-                Some(name.trim().to_string()).filter(|name| !name.is_empty())
-            })
-            .clone()
-    })
+    crate::wsl::distro().or_else(crate::runtime::wsl::default_distro)
 }
 
 /// What [`stat`] reports of a file or a directory: the path it was found at, where its links lead, its size and
@@ -186,6 +172,24 @@ pub(crate) struct Stat {
     pub(crate) script: bool,
 }
 
+/// A Python `stat(paths)` that lists each path's [`Stat`] as a JSON array, `None` for a path that
+/// is not there.
+pub(crate) const STAT: &str = "import json, os, shutil, sys\n\
+    def stat(paths):\n\
+    \x20   out = []\n\
+    \x20   for p in paths:\n\
+    \x20       f = p if '/' in p else shutil.which(p)\n\
+    \x20       try:\n\
+    \x20           s = os.stat(f)\n\
+    \x20           head = b''\n\
+    \x20           if os.path.isfile(f):\n\
+    \x20               with open(f, 'rb') as h:\n\
+    \x20                   head = h.read(2)\n\
+    \x20           out.append([f, os.path.realpath(f), s.st_size, s.st_mtime_ns, head == b'#!'])\n\
+    \x20       except (OSError, TypeError):\n\
+    \x20           out.append(None)\n\
+    \x20   return out\n";
+
 /// Reads each path's [`Stat`] as the helper would, run under `python` in the distribution: the
 /// files it reads there are Linux files, which the controller cannot `stat` through the
 /// `\\wsl.localhost` share (its symbolic links do not resolve and its mtimes are not the ones
@@ -193,23 +197,10 @@ pub(crate) struct Stat {
 /// interpreter did not answer; a path that is not there is `None` in the list.
 pub(crate) fn stat(python: &str, paths: &[&str]) -> Option<Vec<Option<Stat>>> {
     use std::io::Write as _;
-    const SCRIPT: &str = "import json, os, shutil, sys\n\
-        out = []\n\
-        for p in json.load(sys.stdin):\n\
-        \x20   f = p if '/' in p else shutil.which(p)\n\
-        \x20   try:\n\
-        \x20       s = os.stat(f)\n\
-        \x20       head = b''\n\
-        \x20       if os.path.isfile(f):\n\
-        \x20           with open(f, 'rb') as h:\n\
-        \x20               head = h.read(2)\n\
-        \x20       out.append([f, os.path.realpath(f), s.st_size, s.st_mtime_ns, head == b'#!'])\n\
-        \x20   except (OSError, TypeError):\n\
-        \x20       out.append(None)\n\
-        sys.stdout.write(json.dumps(out))\n";
+    let script = format!("{STAT}sys.stdout.write(json.dumps(stat(json.load(sys.stdin))))\n");
     // `-I` rather than `-P`, which needs 3.11: nothing of the working directory or of `PYTHON*`
     // decides what this script imports.
-    let mut child = command(python, &["-I", "-c", SCRIPT], &[])
+    let mut child = command(python, &["-I", "-c", &script], &[])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -228,7 +219,8 @@ pub(crate) fn stat(python: &str, paths: &[&str]) -> Option<Vec<Option<Stat>>> {
     (answer.len() == paths.len()).then(|| answer.iter().map(stat_of).collect())
 }
 
-fn stat_of(value: &Value) -> Option<Stat> {
+/// One [`Stat`] of the list [`STAT`] writes.
+pub(crate) fn stat_of(value: &Value) -> Option<Stat> {
     let [found, real, len, mtime_ns, script] = value.as_array()?.as_slice() else {
         return None;
     };

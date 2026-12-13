@@ -54,6 +54,12 @@ pub fn launcher_env(names: &[&str]) -> Vec<(String, String)> {
     ]
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The commands [`command`] built on this thread: each is one start of `wsl.exe`.
+    pub(crate) static STARTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// `program args` in the distribution, in `dir` (a Windows path, translated), with `env` set
 /// for the program and nothing else of the controller's environment.
 pub fn command(
@@ -66,6 +72,8 @@ pub fn command(
     let dir = dir.and_then(|dir| linux_path(&dir.to_string_lossy()));
     let argv = exec_prefix(distro, dir.as_deref());
     let names: Vec<&str> = env.iter().map(|(name, _)| *name).collect();
+    #[cfg(test)]
+    STARTS.with(|starts| starts.set(starts.get() + 1));
     let mut command = Command::new(&argv[0]);
     command
         .args(&argv[1..])

@@ -335,22 +335,30 @@ def union(modules):
 # so one rewritten in between shows a newer mtime than the one kept here, never an older one.
 TRACKED = {}
 
+# The paths `track` found absent. Each collection is looked for under every base, three files
+# each, and an absent one walks up to the same directories: on a Windows controller the bases
+# beside the playbook are on a Windows drive, where a stat from WSL costs about 2 ms.
+ABSENT = set()
+
 
 def track(path):
     """Records `path`, or, when it does not exist, the nearest directory above it that does:
-    creating the path later adds an entry to that directory, which moves its mtime."""
+    creating the path later adds an entry to that directory, which moves its mtime. A path
+    recorded already keeps the stat it was read with, taken before anything read the file."""
     path = os.path.abspath(path)
-    while True:
-        try:
-            st = os.stat(path)
-        except OSError:
-            parent = os.path.dirname(path)
-            if parent == path:
+    while path not in TRACKED:
+        if path not in ABSENT:
+            try:
+                st = os.stat(path)
+            except OSError:
+                ABSENT.add(path)
+            else:
+                TRACKED[path] = (st.st_size, st.st_mtime_ns)
                 return
-            path = parent
-            continue
-        TRACKED[path] = (st.st_size, st.st_mtime_ns)
-        return
+        parent = os.path.dirname(path)
+        if parent == path:
+            return
+        path = parent
 
 
 def track_core():

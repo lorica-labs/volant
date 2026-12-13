@@ -87,7 +87,10 @@ fn interpreter_at(path: PathBuf) -> Option<InterpreterId> {
 fn interpreter_in_wsl(path: PathBuf) -> Option<InterpreterId> {
     let python = path.to_str()?;
     let linux = crate::python::crossing::interpreter(python).1;
-    let found = crate::python::crossing::stat(python, &[linux])?.pop()??;
+    let found = match crate::runtime::wsl::known_stat(linux) {
+        Some(found) => found,
+        None => crate::python::crossing::stat(python, &[linux])?.pop()??,
+    };
     (!found.script).then(|| InterpreterId {
         real: found.real.into(),
         len: found.len,

@@ -155,8 +155,9 @@ fn parse(
 /// Whether every source still has the size and mtime it was read with. On Windows the sources
 /// the helper names are Linux files it read in WSL, and are read there, all in one start of the
 /// interpreter: through `\\wsl.localhost` their links do not resolve and their mtimes are not
-/// the ones Linux reads.
-fn unchanged(sources: &[Source], interpreter: &Path) -> bool {
+/// the ones Linux reads. The same start reads again the files that vouch for the runtime's facts
+/// kept by an earlier run (`runtime::wsl::facts`).
+pub fn unchanged(sources: &[Source], interpreter: &Path) -> bool {
     let (linux, here): (Vec<&Source>, Vec<&Source>) = sources.iter().partition(|source| {
         cfg!(windows)
             && !crate::python::crossing::is_windows_absolute(&source.path.to_string_lossy())
@@ -170,7 +171,8 @@ fn unchanged(sources: &[Source], interpreter: &Path) -> bool {
     if linux.is_empty() {
         return true;
     }
-    let (Some(python), Some(paths)) = (
+    let facts = crate::runtime::wsl::unvouched();
+    let (Some(python), Some(mut paths)) = (
         interpreter.to_str(),
         linux
             .iter()
@@ -179,7 +181,15 @@ fn unchanged(sources: &[Source], interpreter: &Path) -> bool {
     ) else {
         return false;
     };
-    crate::python::crossing::stat(python, &paths).is_some_and(|found| {
+    paths.extend(facts.iter().map(|stat| stat.found.as_str()));
+    let found = crate::python::crossing::stat(python, &paths);
+    if !facts.is_empty() {
+        let now = found
+            .as_deref()
+            .map_or(&[][..], |found| &found[linux.len()..]);
+        crate::runtime::wsl::vouch(&facts, now);
+    }
+    found.is_some_and(|found| {
         found.iter().zip(&linux).all(|(now, source)| {
             now.as_ref()
                 .is_some_and(|now| now.len == source.len && now.mtime_ns == source.mtime_ns)

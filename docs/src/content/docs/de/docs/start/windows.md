@@ -1,5 +1,5 @@
 ---
-sourceHash: 623b6e6b3193
+sourceHash: 608162744b77
 title: Volant unter Windows
 description: Was ein Windows-Controller in WSL startet, welche Distribution er wählt und wie er ein Skript von einer Datendatei unterscheidet.
 ---
@@ -34,7 +34,7 @@ ansible-core läuft nicht unter Windows, daher läuft der Python-Helfer in der D
 
 Der Interpreter liest den Quelltext des Helfers aus einer Pipe: Windows begrenzt eine Befehlszeile auf 32.767 Zeichen, und der Quelltext ist länger. Die Pfade, die der Helfer liest, werden nach den Regeln oben übersetzt: die Verzeichnisse des Playbooks und der Rollen mit ihren `library/` und `module_utils/`, `ANSIBLE_CONFIG`, `ANSIBLE_COLLECTIONS_PATH` und jede andere `ANSIBLE_*`-Variable aus Windows-Pfaden (eine Liste Eintrag für Eintrag, mit `:` verbunden), die Play-Variablen, die einen Controller-Pfad enthalten, wie `playbook_dir` und `role_path`, und das `src` eines Action-Plugins. Ihre `ANSIBLE_*`-Variablen erreichen den Helfer, keine andere Variable des Controllers. Eine Datei, die der Helfer zum Hochladen zurückgibt, wird über `\\wsl.localhost\<distro>` gelesen.
 
-Der Helfer liest Ihr Projekt über `/mnt/<Laufwerk>`, was langsamer ist als die eigene Platte der Distribution: Auf einem Rechner dauerte das Lesen von 1.500 kleinen Dateien auf diesem Weg 68-mal so lange wie von Windows aus. Halten Sie den Interpreter und Ihre Collections in der Distribution. Bei bereits laufender Distribution startete der Helfer auf diesem Rechner und baute `ping` in 0,4 bis 0,5 Sekunden. Ein späterer Lauf prüft die Dateien, aus denen eine [aufbewahrte Union](/de/docs/internals/python/#der-union-cache) gebaut wurde, in der Distribution, mit einem Aufruf.
+Der Helfer liest Ihr Projekt über `/mnt/<Laufwerk>`, was langsamer ist als die eigene Platte der Distribution: Auf einem Rechner dauerte das Lesen von 1.500 kleinen Dateien auf diesem Weg 68-mal so lange wie von Windows aus. Halten Sie den Interpreter und Ihre Collections in der Distribution. Bei bereits laufender Distribution startete der Helfer auf diesem Rechner und baute `ping` in 0,4 bis 0,5 Sekunden. Ein späterer Lauf prüft die Dateien, aus denen eine [aufbewahrte Union](/de/docs/internals/python/#der-union-cache) gebaut wurde, in der Distribution, mit einem Aufruf. Derselbe Aufruf prüft, was Volant bei einem früheren Lauf über die Runtime erfahren hat und in `%LOCALAPPDATA%\volant\cache\wsl-runtime.json` aufbewahrt. Ein Lauf mit aufbewahrter Union startet `wsl.exe` vor seinem ersten Task einmal, ein Lauf, der seine Union baut, zweimal, einmal davon für den Helfer. Hat sich die Runtime seitdem geändert oder wurde sie entfernt, fragt Volant die Distribution erneut.
 
 ## Die verwaltete Runtime in WSL
 

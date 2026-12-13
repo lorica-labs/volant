@@ -265,6 +265,11 @@ async fn play_batches(
         // After the `vars_files`: measured on ansible-core 2.19.12, an entry that renders to a
         // number or does not render at all stops the run before the banner, with nothing on
         // stdout.
+        state
+            .vars
+            .lock()
+            .expect("vars lock")
+            .warn_reserved_names(&batch_hosts);
         out.play_of(play);
         // A cache file the run could not read stops it here, after the banner: warning, error,
         // exit 1, no recap.

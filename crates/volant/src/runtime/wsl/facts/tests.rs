@@ -65,7 +65,7 @@ fn kept_facts_stand_only_while_every_file_is_as_it_was() {
 #[test]
 fn kept_facts_ride_on_the_start_that_checks_the_union() {
     use crate::union_cache::{Source, unchanged};
-    let python = crate::testing::python3();
+    let python = crate::testing::python3().expect("an interpreter of 3.11 or later");
     let found = crate::python::crossing::stat(&python, &["/etc/os-release", "/bin/sh"])
         .expect("the interpreter answers");
     let [Some(source), Some(shell)] = found.as_slice() else {

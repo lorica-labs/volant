@@ -115,7 +115,9 @@ fn the_interpreter_stats_the_files_it_was_asked_about() {
     let here = crate::union_cache::Source::now(&file).unwrap();
     let file = path_in(file.to_str().unwrap());
     let missing = path_in(tmp.path().join("missing.py").to_str().unwrap());
-    let python = crate::testing::python3();
+    let Some(python) = crate::testing::python3() else {
+        return;
+    };
     let found = stat(&python, &[&file, &missing, "python3"]).expect("python3 answers");
     let first = found[0].as_ref().expect("the file is there");
     assert_eq!((first.len, first.mtime_ns), (here.len, here.mtime_ns));
@@ -177,7 +179,7 @@ fn on_windows_the_helper_starts_in_wsl_with_its_paths_translated() {
 #[ignore = "needs ansible-core 2.19.12 under VOLANT_TEST_PYTHON"]
 fn a_real_helper_builds_a_union_and_runs_a_filter() {
     use crate::bridge::{Bridge, PluginKind};
-    let python = crate::testing::python3();
+    let python = crate::testing::python3().expect("an interpreter of 3.11 or later");
     let started = std::time::Instant::now();
     let mut builder = crate::python::PythonBuilder::under(&python).expect("the helper starts");
     let (union, traced) = builder.union(&["ping".into()]).expect("ping builds");

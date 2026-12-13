@@ -345,7 +345,8 @@ impl Inventory {
         Ok(())
     }
 
-    /// `all`'s children: `ungrouped`, then the groups no other group holds.
+    /// `all`'s children: `ungrouped`, the groups a source put under `all` itself, then the groups
+    /// no other group holds, which the reference attaches once every source is read.
     pub(super) fn top_groups(&self) -> Vec<String> {
         let nested: HashSet<&str> = self
             .groups
@@ -353,12 +354,18 @@ impl Inventory {
             .filter(|g| g.name != "all")
             .flat_map(|g| g.children.iter().map(String::as_str))
             .collect();
+        let explicit = self
+            .group("all")
+            .map(|g| g.children.as_slice())
+            .unwrap_or_default();
         let mut top = vec!["ungrouped".to_string()];
+        top.extend(explicit.iter().filter(|c| *c != "ungrouped").cloned());
         top.extend(
             self.groups
                 .iter()
                 .map(|g| g.name.clone())
-                .filter(|n| n != "all" && n != "ungrouped" && !nested.contains(n.as_str())),
+                .filter(|n| n != "all" && n != "ungrouped" && !nested.contains(n.as_str()))
+                .filter(|n| !explicit.contains(n)),
         );
         top
     }

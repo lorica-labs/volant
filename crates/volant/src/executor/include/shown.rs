@@ -46,6 +46,24 @@ impl Shown {
     }
 }
 
+/// Adds the loop's keys to a skipped item's result. Measured on ansible-core 2.19.12: its line
+/// holds them as a task's does, `-vv` showing `"ansible_loop_var": "item"` and `"item": 1`.
+pub(super) fn loop_keys(
+    task: &PlayTask,
+    item: &crate::executor::prepare::Item,
+    r: &mut TaskResult,
+) {
+    let Some(element) = &item.element else {
+        return;
+    };
+    crate::executor::report::item_keys(task, &mut r.0, element);
+    if let Some(name) = &task.index_var
+        && let Some(index) = item.vars.get(name)
+    {
+        r.0.insert(name.clone(), index.clone());
+    }
+}
+
 /// The `[ERROR]` block of one item's line, when it has one.
 pub(super) fn item_error(
     item: &Shown,

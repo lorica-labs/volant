@@ -42,9 +42,12 @@ jobs:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       # The Python helper and the managed runtime run in WSL, as for a Windows user. Debian 13
       # has Python 3.13: the helper needs 3.11 or newer. The runtime install downloads with curl.
+      # WSL 1 shares the network of Windows, so `localhost` in WSL is the runner's own WinRM;
+      # under WSL 2 it is the distribution's.
       - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
         with:
           distribution: Debian-13
+          wsl-version: 1
           additional-packages: python3 curl
       # Everything the later steps print goes to this file too, which the last step searches for
       # the passwords before the runner masks them.

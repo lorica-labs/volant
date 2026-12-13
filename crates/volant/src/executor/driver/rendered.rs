@@ -5,14 +5,16 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use serde_json::Value;
 use tokio::sync::mpsc;
+use volant_protocol::TaskResult;
 
 use crate::compile::{Compiled, Step, StepKind};
 use crate::template::{Templar, TemplateError};
 use crate::vars::VarStore;
 
 use super::super::coordinator::{Event, Progress};
-use super::super::prepare::{PlayPlan, Prepared, hide_after_failure, resolve};
+use super::super::prepare::{Item, PlayPlan, Prepared, hide_after_failure, resolve};
 
 /// The steps of the batch in hand whose keywords were rendered for this host, by position. A
 /// step with nothing to render is not in it.
@@ -222,4 +224,24 @@ pub(super) fn failed_view(
         }
     }
     view
+}
+
+/// The results of a task whose `when` left every item out: the result a `break_when` decided for
+/// an item, or its skip. Measured on ansible-core 2.19.12: a skipped item's result holds the
+/// `index_var` value and, in an `extended` loop, `ansible_loop`, as a run item's does.
+pub(super) fn skipped_results(
+    task: &crate::playbook::PlayTask,
+    items: Vec<Item>,
+    decided: Vec<Option<TaskResult>>,
+    templar: &Templar,
+) -> Vec<(Option<Value>, TaskResult)> {
+    items
+        .into_iter()
+        .zip(decided)
+        .map(|(mut item, r)| {
+            let mut r = r.or(item.skipped.take()).unwrap_or_default();
+            crate::executor::report::loop_keys(task, &item, &mut r, templar);
+            (item.element, r)
+        })
+        .collect()
 }

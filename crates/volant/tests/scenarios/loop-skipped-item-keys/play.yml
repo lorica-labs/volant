@@ -1,0 +1,13 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: {msg: "{{ item }}"}
+      loop: [a, b]
+      loop_control: {index_var: idx}
+      when: false
+    - command: echo {{ z }}
+      loop: [a]
+      loop_control: {loop_var: z, index_var: i, extended: true, extended_allitems: false}
+      when: false
+      register: r
+    - debug: {msg: "{{ r.results[0] }}"}

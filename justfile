@@ -1115,8 +1115,9 @@ corpus-report:
 # - `mixed`: 20 tasks of `set_fact`, `debug`, `when` and templated values.
 # Each runs three times; the median of the peak resident size is checked. The runs are pinned to
 # four CPUs so the runtime starts the same number of workers on every machine. The bounds are the
-# medians measured on the commit that set them, plus about 20%: raising one needs a reason in the
-# pull request that does it, and a pull request that lowers memory lowers them. Linux only.
+# medians the CI runner measured on the commit that set them, plus about 20%: raising one needs a
+# reason in the pull request that does it, and a pull request that lowers memory lowers them.
+# Linux only.
 #
 # Check the controller's memory: `just heap-budget [controller]`
 heap-budget volant="target/release/volant":
@@ -1125,7 +1126,7 @@ heap-budget volant="target/release/volant":
     volant="$(realpath "{{volant}}")"
     # The agent next to the controller, as a release build leaves it, unless the caller names one.
     export VOLANT_AGENT_DIR="$(realpath "${VOLANT_AGENT_DIR:-$(dirname "$volant")}")"
-    declare -A bound=([hostvars]=107 [roles]=73 [registered]=610 [mixed]=60)
+    declare -A bound=([hostvars]=112 [roles]=74 [registered]=560 [mixed]=66)
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     inventory() {

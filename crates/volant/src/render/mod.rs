@@ -147,7 +147,7 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// [`auto`] over stdout, or over the file this thread's test set in [`STDOUT`].
+/// [`auto`] over stdout, or in a test over the file its thread set in `STDOUT`.
 fn stdout_auto(choice: ColorChoice) -> (Box<dyn Write>, bool) {
     #[cfg(test)]
     if let Some(file) = STDOUT.with_borrow(|file| file.as_ref().map(std::fs::File::try_clone)) {

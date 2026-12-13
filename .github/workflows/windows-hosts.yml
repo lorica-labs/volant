@@ -64,18 +64,22 @@ jobs:
       # with Basic and Negotiate, unencrypted messages refused so NTLM's message encryption is
       # what runs, and over HTTPS on 5986 with a self-signed certificate.
       - name: Accounts and WinRM listeners
-        shell: pwsh
+        # Windows PowerShell: its Enable-PSRemoting registers the endpoint psrp connects to,
+        # where PowerShell 7's registers only its own.
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           function New-Password {
-            'Vt1!' + ([Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18)) -replace '[+/=]', 'x')
+            $bytes = New-Object byte[] 18
+            [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+            'Vt1!' + ([Convert]::ToBase64String($bytes) -replace '[+/=]', 'x')
           }
           $admin = New-Password
           $runas = New-Password
           Write-Output "::add-mask::$admin"
           Write-Output "::add-mask::$runas"
-          "VOLANT_WIN_PASSWORD=$admin" >> $env:GITHUB_ENV
-          "VOLANT_WIN_RUNAS_PASSWORD=$runas" >> $env:GITHUB_ENV
+          # UTF-8 without a byte order mark, which `>>` in Windows PowerShell does not write.
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "VOLANT_WIN_PASSWORD=$admin`nVOLANT_WIN_RUNAS_PASSWORD=$runas`n")
           $administrators = (Get-LocalGroup -SID 'S-1-5-32-544').Name
           $users = (Get-LocalGroup -SID 'S-1-5-32-545').Name
           foreach ($account in @(@{ Name = 'volanttest'; Password = $admin; Group = $administrators },
@@ -91,6 +95,10 @@ jobs:
           # A local administrator keeps its full token over the network.
           New-ItemProperty -Path HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System `
             -Name LocalAccountTokenFilterPolicy -Value 1 -PropertyType DWord -Force | Out-Null
+          # The runner image comes with an HTTPS listener of its own.
+          Get-ChildItem WSMan:\localhost\Listener |
+            Where-Object { $_.Keys -contains 'Transport=HTTPS' } |
+            Remove-Item -Recurse -Force
           $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My
           New-Item -Path WSMan:\localhost\Listener -Transport HTTPS -Address * `
             -CertificateThumbPrint $cert.Thumbprint -Force | Out-Null

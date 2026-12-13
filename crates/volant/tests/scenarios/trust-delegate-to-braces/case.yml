@@ -1,3 +1,4 @@
 # A delegate named by a result stays text when the playbook's own variables put braces next to
 # it. No modes: who runs a task is decided before --check and --diff apply.
 args: [-i, inv.ini, delegate.yml]
+needs: [unix-controller]

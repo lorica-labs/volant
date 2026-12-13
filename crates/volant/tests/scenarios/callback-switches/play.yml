@@ -1,0 +1,16 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - debug: {msg: m}
+      changed_when: inventory_hostname == "h1"
+      notify: hh
+    - debug: {msg: skipped}
+      when: inventory_hostname == "h1"
+    - debug: {msg: once}
+      run_once: true
+      check_mode: false
+    - fail: {msg: boom}
+      ignore_errors: true
+  handlers:
+    - name: hh
+      debug: {msg: h}

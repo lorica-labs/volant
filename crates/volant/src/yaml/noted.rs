@@ -13,7 +13,7 @@ use super::{Origins, is_vault};
 /// A plain value that holds a template is recorded too, under its key, for a failure inside that
 /// template to be placed at it.
 pub(crate) fn note_value_origins(docs: &[Yaml<'_>], origins: &Origins, source: &str, text: &str) {
-    let path: std::sync::Arc<str> = std::fs::canonicalize(source)
+    let path: std::sync::Arc<str> = crate::dirs::canonical(source.as_ref())
         .map_or_else(|_| source.to_string(), |p| p.display().to_string())
         .into();
     // The parser marks a block scalar where its content starts; the tag is the first `!vault` on

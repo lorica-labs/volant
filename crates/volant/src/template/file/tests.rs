@@ -68,8 +68,7 @@ fn the_template_module_s_options_are_the_reference_s() {
     );
 }
 
-/// The final newline of the file survives, and a template that renders to nothing but it writes
-/// it: measured, a role's `sshd_config_snippet.j2` with its `if` false is one byte, `\n`.
+/// The final newline of the file survives a render that emits text.
 #[test]
 fn the_final_newline_is_kept() {
     let r = |t: &str| {
@@ -77,7 +76,6 @@ fn the_final_newline_is_kept() {
             .render_file(t, &Map::new(), &FileRender::default())
             .unwrap()
     };
-    assert_eq!(r("{% if false %}x{% endif %}\n"), "\n");
     assert_eq!(r("a"), "a");
     assert_eq!(r("a\n\n"), "a\n\n");
     assert_eq!(r("\n\n"), "\n\n");
@@ -116,6 +114,25 @@ fn the_source_s_own_crlf_is_normalised_like_the_reference() {
             .unwrap(),
         "1x\n"
     );
+}
+
+/// A render that emits nothing is `None` to ansible-core 2.19.12, which adds no trailing newline:
+/// the file is empty. A render that emits text, even empty text, gets them back.
+#[rstest::rstest]
+#[case::false_if("{% if false %}x{% endif %}\n", "")]
+#[case::set("{% set a = 1 %}\n", "")]
+#[case::comment("{# c #}\n", "")]
+#[case::comment_two_lines("{# c #}\n\n", "")]
+#[case::raw("{% raw %}{% endraw %}\n", "")]
+#[case::empty_loop("{% for i in [] %}x{% endfor %}\n", "")]
+#[case::text_left("{% if false %}x{% endif %}\n\n\n", "\n\n\n")]
+#[case::empty_expression("{{ '' }}\n", "\n")]
+#[case::leading_newline("\n{% if false %}x{% endif %}\n", "\n")]
+fn a_render_that_emits_nothing_adds_no_newline(#[case] text: &str, #[case] want: &str) {
+    let got = templar()
+        .render_file(text, &Map::new(), &FileRender::default())
+        .unwrap();
+    assert_eq!(got, want, "{text:?}");
 }
 
 fn syntax(parts: [&str; 6]) -> Syntax {

@@ -242,7 +242,7 @@ fn hostvars(state: &State) -> Option<Map<String, serde_json::Value>> {
         hosts
             .iter()
             .map(|(host, entry)| {
-                let mut vars = crate::vars::settled(entry).into_owned();
+                let mut vars = serde_json::Value::Object(crate::vars::settled(entry).into_owned());
                 // `group_names` is a magic variable the entry does not carry: the groups that
                 // hold the host, `all` aside, sorted, as `hostvars[host]` answers it.
                 if let (serde_json::Value::Object(map), Some(groups)) = (&mut vars, groups)

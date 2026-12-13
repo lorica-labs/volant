@@ -86,7 +86,10 @@ fn the_pinned_manifest_covers_every_triple() {
         );
     }
     assert_eq!(manifest.ansible_core, "2.19.12");
-    manifest.platform(&host_triple().unwrap()).unwrap();
+    // On Windows the host is the WSL distribution.
+    if crate::testing::needs_linux() {
+        manifest.platform(&host_triple().unwrap()).unwrap();
+    }
 }
 
 fn manifest(edit: (&str, &str)) -> String {
@@ -429,6 +432,9 @@ fn the_playbook_python_is_read_from_the_program_the_link_hides() {
 /// `python -c` alone would let it do by putting that directory first on the module path.
 #[test]
 fn a_file_in_the_working_directory_is_not_imported_by_the_probe() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let tmp = scratch();
     fs::write(tmp.path().join("json.py"), "raise SystemExit(7)\n").unwrap();
     // The control: started without the probe's flags, the same directory does shadow the module.
@@ -467,6 +473,9 @@ fn a_pack_is_checked_against_its_hash(
     #[case] give: bool,
     #[case] refusal: Option<&str>,
 ) {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let dir = scratch();
     let file = dir.path().join("runtime.tar.gz");
     fs::write(&file, b"packed bytes").unwrap();

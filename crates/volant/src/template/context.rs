@@ -201,6 +201,9 @@ pub(super) struct Context {
     pub(super) shared: Option<Arc<Map<String, Value>>>,
     pub(super) data_lists: Option<Arc<BTreeSet<String>>>,
     pub(super) facts: Option<Arc<Map<String, Value>>>,
+    /// Where the values of `vars` are kept once converted, for every render that reads the same
+    /// map: a `hostvars` entry's.
+    pub(super) converted: Option<Arc<crate::vars::Converted>>,
     tainted: Tainted,
     memo: Memo,
     /// The mutable form of each plain list or mapping read while one string renders, by the
@@ -424,6 +427,15 @@ impl Object for Context {
 }
 
 pub(super) fn context_of(templar: &Templar, vars: Vars<'_>) -> (minijinja::Value, Tainted) {
+    context_converting(templar, vars, None)
+}
+
+/// [`context_of`], keeping the values of `vars` in `converted` once converted.
+pub(super) fn context_converting(
+    templar: &Templar,
+    vars: Vars<'_>,
+    converted: Option<Arc<crate::vars::Converted>>,
+) -> (minijinja::Value, Tainted) {
     let tainted: Tainted = Arc::new(AtomicBool::new(false));
     let ctx = minijinja::Value::from_object(Context {
         vars: vars
@@ -437,6 +449,7 @@ pub(super) fn context_of(templar: &Templar, vars: Vars<'_>) -> (minijinja::Value
         shared: vars.shared.cloned(),
         data_lists: vars.data_lists.cloned(),
         facts: vars.facts.cloned(),
+        converted,
         tainted: Arc::clone(&tainted),
         memo: Memo::default(),
         mutables: Mutex::default(),

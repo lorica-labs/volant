@@ -1,5 +1,5 @@
 ---
-sourceHash: 13bd9612020a
+sourceHash: 108e5c075d1f
 title: 测试
 description: Volant 如何对照 ansible-core 进行检查，各种已记录的应答，以及如何添加场景。
 ---
@@ -43,8 +43,26 @@ Volant 的每次运行都发生在目录的一份全新副本中，除非 case �
 - `env` 为这次运行设置环境变量。
 - `program: ansible` 用 `ansible` 而不是 `ansible-playbook` 来记录运行，并运行 `volant adhoc` 而不是 `volant playbook`。
 - `forks` 把 fork 数提高到一以上。此时各主机的打印顺序可能不同，所以请在 `unordered` 中以正则表达式列出顺序可能不同的那些行。没有 `forks` 而使用 `unordered` 会被拒绝。
-- `needs` 指明机器必须具备什么：`ansible-core`、`sudo` 或 `systemd`。需求得不到满足的 case 会被跳过，除非设置了 `VOLANT_PYTHON` 或 `VOLANT_REQUIRE_REFERENCE=1`，这时跳过会变成失败：nextest 不会显示通过的测试中的跳过，因此没有 ansible-core 的机器会显示全绿。`ssh-test` 系列 recipe 会设置 `VOLANT_REQUIRE_REFERENCE=1`。
+- `needs` 指明机器必须具备什么：`ansible-core`、`sudo`、`systemd` 或 `unix-controller`。最后一项用于把控制端路径交给本地主机上任务的 play（在 Windows 上该主机运行在 WSL 中，读不到这个路径）。需求得不到满足的 case 会被跳过，除非设置了 `VOLANT_PYTHON` 或 `VOLANT_REQUIRE_REFERENCE=1`，这时跳过会变成失败：nextest 不会显示通过的测试中的跳过，因此没有 ansible-core 的机器会显示全绿。`ssh-test` 系列 recipe 会设置 `VOLANT_REQUIRE_REFERENCE=1`。
 - `links` 把一个路径映射到链接的目标，每份副本都会在该路径上得到这个链接。用它来表示 git 或 cargo 无法保存的链接，例如指向不存在的文件的链接：`cargo package` 会拒绝这样被跟踪的链接。
+
+## 在 Windows 上
+
+整个测试套件可以在 Windows 上原生运行，CI 会在 `windows-latest` 上运行它，与 Linux 和 macOS 并列。每个测试属于以下三类之一。
+
+- 可移植的逻辑作为 Windows 进程通过，不需要 Linux 用户空间。这包括 YAML、模板、清单解析、输出渲染、配置、角色、vault 和命令行。写入 Unix 路径的测试用 `Path` 或 `testing::{native, rel, path_list}` 辅助函数构造路径，并与平台的形式比较。golden 把它的临时目录掩码为 `<golden-tmp>`，并像录制结果那样用 `/` 写出路径的其余部分。
+- 需要 Linux 用户空间的测试调用 `crates/volant/tests/common/linux.rs` 中的 `needs_linux()`（单元测试通过 `crate::testing::needs_linux` 调用）。场景需要它，因为它们的本地主机运行在 WSL 中；Python helper、`pipe` lookup 和清单脚本也需要它。在 Unix 上答案总是肯定的。在 Windows 上，该函数向 WSL 询问 `VOLANT_WSL_DISTRO` 指定的发行版，或默认发行版。如果没有，测试会打印 `skipped: needs a Linux userland` 并返回。没有其他代码判断 WSL 是否存在。
+- 测试只有 Unix 才有的机制的测试留在 `cfg(unix)` 之下，并用一行说明原因：`ControlMaster`、私有目录的权限位、`geteuid`。Windows 有自己对应机制的地方，该机制有自己的测试，例如仅限所有者的访问控制列表或 Ctrl-Break 处理程序。
+
+有些用例无法与在 Linux 上录制的结果一致，跳过时会说明原因：需要 `unix-controller` 的场景、带有 `links` 的场景、通过让 `git` 静默的 shell 脚本运行 `git` 的 galaxy 用例，以及列出 Linux 默认角色路径的 galaxy 用例。
+
+在 Windows 上运行测试套件：
+
+1. 安装 WSL，并选择 `python3` 为 3.11 或更高版本的发行版，例如 Debian 13 或 Ubuntu 24.04。如果版本更旧，把 `VOLANT_TEST_PYTHON` 指向发行版中更新的解释器。
+2. 构建场景在 WSL 中启动的 Linux agent。安装 [zig](https://ziglang.org) 和 `cargo-zigbuild` 后，运行 `cargo zigbuild -p volant-agent --target x86_64-unknown-linux-musl`，再把 `target/x86_64-unknown-linux-musl/debug/volant-agent` 复制到 `target/agents-debug/volant-agent-x86_64-unknown-linux-musl`。`VOLANT_AGENT_DIR` 可以指定另一个存放它的目录。
+3. 运行 `cargo nextest run --workspace`。
+
+要检查跳过的情况，把 `VOLANT_WSL_DISTRO` 设为一个不存在的发行版名称。所有测试仍然通过，需要 Linux 的测试会打印它们停止的原因。
 
 ## 对等性矩阵
 

@@ -50,12 +50,12 @@ fn in_own_console() {
         "- hosts: localhost\n  gather_facts: false\n  tasks:\n    - pause:\n        seconds: 60\n",
     )
     .unwrap();
-    // `pause` runs in the controller: the agent a local host needs is found, never started.
-    std::fs::copy(
-        std::env::current_exe().unwrap(),
-        path("agent").join("volant-agent.exe"),
-    )
-    .unwrap();
+    // `pause` runs in the controller: the agent a local host needs, the Linux one it would run
+    // in WSL, is found and never started.
+    let linux = format!("volant-agent-{}-unknown-linux-musl", std::env::consts::ARCH);
+    for agent in ["volant-agent.exe", linux.as_str()] {
+        std::fs::copy(std::env::current_exe().unwrap(), path("agent").join(agent)).unwrap();
+    }
     let mut child = Command::new(env!("CARGO_BIN_EXE_volant"))
         .args(["playbook", "--connection-password-file"])
         .arg(path("password"))

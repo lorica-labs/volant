@@ -11,3 +11,7 @@ runs:
   - args: [escape-sibling.yml]
   - args: [escape-link-tasks.yml]
   - args: [escape-link-vars.yml]
+# Made by the test in each copy: a tracked link is a plain file in a Windows checkout.
+links:
+  roles/rr/tasks/linkdir_out: ../../../outsidedir
+  roles/rr/vars/vdl: ../../../outsidedir

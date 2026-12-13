@@ -80,7 +80,7 @@ fn when_causes(task: &PlayTask, message: &str) -> Option<Value> {
     let help = match sentence {
         crate::template::UNTRUSTED => Some(crate::template::UNTRUSTED_HELP),
         crate::playbook::MUST_BE_STRINGS => Some(crate::playbook::MUST_BE_STRINGS_HELP),
-        _ => None,
+        text => crate::template::broken_help(text),
     };
     if sentence.starts_with(CONDITIONAL)
         || sentence.starts_with(EXPRESSION)

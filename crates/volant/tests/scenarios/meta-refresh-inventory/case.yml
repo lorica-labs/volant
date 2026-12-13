@@ -6,3 +6,4 @@ runs:
   - args: [-i, inv.ini, removed.yml]
   - args: [-i, inv.ini, invalid.yml]
   - args: [-i, inv.ini, gone.yml]
+needs: [unix-controller]

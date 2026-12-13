@@ -296,7 +296,7 @@ impl Renderer {
         if text.contains('\n') {
             text.push('\n');
         }
-        if block.on_stderr {
+        if block.on_stderr || self.on_failed_stderr() {
             super::log::record(&text);
             let _ = writeln!(anstream::stderr(), "{}", self.paint(FAILED, &text));
         } else {
@@ -417,6 +417,6 @@ impl Renderer {
             other => ansible_json(&other),
         };
         let line = format!("fatal: [{who}]: UNREACHABLE! => {json}");
-        let _ = writeln!(self.out, "{}", self.paint(UNREACHABLE, &line));
+        self.failure_line(&self.paint(UNREACHABLE, &line));
     }
 }

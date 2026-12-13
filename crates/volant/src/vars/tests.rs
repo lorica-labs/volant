@@ -578,7 +578,7 @@ fn a_spelling_of_the_controller_follows_its_host() {
     write(dir, "inventory/hosts.ini", "[web]\nweb1\nlocalhost\n");
     let inv = Inventory::load(&dir.join("inventory").join("hosts.ini")).unwrap();
     let mut store = VarStore::new(&inv, None, &dir.join("play"), Tagged::from(Map::new())).unwrap();
-    assert!(store.hostvars_shared("web1")["::1"]["marker"].is_null());
+    assert!(store.hostvars_shared("web1")["::1"].get("marker").is_none());
     store.set_fact("localhost", "marker", json!("set"), None);
     let view = store.hostvars_shared("web1");
     assert_eq!(view["localhost"]["marker"], json!("set"));

@@ -597,6 +597,9 @@ fn an_interpreter_without_ansible_core_is_refused_in_words_that_help() {
 /// An explicit interpreter is never fallen back from; the probe walks the order and refuses when nothing is left.
 #[test]
 fn an_explicit_interpreter_stands_alone_and_a_bare_one_is_probed() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     {
         assert_eq!(
             current(Some("/nowhere/python"), Some("/venv"))
@@ -911,6 +914,9 @@ fn with_source(
 /// conflict and the wrapper reads its fields.
 #[test]
 fn the_helper_refuses_a_byte_conflict_in_the_union() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let [_, _, bootstrap] = helper_args();
     let out = with_source(bootstrap, &["--self-check"], None, b"");
     assert!(
@@ -924,6 +930,9 @@ fn the_helper_refuses_a_byte_conflict_in_the_union() {
 /// imports the standard library first (`python -c` puts that directory first on the path).
 #[test]
 fn the_helper_does_not_import_a_file_from_the_working_directory() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let tmp = scratch();
     std::fs::write(tmp.path().join("json.py"), "raise SystemExit(7)\n").unwrap();
     let [_, _, bootstrap] = helper_args();
@@ -939,6 +948,9 @@ fn the_helper_does_not_import_a_file_from_the_working_directory() {
 /// A `print()` anywhere in the helper lands on stderr, and stdout carries the frame alone.
 #[test]
 fn a_print_in_the_helper_never_reaches_the_frames() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     const DRIVER: &str = "import os\ndef r(n, b=b''):\n    while len(b) < n:\n        c = os.read(0, n - len(b))\n        if not c: raise SystemExit(1)\n        b += c\n    return b\nns = {'__name__': 'helper'}\nexec(r(int.from_bytes(r(4), 'big')), ns)\nns['union'] = lambda modules: (print('noise from a plugin loader'), {'zip_b64': ''})[1]\nns['main']()\n";
     let mut request = Vec::new();
     write_frame(&mut request, br#"{"modules": ["ping"]}"#).unwrap();
@@ -964,6 +976,9 @@ fn a_print_in_the_helper_never_reaches_the_frames() {
 /// of the frame header meet.
 #[test]
 fn the_helper_answers_one_frame_over_its_own_pipes() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let mut builder = PythonBuilder::under(&crate::testing::python3()).expect("python3 is on PATH");
     match builder.union(&["ping".to_string()]) {
         Ok((union, _)) => assert!(!union.zip_b64.is_empty(), "an empty blob was accepted"),
@@ -1034,6 +1049,9 @@ fn canned_under(
 /// A valid entry starts no helper and a stale one is rebuilt once; a union without its sources is not kept.
 #[test]
 fn a_valid_cache_starts_nothing_and_a_union_without_sources_is_not_kept() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     {
         let root_guard = scratch();
         let root = root_guard.path().to_path_buf();
@@ -1093,6 +1111,9 @@ fn a_valid_cache_starts_nothing_and_a_union_without_sources_is_not_kept() {
 /// An unwritable cache and a file others could write are warned about and the run goes on.
 #[test]
 fn a_cache_that_cannot_be_trusted_warns_and_the_run_goes_on() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     {
         let root_guard = scratch();
         let root = root_guard.path().to_path_buf();
@@ -1159,6 +1180,9 @@ fn a_cache_that_cannot_be_trusted_warns_and_the_run_goes_on() {
 /// A kept answer says a name is an action plugin, as a fresh one would.
 #[test]
 fn a_cache_hit_still_knows_a_collection_action_plugin() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let root_guard = scratch();
     let root = root_guard.path().to_path_buf();
     let source = root.join("ping.py");
@@ -1193,6 +1217,9 @@ fn a_cache_hit_still_knows_a_collection_action_plugin() {
 /// An entry is filed under the interpreter that built it and the executable that answered.
 #[test]
 fn an_entry_is_filed_only_under_the_interpreter_and_executable_that_built_it() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     {
         let root_guard = scratch();
         let root = root_guard.path().to_path_buf();

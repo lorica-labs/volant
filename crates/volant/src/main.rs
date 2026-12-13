@@ -7,7 +7,8 @@ use volant::cli::{
 
 /// Fast engine for Ansible playbooks.
 #[derive(Parser)]
-#[command(name = "volant", version = volant::VERSION)]
+// As argparse does it: a single-valued option given twice keeps the last value.
+#[command(name = "volant", version = volant::VERSION, args_override_self = true)]
 struct Cli {
     #[command(subcommand)]
     command: Command,

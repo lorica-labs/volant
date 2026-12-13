@@ -29,7 +29,7 @@ from .run import EMPTY_CONFIG, Failed, run, scratch, write_json
 MODES = {"check": ["--check"], "check-diff": ["--check", "--diff"], "diff": ["--diff"]}
 KEYS = {"args", "runs", "modes", "env", "forks", "stderr", "program", "needs", "unordered", "links"}
 PROGRAMS = {"ansible-playbook", "ansible"}
-NEEDS = {"ansible-core", "sudo", "systemd"}
+NEEDS = {"ansible-core", "sudo", "systemd", "unix-controller"}
 
 # The two things the reference prints out of a Python set, in an order that changes between
 # processes: a play line's tags (`','.join(set(play.tags))`) and the host list of `--list-hosts`.

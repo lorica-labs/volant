@@ -131,12 +131,12 @@ impl Scan {
 }
 
 /// Python's `os.path.join` for two parts: an absolute `tail` replaces `head`, and a `head` that
-/// ends in a slash is not given a second one. Nothing is normalised, as nothing is in the
+/// ends in a separator is not given a second one. Nothing is normalised, as nothing is in the
 /// reference: `a/../b` stays what it was written.
 pub fn join_path(head: &str, tail: &str) -> String {
-    if tail.starts_with('/') || head.is_empty() {
+    if crate::dirs::is_absolute(Path::new(tail)) || head.is_empty() {
         tail.to_string()
-    } else if head.ends_with('/') {
+    } else if head.ends_with(std::path::is_separator) {
         format!("{head}{tail}")
     } else {
         format!("{head}/{tail}")
@@ -263,6 +263,13 @@ pub fn read_failure(path: &str, err: &anyhow::Error) -> String {
     if let Some(io) = err.chain().find_map(|e| e.downcast_ref::<std::io::Error>())
         && let Some(code) = io.raw_os_error()
     {
+        // Windows refuses a directory opened as a file with an access error; the reference, on
+        // Linux, names the directory.
+        if Path::new(path).is_dir() {
+            return format!(
+                "An error occurred while trying to read the file '{path}': [Errno 21] Is a directory: '{path}'"
+            );
+        }
         let text = io.to_string();
         let reason = text
             .rsplit_once(" (os error ")

@@ -98,7 +98,7 @@ fn a_missing_role_names_every_path_and_exits_1() {
     let search = RoleSearch::new(&dir, &config);
     assert_eq!(
         search.locate_in("base", None, &[]).unwrap(),
-        dir.join("roles/base").canonicalize().unwrap(),
+        crate::dirs::canonical(&dir.join("roles/base")).unwrap(),
         "a role beside the playbook is found first"
     );
     let err = search.locate_in("nosuchrole", None, &[]).unwrap_err();
@@ -132,7 +132,7 @@ fn a_dependency_is_found_beside_its_owner() {
     );
     assert_eq!(
         search.locate_dependency("pc/calico", &owner, &[]).unwrap(),
-        owner.join("calico").canonicalize().unwrap(),
+        crate::dirs::canonical(&owner.join("calico")).unwrap(),
     );
     let text = format!(
         "{:#}",
@@ -179,7 +179,8 @@ fn a_collection_role_is_found_under_ansible_collections() {
     let demo = ["acme.demo".to_string()];
     assert_eq!(search.locate_in("hello", None, &demo).unwrap(), role);
     let err = search.locate_in("nosuch", None, &demo).unwrap_err();
-    assert!(format!("{err:#}").contains("not found in acme.demo:ansible.legacy:"));
+    let listed = crate::testing::path_list(&["not found in acme.demo", "ansible.legacy", ""]);
+    assert!(format!("{err:#}").contains(&listed), "{err:#}");
 }
 
 /// A role `rr` whose directories hold one file each of the shapes the tables below name, and two

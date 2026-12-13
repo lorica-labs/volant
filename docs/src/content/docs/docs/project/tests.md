@@ -42,8 +42,26 @@ Each run of Volant happens in a fresh copy of the directory, with `--forks 1` un
 - `env` sets environment variables for the run.
 - `program: ansible` records the runs with `ansible` instead of `ansible-playbook`, and runs `volant adhoc` instead of `volant playbook`.
 - `forks` raises the number of forks above one. Hosts may then print in a different order, so list the lines whose order may differ in `unordered`, as regular expressions. `unordered` without `forks` is refused.
-- `needs` names what the machine must have: `ansible-core`, `sudo` or `systemd`. A case whose needs are not met is skipped, except when `VOLANT_PYTHON` or `VOLANT_REQUIRE_REFERENCE=1` is set, which turns the skip into a failure: nextest does not show the skip of a test that passes, so a machine without ansible-core would report green. The `ssh-test` recipes set `VOLANT_REQUIRE_REFERENCE=1`.
+- `needs` names what the machine must have: `ansible-core`, `sudo`, `systemd`, or `unix-controller`, for a play that hands a path of the controller to a task on a local host (on Windows that host runs in WSL and cannot read the path). A case whose needs are not met is skipped, except when `VOLANT_PYTHON` or `VOLANT_REQUIRE_REFERENCE=1` is set, which turns the skip into a failure: nextest does not show the skip of a test that passes, so a machine without ansible-core would report green. The `ssh-test` recipes set `VOLANT_REQUIRE_REFERENCE=1`.
 - `links` maps a path to the target of a link that each copy gets at that path. Use it for a link that git or cargo cannot hold, such as a link to a file that does not exist: `cargo package` refuses a tracked link like that.
+
+## On Windows
+
+The whole suite runs natively on Windows, and CI runs it on `windows-latest` next to Linux and macOS. A test belongs to one of three kinds.
+
+- Portable logic passes as a Windows process with no Linux userland. That covers YAML, templating, inventory parsing, rendering, configuration, roles, vault and the command line. A test that writes a Unix path builds it with `Path` or the `testing::{native, rel, path_list}` helpers, and compares with the platform's form. A golden masks its scratch directory as `<golden-tmp>` and writes the rest of the path with `/`, the way the recording does.
+- A test that needs a Linux userland calls `needs_linux()`, from `crates/volant/tests/common/linux.rs` (unit tests reach it as `crate::testing::needs_linux`). The scenarios need one, since their local host runs in WSL, and so do the Python helper, the `pipe` lookup and inventory scripts. On Unix the answer is always yes. On Windows the function asks WSL for the distribution `VOLANT_WSL_DISTRO` names, or the default one. When there is none, the test prints `skipped: needs a Linux userland` and returns. No other code decides whether WSL is there.
+- A test of a mechanism only Unix has stays under `cfg(unix)`, with a line saying why: `ControlMaster`, the mode bits of a private directory, `geteuid`. Where Windows has its own mechanism, that one has its own test, such as the owner-only access list or the Ctrl-Break handler.
+
+Some cases cannot match a recording made on Linux, and say so when they skip: a scenario that needs `unix-controller`, a scenario with `links`, a galaxy case that runs `git` through the shell script that silences it, and a galaxy case that lists the default roles path of Linux.
+
+To run the suite on Windows:
+
+1. Install WSL with a distribution whose `python3` is 3.11 or newer, such as Debian 13 or Ubuntu 24.04. With an older one, set `VOLANT_TEST_PYTHON` to a newer interpreter inside the distribution.
+2. Build the Linux agent the scenarios start in WSL. With [zig](https://ziglang.org) and `cargo-zigbuild` installed, run `cargo zigbuild -p volant-agent --target x86_64-unknown-linux-musl` and copy `target/x86_64-unknown-linux-musl/debug/volant-agent` to `target/agents-debug/volant-agent-x86_64-unknown-linux-musl`. `VOLANT_AGENT_DIR` can name another directory that holds it.
+3. Run `cargo nextest run --workspace`.
+
+To check the skips, set `VOLANT_WSL_DISTRO` to a name no distribution has. Every test still passes, and the ones that need Linux print why they stopped.
 
 ## The parity matrix
 

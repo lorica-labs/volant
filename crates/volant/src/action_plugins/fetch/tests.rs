@@ -919,7 +919,7 @@ fn a_path_is_normalised_without_the_file_system() {
     let pb = Path::new("/pb");
     assert_eq!(absolute("out", pb), Path::new("/pb/out"));
     assert_eq!(absolute("/abs", pb), Path::new("/abs"));
-    let home = PathBuf::from(std::env::var_os("HOME").expect("HOME is set"));
+    let home = crate::dirs::home().expect("a home directory");
     assert_eq!(
         absolute("~/.kube/config", pb),
         home.join(".kube").join("config")

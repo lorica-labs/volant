@@ -35,12 +35,17 @@ pub(in crate::executor) async fn reuse_or_connect<'a>(
         return Ok(links.get_mut(key).expect("inserted just above"));
     }
     // A host reaching the controller as the connecting user borrows an idle agent there before
-    // starting one of its own; see `LocalPool`. It is checked like a link kept from a play before.
+    // starting one of its own; see `LocalPool`. One parked in this play is the same process some
+    // host of the play already checked, and is not asked again; one from a play before is.
     if !links.contains_key(key)
         && LocalPool::shares(key)
-        && let Some(link) = options.local.take()
+        && let Some((link, fresh)) = options.local.take()
     {
-        checked.remove(key);
+        if fresh && options.reboots.of(&key.host) == 0 {
+            checked.insert(key.clone(), 0);
+        } else {
+            checked.remove(key);
+        }
         links.insert(key.clone(), link);
     }
     // Why the kept connection was not reused, kept only in case the reconnection below fails
@@ -103,7 +108,10 @@ pub(in crate::executor) async fn reuse_or_connect<'a>(
 /// `forks`, used 1.7 GB. With the pool a run holds the agents of the hosts running at once and at
 /// most `cap` idle ones.
 pub struct LocalPool {
-    idle: std::sync::Mutex<Vec<AgentLink>>,
+    /// Each idle link, and whether it was checked in the play under way. Without that mark every
+    /// task of a local host sent `Hello` again, which the agent answers by searching `PATH` for
+    /// interpreters: most of a second per task on a long `PATH` such as WSL's.
+    idle: std::sync::Mutex<Vec<(AgentLink, bool)>>,
     cap: usize,
 }
 
@@ -121,8 +129,23 @@ impl LocalPool {
         key.transport == Transport::Local && key.become_user.is_none()
     }
 
-    fn take(&self) -> Option<AgentLink> {
-        self.idle.lock().expect("local pool lock").pop()
+    /// An idle link whose agent has not exited, and whether it was checked in this play.
+    fn take(&self) -> Option<(AgentLink, bool)> {
+        let mut idle = self.idle.lock().expect("local pool lock");
+        while let Some((mut link, fresh)) = idle.pop() {
+            if !link.exited() {
+                return Some((link, fresh));
+            }
+            tokio::spawn(link.shutdown());
+        }
+        None
+    }
+
+    /// Has every idle link checked again before its next use, as a new play does.
+    pub fn new_play(&self) {
+        for (_, fresh) in self.idle.lock().expect("local pool lock").iter_mut() {
+            *fresh = false;
+        }
     }
 
     #[cfg(all(test, unix))]
@@ -133,16 +156,20 @@ impl LocalPool {
     /// Keeps `link` for the next host, or closes it when the pool is full, its agent is gone or
     /// it is the stand-in of a host that never answered.
     pub fn give(&self, link: AgentLink) {
+        self.keep(link, false);
+    }
+
+    fn keep(&self, link: AgentLink, fresh: bool) {
         let mut idle = self.idle.lock().expect("local pool lock");
         if idle.len() < self.cap && !link.died() && !link.is_stand_in() {
-            idle.push(link);
+            idle.push((link, fresh));
         } else {
             drop(idle);
             tokio::spawn(link.shutdown());
         }
     }
 
-    /// Hands the shareable links of a host over to the pool, forgetting that they were checked.
+    /// Hands the shareable links of a host over to the pool, each with whether it was checked.
     pub(in crate::executor) fn park(
         &self,
         links: &mut HashMap<LinkKey, AgentLink>,
@@ -150,9 +177,9 @@ impl LocalPool {
     ) {
         let keys: Vec<LinkKey> = links.keys().filter(|k| Self::shares(k)).cloned().collect();
         for key in keys {
-            checked.remove(&key);
+            let fresh = checked.remove(&key).is_some();
             if let Some(link) = links.remove(&key) {
-                self.give(link);
+                self.keep(link, fresh);
             }
         }
     }
@@ -161,7 +188,7 @@ impl LocalPool {
     pub async fn shutdown(&self) {
         let idle = std::mem::take(&mut *self.idle.lock().expect("local pool lock"));
         let mut closing = tokio::task::JoinSet::new();
-        for link in idle {
+        for (link, _) in idle {
             closing.spawn(link.shutdown());
         }
         while closing.join_next().await.is_some() {}

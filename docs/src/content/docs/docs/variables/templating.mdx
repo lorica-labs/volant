@@ -151,7 +151,7 @@ The keys are the six delimiters, `trim_blocks`, `lstrip_blocks`, `newline_sequen
 
 `output_encoding` writes UTF-8, UTF-8 with a signature, Latin-1, ASCII, cp1252, ISO 8859-15, Shift JIS, UTF-16 and UTF-32, under the names and aliases Python knows (`latin-1`, `iso8859_1`, `utf_16_le`, `windows-1252`). UTF-16 and UTF-32 without an order write a byte order mark and then little-endian. A character the encoding cannot hold fails the task with Python's message, naming the character and its position. Any other encoding is refused by name.
 
-The file's own trailing newline survives the render. [Action plugins](/docs/internals/action-plugins/#template) covers the rest of what the `template` module does.
+The file's own trailing newline survives the render. A render that emits nothing, such as an `if` that is false or only a `{% set %}`, writes an empty file, as in ansible-core. [Action plugins](/docs/internals/action-plugins/#template) covers the rest of what the `template` module does.
 
 How braces that a `raw` block or an expression builds stay literal is in [Literal braces](/docs/reference/templates/#literal-braces).
 

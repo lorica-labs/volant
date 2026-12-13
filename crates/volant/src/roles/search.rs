@@ -128,7 +128,7 @@ impl RoleSearch {
         for base in &paths {
             let candidate = base.join(name);
             if candidate.is_dir() {
-                return Ok(std::fs::canonicalize(&candidate).unwrap_or(candidate));
+                return Ok(crate::dirs::canonical(&candidate).unwrap_or(candidate));
             }
         }
         let parts: Vec<&str> = name.split('.').collect();

@@ -12,19 +12,23 @@ use volant_protocol::encoding::{b64_encode, sha1_hex};
 
 use super::{invalid, json};
 
+/// `basename` and `dirname` split on the separators of the controller's own paths, as Python's
+/// `os.path` there does: `/`, and on Windows `\` too, where a play's directory is `C:\play`.
 pub(super) fn basename(value: Value) -> Result<Value, Error> {
     let text = value
         .as_str()
         .ok_or_else(|| invalid("basename requires a string"))?;
-    Ok(Value::from(text.rsplit('/').next().unwrap_or("")))
+    Ok(Value::from(
+        text.rsplit(std::path::is_separator).next().unwrap_or(""),
+    ))
 }
 
 pub(super) fn dirname(value: Value) -> Result<Value, Error> {
     let text = value
         .as_str()
         .ok_or_else(|| invalid("dirname requires a string"))?;
-    Ok(Value::from(match text.rfind('/') {
-        Some(0) => "/",
+    Ok(Value::from(match text.rfind(std::path::is_separator) {
+        Some(0) => &text[..1],
         Some(i) => &text[..i],
         None => "",
     }))

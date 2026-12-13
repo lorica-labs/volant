@@ -354,7 +354,7 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
         // and the error's brief message, the module's summary when it sent one.
         let msg = match result.0.get("msg") {
             Some(Value::String(s)) => s.clone(),
-            Some(other) => crate::render::ansible_json(other),
+            Some(other) => crate::playbook::python_repr(other),
             None => String::new(),
         };
         let detail = brief.unwrap_or_else(|| msg.clone());

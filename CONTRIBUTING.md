@@ -80,6 +80,19 @@ Each test file names the variables that pick its images, such as `VOLANT_DOCKER_
 
 Two connections have no CI job: Incus, because the runner has no package for it, and `aws_ssm`, because it needs an AWS account. To run the Incus test against your own server, run `just agent-musl`, then `VOLANT_AGENT_DIR=target/agents cargo nextest run -p volant --test integration --run-ignored ignored-only -E 'test(/^lxd_e2e::incus_/)'`.
 
+### Tests on Windows
+
+The `windows-latest` leg of CI runs the same `cargo nextest run --workspace` as Linux and macOS, with a WSL distribution installed. To run it locally, install WSL with a distribution whose `python3` is 3.11 or newer (Debian 13 or Ubuntu 24.04), then build the Linux agent the scenarios run in it and put it where the tests look:
+
+```powershell
+cargo zigbuild -p volant-agent --target x86_64-unknown-linux-musl
+New-Item -ItemType Directory -Force target\agents-debug
+Copy-Item target\x86_64-unknown-linux-musl\debug\volant-agent target\agents-debug\volant-agent-x86_64-unknown-linux-musl
+cargo nextest run --workspace
+```
+
+`cargo zigbuild` needs [zig](https://ziglang.org) and `cargo install cargo-zigbuild`. Without WSL, the tests that need a Linux userland print `skipped: needs a Linux userland` and pass. The [tests page](https://volant.sh/docs/project/tests/#on-windows) explains which tests are which.
+
 ### The compile benchmark
 
 `just bench-compile` clones the MIT-licensed `ansible-lockdown/UBUNTU22-CIS` role into `target/`, at a commit pinned in the recipe. It needs `ansible-playbook` on your `PATH`. Both engines only list the tasks, so nothing connects to a host. The recipe alternates three runs of each engine and compares the two listings after every round. It prints `listings identical` and exits 0 when all three rounds agree, or fails with `listings differ` on the first round that does not.

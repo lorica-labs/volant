@@ -6,6 +6,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+#[path = "common/linux.rs"]
+mod linux;
 #[path = "common/process.rs"]
 mod process;
 
@@ -46,6 +48,9 @@ fn playbook(dir: &Path, play: &str, args: &[&str]) -> Output {
 
 #[test]
 fn a_local_task_runs_in_the_wsl_distribution() {
+    if !linux::needs_linux() {
+        return;
+    }
     let scratch = tempfile::tempdir().expect("a scratch directory");
     let dir = std::fs::canonicalize(scratch.path()).expect("the scratch directory resolves");
     let play = r"- hosts: localhost

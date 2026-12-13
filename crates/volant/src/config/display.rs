@@ -4,7 +4,8 @@
 
 use super::settings::{callback_flag, integer};
 
-/// `display_skipped_hosts`, `display_ok_hosts`, `display_args_to_stdout`, `verbosity`,
+/// `display_skipped_hosts`, `display_ok_hosts`, `display_args_to_stdout`,
+/// `display_failed_stderr`, `check_mode_markers`, `show_per_host_start`, `verbosity`,
 /// `[diff] always` and `[colors]`, each from the file and from its `ANSIBLE_*` variable.
 ///
 /// Measured on ansible-core 2.19.12: the first three read every word they do not know as false
@@ -18,6 +19,12 @@ pub struct Display {
     pub ok_hosts: bool,
     /// Show the task's arguments in its banner: `TASK [debug msg=ok1]`.
     pub args_to_stdout: bool,
+    /// Write the lines of a failed or unreachable host, and its `[ERROR]` block, to stderr.
+    pub failed_stderr: bool,
+    /// Mark check mode: `DRY RUN`, and ` [CHECK MODE]` on the play and task banners.
+    pub check_markers: bool,
+    /// Say each host a task starts on.
+    pub per_host_start: bool,
     /// The verbosity every `-v` is added to.
     pub verbosity: u8,
     /// Show diffs without `--diff`.
@@ -32,6 +39,9 @@ impl Default for Display {
             skipped_hosts: true,
             ok_hosts: true,
             args_to_stdout: false,
+            failed_stderr: false,
+            check_markers: false,
+            per_host_start: false,
             verbosity: 0,
             diff_always: false,
             colors: Vec::new(),
@@ -97,6 +107,9 @@ impl Display {
             ("defaults", "display_skipped_hosts") => self.skipped_hosts = callback_flag(value),
             ("defaults", "display_ok_hosts") => self.ok_hosts = callback_flag(value),
             ("defaults", "display_args_to_stdout") => self.args_to_stdout = callback_flag(value),
+            ("defaults", "display_failed_stderr") => self.failed_stderr = callback_flag(value),
+            ("defaults", "check_mode_markers") => self.check_markers = callback_flag(value),
+            ("defaults", "show_per_host_start") => self.per_host_start = callback_flag(value),
             ("defaults", "verbosity") => self.verbosity = verbosity(origin, value)?,
             ("diff", "always") => self.diff_always = callback_flag(value),
             // A name the reference does not know raises at the first line that wants it; here
@@ -119,6 +132,9 @@ impl Display {
         self.skipped_hosts = flag("ANSIBLE_DISPLAY_SKIPPED_HOSTS").unwrap_or(self.skipped_hosts);
         self.ok_hosts = flag("ANSIBLE_DISPLAY_OK_HOSTS").unwrap_or(self.ok_hosts);
         self.args_to_stdout = flag("ANSIBLE_DISPLAY_ARGS_TO_STDOUT").unwrap_or(self.args_to_stdout);
+        self.failed_stderr = flag("ANSIBLE_DISPLAY_FAILED_STDERR").unwrap_or(self.failed_stderr);
+        self.check_markers = flag("ANSIBLE_CHECK_MODE_MARKERS").unwrap_or(self.check_markers);
+        self.per_host_start = flag("ANSIBLE_SHOW_PER_HOST_START").unwrap_or(self.per_host_start);
         self.diff_always = flag("ANSIBLE_DIFF_ALWAYS").unwrap_or(self.diff_always);
         if let Ok(value) = std::env::var("ANSIBLE_VERBOSITY") {
             self.verbosity = verbosity("env: ANSIBLE_VERBOSITY", &value)?;

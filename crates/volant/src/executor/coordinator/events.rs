@@ -12,8 +12,9 @@ use crate::render::Renderer;
 use crate::stats::{Outcome, Stats};
 
 use super::display::{report_result, switch_header};
-use super::publish::{Coordinator, task_name};
+use super::publish::{Coordinator, keep_links, task_name};
 use super::types::{Event, Progress, Round, Unreached};
+use crate::executor::LocalPool;
 use crate::executor::debugger;
 use crate::executor::prepare::{PlayPlan, host_vars};
 use crate::executor::{RunOptions, RunState};
@@ -417,4 +418,39 @@ pub(super) async fn debugging(
             return answer;
         }
     }
+}
+
+/// Files what a host that is done with the play hands back: its failure and the connections it
+/// wants kept open. The name of the host, which the caller takes out of the batch.
+pub(super) async fn host_finished(
+    event: Event,
+    stats: &mut Stats,
+    state: &mut RunState,
+    round: &mut Round,
+    local: &LocalPool,
+) -> String {
+    let Event::Finished {
+        host,
+        failed,
+        forgiven,
+        silent_failure,
+        links,
+    } = event
+    else {
+        unreachable!("only a `Finished` is filed here")
+    };
+    if silent_failure {
+        stats.failed_unreported(&host);
+    }
+    if forgiven {
+        stats.clear_errors(&host, true);
+        state.failed_hosts.remove(&host);
+    }
+    if round.files_failure(&host, failed) {
+        // The host is leaving the run for good: keeping its connection open
+        // would just idle until the run ends.
+        state.failed_hosts.insert(host.clone());
+    }
+    keep_links(&mut state.links, links, failed, local).await;
+    host
 }

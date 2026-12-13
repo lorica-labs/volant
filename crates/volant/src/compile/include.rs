@@ -448,23 +448,3 @@ pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<
 pub(super) fn include_options(statement: &str, args: &Map<String, Value>) -> anyhow::Result<()> {
     unknown_options(statement, args, &["file", "_raw_params", "apply"], &[])
 }
-
-/// Everything an `include_vars` can be told. A name outside this list is refused before the first
-/// connection, for a playbook's own `include_vars` and inside the failing host's own task for one
-/// an include brought in, which is where each belongs. What the options mean together is the
-/// module's to say when it runs.
-pub(crate) fn include_vars_options(args: &Map<String, Value>) -> anyhow::Result<()> {
-    const KNOWN: &[&str] = &[
-        "_raw_params",
-        "file",
-        "name",
-        "hash_behaviour",
-        "dir",
-        "depth",
-        "extensions",
-        "files_matching",
-        "ignore_files",
-        "ignore_unknown_extensions",
-    ];
-    unknown_options("include_vars", args, KNOWN, &[])
-}

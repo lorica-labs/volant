@@ -459,9 +459,10 @@ impl Templar {
                 Ok(held)
             }
             other => Err(TemplateError(format!(
-                "Conditional result was {other} of type {}, which evaluates to {}. Conditionals must have a boolean result.",
-                type_name(&other),
-                if truthy(&other) { "True" } else { "False" }
+                "{}{}) was derived from value of type '{}'. Conditionals must have a boolean result.",
+                super::NOT_BOOLEAN,
+                if truthy(&other) { "True" } else { "False" },
+                type_name(&other)
             ))),
         }
     }

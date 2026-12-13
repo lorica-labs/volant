@@ -1,5 +1,5 @@
 ---
-sourceHash: 3c5c31035886
+sourceHash: 174c5cc20f46
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -96,6 +96,18 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
   Gibt `task path: <file>:<line>` vor der `fatal:`-Zeile eines fehlgeschlagenen Tasks aus. Ab `-vv` folgt die Zeile ohnehin jedem Task-Banner, hier ändert es also nichts. Die `failed:`-Zeile eines Schleifenelements und ein nicht erreichbarer Host erhalten keine Pfadzeile. Wie in Ansible schalten `y`, `yes`, `on`, `true`, `t` und `1` es in jeder Schreibweise ein, und jedes andere Wort, auch eine leere Variable, lässt es aus.
 </Option>
 
+<Option name="display_failed_stderr" id="defaults-display-failed-stderr" default="false" env="ANSIBLE_DISPLAY_FAILED_STDERR">
+  Schreibt die Zeilen `fatal:` und `failed:` fehlgeschlagener oder nicht erreichbarer Hosts samt dem `[ERROR]`-Block darüber auf die Standardfehlerausgabe. Die Zeile `...ignoring` und alles andere bleiben auf der Standardausgabe. Wie in Ansible lesen die Callbacks `minimal` und `oneline` diese Option nicht.
+</Option>
+
+<Option name="check_mode_markers" id="defaults-check-mode-markers" default="false" env="ANSIBLE_CHECK_MODE_MARKERS">
+  Kennzeichnet den Check-Modus in der Ausgabe: mit `--check` steht `DRY RUN` vor dem ersten Play und nach der Zusammenfassung, und ` [CHECK MODE]` folgt dem Banner eines Plays, Tasks oder Handlers, der im Check-Modus läuft.
+</Option>
+
+<Option name="show_per_host_start" id="defaults-show-per-host-start" default="false" env="ANSIBLE_SHOW_PER_HOST_START">
+  Gibt unter jedem Task- und Handler-Banner für jeden Host, auf dem der Task startet, ` [started TASK: <Name> on <Host>]` aus, auch für übersprungene Hosts. Bei einem Handler, den mehrere Hosts benachrichtigt haben, steht jede Zeile über dem Ergebnis ihres Hosts; Ansible kann sie gemeinsam unter dem Banner ausgeben.
+</Option>
+
 <Option name="force_color" id="defaults-force-color" default="false" env="ANSIBLE_FORCE_COLOR">
   Färbt die Ausgabe auch dann, wenn sie kein Terminal ist, wie CI-Logs es brauchen. Es schlägt `nocolor`, `ANSIBLE_NOCOLOR` und `NO_COLOR`; nur `--no-color` schlägt es. In einem Diff sind nur die Zeilen gefärbt, die das `difflib` von Ansible aus `before` und `after` gemacht hat.
 </Option>
@@ -137,7 +149,7 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 </Option>
 
 <Option name="allow_broken_conditionals" id="defaults-allow-broken-conditionals" default="false" env="ANSIBLE_ALLOW_BROKEN_CONDITIONALS">
-  Eine Bedingung, deren Ergebnis kein boolescher Wert ist, schlägt standardmäßig fehl. Mit `True` zählt der Wahrheitswert ihres Ergebnisses, und es wird eine `[DEPRECATION WARNING]` ausgegeben.
+  Eine Bedingung, deren Ergebnis kein boolescher Wert ist, schlägt standardmäßig fehl. Mit `True` zählt der Wahrheitswert ihres Ergebnisses, und es wird eine `[DEPRECATION WARNING]` ausgegeben. Fehler und Warnung nennen nicht Datei, Zeile und Spalte des Werts, wie ansible-core es tut.
 </Option>
 
 <Option name="log_path" id="defaults-log-path" default="unset" env="ANSIBLE_LOG_PATH">

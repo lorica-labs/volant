@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.1.0-alpha.15](https://github.com/lorica-labs/volant/compare/v0.1.0-alpha.14...v0.1.0-alpha.15) - 2026-12-13
+## [0.1.0-beta.1](https://github.com/lorica-labs/volant/compare/v0.1.0-alpha.14...v0.1.0-beta.1) - 2026-12-13
 
 ### Added
 

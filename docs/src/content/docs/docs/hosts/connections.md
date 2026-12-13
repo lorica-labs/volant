@@ -264,6 +264,10 @@ The action plugins of the Windows collections run in the helper with the host's 
 
 `become_method: runas` runs a task as another Windows user over `winrm` or `psrp`, through ansible-core's `ansible.builtin.runas` plugin. `become_user`, the become password and `become_flags` (`logon_type` and `logon_flags`) reach the plugin as they do under `ansible-playbook`, and its errors fail the task in its own words, such as `become_flags entry 'X' is in an invalid format, must be a key=value pair`. Over any other connection, `runas` fails the task with `become_method 'runas' runs only over the winrm and psrp connections`. The `powershell` and `cmd` shells, chosen with `ansible_shell_type`, work over these two connections as well.
 
+### A Windows controller managing itself
+
+On a Windows controller, the `winrm` and `psrp` plugins run in the Python helper inside WSL, so the connection starts from WSL. Under WSL 2's default NAT networking, `localhost` there is the Linux distribution and not Windows, and the connection is refused. To manage the controller itself, set `ansible_host` to the address Windows has on WSL's virtual network, which is the distribution's default gateway (`ip route show default` in WSL), and let the Windows firewall accept 5985 or 5986 from that network. Microsoft documents another way: with `networkingMode=mirrored` in `.wslconfig`, on Windows 11 22H2 or later, WSL reaches Windows at `localhost`. Under WSL 1, `localhost` is already Windows, which is why the CI job below runs on WSL 1.
+
 ### What CI checks on Windows hosts
 
 A play against GitHub's `windows-latest` runner checks Windows hosts whenever the Python helper, a transport, an action plugin or the runtime changes. `volant.exe` runs it over `winrm` with NTLM on port 5985, over `winrm` with `ssl` on 5986 and over `psrp` with Negotiate, and its output must match what ansible-core 2.19.12 printed for the same play. The play covers the common `ansible.windows` modules, `win_copy` and `win_template`, facts, `async`, `runas`, check mode, `diff`, `no_log` and two hosts that cannot be reached. It leaves out `win_reboot` and `win_updates`, which would restart the runner.

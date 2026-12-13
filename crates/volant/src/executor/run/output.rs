@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use serde_json::Value;
-use volant_protocol::shape::MAX_VALUES;
 use volant_protocol::{Task, TaskResult};
 
 use crate::stats::Outcome;
@@ -69,7 +68,10 @@ pub(in crate::executor) fn asks_to_be_hidden(result: &TaskResult) -> bool {
     result.0.get("_ansible_no_log") == Some(&Value::Bool(true))
 }
 
-/// The output a line of `stdout` or `stderr` stands for past [`MAX_VALUES`] lines. A command may
+/// The lines `stdout` and `stderr` may always split into.
+pub(super) const MAX_LINES: usize = 500_000;
+
+/// The output a line of `stdout` or `stderr` stands for past [`MAX_LINES`] lines. A command may
 /// print millions of ordinary lines, which ansible-core splits whole; what the bound stops is a
 /// frame of near-empty lines, two bytes each on the wire. At 32 bytes a line, the most a 64 MiB
 /// frame may split into is about two million lines, the same order of memory as the frame's own
@@ -77,7 +79,7 @@ pub(in crate::executor) fn asks_to_be_hidden(result: &TaskResult) -> bool {
 const BYTES_PER_LINE: usize = 32;
 
 /// The lines of `stdout` and `stderr` are values like any other: a line of a few bytes costs a
-/// few hundred bytes of memory as one. Together they may hold [`MAX_VALUES`] lines, or one line
+/// few hundred bytes of memory as one. Together they may hold [`MAX_LINES`] lines, or one line
 /// for every [`BYTES_PER_LINE`] bytes of output when that is more, and a host over that gets a
 /// failed result in place of its own.
 pub(super) fn add_output_lines(result: &mut TaskResult) {
@@ -88,7 +90,7 @@ pub(super) fn add_output_lines(result: &mut TaskResult) {
         .filter_map(|(key, _)| result.0.get(*key)?.as_str())
         .map(str::len)
         .sum();
-    let limit = MAX_VALUES.max(bytes / BYTES_PER_LINE);
+    let limit = MAX_LINES.max(bytes / BYTES_PER_LINE);
     let mut room = limit;
     for (key, lines) in SPLIT {
         if result.0.contains_key(lines) {

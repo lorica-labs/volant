@@ -110,7 +110,12 @@ const BAD_TASK: &str = "    - command: \"{{ inventory_hostname }}\"\n";
 /// A frame over a limit fails its host alone (exit 2 for a result, 4 for any other message),
 /// with the figure and the limit in its message, and the other host finishes.
 #[rstest]
-#[case::too_many_values("values", 2_000_000, 2, "has 2000013 values, over the limit of 500000")]
+#[case::too_many_values(
+    "values",
+    3_000_000,
+    2,
+    "has 3000013 values, over the limit of 2000000"
+)]
 #[case::too_many_lines("lines", 3_000_000, 2, "more lines than the limit of 500000")]
 #[case::too_deep("depth", 70_000, 2, "70002 levels of nesting, over the limit of 64")]
 #[case::a_long_log_line(
@@ -181,14 +186,14 @@ fn a_result_nobody_waits_for_ends_its_host(#[case] frame: &str) {
     let run = run(
         frame,
         frame,
-        1_000_000,
+        3_000_000,
         BAD_TASK,
         "bad good",
         Duration::from_secs(20),
     );
     assert_eq!(run.code, Some(4), "{}", run.text);
     assert!(
-        run.text.contains("over the limit of 500000"),
+        run.text.contains("over the limit of 2000000"),
         "{}",
         run.text
     );

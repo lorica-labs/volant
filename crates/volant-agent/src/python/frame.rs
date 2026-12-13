@@ -7,6 +7,7 @@ use std::sync::atomic::Ordering;
 
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
+use volant_protocol::frame::MAX_FRAME_LEN;
 use volant_protocol::{FromAgent, TaskResult};
 
 use super::Timing;
@@ -50,6 +51,38 @@ fn as_text(stdout: &mut String) -> Option<TaskResult> {
     }
     head.insert(AS_TEXT.to_string(), Value::String(text));
     Some(TaskResult(head))
+}
+
+/// `result`, or what fails its task when it is past what one frame to the controller carries: the
+/// controller refuses such a frame and could only show its first bytes.
+pub(crate) fn bounded(result: TaskResult) -> TaskResult {
+    /// The rest of the message around a result.
+    const AROUND: usize = 1024;
+    /// Counts what is written to it.
+    struct Count(usize);
+    impl io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let size = if let Some(Value::String(text)) = result.0.get(AS_TEXT) {
+        text.len()
+    } else {
+        let mut count = Count(0);
+        // Counting cannot fail, and a map of JSON values always serializes.
+        let _ = serde_json::to_writer(&mut count, &result);
+        count.0
+    };
+    if size + AROUND <= MAX_FRAME_LEN {
+        return result;
+    }
+    TaskResult::failed_with(format!(
+        "the result is {size} bytes, over the limit of {MAX_FRAME_LEN} bytes for one result"
+    ))
 }
 
 /// The bytes of one message to the controller, a result's [`AS_TEXT`] written in place of the
@@ -113,6 +146,23 @@ pub(super) fn started(frame: &[u8]) -> io::Result<u32> {
         })
 }
 
+/// A task's last frame, as the server's `write_result` lays it out: the JSON saying how the child
+/// ended, a NUL, and the module's standard output, which becomes the `stdout` of that JSON
+/// without being copied or escaped on the way.
+pub(super) fn reply(mut bytes: Vec<u8>) -> io::Result<Value> {
+    let Some(end) = bytes.iter().position(|byte| *byte == 0) else {
+        return Ok(serde_json::from_slice(&bytes)?);
+    };
+    let mut frame: Value = serde_json::from_slice(&bytes[..end])?;
+    bytes.drain(..=end);
+    let stdout = String::from_utf8(bytes)
+        .unwrap_or_else(|err| String::from_utf8_lossy(err.as_bytes()).into_owned());
+    if let Some(frame) = frame.as_object_mut() {
+        frame.insert("stdout".into(), Value::String(stdout));
+    }
+    Ok(frame)
+}
+
 /// The server's own measure of the task, in microseconds. A frame from a server that measured
 /// nothing, or a value that is not a count, reads as unmeasured rather than as zero.
 pub(super) fn timing(frame: &Value) -> Timing {
@@ -156,15 +206,14 @@ pub(super) fn result(frame: &mut Value) -> TaskResult {
     // parent read both pipes to the end either way, so the child is not left blocked on a full
     // one; what it did not keep is what would have made a frame the agent refuses, and a refused
     // frame reads as a dead server and poisons the rest of the batch.
-    // The bound is the server's `STREAM_LIMIT`, sent in the frame by the side that enforces it.
+    // The bound is one of the server's limits, sent in the frame by the side that enforces it.
     if frame.get("truncated").and_then(Value::as_bool) == Some(true) {
-        let limit = frame.get("limit").and_then(Value::as_u64).map_or_else(
-            || "the server's limit".to_string(),
-            |limit| format!("{limit} bytes"),
-        );
+        let number = |key: &str| frame.get(key).and_then(Value::as_u64).unwrap_or(0);
         return fail(
             format!(
-                "the module wrote more than {limit}, which is more than a result can carry (exit status {code})"
+                "the module wrote {} bytes, more than the {} a result can carry (exit status {code})",
+                number("size"),
+                number("limit")
             ),
             said,
         );

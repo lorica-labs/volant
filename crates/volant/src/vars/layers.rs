@@ -30,9 +30,10 @@ pub struct Layers {
     pub facts: Arc<Map<String, Value>>,
     /// Which of `shared` list a name from a managed host.
     pub data_lists: Arc<BTreeSet<String>>,
-    /// The `vars_files` and `include_vars` values no render changes, read after `map`: their
-    /// `VarsFiles::plain`, the second over the first.
-    pub files: Arc<Tagged>,
+    /// What is read after `map`, top first: the `vars_files` and `include_vars` values no render
+    /// changes (their `VarsFiles::plain`, the second over the first), then the inventory's
+    /// layers and the role's defaults, as the store holds them.
+    pub below: crate::tags::Stack,
 }
 
 impl VarStore {
@@ -192,7 +193,7 @@ impl VarStore {
             }
         }
         HostSources {
-            base: self.host_base(host),
+            base: self.host_base_in(host, false),
             included: self.included.get(host).map(|layer| {
                 let halves = self
                     .included_halves

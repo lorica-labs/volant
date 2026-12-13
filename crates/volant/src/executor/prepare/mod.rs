@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Rendering one task for one host: variables, escalation, environment and loop items.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use serde_json::{Map, Value};
 use volant_protocol::TaskResult;
@@ -193,7 +193,7 @@ pub(super) fn prepare(
     // The list of all the items is one value for the loop: an item reads it through
     // `ansible_loop.allitems`, see `ALLITEMS_KEY`.
     if let Some(all) = &list_value {
-        Arc::make_mut(&mut base.base).insert(ALLITEMS_KEY.into(), all.clone(), None);
+        base.base.insert(ALLITEMS_KEY.into(), all.clone(), None);
     }
     let mut notify_failures = 0;
     let mut first_notify_error: Option<TemplateError> = None;

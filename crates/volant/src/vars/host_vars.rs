@@ -27,7 +27,7 @@ pub struct HostVars {
     pub facts: Arc<Map<String, Value>>,
     /// The variables the items of a loop share, read after `map` and never written: see
     /// [`HostVars::shared_by_items`]. Empty for a map that stands alone.
-    pub base: Arc<crate::tags::Tagged>,
+    pub base: crate::tags::Stack,
 }
 
 /// What a `hostvars` entry holds in place of the implicit host's interpreter until someone reads
@@ -162,7 +162,7 @@ impl HostVars {
         if self.base.is_empty() {
             return std::borrow::Cow::Borrowed(&self.map);
         }
-        let mut all = self.base.as_map().clone();
+        let mut all = self.base.merged_values();
         all.extend(self.map.iter().map(|(k, v)| (k.clone(), v.clone())));
         crate::template::complete_loop(&mut all);
         std::borrow::Cow::Owned(all)
@@ -179,7 +179,7 @@ impl HostVars {
     /// and the design of the open change that renders a variable when another template reads it)
     /// is right only while this holds. Keep it when `base` gains an entry.
     pub fn shared_by_items(mut self) -> Self {
-        let mut base = crate::tags::Tagged::clone(&self.base);
+        let mut base = self.base.clone();
         let mut kept = crate::tags::Tagged::default();
         let (map, mut tags) = std::mem::take(&mut self.map).into_parts();
         for (name, value) in map {
@@ -191,7 +191,7 @@ impl HostVars {
             }
         }
         self.map = kept;
-        self.base = Arc::new(base);
+        self.base = base;
         self
     }
 }

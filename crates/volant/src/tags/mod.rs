@@ -13,10 +13,12 @@ use std::sync::{Arc, LazyLock, OnceLock, PoisonError, RwLock};
 use indexmap::IndexSet;
 
 mod entries;
+mod stack;
 mod tagged;
 mod tree;
 
 pub use entries::Entries;
+pub use stack::Stack;
 pub use tagged::{Tagged, top_level};
 
 pub use tree::{Children, TagMap, TagTree, merge, uniform};

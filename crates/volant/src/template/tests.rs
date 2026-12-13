@@ -483,7 +483,7 @@ fn the_context_hands_out_the_shared_view_and_ranks_inventory_wide_names() {
         let shared = Arc::new(plain(json!({"groups": {"web": ["h1"]}})));
         let facts = Arc::new(plain(json!({"own": 2})));
         let own = vars(own);
-        let base = Arc::new(vars(base));
+        let base = crate::tags::Stack::new(vec![vars(base)]);
         let (ctx, _) = context_of(
             &templar(),
             Vars {

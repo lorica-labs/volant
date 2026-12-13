@@ -1004,7 +1004,6 @@ fn a_delegate_is_the_inventory_s_host_or_an_implicit_one() {
             &Origin::default(),
             Path::new("."),
         )
-        .map
     };
 
     assert_eq!(of("h3").get("ansible_host"), Some(&json!("10.0.0.3")));

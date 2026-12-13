@@ -20,7 +20,6 @@ enum Step {
     Extend(Tagged),
     Overlay(Tagged),
     Insert(String, Value, Option<TagTree>),
-    Remove(&'static str),
     MarkFromHost(String),
     FromHost(Arc<Map<String, Value>>),
     Untagged(Arc<Map<String, Value>>),
@@ -43,10 +42,6 @@ impl Recipe {
         self.steps.push(Step::Insert(name, value, tree));
     }
 
-    pub fn remove(&mut self, name: &'static str) {
-        self.steps.push(Step::Remove(name));
-    }
-
     pub fn mark_from_host(&mut self, name: &str) {
         self.steps.push(Step::MarkFromHost(name.to_string()));
     }
@@ -60,6 +55,40 @@ impl Recipe {
         self.steps.push(Step::Untagged(values));
     }
 
+    /// The layers the steps lay, top first, each shared with the store where a step holds one:
+    /// what [`Recipe::build`] merges, left apart. None when a step does more than lay a layer
+    /// over the others: merging mappings under `hash_behaviour = merge`, or writing what a
+    /// managed host sent.
+    pub fn layers(&self) -> Option<Vec<Tagged>> {
+        if crate::vars::hash_merge() {
+            return None;
+        }
+        let mut layers: Vec<Tagged> = Vec::new();
+        for step in &self.steps {
+            match step {
+                Step::Extend(layer) | Step::Overlay(layer) => layers.push(layer.clone()),
+                Step::Insert(name, value, tree) => {
+                    let mut one = Tagged::default();
+                    one.insert(name.clone(), value.clone(), tree.clone());
+                    layers.push(one);
+                }
+                Step::MarkFromHost(name) => {
+                    let Some(below) = layers.iter().rev().find(|l| l.contains_key(name)) else {
+                        continue;
+                    };
+                    let mut one = Tagged::default();
+                    let value = below.get(name).cloned().unwrap_or_default();
+                    one.insert(name.clone(), value, below.tree(name).cloned());
+                    one.mark_from_host(name);
+                    layers.push(one);
+                }
+                Step::FromHost(_) | Step::Untagged(_) => return None,
+            }
+        }
+        layers.reverse();
+        Some(layers)
+    }
+
     pub fn build(&self) -> Tagged {
         let mut vars = Tagged::default();
         for step in &self.steps {
@@ -68,9 +97,6 @@ impl Recipe {
                 Step::Overlay(layer) => vars.overlay(layer),
                 Step::Insert(name, value, tree) => {
                     vars.insert(name.clone(), value.clone(), tree.clone());
-                }
-                Step::Remove(name) => {
-                    vars.remove(name);
                 }
                 Step::MarkFromHost(name) => vars.mark_from_host(name),
                 Step::FromHost(values) => {

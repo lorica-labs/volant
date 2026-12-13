@@ -10,12 +10,14 @@ use std::sync::Arc;
 use serde_json::{Map, Value};
 
 use super::layers::Layers;
+use super::recipe::Recipe;
 use super::{Scope, Tagged, VarsFiles};
+use crate::tags::Stack;
 
 /// What the store holds for one host, as [`VarStore::host_sources`](super::VarStore) reads it.
 #[derive(Debug)]
 pub struct HostSources {
-    pub(super) base: Tagged,
+    pub(super) base: Recipe,
     pub(super) included: Option<Arc<VarsFiles>>,
     pub(super) facts: Option<Arc<Tagged>>,
     pub(super) extra: Tagged,
@@ -35,8 +37,20 @@ impl HostSources {
     /// The host's layers, in precedence order, lowest first.
     pub fn layer(self, scope: &Scope) -> Layers {
         let mut map = Tagged::default();
-        map.extend_except(&scope.role_defaults, &self.answering);
-        map.extend_except(&self.base, &self.answering);
+        // The inventory's layers and the role's defaults stay where the store holds them, read
+        // under the map, so a task does not copy every group variable of its host. Only a value
+        // that holds a template the task resolves comes into the map. Merging mappings under
+        // `hash_behaviour = merge` needs them merged.
+        let lower = self.base.layers().map(|mut lower| {
+            lower.push(scope.role_defaults.clone());
+            lower
+        });
+        if let Some(lower) = &lower {
+            self.templated_into(&mut map, lower);
+        } else {
+            map.extend_except(&scope.role_defaults, &self.answering);
+            map.extend_except(&self.base.build(), &self.answering);
+        }
         map.extend(&self.tagged_facts);
         map.extend(&scope.play_vars);
         // The plain half of the `vars_files` is read after this map, so a name it holds leaves
@@ -82,12 +96,31 @@ impl HostSources {
                 Arc::new(both)
             }
         };
+        let mut below = vec![Tagged::clone(&files)];
+        below.extend(lower.into_iter().flatten());
         Layers {
             map,
             shared: self.shared,
             data_lists: self.data_lists,
             facts: self.gathered,
-            files,
+            below: Stack::new(below),
+        }
+    }
+
+    /// Writes into `map` each name of `lower`, top first, whose value there holds a template a
+    /// render resolves: the layer under the map is read as it is, with nothing to resolve.
+    fn templated_into(&self, map: &mut Tagged, lower: &[Tagged]) {
+        let mut seen = std::collections::HashSet::new();
+        for layer in lower {
+            for (name, value) in layer.iter() {
+                if !seen.insert(name.as_str()) || self.answering.contains(name) {
+                    continue;
+                }
+                let tree = layer.tree(name);
+                if crate::template::holds_trusted_template(value, tree) {
+                    map.insert(name.clone(), value.clone(), tree.cloned());
+                }
+            }
         }
     }
 }

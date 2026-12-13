@@ -277,3 +277,32 @@ fn unreadable_extra_vars_fail_each_plugin(
         (code, "", want.as_str())
     );
 }
+
+/// `deprecation_warnings = False` silences the deprecations a source raises, and the line on how
+/// to silence them, as `ansible-inventory` does. Measured on ansible-core 2.19.12.
+#[test]
+fn deprecation_warnings_off_silences_a_source() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("a scratch directory");
+    let root = dir.path();
+    write(
+        root,
+        "s7.sh",
+        "#!/bin/sh\necho '{\"g\": [\"a\", \"b\"], \"_meta\": {\"hostvars\": {}}}'\n",
+    );
+    std::fs::set_permissions(root.join("s7.sh"), std::fs::Permissions::from_mode(0o755))
+        .expect("an executable script");
+    let (code, _, stderr) = run_in(root, &["-i", "s7.sh", "--list"]);
+    assert_eq!(code, 0);
+    assert!(
+        stderr.contains("[DEPRECATION WARNING]: Group 'g' was converted"),
+        "{stderr}"
+    );
+    write(
+        root,
+        "ansible.cfg",
+        "[defaults]\ndeprecation_warnings = False\n",
+    );
+    let (code, _, stderr) = run_in(root, &["-i", "s7.sh", "--list"]);
+    assert_eq!((code, stderr.as_str()), (0, ""));
+}

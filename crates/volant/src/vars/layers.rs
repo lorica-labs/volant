@@ -275,8 +275,11 @@ impl VarStore {
         let order = super::settings::precedence();
         if let Some(order) = order {
             self.group_layers(&mut vars, host, order);
-        } else if let Some(inv) = self.inventory_vars.get(host) {
-            vars.extend(inv);
+        } else if let Some(groups) = self.inventory_vars.get(host) {
+            vars.extend(groups);
+            if let Some(own) = self.host_line_vars.get(host) {
+                vars.overlay(own);
+            }
         } else if self.is_implicit_localhost(host) {
             // Measured on ansible-core 2.19.12: the implicit `localhost` is in no group, and it
             // still reads the inventory's `all` variables, those of every source.

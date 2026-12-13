@@ -226,11 +226,15 @@ async fn run_all(
         // Resolved quietly: `play_hosts` prints the pattern warnings when the play starts.
         // A template is not known yet, so it may match: refused as a pattern that does.
         let matched = executor::is_templated(play)
-            || inventory.resolve(&play.hosts).hosts.iter().any(|h| {
-                limit
-                    .as_ref()
-                    .is_none_or(|allowed| allowed.contains(&h.name))
-            });
+            || inventory
+                .resolve_settings(&play.hosts)
+                .hosts
+                .iter()
+                .any(|h| {
+                    limit
+                        .as_ref()
+                        .is_none_or(|allowed| allowed.contains(&h.name))
+                });
         terminal && matched
     })?;
     preflight_micros += micros(checking);
@@ -331,7 +335,7 @@ async fn run_all(
         .become_method
         .clone()
         .unwrap_or(config.become_method.clone());
-    let all_hosts = inventory.resolve("all").hosts;
+    let all_hosts = inventory.resolve_settings("all").hosts;
     let escalates = args.escalation.r#become
         || config.r#become
         || playbooks
@@ -458,12 +462,7 @@ async fn run_all(
     );
     let cache = cache.filter(|cache| cache.load().map_err(|why| out.warning(&why, false)).is_ok());
     if let Some(cache) = &cache {
-        let mut names: Vec<String> = inventory
-            .resolve("all")
-            .hosts
-            .into_iter()
-            .map(|h| h.name)
-            .collect();
+        let mut names = inventory.all_host_names();
         // And the controller's implicit names, which no inventory lists and a run still caches.
         names.extend(crate::inventory::LOCALHOST_NAMES.map(String::from));
         names.sort_unstable();

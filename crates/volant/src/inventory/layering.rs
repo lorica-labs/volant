@@ -53,14 +53,43 @@ impl<'a> Layering<'a> {
 
     /// [`Inventory::host_with_vars`]'s variables: the groups' in order, then the host's own.
     pub fn vars_of(&self, host: &str) -> Tagged {
-        let mut vars = Tagged::default();
-        for group in self.groups_of(host) {
-            vars.overlay(&group.vars);
-        }
+        let mut vars = self.group_vars_of(host);
         if let Some(own) = self.host(host) {
             vars.overlay(&own.vars);
         }
         vars
+    }
+
+    /// The groups' variables alone, merged in order.
+    pub fn group_vars_of(&self, host: &str) -> Tagged {
+        let mut vars = Tagged::default();
+        for group in self.groups_of(host) {
+            vars.overlay(&group.vars);
+        }
+        vars
+    }
+
+    /// The groups whose variables [`Layering::group_vars_of`] merges: two hosts with the same
+    /// list read the same ones.
+    pub fn group_key(&self, host: &str) -> Vec<&'a str> {
+        self.groups_of(host)
+            .iter()
+            .map(|g| g.name.as_str())
+            .collect()
+    }
+
+    /// [`Layering::vars_of`] with the `ansible_*` names alone: what reaching a host reads.
+    pub(super) fn settings_of(&self, host: &str) -> Tagged {
+        let mut settings = Tagged::default();
+        let groups = self.groups_of(host).iter().map(|g| &g.vars);
+        for vars in groups.chain(self.host(host).map(|h| &h.vars)) {
+            for (name, value) in vars.iter() {
+                if name.starts_with("ansible_") {
+                    settings.insert(name.clone(), value.clone(), vars.tree(name).cloned());
+                }
+            }
+        }
+        settings
     }
 
     /// [`Inventory::host_line_vars`].

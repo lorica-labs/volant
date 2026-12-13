@@ -140,7 +140,7 @@ impl Judge {
             if let Some(fatal) = loaded.error {
                 anyhow::bail!(fatal.message);
             }
-            for host in loaded.inventory.resolve("all").hosts {
+            for host in loaded.inventory.resolve_settings("all").hosts {
                 keys.extend(key_files(host.vars.as_map(), Path::new(".")));
             }
         }

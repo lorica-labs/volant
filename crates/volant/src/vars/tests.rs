@@ -1932,3 +1932,43 @@ fn a_cached_fact_keeps_its_tags_and_its_rank() {
         json!([])
     );
 }
+
+/// Hosts of the same groups read one copy of what the groups set, however many they are, and each
+/// still reads its own variables over it. A copy per host grew with hosts times group variables.
+#[test]
+fn hosts_of_the_same_groups_share_their_group_variables() {
+    let tmp = scratch();
+    let hosts = write(
+        tmp.path(),
+        "hosts.ini",
+        "[web]\nh1 own=one shared=host\nh2 own=two\n[web:vars]\nshared=group\n",
+    );
+    let inventory = Inventory::load(&hosts).unwrap();
+    let mut store = VarStore::new(&inventory, None, Path::new("."), Tagged::default()).unwrap();
+    let maps: Vec<&Map<String, Value>> = store.static_maps().collect();
+    let shared: Vec<_> = maps
+        .iter()
+        .filter(|m| m.contains_key("shared") && !m.contains_key("own"))
+        .collect();
+    assert_eq!(shared.len(), 2);
+    assert!(
+        std::ptr::eq(*shared[0], *shared[1]),
+        "one copy for both hosts"
+    );
+    let h1 = store.for_host("h1", &scope(&["h1", "h2"]));
+    let h2 = store.for_host("h2", &scope(&["h1", "h2"]));
+    assert_eq!((&h1["own"], &h1["shared"]), (&json!("one"), &json!("host")));
+    assert_eq!(
+        (&h2["own"], &h2["shared"]),
+        (&json!("two"), &json!("group"))
+    );
+
+    let settings = inventory.resolve_settings("web");
+    assert_eq!(settings.hosts.len(), 2);
+    assert!(
+        settings
+            .hosts
+            .iter()
+            .all(|h| !h.vars.contains_key("shared"))
+    );
+}

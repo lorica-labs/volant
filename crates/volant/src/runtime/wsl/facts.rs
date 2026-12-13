@@ -66,15 +66,21 @@ impl Facts {
             .map(str::to_string);
         let runtime = match lines.next() {
             None => None,
+            // An interpreter that failed said nothing: it imports no ansible-core.
             Some(dir) => {
-                let answer: Value = serde_json::from_str(lines.next()?).ok()?;
-                let [ansible, stats] = answer.as_array()?.as_slice() else {
-                    return None;
+                let answer: Value = lines
+                    .next()
+                    .map_or(Ok(Value::Null), serde_json::from_str)
+                    .ok()?;
+                let (ansible, stats) = match answer.as_array().map(Vec::as_slice) {
+                    Some([ansible, stats]) => (ansible.as_str(), stats.as_array()?.as_slice()),
+                    None if answer.is_null() => (None, &[][..]),
+                    _ => return None,
                 };
                 Some(Runtime {
                     dir: dir.to_string(),
-                    ansible: ansible.as_str().map(str::to_string),
-                    stats: stats.as_array()?.iter().filter_map(stat_of).collect(),
+                    ansible: ansible.map(str::to_string),
+                    stats: stats.iter().filter_map(stat_of).collect(),
                 })
             }
         };
@@ -170,13 +176,16 @@ pub(crate) fn unvouched() -> Vec<Stat> {
 }
 
 /// Settles what [`unvouched`] returned against what was read again: the facts stand when every
-/// file is as it was, and are dropped otherwise, here and on the controller.
-pub(crate) fn vouch(kept: &[Stat], now: &[Option<Stat>]) {
-    if !same(kept, now) {
+/// file is as it was, and are dropped otherwise, here and on the controller. Says whether they
+/// stood.
+pub(crate) fn vouch(kept: &[Stat], now: &[Option<Stat>]) -> bool {
+    let stood = same(kept, now);
+    if !stood {
         forget();
     } else if let Some(held) = held().as_mut() {
         held.vouched = true;
     }
+    stood
 }
 
 /// Whether every file is still there with the size and mtime it had.
@@ -232,7 +241,13 @@ fn ask(id: &str) -> Result<Facts, String> {
     let said = super::run("facts", &[id, &script()])?;
     let facts = Facts::parse(id, &said)
         .ok_or_else(|| format!("the runtime script answered what is not facts: {said:?}"))?;
-    if let Some(file) = file()
+    // A runtime whose files could not be read is not kept: nothing would vouch for it.
+    let readable = facts
+        .runtime
+        .as_ref()
+        .is_none_or(|runtime| !runtime.stats.is_empty());
+    if readable
+        && let Some(file) = file()
         && let Some(dir) = file.parent()
         && crate::agent::embedded::create_private(dir).is_ok()
     {

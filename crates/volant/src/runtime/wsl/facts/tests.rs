@@ -42,6 +42,11 @@ fn the_answer_names_the_directory_the_distribution_and_the_runtime() {
     )
     .unwrap();
     assert_eq!(failed.runtime.unwrap().ansible, None);
+    // An interpreter that cannot start leaves the directory and the distribution standing.
+    let broken = Facts::parse("cp", &format!("{RUNTIME}\nDebian\n{RUNTIME}/cp")).unwrap();
+    assert_eq!(broken.root, RUNTIME);
+    let runtime = broken.runtime.unwrap();
+    assert_eq!((runtime.ansible, runtime.stats.len()), (None, 0));
 }
 
 #[test]
@@ -55,7 +60,7 @@ fn kept_facts_stand_only_while_every_file_is_as_it_was() {
 }
 
 /// Facts kept by an earlier run are vouched for in the one start of `wsl.exe` that checks the
-/// union's sources, and dropped when a file they hold changed.
+/// union's sources, and dropped when a file they hold changed, the entry then refused.
 #[cfg(windows)]
 #[test]
 fn kept_facts_ride_on_the_start_that_checks_the_union() {
@@ -95,7 +100,10 @@ fn kept_facts_ride_on_the_start_that_checks_the_union() {
 
     hold(facts(shell.len + 1), false);
     let before = starts();
-    assert!(unchanged(&sources, python.as_ref()));
+    assert!(
+        !unchanged(&sources, python.as_ref()),
+        "the key was taken from them"
+    );
     assert_eq!(starts() - before, 1);
     assert_eq!(held_distro(), None, "dropped");
 }

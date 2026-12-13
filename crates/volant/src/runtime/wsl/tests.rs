@@ -280,6 +280,18 @@ mod script {
         assert_eq!(facts.stat(&python).unwrap().found, python);
         let record = dir.join("RUNTIME.json").display().to_string();
         assert_eq!(facts.stat(&record).unwrap().len, 2);
+
+        // An interpreter that cannot run leaves the rest of the answer standing.
+        std::fs::write(dir.join("python/bin/python3.broken"), "").unwrap();
+        std::fs::rename(
+            dir.join("python/bin/python3.broken"),
+            dir.join("python/bin/python3"),
+        )
+        .unwrap();
+        let broken = ask();
+        assert_eq!(broken.root, distro.runtimes().display().to_string());
+        let runtime = broken.runtime.unwrap();
+        assert_eq!((runtime.ansible, runtime.stats.len()), (None, 0));
     }
 
     /// An archive is installed once the controller accepts the record it holds, and left out

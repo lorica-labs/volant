@@ -156,7 +156,7 @@ fn parse(
 /// the helper names are Linux files it read in WSL, and are read there, all in one start of the
 /// interpreter: through `\\wsl.localhost` their links do not resolve and their mtimes are not
 /// the ones Linux reads. The same start reads again the files that vouch for the runtime's facts
-/// kept by an earlier run (`runtime::wsl::facts`).
+/// kept by an earlier run (`runtime::wsl::facts`): an entry is not taken when they changed.
 pub fn unchanged(sources: &[Source], interpreter: &Path) -> bool {
     let (linux, here): (Vec<&Source>, Vec<&Source>) = sources.iter().partition(|source| {
         cfg!(windows)
@@ -183,11 +183,14 @@ pub fn unchanged(sources: &[Source], interpreter: &Path) -> bool {
     };
     paths.extend(facts.iter().map(|stat| stat.found.as_str()));
     let found = crate::python::crossing::stat(python, &paths);
+    // Facts that no longer stand named the interpreter the key was taken from.
     if !facts.is_empty() {
         let now = found
             .as_deref()
             .map_or(&[][..], |found| &found[linux.len()..]);
-        crate::runtime::wsl::vouch(&facts, now);
+        if !crate::runtime::wsl::vouch(&facts, now) {
+            return false;
+        }
     }
     found.is_some_and(|found| {
         found.iter().zip(&linux).all(|(now, source)| {

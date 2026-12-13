@@ -1,6 +1,6 @@
 namespace: volant
 name: compat
-version: 0.1.0-beta.2
+version: 0.1.0-beta.3
 readme: README.md
 authors:
   - Hugo Planque

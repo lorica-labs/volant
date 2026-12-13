@@ -409,20 +409,11 @@ pub(super) fn forget_handed() {
     HANDED.with(|h| h.borrow_mut().take());
 }
 
-/// Every sentence an undefined value was handed out with, so the failure it causes still reads
-/// as an undefined read: `debug: var=` prints it as `<< error 1 - why >>`.
-static SAYINGS: LazyLock<std::sync::Mutex<HashSet<String>>> = LazyLock::new(Default::default);
-
 /// An undefined value that says `why` when it is read: what the reference's `_undef(why)` is.
 pub(super) fn undefined_saying(why: String) -> minijinja::Value {
-    SAYINGS.lock().expect("sayings lock").insert(why.clone());
+    super::sayings::remember(why.clone());
     HANDED.with(|h| *h.borrow_mut() = Some(why));
     minijinja::Value::UNDEFINED
-}
-
-/// Whether `text` is a sentence an undefined value was handed out with.
-pub(super) fn was_said(text: &str) -> bool {
-    SAYINGS.lock().expect("sayings lock").contains(text)
 }
 
 /// `error` with its sentence replaced by the one that names what was missing, when it is the

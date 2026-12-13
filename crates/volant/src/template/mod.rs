@@ -33,6 +33,7 @@ mod once;
 mod one_pass;
 mod order;
 mod protomatter;
+mod sayings;
 pub(crate) use markup::{MARKUP_STORED, take as take_markup, take_keys as take_markup_keys};
 mod pymethods;
 pub(crate) use pymethods::bytes::{keeping as keeping_bytes, kept_repr, kept_text, unstored};
@@ -123,7 +124,7 @@ impl TemplateError {
                     || head.ends_with(" object has no element"))
         });
         self.0.ends_with("' is undefined")
-            || missing::was_said(&self.0)
+            || sayings::was_said(&self.0)
             || index
             || (self.0.starts_with("The environment variable '")
                 && self.0.ends_with("' is not set."))

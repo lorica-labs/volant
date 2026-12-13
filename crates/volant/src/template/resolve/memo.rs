@@ -112,18 +112,43 @@ impl Memo {
     }
 
     /// The key of rendering `text`, tagged `tree`, over the layers of `vars`, or `None` when the
-    /// render must run.
+    /// render must run. A variable the text reads that holds a template of its own is keyed by
+    /// its text and what that reads in turn, as `reads_of` finds it: a chain of variables is
+    /// kept whole, where keying stopped at the first template and the chain was rendered again
+    /// for every task. `nested` keeps the hash of each such variable for the pass over `vars`.
     pub(super) fn key(
         &self,
         text: &str,
         tree: Option<&TagTree>,
         reads: &TemplateReads,
         vars: &Vars<'_>,
+        nested: &Nested<'_>,
     ) -> Option<u128> {
-        if reads.dynamic || !reads.pure || crate::tags::any_deprecated() {
+        if crate::tags::any_deprecated() {
             return None;
         }
         let h = &mut Keyed(blake3::Hasher::new_keyed(&self.key));
+        self.hash_render(text, tree, reads, vars, nested, h, 0)?;
+        let mut out = [0; 16];
+        out.copy_from_slice(&h.0.finalize().as_bytes()[..16]);
+        Some(u128::from_le_bytes(out))
+    }
+
+    /// Hashes `text`, `tree` and every value `reads` names. `None` when a render of it must run.
+    #[allow(clippy::too_many_arguments)]
+    fn hash_render(
+        &self,
+        text: &str,
+        tree: Option<&TagTree>,
+        reads: &TemplateReads,
+        vars: &Vars<'_>,
+        nested: &Nested<'_>,
+        h: &mut Keyed,
+        depth: usize,
+    ) -> Option<()> {
+        if reads.dynamic || !reads.pure {
+            return None;
+        }
         text.hash(h);
         hash_tree(tree, h);
         for name in &reads.names {
@@ -142,7 +167,11 @@ impl Memo {
             } else if let Some(value) = vars.map.get(name) {
                 let tree = vars.tags.and_then(|tags| tags.get(name));
                 if holds_trusted_template(value, tree) {
-                    return None;
+                    let sub = self.nested_hash(name, value, tree, vars, nested, depth)?;
+                    name.hash(h);
+                    h.write_u8(7);
+                    h.write(&sub);
+                    continue;
                 }
                 (4, Some(value), tree)
             } else if let Some(value) = vars.base.and_then(|b| b.get(name)) {
@@ -157,9 +186,53 @@ impl Memo {
             }
             hash_tree(tree, h);
         }
-        let mut out = [0; 16];
-        out.copy_from_slice(&h.0.finalize().as_bytes()[..16]);
-        Some(u128::from_le_bytes(out))
+        Some(())
+    }
+
+    /// The hash of the variable `name`, which holds the template `value`: found once per pass.
+    fn nested_hash(
+        &self,
+        name: &str,
+        value: &Value,
+        tree: Option<&TagTree>,
+        vars: &Vars<'_>,
+        nested: &Nested<'_>,
+        depth: usize,
+    ) -> Option<[u8; 32]> {
+        if let Some(known) = nested.hashes.borrow().get(name) {
+            return *known;
+        }
+        // Marked first: a variable that reads itself, through others or not, is rendered.
+        nested.hashes.borrow_mut().insert(name.to_string(), None);
+        let found = match value {
+            Value::String(text) if depth < MAX_DEPTH => (nested.reads_of)(text).and_then(|reads| {
+                let h = &mut Keyed(blake3::Hasher::new_keyed(&self.key));
+                self.hash_render(text, tree, &reads, vars, nested, h, depth + 1)?;
+                Some(*h.0.finalize().as_bytes())
+            }),
+            _ => None,
+        };
+        nested.hashes.borrow_mut().insert(name.to_string(), found);
+        found
+    }
+}
+
+/// How deep a key follows variables into the variables they read: past it, they are rendered.
+const MAX_DEPTH: usize = 64;
+
+/// What a pass over one map knows of the variables in it that hold a template: what a text
+/// reads, and the hash of each variable a key followed into.
+pub(super) struct Nested<'a> {
+    pub(super) reads_of: &'a dyn Fn(&str) -> Option<Arc<TemplateReads>>,
+    hashes: std::cell::RefCell<HashMap<String, Option<[u8; 32]>>>,
+}
+
+impl<'a> Nested<'a> {
+    pub(super) fn new(reads_of: &'a dyn Fn(&str) -> Option<Arc<TemplateReads>>) -> Self {
+        Self {
+            reads_of,
+            hashes: std::cell::RefCell::default(),
+        }
     }
 }
 
@@ -277,5 +350,27 @@ mod tests {
         assert!(memo.get(40).is_some());
         memo.clear();
         assert!(memo.get(40).is_none());
+    }
+
+    /// A chain of variables is kept whole: a second resolve of the same map renders nothing.
+    #[test]
+    fn a_chain_of_variables_is_kept_whole() {
+        let t = crate::testing::templar();
+        let map = crate::testing::written(&serde_json::json!({
+            "base": "b",
+            "a0": "{{ base }}",
+            "a1": "{{ a0 }}-y",
+            "a2": "{{ a1 }}-y",
+        }));
+        let first = t.resolve_vars(&map);
+        assert_eq!(first.get("a2"), Some(&serde_json::json!("b-y-y")));
+        assert_eq!(t.memo().table.lock().unwrap().kept.len(), 3);
+        let other = crate::testing::written(&serde_json::json!({
+            "base": "c", "a0": "{{ base }}", "a1": "{{ a0 }}-y", "a2": "{{ a1 }}-y",
+        }));
+        assert_eq!(
+            t.resolve_vars(&other).get("a2"),
+            Some(&serde_json::json!("c-y-y"))
+        );
     }
 }

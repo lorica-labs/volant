@@ -115,6 +115,8 @@ impl Templar {
                 ..vars
             };
             let (ctx, tainted) = context_of(self, pass);
+            let reads_of = |text: &str| self.reads(text);
+            let nested = memo::Nested::new(&reads_of);
             let mut written = Vec::new();
             let mut next_tags = Arc::clone(&tags);
             let mut changed = false;
@@ -125,7 +127,8 @@ impl Templar {
                 if !holds_trusted_template(value, Some(tree)) {
                     continue;
                 }
-                let (rendered, fresh, any) = self.render_var(value, tree, &ctx, &tainted, &pass);
+                let (rendered, fresh, any) =
+                    self.render_var(value, tree, &ctx, &tainted, (&pass, &nested));
                 let fresh = if any {
                     Some(crate::tags::from_host(fresh))
                 } else {
@@ -163,12 +166,12 @@ impl Templar {
         tree: &TagTree,
         ctx: &minijinja::Value,
         tainted: &Tainted,
-        pass: &Vars<'_>,
+        (pass, nested): (&Vars<'_>, &memo::Nested<'_>),
     ) -> (Value, Option<TagTree>, bool) {
         let key = match value {
             Value::String(text) => self
                 .reads(text)
-                .and_then(|reads| self.memo().key(text, Some(tree), &reads, pass)),
+                .and_then(|reads| self.memo().key(text, Some(tree), &reads, pass, nested)),
             _ => None,
         };
         if let Some(kept) = key.and_then(|key| self.memo().get(key)) {

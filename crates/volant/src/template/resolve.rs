@@ -187,7 +187,7 @@ impl Templar {
                 .and_then(|reads| self.memo().key(text, Some(tree), &reads, pass, nested)),
             _ => None,
         };
-        if let Some(kept) = key.and_then(|key| self.memo().get(key)) {
+        if let Some(kept) = key.as_ref().and_then(|key| self.memo().get(key)) {
             let slot = Arc::clone(&kept.converted);
             return (
                 kept.value.clone(),

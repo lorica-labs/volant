@@ -21,7 +21,7 @@ use serde_json::Value;
 
 use super::super::context::Vars;
 use super::super::vm::{TemplateReads, holds_trusted_template};
-use crate::tags::{Children, TagTree};
+use crate::tags::{Children, TagTree, Tagged};
 
 /// What the kept values may hold, as [`size`] counts it.
 const BUDGET: usize = 64 << 20;
@@ -45,6 +45,13 @@ const NOT_KEPT: [&str; 5] = [
 /// What a render gave: its value, the tags of its result, and whether it read what a managed
 /// host sent.
 #[derive(Clone)]
+/// The key of a render, and the layers it names by their address, held so that no other values
+/// take that address while the key is in use.
+pub(super) struct Key {
+    hash: u128,
+    layers: Vec<Tagged>,
+}
+
 pub(super) struct Rendered {
     pub(super) value: Value,
     pub(super) tree: Option<TagTree>,
@@ -64,7 +71,8 @@ pub(in crate::template) struct Memo {
 
 #[derive(Default)]
 struct Table {
-    kept: HashMap<u128, (Arc<Rendered>, usize)>,
+    /// Each render with its cost and the layers its key names by address.
+    kept: HashMap<u128, (Arc<Rendered>, usize, Vec<Tagged>)>,
     /// The keys in the order they were kept.
     order: VecDeque<u128>,
     bytes: usize,
@@ -84,12 +92,12 @@ impl Default for Memo {
 }
 
 impl Memo {
-    pub(super) fn get(&self, key: u128) -> Option<Arc<Rendered>> {
+    pub(super) fn get(&self, key: &Key) -> Option<Arc<Rendered>> {
         let table = self.table.lock().unwrap_or_else(PoisonError::into_inner);
-        table.kept.get(&key).map(|(kept, _)| Arc::clone(kept))
+        table.kept.get(&key.hash).map(|(kept, ..)| Arc::clone(kept))
     }
 
-    pub(super) fn keep(&self, key: u128, rendered: Rendered) {
+    pub(super) fn keep(&self, key: Key, rendered: Rendered) {
         let cost = ENTRY + size(&rendered.value);
         if cost > MAX_VALUE {
             return;
@@ -99,14 +107,15 @@ impl Memo {
         while table.bytes + cost > BUDGET
             && let Some(oldest) = table.order.pop_front()
         {
-            if let Some((_, freed)) = table.kept.remove(&oldest) {
+            if let Some((_, freed, _)) = table.kept.remove(&oldest) {
                 table.bytes -= freed;
             }
         }
-        if let Some((_, replaced)) = table.kept.insert(key, (rendered, cost)) {
+        let Key { hash, layers } = key;
+        if let Some((_, replaced, _)) = table.kept.insert(hash, (rendered, cost, layers)) {
             table.bytes -= replaced;
         } else {
-            table.order.push_back(key);
+            table.order.push_back(hash);
         }
         table.bytes += cost;
     }
@@ -128,15 +137,19 @@ impl Memo {
         reads: &TemplateReads,
         vars: &Vars<'_>,
         nested: &Nested<'_>,
-    ) -> Option<u128> {
+    ) -> Option<Key> {
         if crate::tags::any_deprecated() {
             return None;
         }
         let h = &mut Keyed(blake3::Hasher::new_keyed(&self.key));
-        self.hash_render(text, tree, reads, vars, nested, h, 0)?;
+        let mut layers = Vec::new();
+        self.hash_render(text, tree, reads, vars, nested, (h, &mut layers), 0)?;
         let mut out = [0; 16];
         out.copy_from_slice(&h.0.finalize().as_bytes()[..16]);
-        Some(u128::from_le_bytes(out))
+        Some(Key {
+            hash: u128::from_le_bytes(out),
+            layers,
+        })
     }
 
     /// Hashes `text`, `tree` and every value `reads` names. `None` when a render of it must run.
@@ -148,7 +161,7 @@ impl Memo {
         reads: &TemplateReads,
         vars: &Vars<'_>,
         nested: &Nested<'_>,
-        h: &mut Keyed,
+        (h, layers): (&mut Keyed, &mut Vec<Tagged>),
         depth: usize,
     ) -> Option<()> {
         if reads.dynamic || !reads.pure {
@@ -172,13 +185,29 @@ impl Memo {
             } else if let Some(value) = vars.map.get(name) {
                 let tree = vars.tags.and_then(|tags| tags.get(name));
                 if holds_trusted_template(value, tree) {
-                    let sub = self.nested_hash(name, value, tree, vars, nested, depth)?;
+                    let (sub, held) = self.nested_hash(name, value, tree, vars, nested, depth)?;
                     name.hash(h);
                     h.write_u8(7);
                     h.write(&sub);
+                    layers.extend(held);
                     continue;
                 }
                 (4, Some(value), tree)
+            } else if let Some(layer) = vars.base.and_then(|b| b.held_layer_of(name))
+                && layer
+                    .get(name)
+                    .is_some_and(|v| v.is_array() || v.is_object())
+            {
+                // A list or mapping of a layer the store holds is keyed by the layer's identity,
+                // not hashed whole for every task of every host. The key holds the layer, so its
+                // address names these values for as long as the key lives: a write to a held
+                // layer copies it first.
+                name.hash(h);
+                h.write_u8(8);
+                h.write_usize(Arc::as_ptr(layer.shared_values()) as usize);
+                h.write_usize(Arc::as_ptr(layer.tags()) as usize);
+                layers.push(layer.clone());
+                continue;
             } else if let Some(value) = vars.base.and_then(|b| b.get(name)) {
                 (5, Some(value), vars.base.and_then(|b| b.tree(name)))
             } else {
@@ -203,21 +232,33 @@ impl Memo {
         vars: &Vars<'_>,
         nested: &Nested<'_>,
         depth: usize,
-    ) -> Option<[u8; 32]> {
+    ) -> Option<Nest> {
         if let Some(known) = nested.hashes.borrow().get(name) {
-            return *known;
+            return known.clone();
         }
         // Marked first: a variable that reads itself, through others or not, is rendered.
         nested.hashes.borrow_mut().insert(name.to_string(), None);
         let found = match value {
             Value::String(text) if depth < MAX_DEPTH => (nested.reads_of)(text).and_then(|reads| {
                 let h = &mut Keyed(blake3::Hasher::new_keyed(&self.key));
-                self.hash_render(text, tree, &reads, vars, nested, h, depth + 1)?;
-                Some(*h.0.finalize().as_bytes())
+                let mut layers = Vec::new();
+                self.hash_render(
+                    text,
+                    tree,
+                    &reads,
+                    vars,
+                    nested,
+                    (h, &mut layers),
+                    depth + 1,
+                )?;
+                Some((*h.0.finalize().as_bytes(), layers))
             }),
             _ => None,
         };
-        nested.hashes.borrow_mut().insert(name.to_string(), found);
+        nested
+            .hashes
+            .borrow_mut()
+            .insert(name.to_string(), found.clone());
         found
     }
 }
@@ -229,7 +270,7 @@ const MAX_DEPTH: usize = 64;
 /// reads, and the hash of each variable a key followed into.
 pub(super) struct Nested<'a> {
     pub(super) reads_of: &'a dyn Fn(&str) -> Option<Arc<TemplateReads>>,
-    hashes: std::cell::RefCell<HashMap<String, Option<[u8; 32]>>>,
+    hashes: std::cell::RefCell<HashMap<String, Option<Nest>>>,
 }
 
 impl<'a> Nested<'a> {
@@ -240,6 +281,9 @@ impl<'a> Nested<'a> {
         }
     }
 }
+
+/// The hash of a variable a key followed into, and the layers it names by address.
+type Nest = ([u8; 32], Vec<Tagged>);
 
 /// A keyed BLAKE3 hash fed through `Hash`: one pass, 128 bits kept.
 struct Keyed(blake3::Hasher);
@@ -365,17 +409,53 @@ mod tests {
     #[test]
     fn the_memo_stays_within_its_budget() {
         let memo = Memo::default();
-        memo.keep(0, rendered(MAX_VALUE));
-        assert!(memo.get(0).is_none());
+        let key = |hash| Key {
+            hash,
+            layers: Vec::new(),
+        };
+        memo.keep(key(0), rendered(MAX_VALUE));
+        assert!(memo.get(&key(0)).is_none());
         let each = MAX_VALUE / 2;
-        for key in 1..=40 {
-            memo.keep(key, rendered(each));
+        for hash in 1..=40 {
+            memo.keep(key(hash), rendered(each));
         }
         assert!(memo.table.lock().unwrap().bytes <= BUDGET);
-        assert!(memo.get(1).is_none());
-        assert!(memo.get(40).is_some());
+        assert!(memo.get(&key(1)).is_none());
+        assert!(memo.get(&key(40)).is_some());
         memo.clear();
-        assert!(memo.get(40).is_none());
+        assert!(memo.get(&key(40)).is_none());
+    }
+
+    /// A mapping of a layer the store holds is keyed by the layer, which the key holds: the
+    /// same layer answers from the memo, a copy of it does not.
+    #[test]
+    fn a_held_layer_is_keyed_by_itself() {
+        let t = crate::testing::templar();
+        let layer = crate::testing::written(&serde_json::json!({"cfg": {"a": 1}}));
+        let stack = crate::tags::Stack::new(vec![layer.clone()]);
+        let map = crate::testing::written(&serde_json::json!({"x": "{{ cfg.a }}"}));
+        let vars = |base| Vars {
+            base: Some(base),
+            ..Vars::from(&map)
+        };
+        let held = Arc::strong_count(layer.shared_values());
+        assert_eq!(
+            t.resolve_vars(vars(&stack)).get("x"),
+            Some(&serde_json::json!(1))
+        );
+        assert!(Arc::strong_count(layer.shared_values()) > held);
+        assert_eq!(
+            t.resolve_vars(vars(&stack)).get("x"),
+            Some(&serde_json::json!(1))
+        );
+        assert_eq!(t.memo().table.lock().unwrap().kept.len(), 1);
+        let copy = crate::testing::written(&serde_json::json!({"cfg": {"a": 1}}));
+        let other = crate::tags::Stack::new(vec![copy]);
+        assert_eq!(
+            t.resolve_vars(vars(&other)).get("x"),
+            Some(&serde_json::json!(1))
+        );
+        assert_eq!(t.memo().table.lock().unwrap().kept.len(), 2);
     }
 
     /// A chain of variables is kept whole: a second resolve of the same map renders nothing.

@@ -33,6 +33,15 @@ impl Stack {
             .find(|layer| layer.contains_key(key))
     }
 
+    /// The layer as the store holds it that `key` reads from: `None` when nothing holds `key`
+    /// or a write over the layers answers for it.
+    pub fn held_layer_of(&self, key: &str) -> Option<&Tagged> {
+        if self.own.contains_key(key) {
+            return None;
+        }
+        self.layers.iter().find(|layer| layer.contains_key(key))
+    }
+
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.layer_of(key)?.get(key)
     }

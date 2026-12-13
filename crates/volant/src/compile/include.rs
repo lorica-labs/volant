@@ -208,8 +208,7 @@ pub(crate) fn expand_include(
     Ok(expanded)
 }
 
-/// Puts the expansions of one include step into the running play, at `at`, and answers with the
-/// steps that went in.
+/// Puts the expansions of one include step into the running play, at `at`.
 ///
 /// Each group brings its own numbering, so three things are rebased: a step's `block` and `role`,
 /// and a span's `parent` and its three ranges. `None` means "whatever the statement itself sat
@@ -229,13 +228,10 @@ pub(crate) struct Grafted {
     pub hosts: Arc<[String]>,
 }
 
-pub(crate) fn graft(
-    base: &mut Compiled,
-    at: usize,
-    parent: &Step,
-    groups: Vec<Grafted>,
-) -> Vec<Step> {
-    let mut steps: Vec<Step> = Vec::new();
+pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<Grafted>) {
+    // Each step is changed where it sits, and only the pointer moves: a `Step` holds its whole
+    // task, and a looped include over 20 000 items grafts 60 000 of them at once.
+    let mut steps: Vec<Arc<Step>> = Vec::new();
     let mut spans: Vec<BlockSpan> = Vec::new();
     for Grafted {
         expanded: mut sub,
@@ -247,8 +243,8 @@ pub(crate) fn graft(
         let role_offset = base.roles.len();
         let step_offset = at + steps.len();
         let params = Arc::new(params);
-        for step in sub.steps {
-            let mut step = Arc::unwrap_or_clone(step);
+        for mut shared in sub.steps {
+            let step = Arc::make_mut(&mut shared);
             step.block = step.block.map(|b| b + block_offset).or(parent.block);
             step.role = step.role.map(|r| r + role_offset).or(parent.role);
             // An `import_role` of the expansion named its parent role already, nearer than any
@@ -263,7 +259,7 @@ pub(crate) fn graft(
             if let (super::StepKind::Handler(i), super::StepKind::Task) = (parent.kind, step.kind) {
                 step.kind = super::StepKind::Handler(i);
             }
-            steps.push(step);
+            steps.push(shared);
         }
         for mut span in sub.blocks {
             for range in [&mut span.body, &mut span.rescue, &mut span.always] {
@@ -285,9 +281,8 @@ pub(crate) fn graft(
                 handler
             }));
     }
-    base.splice(at, steps.clone());
+    base.splice(at, steps);
     base.blocks.extend(spans);
-    steps
 }
 
 /// Settles the variables of the roles one expansion brought in.

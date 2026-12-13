@@ -987,6 +987,34 @@ fn a_splice_grows_the_section_it_lands_at_the_end_of() {
     assert_eq!(c.blocks[0].always, before.always);
 }
 
+/// A graft puts each step of an expansion in where it sits, without a copy: a looped include
+/// grafts one expansion per item, and a copy of each would double what the play then holds.
+#[test]
+fn a_graft_puts_in_the_expansion_s_own_steps() {
+    let mut base = compiled("- hosts: all\n  tasks:\n    - debug: msg=a\n    - debug: msg=b\n");
+    let expanded = compiled("- hosts: all\n  tasks:\n    - debug: msg=x\n    - debug: msg=y\n");
+    let own: Vec<*const Step> = expanded.steps.iter().map(Arc::as_ptr).collect();
+    let parent = Step::clone(&base.steps[0]);
+    let hosts: Arc<[String]> = Arc::from(vec!["h1".to_string()]);
+    let params = IncludeParams::default();
+    graft(
+        &mut base,
+        1,
+        &parent,
+        vec![Grafted {
+            expanded,
+            params,
+            hosts,
+        }],
+    );
+    let put: Vec<*const Step> = base.steps[1..=own.len()].iter().map(Arc::as_ptr).collect();
+    assert_eq!(put, own);
+    assert_eq!(
+        base.steps[1].hosts.as_deref(),
+        Some(&["h1".to_string()][..])
+    );
+}
+
 /// A notify takes the first handler of a name and every listener; a block's notify reaches
 /// the tasks without one of their own.
 #[test]

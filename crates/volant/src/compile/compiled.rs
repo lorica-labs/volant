@@ -22,7 +22,7 @@ impl Compiled {
     /// `at` is one past the flush, so a flush written last in a block's body ends that body
     /// exactly there, and testing `>` instead of `>=` would drop the spliced handlers into that
     /// block's rescue, where a host that failed nothing never goes.
-    pub(crate) fn splice(&mut self, at: usize, steps: Vec<Step>) {
+    pub(crate) fn splice<S: Into<Arc<Step>>>(&mut self, at: usize, steps: Vec<S>) {
         let n = steps.len();
         for span in &mut self.blocks {
             for range in [&mut span.body, &mut span.rescue, &mut span.always] {
@@ -39,7 +39,7 @@ impl Compiled {
         if self.crosses.len() == self.steps.len() {
             self.crosses.splice(at..at, std::iter::repeat_n(true, n));
         }
-        self.steps.splice(at..at, steps.into_iter().map(Arc::new));
+        self.steps.splice(at..at, steps.into_iter().map(Into::into));
     }
 }
 

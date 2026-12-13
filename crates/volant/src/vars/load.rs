@@ -341,18 +341,28 @@ pub fn parse_extra_vars(items: &[String], base: &Path) -> anyhow::Result<Tagged>
     for item in items {
         let item = item.trim();
         if let Some(file) = item.strip_prefix('@') {
-            out.extend(&load_vars_file(&base.join(file))?);
+            let loaded = load_vars_file(&base.join(file))?;
+            for name in loaded.keys() {
+                let at = super::reserved::key_origin(name, loaded.tree(name));
+                super::reserved::hold_extra(name, at.as_ref());
+            }
+            out.extend(&loaded);
         } else if let Ok(Value::Object(map)) = serde_json::from_str::<Value>(item) {
             // JSON is read as ansible-core's own decoder reads it, `__ansible_unsafe` and all:
             // measured, `-e '{"x": {"__ansible_unsafe": "{{ 1 }}"}}'` keeps `{{ 1 }}` as text.
             for (name, value) in &map {
+                super::reserved::hold_extra_described(name, "<unknown>");
                 let (value, tree) = yaml::unsafe_markers(value, origin);
                 out.combine_one(name, &value, tree.as_ref());
             }
         } else if item.starts_with('{') || item.starts_with('[') {
             let docs = yaml::load(item, "extra vars")?;
             match docs.first().map(yaml::to_tagged_json).transpose()? {
-                Some(Value::Object(map)) => inline(&mut out, &map),
+                Some(Value::Object(map)) => {
+                    map.keys()
+                        .for_each(|k| super::reserved::hold_extra_described(k, "<unknown>"));
+                    inline(&mut out, &map);
+                }
                 _ => bail!("extra vars must be a mapping: {item}"),
             }
         } else {
@@ -362,7 +372,9 @@ pub fn parse_extra_vars(items: &[String], base: &Path) -> anyhow::Result<Tagged>
                 .into_iter()
                 .chain(raw.map(|raw| ("_raw_params".to_string(), raw)))
                 .map(|(k, v)| (k, Value::String(yaml::literal_escapes(&v))))
-                .collect();
+                .collect::<Map<String, Value>>();
+            map.keys()
+                .for_each(|k| super::reserved::hold_extra_described(k, "<CLI option '-e'>"));
             inline(&mut out, &map);
         }
     }

@@ -1,0 +1,4 @@
+# A reserved name read from the inventory, a group_vars or host_vars file or -e is warned about
+# where it is written, -e first, then in the order the host's variables are merged.
+stderr: true
+args: [-i, inv.yml, -i, inv.ini, play.yml, -e, tags=x, -e, '{"loop": 1}']

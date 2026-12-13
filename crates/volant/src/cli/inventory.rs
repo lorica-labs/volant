@@ -170,6 +170,7 @@ fn execute(args: &InventoryArgs) -> anyhow::Result<i32> {
     let layering = loaded.layering();
     // In the order the reference merges them, which TOML keeps and JSON and YAML sort.
     let ordered = |host: &str| -> Tagged {
+        store.warn_reserved_of(host);
         written(if export {
             store.exported_vars(host)
         } else {

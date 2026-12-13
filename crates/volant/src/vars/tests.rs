@@ -2030,3 +2030,29 @@ fn a_registered_result_is_shared_by_every_task_not_copied() {
             .is_some_and(|t| crate::tags::is_from_host(t.own()))
     );
 }
+
+/// The facts a module returns leave the gathered ones in one copy, not one per name: `setup`
+/// under `changed_when` returns every gathered name, which made the write quadratic.
+#[test]
+fn returned_facts_leave_the_gathered_ones_in_one_copy() {
+    let gathered: Map<String, Value> = (0..8000)
+        .map(|n| (format!("ansible_fact_{n}"), json!(format!("value {n}"))))
+        .collect();
+    let mut vars = HostVars {
+        facts: Arc::new(gathered.clone()),
+        ..HostVars::default()
+    };
+    let started = std::time::Instant::now();
+    vars.returned_facts(&gathered);
+    let took = started.elapsed();
+    assert!(
+        vars.facts.is_empty(),
+        "every returned name beats the gathered one"
+    );
+    assert_eq!(vars.get("ansible_fact_7"), Some(&json!("value 7")));
+    assert!(vars.is_from_host("ansible_fact_7"));
+    assert!(
+        took < std::time::Duration::from_secs(1),
+        "the write took {took:?}"
+    );
+}

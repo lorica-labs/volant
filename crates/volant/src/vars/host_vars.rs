@@ -131,9 +131,31 @@ impl HostVars {
             .cloned()
             .unwrap_or_default();
         namespace.insert("ansible_facts".into(), Value::Object(namespaced));
+        // Every name written below leaves the shared layers at once: one copy of each for the
+        // whole write, where a write per name copied them once per name.
+        let names: std::collections::HashSet<&str> = flat
+            .keys()
+            .map(String::as_str)
+            .chain(["ansible_facts"])
+            .collect();
+        self.leave_shared(&names);
         self.insert_from_host("ansible_facts".into(), Value::Object(namespace));
         for (key, value) in flat {
             self.insert_from_host(key, value);
+        }
+    }
+
+    /// Takes `names` out of the inventory-wide values and the facts, for a write that beats them.
+    fn leave_shared(&mut self, names: &std::collections::HashSet<&str>) {
+        if names.iter().any(|name| self.shared.contains_key(*name)) {
+            let mut shared = Map::clone(&self.shared);
+            shared.retain(|name, _| !names.contains(name.as_str()));
+            self.shared = Arc::new(shared);
+        }
+        if names.iter().any(|name| self.facts.contains_key(*name)) {
+            let mut facts = Map::clone(&self.facts);
+            facts.retain(|name, _| !names.contains(name.as_str()));
+            self.facts = Arc::new(facts);
         }
     }
 

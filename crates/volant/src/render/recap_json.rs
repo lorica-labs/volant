@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 /// Ansible dumps results as JSON with sorted keys and `": "` and `", "` separators.
 pub(crate) fn ansible_json(value: &Value) -> String {
-    let mut out = String::new();
+    let mut out = String::with_capacity(room(value, 0, 0));
     write_flat(value, &mut out);
     out
 }
@@ -48,7 +48,7 @@ pub(crate) fn ansible_json_indented(value: &Value, depth: usize) -> String {
 
 /// [`ansible_json_indented`] with `step` spaces per level.
 pub(super) fn dumps_indented(value: &Value, depth: usize, step: usize) -> String {
-    let mut out = String::new();
+    let mut out = String::with_capacity(room(value, depth, step));
     write_indented(value, depth, step, &mut out);
     out
 }
@@ -97,4 +97,24 @@ fn sorted_keys(map: &Map<String, Value>) -> Vec<&String> {
 fn write_key(key: &str, out: &mut String) {
     out.push_str(&serde_json::to_string(key).unwrap_or_default());
     out.push_str(": ");
+}
+
+/// About the length of the text of `value`, a little over: grown by doubling, a buffer for a
+/// result of megabytes would take twice its text.
+fn room(value: &Value, depth: usize, step: usize) -> usize {
+    let pad = step * (depth + 1) + 3;
+    match value {
+        Value::Object(map) => {
+            let fields = map
+                .iter()
+                .map(|(k, v)| k.len() + 4 + pad + room(v, depth + 1, step));
+            fields.sum::<usize>() + pad + 2
+        }
+        Value::Array(items) => {
+            let items = items.iter().map(|v| pad + room(v, depth + 1, step));
+            items.sum::<usize>() + pad + 2
+        }
+        Value::String(text) => text.len() + text.len() / 8 + 2,
+        _ => 24,
+    }
 }

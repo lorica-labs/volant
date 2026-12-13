@@ -520,3 +520,21 @@ fn the_banner_arguments_follow_the_task() {
     assert!(out.contains("TASK [empty ] *"), "{out}");
     assert!(out.contains("TASK [secret] *"), "{out}");
 }
+
+/// A large body is written into a buffer sized for it up front: grown by doubling, the buffer of
+/// a result of megabytes held up to twice its text while the line was printed.
+#[test]
+fn a_large_body_is_dumped_into_a_buffer_its_size() {
+    let lines: Vec<serde_json::Value> = (0..100_000)
+        .map(|n| serde_json::Value::String(format!("line {n} of the output of a command")))
+        .collect();
+    let body = serde_json::json!({"stdout_lines": lines, "rc": 0, "changed": false});
+    for text in [ansible_json(&body), ansible_json_indented(&body, 0)] {
+        assert!(
+            text.capacity() <= text.len() + text.len() / 4,
+            "{} bytes of text in a buffer of {}",
+            text.len(),
+            text.capacity()
+        );
+    }
+}

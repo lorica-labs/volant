@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use clap::Args;
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use serde_json::Value;
 
 use super::announce::{announce, inventory_sources};
@@ -158,14 +158,14 @@ fn execute(args: &InventoryArgs) -> anyhow::Result<i32> {
     let plugins = &config.vars_plugins;
     super::vars_plugins::load_at(&mut store, plugins, &dirs, &bridge, &sources, "all")?;
     // With what the vars plugins answered at the inventory stage.
-    let loaded = store.inventory().clone();
+    let loaded = store.inventory();
     // `[inventory] export` makes `--export` the default, which the flag cannot then turn off.
     let export = args.export || config.inventory_plugins.export;
     if let Some(group) = &args.graph {
         return graph(
             args,
             group.as_deref().or(args.group.as_deref()).unwrap_or("all"),
-            &loaded,
+            loaded,
             &store,
             export,
         );
@@ -200,10 +200,10 @@ fn execute(args: &InventoryArgs) -> anyhow::Result<i32> {
                 Err(code) => return Ok(code),
             }
         } else {
-            host_text(args, &loaded, &host.name, &ordered)?
+            host_text(args, loaded, &host.name, &ordered)?
         }
     } else {
-        match list_text(args, &loaded, &store, export, &ordered, &mut out)? {
+        match list_text(args, loaded, &store, export, &ordered, &mut out)? {
             Ok(text) => text,
             Err(code) => return Ok(code),
         }
@@ -456,23 +456,25 @@ fn to_json(value: &Value) -> anyhow::Result<String> {
     let mut buffer = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
     let mut serializer = serde_json::Serializer::with_formatter(&mut buffer, formatter);
-    sorted(value).serialize(&mut serializer)?;
+    Sorted(value).serialize(&mut serializer)?;
     Ok(String::from_utf8(buffer)?)
 }
 
-fn sorted(value: &Value) -> Value {
-    match value {
-        Value::Object(map) => {
-            let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort();
-            Value::Object(
-                keys.into_iter()
-                    .map(|k| (k.clone(), sorted(&map[k])))
-                    .collect(),
-            )
+/// `value` with the keys of every object in name order, serialized in place: a sorted copy of a
+/// whole listing would hold it twice.
+struct Sorted<'a>(&'a Value);
+
+impl Serialize for Sorted<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.0 {
+            Value::Object(map) => {
+                let mut entries: Vec<(&String, &Value)> = map.iter().collect();
+                entries.sort_by_key(|(key, _)| *key);
+                serializer.collect_map(entries.into_iter().map(|(k, v)| (k, Sorted(v))))
+            }
+            Value::Array(items) => serializer.collect_seq(items.iter().map(Sorted)),
+            other => other.serialize(serializer),
         }
-        Value::Array(items) => Value::Array(items.iter().map(sorted).collect()),
-        other => other.clone(),
     }
 }
 

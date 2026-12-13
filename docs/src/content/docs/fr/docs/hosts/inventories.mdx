@@ -1,5 +1,5 @@
 ---
-sourceHash: 110b4213eb23
+sourceHash: 3d314bdf424c
 title: Inventaires et cache de facts
 description: Le format d'inventaire que Volant lit, d'où viennent les variables de groupe et d'hôte, la grammaire des motifs d'hôtes, et comment les facts sont conservés entre deux exécutions.
 ---
@@ -70,7 +70,7 @@ Les commentaires commencent par `#` ou `;`.
 
 ### Le localhost implicite
 
-Le contrôleur est un hôte sous trois noms : `localhost`, `127.0.0.1` et `::1`. Quand l'inventaire n'en définit aucun, Volant crée un hôte implicite. Il a une connexion locale et l'interpréteur Python du contrôleur comme `ansible_python_interpreter`, il n'est dans aucun groupe, et `all` ne le désigne pas. Lancé par son lien `ansible-playbook` ou `ansible`, Volant prend ce Python dans le programme du même nom que le lien masque sur le `PATH`, l'interpréteur de sa ligne `#!`, sauf si `VOLANT_PYTHON` est défini. Un outil qui installe ses bibliothèques Python à côté d'ansible-core, comme Molecule dans un environnement virtuel, les y trouve. Un play qui le nomme (`hosts: localhost`), un `delegate_to: localhost` et `hostvars['localhost']` l'atteignent tous. Une boucle sur `hostvars` ne le liste pas. `--limit` ne l'atteint pas non plus quand l'inventaire a ses propres hôtes : `-l localhost` ne laisse alors aucun hôte, et l'exécution s'arrête sur une erreur, comme dans Ansible.
+Le contrôleur est un hôte sous trois noms : `localhost`, `127.0.0.1` et `::1`. Quand l'inventaire n'en définit aucun, Volant crée un hôte implicite. Il a une connexion locale et l'interpréteur Python du contrôleur comme `ansible_python_interpreter`, il n'est dans aucun groupe, et `all` ne le désigne pas. Lancé par son lien `ansible-playbook` ou `ansible`, Volant prend ce Python dans le programme du même nom que le lien masque sur le `PATH`, l'interpréteur de sa ligne `#!`, sauf si `VOLANT_PYTHON` est défini. Un outil qui installe ses bibliothèques Python à côté d'ansible-core, comme Molecule dans un environnement virtuel, les y trouve. Un play qui le nomme (`hosts: localhost`), un `delegate_to: localhost` et `hostvars['localhost']` l'atteignent tous. Une boucle sur `hostvars` ne le liste pas. `--limit` ne l'atteint pas non plus quand l'inventaire a ses propres hôtes : `-l localhost` ne laisse alors aucun hôte, et l'exécution s'arrête sur une erreur, comme dans Ansible. Pendant toute l'exécution, l'hôte implicite garde le premier nom sous lequel il a été appelé : avec un inventaire vide, `-l 127.0.0.1` joue `hosts: localhost` sous le nom `127.0.0.1`, tout comme un play sur `localhost` qui suit un play sur `127.0.0.1`.
 
 Quand l'inventaire définit l'un des trois noms, cet hôte répond aussi aux deux autres : `hosts: 127.0.0.1` s'exécute donc sur le `localhost` de l'inventaire, avec ses variables. Le premier défini l'emporte. Quand l'inventaire ne contient aucun hôte, Volant avertit que seul `localhost` est disponible. Réglez `localhost_warning` sur `false` pour le faire taire.
 

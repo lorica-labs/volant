@@ -1,5 +1,5 @@
 ---
-sourceHash: 110b4213eb23
+sourceHash: 3d314bdf424c
 title: Inventarios y caché de facts
 description: El formato de inventario que lee Volant, de dónde salen las variables de grupo y de host, la gramática de los patrones de hosts y cómo se conservan los facts entre ejecuciones.
 ---
@@ -70,7 +70,7 @@ Los comentarios empiezan por `#` o `;`.
 
 ### El localhost implícito
 
-El controlador es un host con tres nombres: `localhost`, `127.0.0.1` y `::1`. Cuando el inventario no define ninguno de ellos, Volant crea un host implícito. Tiene una conexión local y el Python del controlador como `ansible_python_interpreter`, no pertenece a ningún grupo y `all` no lo incluye. Cuando se inicia con su enlace `ansible-playbook` o `ansible`, Volant toma ese Python del programa del mismo nombre que el enlace oculta en `PATH`, el intérprete de su línea `#!`, salvo que `VOLANT_PYTHON` esté definido. Una herramienta que instala sus bibliotecas de Python junto a ansible-core, como Molecule en un entorno virtual, las encuentra ahí. Lo alcanzan un play que lo nombra (`hosts: localhost`), un `delegate_to: localhost` y `hostvars['localhost']`. Un bucle sobre `hostvars` no lo enumera. Tampoco lo alcanza `--limit` cuando el inventario tiene hosts propios: `-l localhost` no deja entonces ningún host y la ejecución termina con un error, como en Ansible.
+El controlador es un host con tres nombres: `localhost`, `127.0.0.1` y `::1`. Cuando el inventario no define ninguno de ellos, Volant crea un host implícito. Tiene una conexión local y el Python del controlador como `ansible_python_interpreter`, no pertenece a ningún grupo y `all` no lo incluye. Cuando se inicia con su enlace `ansible-playbook` o `ansible`, Volant toma ese Python del programa del mismo nombre que el enlace oculta en `PATH`, el intérprete de su línea `#!`, salvo que `VOLANT_PYTHON` esté definido. Una herramienta que instala sus bibliotecas de Python junto a ansible-core, como Molecule en un entorno virtual, las encuentra ahí. Lo alcanzan un play que lo nombra (`hosts: localhost`), un `delegate_to: localhost` y `hostvars['localhost']`. Un bucle sobre `hostvars` no lo enumera. Tampoco lo alcanza `--limit` cuando el inventario tiene hosts propios: `-l localhost` no deja entonces ningún host y la ejecución termina con un error, como en Ansible. Durante toda la ejecución, el host implícito conserva el primer nombre con el que se le llamó: con un inventario vacío, `-l 127.0.0.1` ejecuta `hosts: localhost` como `127.0.0.1`, y lo mismo hace un play sobre `localhost` que sigue a uno sobre `127.0.0.1`.
 
 Cuando el inventario define uno de los tres nombres, ese host responde también a los otros dos, así que `hosts: 127.0.0.1` se ejecuta en el `localhost` del inventario con sus variables. Gana el primero que se define. Cuando el inventario no contiene ningún host, Volant avisa de que solo está disponible `localhost`. Pon `localhost_warning` en `false` para silenciar el aviso.
 

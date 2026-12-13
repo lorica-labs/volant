@@ -53,10 +53,7 @@ impl SshTarget {
         if lock().contains(&key) {
             return None;
         }
-        let expected = expected(agents).await;
-        if expected.is_empty() {
-            return None;
-        }
+        let expected = expected(agents).await?;
         let fused = self.fused_command(&expected);
         let escalated = escalation.map(|e| (e, SudoForm::NoPrompt));
         let remote = match escalated {
@@ -110,21 +107,24 @@ fn lock() -> std::sync::MutexGuard<'static, BTreeSet<String>> {
 }
 
 /// The line each machine type's agent answers `--version --build-id` with, for the agents this
-/// controller holds. Each file is read and hashed once per run.
-async fn expected(agents: &AgentSource) -> Vec<(&'static str, String)> {
+/// controller holds. Each file is read and hashed once per run. `None` when there is none, or
+/// when an agent the controller holds cannot be found or read: the long way then says why,
+/// where leaving that machine type out would only make its host refuse the attempt unexplained.
+async fn expected(agents: &AgentSource) -> Option<Vec<(&'static str, String)>> {
     let mut out = Vec::new();
     for (pattern, machine) in MACHINES {
-        let Some(path) = triple_for(machine).and_then(|t| agents.for_target(t).ok()) else {
+        let Some(path) = agents.held_for_target(triple_for(machine)?).ok()? else {
             continue;
         };
         let agents = agents.clone();
-        let read = tokio::task::spawn_blocking(move || agents.read(&path)).await;
-        if let Ok(Ok(file)) = read {
-            let line = format!("volant-agent {} {}", env!("CARGO_PKG_VERSION"), file.hash);
-            out.push((pattern, line));
-        }
+        let file = tokio::task::spawn_blocking(move || agents.read(&path))
+            .await
+            .ok()?
+            .ok()?;
+        let line = format!("volant-agent {} {}", env!("CARGO_PKG_VERSION"), file.hash);
+        out.push((pattern, line));
     }
-    out
+    (!out.is_empty()).then_some(out)
 }
 
 /// The link's stderr, held back until the handshake says whose it is: the agent's, copied on to

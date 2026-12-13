@@ -1,5 +1,5 @@
 ---
-sourceHash: 608162744b77
+sourceHash: 85db844db76a
 title: Windows 上的 Volant
 description: Windows 控制端在 WSL 中运行什么、选择哪个发行版，以及如何区分脚本和数据文件。
 ---
@@ -21,6 +21,12 @@ Windows 控制端自己通过 `ssh` 连接 Linux 主机。有几样东西必须�
 `VOLANT_WSL_DISTRO` 指定发行版，其次是 `ansible.cfg` 的 `[volant]` 小节中的 `wsl_distro`。两者都没有时，Volant 使用 WSL 标记为默认的那个，`wsl -l -v` 会用 `*` 标出它。WSL 不认识的名称会失败，消息会说明这一点。
 
 Volant 用 `wsl.exe -d <distro> --cd <dir> -e <program>` 启动程序。程序以发行版的默认用户身份运行，不经过登录 shell，因此不会读取你的 shell 配置文件，也不会得到控制端的任何环境变量。未运行的发行版首次使用时需要 5 到 6 秒启动。之后的调用大约需要十分之一秒。
+
+## Playbook 放在哪里
+
+使用 `volant.exe` 时，把 playbook、它的角色和它的清单放在 Windows 驱动器上。放在发行版内、以 `\\wsl.localhost\<distro>\...` 或 `\\wsl$\<distro>\...` 给出的目录树也能用，但 Windows 要通过 WSL 文件共享读取其中每个文件，而文件多且小时这很慢。在一台机器上，一个带四个角色的 play 这样运行，比从 Windows 驱动器读取多花了好几秒。
+
+如果你的 playbook 已经放在发行版内，就在那里运行 Volant 的 Linux 版本，并把目录树留在发行版自己的磁盘上。WSL 内的程序通过 `/mnt/<drive>` 读取 Windows 驱动器，对它们来说同样很慢。[Python 辅助进程](#python-模块) 也通过 `/mnt/<drive>` 读取你的项目，所以把它的解释器和你的 collection 放在发行版内。
 
 ## 脚本与路径
 

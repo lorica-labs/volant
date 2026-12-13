@@ -51,6 +51,7 @@ struct Started {
 
 impl SshTarget {
     /// The link, opened in one `ssh`, or `None` when it has to be opened the long way.
+    #[expect(clippy::too_many_lines)]
     pub(in crate::transport) async fn open_in_one(
         &self,
         agents: &AgentSource,
@@ -63,8 +64,11 @@ impl SshTarget {
         if lock().contains(&key) {
             return Ok(None);
         }
+        let Some(expected) = expected(agents).await else {
+            return Ok(None);
+        };
         let escalated = escalation.map(|e| (e, SudoForm::in_one(e)));
-        let mut started = self.spawn_in_one(agents, escalated).await?;
+        let mut started = self.spawn_in_one(&expected, escalated).await?;
         // A kept link whose agent no longer answers is let go; the keeper then starts a new one,
         // once it has none left for this link.
         while started.kept {
@@ -74,7 +78,7 @@ impl SshTarget {
             if matches!(shook, Ok(Ok(()))) {
                 return Ok(Some(link));
             }
-            started = self.spawn_in_one(agents, escalated).await?;
+            started = self.spawn_in_one(&expected, escalated).await?;
         }
         let Started {
             mut process,
@@ -165,10 +169,10 @@ impl SshTarget {
     /// is never kept: the next run would find its agent escalated without being asked for it.
     async fn spawn_in_one(
         &self,
-        agents: &AgentSource,
+        expected: &[(&str, String)],
         escalated: Option<(&Escalation, SudoForm)>,
     ) -> Result<Started, ConnectError> {
-        let script = self.link_command(&expected(agents).await);
+        let script = self.link_command(expected);
         let remote = match escalated {
             None => script,
             Some(_) => format!(

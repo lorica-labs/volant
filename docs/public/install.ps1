@@ -102,8 +102,11 @@
         Copy-Item -LiteralPath "$dest\$exe" -Destination (Join-Path $binDir $exe) -Force
     }
 
-    $version = & (Join-Path $binDir 'volant.exe') --version | Select-Object -First 1
+    # The whole output is read before the first line is taken: PowerShell 7 stops a native
+    # command as soon as `Select-Object -First 1` has its line, and the exit code is then lost.
+    $output = & (Join-Path $binDir 'volant.exe') --version
     if ($LASTEXITCODE -ne 0) { throw "volant-install: error: $binDir\volant.exe --version failed" }
+    $version = $output | Select-Object -First 1
     Show-Step "installed $version in $dest"
 
     # The user Path is read and written raw, so entries such as %USERPROFILE%\bin keep their

@@ -85,10 +85,6 @@ async fn a_program_that_does_not_start_is_said_so() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_pipe_is_this_users_alone() {
     let pipe = keeper().await;
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(&pipe)
-        .unwrap();
-    crate::owner_only::check_pipe(&file, Path::new(&pipe)).unwrap();
+    // `connect` takes the pipe only once `check_pipe` has found it this user's alone.
+    assert!(connect(&pipe, false).await.is_some());
 }

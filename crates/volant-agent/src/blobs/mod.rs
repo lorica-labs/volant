@@ -285,11 +285,16 @@ fn store_with(
     };
     let final_path = dir.join(hash);
     if matches_hash(&final_path, hash)? {
+        if staged {
+            stage::stored(&final_path);
+        }
         return Ok(final_path);
     }
     let tmp = dir.join(format!("{hash}.tmp.{}", std::process::id()));
     let mut file = fs::File::create(&tmp)?;
-    if let Err(err) = file.write_all(zip).and_then(|()| file.sync_all()) {
+    // A staged file lives no longer than this connection, so only the shared cache is synced.
+    let written = file.write_all(zip);
+    if let Err(err) = written.and_then(|()| if staged { Ok(()) } else { file.sync_all() }) {
         let _ = fs::remove_file(&tmp);
         return Err(err);
     }
@@ -297,6 +302,10 @@ fn store_with(
     if let Err(err) = fs::rename(&tmp, &final_path) {
         let _ = fs::remove_file(&tmp);
         return Err(err);
+    }
+    if staged {
+        stage::stored(&final_path);
+        return Ok(final_path);
     }
     // The file's own `sync_all` above only promises its contents. Without this, a power loss
     // just after the rename can leave the directory entry pointing at a short or zero-filled

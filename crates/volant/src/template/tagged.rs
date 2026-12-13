@@ -408,19 +408,17 @@ pub(crate) fn to_template_cached(
     cache: &crate::vars::Converted,
 ) -> Value {
     let found = tags.and_then(|t| Some((t, t.get_full(name)?)));
-    let known = cache
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(name)
-        .cloned();
-    let out = known.unwrap_or_else(|| {
+    // Converted under the lock: renders that read the name at once wait for one conversion
+    // instead of each making its own.
+    let mut known = cache.lock().unwrap_or_else(PoisonError::into_inner);
+    let out = if let Some(out) = known.get(name) {
+        out.clone()
+    } else {
         let out = built(value, found.map(|(_, (_, _, tree))| tree));
-        cache
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(name.to_string(), out.clone());
+        known.insert(name.to_string(), out.clone());
         out
-    });
+    };
+    drop(known);
     if let Some((tags, (index, ..))) = found {
         registry.read(&out, tags, index);
     }

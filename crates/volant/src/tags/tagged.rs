@@ -176,20 +176,15 @@ impl Tagged {
         name: &str,
         convert: impl FnOnce() -> minijinja::Value,
     ) -> minijinja::Value {
+        // Converted under the lock: renders that read the name at once wait for one conversion
+        // instead of each making its own.
         let cache = self.converted.get_or_init(Arc::default);
-        let known = cache
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(name)
-            .cloned();
-        if let Some(value) = known {
-            return value;
+        let mut known = cache.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(value) = known.get(name) {
+            return value.clone();
         }
         let value = convert();
-        cache
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(name.to_string(), value.clone());
+        known.insert(name.to_string(), value.clone());
         value
     }
 

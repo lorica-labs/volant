@@ -378,7 +378,15 @@ impl Files {
     pub fn flush<'a>(&self, hosts: impl IntoIterator<Item = &'a str>) -> std::io::Result<()> {
         for host in hosts {
             match std::fs::remove_file(self.path(host)) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+                // `::1`, one of the implicit names, is no file name on Windows: no entry either.
+                Err(e)
+                    if !matches!(
+                        e.kind(),
+                        std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidFilename
+                    ) =>
+                {
+                    return Err(e);
+                }
                 _ => {}
             }
         }

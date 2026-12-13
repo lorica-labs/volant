@@ -120,7 +120,7 @@ pub(crate) fn base_dir(path: &Path) -> PathBuf {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
         _ => PathBuf::from("."),
     };
-    dir.canonicalize().unwrap_or(dir)
+    crate::dirs::canonical(&dir).unwrap_or(dir)
 }
 
 pub fn parse(text: &str, source: &str) -> anyhow::Result<Playbook> {

@@ -7,6 +7,28 @@
 //! before anything on the host changed: each native decides first, reading only, and acts
 //! after. The dispatcher in `modules::run` then runs the payload, which does the real work.
 
+/// A native of a Linux host, in a build for any other: never enabled, and its task goes to the
+/// Python module. Every name the protocol lists still has its entry.
+macro_rules! linux_only {
+    ($module:ident, $name:literal, $aliases:expr) => {
+        #[cfg(not(unix))]
+        mod $module {
+            use crate::natives::{Native, NativeRun};
+
+            pub const NATIVE: Native = Native {
+                name: $name,
+                aliases: $aliases,
+                enabled: false,
+                run: |_, _, _| {
+                    NativeRun::Fallback(
+                        concat!("the native ", $name, " runs on a Linux host").into(),
+                    )
+                },
+            };
+        }
+    };
+}
+
 // The natives below read and change a Unix host; elsewhere the agent only builds, for the
 // workspace's own checks, and their tasks go to the Python module.
 #[cfg(unix)]
@@ -42,9 +64,11 @@ mod copy {
 }
 #[cfg(unix)]
 mod file;
+linux_only!(file, "file", &[]);
 mod group;
 #[cfg(unix)]
 mod lineinfile;
+linux_only!(lineinfile, "lineinfile", &[]);
 mod package_facts;
 #[cfg(unix)]
 pub mod runtime;
@@ -71,8 +95,10 @@ pub mod setup {
 }
 #[cfg(unix)]
 mod stat;
+linux_only!(stat, "stat", &[]);
 #[cfg(unix)]
 mod systemd;
+linux_only!(systemd, "systemd", &["systemd_service"]);
 mod user;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -114,14 +140,10 @@ pub struct Native {
 /// One entry per native, enabled or not.
 pub const NATIVES: &[Native] = &[
     setup::NATIVE,
-    #[cfg(unix)]
     stat::NATIVE,
-    #[cfg(unix)]
     file::NATIVE,
     copy::NATIVE,
-    #[cfg(unix)]
     lineinfile::NATIVE,
-    #[cfg(unix)]
     systemd::NATIVE,
     apt::NATIVE,
     user::NATIVE,

@@ -1,5 +1,5 @@
 ---
-sourceHash: 13bd9612020a
+sourceHash: 108e5c075d1f
 title: Tests
 description: Cómo se comprueba Volant contra ansible-core, los tipos de respuesta grabada y cómo añadir un escenario.
 ---
@@ -43,8 +43,26 @@ Cada ejecución de Volant se hace en una copia nueva del directorio, con `--fork
 - `env` define variables de entorno para la ejecución.
 - `program: ansible` graba las ejecuciones con `ansible` en lugar de `ansible-playbook`, y ejecuta `volant adhoc` en lugar de `volant playbook`.
 - `forks` sube el número de forks por encima de uno. Entonces los hosts pueden imprimir en otro orden, así que enumera en `unordered`, como expresiones regulares, las líneas cuyo orden puede variar. `unordered` sin `forks` se rechaza.
-- `needs` nombra lo que debe tener la máquina: `ansible-core`, `sudo` o `systemd`. Un caso cuyas necesidades no se cumplen se omite, salvo cuando `VOLANT_PYTHON` o `VOLANT_REQUIRE_REFERENCE=1` está definida, lo que convierte la omisión en un fallo: nextest no muestra la omisión de una prueba que pasa, así que una máquina sin ansible-core daría verde. Las recetas `ssh-test` definen `VOLANT_REQUIRE_REFERENCE=1`.
+- `needs` nombra lo que debe tener la máquina: `ansible-core`, `sudo`, `systemd` o `unix-controller`, para un play que pasa una ruta del controlador a una tarea en un host local (en Windows ese host corre en WSL y no puede leer la ruta). Un caso cuyas necesidades no se cumplen se omite, salvo cuando `VOLANT_PYTHON` o `VOLANT_REQUIRE_REFERENCE=1` está definida, lo que convierte la omisión en un fallo: nextest no muestra la omisión de una prueba que pasa, así que una máquina sin ansible-core daría verde. Las recetas `ssh-test` definen `VOLANT_REQUIRE_REFERENCE=1`.
 - `links` asocia una ruta con el destino de un enlace que cada copia recibe en esa ruta. Úsalo para un enlace que git o cargo no pueden guardar, como un enlace a un archivo que no existe: `cargo package` rechaza un enlace versionado así.
+
+## En Windows
+
+Toda la suite se ejecuta de forma nativa en Windows, y la CI la ejecuta en `windows-latest` junto a Linux y macOS. Cada test pertenece a uno de tres tipos.
+
+- La lógica portable pasa como un proceso de Windows, sin espacio de usuario Linux. Eso cubre YAML, las plantillas, la lectura de inventarios, el renderizado, la configuración, los roles, vault y la línea de comandos. Un test que escribe una ruta Unix la construye con `Path` o con los helpers `testing::{native, rel, path_list}`, y compara con la forma de la plataforma. Un golden enmascara su directorio de trabajo como `<golden-tmp>` y escribe el resto de la ruta con `/`, como la grabación.
+- Un test que necesita un espacio de usuario Linux llama a `needs_linux()`, de `crates/volant/tests/common/linux.rs` (los tests unitarios lo alcanzan como `crate::testing::needs_linux`). Los escenarios lo necesitan, porque su host local corre en WSL, igual que el helper de Python, el lookup `pipe` y los scripts de inventario. En Unix la respuesta es siempre sí. En Windows la función pregunta a WSL por la distribución que nombra `VOLANT_WSL_DISTRO`, o por la predeterminada. Si no hay ninguna, el test imprime `skipped: needs a Linux userland` y vuelve. Ningún otro código decide si WSL está presente.
+- El test de un mecanismo que solo tiene Unix queda bajo `cfg(unix)`, con una línea que dice por qué: `ControlMaster`, los bits de modo de un directorio privado, `geteuid`. Donde Windows tiene su propio mecanismo, este tiene su propio test, como la lista de acceso solo para el propietario o el manejador de Ctrl-Break.
+
+Algunos casos no pueden coincidir con una grabación hecha en Linux, y lo dicen cuando se omiten: un escenario que necesita `unix-controller`, un escenario con `links`, un caso de galaxy que ejecuta `git` a través del script de shell que lo silencia, y un caso de galaxy que lista la ruta de roles predeterminada de Linux.
+
+Para ejecutar la suite en Windows:
+
+1. Instale WSL con una distribución cuyo `python3` sea 3.11 o más reciente, como Debian 13 o Ubuntu 24.04. Con una más antigua, apunte `VOLANT_TEST_PYTHON` a un intérprete más reciente dentro de la distribución.
+2. Compile el agente Linux que los escenarios inician en WSL. Con [zig](https://ziglang.org) y `cargo-zigbuild` instalados, ejecute `cargo zigbuild -p volant-agent --target x86_64-unknown-linux-musl` y copie `target/x86_64-unknown-linux-musl/debug/volant-agent` a `target/agents-debug/volant-agent-x86_64-unknown-linux-musl`. `VOLANT_AGENT_DIR` puede nombrar otro directorio que lo contenga.
+3. Ejecute `cargo nextest run --workspace`.
+
+Para comprobar las omisiones, dé a `VOLANT_WSL_DISTRO` un nombre que ninguna distribución tenga. Todos los tests siguen pasando, y los que necesitan Linux imprimen por qué se detuvieron.
 
 ## La matriz de paridad
 

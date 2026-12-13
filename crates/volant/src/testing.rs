@@ -101,6 +101,10 @@ pub(crate) fn native_text(path: &str) -> String {
     native(path).display().to_string()
 }
 
+#[path = "../tests/common/linux.rs"]
+mod linux;
+pub(crate) use linux::needs_linux;
+
 /// The interpreter a test runs the helper under: `VOLANT_TEST_PYTHON`, else `python3`. On Windows
 /// it is the distribution's, whose own `python3` may be older than the 3.11 the helper needs
 /// (Ubuntu 22.04 has 3.10).

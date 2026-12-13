@@ -964,6 +964,9 @@ fn a_lookup_is_sent_the_variables_it_reads(
     #[case] helper: fn() -> anyhow::Result<crate::python::PythonBuilder>,
     #[case] want: Value,
 ) {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let (t, _) = bridged_templar(helper);
     let vars = crate::testing::written(&json!({"foo": 1, "bar": "{{ foo }}"}));
     assert_eq!(t.render("{{ lookup('x.y') }}", &vars), Ok(want));
@@ -972,6 +975,9 @@ fn a_lookup_is_sent_the_variables_it_reads(
 /// A variable that calls the lookup listing the variables goes to it as its template.
 #[test]
 fn a_listing_lookup_gets_the_variable_that_calls_it_unrendered() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let (t, _) = bridged_templar(lists_helper);
     let vars = crate::testing::written(&json!({"calling": "{{ lookup('x.y') }}"}));
     let sent = t.render("{{ calling }}", &vars).unwrap();
@@ -1041,6 +1047,9 @@ fn what_the_helper_answers_reaches_the_template(
     #[case] text: &str,
     #[case] want: Result<Value, &str>,
 ) {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let (t, _) = bridged_templar(helper);
     assert_eq!(
         t.render(text, &Map::new()),
@@ -1060,6 +1069,9 @@ fn an_undefined_value_given_to_a_test_is_an_undefined_read() {
 /// given to a filter nobody has fails as unknown, not as undefined.
 #[test]
 fn an_undefined_value_given_to_a_missing_filter_fails_as_unknown() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let (t, _) = bridged_templar(empty_helper);
     assert_eq!(
         t.render("{{ nope | x.y | default('d') }}", &Map::new()),
@@ -1141,6 +1153,9 @@ fn a_name_the_engine_lacks_goes_to_the_python_helper(
 
 #[test]
 fn a_helper_that_dies_fails_the_render_and_every_later_one() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let (t, _) = bridged_templar(dying_helper);
     let text = "{{ 'v' | community.general.dict_kv('k') }}";
     let first = t.render(text, &Map::new()).unwrap_err();

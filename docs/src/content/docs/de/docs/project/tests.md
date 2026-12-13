@@ -1,5 +1,5 @@
 ---
-sourceHash: 13bd9612020a
+sourceHash: 108e5c075d1f
 title: Tests
 description: Wie Volant gegen ansible-core geprüft wird, die Arten aufgezeichneter Antworten und wie Sie ein Szenario hinzufügen.
 ---
@@ -43,8 +43,26 @@ Jeder Volant-Lauf geschieht in einer frischen Kopie des Verzeichnisses, mit `--f
 - `env` setzt Umgebungsvariablen für den Lauf.
 - `program: ansible` zeichnet die Läufe mit `ansible` statt `ansible-playbook` auf und führt `volant adhoc` statt `volant playbook` aus.
 - `forks` erhöht die Zahl der Forks über eins. Hosts geben dann möglicherweise in anderer Reihenfolge aus, führen Sie also die Zeilen, deren Reihenfolge abweichen darf, als reguläre Ausdrücke in `unordered` auf. `unordered` ohne `forks` wird abgelehnt.
-- `needs` nennt, was der Rechner haben muss: `ansible-core`, `sudo` oder `systemd`. Ein Fall, dessen Voraussetzungen nicht erfüllt sind, wird übersprungen, außer wenn `VOLANT_PYTHON` oder `VOLANT_REQUIRE_REFERENCE=1` gesetzt ist, was das Überspringen in einen Fehlschlag verwandelt: nextest zeigt das Überspringen eines bestandenen Tests nicht an, sodass ein Rechner ohne ansible-core grün melden würde. Die `ssh-test`-Rezepte setzen `VOLANT_REQUIRE_REFERENCE=1`.
+- `needs` nennt, was der Rechner haben muss: `ansible-core`, `sudo`, `systemd` oder `unix-controller`, für ein Play, das einen Pfad des Controllers an eine Aufgabe auf einem lokalen Host gibt (unter Windows läuft dieser Host in WSL und kann den Pfad nicht lesen). Ein Fall, dessen Voraussetzungen nicht erfüllt sind, wird übersprungen, außer wenn `VOLANT_PYTHON` oder `VOLANT_REQUIRE_REFERENCE=1` gesetzt ist, was das Überspringen in einen Fehlschlag verwandelt: nextest zeigt das Überspringen eines bestandenen Tests nicht an, sodass ein Rechner ohne ansible-core grün melden würde. Die `ssh-test`-Rezepte setzen `VOLANT_REQUIRE_REFERENCE=1`.
 - `links` ordnet einem Pfad das Ziel eines Links zu, den jede Kopie unter diesem Pfad erhält. Nutzen Sie es für einen Link, den git oder cargo nicht halten können, etwa einen Link auf eine Datei, die nicht existiert: `cargo package` lehnt einen versionierten Link dieser Art ab.
+
+## Unter Windows
+
+Die ganze Suite läuft nativ unter Windows, und die CI führt sie auf `windows-latest` neben Linux und macOS aus. Ein Test gehört zu einer von drei Arten.
+
+- Portable Logik besteht als Windows-Prozess ohne Linux-Userland. Dazu gehören YAML, Templates, das Lesen von Inventaren, die Ausgabe, die Konfiguration, Rollen, Vault und die Befehlszeile. Ein Test, der einen Unix-Pfad schreibt, baut ihn mit `Path` oder den Helfern `testing::{native, rel, path_list}` und vergleicht mit der Form der Plattform. Ein Golden maskiert sein Arbeitsverzeichnis als `<golden-tmp>` und schreibt den Rest des Pfads mit `/`, so wie die Aufzeichnung.
+- Ein Test, der ein Linux-Userland braucht, ruft `needs_linux()` aus `crates/volant/tests/common/linux.rs` auf (Unit-Tests erreichen es als `crate::testing::needs_linux`). Die Szenarien brauchen eines, weil ihr lokaler Host in WSL läuft, ebenso der Python-Helfer, der Lookup `pipe` und Inventarskripte. Unter Unix lautet die Antwort immer ja. Unter Windows fragt die Funktion WSL nach der Distribution, die `VOLANT_WSL_DISTRO` nennt, oder nach der Standarddistribution. Gibt es keine, gibt der Test `skipped: needs a Linux userland` aus und kehrt zurück. Kein anderer Code entscheidet, ob WSL vorhanden ist.
+- Der Test eines Mechanismus, den nur Unix hat, bleibt unter `cfg(unix)`, mit einer Zeile, die den Grund nennt: `ControlMaster`, die Modusbits eines privaten Verzeichnisses, `geteuid`. Wo Windows einen eigenen Mechanismus hat, hat dieser einen eigenen Test, etwa die Zugriffsliste nur für den Besitzer oder der Ctrl-Break-Handler.
+
+Einige Fälle können eine unter Linux gemachte Aufzeichnung nicht treffen und sagen das, wenn sie übersprungen werden: ein Szenario, das `unix-controller` braucht, ein Szenario mit `links`, ein Galaxy-Fall, der `git` über das Shellskript startet, das es stumm macht, und ein Galaxy-Fall, der den Standardpfad für Rollen unter Linux auflistet.
+
+So läuft die Suite unter Windows:
+
+1. Installieren Sie WSL mit einer Distribution, deren `python3` Version 3.11 oder neuer ist, etwa Debian 13 oder Ubuntu 24.04. Bei einer älteren setzen Sie `VOLANT_TEST_PYTHON` auf einen neueren Interpreter in der Distribution.
+2. Bauen Sie den Linux-Agenten, den die Szenarien in WSL starten. Mit installiertem [zig](https://ziglang.org) und `cargo-zigbuild` führen Sie `cargo zigbuild -p volant-agent --target x86_64-unknown-linux-musl` aus und kopieren `target/x86_64-unknown-linux-musl/debug/volant-agent` nach `target/agents-debug/volant-agent-x86_64-unknown-linux-musl`. `VOLANT_AGENT_DIR` kann ein anderes Verzeichnis nennen, das ihn enthält.
+3. Führen Sie `cargo nextest run --workspace` aus.
+
+Um die Auslassungen zu prüfen, setzen Sie `VOLANT_WSL_DISTRO` auf einen Namen, den keine Distribution trägt. Alle Tests bestehen weiterhin, und die, die Linux brauchen, geben aus, warum sie aufgehört haben.
 
 ## Die Paritätsmatrix
 

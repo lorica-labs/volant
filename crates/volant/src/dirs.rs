@@ -164,6 +164,25 @@ fn system_config_in(get: &dyn Fn(&str) -> Option<OsString>, windows: bool) -> Pa
     Path::new("/etc/ansible").to_path_buf()
 }
 
+/// `path` resolved as [`std::fs::canonicalize`] resolves it, without the `\\?\` Windows puts
+/// before a drive path. Behind that prefix `/` is not a separator, so `\\?\C:\play/vars.yml`,
+/// a directory joined with a playbook's own `/`, names no file.
+pub(crate) fn canonical(path: &Path) -> std::io::Result<PathBuf> {
+    let real = std::fs::canonicalize(path)?;
+    Ok(match real.to_str().and_then(drive_path) {
+        Some(plain) => PathBuf::from(plain),
+        None => real,
+    })
+}
+
+/// The drive path behind a `\\?\` prefix, when it fits the 260 characters a plain path may have.
+fn drive_path(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix(r"\\?\")?;
+    let bytes = rest.as_bytes();
+    (bytes.len() < 260 && bytes.get(1) == Some(&b':') && bytes[0].is_ascii_alphabetic())
+        .then_some(rest)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -234,5 +253,13 @@ mod tests {
             system_config_in(&env(vec![("PROGRAMDATA", abs("pd"))]), true),
             abs("pd").join("ansible")
         );
+    }
+
+    #[test]
+    fn a_verbatim_drive_path_loses_its_prefix_and_others_keep_it() {
+        assert_eq!(drive_path(r"\\?\C:\play"), Some(r"C:\play"));
+        assert_eq!(drive_path(r"\\?\UNC\server\share"), None);
+        assert_eq!(drive_path(r"C:\play"), None);
+        assert_eq!(drive_path(&format!(r"\\?\C:\{}", "x".repeat(300))), None);
     }
 }

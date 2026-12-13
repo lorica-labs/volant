@@ -202,10 +202,13 @@ jobs:
       fail-fast: false
       # One macOS job: its tests take under two minutes, and a second shard only repeated the setup
       # and the build while holding a second macOS runner, of which an account gets five at once.
+      #
+      # The Windows leg runs the same tests with a WSL distribution, where a local host, the
+      # Python helper and the shell scripts of the scenarios run, as they do for a Windows user.
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 60 || 40 }}
     env:
       # Many tests spend their time waiting on a child process or a timer, not on a core: more
       # test threads than the runner has cores keeps the cores busy.
@@ -214,6 +217,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # The Rust cache key holds the compiler's version and the hash of Cargo.lock, which holds
+      # Volant's: a new version of either starts a new cache. Nothing else is cached.
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -223,6 +228,43 @@ jobs:
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: nextest,cargo-llvm-cov,just
+      # Debian 13 has Python 3.13: the helper needs 3.11 or newer.
+      - if: matrix.os == 'windows-latest'
+        uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Debian-13
+          additional-packages: python3
+      - if: matrix.os == 'windows-latest'
+        name: The WSL distribution
+        shell: pwsh
+        env:
+          WSL_UTF8: "1"
+        run: |
+          wsl.exe --list --verbose
+          wsl.exe -e uname -m
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          wsl.exe -e python3 --version
+      # The Linux agent a local host runs in WSL, where the tests look for it.
+      - if: matrix.os == 'windows-latest'
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.15.2
+          use-cache: false
+      - if: matrix.os == 'windows-latest'
+        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+        with:
+          tool: cargo-zigbuild@0.23.4
+      - if: matrix.os == 'windows-latest'
+        name: The Linux agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          # zig's linker warns about an option rustc passes it, which `-D warnings` and the
+          # toolchain action's `build.warnings = deny` would turn into a failure: the agent's own
+          # code is checked by the other legs.
+          RUSTFLAGS='' CARGO_BUILD_WARNINGS=warn cargo zigbuild --locked -p volant-agent --target x86_64-unknown-linux-musl
+          mkdir -p target/agents-debug
+          cp target/x86_64-unknown-linux-musl/debug/volant-agent target/agents-debug/volant-agent-x86_64-unknown-linux-musl
       # Includes `reference.rs`: the template, inventory and scenario goldens, which need no host.
       # A pull request runs the `pr` profile, which leaves out the tests that wait on real time
       # (see .config/nextest.toml); main runs them all.
@@ -241,6 +283,28 @@ jobs:
           set -euo pipefail
           cargo run -q -p volant --bin volant -- runtime install --extras windows
           "$(cargo run -q -p volant --bin volant -- runtime path)" -c "import winrm, pypsrp"
+      # volant.exe as the release builds it, the Linux agents inside, then a local play with no
+      # agent beside it: the embedded agent reaches WSL and the task runs there. Seven minutes of
+      # fat LTO: a pull request runs it when it changes how the release is built, as the release
+      # builds below.
+      - if: matrix.os == 'windows-latest' && needs.changes.outputs.build == 'true'
+        name: Smoke test of the release build
+        shell: bash
+        run: |
+          set -euo pipefail
+          agents="$RUNNER_TEMP/embed-agents"
+          mkdir -p "$agents"
+          RUSTFLAGS='' CARGO_BUILD_WARNINGS=warn cargo zigbuild --locked -p volant-agent --profile dist --target x86_64-unknown-linux-musl
+          cp target/x86_64-unknown-linux-musl/dist/volant-agent "$agents/volant-agent-x86_64-unknown-linux-musl"
+          cp target/x86_64-unknown-linux-musl/dist/volant-agent "$agents/volant-agent-aarch64-unknown-linux-musl"
+          VOLANT_EMBED_AGENTS_DIR="$agents" cargo build --locked -p volant --profile dist
+          work="$RUNNER_TEMP/smoke"
+          mkdir -p "$work"
+          cp target/dist/volant.exe "$work/"
+          cd "$work"
+          ./volant.exe --version
+          printf -- '- hosts: localhost\n  connection: local\n  gather_facts: false\n  tasks:\n    - command: uname -s\n      register: system\n    - assert:\n        that: system.stdout == "Linux"\n' > site.yml
+          env -u VOLANT_AGENT_DIR ./volant.exe playbook -i localhost, site.yml
       - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
         run: cargo nextest run --workspace --no-run
       - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
@@ -259,13 +323,13 @@ jobs:
       # The setup action of this commit with the newest release, as a workflow uses it: the
       # controller, the ansible-* names and the managed runtime, then an ad hoc ping through them.
       # Last, so the names it puts on PATH reach no test.
-      - if: needs.changes.outputs.action == 'true'
+      - if: needs.changes.outputs.action == 'true' && matrix.os != 'windows-latest'
         # actionlint does not parse the `$/` form zizmor asks for.
         uses: ./setup-volant # zizmor: ignore[self-repository]
         with:
           shims: true
           runtime: true
-      - if: needs.changes.outputs.action == 'true'
+      - if: needs.changes.outputs.action == 'true' && matrix.os != 'windows-latest'
         name: Ad hoc ping through the ansible name
         run: |
           set -eu

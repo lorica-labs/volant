@@ -123,7 +123,7 @@ fn duplicate_keys(source: &str) -> anyhow::Result<()> {
         if mode == 2 {
             continue;
         }
-        let path = std::fs::canonicalize(source)
+        let path = crate::dirs::canonical(source.as_ref())
             .map_or_else(|_| source.to_string(), |p| p.display().to_string());
         let origin = crate::playbook::Origin {
             path: path.into(),

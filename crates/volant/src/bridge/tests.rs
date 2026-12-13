@@ -84,6 +84,9 @@ fn names(list: &[&str]) -> Vec<String> {
 
 #[test]
 fn the_module_defaults_requests_read_the_helper_s_answers() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let bridge = bridge_with("defaults", &Arc::new(AtomicUsize::new(0)));
     let found = bridge
         .actions_resolve(&names(&["ansible.legacy.foo", "ansible.legacy.nosuch"]))
@@ -112,6 +115,9 @@ fn the_module_defaults_requests_read_the_helper_s_answers() {
 #[case::echo("echo")]
 #[case::items_that_are_not_names("bad_items")]
 fn module_defaults_answers_out_of_shape_are_refused(#[case] mode: &'static str) {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let bridge = bridge_with(mode, &Arc::new(AtomicUsize::new(0)));
     let groups = bridge
         .action_groups(&names(&["ansible.builtin.g"]))
@@ -129,6 +135,9 @@ fn module_defaults_answers_out_of_shape_are_refused(#[case] mode: &'static str) 
 
 #[test]
 fn module_defaults_are_asked_about_once_and_refused_by_name() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     use crate::collection::Resolved;
     use crate::playbook::PlayTask;
 
@@ -163,6 +172,9 @@ fn module_defaults_are_asked_about_once_and_refused_by_name() {
 
 #[test]
 fn a_healthy_helper_answers_and_starts_once() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let starts = Arc::new(AtomicUsize::new(0));
     let bridge = bridge_with("echo", &starts);
     assert_eq!(ask(&bridge), Ok(json!(["a"])));
@@ -172,6 +184,9 @@ fn a_healthy_helper_answers_and_starts_once() {
 
 #[test]
 fn a_warmed_helper_serves_the_first_call_and_starts_once() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let starts = Arc::new(AtomicUsize::new(0));
     let bridge = bridge_with("echo", &starts);
     bridge.warm();
@@ -187,6 +202,9 @@ fn a_helper_that_breaks_the_protocol_ends_the_bridge(
     #[case] mode: &'static str,
     #[case] said: &str,
 ) {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let starts = Arc::new(AtomicUsize::new(0));
     let bridge = bridge_with(mode, &starts);
     let first = ask(&bridge).unwrap_err();
@@ -197,6 +215,9 @@ fn a_helper_that_breaks_the_protocol_ends_the_bridge(
 
 #[test]
 fn a_helper_killed_between_two_calls_fails_every_later_call() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let starts = Arc::new(AtomicUsize::new(0));
     let bridge = bridge_with("die_second", &starts);
     assert!(ask(&bridge).is_ok());
@@ -223,6 +244,9 @@ fn a_helper_that_cannot_start_names_why_on_every_call() {
 
 #[test]
 fn a_request_over_the_cap_is_refused_without_ending_the_bridge() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let starts = Arc::new(AtomicUsize::new(0));
     let bridge = bridge_with("echo", &starts);
     let huge = json!("x".repeat(MAX_FRAME_LEN));
@@ -276,6 +300,9 @@ fn answers(ask: &Ask) -> Reply {
 
 #[test]
 fn an_action_s_asks_are_answered_in_turn_and_its_helper_kept() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let starts = Arc::new(AtomicUsize::new(0));
     let bridge = bridge_with("asks", &starts);
     for _ in 0..2 {
@@ -305,6 +332,9 @@ fn an_action_s_asks_are_answered_in_turn_and_its_helper_kept() {
 
 #[test]
 fn an_answer_over_the_cap_reaches_the_plugin_as_an_error() {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let bridge = bridge_with("asks", &Arc::new(AtomicUsize::new(0)));
     let (_, ended) = act(&bridge, later(), |_| {
         Reply::Value(json!("x".repeat(MAX_FRAME_LEN)))
@@ -324,6 +354,9 @@ fn an_action_whose_helper_fails_ends_it_and_the_next_starts_another(
     #[case] mode: &'static str,
     #[case] said: &str,
 ) {
+    if !crate::testing::needs_linux() {
+        return;
+    }
     let starts = Arc::new(AtomicUsize::new(0));
     let bridge = bridge_with(mode, &starts);
     // Only the silent helper is meant to reach its deadline.

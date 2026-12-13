@@ -11,7 +11,8 @@ use crate::render::{DIFF_KEY, Dump, ERROR_KEY, ErrorBlock};
 use super::coordinator::Event;
 use super::debugger::{self, Answer, Hold, Kind};
 use super::run::{
-    RetryLine, asks_to_be_hidden, classify, classify_as, empty_loop_result, loops, registered_value,
+    RetryLine, asks_to_be_hidden, classify, classify_as, empty_loop_result, loops, registered_item,
+    registered_summary,
 };
 
 /// The key an item's result carries the host it was delegated to under, when the task's items
@@ -199,8 +200,14 @@ pub(super) async fn report_task(
         say_saved().await;
     }
     let mut first_failure: Option<TaskResult> = None;
-    // Each item's result goes to the coordinator as it is, which keeps it until the task is
-    // done: a copy would hold every item twice more.
+    // A loop's items go into its aggregate once their lines are out. Each line carries a copy,
+    // which the coordinator drops once printed: the aggregate built first would hold every
+    // item twice for as long as the loop's lines take.
+    let mut kept = Vec::with_capacity(if aggregate.is_some() {
+        results.len()
+    } else {
+        0
+    });
     for (i, (element, r)) in results.into_iter().enumerate() {
         let censored =
             r.0.get(NO_LOG_KEY)
@@ -240,7 +247,13 @@ pub(super) async fn report_task(
             Some(to) => to.as_str().filter(|to| *to != host).map(str::to_string),
             None => delegate.map(str::to_string),
         };
-        let mut shown = r;
+        let mut shown = if aggregate.is_some() {
+            let line = r.clone();
+            kept.push((element.clone(), r));
+            line
+        } else {
+            r
+        };
         shown.0.remove(ERROR_KEY);
         if is_loop && let Some(element) = &element {
             item_keys(task, &mut shown.0, element);
@@ -305,6 +318,13 @@ pub(super) async fn report_task(
             .await;
     }
     if let Some((aggregate, show)) = aggregate {
+        let mut aggregate = aggregate;
+        if let Some(slot) = aggregate.0.get_mut(crate::render::LOOP_RESULTS) {
+            let items = kept
+                .into_iter()
+                .map(|(element, r)| registered_item(task, element.as_ref(), r));
+            *slot = Value::Array(items.collect());
+        }
         let outcome = classify_as(&aggregate, any_failed, !failure_stands, rescuable);
         // Measured on ansible-core 2.19.12: a rescue reading `ansible_failed_result.results`
         // after a loop whose second item failed sees all three items. The aggregate is the
@@ -364,7 +384,7 @@ fn aggregate(
     if results.is_empty() {
         return (empty_loop_result(), true);
     }
-    let aggregate = match registered_value(task, results) {
+    let aggregate = match registered_summary(task, results) {
         // The items are not part of the line the `default` callback prints; `minimal` and
         // `oneline` show them, and read them back from here.
         Value::Object(mut m) => {
@@ -399,6 +419,12 @@ fn aggregate(
 /// replay's `no_log` answer stays, for a later read of it to be unknown.
 pub(super) fn without_error(r: &TaskResult) -> TaskResult {
     let mut r = r.clone();
+    strip_error(&mut r);
+    r
+}
+
+/// [`without_error`] in place.
+pub(super) fn strip_error(r: &mut TaskResult) {
     r.0.remove(ERROR_KEY);
     r.0.retain(|k, _| {
         !k.starts_with("_ansible_")
@@ -409,7 +435,6 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
     for value in r.0.values_mut() {
         strip_internal(value);
     }
-    r
 }
 
 /// The `_ansible_` keys of every mapping inside `value`, taken out.

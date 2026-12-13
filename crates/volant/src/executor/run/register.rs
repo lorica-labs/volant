@@ -76,6 +76,32 @@ pub(in crate::executor) fn registered_value(
     task: &PlayTask,
     results: &[(Option<Value>, TaskResult)],
 ) -> Value {
+    registered(task, results, true)
+}
+
+/// [`registered_value`] with a loop's `results` left empty: what its items add up to, for a
+/// caller that fills the list in later from the items themselves, with [`registered_item`].
+pub(in crate::executor) fn registered_summary(
+    task: &PlayTask,
+    results: &[(Option<Value>, TaskResult)],
+) -> Value {
+    registered(task, results, false)
+}
+
+/// One item's entry in a loop's registered `results`.
+pub(in crate::executor) fn registered_item(
+    task: &PlayTask,
+    element: Option<&Value>,
+    mut r: TaskResult,
+) -> Value {
+    crate::executor::report::strip_error(&mut r);
+    if let Some(el) = element {
+        crate::executor::report::item_keys(task, &mut r.0, el);
+    }
+    Value::Object(r.0)
+}
+
+fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: bool) -> Value {
     // A label that raised fails the whole task: its failure is what is registered.
     if let Some(r) = crate::executor::prepare::raised_by_label(results) {
         return Value::Object(crate::executor::report::without_error(r).0);
@@ -90,14 +116,11 @@ pub(in crate::executor) fn registered_value(
         agg.insert("results".into(), Value::Array(Vec::new()));
         return Value::Object(agg);
     }
-    let mut list = Vec::new();
-    for (element, r) in results {
-        let mut m = crate::executor::report::without_error(r).0;
-        if let Some(el) = element {
-            crate::executor::report::item_keys(task, &mut m, el);
-        }
-        list.push(Value::Object(m));
-    }
+    let list = results
+        .iter()
+        .filter(|_| items)
+        .map(|(element, r)| registered_item(task, element.as_ref(), r.clone()))
+        .collect();
     let mut agg = Map::new();
     agg.insert("results".into(), Value::Array(list));
     agg.insert(

@@ -1,0 +1,4 @@
+# A `set_fact` with `cacheable: true` is one of the host's facts in the same run: `ansible_facts`
+# and `hostvars` read it, `ansible_f2` lands as `f2`, and a later plain `set_fact` of the name
+# leaves the fact as it was.
+args: [-i, inv.ini, play.yml]

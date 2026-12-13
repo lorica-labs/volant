@@ -433,6 +433,11 @@ pub(in crate::executor) fn record_local_facts(
         for (key, value) in facts {
             for host in hosts {
                 if cacheable {
+                    // A fact of the host for the rest of the run too, as `set_host_facts` makes
+                    // it: measured on ansible-core 2.19.12, `ansible_facts.f1` reads it at once,
+                    // and `ansible_f2` lands as `f2`.
+                    let fact = serde_json::Map::from_iter([(key.clone(), value.clone())]);
+                    vars.gather_facts(host, &fact);
                     vars.cache_fact(host, key, value, tags.get(key));
                     written.insert(host.clone());
                 }

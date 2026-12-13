@@ -1,0 +1,10 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - set_fact: {f1: v1, ansible_f2: v2, plain: p, cacheable: true}
+    - set_fact: {nc: n}
+    - debug: msg="{{ ansible_facts.f1 | default('nofact') }} {{ ansible_facts.f2 | default('no2') }} {{ ansible_facts.ansible_f2 | default('noa2') }} {{ ansible_facts.nc | default('nonc') }}"
+    - debug: msg="{{ hostvars.h1.ansible_facts }}"
+    - debug: msg="{{ f1 }} {{ ansible_f2 }} {{ plain }}"
+    - set_fact: {f1: changed}
+    - debug: msg="{{ f1 }} {{ ansible_facts.f1 }}"

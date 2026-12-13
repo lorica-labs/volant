@@ -1499,15 +1499,19 @@ fn a_shared_connection_carries_its_options_and_a_keepalive() {
             "-o".into(),
             "ControlPersist=30s".into(),
         ];
-        let at = argv
-            .windows(block.len())
-            .position(|w| w == block)
-            .unwrap_or_else(|| panic!("the three options, in order: {argv:?}"));
-        let user = argv
-            .iter()
-            .position(|w| w == "ProxyJump=bastion")
-            .expect("the operator's option");
-        assert!(at < user, "{argv:?}");
+        // A client that shares nothing gets none of them: the path names the link the keeper
+        // holds instead.
+        let at = argv.windows(block.len()).position(|w| w == block);
+        if !control::CLIENT_SHARES {
+            assert_eq!(at, None, "{argv:?}");
+        } else {
+            let at = at.unwrap_or_else(|| panic!("the three options, in order: {argv:?}"));
+            let user = argv
+                .iter()
+                .position(|w| w == "ProxyJump=bastion")
+                .expect("the operator's option");
+            assert!(at < user, "{argv:?}");
+        }
     }
     {
         let argv = ssh_target("web1", json!({}), SHARED).ssh_argv("true");

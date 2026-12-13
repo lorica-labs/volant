@@ -66,14 +66,17 @@ impl SshTarget {
             argv.extend(["-o".into(), "NumberOfPasswordPrompts=1".into()]);
         }
         if let Some(path) = &self.control_path {
-            argv.extend([
-                "-o".into(),
-                "ControlMaster=auto".into(),
-                "-o".into(),
-                format!("ControlPath={}", path.display()),
-                "-o".into(),
-                format!("ControlPersist={CONTROL_PERSIST}"),
-            ]);
+            // Where `ssh` shares nothing, the path names the link the keeper holds instead.
+            if CLIENT_SHARES {
+                argv.extend([
+                    "-o".into(),
+                    "ControlMaster=auto".into(),
+                    "-o".into(),
+                    format!("ControlPath={}", path.display()),
+                    "-o".into(),
+                    format!("ControlPersist={}s", CONTROL_PERSIST.as_secs()),
+                ]);
+            }
             // A master left on a connection its host dropped without a word exits on its own
             // after three unanswered probes, about 15 seconds, instead of holding every new
             // session until TCP gives up. The operator's own keepalive, if they set one, wins.

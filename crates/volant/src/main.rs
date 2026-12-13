@@ -123,6 +123,8 @@ fn parse() -> Cli {
 
 fn main() {
     volant::askpass::answer_if_asked();
+    #[cfg(windows)]
+    volant::transport::serve_keeper_if_asked();
     let code = match parse().command {
         Command::Playbook(args) => volant::cli::run(*args),
         Command::Check(args) => volant::cli::check(&args),

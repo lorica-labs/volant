@@ -13,7 +13,7 @@ use super::defaults::SshTarget;
 
 /// How long a shared connection outlives its last `ssh`. Long enough to carry a host from one
 /// task to the next and across a barrier; the reference keeps its own for 60 seconds.
-pub(super) const CONTROL_PERSIST: &str = "30s";
+pub(super) const CONTROL_PERSIST: Duration = Duration::from_secs(30);
 
 /// The longest `ControlPath` every platform can bind. `ssh` binds the master's socket under a
 /// temporary name first, the path plus `.` and 16 random characters, and renames it after, so
@@ -206,10 +206,11 @@ pub fn control_dir() -> Option<PathBuf> {
         .ok()
 }
 
-/// OpenSSH for Windows has no connection sharing.
-#[cfg(not(unix))]
+/// OpenSSH for Windows has no connection sharing: the links are kept between runs by a process
+/// of this program instead, reached through a pipe whose name stands for the directory.
+#[cfg(windows)]
 pub fn control_dir() -> Option<PathBuf> {
-    None
+    super::keeper::pipe_dir()
 }
 
 /// `<runtime>/volant-cm` when `runtime` is a directory `uid` owns and nobody else can write to,

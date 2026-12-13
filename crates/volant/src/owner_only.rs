@@ -17,7 +17,8 @@ use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{CloseHandle, GENERIC_ALL, GENERIC_WRITE, HANDLE, LocalFree};
 use windows_sys::Win32::Security::Authorization::{
-    ConvertSidToStringSidW, GetSecurityInfo, SE_FILE_OBJECT, SetNamedSecurityInfoW,
+    ConvertSidToStringSidW, GetSecurityInfo, SE_FILE_OBJECT, SE_KERNEL_OBJECT, SE_OBJECT_TYPE,
+    SetNamedSecurityInfoW,
 };
 use windows_sys::Win32::Security::{
     ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_REVISION, AddAccessAllowedAceEx,
@@ -88,6 +89,37 @@ pub(crate) fn create_dir(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Runs `create` with security attributes that give this user full control of the object it
+/// creates and nobody else any access, as a named pipe of this user's needs. The pointer is a
+/// `SECURITY_ATTRIBUTES`, valid for the call only.
+pub(crate) fn owner_only_attributes<R>(
+    create: impl FnOnce(*mut std::ffi::c_void) -> R,
+) -> io::Result<R> {
+    let token = Token::current()?;
+    let mut acl = access_list(&[token.user()])?;
+    let mut descriptor = SECURITY_DESCRIPTOR::default();
+    let sd = (&raw mut descriptor).cast();
+    // SAFETY: the descriptor and the list it points to both outlive `create`.
+    unsafe {
+        if InitializeSecurityDescriptor(sd, DESCRIPTOR_REVISION) == 0
+            || SetSecurityDescriptorDacl(sd, 1, acl.as_mut_ptr().cast(), 0) == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    let mut attributes = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: sd,
+        bInheritHandle: 0,
+    };
+    Ok(create((&raw mut attributes).cast()))
+}
+
+/// This user's SID, written as `S-1-5-...`.
+pub(crate) fn user_sid() -> io::Result<String> {
+    Ok(sid_text(Token::current()?.user()))
+}
+
 /// Lets every account write to `path`, besides this user: what a test refuses.
 #[cfg(test)]
 pub(crate) fn open_to_everyone(path: &Path) {
@@ -118,12 +150,17 @@ pub(crate) fn check(path: &Path) -> io::Result<()> {
 /// `Authenticated Users`, `Users`) may write to it: what a mode without the `o+w` bit is on
 /// Unix, for a directory others may share by design.
 pub(crate) fn check_not_public(path: &Path) -> io::Result<()> {
-    judged(&open(path)?, path, Writers::Public)
+    judged(&open(path)?, path, Writers::Public, SE_FILE_OBJECT)
 }
 
 /// [`check`] for a file already open, named `path` in the refusal.
 pub(crate) fn check_open(file: &File, path: &Path) -> io::Result<()> {
-    judged(file, path, Writers::Others)
+    judged(file, path, Writers::Others, SE_FILE_OBJECT)
+}
+
+/// [`check`] for the client end of a named pipe, whose access list is read as a kernel object's.
+pub(crate) fn check_pipe(pipe: &File, name: &Path) -> io::Result<()> {
+    judged(pipe, name, Writers::Others, SE_KERNEL_OBJECT)
 }
 
 /// Who may not write to what is checked.
@@ -142,7 +179,7 @@ fn open(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-fn judged(file: &File, path: &Path, writers: Writers) -> io::Result<()> {
+fn judged(file: &File, path: &Path, writers: Writers, kind: SE_OBJECT_TYPE) -> io::Result<()> {
     let token = Token::current()?;
     let (mut owner, mut dacl, mut descriptor) = (null_mut(), null_mut(), null_mut());
     // SAFETY: the out pointers outlive the call; the descriptor it allocates holds `owner` and
@@ -150,7 +187,7 @@ fn judged(file: &File, path: &Path, writers: Writers) -> io::Result<()> {
     let status = unsafe {
         GetSecurityInfo(
             file.as_raw_handle(),
-            SE_FILE_OBJECT,
+            kind,
             OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
             &mut owner,
             null_mut(),

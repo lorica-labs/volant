@@ -65,7 +65,7 @@ impl SshTarget {
             )
         };
         let host = host.unwrap_or_else(|| self.address.clone());
-        let shared = self.control_path.is_some() || config_shared;
+        let shared = (CLIENT_SHARES && self.control_path.is_some()) || config_shared;
         Some(format!(
             "{} to {host} closed.",
             if shared {
@@ -121,13 +121,18 @@ impl SshTarget {
     /// connection would otherwise take every new session and leave it waiting on TCP
     /// retransmissions, which `ConnectTimeout` does not bound. The status is not read: no
     /// master is the state this asks for. The whole of it, the `ssh -G` that finds the socket
-    /// included, is bounded by [`STOP_MASTER_TIMEOUT`].
+    /// included, is bounded by [`STOP_MASTER_TIMEOUT`]. On Windows the keeper closes the links it
+    /// holds under the socket's name instead.
     pub(super) async fn stop_master(&self) {
         let stop = async {
             let target = self.resolved().await;
             let Some(path) = &target.control_path else {
                 return;
             };
+            #[cfg(windows)]
+            if !CLIENT_SHARES {
+                return target.forget_kept(path).await;
+            }
             let _ = Command::new(&target.own.executable)
                 .args(["-O", "exit", "-o"])
                 .arg(format!("ControlPath={}", path.display()))

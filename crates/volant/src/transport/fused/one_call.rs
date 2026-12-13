@@ -13,10 +13,10 @@
 
 use std::process::Stdio;
 
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::process::{Child, ChildStdout, Command};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::process::Command;
 
-use crate::agent::{AgentLink, AgentSource};
+use crate::agent::{AgentLink, AgentSource, Process};
 use crate::spawn::SpawnAlone as _;
 
 use super::super::agent_dir::{AgentCommands, START_MARK, UPLOAD_MARK};
@@ -28,6 +28,16 @@ use super::super::control::not_started;
 use super::super::defaults::{BecomeMethod, ConnectError, Escalation, SshTarget};
 use super::super::escalation::{SudoForm, escalated_command, preparing_for, unreachable_message};
 use super::{Held, expected, lock};
+
+/// The streams of a link's `ssh`, and whether it is one the keeper held from an earlier run,
+/// whose agent is running already.
+struct Started {
+    process: Process,
+    stdin: Box<dyn AsyncWrite + Send + Unpin>,
+    stdout: Box<dyn AsyncRead + Send + Unpin>,
+    stderr: Box<dyn AsyncRead + Send + Unpin>,
+    kept: bool,
+}
 
 impl SshTarget {
     /// The link, opened in one `ssh`, or `None` when it has to be opened the long way.
@@ -43,24 +53,33 @@ impl SshTarget {
         if lock().contains(&key) {
             return Ok(None);
         }
-        let mut child = self.spawn_in_one(agents, escalation).await?;
-        let (Some(mut stdin), Some(mut stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
-        else {
-            return Err(ConnectError::Unreachable(
-                "ssh was started without its pipes".to_string(),
-            ));
-        };
+        let mut started = self.spawn_in_one(agents, escalation).await?;
+        // A kept link whose agent no longer answers is let go; the keeper then starts a new one,
+        // once it has none left for this link.
+        while started.kept {
+            let mut link = AgentLink::new_relayed(started.process, started.stdin, started.stdout);
+            Held::new(started.stderr).release(true);
+            let shook = tokio::time::timeout(self.connect_timeout, link.handshake()).await;
+            if matches!(shook, Ok(Ok(()))) {
+                return Ok(Some(link));
+            }
+            started = self.spawn_in_one(agents, escalation).await?;
+        }
+        let Started {
+            mut process,
+            mut stdin,
+            mut stdout,
+            stderr,
+            ..
+        } = started;
         let held = Held::new(stderr);
         let mut said = String::new();
         let mut sent = None;
         while let Some(line) = read_line(&mut stdout).await {
             if line == START_MARK {
                 held.forget();
-                child.stdin = Some(stdin);
-                child.stdout = Some(stdout);
                 let started = async {
-                    let mut link = AgentLink::new(child).ok()?;
+                    let mut link = AgentLink::new_relayed(process, stdin, stdout);
                     let shook = tokio::time::timeout(self.connect_timeout, link.handshake()).await;
                     matches!(shook, Ok(Ok(()))).then_some(link)
                 };
@@ -101,7 +120,7 @@ impl SshTarget {
             }
         }
         drop(stdin);
-        let code = child.wait().await.ok().and_then(|status| status.code());
+        let code = process.wait().await.ok().and_then(|status| status.code());
         let answer = Captured {
             code,
             stdout: said,
@@ -122,12 +141,13 @@ impl SshTarget {
     }
 
     /// The `ssh` that runs [`AgentCommands::link_command`], as the escalated user when the link
-    /// escalates, with its three pipes.
+    /// escalates, with its three pipes: through the keeper on Windows when the link is one to
+    /// keep between runs, else a child of this controller.
     async fn spawn_in_one(
         &self,
         agents: &AgentSource,
         escalation: Option<&Escalation>,
-    ) -> Result<Child, ConnectError> {
+    ) -> Result<Started, ConnectError> {
         let script = self.link_command(&expected(agents).await);
         let escalated = escalation.map(|e| (e, SudoForm::NoPrompt));
         let remote = match escalated {
@@ -140,7 +160,19 @@ impl SshTarget {
         };
         let argv = self.ssh_argv(&remote);
         super::super::trace::exec(self, &argv);
-        Command::new(&argv[0])
+        #[cfg(windows)]
+        if let Some(relayed) = self.relayed(&argv).await {
+            let relayed =
+                relayed.map_err(|why| ConnectError::Unreachable(format!("starting ssh: {why}")))?;
+            return Ok(Started {
+                process: Process::Kept(relayed.lent),
+                stdin: Box::new(relayed.stdin),
+                stdout: Box::new(relayed.stdout),
+                stderr: Box::new(relayed.stderr),
+                kept: relayed.kept,
+            });
+        }
+        let mut child = Command::new(&argv[0])
             .args(&argv[1..])
             .envs(self.askpass_environment()?)
             .stdin(Stdio::piped())
@@ -148,7 +180,21 @@ impl SshTarget {
             .stderr(Stdio::piped())
             .kill_on_drop(true)
             .spawn_alone()
-            .map_err(|e| ConnectError::Unreachable(format!("starting ssh: {}", not_started(&e))))
+            .map_err(|e| ConnectError::Unreachable(format!("starting ssh: {}", not_started(&e))))?;
+        let (Some(stdin), Some(stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            return Err(ConnectError::Unreachable(
+                "ssh was started without its pipes".to_string(),
+            ));
+        };
+        Ok(Started {
+            process: child.into(),
+            stdin: Box::new(stdin),
+            stdout: Box::new(stdout),
+            stderr: Box::new(stderr),
+            kept: false,
+        })
     }
 }
 
@@ -172,7 +218,7 @@ fn refused(answer: &Captured, sent: Option<u64>, target: &SshTarget) -> Option<C
 
 /// One line of `out`, without its end, read a byte at a time so nothing after it is taken from
 /// the agent's frames. `None` at the end of the stream.
-async fn read_line(out: &mut ChildStdout) -> Option<String> {
+async fn read_line(out: &mut (impl AsyncRead + Unpin)) -> Option<String> {
     let mut line = Vec::new();
     loop {
         match out.read_u8().await {

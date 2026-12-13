@@ -391,6 +391,8 @@ This client cannot share a connection, so every `ssh` call opens its own. Volant
 
 Each call costs a full key exchange, so a link checks the cached agent, uploads it when the host lacks it, and starts it in a single `ssh` call. A host reached without `become`, or with a `sudo` that asks for no password, takes that one call. `su`, and a `sudo` that asks for a password, open the link the longer way, with separate calls for the probe, the upload and the start.
 
+Between runs, Volant keeps the links itself, as `ControlPersist` does on Linux. The first run starts a background `volant.exe` that runs each link's `ssh.exe` and relays its input and output. When a run ends, that process holds each idle connection for 30 seconds, with the agent still running on the host, and a run started in that time gets it back without a key exchange. The process exits after 30 seconds with nothing to hold. Runs reach it through a named pipe that only your account can open, and they check the pipe's owner and access list before using it. A link that offers a password is not kept, nor one whose `sudo` asks for a password. `meta: reset_connection` closes the kept links of the host. The settings that turn sharing off on Linux also turn this off: `ssh_control_master = false`, `VOLANT_SSH_CONTROL_MASTER=0`, or `ControlMaster`, `ControlPath` or `ControlPersist` in your own `ssh` arguments.
+
 Keys can come from the `ssh-agent` service of Windows, which is off by default: start it with `Set-Service ssh-agent -StartupType Automatic` and `Start-Service ssh-agent` in an administrator PowerShell, then add your key with `ssh-add`. A password given with `-k`, `--connection-password-file` or `ansible_password` reaches `ssh.exe` through `SSH_ASKPASS`, as on Linux.
 
 ## Become

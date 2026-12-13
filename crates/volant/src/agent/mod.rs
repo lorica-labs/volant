@@ -16,12 +16,14 @@ pub(crate) mod embedded;
 mod frames;
 mod lines;
 mod preamble;
+mod process;
 mod source;
 mod stand_in;
 
 #[cfg(test)]
 pub use blobs::forget_frames;
 pub use blobs::{BlobFrame, BlobMemory, frame, keep_frame};
+pub(crate) use process::Process;
 pub use source::{AgentFile, AgentSource};
 
 /// How long a bare `drop` waits for the agent to notice end of stream and clean up its task
@@ -47,7 +49,7 @@ pub struct AgentLink {
     /// The batch last sent and which of its tasks have answered, for a refused result to be
     /// matched with a task that waits for it.
     batch: Option<(u64, Vec<bool>)>,
-    child: Child,
+    child: Process,
     blobs: BlobMemory,
     interpreters: Vec<String>,
     natives: Vec<String>,
@@ -91,8 +93,16 @@ impl AgentLink {
     }
 
     /// A link whose frames travel over `stdin` and `stdout` rather than over the child's own pipes.
+    pub(crate) fn new_relayed(
+        process: Process,
+        stdin: Input,
+        stdout: Box<dyn AsyncRead + Send + Unpin>,
+    ) -> Self {
+        Self::over(process, stdin, stdout).0
+    }
+
     fn over(
-        child: Child,
+        child: impl Into<Process>,
         stdin: Input,
         stdout: Box<dyn AsyncRead + Send + Unpin>,
     ) -> (Self, tokio::task::AbortHandle) {
@@ -108,7 +118,7 @@ impl AgentLink {
             stdin: Some(stdin),
             frames: rx,
             batch: None,
-            child,
+            child: child.into(),
             blobs: BlobMemory::default(),
             interpreters: Vec::new(),
             natives: Vec::new(),
@@ -376,6 +386,7 @@ impl AgentLink {
     }
 
     pub async fn handshake(&mut self) -> anyhow::Result<()> {
+        self.ready = false;
         self.send(&ToAgent::Hello {
             protocol: PROTOCOL_VERSION,
             python_perf: std::env::var_os("VOLANT_PYTHON_PERF").is_some_and(|v| v == "1"),
@@ -448,16 +459,6 @@ impl AgentLink {
     pub(crate) async fn kill(&mut self) {
         let _ = self.child.start_kill();
         let _ = self.child.wait().await;
-    }
-
-    /// Kills the agent process if it is still running.
-    pub async fn shutdown(mut self) {
-        drop(self.stdin.take());
-        if self.tty {
-            let _ = self.child.start_kill();
-        }
-        let _ = tokio::time::timeout(std::time::Duration::from_secs(2), self.child.wait()).await;
-        let _ = self.child.start_kill();
     }
 }
 

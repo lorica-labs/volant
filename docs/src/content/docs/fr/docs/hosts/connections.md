@@ -1,5 +1,5 @@
 ---
-sourceHash: c232bd116cad
+sourceHash: 501dec58659c
 title: Connexions et become
 description: Comment Volant atteint un hôte, les variables d'hôte et les paramètres d'ansible.cfg qu'il lit, et comment become fonctionne avec sudo et su.
 ---
@@ -391,6 +391,8 @@ Sous Windows, Volant lance le client OpenSSH que Windows fournit comme fonctionn
 Ce client ne sait pas partager une connexion, donc chaque appel à `ssh` ouvre la sienne. Volant place `-o ControlMaster=no -o ControlPath=none` avant vos propres arguments, pour qu'un `~/.ssh/config` écrit pour Linux continue de fonctionner. Si vos arguments `ssh` définissent `ControlMaster`, `ControlPath` ou `ControlPersist`, ils restent sur la ligne de commande et Volant prévient une fois : `ControlMaster is not supported by OpenSSH for Windows`.
 
 Chaque appel coûte un échange de clés complet, alors un lien vérifie l'agent en cache, le dépose quand l'hôte ne l'a pas, et le démarre en un seul appel à `ssh`. Un hôte sans `become`, ou avec un `sudo` qui ne demande pas de mot de passe, prend cet unique appel. `su`, et un `sudo` qui demande un mot de passe, ouvrent le lien par le chemin long, avec des appels séparés pour la sonde, le dépôt et le démarrage.
+
+Entre deux exécutions, Volant garde lui-même les connexions, comme le fait `ControlPersist` sous Linux. La première exécution lance en arrière-plan un `volant.exe` qui démarre le `ssh.exe` de chaque connexion et relaie son entrée et sa sortie. À la fin d'une exécution, ce processus garde chaque connexion inactive pendant 30 secondes, avec l'agent toujours en marche sur l'hôte, et une exécution lancée dans ce délai la récupère sans nouvel échange de clés. Le processus s'arrête après 30 secondes sans rien à garder. Les exécutions le joignent par un tube nommé que seul votre compte peut ouvrir, et vérifient le propriétaire et la liste d'accès du tube avant de s'en servir. Une connexion qui présente un mot de passe n'est pas gardée, pas plus qu'une connexion dont le `sudo` demande un mot de passe. `meta: reset_connection` ferme les connexions gardées de l'hôte. Les réglages qui coupent le partage sous Linux coupent aussi ceci : `ssh_control_master = false`, `VOLANT_SSH_CONTROL_MASTER=0`, ou `ControlMaster`, `ControlPath` ou `ControlPersist` dans vos propres arguments `ssh`.
 
 Les clés peuvent venir du service `ssh-agent` de Windows, désactivé par défaut : démarrez-le avec `Set-Service ssh-agent -StartupType Automatic` et `Start-Service ssh-agent` dans un PowerShell administrateur, puis ajoutez votre clé avec `ssh-add`. Un mot de passe donné par `-k`, `--connection-password-file` ou `ansible_password` parvient à `ssh.exe` par `SSH_ASKPASS`, comme sous Linux.
 

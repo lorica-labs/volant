@@ -171,6 +171,7 @@ pub(super) fn resolve_include(
         ));
         if let Some(skipped) = &item.skipped {
             let mut result = skipped.clone();
+            shown::loop_keys(&step.task, &item, &mut result);
             broke = break_after(&step.task, &item, &mut result, templar);
             registered.push((item.element.clone(), result.clone()));
             let failed = result.failed();

@@ -1,0 +1,3 @@
+# A looped include's item that its `when` leaves out shows the loop's keys at `-v`: the item
+# under the loop variable, `ansible_loop_var`, and the index under `index_var`.
+args: [-i, inv.ini, -v, play.yml]

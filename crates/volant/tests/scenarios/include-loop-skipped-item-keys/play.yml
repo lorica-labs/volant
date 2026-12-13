@@ -1,0 +1,10 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - include_tasks: x.yml
+      loop: [1, 2]
+      when: item == 2
+    - include_tasks: x.yml
+      loop: [1]
+      loop_control: {loop_var: z, index_var: i}
+      when: false

@@ -35,7 +35,7 @@ use super::register::registered_value;
 /// 2.19.12 with a module calling `module.warn`: the registered result keeps them in `warnings`,
 /// and a loop's keeps every item's there, in item order, with none left on the items
 /// (`TaskExecutor._run_loop` gathers them, `_execute` puts back what its warning context
-/// captured). `pause` warns through `display.warning` instead, and registers no such key.
+/// captured). A `pause` with no terminal to ask at registers its warning too.
 pub(in crate::executor) fn record_registered(
     vars: &mut VarStore,
     task: &PlayTask,
@@ -62,7 +62,7 @@ pub(in crate::executor) fn record_registered(
                 None => Some(w.as_str()),
             })
             .collect();
-        if !warnings.is_empty() && short_name(&task.module) != "pause" {
+        if !warnings.is_empty() {
             map.insert("warnings".into(), json!(warnings));
         }
     }

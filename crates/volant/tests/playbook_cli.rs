@@ -780,10 +780,10 @@ fn retries_and_delay_are_converted_as_the_reference_does() {
     }
 }
 
-/// A result's warnings are shown once by the driver, a module's and an action's alike, and are not
+/// A result's warnings are shown once by the driver, a module's and an action's alike, and are
 /// registered.
 #[test]
-fn a_result_s_warnings_are_shown_and_not_registered() {
+fn a_result_s_warnings_are_shown_once_and_registered() {
     let out = volant_within_full(
         &["playbook", &fixture("controller/pause-warning.yml")],
         DEFAULT_DEADLINE,
@@ -805,7 +805,7 @@ fn a_result_s_warnings_are_shown_and_not_registered() {
     );
     assert!(
         text.contains(
-            r#""q.warnings": "<< error 1 - object of type 'dict' has no attribute 'warnings' >>""#
+            "\"q.warnings\": [\n        \"Not waiting for response to prompt as stdin is not interactive\""
         ),
         "{text}"
     );

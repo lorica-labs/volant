@@ -421,6 +421,11 @@ impl Copy {
         if !truthy(args.get("checksum")) {
             args.insert("checksum".into(), Value::String(self.checksum.clone()));
         }
+        // The name the module's own messages call it by, which is the reference's.
+        args.insert(
+            "_ansible_module_name".into(),
+            Value::String("ansible.legacy.copy".into()),
+        );
         self.state = State::Module("copy");
         Step::Run(Sub {
             module: "copy",

@@ -162,7 +162,11 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
         };
         let run = staged(args, &task.files, |args| {
             if let Some(native) = native {
-                match natives::run(native, args, &context, cancelled) {
+                // A plugin's sub-task says what name the Python module reports, which is no
+                // argument of a native's.
+                let mut own = args.clone();
+                own.remove(MODULE_NAME_ARG);
+                match natives::run(native, &own, &context, cancelled) {
                     NativeRun::Done(result) => {
                         ran.path = ExecPath::Native;
                         return Run::Done(module_result(result.0));

@@ -785,7 +785,8 @@ def diff_text(diffs, colored=False):
     from ansible.utils import color
 
     color.ANSIBLE_COLOR = bool(colored)
-    return CallbackBase()._get_diff(diffs)
+    # As `Display.display` writes it: a file with CRLF line ends shows without the `\r`.
+    return CallbackBase()._get_diff(diffs).replace("\r\n", "\n")
 
 
 def action_groups(groups):
@@ -1604,6 +1605,11 @@ def shim():
         # As `_parse_returned_data` reads a module's output: what the module wrote as a tagged
         # object (its warnings and deprecations) is that object again, and its `exception` is the
         # error summary a plugin such as `gather_facts` reads off a failed result.
+        # The controller keeps the summary of a module's exception aside: without it a module
+        # that raised, and so sent no `msg`, reads as `Unknown error.`.
+        summary = result.pop("_volant_cause", None)
+        if summary is not None:
+            result["exception"] = summary
         result = json.loads(json.dumps(result), cls=decoder)
         _captured.AnsibleModuleCapturedError.normalize_result_exception(result)
         return result
@@ -2418,7 +2424,7 @@ def run_action(ident, request):
                                     "events": [{"msg": e.msg} for e in event.events],
                                 }
                             }
-                        elif result.get("exception") and result.get("failed") and owned:
+                        elif result.get("exception") and result.get("failed"):
                             # An error the action put on its result, which `TaskExecutor` words
                             # as the action's (`AnsibleActionCapturedError`) unless the module
                             # captured it.
@@ -2426,8 +2432,11 @@ def run_action(ident, request):
 
                             module = getattr(result["exception"], "error_type", None) is \
                                 _captured.AnsibleModuleCapturedError
-                            result["_volant_cause"] = {"action": not module}
-                            if event is not None:
+                            # Over a link the controller owns, only a module that raised needs
+                            # it: its result has no `msg` of its own.
+                            if owned or (module and "msg" not in result):
+                                result["_volant_cause"] = {"action": not module}
+                            if event is not None and "_volant_cause" in result:
                                 fields = event_fields(event)
                                 fields.pop("formatted_source_context", None)
                                 result["_volant_cause"]["event"] = fields
@@ -2462,7 +2471,10 @@ def run_action(ident, request):
             traceback = getattr(event, "formatted_traceback", None)
             if traceback:
                 result["exception"] = traceback
-            if event is not None and event.chain is not None and "_volant_raised_fail" not in result \
+            # A message of several lines cannot go inline, so an `AnsibleActionFail` with one (a
+            # `script` that is not there) keeps its chain too.
+            inline = "_volant_raised_fail" in result and "\n" not in str(result.get("msg", ""))
+            if event is not None and event.chain is not None and not inline \
                     and "_volant_raised_skip" not in result:
                 # The chain of causes the controller's error block words, as the reference's does.
                 # Its first link is the task's own error, whose origin the controller prints.

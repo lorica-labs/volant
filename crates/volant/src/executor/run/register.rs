@@ -2,6 +2,7 @@
 
 use serde_json::{Map, Value, json};
 use volant_protocol::TaskResult;
+use volant_protocol::modules::short_name;
 
 use crate::compile::Compiled;
 use crate::executor::prepare::{Item, display};
@@ -10,6 +11,7 @@ use crate::tags::{Children, TagSet, TagSetId, TagTree};
 use crate::template::Templar;
 
 use super::judge::{empty_loop_result, loops, task_fails};
+use super::output::python_falsy;
 
 /// The key a result of a loop holds the tags of its item under, as JSON: a `_volant_` key, taken
 /// off before anything shows or registers the result.
@@ -196,6 +198,26 @@ pub(in crate::executor) fn notified_handlers(
         notified.extend(found);
     }
     Ok((notified, warnings))
+}
+
+/// What the reference's `raw` action warns of a task that sets `environment`, which it does not
+/// read: one warning on each result that ran.
+pub(in crate::executor) fn warn_raw_environment(
+    task: &PlayTask,
+    results: &mut [(Option<Value>, TaskResult)],
+) {
+    if short_name(&task.module) != "raw" || task.environment.iter().all(python_falsy) {
+        return;
+    }
+    for (_, result) in results.iter_mut().filter(|(_, r)| !r.skipped()) {
+        if let Value::Array(list) = result
+            .0
+            .entry("warnings")
+            .or_insert_with(|| Value::Array(Vec::new()))
+        {
+            list.push("raw module does not support the environment keyword".into());
+        }
+    }
 }
 
 /// Takes the `warnings` off every result of a task, in item order, for the driver to show as

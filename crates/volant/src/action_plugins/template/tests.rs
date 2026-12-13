@@ -3,7 +3,6 @@ use std::path::Path;
 
 use serde_json::json;
 use volant_protocol::TaskResult;
-use volant_protocol::encoding::b64_decode;
 
 use super::*;
 use crate::action_plugins::{Step, Sub};
@@ -147,10 +146,10 @@ fn sent(plugin: &mut dyn Plugin) -> Sub {
 fn staged_bytes(sub: &Sub) -> Vec<u8> {
     assert_eq!(sub.module, "copy");
     assert_eq!(sub.files.len(), 1, "{:?}", sub.files);
-    let crate::action_plugins::BlobBody::B64(b64) = &sub.files[0].1.body else {
+    let crate::action_plugins::BlobBody::Bytes(bytes) = &sub.files[0].1.body else {
         panic!("a render is staged from memory")
     };
-    b64_decode(b64).unwrap()
+    bytes.to_vec()
 }
 
 /// The bytes a sub-task stages, as text.

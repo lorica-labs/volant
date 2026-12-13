@@ -12,12 +12,14 @@ pub struct BlobFrame {
     /// The decoded length, which the `put_blob` announces.
     pub len: u64,
     pub encoding: BlobEncoding,
-    pub bytes: Vec<u8>,
+    /// Shared with the caller's own copy when the blob goes up as it is.
+    pub bytes: Arc<Vec<u8>>,
 }
 
 impl BlobFrame {
     /// `raw` as it is.
-    pub fn raw(raw: Vec<u8>) -> BlobFrame {
+    pub fn raw(raw: impl Into<Arc<Vec<u8>>>) -> BlobFrame {
+        let raw = raw.into();
         BlobFrame {
             len: raw.len() as u64,
             encoding: BlobEncoding::Raw,
@@ -27,12 +29,13 @@ impl BlobFrame {
 
     /// `deflated` when it is shorter than `raw`, whose deflated form it is, and `raw` otherwise:
     /// the agent refuses a frame longer than the blob, so a deflate that grew is never sent.
-    pub fn smaller(raw: Vec<u8>, deflated: Vec<u8>) -> BlobFrame {
+    pub fn smaller(raw: impl Into<Arc<Vec<u8>>>, deflated: Vec<u8>) -> BlobFrame {
+        let raw = raw.into();
         if deflated.len() < raw.len() {
             BlobFrame {
                 len: raw.len() as u64,
                 encoding: BlobEncoding::Deflate,
-                bytes: deflated,
+                bytes: Arc::new(deflated),
             }
         } else {
             BlobFrame::raw(raw)
@@ -43,13 +46,14 @@ impl BlobFrame {
     /// deflate costs more than the bytes it saves. Past 64 KiB, the first 64 KiB are deflated
     /// alone first, and bytes whose sample does not shrink by a tenth (an archive, an image, a
     /// binary) go raw without paying a deflate of the whole file.
-    pub fn packed(raw: Vec<u8>) -> BlobFrame {
+    pub fn packed(raw: impl Into<Arc<Vec<u8>>>) -> BlobFrame {
         const SAMPLE: usize = 64 * 1024;
+        let raw = raw.into();
         if raw.len() <= 4096 {
             return BlobFrame::raw(raw);
         }
         if raw.len() > SAMPLE
-            && volant_protocol::encoding::deflate(&raw[..SAMPLE]).len() > SAMPLE / 10 * 9
+            && volant_protocol::encoding::deflate_fast(&raw[..SAMPLE]).len() > SAMPLE / 10 * 9
         {
             return BlobFrame::raw(raw);
         }
@@ -58,7 +62,7 @@ impl BlobFrame {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(blake3::hash(&raw));
-        let deflated = volant_protocol::encoding::deflate(&raw);
+        let deflated = volant_protocol::encoding::deflate_fast(&raw);
         BlobFrame::smaller(raw, deflated)
     }
 }
@@ -171,24 +175,46 @@ pub(super) fn frames_kept() -> Vec<(String, usize)> {
 }
 
 /// The frame the blob named `hash`, whose bytes are `b64`, goes up in: the one kept for it, or
-/// made now from `b64` by [`BlobFrame::packed`], once however many hosts ask at the same moment,
-/// and on a blocking thread rather than on an async worker.
+/// made now from `b64` by [`BlobFrame::packed`].
 pub async fn frame(hash: &str, b64: &str) -> Result<Arc<BlobFrame>, String> {
+    let (named, b64) = (hash.to_string(), b64.to_string());
+    kept_or_made(hash, move || {
+        volant_protocol::encoding::b64_decode(&b64)
+            .map(BlobFrame::packed)
+            .map_err(|err| format!("decoding the blob {named}: {err}"))
+    })
+    .await
+}
+
+/// The frame a staged file of these `bytes` goes up in. A link over a pipe takes them as they
+/// are: a deflate there saves nothing and costs more than the transfer. Another takes
+/// [`BlobFrame::packed`]'s, kept for the other hosts sent the same file.
+pub async fn file_frame(
+    hash: &str,
+    bytes: &Arc<Vec<u8>>,
+    over_pipe: bool,
+) -> Result<Arc<BlobFrame>, String> {
+    if over_pipe {
+        return Ok(Arc::new(BlobFrame::raw(Arc::clone(bytes))));
+    }
+    let bytes = Arc::clone(bytes);
+    kept_or_made(hash, move || Ok(BlobFrame::packed(bytes))).await
+}
+
+/// The frame kept for `hash`, or the one `make` makes now, once however many hosts ask at the
+/// same moment, and on a blocking thread rather than on an async worker.
+async fn kept_or_made(
+    hash: &str,
+    make: impl FnOnce() -> Result<BlobFrame, String> + Send + 'static,
+) -> Result<Arc<BlobFrame>, String> {
     let slot = frames().slot(hash);
     if let Some(made) = slot.get() {
         return made.clone();
     }
-    let (named, b64) = (hash.to_string(), b64.to_string());
-    let made = tokio::task::spawn_blocking(move || {
-        slot.get_or_init(|| {
-            volant_protocol::encoding::b64_decode(&b64)
-                .map(|raw| Arc::new(BlobFrame::packed(raw)))
-                .map_err(|err| format!("decoding the blob {named}: {err}"))
-        })
-        .clone()
-    })
-    .await
-    .map_err(|err| format!("framing the blob {hash}: {err}"))?;
+    let made =
+        tokio::task::spawn_blocking(move || slot.get_or_init(|| make().map(Arc::new)).clone())
+            .await
+            .map_err(|err| format!("framing the blob {hash}: {err}"))?;
     frames().trim();
     made
 }
@@ -202,21 +228,33 @@ pub async fn frame(hash: &str, b64: &str) -> Result<Arc<BlobFrame>, String> {
 /// kept per host, or per run, would send a batch that needs a payload to an agent that never
 /// received one.
 #[derive(Debug, Default)]
-pub struct BlobMemory(HashMap<String, Result<(), String>>);
+pub struct BlobMemory {
+    held: HashMap<String, Result<(), String>>,
+    over_pipe: bool,
+}
 
 impl BlobMemory {
     /// What this link was told about `hash`, if it has been told anything.
     pub fn seen(&self, hash: &str) -> Option<Result<(), String>> {
-        self.0.get(hash).cloned()
+        self.held.get(hash).cloned()
     }
 
     pub fn remember(&mut self, hash: &str, state: Result<(), String>) {
-        self.0.insert(hash.to_string(), state);
+        self.held.insert(hash.to_string(), state);
+    }
+
+    /// Notes that the link's bytes cross a pipe and no network.
+    pub fn set_over_pipe(&mut self) {
+        self.over_pipe = true;
+    }
+
+    pub fn over_pipe(&self) -> bool {
+        self.over_pipe
     }
 
     /// Whether the agent behind this link confirmed holding this payload. A refusal is not a
     /// hold, which is why this reads the value rather than the key.
     pub fn holds(&self, hash: &str) -> bool {
-        matches!(self.0.get(hash), Some(Ok(())))
+        matches!(self.held.get(hash), Some(Ok(())))
     }
 }

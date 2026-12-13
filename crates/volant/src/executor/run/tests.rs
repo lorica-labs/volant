@@ -2977,7 +2977,7 @@ async fn a_plugin_item_ends_the_way_its_module_and_link_do() {
                 "src".to_string(),
                 crate::action_plugins::FileBlob {
                     hash: "cd".into(),
-                    body: crate::action_plugins::BlobBody::B64("eA==".into()),
+                    body: crate::action_plugins::BlobBody::Bytes(Arc::new(b"x".to_vec())),
                 },
             )],
         };

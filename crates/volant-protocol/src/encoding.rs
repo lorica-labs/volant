@@ -20,6 +20,12 @@ pub fn deflate(bytes: &[u8]) -> Vec<u8> {
     miniz_oxide::deflate::compress_to_vec_zlib(bytes, 6)
 }
 
+/// [`deflate`] at level 1, for bytes compressed while a task waits: several times faster than
+/// level 6 for a stream about a third larger.
+pub fn deflate_fast(bytes: &[u8]) -> Vec<u8> {
+    miniz_oxide::deflate::compress_to_vec_zlib(bytes, 1)
+}
+
 /// The bytes a [`deflate`] stream holds, refused once they would pass `limit`, and refused when
 /// the stream is truncated or its checksum is wrong. Never allocates past `limit`.
 pub fn inflate(bytes: &[u8], limit: usize) -> Result<Vec<u8>, String> {

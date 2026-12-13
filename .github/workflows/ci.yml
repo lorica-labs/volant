@@ -697,6 +697,30 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # The controller's peak memory on four 200-host plays, against the bounds in the `heap-budget`
+  # recipe. A release build, as users run it: a debug build holds and frees memory differently.
+  heap:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # As in runtime-binary: fat LTO changes the time of the build, not the memory of a run.
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+        with:
+          tool: just
+      - run: cargo build --locked --release -p volant-agent -p volant
+      - run: just heap-budget target/release/volant
+
   # Three runners, each with the same sshd, Python and collections: the tests over ssh, and the
   # goldens and scenarios that need sudo, systemd or the recorded ansible-core, split in two. Those
   # keep eight threads busy for over three minutes on one runner, and sixteen threads made every
@@ -910,6 +934,7 @@ jobs:
       - refactor-guard
       - runtime-binary
       - glibc-floor
+      - heap
       - ssh-tests
       - containers
       - install-ps1

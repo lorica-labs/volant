@@ -1107,6 +1107,101 @@ corpus-report:
     print("\n".join(rows))
     ' "$root" "$PWD/crates/volant/tests/fixtures/corpus/corpus.yml"
 
+# The controller's peak memory on four plays over 200 local hosts, each held under a bound, so a
+# change that brings back a per-host or per-task copy fails here. The plays:
+# - `hostvars`: ten groups of 20 hosts, 100 KB of `group_vars` per group, five tasks;
+# - `roles`: 30 roles of five `debug` tasks reading the role's default;
+# - `registered`: a 20,000-line result registered on every host, then read ten times;
+# - `mixed`: 20 tasks of `set_fact`, `debug`, `when` and templated values.
+# Each runs three times; the median of the peak resident size is checked. The runs are pinned to
+# four CPUs so the runtime starts the same number of workers on every machine. The bounds are the
+# medians measured on the commit that set them, plus about 20%: raising one needs a reason in the
+# pull request that does it, and a pull request that lowers memory lowers them. Linux only.
+#
+# Check the controller's memory: `just heap-budget [controller]`
+heap-budget volant="target/release/volant":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    volant="$(realpath "{{volant}}")"
+    # The agent next to the controller, as a release build leaves it, unless the caller names one.
+    export VOLANT_AGENT_DIR="$(realpath "${VOLANT_AGENT_DIR:-$(dirname "$volant")}")"
+    declare -A bound=([hostvars]=107 [roles]=73 [registered]=610 [mixed]=60)
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    inventory() {
+        for g in $(seq 0 9); do
+            echo "[g$g]"
+            for n in $(seq 20); do echo "h$g-$n ansible_connection=local"; done
+        done > "$1/hosts.ini"
+    }
+    mkdir -p "$work"/{hostvars/group_vars,roles,registered,mixed}
+    for dir in hostvars roles registered mixed; do inventory "$work/$dir"; done
+    for g in $(seq 0 9); do
+        python3 -c 'import json, sys; g = sys.argv[1]; print(json.dumps({"hv_" + g: [{"name": f"item{i}", "group": g, "value": i, "text": "x" * 64} for i in range(900)]}))' "g$g" > "$work/hostvars/group_vars/g$g.yml"
+    done
+    cat > "$work/hostvars/play.yml" <<'PLAY'
+    - hosts: all
+      gather_facts: false
+      tasks:
+        - debug: {msg: "{{{{ inventory_hostname }} {{{{ group_names | join(',') }}"}
+        - set_fact: {f1: "{{{{ inventory_hostname | upper }}"}
+        - command: "true"
+          register: r
+        - assert: {that: [r.rc == 0]}
+        - debug: {var: f1}
+    PLAY
+    {
+        echo "- hosts: all"; echo "  gather_facts: false"; echo "  roles:"
+        for r in $(seq 30); do
+            echo "    - r$r"
+            mkdir -p "$work/roles/roles/r$r/defaults" "$work/roles/roles/r$r/tasks"
+            echo "v$r: value $r" > "$work/roles/roles/r$r/defaults/main.yml"
+            for t in $(seq 5); do echo "- debug: {msg: \"{{{{ v$r }} $t\"}"; done > "$work/roles/roles/r$r/tasks/main.yml"
+        done
+    } > "$work/roles/play.yml"
+    {
+        echo "- hosts: all"; echo "  gather_facts: false"; echo "  tasks:"
+        echo "    - shell: seq 1 20000"; echo "      register: r"
+        for t in $(seq 10); do echo "    - debug: {msg: \"{{{{ r.stdout_lines | length }} $t\"}"; done
+    } > "$work/registered/play.yml"
+    {
+        echo "- hosts: all"; echo "  gather_facts: false"; echo "  vars:"
+        echo "    base: \"{{{{ inventory_hostname }}-{{{{ group_names | join(',') }}\""
+        echo "  tasks:"
+        for i in $(seq 5); do
+            echo "    - set_fact: {d$i: \"{{{{ {'host': inventory_hostname, 'n': $i} | combine({'base': base}) }}\"}"
+            echo "    - debug: {msg: \"{{{{ d$i.host }} {{{{ d$i.n * 2 }} {{{{ base | upper }}\"}"
+            echo "    - debug: {msg: \"group g0 {{{{ d$i.base }}\"}"
+            echo "      when: \"'g0' in group_names\""
+            echo "    - set_fact: {l$i: \"{{{{ (l$((i - 1)) | default([])) + [d$i.n] }}\"}"
+        done
+    } > "$work/mixed/play.yml"
+    peak() {
+        python3 -c 'import resource, subprocess, sys
+    with open(sys.argv[1], "w") as log:
+        subprocess.run(sys.argv[2:], stdout=log, stderr=subprocess.STDOUT, check=True)
+    print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024)' "$@"
+    }
+    failed=0
+    for case in hostvars roles registered mixed; do
+        cd "$work/$case"
+        runs=()
+        for i in 1 2 3; do
+            if ! runs+=("$(peak run.log taskset -c 0-3 "$volant" playbook -i hosts.ini play.yml -f 50)"); then
+                tail -n 20 run.log
+                exit 1
+            fi
+        done
+        median="$(printf '%s\n' "${runs[@]}" | sort -n | sed -n 2p)"
+        if [ "$median" -gt "${bound[$case]}" ]; then
+            echo "FAIL $case: ${median} MB (runs ${runs[*]}), bound ${bound[$case]} MB"
+            failed=1
+        else
+            echo "ok   $case: ${median} MB (runs ${runs[*]}), bound ${bound[$case]} MB"
+        fi
+    done
+    exit "$failed"
+
 # Time the four pinned Galaxy roles under both engines and print the ratio the public speed claim
 # cites. Builds once, installs the roles the same way `proof-roles` does, then runs one uncounted
 # warm-up pass per engine (filling Volant's payload cache and the host's own caches) followed by

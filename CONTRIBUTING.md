@@ -35,11 +35,12 @@ just setup
 | `just link-check <archive \| target=file>...` | Checks that release binaries link what they promise: a static musl binary, a glibc binary that needs no glibc above 2.17, a macOS binary with system libraries only. |
 | `just scratch-test <controller>` | Runs a static controller in a `FROM scratch` container, as the release gate does. Needs Docker and a static busybox. |
 | `just mutants [file]` | Mutation testing on one file. |
+| `just heap-budget [controller]` | Runs four plays over 200 local hosts and fails when the controller's peak memory on one of them passes its bound. Linux, release build. |
 | `just bench-compile` | Times Volant against `ansible-playbook` on a large real role, see below. |
 | `just docs-keywords`, `just docs-modules` | Regenerate the keyword and module reference pages from the source tables. |
 | `just ci-local` | Runs the CI workflow locally. Needs Docker and `gh extension install nektos/gh-act`. |
 
-CI runs more than `just check`: the SSH tests, the container connection tests, line coverage (on main, after the merge, for information), a musl build, the link checks of the static and glibc controllers, the controller in a `FROM scratch` container, a build on the minimum supported Rust version, `cargo publish --dry-run`, and the tests again on macOS.
+CI runs more than `just check`: the SSH tests, the container connection tests, line coverage (on main, after the merge, for information), the memory bounds of `just heap-budget`, a musl build, the link checks of the static and glibc controllers, the controller in a `FROM scratch` container, a build on the minimum supported Rust version, `cargo publish --dry-run`, and the tests again on macOS.
 
 ### SSH tests
 

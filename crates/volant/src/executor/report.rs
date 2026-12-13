@@ -19,6 +19,9 @@ use super::run::{
 /// the other `_volant_` keys.
 const DELEGATE_KEY: &str = "_volant_delegate";
 
+/// An extended loop's own variable, which each item's result holds too.
+const LOOP_STATE: &str = "ansible_loop";
+
 /// The key an item's result carries its own `no_log` under, when the task's is a template.
 const NO_LOG_KEY: &str = "_volant_no_log";
 
@@ -68,9 +71,9 @@ pub(super) fn loop_keys(
     if item.element.is_some()
         && task.loop_extended.is_some()
         && super::prepare::extended(task, &item.vars, templar)
-        && let Some(state) = item.vars.get("ansible_loop")
+        && let Some(state) = item.vars.get(LOOP_STATE)
     {
-        r.0.insert("ansible_loop".into(), state.clone());
+        r.0.insert(LOOP_STATE.into(), state.clone());
     }
 }
 

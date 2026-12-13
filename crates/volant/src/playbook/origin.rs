@@ -147,6 +147,8 @@ pub(super) fn task_origin(map: &saphyr::Mapping<'_>) -> Option<Origin> {
 pub(crate) struct Located {
     pub message: String,
     pub origin: Origin,
+    /// What the block says below the source lines.
+    pub help: Option<&'static str>,
 }
 
 impl Located {
@@ -159,7 +161,7 @@ impl Located {
             unknown: None,
             causes: Vec::new(),
             lead: None,
-            help: None,
+            help: self.help.map(str::to_string),
             on_stderr: true,
         };
         let text = crate::render::block_text(&block);
@@ -227,7 +229,23 @@ pub(super) fn chained_refusal(
 /// `message` at where `map` was written, or with no place when the file has none.
 pub(super) fn located(message: String, map: &saphyr::Mapping<'_>) -> anyhow::Error {
     match task_origin(map) {
-        Some(origin) => anyhow::Error::new(Located { message, origin }),
+        Some(origin) => anyhow::Error::new(Located {
+            message,
+            origin,
+            help: None,
+        }),
+        None => anyhow::anyhow!(message),
+    }
+}
+
+/// `message` at the key of `value`'s entry, or with no place when the file has none.
+pub(super) fn located_at_key(message: String, value: &Yaml<'_>) -> anyhow::Error {
+    match key_origin(value) {
+        Some(origin) => anyhow::Error::new(Located {
+            message,
+            origin,
+            help: None,
+        }),
         None => anyhow::anyhow!(message),
     }
 }

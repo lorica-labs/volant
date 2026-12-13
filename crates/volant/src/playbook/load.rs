@@ -153,7 +153,7 @@ fn parse_at(
     crate::yaml::note_value_origins(&docs, &origins, source, text);
     let _origins = OriginScope::enter(source, origins);
     let Some(Yaml::Sequence(entries)) = docs.first() else {
-        bail!("{source}: a playbook must be a list of plays");
+        return Err(not_a_playbook(docs.first(), text, source));
     };
     if entries.is_empty() {
         bail!("A playbook must contain at least one play: {source}");
@@ -173,6 +173,9 @@ fn parse_at(
                 };
                 let import =
                     Import::read(entry).with_context(|| format!("{source}: play {}", i + 1))?;
+                if !path.exists() {
+                    return Err(missing_import(&path));
+                }
                 let mut imported = read(&path, depth + 1, rendering)
                     .with_context(|| format!("{source}: import_playbook {name}"))?
                     .plays;
@@ -188,6 +191,54 @@ fn parse_at(
         }
     }
     Ok(Playbook { plays })
+}
+
+/// A file whose document is not a list of plays, in the reference's words: nothing at all, or
+/// the Python class of what it holds, at the first line that holds it.
+fn not_a_playbook(doc: Option<&Yaml<'_>>, text: &str, source: &str) -> anyhow::Error {
+    let file = std::path::absolute(source)
+        .map_or_else(|_| source.to_string(), |p| p.display().to_string());
+    let tagged =
+        |name: &str| format!("ansible.module_utils._internal._datatag._AnsibleTagged{name}");
+    let class = match doc {
+        None | Some(Yaml::Value(Scalar::Null)) => {
+            return anyhow!("Empty playbook, nothing to do: {file}");
+        }
+        Some(Yaml::Mapping(_)) => tagged("Dict"),
+        Some(Yaml::Value(Scalar::Integer(_))) => tagged("Int"),
+        Some(Yaml::Value(Scalar::FloatingPoint(_))) => tagged("Float"),
+        Some(Yaml::Value(Scalar::Boolean(_))) => "bool".to_string(),
+        Some(_) => tagged("Str"),
+    };
+    let message =
+        format!("A playbook must be a list of plays, got a <class '{class}'> instead: {file}");
+    let holds = |line: &str| {
+        let line = line.trim_start();
+        !(line.is_empty() || line.starts_with('#') || line.starts_with("---"))
+    };
+    match text.lines().enumerate().find(|(_, line)| holds(line)) {
+        Some((at, line)) => anyhow::Error::new(super::Located {
+            message,
+            help: None,
+            origin: super::Origin {
+                path: file.into(),
+                line: at + 1,
+                col: line.len() - line.trim_start().len() + 1,
+            },
+        }),
+        None => anyhow!(message),
+    }
+}
+
+/// An `import_playbook` of a file that is not there: exit 1, measured on ansible-core 2.19.12.
+fn missing_import(path: &Path) -> anyhow::Error {
+    let p = path.display();
+    crate::stats::Refusal::plain(
+        1,
+        format!(
+            "Unable to retrieve file contents.\nCould not find or access '{p}' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '{p}'\n"
+        ),
+    )
 }
 
 /// A play, with the names of its `roles:` entries rendered where they are templates.
@@ -337,6 +388,7 @@ impl std::error::Error for NotATaskList {}
 pub(crate) fn imported_refusal(err: anyhow::Error) -> anyhow::Error {
     match err.downcast::<NotATaskList>() {
         Ok(NotATaskList(path)) => anyhow::Error::new(super::Located {
+            help: None,
             message: "included task files must contain a list of tasks".into(),
             origin: super::Origin {
                 path: path.into(),

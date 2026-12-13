@@ -191,8 +191,30 @@ pub(super) fn scan_located(err: anyhow::Error, text: &str, source: &str) -> anyh
     let Ok(path) = std::fs::canonicalize(source) else {
         return err;
     };
+    // saphyr stops at the end of the line before a tab that indents, PyYAML at the tab.
+    let line = match super::without_bom(text)
+        .lines()
+        .skip(line.saturating_sub(1))
+        .position(|l| l.contains('\t'))
+    {
+        Some(after) if message.contains("tab") => line + after,
+        _ => line,
+    };
+    let hint = super::without_bom(text)
+        .lines()
+        .nth(line.saturating_sub(1))
+        .and_then(super::hints::hint);
+    let (message, col, help) = match hint {
+        Some(hint) => (
+            format!("YAML parsing failed: {}", hint.message),
+            hint.col,
+            hint.help,
+        ),
+        None => (message, col, None),
+    };
     let located = crate::playbook::Located {
         message,
+        help,
         origin: crate::playbook::Origin {
             path: path.display().to_string().into(),
             line,
@@ -227,6 +249,15 @@ pub(super) fn syntax_error(err: &anyhow::Error, text: &str) -> Option<(String, u
     }
     // libyaml joins what it was parsing and what went wrong with a space, saphyr with a comma,
     // and says `did not find expected` where saphyr says `expected`.
+    // saphyr reads the `:` of the line after an unclosed flow collection and refuses that,
+    // where libyaml says what it was still reading.
+    if info == "illegal placement of ':' indicator" {
+        if depth('[', ']') > 0 {
+            info = "while parsing a flow sequence, expected ',' or ']'".to_string();
+        } else if depth('{', '}') > 0 {
+            info = "while parsing a flow mapping, expected ',' or '}'".to_string();
+        }
+    }
     if info.starts_with("while ")
         && let Some(at) = info.find(", ")
     {

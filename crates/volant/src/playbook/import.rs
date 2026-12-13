@@ -55,10 +55,11 @@ pub(super) struct Import {
 impl Import {
     pub(super) fn read(entry: &Yaml) -> anyhow::Result<Self> {
         if let Some(map) = entry.as_mapping() {
-            for (key, _) in map {
+            for (key, value) in map {
                 let key = key.as_str().unwrap_or_default();
                 if !key.ends_with("import_playbook") && !ATTRIBUTES.contains(&key) {
-                    bail!("'{key}' is not a valid attribute for a PlaybookInclude");
+                    let message = format!("'{key}' is not a valid attribute for a PlaybookInclude");
+                    return Err(super::origin::located_at_key(message, value));
                 }
             }
         }

@@ -101,6 +101,7 @@ impl Builder<'_> {
                 Some(origin) => Refusal::plain(
                     1,
                     crate::playbook::Located {
+                        help: None,
                         message: format!("{err:#}"),
                         origin: origin.clone(),
                     }

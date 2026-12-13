@@ -451,6 +451,7 @@ fn no_file_named(task: &PlayTask) -> anyhow::Result<()> {
         (_, true) => Ok(()),
         (Some(origin), false) => {
             let located = crate::playbook::Located {
+                help: None,
                 message: format!("No file specified for {}", task.module),
                 origin: origin.clone(),
             };

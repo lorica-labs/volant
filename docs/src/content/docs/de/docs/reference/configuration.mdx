@@ -1,5 +1,5 @@
 ---
-sourceHash: 174c5cc20f46
+sourceHash: 7dfe5b3c3760
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -393,7 +393,7 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 </Option>
 
 <Option name="become_method" id="privilege-escalation-become-method" default="sudo" flag="--become-method" env="ANSIBLE_BECOME_METHOD">
-  Die Methode der Rechteausweitung: `sudo` oder `su`, für einen Windows-Host `runas`. Andere Methoden stoppen den Lauf vor dem Start.
+  Die Methode der Rechteausweitung: `sudo` oder `su`, für einen Windows-Host `runas`. Andere Methoden stoppen den Lauf vor dem Start. Ansible lässt dagegen den Task scheitern, wenn kein Plugin so heißt: Volant lehnt ab, was es nicht ausführen kann, bevor es einen Host anfasst.
 </Option>
 
 <Option name="become_exe" id="privilege-escalation-become-exe" env="ANSIBLE_BECOME_EXE">

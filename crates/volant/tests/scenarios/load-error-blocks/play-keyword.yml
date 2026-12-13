@@ -1,0 +1,3 @@
+- hosts: all
+  bogus_kw: 1
+  tasks: []

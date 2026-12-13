@@ -18,7 +18,7 @@ use super::fields::{
 use super::keywords::{connect_keywords, delegation, escalation, flag, shown};
 use super::load::task_list;
 use super::model::{Play, PlayTask};
-use super::origin::{Origin, keyword_refusal, task_origin, value_origin};
+use super::origin::{Origin, keyword_refusal, located, located_at_key, task_origin, value_origin};
 #[expect(clippy::too_many_lines)]
 pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
     let map = yaml
@@ -43,12 +43,15 @@ pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
             .collect();
         return parse_play(&Yaml::Mapping(renamed), dir);
     }
-    for (key, _) in map {
+    for (key, value) in map {
         let key = key.as_str().unwrap_or_default();
         // The reference's own words, measured: an attribute it does not have refuses the load
         // with exit 4.
         if play_keyword(key).is_none() {
-            bail!("'{key}' is not a valid attribute for a Play");
+            return Err(located_at_key(
+                format!("'{key}' is not a valid attribute for a Play"),
+                value,
+            ));
         }
     }
     let host_list = matches!(field(yaml, "hosts"), Some(Yaml::Sequence(_)));
@@ -70,7 +73,10 @@ pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
                 })
             })
             .collect::<anyhow::Result<Vec<_>>>()?,
-        None => bail!("a play needs 'hosts'"),
+        None => {
+            let message = "The field 'hosts' is required but was not set.".to_string();
+            return Err(located(message, map));
+        }
         Some(other) => bail!("'hosts' must be a string or a list, found {other:?}"),
     };
     let hosts = host_patterns.join(",");

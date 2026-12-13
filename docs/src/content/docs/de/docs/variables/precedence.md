@@ -1,5 +1,5 @@
 ---
-sourceHash: 798c17477b87
+sourceHash: 3921d38a548f
 title: Rangfolge und Facts
 description: Welche Quelle gewinnt, wenn zwei dieselbe Variable definieren, die magischen Variablen und wie Facts gesammelt, benannt und zwischengespeichert werden.
 ---
@@ -41,6 +41,8 @@ Ein gesammelter Fact unterliegt den eigenen Variablen des Plays. Ein Playbook, d
 :::
 
 ## Magische Variablen
+
+In ansible-core können eine Play-Variable, ein `set_fact` oder `-e` die Werte von `inventory_hostname`, `inventory_hostname_short` und `group_names` ersetzen. Volant behält immer die Werte aus dem Inventory. Die Verbindung, das Ziel von `fetch` und die Prüfungen von Daten, die ein verwalteter Host gesendet hat, lesen alle diese Namen, und der Wert eines `set_fact` kann von einem verwalteten Host stammen.
 
 Eine feste Menge magischer Variablen liegt über der Sicht jedes Hosts und gewinnt immer:
 

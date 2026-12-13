@@ -1,5 +1,5 @@
 ---
-sourceHash: 798c17477b87
+sourceHash: 3921d38a548f
 title: Precedencia y facts
 description: Qué fuente gana cuando dos definen la misma variable, las variables mágicas, y cómo se recopilan, nombran y guardan en caché los facts.
 ---
@@ -41,6 +41,8 @@ Un fact recopilado pierde frente a las variables propias del play. Un playbook q
 :::
 
 ## Variables mágicas
+
+En ansible-core, una variable de play, un `set_fact` o `-e` puede sustituir `inventory_hostname`, `inventory_hostname_short` y `group_names`. Volant conserva siempre los valores del inventario. La conexión, el destino de `fetch` y las comprobaciones de los datos que envió un host gestionado leen todos esos nombres, y el valor de un `set_fact` puede venir de un host gestionado.
 
 Un conjunto fijo de variables mágicas se sitúa encima de la vista de cada host y siempre gana:
 

@@ -41,6 +41,8 @@ A gathered fact loses to the play's own variables. A playbook that sets a variab
 
 ## Magic variables
 
+In ansible-core a play variable, a `set_fact` or `-e` can replace `inventory_hostname`, `inventory_hostname_short` and `group_names`. Volant always keeps the inventory's values. The connection, `fetch`'s destination and the checks on data a managed host sent all read those names, and a `set_fact` value can come from a managed host.
+
 A fixed set of magic variables sits on top of every host's view and always wins:
 
 | Variable | Holds |

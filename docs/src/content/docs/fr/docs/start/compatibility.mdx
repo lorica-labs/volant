@@ -1,5 +1,5 @@
 ---
-sourceHash: 978f55ba57ac
+sourceHash: 034ad9191160
 title: Mon playbook va-t-il s'exécuter ?
 description: Vérifiez en quelques secondes un projet Ansible existant par rapport à cette version, sans toucher à un hôte.
 ---
@@ -111,6 +111,7 @@ Ces cas diffèrent d'`ansible-playbook` sans message avant l'exécution, ou avec
 | SIGTERM | Volontaire. Volant s'arrête proprement : il annule les tâches en cours, supprime le répertoire qui contient le mot de passe de connexion, affiche le récapitulatif et se termine avec le code 99, comme pour Ctrl-C. `ansible-playbook` n'intercepte pas SIGTERM. Il meurt aussitôt avec le code 143 et n'affiche aucun récapitulatif. Mesuré avec `kill -TERM` pendant un `command: sleep` : 99 sous Volant, 143 sous ansible-core 2.19.12. |
 | `_ansible_ansiballz_pydevd_config` | Volontaire. Ignoré. ansible-core réserve ce réglage à son propre usage : il attache un débogueur au wrapper des modules. Volant exécute les modules Python avec son propre lanceur, et ses modules natifs sans Python. |
 | Une boucle qui fait grandir une liste, comme un `set_fact` qui ajoute chaque élément à une liste | Plus de mémoire, mais plus rapide. Comme ansible-core, Volant garde le résultat de chaque élément jusqu'à la fin de la boucle, donc la mémoire croît avec le carré du nombre d'éléments. Une valeur prend plus de place dans Volant qu'en Python, où les listes de tous les éléments pointent vers les mêmes valeurs. Mesuré : 4 000 éléments prennent 860 Mo et 2 secondes, contre 470 Mo et 30 secondes pour ansible-core 2.19.12. |
+| Un gros résultat enregistré, comme un `find` sur des milliers de fichiers | Plus de mémoire sur le contrôleur. Les facts de l'hôte, son entrée dans `hostvars` et les variables de chaque tâche qui s'exécute ensuite gardent chacun leur copie du résultat, là où Python les fait tous pointer vers le même objet. Mesuré : un `find` de 6 000 fichiers, 3,2 Mo de JSON, monte à 162 Mo, contre 53 Mo pour ansible-core 2.19.12. |
 
 [Templating](/fr/docs/variables/templating/) liste les filtres et les arguments qui échouent. La [page de parité](/fr/docs/reference/parity/) marque un filtre `partial` quand l'un de ses arguments échoue.
 

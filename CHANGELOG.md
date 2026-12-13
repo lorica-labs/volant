@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.2](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.1...v0.1.0-beta.2) - 2026-12-13
+
+These are the first release binaries since 0.1.0-alpha.13. 0.1.0-alpha.14 and 0.1.0-beta.1 reached crates.io, but their binary builds did not complete, so their changes ship here for the first time: see their sections in [CHANGELOG.md](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md).
+
+### Fixed
+
+- *(template)* key a held layer's mapping by the layer in the memo ([#1897](https://github.com/lorica-labs/volant/pull/1897))
+- print a result line and its end in one write ([#1895](https://github.com/lorica-labs/volant/pull/1895))
+- *(template)* convert a kept render once for every map it lands in ([#1896](https://github.com/lorica-labs/volant/pull/1896))
+- *(tags)* find a mapping's child by its place during a walk ([#1893](https://github.com/lorica-labs/volant/pull/1893))
+
 ## [0.1.0-beta.1](https://github.com/lorica-labs/volant/compare/v0.1.0-alpha.14...v0.1.0-beta.1) - 2026-12-13
 
 ### Added

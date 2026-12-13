@@ -93,3 +93,19 @@ fn md5_matches_the_rfc_1321_answers() {
         "57edf4a22be3c955ac49da2e2107b67a"
     );
 }
+
+/// A long input, fed whole and in pieces that straddle the blocks, against Python's `hashlib`:
+/// every step of the unrolled rounds and both paths of `update`.
+#[test]
+fn md5_reads_the_same_bytes_however_they_arrive() {
+    let long: Vec<u8> = (0..100_000_u32).map(|i| (i % 251) as u8).collect();
+    for size in [1, 63, 64, 65, 1000, long.len()] {
+        let mut md5 = Md5::new();
+        long.chunks(size).for_each(|piece| md5.update(piece));
+        assert_eq!(
+            md5.hex(),
+            "28cb595c158e9b74e34ae9e8da710fff",
+            "pieces of {size}"
+        );
+    }
+}

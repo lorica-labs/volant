@@ -69,11 +69,16 @@ pub(in crate::transport) fn preamble(escalated: Escalated<'_>) -> Option<Vec<u8>
     if form == SudoForm::NoPrompt {
         return None;
     }
-    let password = escalation.password.as_ref()?;
-    let mut bytes = Vec::with_capacity(password.len() + 1);
-    bytes.extend_from_slice(password.as_bytes());
-    bytes.push(b'\n');
-    Some(bytes)
+    Some(password_line(escalation.password.as_ref()?))
+}
+
+/// The line a password is written as: the password up to its first line end, then one `\n`.
+/// `sudo` and `su` stop reading at the first `\r` or `\n`, so whatever followed it, such as
+/// the `\n` after a password read from a file with CRLF line ends, would be left on the pipe
+/// for the agent to read as the start of its first frame.
+pub(super) fn password_line(password: &str) -> Vec<u8> {
+    let line = password.split(['\r', '\n']).next().unwrap_or_default();
+    format!("{line}\n").into_bytes()
 }
 
 /// `sudo`'s words up to `-u`: `become_exe` or `sudo`, then `become_flags` or `-H`, then the

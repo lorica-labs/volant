@@ -7,7 +7,6 @@ use anyhow::{Context, bail};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::process::Child;
 use tokio::sync::mpsc;
-use volant_protocol::frame::header;
 use volant_protocol::{FromAgent, PROTOCOL_VERSION, ToAgent};
 
 mod blobs;
@@ -328,9 +327,7 @@ impl AgentLink {
             crate::profile::Counter::WireOutBytes,
             u64::try_from(bytes.len()).unwrap_or(u64::MAX),
         );
-        self.stdin().write_all(&header(bytes.len())?).await?;
-        self.stdin().write_all(bytes).await?;
-        self.stdin().flush().await
+        frames::send(self.stdin(), bytes).await
     }
 
     /// The next frame as it is: the bytes a `file_bytes` is followed by.

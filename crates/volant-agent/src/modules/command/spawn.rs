@@ -120,7 +120,8 @@ pub(super) fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> mpsc::Receiver
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         if let Some(mut pipe) = pipe {
-            let mut buffer = [0u8; 8192];
+            // What a pipe holds, so a large output is not sent on in thousands of pieces.
+            let mut buffer = vec![0u8; 64 * 1024];
             loop {
                 match pipe.read(&mut buffer) {
                     Ok(0) | Err(_) => break,
@@ -181,5 +182,9 @@ pub(super) fn collect_output(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
     }
-    Some(String::from_utf8_lossy(&bytes).into_owned())
+    // Only an output that is not UTF-8 is copied.
+    Some(
+        String::from_utf8(bytes)
+            .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()),
+    )
 }

@@ -574,3 +574,18 @@ fn a_cancellation_seen_by_one_reader_is_seen_by_the_rest() {
         "the run did not end cancelled: a reader lost the cancellation"
     );
 }
+
+/// Output lines are split as Python's `splitlines` sees these ends, and one that is not UTF-8
+/// still comes back, its bad byte replaced.
+#[cfg(unix)]
+#[test]
+fn output_lines_come_back_from_bytes_that_are_and_are_not_text() {
+    let (tx, rx) = mpsc::channel();
+    for chunk in [&b"a\r\n\xff"[..], b"\nlast"] {
+        tx.send(Some(chunk.to_vec())).unwrap();
+    }
+    tx.send(None).unwrap();
+    let text = spawn::collect_output(&rx, None, &|| false).unwrap();
+    assert_eq!(lines(&text), json!(["a", "\u{fffd}", "last"]));
+    assert_eq!(lines(""), json!([]));
+}

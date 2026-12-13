@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Reading the frames a link carries, and what the stream holds once they stop.
+//! The frames a link carries, both ways, and what the stream holds once they stop.
 
 use std::sync::{Arc, Mutex};
 
-use tokio::io::{AsyncRead, AsyncReadExt, BufReader};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
-use volant_protocol::frame::payload_len;
+use volant_protocol::frame::{header, payload_len};
 
 /// Reads whole frames off the agent's stdout in a loop and forwards each outcome: a payload,
 /// a read error, or nothing at all once the stream ends cleanly (dropping the sender, which
@@ -83,4 +83,20 @@ async fn read_frame<R: AsyncRead + Unpin>(r: &mut R) -> std::io::Result<Frame> {
     let mut payload = vec![0u8; len];
     r.read_exact(&mut payload).await?;
     Ok(Frame::Payload(payload))
+}
+
+/// Writes `payload` as one frame and flushes. A message goes out in one write; a large blob is
+/// not copied to save the second.
+pub(super) async fn send<W: AsyncWrite + Unpin>(
+    out: &mut W,
+    payload: &[u8],
+) -> std::io::Result<()> {
+    let head = header(payload.len())?;
+    if payload.len() <= 64 * 1024 {
+        out.write_all(&[&head[..], payload].concat()).await?;
+    } else {
+        out.write_all(&head).await?;
+        out.write_all(payload).await?;
+    }
+    out.flush().await
 }

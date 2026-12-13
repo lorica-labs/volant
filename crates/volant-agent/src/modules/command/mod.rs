@@ -91,10 +91,10 @@ pub(crate) use execute::execute;
 pub(crate) use spawn::{CANCEL_POLL, kill_group};
 
 fn lines(text: &str) -> Value {
-    if text.is_empty() {
-        return json!([]);
-    }
-    json!(text.lines().collect::<Vec<_>>())
+    // Sized once: growing an array of a million lines moves it over and over.
+    let mut lines = Vec::with_capacity(text.bytes().filter(|&b| b == b'\n').count() + 1);
+    lines.extend(text.lines().map(Value::from));
+    Value::Array(lines)
 }
 
 /// A guard that stopped the command. The reference leaves the task `ok`, never `skipped`, and

@@ -28,7 +28,11 @@ pub fn list(paths: &[PathBuf], name: Option<&str>) -> Result<i32, Failure> {
                 show(&role, name);
                 break;
             }
-            warnings.push(format!("- the role {name} was not found"));
+            // Once for the run, as the reference says one warning once.
+            let missing = format!("- the role {name} was not found");
+            if !warnings.contains(&missing) {
+                warnings.push(missing);
+            }
         } else {
             println!("# {}", path.display());
             let mut entries: Vec<PathBuf> = std::fs::read_dir(path)

@@ -24,8 +24,9 @@ use super::{
 /// renders a text for its hosts close together in time, so what is still in use is recent.
 const BUDGET: usize = 16 << 20;
 
-/// What a kept entry costs besides its text: minijinja starts each code buffer at 256
-/// instructions, with room for 128 lines and 128 spans, about 12 KB however short the text.
+/// What a kept entry of compiled code costs besides its text: minijinja starts each code buffer
+/// at 256 instructions, with room for 128 lines and 128 spans, about 12 KB however short the
+/// text.
 const ENTRY: usize = 12 << 10;
 
 /// The text a template was compiled from, and its name, which the code borrows.
@@ -126,57 +127,81 @@ pub(super) fn expression(expr: &str) -> Result<Expression, minijinja::Error> {
 /// again each time, so its error is raised each time.
 pub(in crate::template) struct Kept<T> {
     table: Mutex<Table<T>>,
+    /// What an entry costs besides its text.
+    entry: usize,
 }
+
+/// The code of one text, compiled by the first render that asks for it while the others that
+/// ask for the same text wait.
+type Slot<T> = Arc<Mutex<Option<Arc<T>>>>;
 
 struct Table<T> {
-    code: HashMap<Arc<str>, Arc<T>>,
+    code: HashMap<Arc<str>, Slot<T>>,
     /// The texts in the order they were kept.
     order: VecDeque<Arc<str>>,
-    /// What the kept entries cost, as [`cost`] counts it.
+    /// What the kept entries cost, as [`Kept::cost`] counts it.
     bytes: usize,
-}
-
-fn cost(text: &str) -> usize {
-    ENTRY + 2 * text.len()
 }
 
 impl<T> Default for Kept<T> {
     fn default() -> Self {
+        Self::with_entry(ENTRY)
+    }
+}
+
+impl<T> Kept<T> {
+    /// A table whose entries cost `entry` bytes each besides their text.
+    pub(in crate::template) fn with_entry(entry: usize) -> Self {
         Self {
             table: Mutex::new(Table {
                 code: HashMap::new(),
                 order: VecDeque::new(),
                 bytes: 0,
             }),
+            entry,
         }
     }
-}
 
-impl<T> Kept<T> {
+    fn cost(&self, text: &str) -> usize {
+        self.entry + 2 * text.len()
+    }
+
     /// The code kept for `text`, or what `compile` makes of it, kept from now on.
-    pub(super) fn get_or_compile(
+    pub(in crate::template) fn get_or_compile(
         &self,
         text: &str,
         compile: impl FnOnce() -> Result<T, minijinja::Error>,
     ) -> Result<Arc<T>, minijinja::Error> {
-        // Compiled under the lock: hosts that start together all ask for the same texts, and each
-        // text is then compiled once, not once per host that missed it.
-        let mut table = self.table.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(code) = table.code.get(text) {
+        let slot = self.slot(text);
+        // Compiled under the text's own lock: hosts that start together all ask for the same
+        // texts, and each text is then compiled once, while renders of other texts go on.
+        let mut code = slot.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(code) = &*code {
             return Ok(Arc::clone(code));
         }
-        let code = Arc::new(compile()?);
-        while table.bytes + cost(text) > BUDGET
+        let compiled = Arc::new(compile()?);
+        *code = Some(Arc::clone(&compiled));
+        Ok(compiled)
+    }
+
+    /// The slot of `text`, a new one if the table has none.
+    fn slot(&self, text: &str) -> Slot<T> {
+        let mut table = self.table.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(slot) = table.code.get(text) {
+            return Arc::clone(slot);
+        }
+        while table.bytes + self.cost(text) > BUDGET
             && let Some(oldest) = table.order.pop_front()
         {
             table.code.remove(&oldest);
-            table.bytes -= cost(&oldest);
+            table.bytes -= self.cost(&oldest);
         }
         let text: Arc<str> = Arc::from(text);
-        table.bytes += cost(&text);
+        let slot = Slot::default();
+        table.bytes += self.cost(&text);
         table.order.push_back(Arc::clone(&text));
-        table.code.insert(text, Arc::clone(&code));
-        Ok(code)
+        table.code.insert(text, Arc::clone(&slot));
+        slot
     }
 }
 
@@ -197,5 +222,27 @@ mod tests {
         assert_eq!(table.code.len(), table.order.len());
         assert!(table.code.contains_key(texts.last().unwrap().as_str()));
         assert!(!table.code.contains_key(texts[0].as_str()));
+    }
+
+    /// A text being compiled holds only its own slot: another text compiles meanwhile.
+    #[test]
+    fn a_slow_compile_stalls_no_other_text() {
+        let kept = Arc::new(Kept::<usize>::default());
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let slow = {
+            let kept = Arc::clone(&kept);
+            std::thread::spawn(move || {
+                kept.get_or_compile("slow", || {
+                    let freed = wait.recv_timeout(std::time::Duration::from_secs(10));
+                    Ok(usize::from(freed.is_ok()))
+                })
+            })
+        };
+        while kept.table.lock().unwrap().code.is_empty() {
+            std::thread::yield_now();
+        }
+        assert_eq!(*kept.get_or_compile("fast", || Ok(2)).unwrap(), 2);
+        go.send(()).unwrap();
+        assert_eq!(*slow.join().unwrap().unwrap(), 1);
     }
 }

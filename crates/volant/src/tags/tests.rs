@@ -235,3 +235,16 @@ fn threads_share_the_table_s_sets() {
     .expect("the reader");
     assert!(Arc::ptr_eq(&block, &tables().sets[last.0 as usize / BLOCK]));
 }
+
+/// A known origin is found under the read lock: its borrowed key hashes as the origin does.
+#[test]
+fn a_known_origin_is_found_without_the_write_lock() {
+    let id = origin_at("/known/origin.yml", 3, 4);
+    let key = OriginKey {
+        path: Some("/known/origin.yml"),
+        description: None,
+        line: 3,
+        col: 4,
+    };
+    assert_eq!(tables().origins.get_index_of(&key), Some(id.0 as usize));
+}

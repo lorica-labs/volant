@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `Templar`: renders templates, expressions and conditionals against a set of variables.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use minijinja::machinery::{Instruction, Instructions};
 use minijinja::{Environment, ErrorKind};
@@ -32,7 +32,7 @@ struct Shared {
     env: RwLock<Bridged>,
     bridge: Option<Arc<Bridge>>,
     /// What each template text read, found once: a variable's text is analyzed on every task.
-    reads: Mutex<HashMap<String, Option<Arc<TemplateReads>>>>,
+    reads: Kept<Option<Arc<TemplateReads>>>,
     /// What the variables' templates rendered to: see [`Memo`].
     memo: Memo,
     /// The code of each string template and each expression rendered so far.
@@ -40,9 +40,9 @@ struct Shared {
     expressions: Kept<Expression>,
 }
 
-/// Entries kept before the table starts over. Texts are the playbook's own variables, so a run
-/// stays far below it.
-const MAX_READS: usize = 8192;
+/// What an entry of `reads` costs besides its text: the names a template reads, a few short
+/// strings.
+const READS_ENTRY: usize = 256;
 
 impl std::fmt::Debug for Templar {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -83,7 +83,7 @@ impl Templar {
                     seen: HashSet::new(),
                 }),
                 bridge,
-                reads: Mutex::new(HashMap::new()),
+                reads: Kept::with_entry(READS_ENTRY),
                 memo: Memo::default(),
                 templates: Kept::default(),
                 expressions: Kept::default(),
@@ -210,20 +210,11 @@ impl Templar {
     }
 
     pub(super) fn reads(&self, text: &str) -> Option<Arc<TemplateReads>> {
-        let mut table = self
+        let found = self
             .inner
             .reads
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        if let Some(known) = table.get(text) {
-            return known.clone();
-        }
-        let found = template_reads(text).map(Arc::new);
-        if table.len() >= MAX_READS {
-            table.clear();
-        }
-        table.insert(text.to_string(), found.clone());
-        found
+            .get_or_compile(text, || Ok(template_reads(text).map(Arc::new)));
+        found.ok().and_then(|found| Option::clone(&found))
     }
 
     /// Renders a string. Exactly one `{{ expression }}` gives the expression's value with its

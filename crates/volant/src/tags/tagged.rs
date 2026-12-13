@@ -10,8 +10,8 @@
 //! A value a template reads is converted for the template engine once per layer: the conversion
 //! is kept beside the values, shared by the clones made after it, and dropped by any write.
 
-use std::collections::{BTreeSet, HashMap};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::collections::BTreeSet;
+use std::sync::{Arc, OnceLock};
 
 use serde_json::{Map, Value};
 
@@ -21,7 +21,7 @@ use super::{TagMap, TagTree};
 pub struct Tagged {
     values: Arc<Map<String, Value>>,
     tags: Arc<TagMap>,
-    converted: OnceLock<Arc<Mutex<HashMap<String, minijinja::Value>>>>,
+    converted: OnceLock<Arc<super::Converted>>,
 }
 
 /// The conversions follow from the values and their trees, so they take no part.
@@ -176,16 +176,9 @@ impl Tagged {
         name: &str,
         convert: impl FnOnce() -> minijinja::Value,
     ) -> minijinja::Value {
-        // Converted under the lock: renders that read the name at once wait for one conversion
-        // instead of each making its own.
-        let cache = self.converted.get_or_init(Arc::default);
-        let mut known = cache.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(value) = known.get(name) {
-            return value.clone();
-        }
-        let value = convert();
-        known.insert(name.to_string(), value.clone());
-        value
+        self.converted
+            .get_or_init(Arc::default)
+            .get_or_convert(name, convert)
     }
 
     /// Writes `value` under `name` with `tree`; no tree leaves the value untagged.

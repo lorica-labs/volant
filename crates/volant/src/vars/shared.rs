@@ -23,7 +23,7 @@ pub struct HostEntry {
 }
 
 /// The template value of each variable of a `hostvars` entry a render read, by name.
-pub type Converted = std::sync::Mutex<std::collections::HashMap<String, minijinja::Value>>;
+pub use crate::tags::Converted;
 
 /// A `hostvars` entry as every render reads it: the variables, and each one converted for the
 /// template engine at its first read.

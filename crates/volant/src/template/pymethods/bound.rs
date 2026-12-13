@@ -67,6 +67,14 @@ pub(crate) fn is(value: &Value) -> bool {
     value.downcast_object_ref::<Method>().is_some()
 }
 
+/// The `callable` test: a method [`method`] read, or the `dict` global and its `fromkeys`. A
+/// global function such as `lookup` is no Python value here and reads as not callable.
+pub(crate) fn callable(value: Value) -> bool {
+    value.kind() == ValueKind::Plain
+        && crate::template::globals::unstorable(&value)
+            .is_some_and(|(k, _)| matches!(k, "type" | "builtin_function_or_method"))
+}
+
 #[derive(Debug)]
 struct Method {
     receiver: Value,

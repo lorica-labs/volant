@@ -63,6 +63,10 @@ pub(crate) fn runtime_dir() -> Option<PathBuf> {
 /// `/etc/ansible`, `%PROGRAMDATA%\ansible` on Windows: `ansible.cfg`, the default inventory
 /// `hosts`, and the system roles.
 pub(crate) fn system_config() -> PathBuf {
+    // A unit test never reads the machine it runs on: its `/etc/ansible` holds nothing.
+    if cfg!(test) {
+        return std::env::temp_dir().join("volant-test-no-etc-ansible");
+    }
     system_config_in(&var, cfg!(windows))
 }
 

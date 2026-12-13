@@ -23,6 +23,9 @@ mod setup_exits;
 #[path = "common/golden_tmp.rs"]
 mod golden_tmp;
 
+#[path = "common/fixture_copy.rs"]
+mod fixture_copy;
+
 #[path = "common/linux.rs"]
 mod linux;
 
@@ -532,7 +535,7 @@ fn copy_dir(from: &Path, to: &Path) {
             #[cfg(not(unix))]
             panic!("{}: a link in a scenario needs unix", link.display());
         } else {
-            std::fs::copy(entry.path(), &target).expect("the file copies");
+            fixture_copy::copy_file(&entry.path(), &target);
         }
     }
 }
@@ -789,7 +792,7 @@ fn inventory_sources_match_the_reference() {
             if entry.file_type().unwrap().is_dir() {
                 copy_tree(&entry.path(), &target);
             } else {
-                std::fs::copy(entry.path(), target).unwrap();
+                fixture_copy::copy_file(&entry.path(), &target);
             }
         }
     }

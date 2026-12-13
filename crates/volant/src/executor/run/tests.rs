@@ -5331,7 +5331,9 @@ fn local_agents() -> (AgentSource, ConnectionDefaults) {
         private_key: None,
         host_key_checking: true,
         remote_tmp: "~/.ansible/tmp".to_string(),
-        connect_timeout: Duration::from_secs(10),
+        // A real agent on this machine can take over ten seconds to answer when the machine is
+        // loaded, and no test here is about that limit.
+        connect_timeout: Duration::from_secs(60),
         r#become: false,
         become_user: "root".to_string(),
         become_method: "sudo".to_string(),

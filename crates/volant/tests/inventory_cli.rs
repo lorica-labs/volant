@@ -277,3 +277,27 @@ fn unreadable_extra_vars_fail_each_plugin(
         (code, "", want.as_str())
     );
 }
+
+/// `--playbook-dir` brings the `group_vars` and `host_vars` beside it, which win over those
+/// beside the source, as `ansible-playbook` reads them beside the playbook. Measured on
+/// ansible-core 2.19.12.
+#[test]
+fn playbook_dir_brings_its_group_and_host_vars() {
+    let dir = tempfile::tempdir().expect("a scratch directory");
+    let root = dir.path();
+    write(root, "inv/hosts", "[a]\nh1\n");
+    write(root, "inv/group_vars/a.yml", "va: a_gv\n");
+    write(root, "inv/host_vars/h1.yml", "vh: h1_hv\n");
+    write(root, "pbdir/group_vars/a.yml", "va: a_pbgv\nvpb: a_pbgv\n");
+    write(root, "pbdir/host_vars/h1.yml", "vh: h1_pbhv\n");
+    let (code, stdout, stderr) = run_in(
+        root,
+        &["-i", "inv/hosts", "--host", "h1", "--playbook-dir", "pbdir"],
+    );
+    let wanted =
+        "{\n    \"va\": \"a_pbgv\",\n    \"vh\": \"h1_pbhv\",\n    \"vpb\": \"a_pbgv\"\n}\n";
+    assert_eq!((code, stdout.as_str(), stderr.as_str()), (0, wanted, ""));
+    let (code, stdout, _) = run_in(root, &["-i", "inv/hosts", "--host", "h1"]);
+    let wanted = "{\n    \"va\": \"a_gv\",\n    \"vh\": \"h1_hv\"\n}\n";
+    assert_eq!((code, stdout.as_str()), (0, wanted));
+}

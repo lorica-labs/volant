@@ -1,5 +1,5 @@
 ---
-sourceHash: 680f85836b3d
+sourceHash: f287b6c86223
 title: volant inventory
 description: 以 JSON、YAML 或 TOML 打印 inventory，与 ansible-inventory 一样。
 ---
@@ -66,7 +66,7 @@ volant inventory (--list | --host HOST | --graph [GROUP]) [-i SOURCE]... [-l SUB
 </Option>
 
 <Option name="--playbook-dir" arg="BASEDIR">
-  playbook 本应所在的位置：它旁边的插件目录中的 inventory 和 cache 插件会被加载。`ANSIBLE_PLAYBOOK_DIR` 也可以设置它。
+  playbook 本应所在的位置：它旁边的插件目录中的 inventory 和 cache 插件会被加载，它旁边的 `group_vars` 和 `host_vars` 在来源旁边的之后读取，因此优先生效。`ANSIBLE_PLAYBOOK_DIR` 也可以设置它。
 </Option>
 
 <Option name="-e, --extra-vars" arg="VARS">

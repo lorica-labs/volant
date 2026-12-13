@@ -65,7 +65,7 @@ Exactly one of `--list`, `--host` and `--graph` is required.
 </Option>
 
 <Option name="--playbook-dir" arg="BASEDIR">
-  Where a playbook would have sat: the inventory and cache plugins in the plugin directories beside it load. `ANSIBLE_PLAYBOOK_DIR` sets it too.
+  Where a playbook would have sat: the inventory and cache plugins in the plugin directories beside it load, and its `group_vars` and `host_vars` are read after those beside the sources, so they win. `ANSIBLE_PLAYBOOK_DIR` sets it too.
 </Option>
 
 <Option name="-e, --extra-vars" arg="VARS">

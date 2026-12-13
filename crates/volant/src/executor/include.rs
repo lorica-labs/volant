@@ -39,7 +39,9 @@ pub(super) struct IncludeGroup {
     /// What the statement hands down to everything it brought in.
     pub(super) params: IncludeParams,
     /// The steps, blocks, roles and handlers the statement brought in, numbered from zero.
-    pub(super) expanded: Compiled,
+    /// Boxed: a `Compiled` is a few kilobytes, and a looped include holds one group per item in
+    /// every list and map the coordinator sorts them through.
+    pub(super) expanded: Box<Compiled>,
     /// For a role, which instance it is, and whether the statement said `allow_duplicates:
     /// false`. The coordinator keeps what each host has run, so it decides which hosts the
     /// expansion is spliced in for.
@@ -243,7 +245,7 @@ pub(super) fn resolve_include(
                         what: request.what,
                         label: request.label,
                         params: request.vars,
-                        expanded,
+                        expanded: Box::new(expanded),
                     });
                     if broke {
                         break;

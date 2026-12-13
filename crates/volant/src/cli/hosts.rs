@@ -103,7 +103,17 @@ pub(super) fn limit_names(
     for pattern in &resolution.unmatched {
         unmatched(out, pattern)?;
     }
-    Ok(Some(resolution.hosts.into_iter().map(|h| h.name).collect()))
+    // The implicit localhost passes a limit only when the inventory has no host: measured on
+    // ansible-core 2.19.12, `-l localhost` against `web1 web2` leaves no host, and the run ends.
+    let bare = inventory.resolve("all").hosts.is_empty();
+    Ok(Some(
+        resolution
+            .hosts
+            .into_iter()
+            .filter(|h| bare || inventory.host_line_vars(&h.name).is_some())
+            .map(|h| h.name)
+            .collect(),
+    ))
 }
 
 /// `--limit`'s pattern with the hosts it resolved to, which a refresh resolves again.

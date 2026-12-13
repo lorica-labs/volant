@@ -272,19 +272,6 @@ impl Renderer {
         self.diffs = Some(bridge);
     }
 
-    /// `text` in `style`, each line opened and closed apart as `stringc` does, so a viewer that
-    /// resets the colour at each line keeps it.
-    fn paint(&self, style: Style, text: &str) -> String {
-        if self.color {
-            text.split('\n')
-                .map(|line| format!("{style}{line}{style:#}"))
-                .collect::<Vec<_>>()
-                .join("\n")
-        } else {
-            text.to_string()
-        }
-    }
-
     /// The star run fills the width past the text, so the line is one character wider than the
     /// width, and never shorter than three stars: what `ansible-playbook` prints.
     fn banner(&mut self, text: &str) {

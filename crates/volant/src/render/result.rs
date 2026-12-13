@@ -275,11 +275,7 @@ impl Renderer {
         } else {
             String::new()
         };
-        let tail = if shows_tail {
-            format!(" => {json}")
-        } else {
-            String::new()
-        };
+        let tail = (shows_tail || failed).then_some(json);
         // `[h1 -> h3]` wherever a delegated task has a line, measured on ansible-core 2.19.12 -
         // `ok:`, `changed:`, the `fatal:` of a failure and a loop item's own line all carry the
         // arrow. `skipping:` is the one that does not: a task a `when` left out never reached
@@ -290,8 +286,8 @@ impl Renderer {
             _ => host.to_string(),
         };
         let line = match outcome {
-            Outcome::Ok => self.paint(OK, &format!("ok: [{who}]{item}{tail}")),
-            Outcome::Changed => self.paint(CHANGED, &format!("changed: [{who}]{item}{tail}")),
+            Outcome::Ok => self.painted(OK, format!("ok: [{who}]{item}"), tail),
+            Outcome::Changed => self.painted(CHANGED, format!("changed: [{who}]{item}"), tail),
             // Measured on ansible-core 2.19.12: a loop item's own `skipping:` line ends with a
             // trailing space (`skipping: [h] => (item=x) `); the task's own `skipping: [h]`, with
             // no item, carries none. From `-v` on the body follows: `skipping: [h] => (item=2)  =>
@@ -299,21 +295,18 @@ impl Renderer {
             // an empty loop and a loop whose every item was skipped.
             Outcome::Skipped => {
                 let trailer = if label.is_some() { " " } else { "" };
-                self.paint(SKIPPED, &format!("skipping: [{host}]{item}{trailer}{tail}"))
+                self.painted(SKIPPED, format!("skipping: [{host}]{item}{trailer}"), tail)
             }
             // A rescued failure shows exactly like one nothing catches: measured on
             // ansible-core 2.19.12, the line is the same `fatal: ... FAILED!` and the only
             // difference is in the recap. Showing it any other way would hide from the
             // operator that the task failed at all.
-            Outcome::Failed | Outcome::Rescued | Outcome::Ignored if label.is_some() => self.paint(
-                FAILED,
-                &format!(
-                    "failed: [{who}] (item={}) => {json}",
-                    label.unwrap_or_default()
-                ),
-            ),
+            Outcome::Failed | Outcome::Rescued | Outcome::Ignored if label.is_some() => {
+                let head = format!("failed: [{who}] (item={})", label.unwrap_or_default());
+                self.painted(FAILED, head, tail)
+            }
             Outcome::Failed | Outcome::Rescued | Outcome::Ignored => {
-                self.paint(FAILED, &format!("fatal: [{who}]: FAILED! => {json}"))
+                self.painted(FAILED, format!("fatal: [{who}]: FAILED!"), tail)
             }
         };
         self.result_line(outcome, &line);

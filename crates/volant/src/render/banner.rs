@@ -3,7 +3,7 @@
 //! `display_*` settings, `check_mode_markers` and `show_per_host_start`.
 
 use super::Renderer;
-use super::style::OK;
+use super::style::{OK, Style};
 use crate::playbook::Flag;
 use crate::stats::Outcome;
 
@@ -100,8 +100,53 @@ impl Renderer {
             super::log::record(line);
             anstream::eprintln!("{line}");
         } else {
-            let _ = std::io::Write::write_all(&mut self.out, format!("{line}\n").as_bytes());
+            self.write_line(line);
         }
+    }
+
+    /// `text` in `style`, each line opened and closed apart as `stringc` does, so a viewer that
+    /// resets the colour at each line keeps it.
+    pub(super) fn paint(&self, style: Style, text: &str) -> String {
+        if !self.color {
+            return text.to_string();
+        }
+        let mut out = String::with_capacity(text.len());
+        for (i, line) in text.split('\n').enumerate() {
+            if i > 0 {
+                out.push('\n');
+            }
+            let _ = std::fmt::Write::write_fmt(&mut out, format_args!("{style}{line}{style:#}"));
+        }
+        out
+    }
+
+    /// [`Renderer::paint`] of a text the caller is done with, which without colour is the line.
+    pub(super) fn paint_owned(&self, style: Style, text: String) -> String {
+        if self.color {
+            self.paint(style, &text)
+        } else {
+            text
+        }
+    }
+
+    /// A result's line in `style`: `head`, then ` => ` and the body when it has one. The head goes
+    /// in front of the body in the body's own buffer, which can hold megabytes: a `format!`
+    /// around it would hold it once more.
+    pub(super) fn painted(&self, style: Style, head: String, body: Option<String>) -> String {
+        let line = match body {
+            Some(mut body) => {
+                body.insert_str(0, &(head + " => "));
+                body
+            }
+            None => head,
+        };
+        self.paint_owned(style, line)
+    }
+
+    /// `line` and its newline on stdout, without a copy of a line that can be megabytes long.
+    fn write_line(&mut self, line: &str) {
+        let _ = std::io::Write::write_all(&mut self.out, line.as_bytes());
+        let _ = std::io::Write::write_all(&mut self.out, b"\n");
     }
 
     /// [`Renderer::failure_line`] for a failed result, stdout for any other.
@@ -112,7 +157,7 @@ impl Renderer {
         ) {
             self.failure_line(line);
         } else {
-            let _ = std::io::Write::write_all(&mut self.out, format!("{line}\n").as_bytes());
+            self.write_line(line);
         }
     }
 

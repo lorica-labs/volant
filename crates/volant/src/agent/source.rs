@@ -81,7 +81,7 @@ impl AgentSource {
 
     pub fn local(&self) -> anyhow::Result<PathBuf> {
         let file = format!("volant-agent{}", std::env::consts::EXE_SUFFIX);
-        self.find(&file).map_err(|looked| {
+        self.find(&file).map_err(|(looked, _)| {
             anyhow::anyhow!(
                 "no executable agent binary '{file}' in {looked}. Set VOLANT_AGENT_DIR to the directory that holds it"
             )
@@ -91,12 +91,24 @@ impl AgentSource {
     /// The agent to upload to a host of this target triple, or the places it was looked for in.
     pub fn for_target(&self, triple: &str) -> Result<PathBuf, String> {
         self.find(&format!("volant-agent-{triple}"))
+            .map_err(|(looked, _)| looked)
+    }
+
+    /// The agent for this target triple, `Ok(None)` when this controller has none for it, or why
+    /// one it has could not be used.
+    pub fn held_for_target(&self, triple: &str) -> Result<Option<PathBuf>, String> {
+        match self.find(&format!("volant-agent-{triple}")) {
+            Ok(path) => Ok(Some(path)),
+            Err((_, false)) => Ok(None),
+            Err((looked, true)) => Err(looked),
+        }
     }
 
     /// The first place holding `file`, or every place looked in when none does, each with the
-    /// reason it could not be used when there is one.
-    pub(super) fn find(&self, file: &str) -> Result<PathBuf, String> {
+    /// reason it could not be used when there is one, and whether any place gave such a reason.
+    pub(super) fn find(&self, file: &str) -> Result<PathBuf, (String, bool)> {
         let mut looked = Vec::new();
+        let mut failed = false;
         for place in &self.places {
             match place {
                 Place::Dir(dir) => {
@@ -109,11 +121,14 @@ impl AgentSource {
                 Place::Embedded(embedded) => match embedded.find(file) {
                     Ok(Some(path)) => return Ok(path),
                     Ok(None) => looked.push(embedded.describe()),
-                    Err(err) => looked.push(format!("{}: {err}", embedded.describe())),
+                    Err(err) => {
+                        failed = true;
+                        looked.push(format!("{}: {err}", embedded.describe()));
+                    }
                 },
             }
         }
-        Err(looked.join(", "))
+        Err((looked.join(", "), failed))
     }
 }
 

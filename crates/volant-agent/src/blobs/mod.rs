@@ -41,19 +41,24 @@ use stage::host_component;
 use stage::stage_dir;
 pub use stage::{discard, end_connection, sweep, take};
 
+/// The `remote_tmp` the agent was started with, which a local link passes.
+static NAMED_TMP: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn name_remote_tmp(dir: String) {
+    let _ = NAMED_TMP.set(dir);
+}
+
 /// Where the agent keeps payloads, and where it reads `remote_tmp` from.
 ///
-/// `VOLANT_REMOTE_TMP` when the controller sets it; otherwise the agent's own path, which names
-/// `remote_tmp` on the ssh transport. `std::env::temp_dir()` when neither answers - a directory
-/// the user running the agent can always write.
-///
-/// **For task 3:** have the controller set `VOLANT_REMOTE_TMP`. It holds the configured
-/// `remote_tmp` on both transports and the derivation below only covers one of them: the local
-/// transport starts the agent from wherever it was installed, so the operator's configured value
-/// is not consulted at all and the cache falls back to the temporary directory.
+/// `VOLANT_REMOTE_TMP` when set; then the `--remote-tmp` of a local link; otherwise the agent's
+/// own path, which names `remote_tmp` on the other transports. `std::env::temp_dir()` when none
+/// answers - a directory the user running the agent can always write.
 pub fn remote_tmp() -> String {
     if let Ok(dir) = std::env::var("VOLANT_REMOTE_TMP") {
         return dir;
+    }
+    if let Some(dir) = NAMED_TMP.get() {
+        return dir.clone();
     }
     std::env::current_exe()
         .ok()

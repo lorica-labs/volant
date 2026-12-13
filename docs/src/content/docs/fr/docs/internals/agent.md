@@ -1,5 +1,5 @@
 ---
-sourceHash: a648d11b724a
+sourceHash: 7f2da71f2905
 title: L'agent sur vos hôtes
 description: Comment Volant envoie, vérifie et répare l'agent qu'il met en cache sur chaque hôte, et comment les connexions ssh vers un hôte sont partagées.
 ---
@@ -56,6 +56,8 @@ Les vérifications utilisent `ls -ldn` et n'exigent donc aucune option de `stat`
 Avant chaque connexion, Volant demande sa version à l'agent en cache. Une version différente, un fichier absent ou un fichier qui ne démarre pas mènent tous à un nouvel envoi. Un cache cassé, par exemple une copie tronquée par une exécution interrompue, est réparé au lieu d'être signalé.
 
 L'envoi vérifie d'abord l'espace libre avec `df` et veut de la place pour deux fois l'agent plus un mégaoctet. Il écrit sous un nom temporaire qui contient l'identifiant du processus du shell distant, vérifie le nombre d'octets, puis renomme. Un transfert interrompu n'atterrit jamais sous le nom définitif, et deux exécutions qui envoient en même temps vers le même hôte ne peuvent pas mélanger leurs octets.
+
+Un hôte local exécute l'agent installé et n'en envoie aucun. Ses blobs et ses fichiers préparés vont tout de même sous le `remote_tmp` configuré ; un `ansible_remote_tmp` défini sur l'hôte n'est pas lu pour cela, et un agent qui y tourne sous `become` utilise le répertoire temporaire.
 
 Quand des modules Python ont été exécutés, `<remote_tmp>/volant-blobs-<version>-<uid>` se trouve à côté du répertoire de l'agent et contient les charges utiles des modules. Pour vider les deux caches, supprimez les deux répertoires. Rien d'autre ne reste :
 

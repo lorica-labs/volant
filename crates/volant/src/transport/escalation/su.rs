@@ -241,7 +241,7 @@ where
             return Err(ConnectError::Become(INCORRECT_SU_PASSWORD.to_string()));
         }
         // A `su` that is gone by now closes the terminal, and the read above says so.
-        let _ = input.write_all(format!("{password}\n").as_bytes()).await;
+        let _ = input.write_all(&super::sudo::password_line(password)).await;
         let _ = input.flush().await;
         answered = true;
         if local {

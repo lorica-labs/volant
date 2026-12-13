@@ -68,6 +68,13 @@ fn the_sudo_words_follow_the_probed_form() {
             None
         );
         assert_eq!(preamble(None), None);
+        // `sudo -S` stops at the first `\r`: a password read with its CRLF keeps no `\n` for the
+        // agent to take as a frame header.
+        let crlf = escalation(Some(&format!("{password}\r")));
+        assert_eq!(
+            preamble(Some((&crlf, SudoForm::ReadStdin))),
+            Some(format!("{password}\n").into_bytes())
+        );
     }
     {
         let password = format!("only-this-run-{}", std::process::id());

@@ -297,7 +297,7 @@ async fn until_success(
                 }
                 said.answered = Some((said.stdout.len(), said.stderr.len()));
                 // A `sudo` that is gone by now closes the streams, and the reads below say so.
-                let _ = stdin.write_all(format!("{password}\n").as_bytes()).await;
+                let _ = stdin.write_all(&super::sudo::password_line(password)).await;
                 let _ = stdin.flush().await;
             }
         }

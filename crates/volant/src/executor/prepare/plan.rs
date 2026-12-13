@@ -64,6 +64,9 @@ pub(in crate::executor) struct PlayPlan {
     pub(in crate::executor) python: Option<Arc<crate::python::Union>>,
     /// `--step`: what the operator answered to each task of the batch.
     pub(in crate::executor) step: Option<crate::executor::debugger::Stepper>,
+    /// The play's role lists, with the number of roles they were built from: an `include_role`
+    /// only adds roles, so the count says when they are out of date.
+    pub(in crate::executor) role_lists: Mutex<Option<(usize, Arc<[serde_json::Value; 4]>)>>,
 }
 
 /// The play's `strategy`. `Debug` walks as `Linear` does and opens the debugger prompt on a

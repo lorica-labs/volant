@@ -113,6 +113,7 @@ pub(super) async fn run_batch(
         become_user: play.become_user.clone(),
         python: state.python.clone(),
         step: options.step.clone().map(debugger::Stepper::new),
+        role_lists: Mutex::default(),
     });
 
     let (tx, mut rx) = mpsc::channel::<Event>(64);

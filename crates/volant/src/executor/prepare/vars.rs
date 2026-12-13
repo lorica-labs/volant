@@ -195,7 +195,7 @@ pub(in crate::executor) fn merged_vars(
     if let Some(role) = own_role {
         insert_role_names(&mut vars, role);
     }
-    insert_play_role_names(&mut vars, &compiled.roles);
+    insert_play_role_names(&mut vars, &play_role_lists(plan, &compiled.roles));
     vars.insert(
         "ansible_play_name".into(),
         Value::String(plan.play_name.clone()),
@@ -219,7 +219,35 @@ fn apart_from_vars(vars: &mut HostVars, name: &str) {
 /// `include_role` once it ran; `ansible_dependent_role_names` names their dependencies and
 /// `ansible_role_names` both. The reference builds the last two from Python sets, in no order a
 /// playbook can rely on; they are sorted here.
-fn insert_play_role_names(vars: &mut HostVars, roles: &[crate::roles::RoleVars]) {
+fn insert_play_role_names(vars: &mut HostVars, lists: &[Value; 4]) {
+    let names = [
+        "ansible_play_role_names",
+        "role_names",
+        "ansible_dependent_role_names",
+        "ansible_role_names",
+    ];
+    for (name, list) in names.into_iter().zip(lists) {
+        vars.insert(name.into(), list.clone());
+    }
+}
+
+/// The play's role lists, built once for each set of roles the play has had rather than for
+/// every task of every host.
+fn play_role_lists(plan: &PlayPlan, roles: &[crate::roles::RoleVars]) -> Arc<[Value; 4]> {
+    let mut kept = plan.role_lists.lock().expect("role lists lock");
+    if let Some((count, lists)) = kept.as_ref()
+        && *count == roles.len()
+    {
+        return Arc::clone(lists);
+    }
+    let lists = Arc::new(role_lists(roles));
+    *kept = Some((roles.len(), Arc::clone(&lists)));
+    lists
+}
+
+/// `ansible_play_role_names`, `role_names`, `ansible_dependent_role_names` and
+/// `ansible_role_names`, in that order.
+fn role_lists(roles: &[crate::roles::RoleVars]) -> [Value; 4] {
     use crate::roles::RoleKind;
     let mut listed: Vec<&crate::roles::RoleVars> = roles
         .iter()
@@ -238,10 +266,7 @@ fn insert_play_role_names(vars: &mut HostVars, roles: &[crate::roles::RoleVars])
     all.sort();
     all.dedup();
     let list = |names: &[String]| Value::Array(names.iter().cloned().map(Value::String).collect());
-    vars.insert("ansible_play_role_names".into(), list(&play));
-    vars.insert("role_names".into(), list(&play));
-    vars.insert("ansible_dependent_role_names".into(), list(&dependent));
-    vars.insert("ansible_role_names".into(), list(&all));
+    [list(&play), list(&play), list(&dependent), list(&all)]
 }
 
 /// The names ansible-core gives a role's own tasks and handlers, measured on 2.19.12

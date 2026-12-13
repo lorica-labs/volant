@@ -81,12 +81,13 @@ pub(super) fn book(
     lost: bool,
     sank: bool,
 ) {
-    let step = plan.steps().steps.get(at).map(|s| s.task.clone());
+    let steps = plan.steps();
+    let step = steps.steps.get(at).map(|s| &s.task);
     // A `run_once` task that failed, whether or not a `rescue` caught it for the host that ran
     // it: measured on ansible-core 2.19.12, the rescue keeps that one host in the play
     // (`rescued=1`, exit 2) and the others still leave. `Ignored` is not a failure and is left
     // out, so a `run_once` under `ignore_errors` carries the whole batch past it.
-    let announced = sank && step.as_ref().is_some_and(PlayTask::bypasses_host_loop);
+    let announced = sank && step.is_some_and(PlayTask::bypasses_host_loop);
     if announced {
         coordinator.run_once.insert(at, true);
     }
@@ -101,7 +102,7 @@ pub(super) fn book(
     }
     // A failure `any_errors_fatal` covers, rescued or not: the verdict is published with the
     // failing host's change of state, before any other host can see the step finished.
-    let fatal = sank && step.as_ref().is_some_and(PlayTask::fails_all);
+    let fatal = sank && step.is_some_and(PlayTask::fails_all);
     if fatal {
         coordinator.fatal.insert(at);
         // A failure a `rescue` takes loses the batch all the same under `max_fail_percentage`:

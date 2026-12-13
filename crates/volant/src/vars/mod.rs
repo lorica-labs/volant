@@ -141,10 +141,6 @@ impl VarsFiles {
         }
     }
 
-    pub fn contains_key(&self, name: &str) -> bool {
-        self.plain.contains_key(name) || self.templated.contains_key(name)
-    }
-
     /// Both halves, which hold no name in common.
     pub fn maps(&self) -> [&Tagged; 2] {
         [&self.plain, &self.templated]
@@ -253,6 +249,9 @@ pub struct VarStore {
     shared: Option<(SharedKey, Arc<Map<String, Value>>)>,
     /// See [`VarStore::templated_facts`]. Never goes back to `false`: the fact outlives the play.
     templated_facts: bool,
+    /// The magic variables of the run's options, built at their first read: see
+    /// `VarStore::options_magic`. Every setter of an option empties it.
+    options: std::sync::OnceLock<Map<String, Value>>,
     /// `ansible_verbosity`: how many `-v` the run was given.
     verbosity: u8,
     /// `ansible_inventory_sources`: every inventory source in the order given, made absolute.

@@ -666,6 +666,7 @@ fn plan() -> PlayPlan {
         become_user: None,
         python: None,
         step: None,
+        role_lists: Mutex::default(),
     }
 }
 

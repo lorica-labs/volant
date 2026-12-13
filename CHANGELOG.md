@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.1.0-beta.2](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.1...v0.1.0-beta.2) - 2026-12-13
 
+These are the first release binaries since 0.1.0-alpha.13. 0.1.0-alpha.14 and 0.1.0-beta.1 reached crates.io, but their binary builds did not complete, so their changes ship here for the first time: see their sections below.
+
 ### Fixed
 
 - *(template)* key a held layer's mapping by the layer in the memo ([#1897](https://github.com/lorica-labs/volant/pull/1897))

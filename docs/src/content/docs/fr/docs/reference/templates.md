@@ -1,5 +1,5 @@
 ---
-sourceHash: b65180d75894
+sourceHash: 679b0291720c
 title: Référence du langage de modèles
 description: Les méthodes Python, les règles sur les chaînes, les expressions régulières et les limites du Jinja2 de Volant, avec chaque différence avec ansible-core.
 ---
@@ -35,7 +35,7 @@ Ce qui diffère de CPython :
 
 - `casefold` est la mise en minuscules plus `ß` en `ss`. Ce n'est pas le repliement de casse complet d'Unicode.
 - `isdigit`, `isalpha` et les autres tests hors ASCII suivent les tables Unicode de Rust. `'½'.isdigit()` est vrai ici et faux dans Python.
-- Un champ de format peut lire un élément (`{0[a]}`, `{a[0]}`) mais pas un attribut (`{0.real}`).
+- Un champ de format lit un élément (`{0[a]}`, `{a[0]}`). Parmi les attributs, il ne lit que `real`, `imag`, `numerator` et `denominator` d'un nombre (`{0.real}`) et `__class__` de toute valeur.
 - Une largeur, un nombre ou une précision qui ferait construire à une méthode plus de 256 MiB de texte (`'a'.ljust(10000000000)`, `'{:.300000000f}'.format(x)`) arrête la tâche avec une erreur qui nomme la limite. Python construit le texte jusqu'à épuisement de la mémoire de la machine. Un nombre trop grand pour un indice donne l'erreur propre de Python, `Python int too large to convert to C ssize_t`.
 - `encode` produit une valeur bytes, et Volant n'exécute que quelques méthodes de bytes. Voir [Bytes](#bytes).
 - Une séquence d'échappement avec antislash comme `'\n'` dans une chaîne de modèle est lue par le moteur de modèles. ansible-core 2.19 garde les deux caractères. Passez la valeur dans une variable quand le texte doit contenir un vrai saut de ligne.
@@ -105,7 +105,7 @@ Les entiers jusqu'à 128 bits qu'un modèle écrit ou calcule sont lus exactemen
 
 Sur deux nombres, `%` prend le signe du diviseur, comme dans Python : `7 % -3` vaut `-2`. Un diviseur nul est une erreur. Le filtre `format` est `%` avec les arguments écrits à la suite, et lit les mêmes formats.
 
-Volant n'a pas de type tuple : le côté droit de `%` est donc lu comme un tuple quand il est écrit en toutes lettres dans le modèle, sous la forme `(a, b)`, `(a,)` ou `['a', 'b']`. Une liste qu'une variable détient ou qu'un appel renvoie est un seul argument, comme dans Python : `'%s' % items` affiche la liste. `'%s %s' % pair`, avec une liste de deux éléments dans `pair`, est une erreur dans ansible-core, et ici. Un tuple s'affiche comme une liste : `'%s' % ((1, 2),)` vaut `[1, 2]` ici et `(1, 2)` dans ansible-core.
+Volant n'a pas de type tuple : le côté droit de `%` est donc lu comme un tuple quand il est écrit en toutes lettres dans le modèle, sous la forme `(a, b)` ou `(a,)`. Une liste est un seul argument, comme dans Python, qu'elle soit écrite en toutes lettres ou détenue par une variable : `'%s' % [1, 2]` et `'%s' % items` affichent la liste. `'%s %s' % pair`, avec une liste de deux éléments dans `pair`, est une erreur dans ansible-core, et ici. Un tuple s'affiche comme une liste : `'%s' % ((1, 2),)` vaut `[1, 2]` ici et `(1, 2)` dans ansible-core.
 
 Deux nombres écrits en toutes lettres dans le modèle (`7 % -3`) sont repliés à la compilation du modèle, et ce repliement ne suit pas la règle de signe de Python et ne lève pas d'erreur sur un diviseur nul. Un nombre qui vient d'une variable le fait.
 
@@ -241,6 +241,8 @@ Volant refuse un texte YAML qu'il ne peut pas charger sans risque. L'erreur nomm
 - Un bloc `{% set x %}...{% endset %}` dont le corps affiche une expression fait du résultat une chaîne même quand le reste est une seule expression. Un bloc de texte seul garde le type.
 - `dict` seul et `dict.fromkeys` seul ne sont pas un résultat, comme dans ansible-core (`Type 'type' is unsupported for variable storage.`), et s'affichent `<class 'dict'>` et `<built-in method fromkeys of type object>` à l'intérieur d'un texte.
 - Un `datetime` venant de `now()` participe à `+` et `-` avec un autre `datetime` ou un `timedelta`, et à aucune autre arithmétique, et il n'a pas les méthodes `date`, `time`, `astimezone` et `timetuple`.
+- `{{ 5. }}` est lu comme `5.0`. Jinja2 le refuse avec `expected name or number`.
+- `range()` donne une liste, donc `range(3) | type_debug` vaut `list` et non `range`.
 - `{% import %}` et `{% from ... import %}` sans `with context` laissent encore les macros lire les variables du rendu. Jinja2 les en tient à l'écart. Le moteur de modèles de Volant lie une macro au rendu qui l'a définie : une macro importée ne peut donc pas s'exécuter avec un ensemble de variables vide.
 
 ### Manques des fichiers modèles

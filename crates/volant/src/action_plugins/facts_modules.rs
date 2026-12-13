@@ -53,9 +53,11 @@ pub(crate) fn configure<'a>(
             }
         }
     }
+    // One pass over the groups for every host: a per-host lookup would scan them all each time.
+    let layering = inventory.layering();
     for host in inventory.all_host_names() {
-        let host = inventory.host_with_vars(&host);
-        names.extend(named(|key| host.vars.get(key)));
+        let vars = layering.vars_of(&host);
+        names.extend(named(|key| vars.get(key)));
     }
     let mut out: Vec<&'static str> = Vec::new();
     for name in names {
@@ -204,5 +206,43 @@ mod tests {
         assert_eq!(named(|key| vars.get(key)), ["mine", "cisco.ios.ios_facts"]);
         let vars = serde_json::json!({"ansible_network_os": ["ios", "nosuch"]});
         assert_eq!(named(|key| vars.get(key)), ["ansible.legacy.ios_facts"]);
+    }
+
+    /// Reading every host's names takes time in proportion to the hosts. Eight times the hosts:
+    /// about eight times as long when linear, sixty-four when each host scans them all. Timed on
+    /// Linux only, as the inventory store's own guard is, and up to three times on a busy runner.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reading_the_hosts_grows_linearly_with_them() {
+        use std::fmt::Write as _;
+        let time = |hosts: usize| {
+            let mut text = String::new();
+            for g in 0..20 {
+                writeln!(text, "[g{g}]").unwrap();
+                for h in (g..hosts).step_by(20) {
+                    writeln!(text, "h{h}").unwrap();
+                }
+            }
+            let inventory = Inventory::parse_ini(&text).unwrap();
+            let config = Config::default();
+            (0..5)
+                .map(|_| {
+                    let start = std::time::Instant::now();
+                    configure(&config, std::iter::empty(), &inventory);
+                    start.elapsed()
+                })
+                .min()
+                .unwrap()
+        };
+        let mut last = (std::time::Duration::ZERO, std::time::Duration::ZERO);
+        let linear = (0..3).any(|_| {
+            last = (time(500), time(4000));
+            last.1 < last.0 * 24
+        });
+        let (small, large) = last;
+        assert!(
+            linear,
+            "500 hosts took {small:?} and 4,000 took {large:?}: more than linear"
+        );
     }
 }

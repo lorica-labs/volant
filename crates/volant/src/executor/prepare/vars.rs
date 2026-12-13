@@ -162,7 +162,7 @@ pub(in crate::executor) fn merged_vars(
     let layers = sources.layer(&scope);
     let mut vars = HostVars {
         map: layers.map,
-        base: layers.files,
+        base: layers.below,
         hostvars,
         shared: layers.shared,
         data_lists: layers.data_lists,

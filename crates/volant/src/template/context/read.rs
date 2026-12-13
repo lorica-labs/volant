@@ -301,7 +301,7 @@ impl Context {
         {
             let view = minijinja::Value::from_object(LoopView {
                 fields: fields.clone(),
-                base: Arc::clone(base),
+                base: base.clone(),
             });
             return Some((view, true));
         }
@@ -329,7 +329,7 @@ impl Context {
         let base = self.base.as_ref()?;
         let value = base.get(key)?;
         warn_untrusted(value, None);
-        let out = to_template_layer(base, key, value, &self.registry);
+        let out = to_template_layer(base.layer_of(key)?, key, value, &self.registry);
         Some((out, true))
     }
 }

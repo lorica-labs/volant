@@ -257,7 +257,7 @@ fn merged_over(
                     if vars.is_from_host(&key) {
                         data.push(key.clone());
                     }
-                    let tree = crate::tags::merge(vars.map.tree(&key), tags.get(&key), old, &value);
+                    let tree = crate::tags::merge(vars.tree(&key), tags.get(&key), old, &value);
                     match tree {
                         Some(tree) => _ = tags.insert(key.clone(), tree),
                         None => _ = tags.shift_remove(&key),

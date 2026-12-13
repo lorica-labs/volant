@@ -748,8 +748,9 @@ fn the_layered_view_reads_like_the_merged_one() {
                 let want =
                     effective(&[&store.for_host(host, &scope), &store.shared_values(&scope)]);
                 let got = store.layered_for_host(host, &scope);
+                let below = got.below.merged_values();
                 assert_eq!(
-                    effective(&[&got.files, &got.map, &got.facts, &got.shared]),
+                    effective(&[&below, &got.map, &got.facts, &got.shared]),
                     want,
                     "seed {seed:#x}, case {case}, round {round}, host {host}"
                 );
@@ -1972,4 +1973,22 @@ fn hosts_of_the_same_groups_share_their_group_variables() {
             .iter()
             .all(|h| !h.vars.contains_key("shared"))
     );
+}
+
+/// A task reads its host's group variables where the store holds them: only a value that holds a
+/// template comes into its own map.
+#[test]
+fn a_task_map_holds_no_plain_group_variable() {
+    let tmp = scratch();
+    write(tmp.path(), "inventory/hosts.ini", "[web]\nweb1\n");
+    write(
+        tmp.path(),
+        "inventory/group_vars/web.yml",
+        "plain: 1\nrendered: \"{{ plain }}\"\n",
+    );
+    let (_, mut store) = store(tmp.path());
+    let got = store.layered_for_host("web1", &Scope::default());
+    assert!(!got.map.contains_key("plain"));
+    assert_eq!(got.below.get("plain"), Some(&json!(1)));
+    assert!(got.map.contains_key("rendered"));
 }

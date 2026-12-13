@@ -55,7 +55,7 @@ pub fn with_allitems(fields: &Map<String, Value>, all: &Value) -> Map<String, Va
 #[derive(Debug)]
 struct LoopView {
     fields: Map<String, Value>,
-    base: Arc<crate::tags::Tagged>,
+    base: crate::tags::Stack,
 }
 
 impl Object for LoopView {
@@ -116,7 +116,7 @@ pub struct Vars<'a> {
     pub facts: Option<&'a Arc<Map<String, Value>>>,
     /// Variables an item shares with the others of its loop, read after `map`: a name in `map`
     /// answers first. A caller that owns its whole map leaves it empty.
-    pub base: Option<&'a Arc<crate::tags::Tagged>>,
+    pub base: Option<&'a crate::tags::Stack>,
 }
 
 impl<'a> From<&'a Map<String, Value>> for Vars<'a> {
@@ -196,7 +196,7 @@ pub(super) struct Context {
     pub(super) registry: super::tagged::TagRegistry,
     /// The value of the last expression, whose tags `registry` answers if something asks.
     pub(super) result: Mutex<Option<minijinja::Value>>,
-    pub(super) base: Option<Arc<crate::tags::Tagged>>,
+    pub(super) base: Option<crate::tags::Stack>,
     pub(super) hostvars: Option<Arc<crate::vars::HostvarsMap>>,
     pub(super) shared: Option<Arc<Map<String, Value>>>,
     pub(super) data_lists: Option<Arc<BTreeSet<String>>>,
@@ -298,7 +298,11 @@ impl Context {
     /// The host's own variables as one map: the base shared by the items of a loop, then the
     /// map over it.
     pub(super) fn flat_vars(&self) -> crate::tags::Tagged {
-        let mut all = self.base.as_deref().cloned().unwrap_or_default();
+        let mut all = self
+            .base
+            .as_ref()
+            .map(crate::tags::Stack::merged)
+            .unwrap_or_default();
         for (name, value) in self.vars.iter() {
             let tree = self.tags.as_ref().and_then(|t| t.get(name)).cloned();
             all.insert(name.clone(), value.clone(), tree);
@@ -404,7 +408,7 @@ impl Object for Context {
             .keys()
             .map(|k| minijinja::Value::from(k.as_str()))
             .collect();
-        for key in self.base.iter().flat_map(|b| b.keys()) {
+        for key in self.base.iter().flat_map(crate::tags::Stack::keys) {
             if !self.vars.contains_key(key) && key != ALLITEMS_KEY {
                 keys.push(minijinja::Value::from(key.as_str()));
             }

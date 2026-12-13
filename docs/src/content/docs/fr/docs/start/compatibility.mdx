@@ -1,5 +1,5 @@
 ---
-sourceHash: 6a6429ff9fcd
+sourceHash: 61b6dc5075c6
 title: Mon playbook va-t-il s'exécuter ?
 description: Vérifiez en quelques secondes un projet Ansible existant par rapport à cette version, sans toucher à un hôte.
 ---
@@ -68,7 +68,7 @@ Un fichier que seul un `include_tasks` ou un `include_role` dynamique nomme est 
 | Délégation | `delegate_to`, `delegate_facts`, `local_action`, `run_once` | |
 | Modules | les modules d'ansible-core pour les hôtes Linux, dont `copy`, `template`, `dnf`, `service`, `uri` et `reboot`, et les modules des collections installées avec leurs plugins d'action, et les plugins d'action d'un `action_plugins/` à côté du playbook ou dans un rôle, et les modules PowerShell des collections Windows via `winrm` ou `psrp` | plus rien |
 | Inventaires | fichiers INI, YAML et TOML, répertoires, scripts, plugins `constructed`, `generator` et de collection, plusieurs `-i`, `group_vars`, `host_vars`, le cache de facts `jsonfile` | plus rien |
-| Connexions | `ssh` avec clés, un ssh-agent ou un mot de passe (`-k` ou `ansible_password`, demande OpenSSH 8.4 ou plus récent), `local`, et `network_cli`, `netconf` et `httpapi` pour les équipements réseau, et `winrm` et `psrp` pour les hôtes Windows | autres plugins de connexion |
+| Connexions | `ssh` avec clés, un ssh-agent ou un mot de passe (`-k` ou `ansible_password`, demande OpenSSH 8.4 ou plus récent), `local`, et `network_cli`, `netconf` et `httpapi` pour les équipements réseau, et `winrm` et `psrp` pour les hôtes Windows, avec le jeu `windows` du runtime (`volant runtime install --extras windows`) | autres plugins de connexion ; Kerberos et CredSSP depuis le runtime géré |
 | Élévation de privilèges | `become` par `sudo` ou `su`, avec ou sans mot de passe ; `runas` sur les hôtes Windows | `doas` et les autres méthodes |
 | Templating | Jinja2 avec les filtres, tests et lookups d'Ansible, `!unsafe`, filtres et lookups de collections | certains arguments de filtres, listés dans [Templating](/fr/docs/variables/templating/) |
 | Modes d'exécution | exécutions normales, [`--check` et `--diff`](/fr/docs/playbooks/check-and-diff/), [vault](/fr/docs/variables/vault/), `--start-at-task`, `--step`, les quatre commandes de liste | plus rien |

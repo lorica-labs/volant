@@ -12,10 +12,9 @@ Volant is in pre-alpha. The [Volant roadmap board](https://github.com/orgs/loric
 | [Internal work](https://github.com/lorica-labs/volant/milestone/9) | Shorter executor functions, declarative tables, memory use |
 | [Network devices](https://github.com/lorica-labs/volant/milestone/8) | network_cli, netconf and httpapi, paramiko_ssh and the other stdout callbacks |
 | [Windows controller](https://github.com/lorica-labs/volant/milestone/6) | `volant.exe`, the engine running on Windows |
-| [Windows hosts](https://github.com/lorica-labs/volant/milestone/7) | winrm, psrp, runas and the PowerShell modules |
 | [Beyond ansible-playbook](https://github.com/lorica-labs/volant/milestone/13) | Opt-in features ansible-playbook does not have: plan and apply, resume, runs that survive a lost link, a documented event stream |
 
-Already shipped: the command suite (`volant adhoc`, `vault`, `inventory` and the `ansible-*` command names), the safe switch (record, replay and `volant.lock`), container connections, and `volant galaxy`, `volant pull` and `volant console` in Rust. The [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) says which release brought each.
+Already shipped: the command suite (`volant adhoc`, `vault`, `inventory` and the `ansible-*` command names), the safe switch (record, replay and `volant.lock`), container connections, and `volant galaxy`, `volant pull` and `volant console` in Rust, and Windows hosts over `winrm` and `psrp`, with `runas` and the PowerShell modules. The [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) says which release brought each.
 
 [Parity gaps](https://github.com/lorica-labs/volant/milestone/12) lists the differences from ansible-core found so far. They are not tied to a release, and any of them can be fixed at any time. [Parity gaps, third pass](https://github.com/lorica-labs/volant/milestone/14) holds the ones measured in October 2026: a playbook that gives another result, exit code or output under Volant.
 

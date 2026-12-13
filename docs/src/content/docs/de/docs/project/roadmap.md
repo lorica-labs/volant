@@ -1,5 +1,5 @@
 ---
-sourceHash: 34b2f5b61265
+sourceHash: d9f0a35cd9f2
 title: Roadmap
 description: Woran Volant arbeitet, Release für Release, und wo Sie einsteigen können.
 ---
@@ -13,10 +13,9 @@ Volant ist in der Pre-Alpha-Phase. Das [Volant-Roadmap-Board](https://github.com
 | [Interne Arbeit](https://github.com/lorica-labs/volant/milestone/9) | Kürzere Executor-Funktionen, deklarative Tabellen, Speicherverbrauch |
 | [Netzwerkgeräte](https://github.com/lorica-labs/volant/milestone/8) | network_cli, netconf und httpapi, paramiko_ssh und die anderen stdout-Callbacks |
 | [Windows-Controller](https://github.com/lorica-labs/volant/milestone/6) | `volant.exe`, die Engine unter Windows |
-| [Windows-Hosts](https://github.com/lorica-labs/volant/milestone/7) | winrm, psrp, runas und die PowerShell-Module |
 | [Mehr als ansible-playbook](https://github.com/lorica-labs/volant/milestone/13) | Optionale Funktionen, die ansible-playbook nicht hat: planen und anwenden, Läufe fortsetzen, Läufe, die eine verlorene Verbindung überstehen, ein dokumentierter Ereignisstrom |
 
-Bereits ausgeliefert: die Befehlssuite (`volant adhoc`, `vault`, `inventory` und die Befehlsnamen `ansible-*`), der sichere Umstieg (aufzeichnen, abspielen und `volant.lock`), Container-Verbindungen sowie `volant galaxy`, `volant pull` und `volant console` in Rust. Das [Changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) nennt das Release, das jedes davon gebracht hat.
+Bereits ausgeliefert: die Befehlssuite (`volant adhoc`, `vault`, `inventory` und die Befehlsnamen `ansible-*`), der sichere Umstieg (aufzeichnen, abspielen und `volant.lock`), Container-Verbindungen sowie `volant galaxy`, `volant pull` und `volant console` in Rust sowie Windows-Hosts über `winrm` und `psrp`, mit `runas` und den PowerShell-Modulen. Das [Changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) nennt das Release, das jedes davon gebracht hat.
 
 [Paritätslücken](https://github.com/lorica-labs/volant/milestone/12) listet die bisher gefundenen Unterschiede zu ansible-core auf. Sie sind an kein Release gebunden, und jede kann jederzeit behoben werden. [Paritätslücken, dritter Durchgang](https://github.com/lorica-labs/volant/milestone/14) sammelt die im Oktober 2026 gemessenen: ein Playbook, das unter Volant ein anderes Ergebnis, einen anderen Exit-Code oder eine andere Ausgabe liefert.
 

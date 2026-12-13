@@ -265,6 +265,12 @@ Les plugins d'action des collections Windows s'exécutent dans le helper avec la
 
 `become_method: runas` exécute une tâche sous un autre utilisateur Windows via `winrm` ou `psrp`, avec le plugin `ansible.builtin.runas` d'ansible-core. `become_user`, le mot de passe d'élévation et `become_flags` (`logon_type` et `logon_flags`) arrivent au plugin comme sous `ansible-playbook`, et ses erreurs font échouer la tâche dans ses propres termes, par exemple `become_flags entry 'X' is in an invalid format, must be a key=value pair`. Sur toute autre connexion, `runas` fait échouer la tâche avec `become_method 'runas' runs only over the winrm and psrp connections`. Les shells `powershell` et `cmd`, choisis avec `ansible_shell_type`, fonctionnent aussi sur ces deux connexions.
 
+### Ce que la CI vérifie sur les hôtes Windows
+
+Un play joué contre le runner `windows-latest` de GitHub vérifie les hôtes Windows à chaque modification du helper Python, d'un transport, d'un action plugin ou du runtime. `volant.exe` le joue via `winrm` avec NTLM sur le port 5985, via `winrm` avec `ssl` sur le 5986 et via `psrp` avec Negotiate, et sa sortie doit être celle qu'ansible-core 2.19.12 a affichée pour le même play. Le play couvre les modules courants d'`ansible.windows`, `win_copy` et `win_template`, les facts, `async`, `runas`, le mode check, `diff`, `no_log` et deux hôtes injoignables. Il laisse de côté `win_reboot` et `win_updates`, qui redémarreraient le runner.
+
+Depuis le runtime géré, `winrm` accepte les transports `basic`, `plaintext`, `ssl`, `certificate` et `ntlm`, et `psrp` les authentifications `basic`, `certificate`, `ntlm` et `negotiate`. Kerberos et CredSSP demandent votre propre Python avec leurs bibliothèques système, désigné par `VOLANT_PYTHON`. Voir [Le runtime géré](/fr/docs/reference/runtime/).
+
 ### Connexions qui gardent un processus
 
 `network_cli`, `netconf` et `httpapi` gardent leur connexion à l'équipement dans un processus à part, comme sous `ansible-playbook`. Avant la première tâche qui a besoin de l'équipement, le helper lance le stub `ansible-connection` d'ansible-core avec le Python, les chemins de plugins et la verbosité du helper. Le stub démarre le processus, qui écoute sur un socket sous `~/.ansible/pc`, réglé par `ANSIBLE_PERSISTENT_CONTROL_PATH_DIR` ou `[persistent_connection] control_path_dir`. Le nom du socket est une empreinte de l'adresse, du port, de l'utilisateur et de l'exécution : toute tâche suivante pour le même équipement réutilise le processus, depuis n'importe quel helper.

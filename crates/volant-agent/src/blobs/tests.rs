@@ -435,3 +435,22 @@ fn a_staged_file_is_read_back_only_when_it_changed() {
         io::ErrorKind::InvalidData
     );
 }
+
+/// A code cache a killed server never renamed into place goes with the next sweep; one a live
+/// process is writing stays.
+#[cfg(unix)]
+#[test]
+fn the_sweep_removes_a_dead_servers_half_written_code_cache() {
+    let scratch = scratch();
+    let tmp = scratch.path().to_str().unwrap();
+    store(tmp, &blake3::hash(b"x").to_hex(), b"x", false).unwrap();
+    let cache = dir(tmp);
+    // No process has this pid: past the kernel's `pid_max`.
+    let dead = cache.join("blob.cpython-310.code.2000000000.tmp");
+    let live = cache.join(format!("blob.cpython-310.code.{}.tmp", std::process::id()));
+    fs::write(&dead, b"").unwrap();
+    fs::write(&live, b"").unwrap();
+    sweep(tmp);
+    assert!(!dead.exists());
+    assert!(live.exists());
+}

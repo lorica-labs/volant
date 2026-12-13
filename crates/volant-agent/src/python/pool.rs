@@ -104,6 +104,12 @@ pub fn batch_started() {
     });
 }
 
+/// Stops every server and waits for it. A thread's own table is not dropped when `main`
+/// returns, which would leave them importing until their writes fail.
+pub fn stop_all() {
+    SERVERS.with(|table| drop(std::mem::take(&mut *table.borrow_mut())));
+}
+
 thread_local! {
     /// One table per thread, which is one per agent: batches run one after another on the thread
     /// that reads the control channel, and a server is a child process of this one.

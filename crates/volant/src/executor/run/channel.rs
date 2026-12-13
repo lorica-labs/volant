@@ -32,6 +32,10 @@ pub(in crate::executor) trait AgentChannel {
     fn stand_in(&self) -> bool {
         false
     }
+    /// The modules the agent behind this channel answers for itself, empty when it tells none.
+    fn natives(&self) -> &[String] {
+        &[]
+    }
     /// The interpreters the agent behind this channel found, empty when it has none to tell.
     fn interpreters(&self) -> Vec<String> {
         Vec::new()
@@ -195,6 +199,10 @@ pub(super) fn with_connect_timeout(transport: &Transport, timeout: Option<Durati
 impl AgentChannel for AgentLink {
     fn memory(&mut self) -> &mut BlobMemory {
         self.blobs()
+    }
+
+    fn natives(&self) -> &[String] {
+        AgentLink::natives(self)
     }
 
     async fn ask(&mut self, msg: &ToAgent) -> std::io::Result<()> {

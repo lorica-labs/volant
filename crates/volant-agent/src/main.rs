@@ -74,6 +74,7 @@ fn main() {
     // as base64 lines. See `volant_protocol::lines`.
     let lines = std::env::args().nth(1).as_deref() == Some("--lines");
     let served = serve(&remote_tmp, lines);
+    python::stop_all();
     // Whichever way the conversation ended. A panic on this thread unwinds past this line, and a
     // killed agent never reaches it: both leave their directory to the next agent's sweep.
     blobs::end_connection(&remote_tmp);

@@ -180,7 +180,8 @@ pub fn end_connection(remote_tmp: &str) {
     }
 }
 
-/// Removes the `stage-<host>-<pid>` directories dead agents of this user left on this host.
+/// Removes the `stage-<host>-<pid>` directories dead agents of this user left on this host, and
+/// the half-written code caches of dead servers.
 ///
 /// Only this host's entries are looked at: another host sharing the cache has its own pids, and
 /// `ESRCH` here says nothing about them. Entries without a host - the `stage-<hash>-<pid>-<n>`
@@ -200,6 +201,15 @@ pub fn sweep(remote_tmp: &str) {
     };
     for entry in list.flatten() {
         let name = entry.file_name();
+        // A Python server stopped while it saved compiled code leaves its temporary file,
+        // `<blob>.<tag>.code.<pid>.tmp`.
+        if let Some(saving) = name.to_str().and_then(|n| n.strip_suffix(".tmp"))
+            && let Some((_, pid)) = saving.rsplit_once(".code.")
+            && pid.parse::<u32>().is_ok_and(|pid| !alive(pid))
+        {
+            let _ = fs::remove_file(entry.path());
+            continue;
+        }
         let Some(rest) = name.to_str().and_then(|n| n.strip_prefix("stage-")) else {
             continue;
         };

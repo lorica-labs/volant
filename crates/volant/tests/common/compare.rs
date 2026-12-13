@@ -378,9 +378,15 @@ pub fn check_native_path(
     }
 }
 
+/// How many unit names may be on one side only. A unit with no unit file (a template instance,
+/// a transient unit) comes and goes between the two runs: a CI runner started a
+/// `systemd-fsck@` instance between them. A listing that loses a whole source loses far more.
+#[cfg(target_os = "linux")]
+const MOVED_UNITS: usize = 3;
+
 /// The names of every package and every unit, compared as sets before `keep_live` narrows the
 /// values: a `service_facts` that lists two units, or a `package_facts` that lists `bash`, would
-/// otherwise pass.
+/// otherwise pass. The services `keep_live` keeps are compared by value on both sides after this.
 #[cfg(target_os = "linux")]
 pub fn same_names(case: &str, reference: &Value, ours: &Value, failures: &mut Vec<String>) {
     for key in ["packages", "services"] {
@@ -394,7 +400,13 @@ pub fn same_names(case: &str, reference: &Value, ours: &Value, failures: &mut Ve
             )
         };
         let (want, got) = (names(reference), names(ours));
-        if want != got {
+        let moved = match (&want, &got) {
+            (Some(want), Some(got)) if key == "services" => {
+                want.symmetric_difference(got).count() <= MOVED_UNITS
+            }
+            _ => false,
+        };
+        if want != got && !moved {
             let (want, got) = (want.unwrap_or_default(), got.unwrap_or_default());
             let only = |a: &std::collections::BTreeSet<String>,
                         b: &std::collections::BTreeSet<String>| {

@@ -4266,10 +4266,10 @@ fn a_python_module_result_is_untrusted_and_never_rendered() {
         std::fs::create_dir_all(&dir).expect("a scratch directory");
         let templar = Templar::new(PathBuf::from("."));
         let render = |store: &mut VarStore| {
+            let layers = store.layered_for_host("h1", &crate::vars::Scope::default());
             let vars = HostVars {
-                map: store
-                    .layered_for_host("h1", &crate::vars::Scope::default())
-                    .map,
+                map: layers.map,
+                base: layers.below,
                 ..HostVars::default()
             };
             templar.render("{{ probe.msg }}", crate::template::Vars::from(&vars))

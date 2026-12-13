@@ -70,9 +70,29 @@ impl HostSources {
             }
             map.extend(&included.templated);
         }
-        if let Some(facts) = &self.facts {
-            map.extend(facts);
-        }
+        // The host's `set_fact`s and registered results the same way, read after this map, so
+        // a task does not copy every result its host registered. Only a value that holds a
+        // template the task resolves comes into the map, as for the layers below. Under
+        // `hash_behaviour = merge` they merge with the mappings below them, which needs them in
+        // the map.
+        let facts = self.facts.filter(|facts| !facts.is_empty());
+        let facts = match facts {
+            Some(facts) if lower.is_some() => {
+                map.retain(|name, _| !facts.contains_key(name));
+                for (name, value) in facts.iter() {
+                    let tree = facts.tree(name);
+                    if crate::template::holds_trusted_template(value, tree) {
+                        map.insert(name.clone(), value.clone(), tree.cloned());
+                    }
+                }
+                Some(facts)
+            }
+            Some(facts) => {
+                map.extend(&facts);
+                None
+            }
+            None => None,
+        };
         map.extend(&scope.role_params);
         map.extend(&self.extra);
         for (name, value) in self.magic {
@@ -96,7 +116,8 @@ impl HostSources {
                 Arc::new(both)
             }
         };
-        let mut below = vec![Tagged::clone(&files)];
+        let mut below: Vec<Tagged> = facts.iter().map(|facts| Tagged::clone(facts)).collect();
+        below.push(Tagged::clone(&files));
         below.extend(lower.into_iter().flatten());
         Layers {
             map,

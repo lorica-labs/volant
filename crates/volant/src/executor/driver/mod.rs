@@ -630,8 +630,7 @@ pub(super) async fn drive_host(
                             }
                         }
                     }
-                    // Under `free` the banner comes with a line under it alone: measured, a flush
-                    // that runs shows none, and one its `when` leaves out shows `skipping:`.
+                    // Measured: under `free` only a flush its `when` leaves out shows a banner.
                     if skipped_flush || !plan.strategy.free() {
                         driver.banner(pos).await;
                     }

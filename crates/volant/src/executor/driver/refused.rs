@@ -63,7 +63,7 @@ pub(super) async fn report_refusal(
         host,
         batch[0].0,
         &task,
-        &results,
+        results,
         &[None],
         &[ignore],
         &[],

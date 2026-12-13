@@ -27,6 +27,20 @@ pub(super) fn paced(task: &crate::playbook::PlayTask, options: &super::LoopOptio
         && (is_local(&task.module) || crate::action_plugins::controller_side(&task.module))
 }
 
+/// Whether the items after the first render as the loop reaches them rather than all at once: a
+/// paced loop's, a `break_when` loop's, and a looped `set_fact`'s, whose items then each hold
+/// their copy of the facts they read only while they run (see [`Carry::shed`]). A
+/// `loop_control.label` is rendered after its item ran, from the facts it set, which only the
+/// items rendered at once have in hand.
+pub(super) fn defers(
+    task: &crate::playbook::PlayTask,
+    options: &super::LoopOptions,
+    carry: Option<&Carry>,
+) -> bool {
+    let lazy = carry.is_some() && task.loop_label.is_none();
+    paced(task, options) || lazy || (!task.break_when.is_empty() && carry.is_none())
+}
+
 /// Lays what item `ii - 1` set over item `ii` before it renders, when the items of a looped
 /// `set_fact` render as the loop reaches them ([`paced`]): what [`Carry::vars`] and the item's
 /// own pass do in `prepare` for an item rendered there.
@@ -40,6 +54,7 @@ pub(in crate::executor) fn carry_on(
         return;
     };
     carry.take(&items[index], templar);
+    carry.shed(items, index);
     let Some(item) = items.get_mut(ii).filter(|item| item.deferred) else {
         return;
     };
@@ -102,6 +117,31 @@ impl Carry {
                 vars.insert_from_host(name.clone(), value.clone());
             } else {
                 vars.insert(name.clone(), value.clone());
+            }
+        }
+    }
+
+    /// Lets item `ii` go of what it no longer needs once the next item took what it set: its copy
+    /// of each carried fact and the values of its arguments, which its result holds from then on.
+    /// Each item would otherwise keep two more copies of a list the loop grows, until the loop
+    /// ends. The first item keeps its variables: the handler names a `notify` reaches are rendered
+    /// with them.
+    fn shed(&self, items: &mut [Item], ii: usize) {
+        let Some(item) = items.get_mut(ii) else {
+            return;
+        };
+        // Its names are rendered: what reads the item later needs only the keys.
+        if !matches!(item.set_fact_names.get(), Some(Ok(_))) {
+            return;
+        }
+        if ii > 0 {
+            for name in self.facts.keys() {
+                item.vars.map.remove(name);
+            }
+        }
+        for (key, value) in &mut item.args {
+            if key != "cacheable" {
+                *value = Value::Null;
             }
         }
     }
@@ -182,6 +222,59 @@ pub(super) fn is_local(module: &str) -> bool {
         || module == crate::executor::run::PROTOMATTER_DEBUG
 }
 
+/// The arguments and keywords of an item [`super::prepare`] left for the loop to reach, rendered now,
+/// and the warnings the render raised. Measured on ansible-core 2.19.12: an item behind a
+/// `break_when` that ended the loop renders none of them, so a lookup in its `msg` never runs.
+pub(in crate::executor) fn render_deferred(
+    task: &crate::playbook::PlayTask,
+    plan: &super::PlayPlan,
+    templar: &Templar,
+    host: &str,
+    item: &mut Item,
+    index: usize,
+) -> Vec<String> {
+    let mut warnings = Vec::new();
+    if !std::mem::take(&mut item.deferred) {
+        return warnings;
+    }
+    let at = super::fields::Noting {
+        prepare: crate::profile::next_prepare(),
+        host,
+        later_item: true,
+        item: index,
+        loop_names: [
+            task.loop_var.as_str(),
+            task.index_var.as_deref().unwrap_or_default(),
+            "ansible_loop",
+        ],
+        defer: false,
+    };
+    // Its `when` again too: the facts the items before it set may decide it.
+    let fields = super::fields::render_fields(
+        task,
+        plan,
+        templar,
+        &item.vars,
+        &at,
+        &mut None,
+        &mut warnings,
+    )
+    .unwrap_or_else(|err| super::failed_fields(task, &err));
+    if fields.skipped.is_some() {
+        item.notify.clear();
+    }
+    item.skipped = fields.skipped;
+    item.args = fields.args;
+    item.args_untrusted = fields.args_untrusted;
+    item.args_tags = fields.args_tags;
+    item.environment = fields.environment;
+    item.ignore_errors = fields.ignore_errors;
+    item.check_mode = fields.check_mode;
+    item.diff = fields.diff;
+    super::settle_label(task, item);
+    warnings
+}
+
 #[cfg(test)]
 mod tests {
     use rstest::rstest;
@@ -225,6 +318,56 @@ mod tests {
         assert!(carry.rebuilt.contains_key("ee"));
         assert!(carry.reach.contains("ee"));
         assert!(!carry.reach.contains("other"));
+    }
+
+    fn item(x: serde_json::Value) -> crate::executor::prepare::Item {
+        let mut vars = HostVars::default();
+        vars.insert("x".into(), x.clone());
+        crate::executor::prepare::Item {
+            deferred: false,
+            escalation: None,
+            delegate: None,
+            element: Some(json!(0)),
+            label: None,
+            args: json!({"x": x, "cacheable": true})
+                .as_object()
+                .cloned()
+                .unwrap(),
+            args_untrusted: std::collections::BTreeSet::new(),
+            args_tags: crate::tags::TagMap::new(),
+            vars,
+            environment: std::collections::BTreeMap::new(),
+            ignore_errors: None,
+            check_mode: None,
+            diff: None,
+            skipped: None,
+            set_fact_names: std::sync::OnceLock::new(),
+            label_error: None,
+            label_raised: None,
+            notify: Vec::new(),
+        }
+    }
+
+    /// Once the next item took what an item set, the item drops the carried list from its
+    /// variables (but the first) and its argument values (but `cacheable`).
+    #[test]
+    fn an_item_lets_go_of_the_carried_list_once_the_next_one_took_it() {
+        let templar = crate::template::Templar::new(std::path::PathBuf::from("."));
+        let mut items = vec![
+            item(json!([1])),
+            item(json!([1, 2])),
+            item(json!([1, 2, 3])),
+        ];
+        let mut carry = Carry::new(HostVars::default());
+        for ii in 1..items.len() {
+            super::carry_on(Some(&mut carry), &mut items, ii, &templar);
+        }
+        assert_eq!(carry.facts.get("x"), Some(&json!([1, 2])));
+        assert_eq!(items[0].vars.get("x"), Some(&json!([1])));
+        assert_eq!(items[1].vars.get("x"), None);
+        assert_eq!(items[1].args.get("x"), Some(&json!(null)));
+        assert_eq!(items[1].args.get("cacheable"), Some(&json!(true)));
+        assert_eq!(items[2].args.get("x"), Some(&json!([1, 2, 3])));
     }
 
     #[rstest]

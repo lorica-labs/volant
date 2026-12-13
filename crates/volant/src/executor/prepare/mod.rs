@@ -43,8 +43,8 @@ pub(in crate::executor) use plan::{Gate, PlayPlan, Strategy};
 pub(in crate::executor) use vars::host_vars;
 use vars::{Named, delegate_host_vars, merged_vars, resolved};
 
-pub(in crate::executor) use carry::carry_on;
-use carry::{Carry, paced};
+use carry::{Carry, defers};
+pub(in crate::executor) use carry::{carry_on, render_deferred};
 use connect::{
     connect_for, delegate_for, delegate_of_item, item_transports, refuse_item_delegates, unplugged,
 };
@@ -267,8 +267,7 @@ pub(super) fn prepare(
                     task.index_var.as_deref().unwrap_or_default(),
                     "ansible_loop",
                 ],
-                defer: index > 0
-                    && (paced(task, &options) || (!task.break_when.is_empty() && carry.is_none())),
+                defer: index > 0 && defers(task, &options, carry.as_ref()),
             },
             &mut loop_error,
             warnings,
@@ -359,7 +358,7 @@ pub(super) fn prepare(
         if delegate.is_none() {
             unplugged(task, host, (&base, templar, defaults), &mut items, warnings);
         }
-        let carry = carry.filter(|_| paced(task, &options)).map(Box::new);
+        let carry = carry.map(Box::new);
         return Ok(Prepared::Local(
             items,
             delegate.map(|(name, _)| name),
@@ -439,50 +438,6 @@ pub(super) fn prepare(
     Ok(Prepared::Remote(
         items, escalation, delegate, payload, None, connect,
     ))
-}
-
-/// The arguments and keywords of an item [`prepare`] left for the loop to reach, rendered now,
-/// and the warnings the render raised. Measured on ansible-core 2.19.12: an item behind a
-/// `break_when` that ended the loop renders none of them, so a lookup in its `msg` never runs.
-pub(in crate::executor) fn render_deferred(
-    task: &crate::playbook::PlayTask,
-    plan: &PlayPlan,
-    templar: &Templar,
-    host: &str,
-    item: &mut Item,
-    index: usize,
-) -> Vec<String> {
-    let mut warnings = Vec::new();
-    if !std::mem::take(&mut item.deferred) {
-        return warnings;
-    }
-    let at = fields::Noting {
-        prepare: crate::profile::next_prepare(),
-        host,
-        later_item: true,
-        item: index,
-        loop_names: [
-            task.loop_var.as_str(),
-            task.index_var.as_deref().unwrap_or_default(),
-            "ansible_loop",
-        ],
-        defer: false,
-    };
-    let fields = fields::render_rest(task, plan, templar, &item.vars, &at, &mut warnings)
-        .unwrap_or_else(|err| failed_fields(task, &err));
-    if fields.skipped.is_some() {
-        item.notify.clear();
-    }
-    item.skipped = fields.skipped;
-    item.args = fields.args;
-    item.args_untrusted = fields.args_untrusted;
-    item.args_tags = fields.args_tags;
-    item.environment = fields.environment;
-    item.ignore_errors = fields.ignore_errors;
-    item.check_mode = fields.check_mode;
-    item.diff = fields.diff;
-    settle_label(task, item);
-    warnings
 }
 
 /// The `(item=...)` label: Python's `str` of the item, which is a string as it is and anything

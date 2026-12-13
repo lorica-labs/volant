@@ -12,7 +12,7 @@
 //! with string keys (a module's JSON result, say), reads typed too.
 
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{LazyLock, PoisonError, RwLock};
 
 use minijinja::Value;
 
@@ -39,17 +39,23 @@ impl Typed {
 /// The places of a mapping's typed keys, and their values.
 type Places = Vec<(usize, Typed)>;
 
-/// The typed keys of each mapping, by its keys joined.
-static KNOWN: LazyLock<Mutex<HashMap<String, Places>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+/// The typed keys of each mapping, by a hash of its keys. Never emptied: a mapping the loader
+/// read keeps its typed keys for the run. An entry costs its places and 16 bytes, not the
+/// mapping's keys.
+static KNOWN: LazyLock<RwLock<HashMap<u128, Places>>> =
+    LazyLock::new(|| RwLock::new(HashMap::new()));
 
-fn fingerprint<'a>(keys: impl Iterator<Item = &'a String>) -> String {
-    let mut out = String::new();
+/// The keys in order, hashed to 128 bits: two mappings share it only by holding the same keys.
+fn fingerprint<'a>(keys: impl Iterator<Item = &'a String>) -> u128 {
+    // Joined first: one hash over one buffer is faster than an update per key.
+    let mut joined = String::new();
     for key in keys {
-        out.push_str(key);
-        out.push('\0');
+        joined.push_str(key);
+        joined.push('\0');
     }
-    out
+    let mut out = [0; 16];
+    out.copy_from_slice(&blake3::hash(joined.as_bytes()).as_bytes()[..16]);
+    u128::from_le_bytes(out)
 }
 
 /// Remembers that the keys `typed` names, of the mapping `map`, are typed.
@@ -64,10 +70,11 @@ pub(crate) fn remember(
         .iter()
         .filter_map(|(text, value)| map.keys().position(|k| k == text).map(|at| (at, *value)))
         .collect();
+    let fingerprint = fingerprint(map.keys());
     KNOWN
-        .lock()
+        .write()
         .unwrap_or_else(PoisonError::into_inner)
-        .insert(fingerprint(map.keys()), places);
+        .insert(fingerprint, places);
 }
 
 /// Whether `text` is one a typed key is held under.
@@ -80,8 +87,9 @@ pub(crate) fn keys(map: &serde_json::Map<String, serde_json::Value>) -> Option<V
     if !map.keys().any(|k| looks_typed(k)) {
         return None;
     }
-    let known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
-    let places = known.get(&fingerprint(map.keys()))?;
+    let fingerprint = fingerprint(map.keys());
+    let known = KNOWN.read().unwrap_or_else(PoisonError::into_inner);
+    let places = known.get(&fingerprint)?;
     let mut keys: Vec<Value> = map.keys().map(|k| Value::from(k.as_str())).collect();
     for (at, typed) in places {
         if let Some(key) = keys.get_mut(*at) {
@@ -153,5 +161,22 @@ mod tests {
             .unwrap()
             .collect();
         assert_eq!(again, [Value::from(7)]);
+    }
+
+    /// Keys are told apart where they split, and the sentences of undefined values stay few.
+    #[test]
+    fn the_process_tables_stay_small() {
+        let keys =
+            |list: &[&str]| -> Vec<String> { list.iter().map(ToString::to_string).collect() };
+        let split = super::fingerprint(keys(&["a", "b"]).iter());
+        assert_ne!(split, super::fingerprint(keys(&["ab"]).iter()));
+        assert_eq!(split, super::fingerprint(keys(&["a", "b"]).iter()));
+        let mut sayings = super::super::sayings::Sayings::default();
+        for n in 0..10_000 {
+            sayings.insert(format!("no attribute 'k{n}'"));
+        }
+        assert!(sayings.contains("no attribute 'k9999'"));
+        assert!(sayings.contains("no attribute 'k5904'"));
+        assert!(!sayings.contains("no attribute 'k0'"));
     }
 }

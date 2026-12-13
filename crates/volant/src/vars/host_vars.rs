@@ -70,7 +70,11 @@ impl HostVars {
 
     /// The tags of the value `key` reads in the layers that hold them.
     pub fn tree(&self, key: &str) -> Option<&crate::tags::TagTree> {
-        self.map.tree(key).or_else(|| self.base.tree(key))
+        // A name of the map answers from the map, untagged or not: the layer under it lost.
+        if self.map.contains_key(key) {
+            return self.map.tree(key);
+        }
+        self.base.tree(key)
     }
 
     /// Whether the value `key` reads came from a managed host.

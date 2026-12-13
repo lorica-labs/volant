@@ -188,8 +188,10 @@ fn a_host_value_reaches_the_rendered_file_as_text() {
     .unwrap();
     store.set_host_fact("h1", "motd", Value::String(payload.clone()));
     let scope = crate::vars::Scope::default();
+    let layers = store.layered_for_host("h1", &scope);
     let vars = HostVars {
-        map: store.layered_for_host("h1", &scope).map,
+        map: layers.map,
+        base: layers.below,
         ..HostVars::default()
     };
     let args = json!({"src": "motd.j2", "dest": "/tmp/motd"});

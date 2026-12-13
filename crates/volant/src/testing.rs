@@ -54,11 +54,19 @@ pub(crate) fn from_host_names(
 ) -> std::collections::BTreeSet<String> {
     let layers = store.layered_for_host(host, scope);
     let held = layers.map.iter().map(|(name, _)| name);
+    let below = layers.below.keys().filter(|name| {
+        !layers.map.contains_key(name.as_str())
+            && layers
+                .below
+                .tree(name)
+                .is_some_and(|tree| crate::tags::is_from_host(tree.own()))
+    });
     let facts = layers
         .facts
         .iter()
         .filter(|(_, v)| **v != Value::Object(Map::new()));
     held.filter(|name| layers.map.is_from_host(name))
+        .chain(below)
         .chain(facts.map(|(name, _)| name))
         .chain(layers.data_lists.iter())
         .cloned()

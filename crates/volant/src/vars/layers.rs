@@ -30,9 +30,10 @@ pub struct Layers {
     pub facts: Arc<Map<String, Value>>,
     /// Which of `shared` list a name from a managed host.
     pub data_lists: Arc<BTreeSet<String>>,
-    /// What is read after `map`, top first: the `vars_files` and `include_vars` values no render
-    /// changes (their `VarsFiles::plain`, the second over the first), then the inventory's
-    /// layers and the role's defaults, as the store holds them.
+    /// What is read after `map`, top first: the host's `set_fact`s and registered results, the
+    /// `vars_files` and `include_vars` values no render changes (their `VarsFiles::plain`, the
+    /// second over the first), then the inventory's layers and the role's defaults, as the store
+    /// holds them.
     pub below: crate::tags::Stack,
 }
 

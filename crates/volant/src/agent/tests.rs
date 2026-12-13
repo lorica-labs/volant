@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use volant_protocol::BlobEncoding;
 
-use super::blobs::DEFLATED;
+use super::blobs::{DEFLATED, frames_kept};
 use super::source::beside_executable;
 
 const EMBEDDED: &[(&str, &[u8])] = &[("volant-agent", b"embedded")];
@@ -265,4 +265,19 @@ async fn a_new_link_carries_no_memory_of_the_link_before_it() {
         second.blobs().seen("ab").is_none(),
         "a new link inherited what the link before it was told"
     );
+}
+
+/// Frames of files that differ per host do not pile up: the table stays under its bound, keeping
+/// the ones sent last.
+#[test]
+fn the_kept_frames_stay_under_their_bound() {
+    forget_frames();
+    let piece = || BlobFrame::raw(vec![0; 8 * 1024 * 1024]);
+    for n in 0..10 {
+        keep_frame(&format!("file-{n}"), piece());
+    }
+    let frames = frames_kept();
+    assert!(frames.iter().map(|(_, len)| len).sum::<usize>() <= 32 * 1024 * 1024);
+    let kept: Vec<&str> = frames.iter().map(|(hash, _)| hash.as_str()).collect();
+    assert_eq!(kept, ["file-6", "file-7", "file-8", "file-9"]);
 }

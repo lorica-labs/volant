@@ -2039,7 +2039,7 @@ fn returned_facts_leave_the_gathered_ones_in_one_copy() {
         .map(|n| (format!("ansible_fact_{n}"), json!(format!("value {n}"))))
         .collect();
     let mut vars = HostVars {
-        facts: Arc::new(gathered.clone()),
+        facts: Arc::new(gathered.clone().into()),
         ..HostVars::default()
     };
     let started = std::time::Instant::now();

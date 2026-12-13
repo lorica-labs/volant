@@ -150,12 +150,12 @@ impl HostVars {
         if names.iter().any(|name| self.shared.contains_key(*name)) {
             let mut shared = Map::clone(&self.shared);
             shared.retain(|name, _| !names.contains(name.as_str()));
-            self.shared = Arc::new(shared);
+            self.shared = Arc::new(shared.into());
         }
         if names.iter().any(|name| self.facts.contains_key(*name)) {
             let mut facts = Map::clone(&self.facts);
             facts.retain(|name, _| !names.contains(name.as_str()));
-            self.facts = Arc::new(facts);
+            self.facts = Arc::new(facts.into());
         }
     }
 

@@ -329,7 +329,8 @@ fn ini_integers_follow_pythons_literal_grammar() {
 fn reading_a_source_grows_linearly_with_its_hosts() {
     use std::fmt::Write as _;
     let time = |hosts: usize| {
-        let mut text = String::from("[web]\n");
+        // Lines before any section: `ungrouped` gets them, then gets them again on reconcile.
+        let mut text = String::new();
         for h in 0..hosts {
             writeln!(text, "h{h} ansible_connection=local").unwrap();
         }

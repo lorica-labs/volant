@@ -232,15 +232,18 @@ impl Inventory {
             .filter(|g| g.name != "all" && g.name != "ungrouped")
             .flat_map(|g| g.hosts.iter().cloned())
             .collect();
-        let alone: Vec<String> = self
-            .hosts
-            .iter()
-            .map(|h| h.name.clone())
-            .filter(|h| !grouped.contains(h))
-            .collect();
         if let Some(ungrouped) = self.groups.iter_mut().find(|g| g.name == "ungrouped") {
             ungrouped.hosts.retain(|h| !grouped.contains(h));
         }
+        // Only the hosts `ungrouped` lacks: asking for one it holds scans its members.
+        let there: HashSet<&String> = self
+            .group("ungrouped")
+            .map(|g| g.hosts.iter().collect())
+            .unwrap_or_default();
+        let alone: Vec<String> = (self.hosts.iter().map(|h| &h.name))
+            .filter(|h| !grouped.contains(*h) && !there.contains(h))
+            .cloned()
+            .collect();
         for name in alone {
             self.add_member(&name, "ungrouped");
         }

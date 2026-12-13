@@ -5,7 +5,6 @@
 //! converting them again at each read cost a walk of every host name per host per task.
 
 use std::ops::{Deref, DerefMut};
-use std::sync::PoisonError;
 
 use serde_json::{Map, Value};
 
@@ -20,18 +19,8 @@ pub struct ReadMap {
 impl ReadMap {
     /// The template value of `name`, which this map holds as `value`.
     pub fn template_value(&self, name: &str, value: &Value) -> minijinja::Value {
-        // Converted under the lock: renders that read the name at once wait for one conversion
-        // instead of each making its own.
-        let mut known = self
-            .converted
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        if let Some(out) = known.get(name) {
-            return out.clone();
-        }
-        let out = crate::template::json_to_template(value);
-        known.insert(name.to_string(), out.clone());
-        out
+        self.converted
+            .get_or_convert(name, || crate::template::json_to_template(value))
     }
 }
 
@@ -67,10 +56,7 @@ impl Deref for ReadMap {
 /// A write drops what was converted: the values it was converted from may change.
 impl DerefMut for ReadMap {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        self.converted
-            .get_mut()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear();
+        self.converted.clear();
         &mut self.values
     }
 }
@@ -89,8 +75,8 @@ mod tests {
         let value = map["groups"].clone();
         let first = map.template_value("groups", &value);
         assert_eq!(map.template_value("groups", &value), first);
-        assert_eq!(map.converted.lock().unwrap().len(), 1);
+        assert!(map.converted.contains("groups"));
         map.insert("x".into(), Value::Null);
-        assert!(map.converted.lock().unwrap().is_empty());
+        assert!(!map.converted.contains("groups"));
     }
 }

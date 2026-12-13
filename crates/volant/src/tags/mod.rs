@@ -12,11 +12,13 @@ use std::sync::{Arc, LazyLock, OnceLock, PoisonError, RwLock};
 
 use indexmap::IndexSet;
 
+mod converted;
 mod entries;
 mod stack;
 mod tagged;
 mod tree;
 
+pub use converted::Converted;
 pub use entries::Entries;
 pub use stack::Stack;
 pub use tagged::{Tagged, top_level};
@@ -182,12 +184,45 @@ impl Tables {
 
 /// The origin `path:line:col`. A line or column of 0 is unknown and left out of the text.
 pub fn origin_at(path: &str, line: u32, col: u32) -> OriginId {
-    tables_mut().origin(Some(path), None, line, col)
+    origin_of(Some(path), None, line, col)
 }
 
 /// An origin known only by its description, such as `<CLI option '-e'>`.
 pub fn origin_described(description: &str) -> OriginId {
-    tables_mut().origin(None, Some(description), 0, 0)
+    origin_of(None, Some(description), 0, 0)
+}
+
+/// An origin as [`Origin`] holds it, borrowed: it hashes as the [`Origin`] it names does.
+#[derive(Hash)]
+struct OriginKey<'a> {
+    path: Option<&'a str>,
+    description: Option<&'a str>,
+    line: u32,
+    col: u32,
+}
+
+impl indexmap::Equivalent<Origin> for OriginKey<'_> {
+    fn equivalent(&self, origin: &Origin) -> bool {
+        self.path == origin.path.as_deref()
+            && self.description == origin.description.as_deref()
+            && self.line == origin.line
+            && self.col == origin.col
+    }
+}
+
+/// The id of an origin, looked up under the read lock: most are known already, and the write
+/// lock would stop every reader of the tables.
+fn origin_of(path: Option<&str>, description: Option<&str>, line: u32, col: u32) -> OriginId {
+    let key = OriginKey {
+        path,
+        description,
+        line,
+        col,
+    };
+    if let Some(id) = tables().origins.get_index_of(&key) {
+        return OriginId(u32::try_from(id).expect("fewer than 2^32 origins"));
+    }
+    tables_mut().origin(path, description, line, col)
 }
 
 /// `str(Origin)` of ansible-core: the path or the description, then `:line` and `:col` when known.

@@ -331,7 +331,7 @@ fn a_hostvars_entry_is_built_once_for_every_render() {
     let second = hosts["h1"].read_view(|_| unreachable!("the render built it"));
     assert!(Arc::ptr_eq(&first.map, &second.map));
     assert!(Arc::ptr_eq(&first.converted, &second.converted));
-    assert!(first.converted.lock().unwrap().contains_key("x"));
+    assert!(first.converted.contains("x"));
 }
 
 /// `ansible_playbook_python` is the controller's Python, beats a variable of the same name and

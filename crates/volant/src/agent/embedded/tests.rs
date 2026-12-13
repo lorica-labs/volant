@@ -89,18 +89,16 @@ fn a_new_cache_directory_is_private() {
 /// absolute and under `HOME` otherwise.
 #[test]
 fn the_cache_directory_follows_xdg_then_home() {
+    let mut env = crate::testing::Env::hold();
     let version = env!("CARGO_PKG_VERSION");
-    let with = |xdg: Option<&str>, home: Option<&str>| {
-        // SAFETY: nextest runs each test in a process of its own, and nothing else in this
-        // one reads the environment while it changes.
-        unsafe {
-            for (var, value) in [("XDG_CACHE_HOME", xdg), ("HOME", home)] {
-                match value {
-                    Some(v) => std::env::set_var(var, v),
-                    None => std::env::remove_var(var),
-                }
+    let mut with = |xdg: Option<&str>, home: Option<&str>| {
+        for (var, value) in [("XDG_CACHE_HOME", xdg), ("HOME", home)] {
+            match value {
+                Some(v) => env.set(var, v),
+                None => env.remove(var),
             }
         }
+
         cache_dir()
     };
 

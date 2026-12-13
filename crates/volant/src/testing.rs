@@ -163,6 +163,105 @@ pub(crate) fn write(dir: &Path, rel: &str, text: &str) -> PathBuf {
     path
 }
 
+/// The process environment, which every test of the crate shares: `cargo test` runs them as
+/// threads of one process. A test that changes it holds this while it runs.
+static ENVIRONMENT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+thread_local! {
+    /// Whether this thread holds [`ENVIRONMENT`] already, for a helper that changes the
+    /// environment inside a test that does too.
+    static HOLDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Variables a test changes, each put back as it was when the guard goes, with the environment
+/// held meanwhile so no other test sees them.
+pub(crate) struct Env {
+    saved: Vec<(String, Option<std::ffi::OsString>)>,
+    held: Option<std::sync::MutexGuard<'static, ()>>,
+}
+
+impl Env {
+    /// The environment, held until the guard goes.
+    pub(crate) fn hold() -> Self {
+        let held = (!HOLDING.get()).then(|| {
+            let guard = ENVIRONMENT
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            HOLDING.set(true);
+            guard
+        });
+        Self {
+            saved: Vec::new(),
+            held,
+        }
+    }
+
+    /// Sets `name` to `value`.
+    pub(crate) fn set(&mut self, name: &str, value: impl AsRef<std::ffi::OsStr>) {
+        self.save(name);
+        // SAFETY: every test that changes the environment holds `ENVIRONMENT`.
+        unsafe { std::env::set_var(name, value) };
+    }
+
+    /// Removes `name`.
+    pub(crate) fn remove(&mut self, name: &str) {
+        self.save(name);
+        // SAFETY: as in `set`.
+        unsafe { std::env::remove_var(name) };
+    }
+
+    fn save(&mut self, name: &str) {
+        if !self.saved.iter().any(|(saved, _)| saved == name) {
+            self.saved.push((name.to_string(), std::env::var_os(name)));
+        }
+    }
+}
+
+impl Drop for Env {
+    fn drop(&mut self) {
+        for (name, value) in self.saved.drain(..).rev() {
+            // SAFETY: as in `set`; the guard still holds `ENVIRONMENT`.
+            match value {
+                Some(value) => unsafe { std::env::set_var(&name, value) },
+                None => unsafe { std::env::remove_var(&name) },
+            }
+        }
+        if self.held.take().is_some() {
+            HOLDING.set(false);
+        }
+    }
+}
+
+thread_local! {
+    static SEARCH_PATH: std::cell::RefCell<Option<std::ffi::OsString>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The `PATH` this thread's test set, if it set one.
+pub(crate) fn search_path() -> Option<std::ffi::OsString> {
+    SEARCH_PATH.with_borrow(Clone::clone)
+}
+
+/// `PATH` for the programs the controller looks up on this thread, until the guard goes.
+#[cfg(unix)]
+pub(crate) struct SearchPath(Option<std::ffi::OsString>);
+
+#[cfg(unix)]
+impl SearchPath {
+    pub(crate) fn set(path: impl AsRef<std::ffi::OsStr>) -> Self {
+        let path = path.as_ref().to_os_string();
+        Self(SEARCH_PATH.with_borrow_mut(|held| held.replace(path)))
+    }
+}
+
+#[cfg(unix)]
+impl Drop for SearchPath {
+    fn drop(&mut self) {
+        let before = self.0.take();
+        SEARCH_PATH.with_borrow_mut(|held| *held = before);
+    }
+}
+
 pub(crate) fn templar() -> Templar {
     Templar::new(std::env::temp_dir())
 }

@@ -162,7 +162,7 @@ fn exit_text(argv: &[String], status: i32, url: &str, shown: &str, tuple: bool) 
 /// The directories `get_bin_path` searches: `PATH`, then the `sbin` ones it adds.
 fn search_path() -> Vec<String> {
     let mut paths: Vec<String> =
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        std::env::split_paths(&crate::dirs::search_path().unwrap_or_default())
             .map(|p| p.display().to_string())
             .filter(|p| !p.is_empty())
             .collect();
@@ -180,7 +180,7 @@ pub(super) fn find(program: &str) -> Option<PathBuf> {
     } else {
         vec![program.to_string()]
     };
-    let paths = std::env::var_os("PATH")
+    let paths = crate::dirs::search_path()
         .map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
         .unwrap_or_default();
     paths

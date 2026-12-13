@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use volant_protocol::BlobEncoding;
 
-use super::blobs::{DEFLATED, frames_kept};
+use super::blobs::{deflates_of, frames_kept};
 use super::source::beside_executable;
 
 const EMBEDDED: &[(&str, &[u8])] = &[("volant-agent", b"embedded")];
@@ -154,15 +154,15 @@ fn bytes_whose_sample_does_not_shrink_skip_the_whole_deflate() {
     let noise: Vec<u8> = (0..32 * 1024u32)
         .flat_map(|n| *blake3::hash(&n.to_le_bytes()).as_bytes())
         .collect();
-    assert_eq!(BlobFrame::packed(noise.clone()), BlobFrame::raw(noise));
-    assert_eq!(DEFLATED.load(std::sync::atomic::Ordering::Relaxed), 0);
-    let text = b"a log line that repeats\n".repeat(40_000);
+    assert_eq!(
+        BlobFrame::packed(noise.clone()),
+        BlobFrame::raw(noise.clone())
+    );
+    assert_eq!(deflates_of(&noise), 0);
+    let text = b"a sampled line that repeats\n".repeat(40_000);
     let packed = BlobFrame::packed(text.clone());
     assert_eq!(packed.encoding, BlobEncoding::Deflate);
-    assert_eq!(
-        DEFLATED.load(std::sync::atomic::Ordering::Relaxed),
-        text.len() as u64
-    );
+    assert_eq!(deflates_of(&text), 1);
 }
 
 /// A blob asked for by many hosts at once is framed once, and every host gets that frame.
@@ -183,10 +183,7 @@ async fn a_blob_sent_to_many_hosts_is_framed_once() {
     }
     assert!(frames.iter().all(|f| Arc::ptr_eq(f, &frames[0])));
     assert_eq!(frames[0].encoding, BlobEncoding::Deflate);
-    assert_eq!(
-        DEFLATED.load(std::sync::atomic::Ordering::Relaxed),
-        text.len() as u64
-    );
+    assert_eq!(deflates_of(&text), 1);
 }
 
 /// An agent that speaks the protocol before this one is refused at the handshake with the

@@ -104,6 +104,7 @@ fn ping_over_fake(extra: Value) -> Option<(Vec<Value>, Value)> {
 /// [`ping_over_fake`] run `runs` times as the items of one task: past one, the link keeps its
 /// connection under `h1` and the bridge releases it after the last; the value is the last run's.
 fn pings_over_fake(extra: Value, runs: usize) -> Option<(Vec<Value>, Value)> {
+    let mut env = crate::testing::Env::hold();
     if let Err(why) = crate::python::PythonBuilder::start() {
         assert!(
             std::env::var_os("VOLANT_PYTHON").is_none(),
@@ -118,8 +119,7 @@ fn pings_over_fake(extra: Value, runs: usize) -> Option<(Vec<Value>, Value)> {
     let python = std::env::var("VOLANT_PYTHON").unwrap_or_else(|_| "python3".into());
     // Both temporary directories inside the test's own: making `~/.ansible/tmp` moves the mtime
     // of a directory another test's union is traced against, which then reads as changed.
-    // nextest gives each test a process of its own, so no other thread reads the variable.
-    unsafe { std::env::set_var("ANSIBLE_LOCAL_TEMP", dir.path().join("local")) };
+    env.set("ANSIBLE_LOCAL_TEMP", dir.path().join("local"));
     let mut vars = json!({
         "inventory_hostname": "h1",
         "ansible_fake_log": log.display().to_string(),

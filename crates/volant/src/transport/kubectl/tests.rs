@@ -14,12 +14,13 @@ fn target(vars: Value) -> ExecTarget {
 /// The exec target of `vars`, with a `kubectl` on `PATH`.
 fn target_of(vars: Value) -> ExecTarget {
     use std::os::unix::fs::PermissionsExt;
+    // The target reads the `K8S_AUTH_*` variables, which another test sets.
+    let _env = crate::testing::Env::hold();
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("kubectl");
     std::fs::write(&file, "#!/bin/sh\n").unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
-    // nextest gives each test a process of its own, so no other thread reads the variable.
-    unsafe { std::env::set_var("PATH", dir.path()) };
+    let _path = crate::testing::SearchPath::set(dir.path());
     let mut vars = vars.as_object().unwrap().clone();
     vars.insert(
         "ansible_connection".into(),
@@ -116,12 +117,12 @@ fn kubectl_flags_follow_the_plugin_order_and_mask_the_secrets() {
 
 #[test]
 fn kubectl_reads_the_environment_below_the_variables() {
-    unsafe {
-        std::env::set_var("K8S_AUTH_NAMESPACE", "fromenv");
-        std::env::set_var("K8S_AUTH_HOST", "https://h:6443");
-        std::env::set_var("K8S_AUTH_SERVER", "https://s:6443");
-        std::env::set_var("K8S_AUTH_POD", "envpod");
-    }
+    let mut env = crate::testing::Env::hold();
+    env.set("K8S_AUTH_NAMESPACE", "fromenv");
+    env.set("K8S_AUTH_HOST", "https://h:6443");
+    env.set("K8S_AUTH_SERVER", "https://s:6443");
+    env.set("K8S_AUTH_POD", "envpod");
+
     let target = target(json!({"ansible_kubectl_pod": "varpod"}));
     assert_eq!(
         target.prefix,
@@ -182,7 +183,7 @@ fn kubectl_local_env_vars_take_a_mapping_or_its_json() {
 
 #[test]
 fn kubectl_missing_from_path_makes_the_target_unavailable() {
-    unsafe { std::env::set_var("PATH", "/nonexistent") };
+    let _path = crate::testing::SearchPath::set("/nonexistent");
     let mut vars = serde_json::Map::new();
     vars.insert(
         "ansible_connection".into(),

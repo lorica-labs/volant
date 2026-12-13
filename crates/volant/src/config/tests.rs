@@ -86,6 +86,7 @@ shadow_coverage = 0.75
 /// switch is refused rather than read as one.
 #[test]
 fn the_volant_section_carries_the_native_modules_switch() {
+    let mut env = crate::testing::Env::hold();
     assert!(
         cfg(
             "[defaults]
@@ -137,29 +138,27 @@ native_modules = maybe
     );
 
     let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("VOLANT_NATIVE_MODULES", "0");
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("VOLANT_NATIVE_MODULES", "0");
+
     assert!(!Config::load().unwrap().native_modules);
-    unsafe { std::env::set_var("VOLANT_NATIVE_MODULES", "maybe") };
+    env.set("VOLANT_NATIVE_MODULES", "maybe");
     let err = Config::load().unwrap_err();
     assert!(
         format!("{err:#}").contains("from 'env: VOLANT_NATIVE_MODULES'"),
         "{err:#}"
     );
-    unsafe { std::env::remove_var("VOLANT_NATIVE_MODULES") };
+    env.remove("VOLANT_NATIVE_MODULES");
     assert!(Config::load().unwrap().native_modules);
-    unsafe {
-        match saved_config {
-            Some(v) => std::env::set_var("ANSIBLE_CONFIG", v),
-            None => std::env::remove_var("ANSIBLE_CONFIG"),
-        }
+    match saved_config {
+        Some(v) => env.set("ANSIBLE_CONFIG", v),
+        None => env.remove("ANSIBLE_CONFIG"),
     }
 }
 
 #[test]
 fn the_vault_settings_come_from_the_file_and_the_environment() {
+    let mut env = crate::testing::Env::hold();
     let c = cfg(
         "[defaults]
 vault_password_file = pw
@@ -182,24 +181,21 @@ vault_password_file = ~/.vault_pass
     }
 
     let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("ANSIBLE_VAULT_PASSWORD_FILE", "/v/pw");
-        std::env::set_var("ANSIBLE_VAULT_IDENTITY_LIST", "x@pw1, y@prompt");
-        std::env::set_var("ANSIBLE_VAULT_ENCRYPT_IDENTITY", "y");
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("ANSIBLE_VAULT_PASSWORD_FILE", "/v/pw");
+    env.set("ANSIBLE_VAULT_IDENTITY_LIST", "x@pw1, y@prompt");
+    env.set("ANSIBLE_VAULT_ENCRYPT_IDENTITY", "y");
+
     let c = Config::load().unwrap();
     assert_eq!(c.vault_password_file, Some(PathBuf::from("/v/pw")));
     assert_eq!(c.vault_identity_list, ["x@pw1", "y@prompt"]);
     assert_eq!(c.vault_encrypt_identity.as_deref(), Some("y"));
-    unsafe {
-        std::env::remove_var("ANSIBLE_VAULT_ENCRYPT_IDENTITY");
-        std::env::remove_var("ANSIBLE_VAULT_PASSWORD_FILE");
-        std::env::remove_var("ANSIBLE_VAULT_IDENTITY_LIST");
-        match saved_config {
-            Some(v) => std::env::set_var("ANSIBLE_CONFIG", v),
-            None => std::env::remove_var("ANSIBLE_CONFIG"),
-        }
+    env.remove("ANSIBLE_VAULT_ENCRYPT_IDENTITY");
+    env.remove("ANSIBLE_VAULT_PASSWORD_FILE");
+    env.remove("ANSIBLE_VAULT_IDENTITY_LIST");
+    match saved_config {
+        Some(v) => env.set("ANSIBLE_CONFIG", v),
+        None => env.remove("ANSIBLE_CONFIG"),
     }
 }
 
@@ -207,6 +203,7 @@ vault_password_file = ~/.vault_pass
 /// are read independently of each other.
 #[test]
 fn the_volant_section_can_turn_connection_sharing_off() {
+    let mut env = crate::testing::Env::hold();
     assert!(cfg("[defaults]\nforks = 3\n", ".").ssh_control_master);
     assert!(!cfg("[volant]\nssh_control_master = 0\n", ".").ssh_control_master);
     assert!(!cfg("[volant]\nssh_control_master = false\n", ".").ssh_control_master);
@@ -215,18 +212,15 @@ fn the_volant_section_can_turn_connection_sharing_off() {
     assert!(cfg("[volant]\nssh_control_master = maybe\n", ".").ssh_control_master);
 
     let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("VOLANT_SSH_CONTROL_MASTER", "0");
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("VOLANT_SSH_CONTROL_MASTER", "0");
+
     assert!(!Config::load().unwrap().ssh_control_master);
-    unsafe { std::env::remove_var("VOLANT_SSH_CONTROL_MASTER") };
+    env.remove("VOLANT_SSH_CONTROL_MASTER");
     assert!(Config::load().unwrap().ssh_control_master);
-    unsafe {
-        match saved_config {
-            Some(v) => std::env::set_var("ANSIBLE_CONFIG", v),
-            None => std::env::remove_var("ANSIBLE_CONFIG"),
-        }
+    match saved_config {
+        Some(v) => env.set("ANSIBLE_CONFIG", v),
+        None => env.remove("ANSIBLE_CONFIG"),
     }
 }
 
@@ -234,6 +228,7 @@ fn the_volant_section_can_turn_connection_sharing_off() {
 /// other word is false, and a variable that is set wins over the file, empty or not.
 #[test]
 fn the_failure_path_switch_reads_the_spellings_of_the_reference() {
+    let mut env = crate::testing::Env::hold();
     assert!(!Config::default().show_task_path_on_failure);
     for (word, on) in [
         ("true", true),
@@ -257,23 +252,22 @@ fn the_failure_path_switch_reads_the_spellings_of_the_reference() {
     std::fs::create_dir_all(&dir).expect("a scratch dir");
     let file = dir.join("ansible.cfg");
     std::fs::write(&file, "[defaults]\nshow_task_path_on_failure = true\n").expect("the file");
-    unsafe { std::env::set_var("ANSIBLE_CONFIG", &file) };
+    env.set("ANSIBLE_CONFIG", &file);
     assert!(Config::load().unwrap().show_task_path_on_failure);
     for (word, on) in [("no", false), ("", false), ("maybe", false), ("T", true)] {
-        unsafe { std::env::set_var("ANSIBLE_SHOW_TASK_PATH_ON_FAILURE", word) };
+        env.set("ANSIBLE_SHOW_TASK_PATH_ON_FAILURE", word);
         assert_eq!(
             Config::load().unwrap().show_task_path_on_failure,
             on,
             "{word:?}"
         );
     }
-    unsafe {
-        std::env::remove_var("ANSIBLE_SHOW_TASK_PATH_ON_FAILURE");
-        match saved_config {
-            Some(v) => std::env::set_var("ANSIBLE_CONFIG", v),
-            None => std::env::remove_var("ANSIBLE_CONFIG"),
-        }
+    env.remove("ANSIBLE_SHOW_TASK_PATH_ON_FAILURE");
+    match saved_config {
+        Some(v) => env.set("ANSIBLE_CONFIG", v),
+        None => env.remove("ANSIBLE_CONFIG"),
     }
+
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -336,28 +330,26 @@ fn keep_remote_files_is_read_from_the_file() {
 /// the agent's cache directory impossible to create. The file arm already refused it.
 #[test]
 fn a_blank_remote_tmp_is_refused_wherever_it_comes_from() {
+    let mut env = crate::testing::Env::hold();
     assert_eq!(
         cfg("[defaults]\nremote_tmp =   \n", ".").remote_tmp,
         DEFAULT_REMOTE_TMP
     );
     let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
     let saved_tmp = std::env::var("ANSIBLE_REMOTE_TMP").ok();
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("ANSIBLE_REMOTE_TMP", "   ");
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("ANSIBLE_REMOTE_TMP", "   ");
+
     assert_eq!(Config::load().unwrap().remote_tmp, DEFAULT_REMOTE_TMP);
-    unsafe { std::env::set_var("ANSIBLE_REMOTE_TMP", "/var/tmp/v") };
+    env.set("ANSIBLE_REMOTE_TMP", "/var/tmp/v");
     assert_eq!(Config::load().unwrap().remote_tmp, "/var/tmp/v");
-    unsafe {
-        match saved_config {
-            Some(v) => std::env::set_var("ANSIBLE_CONFIG", v),
-            None => std::env::remove_var("ANSIBLE_CONFIG"),
-        }
-        match saved_tmp {
-            Some(v) => std::env::set_var("ANSIBLE_REMOTE_TMP", v),
-            None => std::env::remove_var("ANSIBLE_REMOTE_TMP"),
-        }
+    match saved_config {
+        Some(v) => env.set("ANSIBLE_CONFIG", v),
+        None => env.remove("ANSIBLE_CONFIG"),
+    }
+    match saved_tmp {
+        Some(v) => env.set("ANSIBLE_REMOTE_TMP", v),
+        None => env.remove("ANSIBLE_REMOTE_TMP"),
     }
 }
 
@@ -416,50 +408,46 @@ fn a_negative_timeout_is_refused_rather_than_clamped_to_no_limit() {
 /// the origin.
 #[test]
 fn the_environment_arm_refuses_a_non_integer_the_same_way() {
+    let mut env = crate::testing::Env::hold();
     let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
     let saved_forks = std::env::var("ANSIBLE_FORKS").ok();
     let saved_timeout = std::env::var("ANSIBLE_TIMEOUT").ok();
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("ANSIBLE_FORKS", "-1");
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("ANSIBLE_FORKS", "-1");
+
     assert_eq!(Config::load().unwrap().forks, 0);
-    unsafe { std::env::set_var("ANSIBLE_FORKS", "3") };
+    env.set("ANSIBLE_FORKS", "3");
     assert_eq!(Config::load().unwrap().forks, 3);
-    unsafe { std::env::set_var("ANSIBLE_FORKS", "abc") };
+    env.set("ANSIBLE_FORKS", "abc");
     let err = Config::load().unwrap_err();
     assert_eq!(crate::stats::error_code(&err), 5);
     assert!(
         format!("{err:#}").contains("from 'env: ANSIBLE_FORKS'"),
         "{err:#}"
     );
-    unsafe {
-        std::env::set_var("ANSIBLE_FORKS", "3");
-        std::env::set_var("ANSIBLE_TIMEOUT", "abc");
-    }
+    env.set("ANSIBLE_FORKS", "3");
+    env.set("ANSIBLE_TIMEOUT", "abc");
+
     let err = Config::load().unwrap_err();
     assert_eq!(crate::stats::error_code(&err), 5);
     assert!(
         format!("{err:#}").contains("Config 'DEFAULT_TIMEOUT' from 'env: ANSIBLE_TIMEOUT'"),
         "{err:#}"
     );
-    unsafe {
-        std::env::set_var("ANSIBLE_TIMEOUT", "9");
-    }
+    env.set("ANSIBLE_TIMEOUT", "9");
+
     assert_eq!(Config::load().unwrap().timeout, Duration::from_secs(9));
-    unsafe {
-        match saved_config {
-            Some(v) => std::env::set_var("ANSIBLE_CONFIG", v),
-            None => std::env::remove_var("ANSIBLE_CONFIG"),
-        }
-        match saved_forks {
-            Some(v) => std::env::set_var("ANSIBLE_FORKS", v),
-            None => std::env::remove_var("ANSIBLE_FORKS"),
-        }
-        match saved_timeout {
-            Some(v) => std::env::set_var("ANSIBLE_TIMEOUT", v),
-            None => std::env::remove_var("ANSIBLE_TIMEOUT"),
-        }
+    match saved_config {
+        Some(v) => env.set("ANSIBLE_CONFIG", v),
+        None => env.remove("ANSIBLE_CONFIG"),
+    }
+    match saved_forks {
+        Some(v) => env.set("ANSIBLE_FORKS", v),
+        None => env.remove("ANSIBLE_FORKS"),
+    }
+    match saved_timeout {
+        Some(v) => env.set("ANSIBLE_TIMEOUT", v),
+        None => env.remove("ANSIBLE_TIMEOUT"),
     }
 }
 
@@ -547,21 +535,21 @@ fn the_volant_section_picks_the_runtime(
 /// `VOLANT_RUNTIME` wins over the file and is refused the same way.
 #[test]
 fn volant_runtime_in_the_environment_sets_the_mode() {
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("VOLANT_RUNTIME", "managed");
-    }
+    let mut env = crate::testing::Env::hold();
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("VOLANT_RUNTIME", "managed");
+
     assert_eq!(
         Config::load().unwrap().runtime,
         crate::runtime::Mode::Managed
     );
-    unsafe { std::env::set_var("VOLANT_RUNTIME", "maybe") };
+    env.set("VOLANT_RUNTIME", "maybe");
     let err = Config::load().unwrap_err();
     assert!(
         format!("{err:#}").contains("from 'env: VOLANT_RUNTIME'"),
         "{err:#}"
     );
-    unsafe { std::env::remove_var("VOLANT_RUNTIME") };
+    env.remove("VOLANT_RUNTIME");
     assert_eq!(Config::load().unwrap().runtime, crate::runtime::Mode::Auto);
 }
 
@@ -735,15 +723,15 @@ fn the_volant_section_picks_how_a_host_named_source_is_read(
 /// `VOLANT_HOST_NAMED_PATHS` wins over the file and is refused the same way.
 #[test]
 fn volant_host_named_paths_in_the_environment_sets_the_mode() {
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("VOLANT_HOST_NAMED_PATHS", "contained");
-    }
+    let mut env = crate::testing::Env::hold();
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("VOLANT_HOST_NAMED_PATHS", "contained");
+
     assert_eq!(
         Config::load().unwrap().host_named_paths,
         HostNamedPaths::Contained
     );
-    unsafe { std::env::set_var("VOLANT_HOST_NAMED_PATHS", "maybe") };
+    env.set("VOLANT_HOST_NAMED_PATHS", "maybe");
     let err = Config::load().unwrap_err();
     assert!(
         format!("{err:#}").contains(
@@ -751,7 +739,7 @@ fn volant_host_named_paths_in_the_environment_sets_the_mode() {
         ),
         "{err:#}"
     );
-    unsafe { std::env::remove_var("VOLANT_HOST_NAMED_PATHS") };
+    env.remove("VOLANT_HOST_NAMED_PATHS");
     assert_eq!(
         Config::load().unwrap().host_named_paths,
         HostNamedPaths::Allow
@@ -844,10 +832,10 @@ fn the_volant_section_names_the_directories_a_host_named_dest_may_use(
 /// `VOLANT_HOST_NAMED_DEST_DIRS` replaces the file's list and is refused the same way.
 #[test]
 fn volant_host_named_dest_dirs_in_the_environment_sets_the_list() {
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("VOLANT_HOST_NAMED_DEST_DIRS", on_platform("/srv/a:/srv/b"));
-    }
+    let mut env = crate::testing::Env::hold();
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("VOLANT_HOST_NAMED_DEST_DIRS", on_platform("/srv/a:/srv/b"));
+
     assert_eq!(
         Config::load().unwrap().host_named_dest_dirs,
         Some(vec![
@@ -855,12 +843,12 @@ fn volant_host_named_dest_dirs_in_the_environment_sets_the_list() {
             PathBuf::from(on_platform("/srv/b"))
         ])
     );
-    unsafe { std::env::set_var("VOLANT_HOST_NAMED_DEST_DIRS", "") };
+    env.set("VOLANT_HOST_NAMED_DEST_DIRS", "");
     assert_eq!(
         Config::load().unwrap().host_named_dest_dirs,
         Some(Vec::new())
     );
-    unsafe { std::env::set_var("VOLANT_HOST_NAMED_DEST_DIRS", "rel") };
+    env.set("VOLANT_HOST_NAMED_DEST_DIRS", "rel");
     let err = Config::load().unwrap_err();
     assert!(
         format!("{err:#}").contains(&on_platform(
@@ -868,7 +856,7 @@ fn volant_host_named_dest_dirs_in_the_environment_sets_the_list() {
         )),
         "{err:#}"
     );
-    unsafe { std::env::remove_var("VOLANT_HOST_NAMED_DEST_DIRS") };
+    env.remove("VOLANT_HOST_NAMED_DEST_DIRS");
     assert_eq!(Config::load().unwrap().host_named_dest_dirs, None);
 }
 
@@ -1035,6 +1023,7 @@ fn the_callback_settings_are_read_from_defaults() {
 /// The environment beats the file for the four callback settings.
 #[test]
 fn the_callback_settings_are_read_from_the_environment() {
+    let mut env = crate::testing::Env::hold();
     let dirs = crate::testing::path_list(&["/a", "/b"]);
     let names = [
         ("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg"),
@@ -1043,19 +1032,18 @@ fn the_callback_settings_are_read_from_the_environment() {
         ("ANSIBLE_CALLBACK_PLUGINS", dirs.as_str()),
         ("ANSIBLE_LOAD_CALLBACK_PLUGINS", "yes"),
     ];
-    // nextest gives each test a process of its own, so no other thread reads the variables.
     for (name, value) in names {
-        unsafe { std::env::set_var(name, value) };
+        env.set(name, value);
     }
     let callbacks = Config::load().unwrap().callbacks;
     assert_eq!(callbacks.stdout.as_deref(), Some("oneline"));
     assert_eq!(callbacks.enabled, ["timer", "junit"]);
     assert_eq!(callbacks.plugin_dirs.len(), 2);
     assert!(callbacks.adhoc_loads);
-    unsafe { std::env::set_var("ANSIBLE_LOAD_CALLBACK_PLUGINS", "maybe") };
+    env.set("ANSIBLE_LOAD_CALLBACK_PLUGINS", "maybe");
     assert!(Config::load().is_err());
     for (name, _) in names {
-        unsafe { std::env::remove_var(name) };
+        env.remove(name);
     }
 }
 
@@ -1063,6 +1051,7 @@ fn the_callback_settings_are_read_from_the_environment() {
 /// environment, which wins.
 #[test]
 fn pretty_results_is_read_leniently() {
+    let mut env = crate::testing::Env::hold();
     assert_eq!(
         cfg("[defaults]\ncallback_format_pretty = maybe\n", ".")
             .callbacks
@@ -1080,13 +1069,12 @@ fn pretty_results_is_read_leniently() {
         ("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg"),
         ("ANSIBLE_CALLBACK_FORMAT_PRETTY", "true"),
     ];
-    // nextest gives each test a process of its own, so no other thread reads the variables.
     for (name, value) in names {
-        unsafe { std::env::set_var(name, value) };
+        env.set(name, value);
     }
     assert_eq!(Config::load().unwrap().callbacks.pretty_results, Some(true));
     for (name, _) in names {
-        unsafe { std::env::remove_var(name) };
+        env.remove(name);
     }
 }
 
@@ -1110,19 +1098,19 @@ fn json_indent_is_read_as_a_number() {
 /// `ANSIBLE_JSON_INDENT` beats the file and must be a whole number too.
 #[test]
 fn json_indent_is_read_from_the_environment() {
+    let mut env = crate::testing::Env::hold();
     let names = [
         ("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg"),
         ("ANSIBLE_JSON_INDENT", "3"),
     ];
-    // nextest gives each test a process of its own, so no other thread reads the variables.
     for (name, value) in names {
-        unsafe { std::env::set_var(name, value) };
+        env.set(name, value);
     }
     assert_eq!(Config::load().unwrap().callbacks.json_indent, Some(3));
-    unsafe { std::env::set_var("ANSIBLE_JSON_INDENT", "wide") };
+    env.set("ANSIBLE_JSON_INDENT", "wide");
     assert!(Config::load().is_err());
     for (name, _) in names {
-        unsafe { std::env::remove_var(name) };
+        env.remove(name);
     }
 }
 
@@ -1244,6 +1232,7 @@ fn the_run_settings_are_read_from_the_file() {
 /// a blank value leaves the default alone.
 #[test]
 fn the_transport_comes_from_the_file_and_the_environment() {
+    let mut env = crate::testing::Env::hold();
     assert_eq!(Config::default().transport, None);
     assert_eq!(
         cfg("[defaults]\ntransport = local\n", ".")
@@ -1256,31 +1245,30 @@ fn the_transport_comes_from_the_file_and_the_environment() {
         cfg("[ssh_connection]\ntransport = local\n", ".").transport,
         None
     );
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("ANSIBLE_TRANSPORT", " local ");
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("ANSIBLE_TRANSPORT", " local ");
+
     assert_eq!(Config::load().unwrap().transport.as_deref(), Some("local"));
-    unsafe { std::env::set_var("ANSIBLE_TRANSPORT", "") };
+    env.set("ANSIBLE_TRANSPORT", "");
     assert_eq!(Config::load().unwrap().transport, None);
-    unsafe { std::env::remove_var("ANSIBLE_TRANSPORT") };
+    env.remove("ANSIBLE_TRANSPORT");
 }
 
 /// `become_allow_same_user` is off unless the file or the environment turns it on; an unknown
 /// word reads as off.
 #[test]
 fn become_allow_same_user_comes_from_the_file_and_the_environment() {
+    let mut env = crate::testing::Env::hold();
     assert!(!Config::default().become_allow_same_user);
     let on = "[privilege_escalation]\nbecome_allow_same_user = yes\n";
     assert!(cfg(on, ".").become_allow_same_user);
     let unknown = "[privilege_escalation]\nbecome_allow_same_user = maybe\n";
     assert!(!cfg(unknown, ".").become_allow_same_user);
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("ANSIBLE_BECOME_ALLOW_SAME_USER", "1");
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("ANSIBLE_BECOME_ALLOW_SAME_USER", "1");
+
     assert!(Config::load().unwrap().become_allow_same_user);
-    unsafe { std::env::set_var("ANSIBLE_BECOME_ALLOW_SAME_USER", "maybe") };
+    env.set("ANSIBLE_BECOME_ALLOW_SAME_USER", "maybe");
     assert!(!Config::load().unwrap().become_allow_same_user);
-    unsafe { std::env::remove_var("ANSIBLE_BECOME_ALLOW_SAME_USER") };
+    env.remove("ANSIBLE_BECOME_ALLOW_SAME_USER");
 }

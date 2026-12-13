@@ -11,12 +11,13 @@ use crate::transport::{ConnectionKeywords, Transport};
 /// The target of `vars`, with a `session-manager-plugin` on `PATH`.
 fn target(vars: Value) -> SsmTarget {
     use std::os::unix::fs::PermissionsExt;
+    // The target reads the `AWS_*` variables, which another test sets.
+    let _env = crate::testing::Env::hold();
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("session-manager-plugin");
     std::fs::write(&file, "#!/bin/sh\n").unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
-    // nextest gives each test a process of its own, so no other thread reads the variables.
-    unsafe { std::env::set_var("PATH", dir.path()) };
+    let _path = crate::testing::SearchPath::set(dir.path());
     let mut vars = vars.as_object().unwrap().clone();
     vars.insert("ansible_connection".into(), json!("amazon.aws.aws_ssm"));
     match Transport::for_task(
@@ -58,11 +59,11 @@ fn the_instance_is_the_address_unless_its_own_variable_names_one() {
 
 #[test]
 fn credentials_come_from_variables_then_the_environment_and_never_print() {
-    unsafe {
-        std::env::set_var("AWS_ACCESS_KEY_ID", "AKIAFROMENV");
-        std::env::set_var("AWS_DEFAULT_REGION", "eu-west-3");
-        std::env::set_var("AWS_REGION", "eu-west-1");
-    }
+    let mut env = crate::testing::Env::hold();
+    env.set("AWS_ACCESS_KEY_ID", "AKIAFROMENV");
+    env.set("AWS_DEFAULT_REGION", "eu-west-3");
+    env.set("AWS_REGION", "eu-west-1");
+
     let target = target(json!({"ansible_aws_ssm_secret_access_key": "s3cr3t"}));
     let carried: Vec<(&str, &str)> = target
         .credentials
@@ -83,7 +84,7 @@ fn credentials_come_from_variables_then_the_environment_and_never_print() {
 
 #[test]
 fn no_session_manager_plugin_makes_the_host_unreachable_with_the_plugin_s_words() {
-    unsafe { std::env::set_var("PATH", "/nonexistent") };
+    let _path = crate::testing::SearchPath::set("/nonexistent");
     let mut vars = serde_json::Map::new();
     vars.insert("ansible_connection".into(), json!("amazon.aws.aws_ssm"));
     let Transport::Ssm(target) = Transport::for_task(

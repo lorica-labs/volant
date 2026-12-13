@@ -65,6 +65,7 @@ fn module_path_goes_in_front_in_the_reference_order(
 /// configuration to the union the tasks take their payloads from.
 #[test]
 fn the_native_switch_and_facts_reach_the_payloads() {
+    let mut env = crate::testing::Env::hold();
     let core = |name: &str| python::ModuleFacts {
         module_fqn: format!("ansible.modules.{name}"),
         profile: "legacy".into(),
@@ -93,42 +94,30 @@ fn the_native_switch_and_facts_reach_the_payloads() {
             .expect("the union holds it")
             .force_python
     };
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::remove_var("VOLANT_NATIVE_MODULES");
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.remove("VOLANT_NATIVE_MODULES");
+
     let on = Config::load().unwrap();
     assert!(!forced(&on, &[], "stat"));
     assert!(forced(&on, &[], "setup"), "--facts auto");
     assert!(forced(&on, &["--facts", "python"], "setup"));
     assert!(!forced(&on, &["--facts", "native"], "setup"));
-    unsafe { std::env::set_var("VOLANT_NATIVE_MODULES", "0") };
+    env.set("VOLANT_NATIVE_MODULES", "0");
     let off = Config::load().unwrap();
     assert!(forced(&off, &[], "stat"), "VOLANT_NATIVE_MODULES=0");
     assert!(forced(&off, &["--facts", "native"], "setup"));
 }
 
-/// Captures what `f` writes on this process's standard output, at the descriptor.
+/// What the renderers `f` runs write on standard output.
 #[cfg(unix)]
 fn stdout_of(f: impl FnOnce()) -> String {
-    use std::io::Write as _;
-    use std::os::fd::AsRawFd as _;
     let dir = scratch();
     let path = dir.path().join("stdout");
     let file = std::fs::File::create(&path).unwrap();
-    std::io::stdout().flush().unwrap();
-    let saved = unsafe { libc::dup(1) };
-    assert!(saved >= 0);
-    assert!(unsafe { libc::dup2(file.as_raw_fd(), 1) } >= 0);
+    crate::render::STDOUT.set(Some(file));
     f();
-    std::io::stdout().flush().unwrap();
-    unsafe {
-        libc::dup2(saved, 1);
-        libc::close(saved);
-    }
-    let text = std::fs::read_to_string(&path).unwrap();
-    std::fs::remove_file(&path).unwrap();
-    text
+    crate::render::STDOUT.set(None);
+    std::fs::read_to_string(&path).unwrap()
 }
 
 /// `--profile` adds nothing to standard output, and `VOLANT_PROFILE_JSON` gets the profile
@@ -136,6 +125,7 @@ fn stdout_of(f: impl FnOnce()) -> String {
 #[cfg(unix)]
 #[test]
 fn the_profile_stays_off_stdout_and_lands_in_its_file() {
+    let mut env = crate::testing::Env::hold();
     let dir_guard = scratch();
     let dir = dir_guard.path().to_path_buf();
     std::fs::create_dir_all(&dir).unwrap();
@@ -150,10 +140,9 @@ fn the_profile_stays_off_stdout_and_lands_in_its_file() {
     )
     .unwrap();
     let json = dir.join("profile.jsonl");
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("VOLANT_PROFILE_JSON", &json);
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("VOLANT_PROFILE_JSON", &json);
+
     let playbook_arg = playbook.display().to_string();
     let args = |extra: &[&str]| {
         PlaybookArgs::try_parse_from(
@@ -187,6 +176,7 @@ fn the_profile_stays_off_stdout_and_lands_in_its_file() {
 /// line, the times and the byte counts of answers that carry times left out.
 #[cfg(unix)]
 fn counters_of(hosts: &[&str], playbook: &str, forks: &str) -> serde_json::Value {
+    let mut env = crate::testing::Env::hold();
     let dir_guard = scratch();
     let dir = dir_guard.path().to_path_buf();
     std::fs::create_dir_all(&dir).unwrap();
@@ -202,11 +192,10 @@ fn counters_of(hosts: &[&str], playbook: &str, forks: &str) -> serde_json::Value
     // The workspace's binaries, the agent's included, are built beside this test's `deps/`.
     let exe = std::env::current_exe().unwrap();
     let agents = exe.parent().and_then(std::path::Path::parent).unwrap();
-    unsafe {
-        std::env::set_var("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
-        std::env::set_var("VOLANT_PROFILE_JSON", &json);
-        std::env::set_var("VOLANT_AGENT_DIR", agents);
-    }
+    env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
+    env.set("VOLANT_PROFILE_JSON", &json);
+    env.set("VOLANT_AGENT_DIR", agents);
+
     let (inventory, site) = (inventory.display().to_string(), site.display().to_string());
     let args = ["volant", "--no-color", "-i", &inventory, "-f", forks, &site];
     assert_eq!(run(PlaybookArgs::try_parse_from(args).unwrap()), 0);
@@ -223,6 +212,7 @@ fn counters_of(hosts: &[&str], playbook: &str, forks: &str) -> serde_json::Value
 #[cfg(unix)]
 #[test]
 fn the_counters_end_the_profile_and_ignore_the_forks() {
+    let mut env = crate::testing::Env::hold();
     let hosts = ["h1", "h2", "h3"];
     let playbook = "- hosts: all
   gather_facts: false
@@ -243,9 +233,8 @@ fn the_counters_end_the_profile_and_ignore_the_forks() {
     let dir_guard = scratch();
     let site = dir_guard.path().join("site.yml");
     std::fs::write(&site, playbook).unwrap();
-    unsafe {
-        std::env::remove_var("VOLANT_PROFILE_JSON");
-    }
+    env.remove("VOLANT_PROFILE_JSON");
+
     let site = site.display().to_string();
     let args = PlaybookArgs::try_parse_from(["volant", "--no-color", site.as_str()]).unwrap();
     let plain = stdout_of(|| assert_eq!(run(args), 0));

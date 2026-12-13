@@ -71,12 +71,12 @@ fn a_password_is_never_shown(#[case] url: &str, #[case] shown: &str) {
     assert_eq!(redact(url), shown);
 }
 
-/// nextest runs each test in a process of its own, so the empty `PATH` stays in this one.
+/// A `PATH` without `git` is named in the failure.
 #[cfg(unix)]
 #[test]
 fn a_missing_git_says_so() {
     use super::git::checkout;
-    unsafe { std::env::set_var("PATH", "/nonexistent") };
+    let _path = crate::testing::SearchPath::set("/nonexistent");
     if std::path::Path::new("/usr/sbin/git").exists() || std::path::Path::new("/sbin/git").exists()
     {
         return;

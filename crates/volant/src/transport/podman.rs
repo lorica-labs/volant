@@ -56,7 +56,7 @@ pub(super) fn target(
     let executable = text(&PODMAN_EXECUTABLE)
         .or_else(|| defaults.plugins.podman.executable.clone())
         .unwrap_or_else(|| "podman".to_string());
-    let found = program(&executable, std::env::var_os("PATH").as_deref());
+    let found = program(&executable, crate::dirs::search_path().as_deref());
     let podman = found
         .as_ref()
         .map_or_else(|| executable.clone(), |path| path.display().to_string());

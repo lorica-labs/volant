@@ -10,8 +10,7 @@ fn target(vars: Value) -> ExecTarget {
     let buildah = dir.path().join("buildah");
     std::fs::write(&buildah, "#!/bin/sh\n").unwrap();
     std::fs::set_permissions(&buildah, std::fs::Permissions::from_mode(0o755)).unwrap();
-    // nextest gives each test a process of its own, so no other thread reads the variable.
-    unsafe { std::env::set_var("PATH", dir.path()) };
+    let _path = crate::testing::SearchPath::set(dir.path());
     let mut vars = vars.as_object().unwrap().clone();
     vars.insert(
         "ansible_connection".into(),

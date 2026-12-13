@@ -156,7 +156,7 @@ pub(super) fn target(
             .into_iter()
             .map(std::path::PathBuf::from)
             .chain(
-                std::env::var_os("PATH")
+                crate::dirs::search_path()
                     .map(|path| {
                         std::env::split_paths(&path)
                             .map(|dir| dir.join("session-manager-plugin"))

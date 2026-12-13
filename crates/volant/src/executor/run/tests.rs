@@ -4560,6 +4560,7 @@ fn a_gathered_fact_is_data_and_moves_nothing_it_should_not() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_real_link_s_stop_batch_forward_reaches_the_agent() {
+    let mut env = crate::testing::Env::hold();
     let marker = format!("40.{}", std::process::id());
     // The lib test binary lives in target/<profile>/deps/; the workspace's other binaries,
     // volant-agent included, are built one level up, in target/<profile>/ itself.
@@ -4569,20 +4570,9 @@ async fn a_real_link_s_stop_batch_forward_reaches_the_agent() {
         .and_then(Path::parent)
         .expect("deps/ has a parent")
         .to_path_buf();
-    let saved = std::env::var("VOLANT_AGENT_DIR").ok();
-    // SAFETY: nothing else in this process reads or writes this variable concurrently -
-    // `AgentSource::discover` runs synchronously between the two lines that set and restore
-    // it, and nextest gives every test its own process.
-    unsafe {
-        std::env::set_var("VOLANT_AGENT_DIR", &agent_dir);
-    }
-    // Caught so the restore below runs even when `discover` panics, then re-raised.
-    let source = std::panic::catch_unwind(AgentSource::discover);
-    match saved {
-        Some(v) => unsafe { std::env::set_var("VOLANT_AGENT_DIR", v) },
-        None => unsafe { std::env::remove_var("VOLANT_AGENT_DIR") },
-    }
-    let source = source.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+    env.set("VOLANT_AGENT_DIR", &agent_dir);
+    let source = AgentSource::discover();
+    drop(env);
 
     let mut vars = Map::new();
     vars.insert("ansible_connection".to_string(), json!("local"));
@@ -5308,16 +5298,15 @@ fn the_pause_doubles_from_one_second_up_to_twelve() {
 /// Real agents on the local connection, found the way the other real-link test finds them.
 #[cfg(unix)]
 fn local_agents() -> (AgentSource, ConnectionDefaults) {
+    let mut env = crate::testing::Env::hold();
     let exe = std::env::current_exe().expect("this test's own binary path");
     let agent_dir = exe
         .parent()
         .and_then(Path::parent)
         .expect("deps/ has a parent")
         .to_path_buf();
-    // SAFETY: nextest gives every test its own process, and nothing else here reads it.
-    unsafe {
-        std::env::set_var("VOLANT_AGENT_DIR", &agent_dir);
-    }
+    env.set("VOLANT_AGENT_DIR", &agent_dir);
+
     let defaults = ConnectionDefaults {
         remote_user: None,
         connection: None,

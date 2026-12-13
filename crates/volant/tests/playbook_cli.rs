@@ -2614,9 +2614,19 @@ use volant::keywords::{
 const PROBE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// A directory for generated probes, emptied first so a previous run cannot answer for this one.
-fn probe_dir(kind: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("volant-probe-{kind}-{}", std::process::id()));
+/// A fresh directory under the temporary one, named after `kind`, this process and a number:
+/// the cases of one test share their name and run side by side.
+fn numbered_dir(kind: &str) -> std::path::PathBuf {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let pid = std::process::id();
+    let dir = std::env::temp_dir().join(format!("volant-{kind}-{pid}-{n}"));
     let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+fn probe_dir(kind: &str) -> std::path::PathBuf {
+    let dir = numbered_dir(&format!("probe-{kind}"));
     std::fs::create_dir_all(&dir).expect("a probe directory");
     dir
 }
@@ -5294,8 +5304,7 @@ fn an_unreachable_delegate_is_the_delegating_hosts_failure() {
 /// creates a marker, and a local inventory. The marker is what the trust tests assert on: it is
 /// the effect of the expression, not the text a snapshot would show.
 fn trust_dir(name: &str, hosts: &str) -> (std::path::PathBuf, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("volant-trust-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = numbered_dir(&format!("trust-{name}"));
     std::fs::create_dir_all(&dir).expect("a temp dir");
     let marker = dir.join("marker");
     std::fs::write(

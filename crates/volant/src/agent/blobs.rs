@@ -53,17 +53,28 @@ impl BlobFrame {
         {
             return BlobFrame::raw(raw);
         }
-        #[cfg(test)]
-        DEFLATED.fetch_add(raw.len() as u64, std::sync::atomic::Ordering::Relaxed);
+        #[cfg(all(test, unix))]
+        DEFLATED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(blake3::hash(&raw));
         let deflated = volant_protocol::encoding::deflate(&raw);
         BlobFrame::smaller(raw, deflated)
     }
 }
 
-/// How many bytes [`BlobFrame::packed`] deflated whole, so a test can tell a deflate that ran
-/// from one that was skipped or shared.
-#[cfg(test)]
-pub(super) static DEFLATED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// The bytes [`BlobFrame::packed`] deflated whole, by hash, so a test can tell a deflate that ran
+/// from one that was skipped or shared while other tests deflate their own.
+#[cfg(all(test, unix))]
+static DEFLATED: Mutex<Vec<blake3::Hash>> = Mutex::new(Vec::new());
+
+/// How many times [`BlobFrame::packed`] deflated `raw` whole.
+#[cfg(all(test, unix))]
+pub(super) fn deflates_of(raw: &[u8]) -> usize {
+    let hash = blake3::hash(raw);
+    let held = DEFLATED.lock().unwrap_or_else(PoisonError::into_inner);
+    held.iter().filter(|h| **h == hash).count()
+}
 
 /// One blob's frame, made by the first caller that needs it while the others wait for it.
 type Slot = Arc<OnceLock<Result<Arc<BlobFrame>, String>>>;

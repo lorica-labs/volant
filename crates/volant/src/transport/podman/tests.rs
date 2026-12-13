@@ -34,8 +34,7 @@ fn target(vars: Value, defaults: &ConnectionDefaults) -> ExecTarget {
 #[test]
 fn the_command_line_follows_the_plugin_s_source() {
     let dir = fake_podman();
-    // nextest gives each test a process of its own, so no other thread reads the variable.
-    unsafe { std::env::set_var("PATH", dir.path()) };
+    let _path = crate::testing::SearchPath::set(dir.path());
     let podman = dir.path().join("podman").display().to_string();
     let target = target(
         json!({

@@ -102,8 +102,7 @@ fn target(
 fn each_option_is_read_from_its_variables_over_the_settings() {
     let dir = fake_docker();
     let path = std::env::join_paths([dir.path()]).unwrap();
-    // nextest gives each test a process of its own, so no other thread reads the variable.
-    unsafe { std::env::set_var("PATH", &path) };
+    let _path = crate::testing::SearchPath::set(&path);
     let docker = dir.path().join("docker").display().to_string();
     let defaults = ConnectionDefaults {
         remote_user: Some("from-cli".into()),
@@ -200,8 +199,7 @@ fn a_controller_without_docker_says_so() {
 /// pre-flight agree on every machine; the link is what fails.
 #[test]
 fn a_controller_without_docker_fails_the_link_not_the_lookup() {
-    // nextest gives each test a process of its own, so no other thread reads the variable.
-    unsafe { std::env::set_var("PATH", "/nonexistent") };
+    let _path = crate::testing::SearchPath::set("/nonexistent");
     let target = target(json!({}), &crate::testing::defaults()).unwrap();
     assert_eq!(
         target.unavailable.as_deref(),

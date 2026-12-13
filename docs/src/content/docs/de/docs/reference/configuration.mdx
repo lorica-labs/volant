@@ -1,5 +1,5 @@
 ---
-sourceHash: e132acacfa0b
+sourceHash: 5a8299408d3d
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -94,6 +94,18 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 
 <Option name="show_task_path_on_failure" id="defaults-show-task-path-on-failure" default="false" env="ANSIBLE_SHOW_TASK_PATH_ON_FAILURE">
   Gibt `task path: <file>:<line>` vor der `fatal:`-Zeile eines fehlgeschlagenen Tasks aus. Ab `-vv` folgt die Zeile ohnehin jedem Task-Banner, hier ändert es also nichts. Die `failed:`-Zeile eines Schleifenelements und ein nicht erreichbarer Host erhalten keine Pfadzeile. Wie in Ansible schalten `y`, `yes`, `on`, `true`, `t` und `1` es in jeder Schreibweise ein, und jedes andere Wort, auch eine leere Variable, lässt es aus.
+</Option>
+
+<Option name="display_failed_stderr" id="defaults-display-failed-stderr" default="false" env="ANSIBLE_DISPLAY_FAILED_STDERR">
+  Schreibt die Zeilen `fatal:` und `failed:` fehlgeschlagener oder nicht erreichbarer Hosts samt dem `[ERROR]`-Block darüber auf die Standardfehlerausgabe. Die Zeile `...ignoring` und alles andere bleiben auf der Standardausgabe. Wie in Ansible lesen die Callbacks `minimal` und `oneline` diese Option nicht.
+</Option>
+
+<Option name="check_mode_markers" id="defaults-check-mode-markers" default="false" env="ANSIBLE_CHECK_MODE_MARKERS">
+  Kennzeichnet den Check-Modus in der Ausgabe: mit `--check` steht `DRY RUN` vor dem ersten Play und nach der Zusammenfassung, und ` [CHECK MODE]` folgt dem Banner eines Plays, Tasks oder Handlers, der im Check-Modus läuft.
+</Option>
+
+<Option name="show_per_host_start" id="defaults-show-per-host-start" default="false" env="ANSIBLE_SHOW_PER_HOST_START">
+  Gibt unter jedem Task- und Handler-Banner für jeden Host, auf dem der Task startet, ` [started TASK: <Name> on <Host>]` aus, auch für übersprungene Hosts.
 </Option>
 
 <Option name="force_color" id="defaults-force-color" default="false" env="ANSIBLE_FORCE_COLOR">

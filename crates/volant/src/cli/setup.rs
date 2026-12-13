@@ -33,7 +33,7 @@ pub(super) fn set_up(
     let config = crate::runtime::resolve::configured(Config::load()?);
     out.set_path_on_failure(config.show_task_path_on_failure);
     let shows = &config.display;
-    out.set_display(shows.skipped_hosts, shows.ok_hosts, shows.args_to_stdout);
+    out.set_display(shows, args.check);
     crate::render::set_codes(&shows.colors);
     playbook::set_deprecation_warnings(config.deprecation_warnings);
     crate::template::set_allow_broken_conditionals(config.allow_broken_conditionals);

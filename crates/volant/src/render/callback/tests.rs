@@ -67,7 +67,7 @@ fn a_callback_is_known_by_its_short_and_its_full_name(
 fn only_the_default_callback_prints_banners_items_and_the_recap(#[case] callback: StdoutCallback) {
     let item = result(json!({"msg": "a"}));
     let text = printed(Some(callback), 0, |out| {
-        out.play("p");
+        out.play_marked("p", "");
         out.task("t");
         out.set_action("debug");
         out.retrying("h1", "t", 2, &item, false);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Banners and result lines.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use tokio::sync::watch;
 
@@ -43,6 +43,74 @@ pub(super) fn header_for(
     );
 }
 
+/// The banner of a step the batch reaches together, named against `host`, and the lines
+/// `show_per_host_start` puts under it: every host of the batch the step is for, or the first of
+/// them for a step that runs once. A handler's hosts are the ones notified, so theirs are written
+/// as each starts (see [`handler_started`]), and `meta` has none.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what a banner reads: the step, the hosts it is for and the terminal"
+)]
+pub(super) fn step_banner(
+    step: &Step,
+    index: usize,
+    host: &str,
+    plan: &PlayPlan,
+    progress_tx: &watch::Sender<Progress>,
+    state: &RunState,
+    names: &HashMap<(String, usize), String>,
+    play_hosts: &[String],
+    gone: &HashSet<String>,
+    out: &mut Renderer,
+) {
+    let live = progress_tx.borrow().clone();
+    let spoken = names.get(&(host.to_string(), index));
+    let name = task_name(step, host, plan, &live, state, spoken);
+    header(step, &name, out);
+    if !out.says_host_starts()
+        || matches!(step.kind, StepKind::Handler(_))
+        || step.task.module.rsplit('.').next() == Some("meta")
+    {
+        return;
+    }
+    let running = play_hosts.iter().filter(|host| {
+        !gone.contains(*host)
+            && !state.failed_hosts.contains(*host)
+            && step.hosts.as_ref().is_none_or(|only| only.contains(host))
+    });
+    let count = if step.task.bypasses_host_loop() {
+        1
+    } else {
+        play_hosts.len()
+    };
+    for host in running.take(count) {
+        out.host_started(false, &name, host);
+    }
+}
+
+/// `show_per_host_start` for a host that starts the handler `step`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what a handler's name reads, and the terminal"
+)]
+pub(super) fn handler_started(
+    step: &Step,
+    index: usize,
+    host: &str,
+    plan: &PlayPlan,
+    progress_tx: &watch::Sender<Progress>,
+    state: &RunState,
+    names: &HashMap<(String, usize), String>,
+    out: &mut Renderer,
+) {
+    if matches!(step.kind, StepKind::Handler(_)) && out.says_host_starts() {
+        let live = progress_tx.borrow().clone();
+        let spoken = names.get(&(host.to_string(), index));
+        let name = task_name(step, host, plan, &live, state, spoken);
+        out.host_started(true, &name, host);
+    }
+}
+
 /// The banner one step gets: a handler says so, measured - `RUNNING HANDLER [second handler]`
 /// where an ordinary task says `TASK [...]`.
 pub(super) fn header(step: &Step, name: &str, out: &mut Renderer) {
@@ -67,6 +135,7 @@ fn announce(step: &Step, name: &str, once: bool, out: &mut Renderer) {
             .join(", ")
     });
     out.task_args(args.as_deref());
+    out.task_check_mode(step.task.check_mode.as_ref());
     match step.kind {
         StepKind::Handler(_) => out.handler(name),
         _ => out.task(name),

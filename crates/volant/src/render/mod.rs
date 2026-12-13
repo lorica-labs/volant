@@ -295,19 +295,20 @@ impl Renderer {
         let _ = writeln!(self.out, "\n{text} {}", "*".repeat(stars));
     }
 
-    pub fn play(&mut self, name: &str) {
+    fn play_marked(&mut self, name: &str, marker: &str) {
         self.junit(|junit| junit.play(name));
-        self.banner(&format!("PLAY [{name}]"));
+        self.banner(&format!("PLAY [{name}]{marker}"));
     }
 
     /// The banner of `play`: its name, or no name at all for a play whose `hosts` rendered to
     /// `none`, which the reference prints without brackets.
     pub fn play_of(&mut self, play: &crate::playbook::Play) {
         self.json_play(&play.name, play.origin.as_ref());
+        let marker = self.play_marker(play.check_mode.as_ref());
         if play.nameless {
-            self.banner("PLAY");
+            self.banner(&format!("PLAY{marker}"));
         } else {
-            self.play(&play.name);
+            self.play_marked(&play.name, marker);
         }
         self.hear_play(play);
     }
@@ -326,6 +327,7 @@ impl Renderer {
             self.verbose(2, &line);
         }
         if self.verbosity < 2 {
+            self.dry_run();
             return;
         }
         // The banner and the options are the `default` callback's; the count is the command's.
@@ -339,6 +341,7 @@ impl Renderer {
                 self.verbose(4, line);
             }
         }
+        self.dry_run();
         self.verbose(2, &format!("{plays} plays in {}", file.display()));
     }
 

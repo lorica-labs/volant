@@ -28,13 +28,15 @@ pub(in crate::executor) mod reason;
 mod types;
 
 use arrivals::{Arrivals, arrivals};
-use display::{arrived, header, header_for, hear_section, report_result, switch_header};
+use display::{
+    arrived, handler_started, header_for, hear_section, report_result, step_banner, switch_header,
+};
 use events::{
-    Held, answer, book, debug_ask, debugging, show_now, shows_a_line, step_of, streams,
-    unreachable_ask, unreachable_left, verdict,
+    Held, answer, book, debug_ask, debugging, host_finished, show_now, shows_a_line, step_of,
+    streams, unreachable_ask, unreachable_left, verdict,
 };
 use meta::{MetaContext, apply_meta};
-use publish::{Coordinator, Frontier, Rendering, keep_links, take_links, task_name};
+use publish::{Coordinator, Frontier, Rendering, keep_links, take_links};
 pub(in crate::executor) use publish::{escalated_links, render_name};
 pub use types::Progress;
 pub(in crate::executor) use types::{BatchEnd, Event, LostItem, MetaEffect, Shade, already_ran};
@@ -307,9 +309,7 @@ pub(super) async fn run_batch(
         macro_rules! step_header {
             ($host:expr) => {
                 if !header_shown {
-                    let live = progress_tx.borrow().clone();
-                    let spoken = names.get(&($host.to_string(), index));
-                    header(&step, &task_name(&step, $host, &plan, &live, state, spoken), out);
+                    step_banner(&step, index, $host, &plan, &progress_tx, state, &names, &play_hosts, &gone, out);
                     header_shown = true; if started.contains_key(&index) { headed.insert(index); }
                 }
             };
@@ -467,6 +467,18 @@ pub(super) async fn run_batch(
                         if at == index && starter == *host {
                             step_header!(host);
                         }
+                        if at == index {
+                            handler_started(
+                                &step,
+                                index,
+                                &starter,
+                                &plan,
+                                &progress_tx,
+                                state,
+                                &names,
+                                out,
+                            );
+                        }
                     }
                     Some(Event::Started { .. }) => {}
                     Some(Event::Include {
@@ -505,26 +517,9 @@ pub(super) async fn run_batch(
                         }
                         coordinator.publish(&state.failed_hosts, &plan.steps().steps);
                     }
-                    Some(Event::Finished {
-                        host,
-                        failed,
-                        forgiven,
-                        silent_failure,
-                        links,
-                    }) => {
-                        if silent_failure {
-                            stats.failed_unreported(&host);
-                        }
-                        if forgiven {
-                            stats.clear_errors(&host, true);
-                            state.failed_hosts.remove(&host);
-                        }
-                        if round.files_failure(&host, failed) {
-                            // The host is leaving the run for good: keeping its connection open
-                            // would just idle until the run ends.
-                            state.failed_hosts.insert(host.clone());
-                        }
-                        keep_links(&mut state.links, links, failed, &options.local).await;
+                    Some(finished @ Event::Finished { .. }) => {
+                        let host =
+                            host_finished(finished, stats, state, &mut round, &options.local).await;
                         gone.insert(host);
                         coordinator.publish(&state.failed_hosts, &plan.steps().steps);
                     }

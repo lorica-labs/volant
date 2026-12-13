@@ -95,6 +95,18 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
   Print `task path: <file>:<line>` before the `fatal:` line of a failed task. From `-vv` the line already follows every task banner, so this changes nothing there. A loop item's `failed:` line and an unreachable host get no path line. As in Ansible, `y`, `yes`, `on`, `true`, `t` and `1` turn it on in any case, and any other word, an empty variable included, leaves it off.
 </Option>
 
+<Option name="display_failed_stderr" id="defaults-display-failed-stderr" default="false" env="ANSIBLE_DISPLAY_FAILED_STDERR">
+  Send the `fatal:` and `failed:` lines of failed and unreachable hosts, and the `[ERROR]` block above them, to standard error. The `...ignoring` line and everything else stay on standard output. As in Ansible, the `minimal` and `oneline` callbacks do not read it.
+</Option>
+
+<Option name="check_mode_markers" id="defaults-check-mode-markers" default="false" env="ANSIBLE_CHECK_MODE_MARKERS">
+  Mark check mode in the output: `DRY RUN` before the first play and after the recap under `--check`, and ` [CHECK MODE]` after the banner of a play, task or handler that runs in check mode.
+</Option>
+
+<Option name="show_per_host_start" id="defaults-show-per-host-start" default="false" env="ANSIBLE_SHOW_PER_HOST_START">
+  Under each task and handler banner, print ` [started TASK: <name> on <host>]` for every host the task starts on, a skipped one included.
+</Option>
+
 <Option name="force_color" id="defaults-force-color" default="false" env="ANSIBLE_FORCE_COLOR">
   Colour the output even when it is not a terminal, as CI logs need. It wins over `nocolor`, `ANSIBLE_NOCOLOR` and `NO_COLOR`; only `--no-color` wins over it. In a diff, only the lines Ansible's `difflib` made from `before` and `after` are coloured.
 </Option>

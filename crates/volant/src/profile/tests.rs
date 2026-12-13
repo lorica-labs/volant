@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The counters and the repeat tables are process statics, which these tests change: they rely on
-// nextest running every test in a process of its own.
 use super::*;
 use crate::testing::scratch;
 
@@ -59,6 +57,7 @@ fn filled() -> Profile {
 /// hand-back reasons.
 #[test]
 fn the_table_has_a_line_per_phase_and_per_module_and_path() {
+    counters::own_counters();
     let table = filled().render();
     let expected = "\
 PROFILE
@@ -80,6 +79,7 @@ counters
 /// that fit.
 #[test]
 fn a_host_s_figures_cannot_overflow_the_sum() {
+    counters::own_counters();
     let profile = Profile::default();
     profile.task(record("h1", "stat", Some(ran(ExecPath::Native, u64::MAX))));
     profile.task(record("h1", "stat", Some(ran(ExecPath::Native, u64::MAX))));
@@ -91,6 +91,7 @@ fn a_host_s_figures_cannot_overflow_the_sum() {
 /// natives were on; then the phases; then one line per task, `ran` spread into it.
 #[test]
 fn the_json_starts_with_the_natives_and_has_a_line_per_task() {
+    counters::own_counters();
     let dir_guard = scratch();
     let dir = dir_guard.path().to_path_buf();
     std::fs::create_dir_all(&dir).unwrap();
@@ -132,6 +133,7 @@ fn the_json_starts_with_the_natives_and_has_a_line_per_task() {
 /// The counters come by name in declaration order, and the table carries them.
 #[test]
 fn the_counters_are_named_in_declaration_order() {
+    counters::own_counters();
     count(Counter::RenderWhen, 2);
     count(Counter::WireInBytes, 9);
     let all = counters();
@@ -147,6 +149,7 @@ fn the_counters_are_named_in_declaration_order() {
 /// or another step is not.
 #[test]
 fn a_text_rendered_again_for_one_step_and_host_is_a_repeat() {
+    counters::own_counters();
     track_repeats(true);
     for (task, host) in [(3, "h1"), (3, "h1"), (3, "h2"), (4, "h1")] {
         note_render(task, host, "{{ x }}");
@@ -174,6 +177,7 @@ fn a_text_rendered_again_for_one_step_and_host_is_a_repeat() {
 /// Without tracking nothing is kept but the counters themselves.
 #[test]
 fn nothing_but_the_counters_is_kept_without_tracking() {
+    counters::own_counters();
     note_render(1, "h1", "{{ x }}");
     note_render(1, "h1", "{{ x }}");
     bridge_call("to_yaml", 40);

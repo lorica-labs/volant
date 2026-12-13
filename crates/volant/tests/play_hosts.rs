@@ -32,9 +32,12 @@ fn run(name: &str, playbook: &str, args: &[&str]) -> (i32, String, String) {
 }
 
 fn fresh(name: &str, playbook: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("volant-play-hosts-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("the directory is made");
+    // Unique for each call: the cases of one test run at once, in one process under `cargo test`.
+    let dir = tempfile::Builder::new()
+        .prefix(&format!("volant-play-hosts-{name}-"))
+        .tempdir()
+        .expect("the directory is made")
+        .keep();
     std::fs::write(dir.join("inventory.ini"), INVENTORY).expect("the inventory is written");
     std::fs::write(dir.join("site.yml"), playbook).expect("the playbook is written");
     dir

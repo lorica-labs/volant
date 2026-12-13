@@ -38,6 +38,17 @@ fn the_fake_server_answers_every_recorded_request(
     assert_eq!(server.log(), case.requests, "{name}");
 }
 
+/// `text` without what a listing says about `/etc/ansible/roles`, which is the host's: a heading
+/// where the directory exists, a warning where it does not.
+fn without_system_roles(text: &str) -> String {
+    text.split_inclusive('\n')
+        .filter(|line| {
+            let line = line.trim_end();
+            line != "# /etc/ansible/roles" && !line.ends_with("/etc/ansible/roles does not exist.")
+        })
+        .collect()
+}
+
 /// `volant galaxy` against one case: the same exit code, output, requests and installed files.
 #[rstest]
 fn a_galaxy_case_matches_the_reference(
@@ -113,8 +124,16 @@ fn a_galaxy_case_matches_the_reference(
         format!("{:?}", out.status.code()),
         format!("{:?}", Some(case.rc)),
     );
-    differ("stdout", text(&out.stdout), case.stdout.clone());
-    differ("stderr", text(&out.stderr), case.stderr.clone());
+    differ(
+        "stdout",
+        without_system_roles(&text(&out.stdout)),
+        without_system_roles(&case.stdout),
+    );
+    differ(
+        "stderr",
+        without_system_roles(&text(&out.stderr)),
+        without_system_roles(&case.stderr),
+    );
     differ(
         "requests",
         format!("{:?}", &server.log()[seen..]),

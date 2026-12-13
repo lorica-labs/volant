@@ -70,12 +70,25 @@ impl fmt::Debug for Secrets {
     }
 }
 
-static RUN_SECRETS: RwLock<Option<Arc<Secrets>>> = RwLock::new(None);
+type RunSecrets = RwLock<Option<Arc<Secrets>>>;
+
+#[cfg(not(test))]
+fn run_slot() -> &'static RunSecrets {
+    static RUN_SECRETS: RunSecrets = RwLock::new(None);
+    &RUN_SECRETS
+}
+
+/// Each test thread has its own secrets, so that one test's vault password is not another's.
+#[cfg(test)]
+fn run_slot() -> &'static RunSecrets {
+    thread_local!(static SLOT: &'static RunSecrets = Box::leak(Box::default()));
+    SLOT.with(|slot| *slot)
+}
 
 /// Makes the secrets of this run readable by the templating and file loading. A later call
 /// replaces the earlier set.
 pub fn install(secrets: Secrets) {
-    *RUN_SECRETS.write().expect("secrets lock") = Some(Arc::new(secrets));
+    *run_slot().write().expect("secrets lock") = Some(Arc::new(secrets));
     REVEALED.lock().expect("revealed lock").clear();
 }
 
@@ -105,7 +118,7 @@ pub fn reveal(ciphertext: &str) -> Result<String, String> {
 
 /// The secrets of this run; empty when none were given.
 pub fn run_secrets() -> Arc<Secrets> {
-    RUN_SECRETS
+    run_slot()
         .read()
         .expect("secrets lock")
         .clone()

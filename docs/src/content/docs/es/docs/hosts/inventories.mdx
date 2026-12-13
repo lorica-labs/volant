@@ -1,5 +1,5 @@
 ---
-sourceHash: e810a4d46e14
+sourceHash: 110b4213eb23
 title: Inventarios y caché de facts
 description: El formato de inventario que lee Volant, de dónde salen las variables de grupo y de host, la gramática de los patrones de hosts y cómo se conservan los facts entre ejecuciones.
 ---
@@ -155,7 +155,7 @@ Los facts en caché se cargan al empezar la ejecución, así que las tareas los 
 
 ### set_fact
 
-`set_fact` con `cacheable: true` escribe además el valor en la entrada de caché del host, y la ejecución siguiente lo vuelve a leer. El valor conserva dónde se escribió y si puede renderizarse como plantilla, como en ansible-core, tanto con `jsonfile` como con un plugin de caché de ansible-core.
+`set_fact` con `cacheable: true` escribe además el valor en la entrada de caché del host, y la ejecución siguiente lo vuelve a leer. En la misma ejecución pasa a ser también un fact del host: `ansible_facts.f1` lo lee, y un nombre que empieza por `ansible_` aparece ahí sin ese prefijo. El valor conserva dónde se escribió y si puede renderizarse como plantilla, como en ansible-core, tanto con `jsonfile` como con un plugin de caché de ansible-core.
 
 ### Vaciar la caché
 

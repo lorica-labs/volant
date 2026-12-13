@@ -1,5 +1,5 @@
 ---
-sourceHash: e810a4d46e14
+sourceHash: 110b4213eb23
 title: Inventories und der Fact-Cache
 description: Das Inventory-Format, das Volant liest, woher Gruppen- und Hostvariablen kommen, die Grammatik der Host-Muster und wie Facts zwischen Läufen erhalten bleiben.
 ---
@@ -155,7 +155,7 @@ Gecachte Facts werden zu Beginn des Laufs geladen, sodass Tasks sie auch dann se
 
 ### set_fact
 
-`set_fact` mit `cacheable: true` schreibt den Wert zusätzlich in den Cache-Eintrag des Hosts, und der nächste Lauf liest ihn zurück. Der Wert behält, wo er geschrieben wurde und ob er als Template gerendert werden darf, wie in ansible-core, mit `jsonfile` und mit einem Cache-Plugin von ansible-core.
+`set_fact` mit `cacheable: true` schreibt den Wert zusätzlich in den Cache-Eintrag des Hosts, und der nächste Lauf liest ihn zurück. Im selben Lauf ist er auch ein Fakt des Hosts: `ansible_facts.f1` liest ihn, und ein Name, der mit `ansible_` beginnt, landet dort ohne dieses Präfix. Der Wert behält, wo er geschrieben wurde und ob er als Template gerendert werden darf, wie in ansible-core, mit `jsonfile` und mit einem Cache-Plugin von ansible-core.
 
 ### Leeren
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: e810a4d46e14
+sourceHash: 110b4213eb23
 title: Inventory 与 facts 缓存
 description: Volant 读取的 inventory 格式、组变量和主机变量的来源、主机模式的语法，以及 facts 如何在多次运行之间保留。
 ---
@@ -155,7 +155,7 @@ fact_caching_timeout = 3600
 
 ### set_fact
 
-带有 `cacheable: true` 的 `set_fact` 还会把值写入该主机的缓存条目，下一次运行会读回它。与 ansible-core 一样，无论使用 `jsonfile` 还是 ansible-core 的缓存插件，该值都会保留其写入位置以及是否可作为模板渲染。
+带有 `cacheable: true` 的 `set_fact` 还会把值写入该主机的缓存条目，下一次运行会读回它。在同一次运行中，它也成为该主机的 fact：`ansible_facts.f1` 可以读到它，以 `ansible_` 开头的名字在那里会去掉这个前缀。与 ansible-core 一样，无论使用 `jsonfile` 还是 ansible-core 的缓存插件，该值都会保留其写入位置以及是否可作为模板渲染。
 
 ### 清空缓存
 

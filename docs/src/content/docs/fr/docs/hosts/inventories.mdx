@@ -1,5 +1,5 @@
 ---
-sourceHash: e810a4d46e14
+sourceHash: 110b4213eb23
 title: Inventaires et cache de facts
 description: Le format d'inventaire que Volant lit, d'où viennent les variables de groupe et d'hôte, la grammaire des motifs d'hôtes, et comment les facts sont conservés entre deux exécutions.
 ---
@@ -155,7 +155,7 @@ Les facts en cache sont chargés au début de l'exécution : les tâches les vo
 
 ### set_fact
 
-`set_fact` avec `cacheable: true` écrit aussi la valeur dans l'entrée de cache de l'hôte, et l'exécution suivante la relit. La valeur garde l'endroit où elle a été écrite et le droit d'être rendue comme template, comme dans ansible-core, avec `jsonfile` comme avec un plugin de cache d'ansible-core.
+`set_fact` avec `cacheable: true` écrit aussi la valeur dans l'entrée de cache de l'hôte, et l'exécution suivante la relit. Dans la même exécution, elle devient aussi un fait de l'hôte : `ansible_facts.f1` la lit, et un nom qui commence par `ansible_` y arrive sans ce préfixe. La valeur garde l'endroit où elle a été écrite et le droit d'être rendue comme template, comme dans ansible-core, avec `jsonfile` comme avec un plugin de cache d'ansible-core.
 
 ### Vidage
 

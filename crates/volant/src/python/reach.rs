@@ -7,6 +7,8 @@ use serde_json::Value;
 use volant_protocol::modules::short_name;
 
 use super::types::{is_resolved_name, payload_key};
+#[cfg(all(test, target_os = "linux"))]
+mod tests;
 
 /// Whether this module runs through the warm Python path.
 ///
@@ -158,7 +160,9 @@ impl Reach {
                 .iter()
                 .map(|dir| dir.join("action_plugins")),
         );
-        for (module, _) in &self.modules {
+        // Each name looked for once: `modules` holds one entry per task.
+        let mut seen = std::collections::HashSet::new();
+        for (module, _) in self.modules.iter().filter(|(m, _)| seen.insert(m.as_str())) {
             let short = module.strip_prefix("ansible.legacy.").unwrap_or(module);
             if short.contains('.') || !volant_protocol::modules::is_builtin(short) {
                 continue;

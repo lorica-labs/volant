@@ -1,0 +1,17 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - set_fact: {x: "{{ item }}"}
+      loop: [a, b]
+      loop_control: {extended: true, extended_allitems: false}
+      register: r
+    - debug: {msg: "{{ r.results | map(attribute='ansible_loop') | list }}"}
+    - debug: {msg: "{{ item }}"}
+      loop: [a, b]
+      loop_control: {extended: "{{ true }}"}
+      register: s
+    - debug: {msg: "{{ s.results | map(attribute='ansible_loop.revindex') | list }}"}
+    - debug: {msg: "{{ item }}"}
+      loop: [a]
+      register: t
+    - debug: {msg: "{{ t.results[0].ansible_loop is defined }}"}

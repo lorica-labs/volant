@@ -1,5 +1,5 @@
 ---
-sourceHash: a518b6925ec5
+sourceHash: ba95db4df203
 title: Boucles et nouvelles tentatives
 description: loop, with_items et loop_control, et comment until, retries et delay répètent une tâche.
 ---
@@ -19,7 +19,7 @@ Cette page répond à deux questions : comment répéter une tâche sur une lis
   register: accounts
 ```
 
-`loop` et `with_items` ne peuvent pas apparaître ensemble sur la même tâche. `with_items` aplatit un niveau de listes imbriquées et `loop` non, comme dans Ansible. Enregistrer une tâche en boucle collecte une liste `results` avec une entrée par élément.
+`loop` et `with_items` ne peuvent pas apparaître ensemble sur la même tâche. `with_items` aplatit un niveau de listes imbriquées et `loop` non, comme dans Ansible. Enregistrer une tâche en boucle collecte une liste `results` avec une entrée par élément. Avec `extended`, chaque entrée garde son `ansible_loop` sans `allitems` : ansible-core partage une seule liste entre toutes les entrées, et Volant devrait la copier dans chacune.
 
 `loop_control` lit `loop_var`, `label`, `index_var`, `pause`, `extended`, `extended_allitems` et `break_when`. Une sous-clé qu'ansible-core ne connaît pas est rejetée au chargement du playbook. Toutes les formes `with_<lookup>` s'exécutent. Voir [Mots-clés](/fr/docs/reference/keywords/#under-loop_control) et [Boucles `with_`](#boucles-with_).
 

@@ -19,6 +19,9 @@ use super::run::{
 /// the other `_volant_` keys.
 const DELEGATE_KEY: &str = "_volant_delegate";
 
+/// An extended loop's own variable, which each item's result holds too.
+const LOOP_STATE: &str = "ansible_loop";
+
 /// The key an item's result carries its own `no_log` under, when the task's is a template.
 const NO_LOG_KEY: &str = "_volant_no_log";
 
@@ -31,14 +34,7 @@ pub(super) fn mark_item(
     templar: &crate::template::Templar,
 ) {
     super::run::keep_item_tags(task, item, r);
-    // Measured on ansible-core 2.19.12: an item's result holds its `index_var` beside
-    // `ansible_index_var`, registered and shown.
-    if let Some(name) = &task.index_var
-        && item.element.is_some()
-        && let Some(index) = item.vars.get(name)
-    {
-        r.0.insert(name.clone(), index.clone());
-    }
+    loop_keys(task, item, r, templar);
     if let Some(hidden) = super::prepare::item_no_log(task, item, templar) {
         r.0.insert(NO_LOG_KEY.into(), hidden.into());
     }
@@ -50,6 +46,34 @@ pub(super) fn mark_item(
             let to = delegate.name.as_ref().unwrap_or(&delegate.host);
             r.0.insert(super::run::FACT_HOST_KEY.into(), to.clone().into());
         }
+    }
+}
+
+/// Puts in the result `r` of `item` what the loop gives each item's result beyond the item
+/// itself, a skipped item's included.
+pub(super) fn loop_keys(
+    task: &PlayTask,
+    item: &super::prepare::Item,
+    r: &mut TaskResult,
+    templar: &crate::template::Templar,
+) {
+    // Measured on ansible-core 2.19.12: an item's result holds its `index_var` beside
+    // `ansible_index_var`, registered and shown.
+    if let Some(name) = &task.index_var
+        && item.element.is_some()
+        && let Some(index) = item.vars.get(name)
+    {
+        r.0.insert(name.clone(), index.clone());
+    }
+    // And an `extended` loop's item holds its `ansible_loop`. The reference puts `allitems` in
+    // it too, one list every item shares: here each item would hold a copy of its own, which
+    // grows with the square of the loop's length.
+    if item.element.is_some()
+        && task.loop_extended.is_some()
+        && super::prepare::extended(task, &item.vars, templar)
+        && let Some(state) = item.vars.get(LOOP_STATE)
+    {
+        r.0.insert(LOOP_STATE.into(), state.clone());
     }
 }
 

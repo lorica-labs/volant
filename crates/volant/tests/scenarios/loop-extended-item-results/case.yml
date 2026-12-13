@@ -1,0 +1,4 @@
+# Each item of an `extended` loop holds its `ansible_loop` in its registered result. A loop that
+# is not extended holds none. `allitems` is left out of it, a documented difference, so the
+# loops here print the other fields.
+args: [-i, inv.ini, play.yml]

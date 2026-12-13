@@ -1,5 +1,5 @@
 ---
-sourceHash: a518b6925ec5
+sourceHash: ba95db4df203
 title: Schleifen und Wiederholungen
 description: loop, with_items und loop_control sowie wie until, retries und delay einen Task wiederholen.
 ---
@@ -19,7 +19,7 @@ Diese Seite beantwortet, wie Sie einen Task mit `loop` und `with_<lookup>` über
   register: accounts
 ```
 
-`loop` und `with_items` können nicht beide am selben Task stehen. `with_items` glättet eine Ebene verschachtelter Listen, `loop` nicht, wie in Ansible. Registriert man einen Task mit Schleife, entsteht eine Liste `results` mit einem Eintrag pro Element.
+`loop` und `with_items` können nicht beide am selben Task stehen. `with_items` glättet eine Ebene verschachtelter Listen, `loop` nicht, wie in Ansible. Registriert man einen Task mit Schleife, entsteht eine Liste `results` mit einem Eintrag pro Element. Mit `extended` hält jeder Eintrag sein `ansible_loop` ohne `allitems`: ansible-core teilt eine Liste zwischen allen Einträgen, Volant müsste sie in jeden einzelnen kopieren.
 
 `loop_control` liest `loop_var`, `label`, `index_var`, `pause`, `extended`, `extended_allitems` und `break_when`. Ein Unterschlüssel, den ansible-core nicht kennt, wird beim Laden des Playbooks abgelehnt. Jede Form `with_<lookup>` läuft. Siehe [Keywords](/de/docs/reference/keywords/#under-loop_control) und [`with_`-Schleifen](#with_-schleifen).
 

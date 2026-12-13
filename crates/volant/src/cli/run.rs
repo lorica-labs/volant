@@ -580,6 +580,7 @@ async fn run_all(
                     state.vars.lock().expect("vars lock").rebase(&play.dir)?;
                     current_dir.clone_from(&play.dir);
                 }
+                state.templar.forget_renders();
                 // Asked before the banner and before the hosts are looked at, as the reference does.
                 let play_vars = state.vars.lock().expect("vars lock").play_scope(&play.vars);
                 let prompted = crate::prompt::prompted(

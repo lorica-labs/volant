@@ -201,6 +201,11 @@ impl Templar {
         &self.inner.memo
     }
 
+    /// Forgets what the variables' templates rendered to, at the start of a play.
+    pub fn forget_renders(&self) {
+        self.inner.memo.clear();
+    }
+
     pub(super) fn kept_templates(&self) -> &Kept<Template> {
         &self.inner.templates
     }

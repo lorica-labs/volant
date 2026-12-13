@@ -172,7 +172,7 @@ impl Templar {
             _ => None,
         };
         if let Some(kept) = key.and_then(|key| self.memo().get(key)) {
-            return (kept.value, kept.tree, kept.from_host);
+            return (kept.value.clone(), kept.tree.clone(), kept.from_host);
         }
         // A list or mapping is read lazily, a member when something reads it, and so is a
         // variable that is one: rendering them here would render every member, read or not.

@@ -8,11 +8,14 @@
 //! its text and what it reads decides it: what it reads is named in its code, holds no template
 //! of its own, and no call it makes can answer differently twice (no lookup, no clock, no random,
 //! no filter or test outside a list of pure ones). The key is the text, its tags and every value
-//! read with its tags and the layer it came from, hashed twice with two independent keys.
+//! read with its tags and the layer it came from, in one keyed 128-bit hash.
+//!
+//! The table is bounded in bytes, oldest out first, and emptied at each play: what a play
+//! rendered over its own variables seldom serves the next one.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasher, Hash, Hasher, RandomState};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::Value;
 
@@ -20,8 +23,14 @@ use super::super::context::Vars;
 use super::super::vm::{TemplateReads, holds_trusted_template};
 use crate::tags::{Children, TagTree};
 
-/// Entries kept before the table starts over.
-const MAX_KEPT: usize = 16_384;
+/// What the kept values may hold, as [`size`] counts it.
+const BUDGET: usize = 64 << 20;
+
+/// A value larger than this is rendered again rather than kept: it would push out many others.
+const MAX_VALUE: usize = BUDGET / 16;
+
+/// What an entry costs besides its value.
+const ENTRY: usize = 128;
 
 /// Names a render must not be kept for: views that read other hosts or the whole map, a name
 /// whose read warns, and the loop's own view.
@@ -43,34 +52,63 @@ pub(super) struct Rendered {
 }
 
 pub(in crate::template) struct Memo {
-    keys: (RandomState, RandomState),
-    table: Mutex<HashMap<(u64, u64), Rendered>>,
+    /// The run's key for the hash, so a text cannot be written to collide with another.
+    key: [u8; 32],
+    table: Mutex<Table>,
+}
+
+#[derive(Default)]
+struct Table {
+    kept: HashMap<u128, (Arc<Rendered>, usize)>,
+    /// The keys in the order they were kept.
+    order: VecDeque<u128>,
+    bytes: usize,
 }
 
 impl Default for Memo {
     fn default() -> Self {
+        let mut key = [0; 32];
+        for (i, part) in key.chunks_mut(8).enumerate() {
+            part.copy_from_slice(&RandomState::new().hash_one(i).to_le_bytes());
+        }
         Self {
-            keys: (RandomState::new(), RandomState::new()),
-            table: Mutex::new(HashMap::new()),
+            key,
+            table: Mutex::default(),
         }
     }
 }
 
 impl Memo {
-    pub(super) fn get(&self, key: (u64, u64)) -> Option<Rendered> {
-        self.table
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&key)
-            .cloned()
+    pub(super) fn get(&self, key: u128) -> Option<Arc<Rendered>> {
+        let table = self.table.lock().unwrap_or_else(PoisonError::into_inner);
+        table.kept.get(&key).map(|(kept, _)| Arc::clone(kept))
     }
 
-    pub(super) fn keep(&self, key: (u64, u64), rendered: Rendered) {
-        let mut table = self.table.lock().unwrap_or_else(PoisonError::into_inner);
-        if table.len() >= MAX_KEPT {
-            table.clear();
+    pub(super) fn keep(&self, key: u128, rendered: Rendered) {
+        let cost = ENTRY + size(&rendered.value);
+        if cost > MAX_VALUE {
+            return;
         }
-        table.insert(key, rendered);
+        let rendered = Arc::new(rendered);
+        let mut table = self.table.lock().unwrap_or_else(PoisonError::into_inner);
+        while table.bytes + cost > BUDGET
+            && let Some(oldest) = table.order.pop_front()
+        {
+            if let Some((_, freed)) = table.kept.remove(&oldest) {
+                table.bytes -= freed;
+            }
+        }
+        if let Some((_, replaced)) = table.kept.insert(key, (rendered, cost)) {
+            table.bytes -= replaced;
+        } else {
+            table.order.push_back(key);
+        }
+        table.bytes += cost;
+    }
+
+    /// Forgets every render: a new play renders over other variables.
+    pub(in crate::template) fn clear(&self) {
+        *self.table.lock().unwrap_or_else(PoisonError::into_inner) = Table::default();
     }
 
     /// The key of rendering `text`, tagged `tree`, over the layers of `vars`, or `None` when the
@@ -81,20 +119,13 @@ impl Memo {
         tree: Option<&TagTree>,
         reads: &TemplateReads,
         vars: &Vars<'_>,
-    ) -> Option<(u64, u64)> {
+    ) -> Option<u128> {
         if reads.dynamic || !reads.pure || crate::tags::any_deprecated() {
             return None;
         }
-        let mut first = self.keys.0.build_hasher();
-        let mut second = self.keys.1.build_hasher();
-        let mut both = |write: &dyn Fn(&mut dyn Hasher)| {
-            write(&mut first);
-            write(&mut second);
-        };
-        both(&|h| {
-            text.hash(&mut Wrap(h));
-            hash_tree(tree, h);
-        });
+        let h = &mut Keyed(blake3::Hasher::new_keyed(&self.key));
+        text.hash(h);
+        hash_tree(tree, h);
         for name in &reads.names {
             if NOT_KEPT.contains(&name.as_str())
                 || name.starts_with("__volant_")
@@ -119,33 +150,45 @@ impl Memo {
             } else {
                 (6, None, None)
             };
-            both(&|h| {
-                name.hash(&mut Wrap(h));
-                h.write_u8(layer);
-                if let Some(value) = value {
-                    hash_value(value, h);
-                }
-                hash_tree(tree, h);
-            });
+            name.hash(h);
+            h.write_u8(layer);
+            if let Some(value) = value {
+                hash_value(value, h);
+            }
+            hash_tree(tree, h);
         }
-        Some((first.finish(), second.finish()))
+        let mut out = [0; 16];
+        out.copy_from_slice(&h.0.finalize().as_bytes()[..16]);
+        Some(u128::from_le_bytes(out))
     }
 }
 
-/// A `&mut dyn Hasher` as a `Hasher`, for `Hash::hash`.
-struct Wrap<'a>(&'a mut dyn Hasher);
+/// A keyed BLAKE3 hash fed through `Hash`: one pass, 128 bits kept.
+struct Keyed(blake3::Hasher);
 
-impl Hasher for Wrap<'_> {
+impl Hasher for Keyed {
     fn finish(&self) -> u64 {
-        self.0.finish()
+        let mut out = [0; 8];
+        out.copy_from_slice(&self.0.finalize().as_bytes()[..8]);
+        u64::from_le_bytes(out)
     }
 
     fn write(&mut self, bytes: &[u8]) {
-        self.0.write(bytes);
+        self.0.update(bytes);
     }
 }
 
-fn hash_value(value: &Value, h: &mut dyn Hasher) {
+/// About what `value` holds in memory: its text, and a node's worth for every value.
+fn size(value: &Value) -> usize {
+    32 + match value {
+        Value::String(s) => s.len(),
+        Value::Array(items) => items.iter().map(size).sum(),
+        Value::Object(map) => map.iter().map(|(k, v)| k.len() + size(v)).sum(),
+        _ => 0,
+    }
+}
+
+fn hash_value(value: &Value, h: &mut Keyed) {
     match value {
         Value::Null => h.write_u8(0),
         Value::Bool(b) => {
@@ -154,11 +197,11 @@ fn hash_value(value: &Value, h: &mut dyn Hasher) {
         }
         Value::Number(n) => {
             h.write_u8(2);
-            n.to_string().hash(&mut Wrap(h));
+            n.as_str().hash(h);
         }
         Value::String(s) => {
             h.write_u8(3);
-            s.hash(&mut Wrap(h));
+            s.hash(h);
         }
         Value::Array(items) => {
             h.write_u8(4);
@@ -169,28 +212,28 @@ fn hash_value(value: &Value, h: &mut dyn Hasher) {
             h.write_u8(5);
             h.write_usize(map.len());
             for (key, item) in map {
-                key.hash(&mut Wrap(h));
+                key.hash(h);
                 hash_value(item, h);
             }
         }
     }
 }
 
-fn hash_tree(tree: Option<&TagTree>, h: &mut dyn Hasher) {
+fn hash_tree(tree: Option<&TagTree>, h: &mut Keyed) {
     match tree {
         None => h.write_u8(0),
         Some(TagTree::Leaf(id)) => {
             h.write_u8(1);
-            id.hash(&mut Wrap(h));
+            id.hash(h);
         }
         Some(TagTree::Node(id, children)) => {
             h.write_u8(2);
-            id.hash(&mut Wrap(h));
+            id.hash(h);
             match children {
                 Children::Map(entries) => {
                     h.write_usize(entries.len());
                     for (key, kid) in entries.iter() {
-                        key.hash(&mut Wrap(h));
+                        key.hash(h);
                         hash_tree(Some(kid), h);
                     }
                 }
@@ -203,5 +246,36 @@ fn hash_tree(tree: Option<&TagTree>, h: &mut dyn Hasher) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rendered(bytes: usize) -> Rendered {
+        Rendered {
+            value: Value::String("x".repeat(bytes)),
+            tree: None,
+            from_host: false,
+        }
+    }
+
+    /// The table keeps the latest renders within its budget, never one too large to keep, and
+    /// nothing once a play starts.
+    #[test]
+    fn the_memo_stays_within_its_budget() {
+        let memo = Memo::default();
+        memo.keep(0, rendered(MAX_VALUE));
+        assert!(memo.get(0).is_none());
+        let each = MAX_VALUE / 2;
+        for key in 1..=40 {
+            memo.keep(key, rendered(each));
+        }
+        assert!(memo.table.lock().unwrap().bytes <= BUDGET);
+        assert!(memo.get(1).is_none());
+        assert!(memo.get(40).is_some());
+        memo.clear();
+        assert!(memo.get(40).is_none());
     }
 }

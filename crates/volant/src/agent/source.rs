@@ -15,6 +15,7 @@ use super::embedded;
 pub struct AgentSource {
     places: Vec<Place>,
     read: Arc<Mutex<HashMap<PathBuf, Arc<AgentFile>>>>,
+    local_tmp: Option<PathBuf>,
 }
 
 /// An agent binary as read off disk once, with its blake3 hash in hex: the bytes a link uploads
@@ -56,7 +57,30 @@ impl AgentSource {
         Self {
             places,
             read: Arc::default(),
+            local_tmp: None,
         }
+    }
+
+    /// Where a local host's agent keeps what it stages: `remote_tmp`, `~` expanded and the
+    /// directory made. One this account cannot make leaves the agent on the temporary directory.
+    #[must_use]
+    pub fn local_tmp_in(mut self, remote_tmp: &str) -> Self {
+        let path = match remote_tmp.strip_prefix("~/") {
+            Some(rest) => std::env::home_dir().map(|home| home.join(rest)),
+            None => Some(PathBuf::from(remote_tmp)).filter(|path| path.is_absolute()),
+        };
+        self.local_tmp = path.filter(|path| {
+            let mut builder = std::fs::DirBuilder::new();
+            builder.recursive(true);
+            #[cfg(unix)]
+            std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+            builder.create(path).is_ok()
+        });
+        self
+    }
+
+    pub(crate) fn local_tmp(&self) -> Option<&Path> {
+        self.local_tmp.as_deref()
     }
 
     /// The agent file at `path`, read and hashed on the first call and shared by every link of

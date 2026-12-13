@@ -56,6 +56,8 @@ Antes de cada conexión, Volant pregunta al agente en caché por su versión. Un
 
 La subida comprueba primero el espacio libre con `df`, y exige sitio para dos veces el agente más un megabyte. Escribe en un nombre temporal que incluye el ID de proceso del shell remoto, comprueba el número de bytes y después lo renombra a su sitio. Una transferencia cortada a medias nunca queda con el nombre final, y dos ejecuciones que suben a la vez al mismo host no pueden mezclar sus bytes.
 
+Un host local ejecuta el agente instalado y no sube ninguno. Sus blobs y archivos preparados van igualmente bajo el `remote_tmp` configurado; para ello no se lee un `ansible_remote_tmp` definido en el host, y un agente que allí se ejecuta con `become` usa el directorio temporal.
+
 Cuando se han ejecutado módulos de Python, `<remote_tmp>/volant-blobs-<version>-<uid>` queda junto al directorio del agente y contiene los payloads de los módulos. Para vaciar ambas cachés, elimina los dos directorios. No queda nada más:
 
 ```sh

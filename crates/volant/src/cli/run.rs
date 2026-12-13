@@ -320,7 +320,7 @@ async fn run_all(
     }
     profile.phase(None, Phase::Union, micros(building));
 
-    let agents = agent::AgentSource::discover();
+    let agents = agent::AgentSource::discover().local_tmp_in(&config.remote_tmp);
     // Refused by name before a single host is reached, wherever the method came from.
     // Escalating with `sudo` because `su` is not implemented would run the task under rules the
     // operator never wrote, so this is a startup refusal and not a warning.

@@ -42,6 +42,12 @@ fn main() {
         // The two halves of a background job, started by the agent itself: see `jobs`.
         Some("--async-job") => std::process::exit(jobs::watch()),
         Some("--async-run") => std::process::exit(jobs::run()),
+        // A local host's `remote_tmp`: an ssh host's is in the agent's own path.
+        Some("--remote-tmp") => {
+            if let Some(dir) = args.next() {
+                blobs::name_remote_tmp(dir);
+            }
+        }
         // A target with no shell: the agent puts itself in its cache directory. See `place`.
         #[cfg(unix)]
         Some("--place") => {

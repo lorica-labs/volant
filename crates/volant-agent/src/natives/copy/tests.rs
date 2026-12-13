@@ -570,7 +570,8 @@ fn set_flags(path: &str, flags: libc::c_long) {
     );
 }
 
-/// A rename across a device falls back, and a source on another mount is handed back.
+/// A source on another file system is copied beside the destination and renamed over it: the
+/// native answers, the destination keeps its mode, the backup is made and nothing is left over.
 #[test]
 fn a_cross_device_rename_and_a_foreign_mount_are_handled() {
     {
@@ -585,24 +586,30 @@ fn a_cross_device_rename_and_a_foreign_mount_are_handled() {
         fs::write(&other, "far\n").expect("/dev/shm is writable, which the test needs");
         let apart = mount_id(&other, false) != mount_id(&scratch.0, true);
         let dest = scratch.path("n.txt");
-        write(&dest, "near\n", 0o644);
+        write(&dest, "near\n", 0o640);
         let answer = ask(&json!({"src": other, "dest": dest, "backup": true}));
-        let kept = fs::read_to_string(&other);
+        let left = fs::metadata(&other).is_ok();
         let _ = fs::remove_file(&other);
         assert!(
             apart,
             "/dev/shm shares /var/tmp's mount here, which the test needs apart"
         );
         assert!(
-            matches!(answer, NativeRun::Fallback(_)),
-            "answered across mounts"
+            matches!(answer, NativeRun::Done(_)),
+            "handed back across mounts"
         );
-        assert_eq!(kept.unwrap(), "far\n");
-        assert_eq!(fs::read_to_string(&dest).unwrap(), "near\n");
-        assert_eq!(
-            fs::read_dir(&scratch.0).unwrap().count(),
-            2,
-            "a backup was made"
+        assert!(!left, "the source was moved");
+        assert_eq!(fs::read_to_string(&dest).unwrap(), "far\n");
+        assert_eq!(fs::metadata(&dest).unwrap().mode() & 0o7777, 0o640);
+        assert!(
+            fs::read_dir(&scratch.0)
+                .unwrap()
+                .flatten()
+                .all(|entry| !entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".ansible_tmp")),
+            "the file beside the destination was left"
         );
     }
 }

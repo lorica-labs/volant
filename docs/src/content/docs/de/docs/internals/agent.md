@@ -57,6 +57,8 @@ Vor jeder Verbindung fragt Volant den zwischengespeicherten Agent nach seiner Ve
 
 Der Upload prüft zuerst mit `df` den freien Platz und verlangt Raum für den doppelten Agent plus ein Megabyte. Er schreibt unter einen temporären Namen, der die Prozess-ID der entfernten Shell enthält, prüft die Byte-Anzahl und benennt dann an Ort und Stelle um. Eine abgebrochene Übertragung landet nie unter dem endgültigen Namen, und zwei Läufe, die gleichzeitig auf denselben Host hochladen, können ihre Bytes nicht mischen.
 
+Ein lokaler Host führt den installierten Agent aus und lädt keinen hoch. Seine Blobs und bereitgestellten Dateien liegen trotzdem unter dem konfigurierten `remote_tmp`; ein mit `ansible_remote_tmp` am Host gesetzter Wert wird dafür nicht gelesen, und ein Agent, der dort unter `become` läuft, verwendet das temporäre Verzeichnis.
+
 Wenn Python-Module gelaufen sind, liegt `<remote_tmp>/volant-blobs-<version>-<uid>` neben dem Agent-Verzeichnis und enthält die Modul-Payloads. Um beide Caches zu leeren, entfernen Sie die beiden Verzeichnisse. Sonst bleibt nichts zurück:
 
 ```sh

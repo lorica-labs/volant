@@ -49,7 +49,7 @@ Not in the same run: Volant replaces `ansible-playbook`, and it refuses Mitogen'
 
 ## Is it ready for production?
 
-Not yet. Volant is pre-alpha: it runs real playbooks end to end, but not every playbook, and it has no support contract. Try it on hosts you can afford to touch, or replay recorded runs without touching any host, as [Switch without risk](/docs/start/switch-without-risk/) describes. The word `alpha` in version numbers such as `0.1.0-alpha.14` is how semantic versioning marks a pre-release; it does not mean the project has left pre-alpha.
+Not yet. Volant is in beta: it runs real playbooks end to end, but not every playbook, and it has no support contract. Try it on hosts you can afford to touch, or replay recorded runs without touching any host, as [Switch without risk](/docs/start/switch-without-risk/) describes.
 
 ## Does Volant collect telemetry?
 

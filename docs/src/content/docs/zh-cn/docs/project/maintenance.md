@@ -12,11 +12,11 @@ Volant 有一名维护者和一名长期的外部贡献者。每个改动，包�
 
 ## 发布频率
 
-Volant 处于 alpha 阶段。2026 年 9 月到 12 月之间发布了十二个版本。每个版本由 release-plz 准备、由 cargo-dist 构建，每个归档都附带校验和文件和来源证明（provenance attestation）。[更新日志](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md)列出了每个版本的改动。
+Volant 处于 beta 阶段。2026 年 9 月到 12 月之间发布了十三个版本。每个版本由 release-plz 准备、由 cargo-dist 构建，每个归档都附带校验和文件和来源证明（provenance attestation）。[更新日志](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md)列出了每个版本的改动。
 
 改动合并之前，CI 会在 Linux 和 macOS 上运行测试套件，通过 SSH 在真实容器上运行 playbook，构建静态 musl 控制器，并把引擎的输出与 ansible-core 下的录制结果进行比较。[测试](/zh-cn/docs/project/tests/)页面介绍了每一步。
 
-在 alpha 阶段，命令行选项或 `[volant]` 设置仍可能在版本之间变化，发生时更新日志会注明。如果一个 playbook 在 Volant 下的结果与 `ansible-playbook` 不同，无论哪个版本，都算作缺陷。
+在 beta 阶段，命令行选项或 `[volant]` 设置仍可能在版本之间变化，发生时更新日志会注明。如果一个 playbook 在 Volant 下的结果与 `ansible-playbook` 不同，无论哪个版本，都算作缺陷。
 
 ## 跟随哪个 ansible-core 版本
 

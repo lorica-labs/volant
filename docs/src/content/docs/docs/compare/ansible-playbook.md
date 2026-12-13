@@ -31,7 +31,7 @@ Most of what Volant does not support is named before it connects to a host, and 
 
 - The play needs a callback that the support matrix marks as partial or not yet.
 - Your plays escalate with a `become_method` other than `sudo` and `su`, such as `doas`.
-- You need a support contract from a vendor. Volant is pre-alpha and has none.
+- You need a support contract from a vendor. Volant is in beta and has none.
 
 ## Trying it without risk
 

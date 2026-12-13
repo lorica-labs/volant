@@ -4,7 +4,7 @@ title: Hoja de ruta
 description: Hacia qué trabaja Volant, versión por versión, y por dónde empezar a colaborar.
 ---
 
-Volant está en fase pre-alfa. El [tablero de la hoja de ruta de Volant](https://github.com/orgs/lorica-labs/projects/1) contiene el plan como issues de GitHub, agrupadas por hito. Cada issue dice qué construir, cómo se comporta ansible-core 2.19.12, cómo comprobar el resultado y por dónde empezar en el código, de modo que cualquiera puede tomar una. El [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) registra lo que se publicó de verdad.
+Volant está en fase beta. El [tablero de la hoja de ruta de Volant](https://github.com/orgs/lorica-labs/projects/1) contiene el plan como issues de GitHub, agrupadas por hito. Cada issue dice qué construir, cómo se comporta ansible-core 2.19.12, cómo comprobar el resultado y por dónde empezar en el código, de modo que cualquiera puede tomar una. El [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) registra lo que se publicó de verdad.
 
 ## Lo que viene
 

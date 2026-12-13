@@ -14,12 +14,12 @@ fn a_file_is_replaced_by_checksum_and_gets_its_mode() {
     let staged = dir.path().join("staged");
     let at = dir.path().join("out");
     fs::write(&staged, b"one").unwrap();
-    assert!(put(&staged, &at, None).unwrap());
+    assert!(put(&staged, &sum(&staged), &at, None).unwrap());
     assert_eq!(fs::read(&at).unwrap(), b"one");
     assert_eq!(mode(&at), DEFAULT_MODE);
-    assert!(!put(&staged, &at, Some(0o600)).unwrap());
+    assert!(!put(&staged, &sum(&staged), &at, Some(0o600)).unwrap());
     fs::write(&staged, b"two").unwrap();
-    assert!(put(&staged, &at, Some(0o640)).unwrap());
+    assert!(put(&staged, &sum(&staged), &at, Some(0o640)).unwrap());
     assert_eq!(fs::read(&at).unwrap(), b"two");
     assert_eq!(mode(&at), 0o640);
     let left: Vec<_> = fs::read_dir(dir.path()).unwrap().collect();
@@ -33,14 +33,17 @@ fn a_mode_change_counts_and_no_mode_keeps_the_existing_one() {
     let staged = dir.path().join("staged");
     let at = dir.path().join("out");
     fs::write(&staged, b"same").unwrap();
-    put(&staged, &at, Some(0o644)).unwrap();
-    assert!(put(&staged, &at, Some(0o4755)).unwrap(), "mode alone");
+    put(&staged, &sum(&staged), &at, Some(0o644)).unwrap();
+    assert!(
+        put(&staged, &sum(&staged), &at, Some(0o4755)).unwrap(),
+        "mode alone"
+    );
     assert_eq!(mode(&at), 0o4755);
-    assert!(!put(&staged, &at, Some(0o4755)).unwrap());
-    assert!(!put(&staged, &at, None).unwrap());
+    assert!(!put(&staged, &sum(&staged), &at, Some(0o4755)).unwrap());
+    assert!(!put(&staged, &sum(&staged), &at, None).unwrap());
     assert_eq!(mode(&at), 0o4755);
     fs::write(&staged, b"new").unwrap();
-    assert!(put(&staged, &at, None).unwrap());
+    assert!(put(&staged, &sum(&staged), &at, None).unwrap());
     assert_eq!(mode(&at), 0o4755, "a new content keeps the mode too");
 }
 
@@ -51,7 +54,7 @@ fn a_directory_is_refused_and_a_symlink_is_replaced_not_followed() {
     fs::write(&staged, b"data").unwrap();
     let sub = dir.path().join("sub");
     fs::create_dir(&sub).unwrap();
-    let err = put(&staged, &sub, None).unwrap_err();
+    let err = put(&staged, &sum(&staged), &sub, None).unwrap_err();
     assert_eq!(err.to_string(), "the path is a directory");
     assert!(sub.is_dir());
 
@@ -60,7 +63,7 @@ fn a_directory_is_refused_and_a_symlink_is_replaced_not_followed() {
     fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
     let link = dir.path().join("link");
     std::os::unix::fs::symlink(&target, &link).unwrap();
-    assert!(put(&staged, &link, Some(0o600)).unwrap());
+    assert!(put(&staged, &sum(&staged), &link, Some(0o600)).unwrap());
     assert!(!fs::symlink_metadata(&link).unwrap().is_symlink());
     assert_eq!(fs::read(&link).unwrap(), b"data");
     assert_eq!(mode(&link), 0o600);
@@ -72,9 +75,17 @@ fn a_relative_path_and_a_missing_directory_are_refused() {
     let dir = tempfile::tempdir().unwrap();
     let staged = dir.path().join("staged");
     fs::write(&staged, b"x").unwrap();
-    let err = put(&staged, Path::new("out"), None).unwrap_err();
+    let err = put(&staged, &sum(&staged), Path::new("out"), None).unwrap_err();
     assert_eq!(err.to_string(), "the path is not absolute");
-    assert!(put(&staged, &dir.path().join("no/such/out"), None).is_err());
+    assert!(
+        put(
+            &staged,
+            &sum(&staged),
+            &dir.path().join("no/such/out"),
+            None
+        )
+        .is_err()
+    );
 }
 
 /// Another account's file keeps its owner, group and mode; skipped when the test cannot chown.
@@ -92,7 +103,7 @@ fn a_replaced_file_keeps_its_owner_group_and_mode() {
     fs::write(&at, b"old").unwrap();
     std::os::unix::fs::chown(&at, Some(1234), Some(4321)).unwrap();
     fs::set_permissions(&at, fs::Permissions::from_mode(0o640)).unwrap();
-    assert!(put(&staged, &at, None).unwrap());
+    assert!(put(&staged, &sum(&staged), &at, None).unwrap());
     let after = fs::metadata(&at).unwrap();
     assert_eq!(fs::read(&at).unwrap(), b"new");
     assert_eq!((after.uid(), after.gid()), (1234, 4321));
@@ -113,7 +124,7 @@ fn a_file_the_agent_may_not_write_is_refused() {
     fs::write(&staged, b"new").unwrap();
     fs::write(&at, b"old").unwrap();
     fs::set_permissions(&at, fs::Permissions::from_mode(0o444)).unwrap();
-    let err = put(&staged, &at, None).unwrap_err();
+    let err = put(&staged, &sum(&staged), &at, None).unwrap_err();
     let shown = at.display();
     assert_eq!(
         refusal(&shown.to_string(), &err),
@@ -144,4 +155,9 @@ fn a_file_is_read_back_from_its_offset() {
     assert_eq!(bytes(read(path, 10, 4)), (Vec::new(), None));
     assert!(bytes(read("f", 0, 4)).1.is_some());
     assert!(bytes(read(&format!("{path}.gone"), 0, 4)).1.is_some());
+}
+
+/// The name a staged file of these bytes has.
+fn sum(staged: &Path) -> String {
+    hash_file(staged).unwrap()
 }

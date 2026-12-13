@@ -3,13 +3,22 @@
 //! A staged file longer than one frame: written piece by piece as its `put_blob_part`s arrive,
 //! never held whole, and checked against its hash at the `end_blob` before it takes its name.
 
+use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
-use super::fs_guard::{check_space, free_bytes, matches_hash, nearest_existing, sync_dir};
+use super::fs_guard::{check_space, free_bytes, matches_hash, nearest_existing};
 use super::path;
-use super::stage::stage_dir;
+use super::stage::{stage_dir, stored};
+
+/// The hash of each file being assembled, fed as its pieces arrive so the end reads nothing back.
+static HASHERS: LazyLock<Mutex<HashMap<PathBuf, blake3::Hasher>>> = LazyLock::new(Mutex::default);
+
+fn hashers() -> std::sync::MutexGuard<'static, HashMap<PathBuf, blake3::Hasher>> {
+    HASHERS.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// Where the pieces of `hash` are put together: in this connection's directory, beside the
 /// staged file they become, so the end is a rename. The connection's end removes it with the
@@ -40,7 +49,16 @@ pub(super) fn write(
         return Ok(());
     }
     let written = write_at(remote_tmp, &at, offset, total, bytes);
-    if written.is_err() {
+    if written.is_ok() {
+        let mut held = hashers();
+        if offset == 0 {
+            held.insert(at.clone(), blake3::Hasher::new());
+        }
+        if let Some(hasher) = held.get_mut(&at) {
+            hasher.update(bytes);
+        }
+    } else {
+        hashers().remove(&at);
         let _ = fs::remove_file(&at);
     }
     written
@@ -69,20 +87,22 @@ fn write_at(remote_tmp: &str, at: &Path, offset: u64, total: u64, bytes: &[u8]) 
     file.write_all(bytes)
 }
 
-/// The pieces of `hash` as its staged file: synced, checked against the hash, and renamed to the
-/// name a `put_blob` with `staged` gives it. Pieces that do not hash to `hash` are removed.
+/// The pieces of `hash` as its staged file: checked against the hash, and renamed to the name a
+/// `put_blob` with `staged` gives it. Pieces that do not hash to `hash` are removed.
 pub(super) fn end(remote_tmp: &str, hash: &str) -> io::Result<PathBuf> {
     let at = assembling(remote_tmp, hash)?;
-    fs::File::open(&at)?.sync_all()?;
-    if !matches_hash(&at, hash)? {
+    let matches = match hashers().remove(&at) {
+        Some(hasher) => hasher.finalize().to_hex().as_str() == hash,
+        None => matches_hash(&at, hash)?,
+    };
+    if !matches {
         let _ = fs::remove_file(&at);
         return Err(invalid(format!(
             "the pieces of '{hash}' hash to something else"
         )));
     }
-    let dir = stage_dir(remote_tmp)?;
-    let staged = dir.join(hash);
+    let staged = stage_dir(remote_tmp)?.join(hash);
     fs::rename(&at, &staged)?;
-    sync_dir(&dir)?;
+    stored(&staged);
     Ok(staged)
 }

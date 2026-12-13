@@ -28,10 +28,27 @@ impl Converted {
         slot.get_or_init(convert).clone()
     }
 
+    /// Takes `slot` as the conversion of `name`, unless one is kept already: a render the memo
+    /// kept carries the conversion of its value, made once for every map it is written into.
+    pub fn share(&self, name: &str, slot: Arc<OnceLock<minijinja::Value>>) {
+        let mut slots = self.slots.lock().unwrap_or_else(PoisonError::into_inner);
+        if !slots.contains_key(name) {
+            slots.insert(name.to_string(), slot);
+        }
+    }
+
     /// Whether `name` was converted.
     pub fn contains(&self, name: &str) -> bool {
         let slots = self.slots.lock().unwrap_or_else(PoisonError::into_inner);
         slots.get(name).is_some_and(|slot| slot.get().is_some())
+    }
+
+    /// Forgets the conversion of `name`: its value changed.
+    pub fn forget(&mut self, name: &str) {
+        self.slots
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(name);
     }
 
     /// Forgets every conversion: the values they were made from changed.

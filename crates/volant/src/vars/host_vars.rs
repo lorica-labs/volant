@@ -233,6 +233,7 @@ impl<'a> From<&'a HostVars> for Vars<'a> {
             data_lists: Some(&vars.data_lists),
             facts: Some(&vars.facts),
             base: Some(&vars.base),
+            converted: Some(vars.map.conversions()),
         }
     }
 }

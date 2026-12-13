@@ -117,6 +117,9 @@ pub struct Vars<'a> {
     /// Variables an item shares with the others of its loop, read after `map`: a name in `map`
     /// answers first. A caller that owns its whole map leaves it empty.
     pub base: Option<&'a crate::tags::Stack>,
+    /// Where the values of `map` are kept once converted, shared by every render over the same
+    /// map. None converts them for each render.
+    pub converted: Option<&'a Arc<crate::tags::Converted>>,
 }
 
 impl<'a> From<&'a Map<String, Value>> for Vars<'a> {
@@ -130,6 +133,7 @@ impl<'a> From<&'a Map<String, Value>> for Vars<'a> {
             data_lists: None,
             facts: None,
             base: None,
+            converted: None,
         }
     }
 }
@@ -145,6 +149,7 @@ impl<'a> From<&'a crate::tags::Tagged> for Vars<'a> {
             data_lists: None,
             facts: None,
             base: None,
+            converted: Some(tagged.conversions()),
         }
     }
 }
@@ -431,7 +436,8 @@ impl Object for Context {
 }
 
 pub(super) fn context_of(templar: &Templar, vars: Vars<'_>) -> (minijinja::Value, Tainted) {
-    context_converting(templar, vars, None)
+    let converted = vars.converted.cloned();
+    context_converting(templar, vars, converted)
 }
 
 /// [`context_of`], keeping the values of `vars` in `converted` once converted.

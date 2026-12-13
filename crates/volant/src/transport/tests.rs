@@ -513,7 +513,7 @@ async fn the_probe_settles_the_form_by_asking_sudo_before_offering_anything() {
         asked.borrow_mut().push(form);
         ready(Ok(match form {
             SudoForm::NoPrompt => refused("sudo: a password is required"),
-            SudoForm::ReadStdin => agent_version(),
+            SudoForm::ReadStdin | SudoForm::Prompted => agent_version(),
         }))
     })
     .await
@@ -539,7 +539,9 @@ async fn the_probe_settles_the_form_by_asking_sudo_before_offering_anything() {
     let err = settle_form(&with, exited_zero, |form| {
         ready(Ok(match form {
             SudoForm::NoPrompt => refused("sudo: a password is required"),
-            SudoForm::ReadStdin => refused("sudo: 1 incorrect password attempt"),
+            SudoForm::ReadStdin | SudoForm::Prompted => {
+                refused("sudo: 1 incorrect password attempt")
+            }
         }))
     })
     .await

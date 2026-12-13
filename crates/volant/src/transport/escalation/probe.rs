@@ -39,7 +39,7 @@ pub(in crate::transport) fn escalation_outcome(
 }
 
 /// Whether `sudo` refused because it wanted an authentication it did not get.
-pub(super) fn refused_authentication(stderr: &str) -> bool {
+pub(in crate::transport) fn refused_authentication(stderr: &str) -> bool {
     const AUTHENTICATION: &[&str] = &[
         "a password is required",
         "interactive authentication is required",

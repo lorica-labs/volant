@@ -11,6 +11,7 @@ use crate::agent::AgentSource;
 use crate::inventory::Host;
 use crate::testing::{defaults, scratch};
 use crate::transport::bootstrap::bootstrap;
+use crate::transport::defaults::{BecomeMethod, Escalation, INCORRECT_SUDO_PASSWORD};
 use crate::transport::escalation::RunAs;
 use crate::transport::{SshTarget, Transport};
 
@@ -33,7 +34,7 @@ impl Host1 {
         std::fs::write(
             &ssh,
             format!(
-                "#!/bin/sh\necho call >> '{calls}'\nwhile [ $# -gt 0 ] && [ \"$1\" != -- ]; do shift; done\nPATH='{bin}':$PATH exec sh -c \"$2\"\n",
+                "#!/bin/sh\necho call >> '{calls}'\nprintf '%s\\n' \"$@\" >> '{calls}.argv'\nwhile [ $# -gt 0 ] && [ \"$1\" != -- ]; do shift; done\nPATH='{bin}':$PATH exec sh -c \"$2\"\n",
                 calls = root.path().join("calls").display(),
                 bin = root.path().join("bin").display(),
             ),
@@ -149,4 +150,78 @@ async fn a_refused_bootstrap_says_what_the_long_way_says() {
         assert_eq!(one, long, "{fault}");
         assert!(one.contains(expected), "{fault}: {one}");
     }
+}
+
+/// A `sudo` on the host that takes one password, `pw-ok-1809`, read from stdin after its `-p`
+/// prompt, three tries, as `sudo` does; `-n` it refuses for want of one.
+const SUDO_ASKING: &str = r#"p=
+while [ "$1" != -- ]; do
+  case $1 in -p) shift; p=$1;; -n) echo 'sudo: a password is required' >&2; exit 1;; esac
+  shift
+done
+shift
+for try in 1 2 3; do
+  printf %s "$p" >&2; IFS= read -r l; [ "$l" = pw-ok-1809 ] && exec "$@"
+  echo 'Sorry, try again.' >&2
+done
+echo 'sudo: 3 incorrect password attempts' >&2; exit 1"#;
+
+fn sudo_with(password: &str) -> Escalation {
+    Escalation {
+        method: BecomeMethod::Sudo,
+        user: "root".into(),
+        password: Some(password.into()),
+        exe: Vec::new(),
+        flags: None,
+        prompt_l10n: Vec::new(),
+        chdir: None,
+        keep_preamble: false,
+        success_timeout: None,
+    }
+}
+
+/// A `sudo` that asks for a password gets it in the same one `ssh`, first contact or not, and a
+/// wrong one is said to be wrong after that one call. The password is on no command line.
+#[tokio::test]
+async fn a_sudo_password_goes_in_the_one_ssh() {
+    let host = Host1::new();
+    host.fake("sudo", SUDO_ASKING);
+    let target = host.target();
+    for (round, why) in [(1, "the agent uploaded"), (2, "the agent cached")] {
+        let link = target
+            .open_in_one(&host.agents, Some(&sudo_with("pw-ok-1809")))
+            .await
+            .unwrap_or_else(|err| panic!("{why}: {err}"))
+            .unwrap_or_else(|| panic!("{why}: sent the long way"));
+        assert!(link.ready(), "{why}");
+        assert_eq!(host.calls(), round, "{why}");
+    }
+    let wrong = target
+        .open_in_one(&host.agents, Some(&sudo_with("pw-bad-1809")))
+        .await
+        .err()
+        .expect("a wrong password refused");
+    assert_eq!(wrong.to_string(), INCORRECT_SUDO_PASSWORD);
+    assert_eq!(host.calls(), 3);
+    let argv = std::fs::read_to_string(host.root.path().join("calls.argv")).unwrap();
+    assert!(!argv.contains("pw-"), "{argv}");
+}
+
+/// A `sudo` that does not ask is never handed the password: the agent would read it as its
+/// first frame and never answer.
+#[tokio::test]
+async fn a_sudo_that_does_not_ask_gets_no_password() {
+    let host = Host1::new();
+    host.fake(
+        "sudo",
+        r#"while [ "$1" != -- ]; do shift; done; shift; exec "$@""#,
+    );
+    let link = host
+        .target()
+        .open_in_one(&host.agents, Some(&sudo_with("pw-ok-1809")))
+        .await
+        .unwrap()
+        .expect("one ssh");
+    assert!(link.ready());
+    assert_eq!(host.calls(), 1);
 }

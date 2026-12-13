@@ -96,7 +96,10 @@ impl Source {
         }
         let text = std::fs::read_to_string(&file).map_err(|e| Failure::error(e.to_string()))?;
         let parsed = crate::yaml::load(&text, &shown.to_string())
-            .and_then(|docs| docs.first().map_or(Ok(Value::Null), crate::yaml::to_json))
+            .and_then(|docs| {
+                docs.first()
+                    .map_or(Ok(Value::Null), crate::yaml::to_data_json)
+            })
             .map_err(|e| {
                 Failure::error(format!(
                     "Failed to parse the galaxy.yml at '{shown}' with the following error:\n{e}"

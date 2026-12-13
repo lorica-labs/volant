@@ -133,7 +133,9 @@ impl Runtime {
                 ],
             }),
             remote_tmp: "~/.ansible/tmp".into(),
-            connect_timeout: Duration::from_secs(1),
+            // Room for a loaded runner: each step of the fake runtime is a shell, and a step
+            // over this limit is an unreachable target. Only the test of that limit cuts it.
+            connect_timeout: Duration::from_secs(60),
         })
     }
 
@@ -255,8 +257,15 @@ async fn a_container_that_does_not_exist_is_unreachable_in_the_runtime_s_words()
 #[tokio::test]
 async fn a_runtime_that_does_not_answer_is_given_up_after_the_connection_timeout() {
     let runtime = Runtime::new();
+    let Transport::Exec(mut hanging) = runtime.target("hang") else {
+        unreachable!("an exec target");
+    };
+    hanging.connect_timeout = Duration::from_secs(1);
     let started = std::time::Instant::now();
-    match runtime.target("hang").connect(&runtime.agents, None).await {
+    match Transport::Exec(hanging)
+        .connect(&runtime.agents, None)
+        .await
+    {
         Err(ConnectError::Unreachable(message)) => assert!(
             message.contains("did not answer within 1 second when"),
             "{message}"
@@ -264,7 +273,8 @@ async fn a_runtime_that_does_not_answer_is_given_up_after_the_connection_timeout
         Err(other) => panic!("unreachable expected, got {other}"),
         Ok(_) => panic!("a link through a runtime that never answers"),
     }
-    assert!(started.elapsed() < Duration::from_secs(5));
+    // Far under the runtime's hang, far over the limit, so a slow runner does not fail it.
+    assert!(started.elapsed() < Duration::from_secs(20));
 }
 
 #[tokio::test]

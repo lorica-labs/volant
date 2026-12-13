@@ -14,6 +14,7 @@ use serde_json::Value;
 mod chomp;
 mod escapes;
 mod flow;
+mod hints;
 mod limits;
 mod merge;
 mod noted;
@@ -133,6 +134,7 @@ fn duplicate_keys(source: &str) -> anyhow::Result<()> {
         let message = format!("Found duplicate mapping key {key}.");
         if mode == 1 {
             return Err(anyhow::Error::new(crate::playbook::Located {
+                help: None,
                 message: format!("YAML parsing failed: {message}"),
                 origin,
             }));
@@ -141,7 +143,12 @@ fn duplicate_keys(source: &str) -> anyhow::Result<()> {
         let text = if key == "True" || key == "False" {
             format!("{message}\nOrigin: <unknown>\n\n{key}\n")
         } else {
-            crate::playbook::Located { message, origin }.text()
+            crate::playbook::Located {
+                message,
+                origin,
+                help: None,
+            }
+            .text()
         };
         // Once, as the reference loads a file once: this engine reads some files again.
         static SAID: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
@@ -459,6 +466,15 @@ fn unwrapped(s: &str, filter: &str) -> Option<String> {
 /// `vault_data` and `unsafe_data`.
 pub fn to_json(node: &Yaml) -> anyhow::Result<Value> {
     walk::to_json(node, true)
+}
+
+/// Converts a node of a file that is data and never rendered (`galaxy.yml`, `meta/runtime.yml`,
+/// a lock file) to JSON: a string holds the text as written, backslashes in a template literal
+/// included, as ansible-core's loader returns it.
+pub fn to_data_json(node: &Yaml) -> anyhow::Result<Value> {
+    let mut value = to_json(node)?;
+    written_strings(&mut value);
+    Ok(value)
 }
 
 /// Converts a node of a variables file or section to JSON: a `!unsafe` string is its text, and

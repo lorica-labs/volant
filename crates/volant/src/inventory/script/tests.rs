@@ -170,3 +170,33 @@ echo '{body}'
     let notes = format!("{:?}", loaded.notes);
     assert!(notes.contains(said), "{notes}");
 }
+
+/// A group under itself, or under its own descendant, fails the script's whole answer, as
+/// `add_child_group` refuses it in ansible-core 2.19.12: none of its hosts is kept.
+#[rstest]
+#[case::own_child(
+    r#"{"g": {"hosts": ["a"], "children": ["g"]}}"#,
+    "can't add group to itself"
+)]
+#[case::loop_(
+    r#"{"g": {"hosts": ["a"], "children": ["h"]}, "h": {"children": ["g"]}}"#,
+    "Adding group 'g' as child to 'h' creates a recursive dependency loop."
+)]
+fn a_group_under_itself_fails_the_script(#[case] body: &str, #[case] said: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("inv.sh");
+    std::fs::write(&script, format!("#!/bin/sh\necho '{body}'\n")).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let loaded = crate::inventory::load_sources(
+        &[Source::new(&script.to_string_lossy())],
+        &PluginConfig::default(),
+    );
+    let notes = format!("{:?}", loaded.notes);
+    assert!(
+        notes.contains(&format!(
+            "Failed to parse inventory with 'script' plugin: {said}"
+        )),
+        "{notes}"
+    );
+    assert!(loaded.inventory.all_host_names().is_empty());
+}

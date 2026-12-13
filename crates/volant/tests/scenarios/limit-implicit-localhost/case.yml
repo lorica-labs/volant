@@ -1,0 +1,9 @@
+# A `--limit` that names only the implicit localhost leaves no host when the inventory has hosts
+# of its own: the run and the listing end with the error. With no host in the inventory, the
+# implicit localhost passes the limit.
+stderr: true
+runs:
+  - args: [-i, inv.ini, play.yml, -l, localhost]
+  - args: [-i, inv.ini, play.yml, -l, 127.0.0.1]
+  - args: [-i, inv.ini, play.yml, -l, localhost, --list-hosts]
+  - args: [-i, empty.ini, play.yml, -l, localhost]

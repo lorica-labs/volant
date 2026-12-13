@@ -245,10 +245,19 @@ impl Fields<'_> {
                 if attr.is_empty() {
                     return Err(raise("Empty attribute in format string"));
                 }
-                return Err(raise(format!(
-                    "'{}' object has no attribute '{attr}'",
-                    type_of(&value)
-                )));
+                // Python's `getattr`: a number's `real` and `imag`, and any value's `__class__`.
+                value = match attr {
+                    "__class__" => Value::from(format!("<class '{}'>", type_of(&value))),
+                    _ => crate::template::pymethods::numbers::attribute(&value, attr).ok_or_else(
+                        || {
+                            raise(format!(
+                                "'{}' object has no attribute '{attr}'",
+                                type_of(&value)
+                            ))
+                        },
+                    )?,
+                };
+                tail = &after[end..];
             } else if let Some(after) = tail.strip_prefix('[') {
                 let Some(end) = after.find(']') else {
                     return Err(raise("Missing ']' in format string"));

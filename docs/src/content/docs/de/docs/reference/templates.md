@@ -1,5 +1,5 @@
 ---
-sourceHash: b65180d75894
+sourceHash: 679b0291720c
 title: Referenz der Template-Sprache
 description: Die Python-Methoden, String-Regeln, regulären Ausdrücke und Grenzen des Jinja2 von Volant, mit jedem Unterschied zu ansible-core.
 ---
@@ -35,7 +35,7 @@ Was von CPython abweicht:
 
 - `casefold` ist Kleinschreibung plus `ß` zu `ss`. Es ist nicht das volle Unicode-Case-Folding.
 - `isdigit`, `isalpha` und die anderen Prüfungen außerhalb von ASCII folgen den Unicode-Tabellen von Rust. `'½'.isdigit()` ist hier wahr und in Python falsch.
-- Ein Format-Feld kann ein Element lesen (`{0[a]}`, `{a[0]}`), aber kein Attribut (`{0.real}`).
+- Ein Format-Feld liest ein Element (`{0[a]}`, `{a[0]}`). Von den Attributen liest es nur `real`, `imag`, `numerator` und `denominator` einer Zahl (`{0.real}`) und `__class__` jedes Werts.
 - Eine Breite, eine Anzahl oder eine Genauigkeit, die eine Methode mehr als 256 MiB Text aufbauen ließe (`'a'.ljust(10000000000)`, `'{:.300000000f}'.format(x)`), stoppt den Task mit einem Fehler, der die Grenze nennt. Python baut den Text auf, bis dem Rechner der Speicher ausgeht. Eine Zahl, die für einen Index zu groß ist, ergibt den eigenen Fehler von Python, `Python int too large to convert to C ssize_t`.
 - `encode` erzeugt einen Bytes-Wert, und Volant führt nur wenige Methoden von Bytes aus. Siehe [Bytes](#bytes).
 - Eine Backslash-Sequenz wie `'\n'` in einem Template-String wird von der Template-Engine gelesen. ansible-core 2.19 behält die beiden Zeichen. Übergeben Sie einen Wert in einer Variablen, wenn der Text einen echten Zeilenumbruch enthalten muss.
@@ -105,7 +105,7 @@ Ganzzahlen bis 128 Bit, die ein Template schreibt oder berechnet, werden exakt g
 
 Auf zwei Zahlen übernimmt `%` das Vorzeichen des Divisors, wie in Python: `7 % -3` ist `-2`. Ein Divisor null ist ein Fehler. Der Filter `format` ist `%` mit ausgeschriebenen Argumenten und liest dieselben Formate.
 
-Volant hat keinen Tupel-Typ, daher wird die rechte Seite von `%` als Tupel gelesen, wenn sie im Template ausgeschrieben ist, als `(a, b)`, `(a,)` oder `['a', 'b']`. Eine Liste, die eine Variable hält oder ein Aufruf liefert, ist wie in Python ein Argument: `'%s' % items` gibt die Liste aus. `'%s %s' % pair` mit einer Liste aus zwei Elementen in `pair` ist in ansible-core ein Fehler, und hier auch. Ein Tupel wird als Liste ausgegeben: `'%s' % ((1, 2),)` ist hier `[1, 2]` und in ansible-core `(1, 2)`.
+Volant hat keinen Tupel-Typ, daher wird die rechte Seite von `%` als Tupel gelesen, wenn sie im Template ausgeschrieben ist, als `(a, b)` oder `(a,)`. Eine Liste ist wie in Python ein Argument, ob sie ausgeschrieben ist oder eine Variable sie hält: `'%s' % [1, 2]` und `'%s' % items` geben die Liste aus. `'%s %s' % pair` mit einer Liste aus zwei Elementen in `pair` ist in ansible-core ein Fehler, und hier auch. Ein Tupel wird als Liste ausgegeben: `'%s' % ((1, 2),)` ist hier `[1, 2]` und in ansible-core `(1, 2)`.
 
 Zwei Zahlen, die im Template ausgeschrieben sind (`7 % -3`), werden beim Kompilieren des Templates zusammengefasst, und diese Zusammenfassung folgt weder der Vorzeichenregel von Python noch löst sie bei einem Divisor null einen Fehler aus. Eine Zahl, die aus einer Variablen kommt, tut beides.
 
@@ -241,6 +241,8 @@ Volant lehnt einen YAML-Text ab, den es nicht ohne Risiko laden kann. Der Fehler
 - Ein Block `{% set x %}...{% endset %}`, dessen Inhalt einen Ausdruck ausgibt, macht das Ergebnis zu einem String, auch wenn der Rest ein einziger Ausdruck ist. Ein Block nur aus Text behält den Typ.
 - `dict` allein und `dict.fromkeys` allein sind kein Ergebnis, wie in ansible-core (`Type 'type' is unsupported for variable storage.`), und werden in einem Text als `<class 'dict'>` und `<built-in method fromkeys of type object>` ausgegeben.
 - Ein `datetime` aus `now()` nimmt an `+` und `-` mit einem anderen `datetime` oder einem `timedelta` teil und an keiner anderen Arithmetik, und ihm fehlen die Methoden `date`, `time`, `astimezone` und `timetuple`.
+- `{{ 5. }}` wird als `5.0` gelesen. Jinja2 lehnt es mit `expected name or number` ab.
+- `range()` liefert eine Liste, daher ist `range(3) | type_debug` gleich `list` und nicht `range`.
 - `{% import %}` und `{% from ... import %}` ohne `with context` lassen die Makros weiterhin die Variablen des Renderns lesen. Jinja2 hält sie davon fern. Die Template-Engine von Volant bindet ein Makro an das Rendern, das es definiert hat, daher lässt sich ein importiertes Makro nicht mit einer leeren Variablenmenge ausführen.
 
 ### Lücken bei Template-Dateien

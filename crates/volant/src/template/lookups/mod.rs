@@ -270,7 +270,10 @@ fn lookup(
                         super::tagged::tag(state, &value, set);
                         value
                     }
+                    // Measured on ansible-core 2.19.12: `default=none` reads as `''`, as no
+                    // default does.
                     (Err(_), None) => Value::from(""),
+                    (Err(_), Some(default)) if default.is_none() => Value::from(""),
                     // Undefined, and saying why when something reads it: measured, `lookup('env',
                     // 'X', default=undef()) is defined` is false for an `X` that is not set. An
                     // `undef('hint')` or an undefined variable as the default says its own why.

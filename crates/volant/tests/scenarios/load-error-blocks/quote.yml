@@ -1,0 +1,2 @@
+- hosts: all
+  a: "foo" in bar

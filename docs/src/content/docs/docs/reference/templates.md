@@ -34,7 +34,7 @@ What differs from CPython:
 
 - `casefold` is lower case plus `ß` to `ss`. It is not the full Unicode case folding.
 - `isdigit`, `isalpha` and the other tests outside ASCII follow Rust's Unicode tables. `'½'.isdigit()` is true here and false in Python.
-- A format field can read an item (`{0[a]}`, `{a[0]}`) but not an attribute (`{0.real}`).
+- A format field reads an item (`{0[a]}`, `{a[0]}`). Of the attributes, it reads only a number's `real`, `imag`, `numerator` and `denominator` (`{0.real}`) and any value's `__class__`.
 - A width, a count or a precision that would make a method build more than 256 MiB of text (`'a'.ljust(10000000000)`, `'{:.300000000f}'.format(x)`) stops the task with an error that names the limit. Python builds the text until the machine runs out of memory. A number too large for an index gives Python's own error, `Python int too large to convert to C ssize_t`.
 - `encode` makes a bytes value, and Volant runs only a few methods of bytes. See [Bytes](#bytes).
 - A backslash escape such as `'\n'` inside a template string is read by the template engine. ansible-core 2.19 keeps the two characters. Pass a value in a variable when the text must hold a real newline.
@@ -104,7 +104,7 @@ Integers up to 128 bits that a template writes or computes are read exactly (`'%
 
 On two numbers, `%` takes the sign of the divisor, as in Python: `7 % -3` is `-2`. A zero divisor is an error. The `format` filter is `%` with the arguments written out, and reads the same formats.
 
-Volant has no tuple type, so the right side of `%` is read as a tuple when it is written out in the template, as `(a, b)`, `(a,)` or `['a', 'b']`. A list that a variable holds or a call answers is one argument, as it is in Python: `'%s' % items` prints the list. `'%s %s' % pair` with a two item list in `pair` is an error in ansible-core, and here. A tuple prints as a list: `'%s' % ((1, 2),)` is `[1, 2]` here and `(1, 2)` in ansible-core.
+Volant has no tuple type, so the right side of `%` is read as a tuple when it is written out in the template, as `(a, b)` or `(a,)`. A list is one argument, as it is in Python, whether it is written out or a variable holds it: `'%s' % [1, 2]` and `'%s' % items` print the list. `'%s %s' % pair` with a two item list in `pair` is an error in ansible-core, and here. A tuple prints as a list: `'%s' % ((1, 2),)` is `[1, 2]` here and `(1, 2)` in ansible-core.
 
 Two numbers written out in the template (`7 % -3`) are folded when the template is compiled, and a fold does not follow Python's sign rule or raise on a zero divisor. A number that comes from a variable does.
 
@@ -240,6 +240,8 @@ Volant refuses a YAML text that it cannot load without risk. The error names the
 - A `{% set x %}...{% endset %}` block whose body prints an expression makes the result a string even when the rest is one expression. A block of text alone keeps the type.
 - `dict` alone and `dict.fromkeys` alone are no result, as in ansible-core (`Type 'type' is unsupported for variable storage.`), and print as `<class 'dict'>` and `<built-in method fromkeys of type object>` inside a text.
 - A `datetime` from `now()` takes part in `+` and `-` with another `datetime` or a `timedelta` and in no other arithmetic, and it lacks the methods `date`, `time`, `astimezone` and `timetuple`.
+- `{{ 5. }}` reads as `5.0`. Jinja2 refuses it with `expected name or number`.
+- `range()` gives a list, so `range(3) | type_debug` is `list` and not `range`.
 - `{% import %}` and `{% from ... import %}` without `with context` still let the macros read the render's variables. Jinja2 keeps them out. Volant's template engine ties a macro to the render that defined it, so an imported macro cannot be run against an empty set of variables.
 
 ### Template file gaps

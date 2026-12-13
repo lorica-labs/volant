@@ -1,5 +1,5 @@
 ---
-sourceHash: 798c17477b87
+sourceHash: 3921d38a548f
 title: 优先级与 facts
 description: 两个来源定义同一个变量时哪个胜出、魔法变量，以及 facts 如何收集、命名和缓存。
 ---
@@ -41,6 +41,8 @@ vars 插件为 `all`、主机所在的每个组以及主机本身给出变量，
 :::
 
 ## 魔法变量
+
+在 ansible-core 中，play 变量、`set_fact` 或 `-e` 可以替换 `inventory_hostname`、`inventory_hostname_short` 和 `group_names`。Volant 始终保留 inventory 中的值。连接、`fetch` 的目标位置以及对受管主机所发数据的检查都会读取这些名字，而 `set_fact` 的值可能来自受管主机。
 
 有一组固定的魔法变量位于每台主机视图的最上层，并且始终胜出：
 

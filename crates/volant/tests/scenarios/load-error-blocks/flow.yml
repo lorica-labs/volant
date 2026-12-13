@@ -1,0 +1,4 @@
+- hosts: all
+  vars:
+    a: [1, 2
+  tasks: []

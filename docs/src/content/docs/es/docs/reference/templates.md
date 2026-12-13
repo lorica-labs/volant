@@ -1,5 +1,5 @@
 ---
-sourceHash: b65180d75894
+sourceHash: 679b0291720c
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -35,7 +35,7 @@ En qué difiere de CPython:
 
 - `casefold` es minúsculas más `ß` a `ss`. No es el plegado completo de mayúsculas y minúsculas de Unicode.
 - `isdigit`, `isalpha` y los demás tests fuera de ASCII siguen las tablas Unicode de Rust. `'½'.isdigit()` es verdadero aquí y falso en Python.
-- Un campo de formato puede leer un elemento (`{0[a]}`, `{a[0]}`) pero no un atributo (`{0.real}`).
+- Un campo de formato lee un elemento (`{0[a]}`, `{a[0]}`). De los atributos, solo lee `real`, `imag`, `numerator` y `denominator` de un número (`{0.real}`) y `__class__` de cualquier valor.
 - Un ancho, un recuento o una precisión que haría que un método construyera más de 256 MiB de texto (`'a'.ljust(10000000000)`, `'{:.300000000f}'.format(x)`) detiene la tarea con un error que nombra el límite. Python construye el texto hasta que la máquina se queda sin memoria. Un número demasiado grande para un índice da el propio error de Python, `Python int too large to convert to C ssize_t`.
 - `encode` produce un valor bytes, y Volant ejecuta solo unos pocos métodos de bytes. Consulta [Bytes](#bytes).
 - Una secuencia de escape con barra invertida como `'\n'` dentro de una cadena de plantilla la lee el motor de plantillas. ansible-core 2.19 conserva los dos caracteres. Pasa un valor en una variable cuando el texto deba contener un salto de línea real.
@@ -105,7 +105,7 @@ Los enteros de hasta 128 bits que una plantilla escribe o calcula se leen con ex
 
 En dos números, `%` toma el signo del divisor, como en Python: `7 % -3` es `-2`. Un divisor cero es un error. El filtro `format` es `%` con los argumentos escritos explícitamente, y lee los mismos formatos.
 
-Volant no tiene tipo tupla, así que el lado derecho de `%` se lee como una tupla cuando está escrito explícitamente en la plantilla, como `(a, b)`, `(a,)` o `['a', 'b']`. Una lista que guarda una variable o que devuelve una llamada es un solo argumento, como en Python: `'%s' % items` imprime la lista. `'%s %s' % pair` con una lista de dos elementos en `pair` es un error en ansible-core, y aquí también. Una tupla se imprime como una lista: `'%s' % ((1, 2),)` es `[1, 2]` aquí y `(1, 2)` en ansible-core.
+Volant no tiene tipo tupla, así que el lado derecho de `%` se lee como una tupla cuando está escrito explícitamente en la plantilla, como `(a, b)` o `(a,)`. Una lista es un solo argumento, como en Python, tanto si está escrita explícitamente como si la guarda una variable: `'%s' % [1, 2]` y `'%s' % items` imprimen la lista. `'%s %s' % pair` con una lista de dos elementos en `pair` es un error en ansible-core, y aquí también. Una tupla se imprime como una lista: `'%s' % ((1, 2),)` es `[1, 2]` aquí y `(1, 2)` en ansible-core.
 
 Dos números escritos explícitamente en la plantilla (`7 % -3`) se pliegan cuando la plantilla se compila, y un plegado no sigue la regla de signos de Python ni falla con un divisor cero. Un número que viene de una variable sí.
 
@@ -242,6 +242,8 @@ Volant rechaza un texto YAML que no puede cargar sin riesgo. El error nombra el 
 - Un bloque `{% set x %}...{% endset %}` cuyo cuerpo imprime una expresión hace que el resultado sea una cadena aunque el resto sea una sola expresión. Un bloque solo de texto conserva el tipo.
 - `dict` solo y `dict.fromkeys` solo no son un resultado, como en ansible-core (`Type 'type' is unsupported for variable storage.`), y se imprimen como `<class 'dict'>` y `<built-in method fromkeys of type object>` dentro de un texto.
 - Un `datetime` de `now()` participa en `+` y `-` con otro `datetime` o un `timedelta` y en ninguna otra aritmética, y le faltan los métodos `date`, `time`, `astimezone` y `timetuple`.
+- `{{ 5. }}` se lee como `5.0`. Jinja2 lo rechaza con `expected name or number`.
+- `range()` devuelve una lista, así que `range(3) | type_debug` es `list` y no `range`.
 - `{% import %}` y `{% from ... import %}` sin `with context` siguen dejando que las macros lean las variables del renderizado. Jinja2 las deja fuera. El motor de plantillas de Volant ata una macro al renderizado que la definió, así que una macro importada no puede ejecutarse con un conjunto de variables vacío.
 
 ### Carencias de archivos de plantilla

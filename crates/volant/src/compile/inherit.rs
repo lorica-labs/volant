@@ -190,15 +190,13 @@ pub(super) fn merge(outer: &PlayTask, inner: &PlayTask) -> PlayTask {
         .collect::<Vec<_>>();
     task.tags.sort_unstable();
     task.tags.dedup();
-    // A `notify` written on a block reaches the tasks under it - measured on ansible-core
-    // 2.19.12, a block carrying `notify: h` runs `h` when a task inside it changes something -
-    // and a task that notifies something of its own keeps both. Left in the order they were
-    // written, with the task's own first: nothing depends on it, since handlers run in
-    // definition order, but a refusal names the first name the playbook wrote.
-    for name in &outer.notify {
-        if !task.notify.contains(name) {
-            task.notify.push(name.clone());
-        }
+    // The nearest `notify` wins and the others are dropped: measured on ansible-core 2.19.12, a
+    // task with `notify: own` under a block with `notify: blk` runs `own` alone, a task in an
+    // inner block with `notify: inner` under an outer one with `notify: outer` runs `inner`
+    // alone, and a task with none takes its block's. A task that writes `notify: []` notifies
+    // nothing.
+    if task.notify.is_empty() && !inner.value_origins.contains_key("notify") {
+        task.notify.clone_from(&outer.notify);
     }
     // The outer map first, so a name the task sets itself keeps the task's value.
     let mut vars = outer.vars.clone();

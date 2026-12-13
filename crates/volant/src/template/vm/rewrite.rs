@@ -263,20 +263,17 @@ fn append_at<'s>(instructions: &mut Instructions<'s>, at: u32, op: Instruction<'
     }
 }
 
-/// Whether an instruction pushes a tuple or a list written out in the template, `(a, b)` or
-/// `['a', 'b']`: what stands on the right of `%` as a tuple does. A list that a variable holds, or
-/// a call answers, is one argument, as it is in Python.
+/// Whether an instruction pushes a tuple written out in the template, `(a, b)`: what stands on
+/// the right of `%` as its arguments. A list, written out or not, is one argument, as it is in
+/// Python: measured on ansible-core 2.19.12, `'%s' % [1, 2]` is `[1, 2]`. A constant that the
+/// rewrite of a template changing lists in place spells as JSON no longer says which it was.
 fn writes_a_tuple(op: Option<&Instruction<'_>>) -> bool {
     match op {
-        Some(Instruction::BuildList(Some(_)) | Instruction::BuildTuple(Some(_))) => true,
-        Some(Instruction::LoadConst(value)) => value.kind() == minijinja::value::ValueKind::Seq,
-        // The same two, after the rewrite of a template that changes lists in place.
-        Some(Instruction::CallFunction(name, _)) => {
-            *name == MKLIST_KEY
-                || name
-                    .strip_prefix(CONST_KEY)
-                    .is_some_and(|json| json.starts_with('['))
-        }
+        Some(Instruction::BuildTuple(Some(_))) => true,
+        Some(Instruction::LoadConst(value)) => value.is_tuple(),
+        Some(Instruction::CallFunction(name, _)) => name
+            .strip_prefix(CONST_KEY)
+            .is_some_and(|json| json.starts_with('[')),
         _ => false,
     }
 }

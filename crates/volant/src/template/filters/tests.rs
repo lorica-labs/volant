@@ -674,3 +674,58 @@ fn a_salted_vault_gives_ansible_s_text() {
         6338373864623763613165366636633031303739\n";
     assert_eq!(text("{{ 'secret' | vault('test', salt=7) }}"), want);
 }
+
+/// Measured on ansible-core 2.19.12: what each expression gives inside a text.
+#[rstest::rstest]
+#[case::nice_json_without_indent("{{ {'a': 1} | to_nice_json(indent=None) }}", r#"{"a": 1}"#)]
+#[case::env_default_none("[{{ lookup('env', 'VOLANT_NOPE_1730', default=none) }}]", "[]")]
+#[case::list_is_one_argument("{{ '%s' % [1, 2] }}", "[1, 2]")]
+#[case::tuple_is_the_arguments("{{ '%s %s' % (1, 2) }}", "1 2")]
+#[case::format_real("[{{ '{0.real}'.format(1) }}]", "[1]")]
+#[case::format_imag("[{{ '{0.imag}'.format(1) }}]", "[0]")]
+#[case::format_class("{{ '{0.__class__}'.format('s') }}", "<class 'str'>")]
+#[case::selectattr_defined(
+    "[{{ users | selectattr('k', 'defined') | list }}]",
+    "[[{'a': 1, 'k': 2}]]"
+)]
+#[case::attr_reads_no_key("[{{ {'a': 1} | attr('a') is defined }}]", "[False]")]
+fn expressions_read_as_ansible_core(#[case] text: &str, #[case] want: &str) {
+    let users = serde_json::json!({"users": [{"a": 1, "k": 2}, {"a": 3}]});
+    let got = render(text, users).map(|v| match v {
+        serde_json::Value::String(s) => s,
+        other => other.to_string(),
+    });
+    assert_eq!(got.as_deref(), Ok(want), "{text}");
+}
+
+/// Measured on ansible-core 2.19.12: what each expression fails with.
+#[rstest::rstest]
+#[case::selectattr_missing(
+    "{{ users | selectattr('k') | list }}",
+    "object of type 'dict' has no attribute 'k'"
+)]
+#[case::rejectattr_missing(
+    "{{ users | rejectattr('k') | list }}",
+    "object of type 'dict' has no attribute 'k'"
+)]
+#[case::selectattr_test(
+    "{{ users | selectattr('k', 'equalto', 2) | list }}",
+    "object of type 'dict' has no attribute 'k'"
+)]
+#[case::selectattr_dunder(
+    "{{ users | selectattr('__class__') | list }}",
+    "access to attribute '__class__' of '_AnsibleLazyTemplateDict' object is unsafe."
+)]
+#[case::attr_key(
+    "{{ {'a': 1} | attr('a') }}",
+    "object of type 'dict' has no attribute 'a'"
+)]
+#[case::vault_int(
+    "{{ 1 | vault('pw') }}",
+    "Can only vault strings, instead we got <class 'int'>."
+)]
+fn expressions_fail_as_ansible_core(#[case] text: &str, #[case] want: &str) {
+    let users = serde_json::json!({"users": [{"a": 1, "k": 2}, {"a": 3}]});
+    let got = render(text, users).expect_err(text);
+    assert!(got.contains(want), "{text}: {got}");
+}

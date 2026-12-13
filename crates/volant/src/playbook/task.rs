@@ -19,7 +19,9 @@ use super::fields::{
 use super::keywords::{META, connect_keywords, delegation, escalation, flag, kv_args};
 use super::load::task_list;
 use super::model::{Apply, Block, PlayTask};
-use super::origin::{entry_origins, key_origin, located, task_origin, value_origin};
+use super::origin::{
+    entry_origins, key_origin, located, located_at_key, task_origin, value_origin,
+};
 use super::play::{collections, environment, module_defaults};
 /// A block, with its three sections parsed recursively and its inherited keywords read into a
 /// module-less [`PlayTask`].
@@ -50,14 +52,15 @@ fn block_keywords(yaml: &Yaml, name: &str) -> anyhow::Result<PlayTask> {
     let map = yaml
         .as_mapping()
         .ok_or_else(|| anyhow!("a block must be a mapping"))?;
-    for (key, _) in map {
+    for (key, value) in map {
         let key = key
             .as_str()
             .ok_or_else(|| anyhow!("block '{name}': keys must be strings"))?;
         // The reference's own words, measured: a module key next to `block:` reads as an
         // attribute the block does not have, `'debug' is not a valid attribute for a Block`.
         if block_keyword(key).is_none() {
-            bail!("'{key}' is not a valid attribute for a Block");
+            let message = format!("'{key}' is not a valid attribute for a Block");
+            return Err(located_at_key(message, value));
         }
     }
     let context = format!("block '{name}': ");
@@ -132,6 +135,16 @@ fn apply_of(module: &str, value: &Yaml, yaml: &Yaml) -> anyhow::Result<Option<Ap
     }))
 }
 
+/// Arguments that do not split stop the load at the task, in the reference's words.
+fn split_refusal(err: anyhow::Error, map: &saphyr::Mapping<'_>) -> anyhow::Error {
+    let message = err.to_string();
+    if message.starts_with("failed at splitting arguments") {
+        located(format!("Error loading tasks: {message}"), map)
+    } else {
+        err
+    }
+}
+
 /// One task. `handler` says whether the mapping is a handler, which is the one shape that may
 /// carry `listen`: read here so the key is not mistaken for a module, and read from its own table
 /// so the row can be flipped like any other.
@@ -198,7 +211,8 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
                 .as_str()
                 .ok_or_else(|| anyhow!("task '{label}': 'loop_control' keys must be strings"))?;
             let Some(k) = loop_control_keyword(key) else {
-                bail!("'{key}' is not a valid attribute for a LoopControl");
+                let message = format!("'{key}' is not a valid attribute for a LoopControl");
+                return Err(located_at_key(message, value));
             };
             let name = || {
                 value.as_str().map(str::to_string).ok_or_else(|| {
@@ -276,7 +290,9 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
         // The import and include statements are read here for the same reason `meta` is: the
         // compiler needs what they name, or the coordinator does once the play is running, and
         // nothing else ever will, because no step is left for a host.
-        task_args(&module, value).with_context(|| format!("task '{label}'"))?
+        task_args(&module, value)
+            .map_err(|err| split_refusal(err, map))
+            .with_context(|| format!("task '{label}'"))?
     } else {
         Map::new()
     };

@@ -1,5 +1,5 @@
 ---
-sourceHash: 679b0291720c
+sourceHash: db80965f903d
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---
@@ -244,6 +244,7 @@ Volant 会拒绝无法在没有风险的前提下加载的 YAML 文本。错误�
 - `now()` 返回的 `datetime` 只能与另一个 `datetime` 或 `timedelta` 进行 `+` 和 `-` 运算，不参与其他算术运算，并且它缺少方法 `date`、`time`、`astimezone` 和 `timetuple`。
 - `{{ 5. }}` 被读作 `5.0`，而 Jinja2 会以 `expected name or number` 拒绝它。
 - `range()` 返回列表，所以 `range(3) | type_debug` 是 `list` 而不是 `range`。
+- 不调用而读取的方法，例如 `'x' | attr('upper')` 或 `{'a': 1}.items`，是一个可以被调用执行、且 `is callable` 认可的值。与 `dict.fromkeys` 一样，它不能作为结果；在文本中输出时不带 Python 附加的地址。同名的键优先于方法，因此 `{'items': 5}.items` 是 `5`，而 Jinja2 给出的是方法。`map(attribute=...)` 不读取方法，`lookup` 等全局函数不是 `callable`。
 - 不带 `with context` 的 `{% import %}` 和 `{% from ... import %}` 仍让宏读取渲染时的变量，而 Jinja2 不会。Volant 的模板引擎把宏绑定到定义它的那次渲染上，因此无法在空变量集下运行导入的宏。
 
 ### 模板文件方面的缺口

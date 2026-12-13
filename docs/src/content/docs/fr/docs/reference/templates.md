@@ -1,5 +1,5 @@
 ---
-sourceHash: 679b0291720c
+sourceHash: db80965f903d
 title: Référence du langage de modèles
 description: Les méthodes Python, les règles sur les chaînes, les expressions régulières et les limites du Jinja2 de Volant, avec chaque différence avec ansible-core.
 ---
@@ -243,6 +243,7 @@ Volant refuse un texte YAML qu'il ne peut pas charger sans risque. L'erreur nomm
 - Un `datetime` venant de `now()` participe à `+` et `-` avec un autre `datetime` ou un `timedelta`, et à aucune autre arithmétique, et il n'a pas les méthodes `date`, `time`, `astimezone` et `timetuple`.
 - `{{ 5. }}` est lu comme `5.0`. Jinja2 le refuse avec `expected name or number`.
 - `range()` donne une liste, donc `range(3) | type_debug` vaut `list` et non `range`.
+- Une méthode lue sans appel, comme `'x' | attr('upper')` ou `{'a': 1}.items`, est une valeur qu'un appel exécute et que `is callable` accepte. Comme `dict.fromkeys`, elle n'est pas un résultat, et dans un texte elle s'affiche sans l'adresse qu'ajoute Python. Une clé l'emporte sur une méthode du même nom, donc `{'items': 5}.items` vaut `5` là où Jinja2 donne la méthode. `map(attribute=...)` ne lit aucune méthode, et une fonction globale comme `lookup` n'est pas `callable`.
 - `{% import %}` et `{% from ... import %}` sans `with context` laissent encore les macros lire les variables du rendu. Jinja2 les en tient à l'écart. Le moteur de modèles de Volant lie une macro au rendu qui l'a définie : une macro importée ne peut donc pas s'exécuter avec un ensemble de variables vide.
 
 ### Manques des fichiers modèles

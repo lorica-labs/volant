@@ -9,6 +9,7 @@ use minijinja::value::{Tuple, ValueKind};
 use minijinja::{Environment, Error, ErrorKind, State, Value};
 
 mod args;
+pub(crate) mod bound;
 pub(crate) mod bytes;
 mod codec;
 mod dicts;
@@ -138,7 +139,7 @@ fn container(value: &Value, method: &str, args: &[Value]) -> Option<Result<Value
 
 /// Every method `str` has in CPython 3.13. A name outside this list is no method at all; one in
 /// it that this engine does not run fails as not available yet.
-const STR_METHODS: [&str; 47] = [
+pub(super) const STR_METHODS: [&str; 47] = [
     "capitalize",
     "casefold",
     "center",

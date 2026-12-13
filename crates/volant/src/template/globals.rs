@@ -173,7 +173,9 @@ impl Object for FromKeys {
 pub(super) fn unstorable(value: &Value) -> Option<(&'static str, String)> {
     if value.downcast_object_ref::<DictType>().is_some() {
         Some(("type", value.to_string()))
-    } else if value.downcast_object_ref::<FromKeys>().is_some() {
+    } else if value.downcast_object_ref::<FromKeys>().is_some()
+        || super::pymethods::bound::is(value)
+    {
         Some(("builtin_function_or_method", value.to_string()))
     } else if let Some(class) = super::protomatter::object_type(value) {
         Some((class, value.to_string()))

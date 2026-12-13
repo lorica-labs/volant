@@ -689,6 +689,20 @@ fn a_salted_vault_gives_ansible_s_text() {
     "[[{'a': 1, 'k': 2}]]"
 )]
 #[case::attr_reads_no_key("[{{ {'a': 1} | attr('a') is defined }}]", "[False]")]
+#[case::attr_reads_a_method(
+    "{{ {'a': 1} | attr('items') is callable }} {{ 'x' | attr('upper') is callable }}",
+    "True True"
+)]
+#[case::attr_method_runs(
+    "{{ ('x' | attr('upper'))() }} {{ ([3, 1] | attr('index'))(1) }}",
+    "X 1"
+)]
+#[case::dotted_method(
+    "{{ {'a': 1}.items is callable }} {{ (1.5).is_integer() }}",
+    "True False"
+)]
+#[case::method_type("{{ 'x' | attr('upper') | type_debug }}", "builtin_function_or_method")]
+#[case::plain_not_callable("{{ 1 is callable }} {{ {} is callable }}", "False False")]
 fn expressions_read_as_ansible_core(#[case] text: &str, #[case] want: &str) {
     let users = serde_json::json!({"users": [{"a": 1, "k": 2}, {"a": 3}]});
     let got = render(text, users).map(|v| match v {
@@ -723,6 +737,10 @@ fn expressions_read_as_ansible_core(#[case] text: &str, #[case] want: &str) {
 #[case::vault_int(
     "{{ 1 | vault('pw') }}",
     "Can only vault strings, instead we got <class 'int'>."
+)]
+#[case::method_is_no_result(
+    "{{ 'x' | attr('upper') }}",
+    "Type 'builtin_function_or_method' is unsupported for variable storage."
 )]
 fn expressions_fail_as_ansible_core(#[case] text: &str, #[case] want: &str) {
     let users = serde_json::json!({"users": [{"a": 1, "k": 2}, {"a": 3}]});

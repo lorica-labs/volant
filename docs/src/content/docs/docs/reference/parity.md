@@ -514,7 +514,7 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | `all` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `any` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `boolean` | <span class="kw kw-runs">runs</span> |  |
-| `callable` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
+| `callable` | <span class="kw kw-runs">runs</span> |  |
 | `change` | <span class="kw kw-runs">runs</span> |  |
 | `changed` | <span class="kw kw-runs">runs</span> |  |
 | `contains` | <span class="kw kw-runs">runs</span> |  |

@@ -1,5 +1,5 @@
 ---
-sourceHash: 680f85836b3d
+sourceHash: f287b6c86223
 title: volant inventory
 description: Affiche un inventaire en JSON, en YAML ou en TOML, comme le fait ansible-inventory.
 ---
@@ -66,7 +66,7 @@ Exactement une des options `--list`, `--host` et `--graph` est requise.
 </Option>
 
 <Option name="--playbook-dir" arg="BASEDIR">
-  L'endroit où un playbook se serait trouvé : les plugins d'inventaire et de cache des répertoires de plugins à côté de lui se chargent. `ANSIBLE_PLAYBOOK_DIR` le définit aussi.
+  L'endroit où un playbook se serait trouvé : les plugins d'inventaire et de cache des répertoires de plugins à côté de lui se chargent, et ses `group_vars` et `host_vars` sont lus après ceux à côté des sources, donc ils l'emportent. `ANSIBLE_PLAYBOOK_DIR` le définit aussi.
 </Option>
 
 <Option name="-e, --extra-vars" arg="VARS">

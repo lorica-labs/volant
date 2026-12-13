@@ -62,7 +62,8 @@ pub struct InventoryArgs {
         value_name = "SOURCE"
     )]
     inventory: Vec<String>,
-    /// Where a playbook would have sat: the plugin directories beside it are read.
+    /// Where a playbook would have sat: the plugin directories and the `group_vars` and
+    /// `host_vars` beside it are read.
     #[arg(long = "playbook-dir", value_name = "BASEDIR")]
     playbook_dir: Option<PathBuf>,
     /// Limit `--list` to the hosts matching this pattern.
@@ -149,10 +150,11 @@ fn execute(args: &InventoryArgs) -> anyhow::Result<i32> {
         Err(code) => return Ok(code),
     };
     let extra = crate::vars::parse_extra_vars(&args.extra_vars, &base)?;
-    // The reference reads `group_vars` and `host_vars` beside each source and in the directory
-    // it was started from.
+    // The reference reads `group_vars` and `host_vars` beside each source, then in
+    // `--playbook-dir`, or in the directory it was started from without one.
     let sources = inventory_sources(&args.inventory, &config);
-    let mut store = VarStore::with_sources(&loaded, &sources, &base, extra)?;
+    let vars_dir = dirs.first().unwrap_or(&base);
+    let mut store = VarStore::with_sources(&loaded, &sources, vars_dir, extra)?;
     let plugins = &config.vars_plugins;
     super::vars_plugins::load_at(&mut store, plugins, &dirs, &bridge, &sources, "all")?;
     // With what the vars plugins answered at the inventory stage.

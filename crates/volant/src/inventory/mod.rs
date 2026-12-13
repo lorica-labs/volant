@@ -73,6 +73,9 @@ pub struct Host {
 struct Group {
     name: String,
     hosts: Vec<String>,
+    /// A hash of each name `add_member` gave the group. A host taken out since stays here, so a
+    /// name missing here is missing from `hosts`, and only a hit has the list scanned.
+    seen: HashSet<u64>,
     children: Vec<String>,
     vars: crate::tags::Tagged,
     /// `ansible_group_priority`, which the reference keeps out of the group's variables. A
@@ -83,6 +86,8 @@ struct Group {
 #[derive(Debug, Default, Clone)]
 pub struct Inventory {
     hosts: Vec<Host>,
+    /// Where each host sits in `hosts`: a source looks every name up as it adds it.
+    host_index: HashMap<String, usize>,
     groups: Vec<Group>,
     /// The file each host was first read from, for its `inventory_file` and `inventory_dir`.
     origins: HashMap<String, PathBuf>,
@@ -171,12 +176,13 @@ impl Inventory {
         // them.
         let to_group =
             matches!(name, "all" | "ungrouped") || self.groups.iter().any(|g| g.name == name);
-        let known = self.hosts.iter().any(|h| h.name == name);
+        let known = self.host_index.contains_key(name);
         if known && to_group {
             self.group_mut(name).vars.extend(&vars);
             return false;
         }
-        if let Some(host) = self.hosts.iter_mut().find(|h| h.name == name) {
+        if let Some(&i) = self.host_index.get(name) {
+            let host = &mut self.hosts[i];
             self.unsafe_vars
                 .retain(|(h, v), _| h != name || !vars.contains_key(v));
             host.vars.extend(&vars);
@@ -191,7 +197,7 @@ impl Inventory {
         } else {
             all.extend(&vars);
         }
-        self.hosts.push(Host {
+        self.push_host(Host {
             name: name.to_string(),
             vars: all,
         });
@@ -459,7 +465,7 @@ impl Inventory {
 
     /// The variables set on the host line itself, before any group is merged in.
     pub fn host_line_vars(&self, name: &str) -> Option<&crate::tags::Tagged> {
-        self.hosts.iter().find(|h| h.name == name).map(|h| &h.vars)
+        self.host_index.get(name).map(|&i| &self.hosts[i].vars)
     }
 }
 

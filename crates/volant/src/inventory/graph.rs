@@ -3,6 +3,7 @@
 //! order groups layer in.
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 
 use serde_json::Value;
 
@@ -11,10 +12,27 @@ use super::{Group, Host, Inventory, implicit_localhost};
 impl Inventory {
     /// Adds `host` to `group`, creating the group: what `add_host` and `group_by` do mid-run.
     pub fn add_member(&mut self, host: &str, group: &str) {
+        let key = BuildHasherDefault::<DefaultHasher>::default().hash_one(host);
         let group = self.group_mut(group);
-        if !group.hosts.iter().any(|h| h == host) {
+        if group.seen.insert(key) || !group.hosts.iter().any(|h| h == host) {
             group.hosts.push(host.to_string());
         }
+    }
+
+    /// Adds a host to the list and to the index of names.
+    pub(super) fn push_host(&mut self, host: Host) {
+        self.host_index.insert(host.name.clone(), self.hosts.len());
+        self.hosts.push(host);
+    }
+
+    /// Builds the index of names again after hosts were taken out.
+    pub(super) fn reindex_hosts(&mut self) {
+        self.host_index = self
+            .hosts
+            .iter()
+            .enumerate()
+            .map(|(i, h)| (h.name.clone(), i))
+            .collect();
     }
 
     /// `host` joined `group` while the play runs. Measured on ansible-core 2.19.12 with
@@ -55,13 +73,13 @@ impl Inventory {
 
     /// Adds a host, or merges `vars` into the one of that name.
     pub fn add_host(&mut self, name: &str, vars: serde_json::Map<String, Value>) {
-        match self.hosts.iter_mut().find(|h| h.name == name) {
-            Some(host) => {
+        match self.host_index.get(name) {
+            Some(&i) => {
                 self.unsafe_vars
                     .retain(|(h, v), _| h != name || !vars.contains_key(v));
-                host.vars.extend_untagged(&vars);
+                self.hosts[i].vars.extend_untagged(&vars);
             }
-            None => self.hosts.push(Host {
+            None => self.push_host(Host {
                 name: name.to_string(),
                 vars: vars.into(),
             }),

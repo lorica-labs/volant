@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use tokio::sync::watch;
@@ -246,4 +246,20 @@ fn the_exit_code_follows_the_order_the_failures_arrive_in() {
     assert_eq!(exit_code(&stats), 2, "h3 failed after the clear");
     stats.clear_errors("h3", false);
     assert_eq!(exit_code(&stats), 0, "and h2 stayed forgiven");
+}
+
+/// Kept to the end of the play, this state grew with every task a host ran.
+#[test]
+fn a_step_the_run_is_past_is_forgotten() {
+    let hosts = ["ahead".to_string(), "behind".to_string()];
+    let mut frontier = Frontier::default();
+    frontier.advance("ahead", 3);
+    let of = |host: &str| (host.to_string(), 3);
+    let mut done = HashSet::from([of("ahead"), of("behind")]);
+    let mut started = HashMap::from([(3, HashSet::from(hosts.clone()))]);
+    let mut names = HashMap::from([(of("ahead"), "templated".to_string())]);
+    frontier.retire(3, &hosts, &mut done, &mut started, &mut names);
+    // A host whose frontier has not reached the step still has it to walk over.
+    assert_eq!(done, HashSet::from([of("behind")]));
+    assert!(started.is_empty() && names.is_empty());
 }

@@ -433,7 +433,9 @@ fn group(
             let Value::String(child) = child else {
                 return Err(wrong("children", child, "str"));
             };
-            into.add_child(name, child);
+            // `add_child_group` refuses a group under itself or under its own descendant, which
+            // fails the whole source.
+            super::yaml::add_child_checked(into, name, child).map_err(failure)?;
         }
     }
     Ok(())

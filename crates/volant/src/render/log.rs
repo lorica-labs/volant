@@ -128,6 +128,11 @@ impl Write for Tee {
         self.0.flush()
     }
 
+    // The default loops on `write`, taking the stream's lock once for each partial write.
+    fn write_all(&mut self, buf: &[u8]) -> std::io::Result<()> {
+        self.0.write_all(buf)
+    }
+
     fn write_fmt(&mut self, args: std::fmt::Arguments<'_>) -> std::io::Result<()> {
         let text = args.to_string();
         // The newline a `writeln!` ends the line with is the screen's, not the message's.

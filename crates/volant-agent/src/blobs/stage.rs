@@ -3,10 +3,12 @@
 //! This connection's staged files: their directory, taking and discarding them, and the sweep of
 //! the directories dead agents left.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 use super::{cache_dir, check_private, create_private, dir, path};
 
@@ -86,25 +88,64 @@ pub fn connection_dir(name: &str) -> io::Result<PathBuf> {
     Ok(dir)
 }
 
+/// A file as it was when this agent stored it under its hash, checked. One that still looks the
+/// same holds the same bytes: nothing but this agent writes in its staging directory.
+static STORED: LazyLock<Mutex<HashMap<PathBuf, Stamp>>> = LazyLock::new(Mutex::default);
+
+#[derive(PartialEq)]
+struct Stamp {
+    ino: u64,
+    len: u64,
+    modified: Option<std::time::SystemTime>,
+}
+
+fn stamp(at: &Path) -> io::Result<Stamp> {
+    let meta = fs::symlink_metadata(at)?;
+    #[cfg(unix)]
+    let ino = std::os::unix::fs::MetadataExt::ino(&meta);
+    #[cfg(not(unix))]
+    let ino = 0;
+    Ok(Stamp {
+        ino,
+        len: meta.len(),
+        modified: meta.modified().ok(),
+    })
+}
+
+/// Notes that the file at `at` was just stored with the bytes its name says.
+pub(super) fn stored(at: &Path) {
+    let mut held = STORED.lock().unwrap_or_else(PoisonError::into_inner);
+    match stamp(at) {
+        Ok(now) => held.insert(at.to_path_buf(), now),
+        Err(_) => held.remove(at),
+    };
+}
+
 /// Takes a file this connection put for one task, and hands back where it now is.
 ///
 /// Looked for in this connection's directory only, never in the shared cache. Renamed rather
 /// than copied, to a name `store` never writes, so a second task staging the same file finds it
 /// consumed, and a later `put_blob` of the same bytes cannot land on the file a module is using.
-/// The bytes are hashed first, so a blob that does not match its name is never staged; it stays
-/// where it is for the next `put_blob` to replace.
+/// A file that changed since this agent stored it is hashed first, so a blob that does not match
+/// its name is never staged; it stays where it is for the next `put_blob` to replace.
 pub fn take(remote_tmp: &str, hash: &str) -> io::Result<PathBuf> {
     static STAGED: AtomicU64 = AtomicU64::new(0);
 
     path(remote_tmp, hash)?;
     let dir = stage_dir(remote_tmp)?;
     let at = dir.join(hash);
-    let actual = super::fs_guard::hash_file(&at)?;
-    if actual != hash {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("blob '{hash}' holds bytes that hash to '{actual}'"),
-        ));
+    let kept = STORED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(&at);
+    if kept.is_none_or(|kept| stamp(&at).ok() != Some(kept)) {
+        let actual = super::fs_guard::hash_file(&at)?;
+        if actual != hash {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("blob '{hash}' holds bytes that hash to '{actual}'"),
+            ));
+        }
     }
     let staged = dir.join(format!("{hash}-{}", STAGED.fetch_add(1, Ordering::Relaxed)));
     fs::rename(&at, &staged)?;
@@ -139,7 +180,8 @@ pub fn end_connection(remote_tmp: &str) {
     }
 }
 
-/// Removes the `stage-<host>-<pid>` directories dead agents of this user left on this host.
+/// Removes the `stage-<host>-<pid>` directories dead agents of this user left on this host, and
+/// the half-written code caches of dead servers.
 ///
 /// Only this host's entries are looked at: another host sharing the cache has its own pids, and
 /// `ESRCH` here says nothing about them. Entries without a host - the `stage-<hash>-<pid>-<n>`
@@ -159,6 +201,15 @@ pub fn sweep(remote_tmp: &str) {
     };
     for entry in list.flatten() {
         let name = entry.file_name();
+        // A Python server stopped while it saved compiled code leaves its temporary file,
+        // `<blob>.<tag>.code.<pid>.tmp`.
+        if let Some(saving) = name.to_str().and_then(|n| n.strip_suffix(".tmp"))
+            && let Some((_, pid)) = saving.rsplit_once(".code.")
+            && pid.parse::<u32>().is_ok_and(|pid| !alive(pid))
+        {
+            let _ = fs::remove_file(entry.path());
+            continue;
+        }
         let Some(rest) = name.to_str().and_then(|n| n.strip_prefix("stage-")) else {
             continue;
         };

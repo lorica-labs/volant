@@ -14,6 +14,29 @@ use super::recipe::Recipe;
 use super::{Scope, Tagged, VarsFiles};
 use crate::tags::Stack;
 
+/// The gathered facts that beat the layers below `play_vars`: every gathered name no layer above
+/// the facts holds.
+#[derive(Debug)]
+pub struct Answering {
+    pub(super) gathered: Arc<crate::vars::ReadMap>,
+    pub(super) shadowed: BTreeSet<String>,
+}
+
+impl Answering {
+    pub(super) fn contains(&self, name: &str) -> bool {
+        self.gathered.contains_key(name) && !self.shadowed.contains(name)
+    }
+
+    /// The names, for a merge that leaves them out.
+    fn names(&self) -> BTreeSet<String> {
+        let names = self
+            .gathered
+            .keys()
+            .filter(|name| !self.shadowed.contains(*name));
+        names.cloned().collect()
+    }
+}
+
 /// What the store holds for one host, as [`VarStore::host_sources`](super::VarStore) reads it.
 #[derive(Debug)]
 pub struct HostSources {
@@ -25,7 +48,7 @@ pub struct HostSources {
     /// The names of `magic` that carry a name a managed host sent.
     pub(super) data_magic: Vec<&'static str>,
     /// The gathered facts that beat the layers below `play_vars`.
-    pub(super) answering: BTreeSet<String>,
+    pub(super) answering: Answering,
     pub(super) shared: Arc<crate::vars::ReadMap>,
     pub(super) data_lists: Arc<BTreeSet<String>>,
     pub(super) gathered: Arc<crate::vars::ReadMap>,
@@ -48,8 +71,9 @@ impl HostSources {
         if let Some(lower) = &lower {
             self.templated_into(&mut map, lower);
         } else {
-            map.extend_except(&scope.role_defaults, &self.answering);
-            map.extend_except(&self.base.build(), &self.answering);
+            let answering = self.answering.names();
+            map.extend_except(&scope.role_defaults, &answering);
+            map.extend_except(&self.base.build(), &answering);
         }
         map.extend(&self.tagged_facts);
         map.extend(&scope.play_vars);
@@ -70,9 +94,29 @@ impl HostSources {
             }
             map.extend(&included.templated);
         }
-        if let Some(facts) = &self.facts {
-            map.extend(facts);
-        }
+        // The host's `set_fact`s and registered results the same way, read after this map, so
+        // a task does not copy every result its host registered. Only a value that holds a
+        // template the task resolves comes into the map, as for the layers below. Under
+        // `hash_behaviour = merge` they merge with the mappings below them, which needs them in
+        // the map.
+        let facts = self.facts.filter(|facts| !facts.is_empty());
+        let facts = match facts {
+            Some(facts) if lower.is_some() => {
+                map.retain(|name, _| !facts.contains_key(name));
+                for (name, value) in facts.iter() {
+                    let tree = facts.tree(name);
+                    if crate::template::holds_trusted_template(value, tree) {
+                        map.insert(name.clone(), value.clone(), tree.cloned());
+                    }
+                }
+                Some(facts)
+            }
+            Some(facts) => {
+                map.extend(&facts);
+                None
+            }
+            None => None,
+        };
         map.extend(&scope.role_params);
         map.extend(&self.extra);
         for (name, value) in self.magic {
@@ -96,7 +140,8 @@ impl HostSources {
                 Arc::new(both)
             }
         };
-        let mut below = vec![Tagged::clone(&files)];
+        let mut below: Vec<Tagged> = facts.iter().map(|facts| Tagged::clone(facts)).collect();
+        below.push(Tagged::clone(&files));
         below.extend(lower.into_iter().flatten());
         Layers {
             map,

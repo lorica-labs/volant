@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The `network` collector, restricted to `interfaces`, `default_ipv4`, `default_ipv6`,
 //! `all_ipv4_addresses` and `all_ipv6_addresses`, from the same commands `LinuxNetwork` runs:
-//! `ip -4 route get`, `ip -6 route get`, `ip addr show primary|secondary dev <name>` for every
-//! directory of `/sys/class/net`, parsed line for line as it parses them. The per-interface dicts,
+//! `ip -4 route get`, `ip -6 route get` and `ip addr show primary|secondary`, whose lines are
+//! parsed as it parses them for every directory of `/sys/class/net`. It runs those two once per
+//! directory (`dev <name>`); once for all of them prints the same lines. The per-interface dicts,
 //! `locally_reachable_ips` and the `ethtool` features are left out: those keys are absent.
 //!
 //! Without an `ip` command the reference writes no network fact, and neither does the native.
@@ -39,15 +40,12 @@ pub fn collect(
     let Some(ip) = bin_path(root, env, "ip") else {
         return Ok(Map::new());
     };
-    let names = device_names(root);
-    let mut commands: Vec<Vec<&str>> = vec![
-        vec!["-4", "route", "get", PROBE_V4],
-        vec!["-6", "route", "get", PROBE_V6],
+    let commands: [&[&str]; 4] = [
+        &["-4", "route", "get", PROBE_V4],
+        &["-6", "route", "get", PROBE_V6],
+        &["addr", "show", "primary"],
+        &["addr", "show", "secondary"],
     ];
-    for name in &names {
-        commands.push(vec!["addr", "show", "primary", "dev", name.as_str()]);
-        commands.push(vec!["addr", "show", "secondary", "dev", name.as_str()]);
-    }
     let mut ran = run_together(env, clock, &ip, &commands)?.into_iter();
     let started = || Stop::from("ip was found and could not be started");
     let mut next = || ran.next().flatten().ok_or_else(started);
@@ -59,23 +57,21 @@ pub fn collect(
         all_ipv6: Vec::new(),
         macaddress: None,
     };
-    for name in &names {
+    let mut primary = next()?;
+    if primary.0 != 0 {
+        // busybox `ip` knows no `primary`.
+        primary = run(env, clock, &ip, &["addr", "show"])?.ok_or_else(started)?;
+    }
+    let secondary = next()?;
+    let outputs = [printed(&primary), printed(&secondary)];
+    for name in &device_names(root) {
         let Some(device) = state.device(root, name) else {
             return Ok(Map::new());
         };
-        let (code, out) = next()?;
-        let parsed = if code == 0 {
-            state.parse(&device, &out)
-        } else {
-            // busybox `ip` knows no `primary`.
-            match run(env, clock, &ip, &["addr", "show", "dev", name])?.ok_or_else(started)? {
-                (0, out) => state.parse(&device, &out),
-                _ => Some(()),
+        for blocks in &outputs {
+            if state.parse(&device, lines_of(blocks, name)).is_none() {
+                return Ok(Map::new());
             }
-        };
-        let (code, out) = next()?;
-        if parsed.is_none() || (code == 0 && state.parse(&device, &out).is_none()) {
-            return Ok(Map::new());
         }
     }
     let mut interfaces: Vec<String> = Vec::new();
@@ -99,7 +95,7 @@ fn run_together(
     env: &BTreeMap<String, String>,
     clock: Clock,
     program: &Path,
-    commands: &[Vec<&str>],
+    commands: &[&[&str]],
 ) -> Result<Vec<Option<(i32, String)>>, Stop> {
     let halt = AtomicBool::new(false);
     let halted = || halt.load(Ordering::Relaxed);
@@ -139,6 +135,38 @@ fn run_together(
         Some(stop) => Err(stop),
         None => Ok(results),
     }
+}
+
+/// The blocks of what `ip` printed, none when it failed.
+fn printed((code, out): &(i32, String)) -> Vec<(&str, String)> {
+    by_device(if *code == 0 { out } else { "" })
+}
+
+/// What `ip addr show` prints under each device's header line, `2: eth0@if3: <...>`, by the name
+/// the header gives.
+fn by_device(out: &str) -> Vec<(&str, String)> {
+    let mut blocks: Vec<(&str, String)> = Vec::new();
+    for line in runtime::splitlines(out) {
+        if line.starts_with(char::is_whitespace) {
+            if let Some((_, lines)) = blocks.last_mut() {
+                lines.push_str(line);
+                lines.push('\n');
+            }
+        } else if let Some(name) = line.split(": ").nth(1) {
+            blocks.push((name, String::new()));
+        }
+    }
+    blocks
+}
+
+/// The lines of the device `name`, whose header may add `@` and its peer.
+fn lines_of<'a>(blocks: &'a [(&str, String)], name: &str) -> &'a str {
+    blocks
+        .iter()
+        .find(|(header, _)| {
+            *header == name || header.rsplit_once('@').is_some_and(|(own, _)| own == name)
+        })
+        .map_or("", |(_, lines)| lines)
 }
 
 /// `glob('/sys/class/net/*')` keeping directories: directory order, no hidden name.
@@ -200,7 +228,7 @@ case "$*" in
   echo "    cache" ;;
 "-6 route get 2404:6800:400a:800::1012")
   echo "2404:6800:400a:800::1012 from :: via fe80::1 dev eth0 proto ra src 2001:db8::10 metric 100 pref medium" ;;
-"addr show primary dev lo")
+"addr show primary")
   cat <<'EOF'
 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
     link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
@@ -208,11 +236,7 @@ case "$*" in
        valid_lft forever preferred_lft forever
     inet6 ::1/128 scope host noprefixroute
        valid_lft forever preferred_lft forever
-EOF
-  ;;
-"addr show primary dev eth0")
-  cat <<'EOF'
-2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
+2: eth0@if7: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
     link/ether 52:54:00:12:34:56 brd ff:ff:ff:ff:ff:ff
     altname enp6s18
     inet 192.0.2.10/24 metric 100 brd 192.0.2.255 scope global dynamic eth0
@@ -223,14 +247,13 @@ EOF
        valid_lft forever preferred_lft forever
 EOF
   ;;
-"addr show secondary dev eth0")
+"addr show secondary")
   cat <<'EOF'
-2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
+2: eth0@if7: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
     inet 192.0.2.11/24 brd 192.0.2.255 scope global secondary eth0:1
        valid_lft forever preferred_lft forever
 EOF
   ;;
-"addr show secondary dev lo") ;;
 *) exit 1 ;;
 esac
 "#;
@@ -400,13 +423,27 @@ esac
         {
             let fake = FakeRoot::new("network-busybox");
             sysfs(&fake);
-            let script = IP
-                .replace("\"addr show primary dev eth0\")", "\"addr show dev eth0\")")
-                .replace("\"addr show primary dev lo\")", "\"addr show dev lo\")");
+            let script = IP.replace("\"addr show primary\")", "\"addr show\")");
             install_ip(&fake, &script);
             let facts = collect(&fake.root(), &env(), unbounded()).unwrap();
             assert_eq!(facts["default_ipv4"]["mtu"], 1500);
         }
+    }
+
+    /// Four commands, however many interfaces the host has.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn ip_runs_four_times_whatever_the_interfaces() {
+        let fake = FakeRoot::new("network-runs");
+        sysfs(&fake);
+        for extra in ["eth1", "eth2", "eth3"] {
+            fake.write(&format!("/sys/class/net/{extra}/mtu"), "1500\n");
+        }
+        let log = fake.0.join("runs");
+        let counting = format!("#!/bin/sh\necho \"$*\" >> '{}'\n", log.display());
+        install_ip(&fake, &IP.replacen("#!/bin/sh\n", &counting, 1));
+        collect(&fake.root(), &env(), unbounded()).unwrap();
+        assert_eq!(std::fs::read_to_string(log).unwrap().lines().count(), 4);
     }
 
     /// Without `ip` there is no network fact; device types and the slash split follow the reference.

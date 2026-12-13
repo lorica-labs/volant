@@ -353,7 +353,7 @@ impl Transport {
                         let mut shell = Command::new("sh");
                         shell.args([
                             "-c",
-                            "ulimit -Sn \"$1\" 2>/dev/null; exec \"$0\"",
+                            "ulimit -Sn \"$1\" 2>/dev/null; shift; exec \"$0\" \"$@\"",
                             &agent,
                             &soft.to_string(),
                         ]);
@@ -361,6 +361,9 @@ impl Transport {
                     }
                     None => Command::new(&agent),
                 };
+                if let Some(dir) = agents.local_tmp() {
+                    command.arg("--remote-tmp").arg(dir);
+                }
                 super::trace::local_link(host, &command);
                 let child = command
                     .stdin(Stdio::piped())

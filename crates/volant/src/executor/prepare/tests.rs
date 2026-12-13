@@ -655,7 +655,7 @@ fn plan() -> PlayPlan {
         force_handlers: false,
         lockstep: false,
         strategy: Strategy::Linear,
-        throttles: Mutex::default(),
+        kept: super::Kept::default(),
         queue: Vec::new(),
         turns: crate::executor::driver::Turns::default(),
         play_vars: Tagged::default(),
@@ -1545,4 +1545,28 @@ fn a_templated_no_log_hides_every_item_of_a_loop_when_one_item_hides() {
             "{hides:?}"
         );
     }
+}
+
+/// The play's role lists are built once for each set of roles, not per task: a second read
+/// shares them, and an `include_role` that adds a role builds them again.
+#[test]
+fn the_play_role_lists_are_built_once_per_set_of_roles() {
+    let plan = plan();
+    let role = |name: &str| crate::roles::RoleVars {
+        name: name.into(),
+        role_name: name.into(),
+        ..crate::roles::RoleVars::default()
+    };
+    let mut roles = vec![role("b"), role("a")];
+    let first = super::vars::play_role_lists(&plan, &roles);
+    assert!(Arc::ptr_eq(
+        &first,
+        &super::vars::play_role_lists(&plan, &roles)
+    ));
+    assert_eq!(first[0], json!(["b", "a"]));
+    assert_eq!(first[3], json!(["a", "b"]));
+    roles.push(role("c"));
+    let grown = super::vars::play_role_lists(&plan, &roles);
+    assert!(!Arc::ptr_eq(&first, &grown));
+    assert_eq!(grown[3], json!(["a", "b", "c"]));
 }

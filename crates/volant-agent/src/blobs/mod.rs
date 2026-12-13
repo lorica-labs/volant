@@ -41,19 +41,24 @@ use stage::host_component;
 use stage::stage_dir;
 pub use stage::{discard, end_connection, sweep, take};
 
+/// The `remote_tmp` the agent was started with, which a local link passes.
+static NAMED_TMP: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn name_remote_tmp(dir: String) {
+    let _ = NAMED_TMP.set(dir);
+}
+
 /// Where the agent keeps payloads, and where it reads `remote_tmp` from.
 ///
-/// `VOLANT_REMOTE_TMP` when the controller sets it; otherwise the agent's own path, which names
-/// `remote_tmp` on the ssh transport. `std::env::temp_dir()` when neither answers - a directory
-/// the user running the agent can always write.
-///
-/// **For task 3:** have the controller set `VOLANT_REMOTE_TMP`. It holds the configured
-/// `remote_tmp` on both transports and the derivation below only covers one of them: the local
-/// transport starts the agent from wherever it was installed, so the operator's configured value
-/// is not consulted at all and the cache falls back to the temporary directory.
+/// `VOLANT_REMOTE_TMP` when set; then the `--remote-tmp` of a local link; otherwise the agent's
+/// own path, which names `remote_tmp` on the other transports. `std::env::temp_dir()` when none
+/// answers - a directory the user running the agent can always write.
 pub fn remote_tmp() -> String {
     if let Ok(dir) = std::env::var("VOLANT_REMOTE_TMP") {
         return dir;
+    }
+    if let Some(dir) = NAMED_TMP.get() {
+        return dir.clone();
     }
     std::env::current_exe()
         .ok()
@@ -285,11 +290,16 @@ fn store_with(
     };
     let final_path = dir.join(hash);
     if matches_hash(&final_path, hash)? {
+        if staged {
+            stage::stored(&final_path);
+        }
         return Ok(final_path);
     }
     let tmp = dir.join(format!("{hash}.tmp.{}", std::process::id()));
     let mut file = fs::File::create(&tmp)?;
-    if let Err(err) = file.write_all(zip).and_then(|()| file.sync_all()) {
+    // A staged file lives no longer than this connection, so only the shared cache is synced.
+    let written = file.write_all(zip);
+    if let Err(err) = written.and_then(|()| if staged { Ok(()) } else { file.sync_all() }) {
         let _ = fs::remove_file(&tmp);
         return Err(err);
     }
@@ -297,6 +307,10 @@ fn store_with(
     if let Err(err) = fs::rename(&tmp, &final_path) {
         let _ = fs::remove_file(&tmp);
         return Err(err);
+    }
+    if staged {
+        stage::stored(&final_path);
+        return Ok(final_path);
     }
     // The file's own `sync_all` above only promises its contents. Without this, a power loss
     // just after the rename can leave the directory entry pointing at a short or zero-filled

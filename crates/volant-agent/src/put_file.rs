@@ -27,7 +27,7 @@ where
 {
     let staged = crate::blobs::take(remote_tmp, hash);
     let outcome = match &staged {
-        Ok(staged) => put(staged, Path::new(path), mode),
+        Ok(staged) => put(staged, hash, Path::new(path), mode),
         Err(err) => Err(io::Error::new(
             err.kind(),
             format!("no staged file {hash}: {err}"),
@@ -109,7 +109,7 @@ pub fn read(path: &str, offset: u64, len: u64) -> FromAgent {
 /// one the agent may not write is refused, the agent running as the connection user. A directory
 /// at `path` is refused; a symlink there is replaced, never followed. A new file is written
 /// beside `path` and renamed into place, so a reader never sees half of it.
-fn put(staged: &Path, path: &Path, mode: Option<u32>) -> io::Result<bool> {
+fn put(staged: &Path, hash: &str, path: &Path, mode: Option<u32>) -> io::Result<bool> {
     static TEMP: AtomicU64 = AtomicU64::new(0);
 
     if !path.is_absolute() {
@@ -133,7 +133,8 @@ fn put(staged: &Path, path: &Path, mode: Option<u32>) -> io::Result<bool> {
     }
     // Hashed and copied a block at a time, never read whole: the file may be gigabytes.
     if let Some(held_mode) = held.as_ref().filter(|m| m.is_file()).and_then(mode_of) {
-        let same = hash_file(path).is_ok_and(|held| hash_file(staged).is_ok_and(|s| s == held));
+        // The staged file holds what its name says: only the destination is read.
+        let same = hash_file(path).is_ok_and(|held| held == hash);
         if !same {
             let mut file = open_in_place(path)?;
             io::copy(&mut fs::File::open(staged)?, &mut file)?;

@@ -4,10 +4,10 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write as _};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
 
-use crate::natives::common::{chown_if_permitted, os_error, parent, umask};
+use crate::natives::common::{Temp, chown_if_permitted, mkstemp, os_error, parent, umask};
 use crate::natives::runtime::{Clock, run_output};
 
 use super::{Request, Stop, fail, message};
@@ -38,39 +38,6 @@ pub(super) fn makedirs(path: &str) -> Result<(), Stop> {
         }
     }
     Ok(())
-}
-
-/// A file created as `tempfile.mkstemp` creates one: `0600`, a name nobody else has.
-fn mkstemp(dir: &str, prefix: &str, suffix: &str) -> io::Result<(String, fs::File)> {
-    let seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.subsec_nanos());
-    for attempt in 0..100_u32 {
-        let name = format!(
-            "{dir}/{prefix}{:08x}{suffix}",
-            seed ^ std::process::id().rotate_left(16) ^ attempt.wrapping_mul(0x9e37_79b9)
-        );
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&name)
-        {
-            Ok(file) => return Ok((name, file)),
-            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(err) => return Err(err),
-        }
-    }
-    Err(io::Error::from(io::ErrorKind::AlreadyExists))
-}
-
-/// A temporary file of the native's, gone when dropped unless it was moved into place.
-struct Temp(String);
-
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
-    }
 }
 
 /// `write_changes`: the content to a temporary file under `remote_tmp`, `validate` run on it,

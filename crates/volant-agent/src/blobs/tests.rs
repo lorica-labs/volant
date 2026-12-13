@@ -410,3 +410,47 @@ fn a_file_sent_in_pieces_is_staged_whole_or_refused() {
         })
     );
 }
+
+/// A staged file is hashed as it arrives and not again when it is taken, while it still looks as
+/// it did; one that changed since is read, and refused.
+#[test]
+fn a_staged_file_is_read_back_only_when_it_changed() {
+    let scratch = tempfile::tempdir().unwrap();
+    let tmp = scratch.path().to_str().unwrap();
+    let file = b"staged once".to_vec();
+    let hash = blake3::hash(&file).to_hex().to_string();
+
+    let at = store(tmp, &hash, &file, true).unwrap();
+    let modified = fs::metadata(&at).unwrap().modified().unwrap();
+    fs::write(&at, b"staged twic").unwrap();
+    let again = fs::File::options().write(true).open(&at).unwrap();
+    again.set_modified(modified).unwrap();
+    // Same file, length and time: taken on the word of the store.
+    assert!(take(tmp, &hash).is_ok());
+
+    let at = store(tmp, &hash, &file, true).unwrap();
+    fs::write(&at, b"staged something else").unwrap();
+    assert_eq!(
+        take(tmp, &hash).unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+}
+
+/// A code cache a killed server never renamed into place goes with the next sweep; one a live
+/// process is writing stays.
+#[cfg(unix)]
+#[test]
+fn the_sweep_removes_a_dead_servers_half_written_code_cache() {
+    let scratch = scratch();
+    let tmp = scratch.path().to_str().unwrap();
+    store(tmp, &blake3::hash(b"x").to_hex(), b"x", false).unwrap();
+    let cache = dir(tmp);
+    // No process has this pid: past the kernel's `pid_max`.
+    let dead = cache.join("blob.cpython-310.code.2000000000.tmp");
+    let live = cache.join(format!("blob.cpython-310.code.{}.tmp", std::process::id()));
+    fs::write(&dead, b"").unwrap();
+    fs::write(&live, b"").unwrap();
+    sweep(tmp);
+    assert!(!dead.exists());
+    assert!(live.exists());
+}

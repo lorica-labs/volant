@@ -10,9 +10,9 @@
 //! mode and a fresh time of the file it replaces and renames it into place. Owner, group and mode
 //! come last. Every hand-back comes before the backup. Outside the subset the Python module
 //! answers: `remote_src`, `directory_mode`, `content`, SELinux, `attributes`, a destination with
-//! extended attributes or an ACL, a source on another mount than the destination (the reference
-//! then copies through a `.ansible_tmp*` file), directories the reference would create, and a
-//! task `environment`.
+//! extended attributes or an ACL, a destination that is a mount point, directories the reference
+//! would create, and a task `environment`. A source on another file system than the destination
+//! is copied through a `.ansible_tmp*` file beside it, as the reference's `atomic_move` does.
 
 use std::collections::BTreeMap;
 use std::ffi::CString;
@@ -24,9 +24,9 @@ use std::path::Path;
 use serde_json::{Map, Value, json};
 
 use super::common::{
-    APPEND, AUTOMATIC, BackupError, FsError, IMMUTABLE, access, add_path_info, backup_local, check,
-    check_names, clock, has_flags, has_xattrs, module_args, native_run, parent, realpath,
-    selinux_enabled, set_fs_attributes, validate_runs_as_python,
+    APPEND, AUTOMATIC, BackupError, FsError, IMMUTABLE, Temp, access, add_path_info, backup_local,
+    check, check_names, clock, has_flags, has_xattrs, mkstemp, module_args, native_run, parent,
+    realpath, selinux_enabled, set_fs_attributes, validate_runs_as_python,
 };
 use super::runtime::{Clock, Stop as Halt, run_output};
 use super::{Native, NativeRun};
@@ -227,15 +227,9 @@ fn preflight(request: &Request, dest: &str, exists: bool, link: bool) -> Result<
     if !access(dir, libc::W_OK | libc::X_OK) {
         return Err(format!("{dir} is not writable"));
     }
-    // `rename` crosses neither file systems nor mounts, and cannot replace a mount point.
+    // `rename` cannot replace a mount point.
     let mount = mount_id(dir, true).ok_or("the mount of the destination cannot be read")?;
     let at_dir = (dir_meta.dev(), Some(mount));
-    let src_meta = fs::symlink_metadata(request.src).map_err(|err| format!("src: {err}"))?;
-    if crosses((src_meta.dev(), mount_id(request.src, false)), at_dir) {
-        return Err(
-            "the staged source is on another file system or mount than the destination".into(),
-        );
-    }
     let here = fs::symlink_metadata(dest).ok();
     if let Some(meta) = &here
         && crosses((meta.dev(), mount_id(dest, false)), at_dir)
@@ -349,9 +343,16 @@ fn atomic_move(src: &str, dest: &str, umask: u32) -> Result<(), String> {
             Err(err) => return Err(failed(err)),
         }
     }
-    let creating = fs::metadata(dest).is_err();
-    fs::rename(src, dest).map_err(|_| format!("Could not replace '{dest}' with '{src}'."))?;
-    if creating {
+    let old = fs::metadata(dest).ok();
+    let replace = |_: io::Error| format!("Could not replace '{dest}' with '{src}'.");
+    match fs::rename(src, dest) {
+        Ok(()) => {}
+        Err(err) if err.raw_os_error() == Some(libc::EXDEV) => {
+            copy_across(src, dest, old.as_ref()).map_err(replace)?;
+        }
+        Err(err) => return Err(replace(err)),
+    }
+    if old.is_none() {
         fs::set_permissions(dest, fs::Permissions::from_mode(0o666 & !umask)).map_err(failed)?;
         let dir = fs::metadata(parent(dest)).map_err(failed)?;
         // SAFETY: plain getters.
@@ -363,6 +364,33 @@ fn atomic_move(src: &str, dest: &str, umask: u32) -> Result<(), String> {
         };
         let _ = std::os::unix::fs::chown(dest, Some(euid), Some(gid));
     }
+    Ok(())
+}
+
+/// The move of `atomic_move` where `rename` would cross: the source copied with its mode and
+/// times, as `shutil.copy2` copies it, into a temporary file beside `dest`, given the replaced
+/// file's owner, renamed over it, and only then removed.
+fn copy_across(src: &str, dest: &str, old: Option<&fs::Metadata>) -> io::Result<()> {
+    let base = dest.rsplit('/').next().unwrap_or(dest);
+    let (name, mut to) = mkstemp(parent(dest), ".ansible_tmp", base)?;
+    let beside = Temp(name);
+    let mut from = fs::File::open(src)?;
+    let meta = from.metadata()?;
+    io::copy(&mut from, &mut to)?;
+    to.set_permissions(meta.permissions())?;
+    let times = fs::FileTimes::new()
+        .set_accessed(meta.accessed()?)
+        .set_modified(meta.modified()?);
+    to.set_times(times)?;
+    drop(to);
+    if let Some(old) = old
+        && let Err(err) = std::os::unix::fs::chown(&beside.0, Some(old.uid()), Some(old.gid()))
+        && err.raw_os_error() != Some(libc::EPERM)
+    {
+        return Err(err);
+    }
+    fs::rename(&beside.0, dest)?;
+    let _ = fs::remove_file(src);
     Ok(())
 }
 

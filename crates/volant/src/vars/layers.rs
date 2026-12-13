@@ -15,6 +15,7 @@ use super::load::extend;
 use super::load::extend_except;
 use super::recipe::Recipe;
 use super::settings::{From, Source};
+use super::sources::Answering;
 use super::{Added, HostEntry, HostFacts, HostSources, Scope, VarStore, VarsFiles};
 use crate::tags::Tagged;
 use crate::template::HOSTVARS_KEYS;
@@ -30,9 +31,10 @@ pub struct Layers {
     pub facts: Arc<crate::vars::ReadMap>,
     /// Which of `shared` list a name from a managed host.
     pub data_lists: Arc<BTreeSet<String>>,
-    /// What is read after `map`, top first: the `vars_files` and `include_vars` values no render
-    /// changes (their `VarsFiles::plain`, the second over the first), then the inventory's
-    /// layers and the role's defaults, as the store holds them.
+    /// What is read after `map`, top first: the host's `set_fact`s and registered results, the
+    /// `vars_files` and `include_vars` values no render changes (their `VarsFiles::plain`, the
+    /// second over the first), then the inventory's layers and the role's defaults, as the store
+    /// holds them.
     pub below: crate::tags::Stack,
 }
 
@@ -162,7 +164,9 @@ impl VarStore {
         let magic = self.magic(host);
         // A host that gathered nothing still answers `ansible_facts`, empty: see `no_facts`.
         let gathered = self.gathered.get(host).unwrap_or_else(|| no_facts());
-        let (shadowed, answering): (BTreeSet<String>, BTreeSet<String>) = {
+        // Each layer above the facts is walked from its smaller side, so a task costs the names
+        // the layers hold in common with the facts, not every gathered name.
+        let shadowed: BTreeSet<String> = {
             let above = [
                 Some(scope.play_vars.as_map()),
                 Some(scope.role_vars.as_map()),
@@ -172,11 +176,24 @@ impl VarStore {
                 Some(scope.role_params.as_map()),
                 Some(self.extra.as_map()),
                 Some(&magic),
+                Some(scope.vars_files.plain.as_map()),
+                Some(scope.vars_files.templated.as_map()),
             ];
-            gathered.keys().cloned().partition(|name| {
-                above.iter().flatten().any(|m| m.contains_key(name))
-                    || scope.vars_files.contains_key(name)
-            })
+            let mut shadowed = BTreeSet::new();
+            for layer in above.into_iter().flatten() {
+                if layer.len() < gathered.len() {
+                    let held = layer.keys().filter(|name| gathered.contains_key(*name));
+                    shadowed.extend(held.cloned());
+                } else {
+                    let held = gathered.keys().filter(|name| layer.contains_key(*name));
+                    shadowed.extend(held.cloned());
+                }
+            }
+            shadowed
+        };
+        let answering = Answering {
+            gathered: Arc::clone(gathered),
+            shadowed: shadowed.clone(),
         };
         // A fact the cache gave back tagged answers from the map, where its tags are read, in
         // the facts' place: under every layer the facts are under, over every one they beat.

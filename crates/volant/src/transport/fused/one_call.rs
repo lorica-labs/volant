@@ -8,8 +8,13 @@
 //! The command speaks first, one line: [`START_MARK`] before the agent starts, or
 //! [`UPLOAD_MARK`] and the machine type when it wants the agent sent. The controller reads those
 //! lines a byte at a time, so nothing of the agent's frames is taken with them. What the
-//! bootstrap refuses, it refuses in the same words; a `sudo` that wants a password, and anything
-//! this path does not know, sends the link the long way.
+//! bootstrap refuses, it refuses in the same words; anything this path does not know sends the
+//! link the long way.
+//!
+//! A link with a `sudo` password to offer asks `sudo` for it in the same command
+//! ([`SudoForm::Prompted`]): the password goes on stdin once `sudo`'s own prompt shows on stderr,
+//! and never when `sudo` starts the command without asking. Without a password to offer, a
+//! `sudo` that wants one sends the link the long way, whose probe says so in its own words.
 
 use std::process::Stdio;
 
@@ -25,8 +30,13 @@ use super::super::bootstrap::{
     first_words, not_sent, space_needed_kib, ssh_failed, upload_refused,
 };
 use super::super::control::not_started;
-use super::super::defaults::{BecomeMethod, ConnectError, Escalation, SshTarget};
-use super::super::escalation::{SudoForm, escalated_command, preparing_for, unreachable_message};
+use super::super::defaults::{
+    BecomeMethod, ConnectError, Escalation, INCORRECT_SUDO_PASSWORD, SshTarget,
+};
+use super::super::escalation::{
+    SudoForm, escalated_command, preamble, preparing_for, refused_authentication, sudo_prompt,
+    unreachable_message,
+};
 use super::{Held, expected, lock};
 
 /// The streams of a link's `ssh`, and whether it is one the keeper held from an earlier run,
@@ -41,6 +51,7 @@ struct Started {
 
 impl SshTarget {
     /// The link, opened in one `ssh`, or `None` when it has to be opened the long way.
+    #[expect(clippy::too_many_lines)]
     pub(in crate::transport) async fn open_in_one(
         &self,
         agents: &AgentSource,
@@ -56,7 +67,8 @@ impl SshTarget {
         let Some(expected) = expected(agents).await else {
             return Ok(None);
         };
-        let mut started = self.spawn_in_one(&expected, escalation).await?;
+        let escalated = escalation.map(|e| (e, SudoForm::in_one(e)));
+        let mut started = self.spawn_in_one(&expected, escalated).await?;
         // A kept link whose agent no longer answers is let go; the keeper then starts a new one,
         // once it has none left for this link.
         while started.kept {
@@ -66,7 +78,7 @@ impl SshTarget {
             if matches!(shook, Ok(Ok(()))) {
                 return Ok(Some(link));
             }
-            started = self.spawn_in_one(&expected, escalation).await?;
+            started = self.spawn_in_one(&expected, escalated).await?;
         }
         let Started {
             mut process,
@@ -75,7 +87,15 @@ impl SshTarget {
             stderr,
             ..
         } = started;
-        let held = Held::new(stderr);
+        let (held, mut prompts) = Held::watching(stderr, sudo_prompt());
+        if let Some(password) = preamble(escalated) {
+            let past = past_sudo(stdout, &mut stdin, &mut prompts, &held, &password);
+            let Ok(past) = tokio::time::timeout(self.escalation_timeout(), past).await else {
+                lock().insert(key);
+                return Ok(None);
+            };
+            stdout = past?;
+        }
         let mut said = String::new();
         let mut sent = None;
         while let Some(line) = read_line(&mut stdout).await {
@@ -133,10 +153,10 @@ impl SshTarget {
         if ssh_failed(code) {
             return Err(ConnectError::Unreachable(unreachable_message(
                 &answer.stderr,
-                None,
+                escalation.and_then(|e| e.password.as_deref()),
             )));
         }
-        if let Some(err) = refused(&answer, sent, self) {
+        if let Some(err) = refused(&answer, sent, *prompts.borrow() > 0, self) {
             return Err(preparing_for(err, escalation));
         }
         lock().insert(key);
@@ -145,14 +165,14 @@ impl SshTarget {
 
     /// The `ssh` that runs [`AgentCommands::link_command`], as the escalated user when the link
     /// escalates, with its three pipes: through the keeper on Windows when the link is one to
-    /// keep between runs, else a child of this controller.
+    /// keep between runs, else a child of this controller. A link that offers `sudo` a password
+    /// is never kept: the next run would find its agent escalated without being asked for it.
     async fn spawn_in_one(
         &self,
         expected: &[(&str, String)],
-        escalation: Option<&Escalation>,
+        escalated: Option<(&Escalation, SudoForm)>,
     ) -> Result<Started, ConnectError> {
         let script = self.link_command(expected);
-        let escalated = escalation.map(|e| (e, SudoForm::NoPrompt));
         let remote = match escalated {
             None => script,
             Some(_) => format!(
@@ -164,7 +184,9 @@ impl SshTarget {
         let argv = self.ssh_argv(&remote);
         super::super::trace::exec(self, &argv);
         #[cfg(windows)]
-        if let Some(relayed) = self.relayed(&argv).await {
+        if preamble(escalated).is_none()
+            && let Some(relayed) = self.relayed(&argv).await
+        {
             let relayed =
                 relayed.map_err(|why| ConnectError::Unreachable(format!("starting ssh: {why}")))?;
             return Ok(Started {
@@ -203,8 +225,21 @@ impl SshTarget {
 
 /// Why a command that ended before the agent started refused the link, in the bootstrap's
 /// words; `None` for an answer this path does not know, which sends the link the long way.
-/// `sent` is the byte count of the agent sent to it, if one was.
-fn refused(answer: &Captured, sent: Option<u64>, target: &SshTarget) -> Option<ConnectError> {
+/// `sent` is the byte count of the agent sent to it, if one was; `prompted`, whether `sudo` asked
+/// for the password, which it then refused when it gave up before the command said a word.
+fn refused(
+    answer: &Captured,
+    sent: Option<u64>,
+    prompted: bool,
+    target: &SshTarget,
+) -> Option<ConnectError> {
+    if prompted
+        && sent.is_none()
+        && answer.stdout.is_empty()
+        && refused_authentication(&answer.stderr)
+    {
+        return Some(ConnectError::Become(INCORRECT_SUDO_PASSWORD.to_string()));
+    }
     match (answer.code, sent) {
         (Some(EXIT_UNAME_FAILED), _) => Some(ConnectError::Unreachable(format!(
             "the remote shell failed: {}",
@@ -216,6 +251,40 @@ fn refused(answer: &Captured, sent: Option<u64>, target: &SshTarget) -> Option<C
         }
         (_, Some(size)) => upload_refused(target, size, answer),
         (_, None) => None,
+    }
+}
+
+/// `out` once the command wrote its first byte there, writing `password` to `stdin` when
+/// `sudo`'s prompt shows on the held stderr first. What `sudo` said up to its prompt is dropped,
+/// as a link that starts is never shown it. A second prompt is the password refused. A `sudo`
+/// that asks for something else, such as a second factor, times out and leaves the link to the
+/// long way.
+async fn past_sudo(
+    mut out: Box<dyn AsyncRead + Send + Unpin>,
+    stdin: &mut (impl AsyncWrite + Unpin),
+    prompts: &mut tokio::sync::watch::Receiver<usize>,
+    held: &Held,
+    password: &[u8],
+) -> Result<Box<dyn AsyncRead + Send + Unpin>, ConnectError> {
+    loop {
+        tokio::select! {
+            first = out.read_u8() => return Ok(match first {
+                Ok(first) => Box::new(std::io::Cursor::new([first]).chain(out)),
+                Err(_) => out,
+            }),
+            Ok(()) = prompts.changed() => {
+                if *prompts.borrow_and_update() > 1 {
+                    return Err(ConnectError::Become(INCORRECT_SUDO_PASSWORD.to_string()));
+                }
+                held.forget();
+                // A `sudo` that gives up closes the pipe; its exit status says why.
+                let _ = async {
+                    stdin.write_all(password).await?;
+                    stdin.flush().await
+                }
+                .await;
+            }
+        }
     }
 }
 

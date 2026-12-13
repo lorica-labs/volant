@@ -17,7 +17,7 @@ mod pool;
 mod server;
 
 pub(crate) use frame::{AS_TEXT, bounded, encoded};
-pub use pool::{batch_started, run, warm};
+pub use pool::{batch_started, run, stop_all, warm};
 #[cfg(all(test, unix))]
 use server::Server;
 pub use server::set_perf;

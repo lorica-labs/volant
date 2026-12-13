@@ -42,6 +42,12 @@ fn main() {
         // The two halves of a background job, started by the agent itself: see `jobs`.
         Some("--async-job") => std::process::exit(jobs::watch()),
         Some("--async-run") => std::process::exit(jobs::run()),
+        // A local host's `remote_tmp`: an ssh host's is in the agent's own path.
+        Some("--remote-tmp") => {
+            if let Some(dir) = args.next() {
+                blobs::name_remote_tmp(dir);
+            }
+        }
         // A target with no shell: the agent puts itself in its cache directory. See `place`.
         #[cfg(unix)]
         Some("--place") => {
@@ -74,6 +80,7 @@ fn main() {
     // as base64 lines. See `volant_protocol::lines`.
     let lines = std::env::args().nth(1).as_deref() == Some("--lines");
     let served = serve(&remote_tmp, lines);
+    python::stop_all();
     // Whichever way the conversation ended. A panic on this thread unwinds past this line, and a
     // killed agent never reaches it: both leave their directory to the next agent's sweep.
     blobs::end_connection(&remote_tmp);

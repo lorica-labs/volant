@@ -20,6 +20,7 @@ mod backup;
 mod exec;
 mod fsattrs;
 mod mode;
+mod temp;
 
 pub(crate) use accounts::files_first;
 pub use accounts::{Account, Group, group_account, lookup_group, lookup_user, owner_account};
@@ -41,6 +42,7 @@ pub use fsattrs::{
     os_error, parent, realpath, set_fs_attributes, set_fs_attributes_diff,
 };
 pub use mode::{ModeError, parse_mode, umask};
+pub(crate) use temp::{Temp, mkstemp};
 
 /// `Stop::TimedOut` once the task's deadline has passed, `Stop::Cancelled` once the controller
 /// has cancelled it: for a loop of the native's own that can run long.

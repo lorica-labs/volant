@@ -359,13 +359,19 @@ async fn demux(
 /// `ERROR_PIPE_BUSY`: every instance of the pipe is taken, for a moment.
 const PIPE_BUSY: i32 = 231;
 
+/// How long a run tries the keeper's pipe while it is busy or starting, before it opens the
+/// link without it. The keeper makes its next instance only once it has taken the last one, so
+/// a busy machine can keep every instance taken for a while.
+const REACHED_WITHIN: Duration = Duration::from_secs(5);
+
 /// The keeper's pipe, checked to be this user's. With `start`, a keeper is started when there
 /// is none, once a run. `None` when there is none to reach, after a warning when a pipe of that
 /// name is not this user's.
 async fn connect(pipe: &str, start: bool) -> Option<NamedPipeClient> {
     static WARNED: std::sync::Once = std::sync::Once::new();
     let mut started = false;
-    for _ in 0..100 {
+    let deadline = tokio::time::Instant::now() + REACHED_WITHIN;
+    while tokio::time::Instant::now() < deadline {
         match open(pipe) {
             Ok(client) => return Some(client),
             Err(e) if e.raw_os_error() == Some(PIPE_BUSY) => {}

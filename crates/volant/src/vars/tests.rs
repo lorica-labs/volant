@@ -921,7 +921,7 @@ fn every_layer_keeps_its_trust_through_the_layered_view() {
         shared: Some(&layers.shared),
         data_lists: Some(&layers.data_lists),
         facts: Some(&layers.facts),
-        base: None,
+        base: Some(&layers.below),
     };
     let resolved = templar.resolve_vars(vars);
     let names = [
@@ -938,7 +938,12 @@ fn every_layer_keeps_its_trust_through_the_layered_view() {
             templar.render(&format!("{{{{ {name} }}}}"), read).unwrap()
         })
         .collect();
-    let soiled = |name: &str| resolved.is_from_host(name) || layers.facts.contains_key(name);
+    let below = |name: &str| {
+        let tree = layers.below.tree(name);
+        !resolved.contains_key(name) && tree.is_some_and(|t| crate::tags::is_from_host(t.own()))
+    };
+    let soiled =
+        |name: &str| resolved.is_from_host(name) || below(name) || layers.facts.contains_key(name);
     let inventory_wide = &layers.shared;
     let two = json!(2);
     assert_eq!(
@@ -1913,7 +1918,7 @@ fn a_cached_fact_keeps_its_tags_and_its_rank() {
         shared: Some(&layers.shared),
         data_lists: Some(&layers.data_lists),
         facts: Some(&layers.facts),
-        base: None,
+        base: Some(&layers.below),
     };
     let templar = Templar::new(PathBuf::from("."));
     let render = |text: &str| templar.render(text, vars).unwrap();
@@ -1991,4 +1996,37 @@ fn a_task_map_holds_no_plain_group_variable() {
     assert!(!got.map.contains_key("plain"));
     assert_eq!(got.below.get("plain"), Some(&json!(1)));
     assert!(got.map.contains_key("rendered"));
+}
+
+/// A registered result is read where the store holds it: every task's layers share the one value,
+/// so a task does not copy what its host registered, however large it is.
+#[test]
+fn a_registered_result_is_shared_by_every_task_not_copied() {
+    let tmp = scratch();
+    let hosts = write(tmp.path(), "hosts.ini", "h1\n");
+    let inventory = Inventory::load(&hosts).unwrap();
+    let mut store = VarStore::new(&inventory, None, Path::new("."), Tagged::default()).unwrap();
+    let lines: Vec<String> = (0..1000).map(|n| n.to_string()).collect();
+    store.set_host_fact("h1", "r", json!({"stdout_lines": lines}));
+    let scope = Scope {
+        task_vars: written(&json!({"t": 1})),
+        ..scope(&["h1"])
+    };
+    let first = store.layered_for_host("h1", &scope);
+    let second = store.layered_for_host("h1", &scope);
+    assert!(
+        !first.map.contains_key("r"),
+        "the result was copied into the map"
+    );
+    let (a, b) = (
+        first.below.get("r").unwrap(),
+        second.below.get("r").unwrap(),
+    );
+    assert!(std::ptr::eq(a, b), "each task holds its own copy");
+    assert!(
+        first
+            .below
+            .tree("r")
+            .is_some_and(|t| crate::tags::is_from_host(t.own()))
+    );
 }

@@ -134,6 +134,7 @@ impl VarStore {
             implicit_controller: None,
             shared: None,
             templated_facts: false,
+            options: std::sync::OnceLock::new(),
             verbosity: 0,
             inventory_sources: sources.iter().map(|s| s.text().to_string()).collect(),
             config_file: crate::config::locate()
@@ -188,6 +189,7 @@ impl VarStore {
     ) {
         self.reload = Some((sources, config, bridge));
         self.limit = limit;
+        self.options = std::sync::OnceLock::new();
     }
 
     /// After a refresh, `ansible_play_hosts_all` lists `hosts`: new hosts show at once, removed
@@ -426,12 +428,14 @@ impl VarStore {
     /// What `ansible_forks` reports for this run.
     pub fn set_forks(&mut self, forks: usize) {
         self.forks = forks;
+        self.options = std::sync::OnceLock::new();
         self.forget_hostvars();
     }
 
     /// What `ansible_verbosity` reports for this run.
     pub fn set_verbosity(&mut self, verbosity: u8) {
         self.verbosity = verbosity;
+        self.options = std::sync::OnceLock::new();
         self.forget_hostvars();
     }
 
@@ -439,6 +443,7 @@ impl VarStore {
     pub fn set_modes(&mut self, check_mode: bool, diff_mode: bool) {
         self.check_mode = check_mode;
         self.diff_mode = diff_mode;
+        self.options = std::sync::OnceLock::new();
         self.forget_hostvars();
     }
 
@@ -448,6 +453,7 @@ impl VarStore {
     pub fn set_tags(&mut self, run: &[String], skip: &[String]) {
         self.run_tags = run.to_vec();
         self.skip_tags = skip.to_vec();
+        self.options = std::sync::OnceLock::new();
         self.forget_hostvars();
     }
 

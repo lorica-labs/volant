@@ -1352,3 +1352,35 @@ fn only_a_facts_only_run_never_installs() {
     assert!(!gathering_only(&set(&["setup", "lineinfile"])));
     assert!(!gathering_only(&set(&["lineinfile"])));
 }
+
+/// A Python server is warmed for a run only when a module of it has no native on the agent.
+#[test]
+fn a_server_is_needed_only_past_the_agents_natives() {
+    let union = |names: &[&str]| Union {
+        hash: String::new(),
+        zip_b64: String::new(),
+        modules: names
+            .iter()
+            .map(|name| {
+                let facts = ModuleFacts {
+                    module_fqn: format!("ansible.modules.{name}"),
+                    profile: "legacy".into(),
+                    rlimit_nofile: 0,
+                    extensions: Map::new(),
+                    core: true,
+                };
+                ((*name).to_string(), facts)
+            })
+            .collect(),
+        refused: BTreeMap::new(),
+        natives: Natives {
+            enabled: true,
+            facts: Facts::Native,
+        },
+    };
+    let natives = ["copy".to_string(), "setup".to_string()];
+    assert!(!union(&["copy", "setup", "slurp"]).needs_server(&natives));
+    assert!(union(&["copy", "uri"]).needs_server(&natives));
+    assert!(union(&["copy"]).needs_server(&[]));
+    assert!(union(&[]).needs_server(&natives));
+}

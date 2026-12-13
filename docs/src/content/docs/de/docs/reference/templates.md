@@ -1,5 +1,5 @@
 ---
-sourceHash: 679b0291720c
+sourceHash: db80965f903d
 title: Referenz der Template-Sprache
 description: Die Python-Methoden, String-Regeln, regulären Ausdrücke und Grenzen des Jinja2 von Volant, mit jedem Unterschied zu ansible-core.
 ---
@@ -243,6 +243,7 @@ Volant lehnt einen YAML-Text ab, den es nicht ohne Risiko laden kann. Der Fehler
 - Ein `datetime` aus `now()` nimmt an `+` und `-` mit einem anderen `datetime` oder einem `timedelta` teil und an keiner anderen Arithmetik, und ihm fehlen die Methoden `date`, `time`, `astimezone` und `timetuple`.
 - `{{ 5. }}` wird als `5.0` gelesen. Jinja2 lehnt es mit `expected name or number` ab.
 - `range()` liefert eine Liste, daher ist `range(3) | type_debug` gleich `list` und nicht `range`.
+- Eine Methode, die ohne Aufruf gelesen wird, etwa `'x' | attr('upper')` oder `{'a': 1}.items`, ist ein Wert, den ein Aufruf ausführt und den `is callable` annimmt. Wie `dict.fromkeys` ist sie kein Ergebnis, und in einem Text erscheint sie ohne die Adresse, die Python anhängt. Ein Schlüssel hat Vorrang vor einer gleichnamigen Methode, daher ist `{'items': 5}.items` gleich `5`, wo Jinja2 die Methode liefert. `map(attribute=...)` liest keine Methode, und eine globale Funktion wie `lookup` ist nicht `callable`.
 - `{% import %}` und `{% from ... import %}` ohne `with context` lassen die Makros weiterhin die Variablen des Renderns lesen. Jinja2 hält sie davon fern. Die Template-Engine von Volant bindet ein Makro an das Rendern, das es definiert hat, daher lässt sich ein importiertes Makro nicht mit einer leeren Variablenmenge ausführen.
 
 ### Lücken bei Template-Dateien

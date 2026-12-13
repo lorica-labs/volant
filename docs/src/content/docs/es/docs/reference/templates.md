@@ -1,5 +1,5 @@
 ---
-sourceHash: 679b0291720c
+sourceHash: db80965f903d
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -244,6 +244,7 @@ Volant rechaza un texto YAML que no puede cargar sin riesgo. El error nombra el 
 - Un `datetime` de `now()` participa en `+` y `-` con otro `datetime` o un `timedelta` y en ninguna otra aritmética, y le faltan los métodos `date`, `time`, `astimezone` y `timetuple`.
 - `{{ 5. }}` se lee como `5.0`. Jinja2 lo rechaza con `expected name or number`.
 - `range()` devuelve una lista, así que `range(3) | type_debug` es `list` y no `range`.
+- Un método leído sin llamarlo, como `'x' | attr('upper')` o `{'a': 1}.items`, es un valor que una llamada ejecuta y que `is callable` acepta. Como `dict.fromkeys`, no es un resultado, y dentro de un texto se imprime sin la dirección que añade Python. Una clave gana a un método del mismo nombre, así que `{'items': 5}.items` es `5` donde Jinja2 da el método. `map(attribute=...)` no lee ningún método, y una función global como `lookup` no es `callable`.
 - `{% import %}` y `{% from ... import %}` sin `with context` siguen dejando que las macros lean las variables del renderizado. Jinja2 las deja fuera. El motor de plantillas de Volant ata una macro al renderizado que la definió, así que una macro importada no puede ejecutarse con un conjunto de variables vacío.
 
 ### Carencias de archivos de plantilla

@@ -296,6 +296,8 @@ pub fn register(
             "tuple"
         } else if super::omit::is(&v) {
             "_OmitType"
+        } else if super::pymethods::bound::is(&v) {
+            "builtin_function_or_method"
         } else if super::pymethods::bytes::of(&v).is_some() {
             "bytes"
         } else if let Some(class) = super::protomatter::object_type(&v) {
@@ -317,6 +319,13 @@ pub fn register(
 
     super::test_plugins::register(env);
     add_test(env, "truthy", truthy_test);
+    // A method `attr` read, or the `dict` global and its `fromkeys`. A global function such as
+    // `lookup` is no Python value here and reads as not callable.
+    add_test(env, "callable", |v: Value| {
+        v.kind() == ValueKind::Plain
+            && super::globals::unstorable(&v)
+                .is_some_and(|(k, _)| matches!(k, "type" | "builtin_function_or_method"))
+    });
     // `math.isnan`; a value that is no number is not a NaN, as the reference's test answers.
     add_test(env, "isnan", |v: Value| {
         v.kind() == ValueKind::Number && f64::try_from(v).is_ok_and(f64::is_nan)

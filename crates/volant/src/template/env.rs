@@ -150,6 +150,10 @@ pub(super) fn chained_attr(name: String) -> minijinja::Value {
             }
             let read = parent.get_attr(&name).map(known)?;
             if read.is_undefined() {
+                // A name no key holds reads the value's method, as Jinja2's `getattr` does.
+                if let Some(method) = super::pymethods::bound::method(&parent, &name) {
+                    return Ok(method);
+                }
                 super::missing::note_missed_read(&parent, &minijinja::Value::from(name.as_str()));
             }
             Ok(super::unknown::censored_read(&parent, read))

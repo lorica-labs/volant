@@ -242,6 +242,7 @@ Volant refuses a YAML text that it cannot load without risk. The error names the
 - A `datetime` from `now()` takes part in `+` and `-` with another `datetime` or a `timedelta` and in no other arithmetic, and it lacks the methods `date`, `time`, `astimezone` and `timetuple`.
 - `{{ 5. }}` reads as `5.0`. Jinja2 refuses it with `expected name or number`.
 - `range()` gives a list, so `range(3) | type_debug` is `list` and not `range`.
+- A method read without a call, such as `'x' | attr('upper')` or `{'a': 1}.items`, is a value that a call runs and that `is callable` accepts. Like `dict.fromkeys`, it is no result, and inside a text it prints without the address Python adds. A key wins over a method of the same name, so `{'items': 5}.items` is `5` where Jinja2 gives the method. `map(attribute=...)` reads no method, and a global function such as `lookup` is not `callable`.
 - `{% import %}` and `{% from ... import %}` without `with context` still let the macros read the render's variables. Jinja2 keeps them out. Volant's template engine ties a macro to the render that defined it, so an imported macro cannot be run against an empty set of variables.
 
 ### Template file gaps

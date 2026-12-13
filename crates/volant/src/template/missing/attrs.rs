@@ -35,15 +35,24 @@ pub(in crate::template) fn rejectattr(
 }
 
 /// `attr`: Jinja2's reads an attribute and never an item, so a mapping has none of its keys
-/// there: `{'a': 1} | attr('a')` is undefined.
+/// there: `{'a': 1} | attr('a')` is undefined. A method's name reads the method, which a call
+/// then runs: `('x' | attr('upper'))()` is `X`.
 pub(in crate::template) fn attr(value: &Value, name: &Value) -> Result<Value, Error> {
+    let method = || crate::template::pymethods::bound::method(value, name.as_str()?);
     if value.kind() == ValueKind::Map {
-        return Ok(undefined_saying(format!(
-            "object of type '{}' has no attribute '{name}'",
-            py_type(value)
-        )));
+        return Ok(method().unwrap_or_else(|| {
+            undefined_saying(format!(
+                "object of type '{}' has no attribute '{name}'",
+                py_type(value)
+            ))
+        }));
     }
-    minijinja::filters::attr(value, name)
+    let found = minijinja::filters::attr(value, name)?;
+    Ok(if found.is_undefined() {
+        method().unwrap_or(found)
+    } else {
+        found
+    })
 }
 
 fn every_item_has(

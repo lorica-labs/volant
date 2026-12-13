@@ -102,6 +102,10 @@ impl Templar {
         if !revealed.is_empty() {
             Arc::make_mut(&mut current).extend(revealed);
         }
+        // The conversions of the renders the memo answered, which every map they are written
+        // into shares: converting a large rendered value at every read of every task cost more
+        // than the render.
+        let mut kept = std::collections::HashMap::<String, memo::Slot>::new();
         for _ in 0..5 {
             if !holds(&current, &tags) {
                 break;
@@ -112,6 +116,7 @@ impl Templar {
                 map: &current,
                 arc: Some(&current),
                 tags: Some(&tags),
+                converted: None,
                 ..vars
             };
             let (ctx, tainted) = context_of(self, pass);
@@ -127,7 +132,7 @@ impl Templar {
                 if !holds_trusted_template(value, Some(tree)) {
                     continue;
                 }
-                let (rendered, fresh, any) =
+                let (rendered, fresh, any, slot) =
                     self.render_var(value, tree, &ctx, &tainted, (&pass, &nested));
                 let fresh = if any {
                     Some(crate::tags::from_host(fresh))
@@ -136,6 +141,10 @@ impl Templar {
                 };
                 if rendered != *value || fresh.as_ref() != Some(tree) {
                     changed = true;
+                    match slot {
+                        Some(slot) if !any => _ = kept.insert(name.clone(), slot),
+                        _ => _ = kept.remove(name),
+                    }
                     written.push((name.clone(), rendered));
                     let table = Arc::make_mut(&mut next_tags);
                     match fresh {
@@ -154,7 +163,11 @@ impl Templar {
                 break;
             }
         }
-        Tagged::shared(current, tags)
+        let out = Tagged::shared(current, tags);
+        for (name, slot) in kept {
+            out.conversions().share(&name, slot);
+        }
+        out
     }
 
     /// [`Templar::render_value_lenient`] over one variable of the map `pass` holds, answered from the
@@ -167,7 +180,7 @@ impl Templar {
         ctx: &minijinja::Value,
         tainted: &Tainted,
         (pass, nested): (&Vars<'_>, &memo::Nested<'_>),
-    ) -> (Value, Option<TagTree>, bool) {
+    ) -> (Value, Option<TagTree>, bool, Option<memo::Slot>) {
         let key = match value {
             Value::String(text) => self
                 .reads(text)
@@ -175,11 +188,17 @@ impl Templar {
             _ => None,
         };
         if let Some(kept) = key.and_then(|key| self.memo().get(key)) {
-            return (kept.value.clone(), kept.tree.clone(), kept.from_host);
+            let slot = Arc::clone(&kept.converted);
+            return (
+                kept.value.clone(),
+                kept.tree.clone(),
+                kept.from_host,
+                Some(slot),
+            );
         }
         // A list or mapping is read lazily, a member when something reads it, and so is a
         // variable that is one: rendering them here would render every member, read or not.
-        let as_written = || (value.clone(), Some(tree.clone()), false);
+        let as_written = || (value.clone(), Some(tree.clone()), false, None);
         if value.is_array() || value.is_object() {
             return as_written();
         }
@@ -195,16 +214,17 @@ impl Templar {
         if let Some(key) = key
             && rendered != *value
         {
-            self.memo().keep(
-                key,
-                memo::Rendered {
-                    value: rendered.clone(),
-                    tree: fresh.clone(),
-                    from_host: any,
-                },
-            );
+            let kept = memo::Rendered {
+                value: rendered.clone(),
+                tree: fresh.clone(),
+                from_host: any,
+                converted: memo::Slot::default(),
+            };
+            let slot = Arc::clone(&kept.converted);
+            self.memo().keep(key, kept);
+            return (rendered, fresh, any, Some(slot));
         }
-        (rendered, fresh, any)
+        (rendered, fresh, any, None)
     }
 
     fn render_value_lenient(

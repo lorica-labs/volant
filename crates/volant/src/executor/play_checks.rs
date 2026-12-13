@@ -297,6 +297,7 @@ pub(super) fn load_play_vars_files(
             data_lists: Some(&layers.data_lists),
             facts: Some(&layers.facts),
             base: Some(&layers.below),
+            converted: None,
         });
         let vars = Vars {
             map: &resolved,
@@ -307,6 +308,7 @@ pub(super) fn load_play_vars_files(
             data_lists: Some(&layers.data_lists),
             facts: Some(&layers.facts),
             base: Some(&layers.below),
+            converted: None,
         };
         let files = read_vars_files(
             &play.vars_files,

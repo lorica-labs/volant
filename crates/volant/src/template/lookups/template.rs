@@ -203,6 +203,7 @@ pub(super) fn render_template_at(
         data_lists,
         facts: facts.as_ref(),
         base: None,
+        converted: None,
     };
     templar.render_file_node(text, vars, options)
 }

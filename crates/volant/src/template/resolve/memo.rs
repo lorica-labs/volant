@@ -49,7 +49,12 @@ pub(super) struct Rendered {
     pub(super) value: Value,
     pub(super) tree: Option<TagTree>,
     pub(super) from_host: bool,
+    /// The template value of `value`, made at the first read of a map it was written into.
+    pub(super) converted: Slot,
 }
+
+/// Where a kept render's template value is made once.
+pub(super) type Slot = Arc<std::sync::OnceLock<minijinja::Value>>;
 
 pub(in crate::template) struct Memo {
     /// The run's key for the hash, so a text cannot be written to collide with another.
@@ -331,7 +336,28 @@ mod tests {
             value: Value::String("x".repeat(bytes)),
             tree: None,
             from_host: false,
+            converted: Slot::default(),
         }
+    }
+
+    /// A map the memo answers for shares the conversion a read of an earlier one made.
+    #[test]
+    fn a_kept_render_is_converted_once_for_every_map() {
+        let t = crate::testing::templar();
+        let map = crate::testing::written(&serde_json::json!({
+            "base": {"a": 1},
+            "derived": "{{ base | combine({'b': 2}) }}",
+        }));
+        let first = t.resolve_vars(&map);
+        assert_eq!(
+            t.render("{{ derived.b }}", &first).unwrap(),
+            serde_json::json!(2)
+        );
+        let mut second = t.resolve_vars(&map);
+        second.insert("environment".into(), serde_json::json!([]), None);
+        assert!(second.conversions().contains("derived"));
+        second.insert("derived".into(), serde_json::json!(1), None);
+        assert!(!second.conversions().contains("derived"));
     }
 
     /// The table keeps the latest renders within its budget, never one too large to keep, and

@@ -36,6 +36,7 @@ impl PlayView {
             data_lists: Some(&self.data_lists),
             facts: None,
             base: None,
+            converted: None,
         }
     }
 }

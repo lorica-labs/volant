@@ -92,6 +92,7 @@ impl Hostvars {
                 data_lists: self.data_lists.as_ref(),
                 facts: None,
                 base: None,
+                converted: None,
             },
             Some(view.converted),
         );

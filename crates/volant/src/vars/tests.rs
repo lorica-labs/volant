@@ -922,6 +922,7 @@ fn every_layer_keeps_its_trust_through_the_layered_view() {
         data_lists: Some(&layers.data_lists),
         facts: Some(&layers.facts),
         base: Some(&layers.below),
+        converted: None,
     };
     let resolved = templar.resolve_vars(vars);
     let names = [
@@ -1919,6 +1920,7 @@ fn a_cached_fact_keeps_its_tags_and_its_rank() {
         data_lists: Some(&layers.data_lists),
         facts: Some(&layers.facts),
         base: Some(&layers.below),
+        converted: None,
     };
     let templar = Templar::new(PathBuf::from("."));
     let render = |text: &str| templar.render(text, vars).unwrap();

@@ -257,6 +257,7 @@ fn hostvars_answers_alike_from_a_map_a_view_or_a_bare_map() {
                 facts: None,
                 data_lists: None,
                 base: None,
+                converted: None,
             };
             assert_eq!(t.render(text, vars).unwrap(), want, "{text}");
         }
@@ -302,6 +303,7 @@ fn hostvars_hides_the_unlisted_controller_from_iteration(
         facts: None,
         data_lists: None,
         base: None,
+        converted: None,
     };
     assert_eq!(t.render(source, vars).unwrap(), want, "{source}");
 }
@@ -323,6 +325,7 @@ fn a_hostvars_entry_is_built_once_for_every_render() {
         facts: None,
         data_lists: None,
         base: None,
+        converted: None,
     };
     let source = "{{ hostvars['h1'].x | length }}";
     assert_eq!(templar().render(source, read()).unwrap(), json!(2));
@@ -384,6 +387,7 @@ fn hostvars_gives_the_controller_python_to_every_host(
         facts: None,
         data_lists: None,
         base: None,
+        converted: None,
     };
     let source = "{{ hostvars['h1'].ansible_playbook_python | default('none') }}";
     assert_eq!(templar().render(source, vars).unwrap(), want);
@@ -411,14 +415,8 @@ fn the_context_hands_out_the_shared_view_and_ranks_inventory_wide_names() {
         let (ctx, _) = context_of(
             &templar(),
             Vars {
-                map: &empty,
-                arc: None,
-                tags: None,
                 hostvars: Some(&shared),
-                shared: None,
-                facts: None,
-                data_lists: None,
-                base: None,
+                ..Vars::from(&empty)
             },
         );
         let first = ctx
@@ -455,6 +453,7 @@ fn the_context_hands_out_the_shared_view_and_ranks_inventory_wide_names() {
             facts: None,
             data_lists: None,
             base: None,
+            converted: None,
         };
         assert_eq!(
             t.render("{{ groups['web'] }}", vars).unwrap(),
@@ -495,6 +494,7 @@ fn the_context_hands_out_the_shared_view_and_ranks_inventory_wide_names() {
                 facts: Some(&facts),
                 data_lists: None,
                 base: Some(&base),
+                converted: None,
             },
         );
         let mut names: Vec<String> = ctx
@@ -543,6 +543,7 @@ fn extract_reads_hostvars_by_host_name_and_taints_like_a_bare_read() {
                 facts: None,
                 data_lists: None,
                 base: None,
+                converted: None,
             };
             assert_eq!(t.render(loop_text, v).unwrap(), want, "{server_group}");
         }

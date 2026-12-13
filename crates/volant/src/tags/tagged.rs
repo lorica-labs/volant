@@ -169,6 +169,11 @@ impl Tagged {
         self.tags.get(name)
     }
 
+    /// The conversions kept for these variables, each until it is written.
+    pub fn conversions(&self) -> &Arc<super::Converted> {
+        self.converted.get_or_init(Arc::default)
+    }
+
     /// The template value of `name`, made by `convert` on the first read since the last write.
     /// The lock is not held while `convert` runs.
     pub fn converted(
@@ -183,7 +188,7 @@ impl Tagged {
 
     /// Writes `value` under `name` with `tree`; no tree leaves the value untagged.
     pub fn insert(&mut self, name: String, value: Value, tree: Option<TagTree>) -> Option<Value> {
-        self.converted.take();
+        self.forget(&name);
         match tree {
             Some(tree) => _ = Arc::make_mut(&mut self.tags).insert(name.clone(), tree),
             None if self.tags.contains_key(&name) => {
@@ -195,7 +200,7 @@ impl Tagged {
     }
 
     pub fn remove(&mut self, name: &str) -> Option<Value> {
-        self.converted.take();
+        self.forget(name);
         if self.tags.contains_key(name) {
             Arc::make_mut(&mut self.tags).shift_remove(name);
         }
@@ -216,6 +221,16 @@ impl Tagged {
             kept
         });
         self.drop_trees(&dropped);
+    }
+
+    /// Drops the conversion of `name`, and only that one while no reader shares the others: a
+    /// task writes a few names into a map it just resolved, and converting every large value of
+    /// that map again at its first read cost more than the render.
+    fn forget(&mut self, name: &str) {
+        match self.converted.get_mut().and_then(Arc::get_mut) {
+            Some(converted) => converted.forget(name),
+            None => _ = self.converted.take(),
+        }
     }
 
     /// Drops the trees of `names`, copying shared trees only when one of them has one.

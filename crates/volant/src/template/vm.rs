@@ -54,7 +54,8 @@ pub(crate) fn holds_trusted_template(value: &Value, tree: Option<&crate::tags::T
             .any(|(i, item)| holds_trusted_template(item, tree.index(i))),
         Value::Object(map) => map
             .iter()
-            .any(|(key, item)| holds_trusted_template(item, tree.at(key))),
+            .enumerate()
+            .any(|(at, (key, item))| holds_trusted_template(item, tree.at_nth(at, key))),
         _ => false,
     }
 }

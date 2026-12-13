@@ -63,8 +63,8 @@ fn warn_untrusted_parts(value: &Value, tree: Option<&TagTree>) {
             }
         }
         Value::Object(map) => {
-            for (key, item) in map {
-                warn_untrusted_parts(item, tree.and_then(|t| t.at(key)));
+            for (at, (key, item)) in map.iter().enumerate() {
+                warn_untrusted_parts(item, tree.and_then(|t| t.at_nth(at, key)));
             }
         }
         _ => {}

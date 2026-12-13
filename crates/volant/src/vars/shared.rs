@@ -119,7 +119,8 @@ impl HostEntry {
                     .all(|(i, item)| all(item, tree.and_then(|t| t.index(i)))),
                 Value::Object(map) => map
                     .iter()
-                    .all(|(key, item)| all(item, tree.and_then(|t| t.at(key)))),
+                    .enumerate()
+                    .all(|(at, (key, item))| all(item, tree.and_then(|t| t.at_nth(at, key)))),
                 other => {
                     !crate::template::holds_template(other)
                         || crate::template::holds_trusted_template(other, tree)

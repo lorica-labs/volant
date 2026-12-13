@@ -461,15 +461,11 @@ fn built(value: &serde_json::Value, tree: Option<&TagTree>) -> Value {
         (Json::Object(map), TagTree::Node(_, Children::Map(kids)))
             if super::typed_keys::keys(map).is_none() =>
         {
-            // Most mappings are small, and a scan of a few names beats a table for each of them.
-            let table: Option<HashMap<&str, &TagTree>> =
-                (kids.len() > 8).then(|| kids.iter().map(|(name, t)| (name.as_str(), t)).collect());
-            Value::from_pairs(map.iter().map(|(key, item)| {
-                let tree = match &table {
-                    Some(table) => table.get(key.as_str()).copied(),
-                    None => kids.iter().find(|(name, _)| name == key).map(|(_, t)| t),
-                };
-                (Value::from(key.as_str()), built(item, tree))
+            Value::from_pairs(map.iter().enumerate().map(|(at, (key, item))| {
+                (
+                    Value::from(key.as_str()),
+                    built(item, kids.get_nth(at, key)),
+                )
             }))
         }
         _ => super::bigint::to_template(value),

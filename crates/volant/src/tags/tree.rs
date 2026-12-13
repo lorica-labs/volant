@@ -89,6 +89,15 @@ impl TagTree {
         }
     }
 
+    /// [`TagTree::at`] for the `at`th key of a mapping walked in order: see
+    /// [`Entries::get_nth`].
+    pub fn at_nth(&self, at: usize, key: &str) -> Option<&TagTree> {
+        match self {
+            TagTree::Node(_, Children::Map(entries)) => entries.get_nth(at, key),
+            _ => None,
+        }
+    }
+
     pub fn index(&self, i: usize) -> Option<&TagTree> {
         match self {
             // By halves: a walk over a list asks for every index in turn, and a scan per index

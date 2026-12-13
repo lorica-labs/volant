@@ -153,7 +153,7 @@ fn load_inventory(
         .adhoc_pattern
         .as_deref()
         .is_some_and(|pattern| ["127.0.0.1", "localhost", "::1"].contains(&pattern));
-    if config.localhost_warning && !names_localhost && inventory.resolve("all").hosts.is_empty() {
+    if config.localhost_warning && !names_localhost && inventory.all_host_names().is_empty() {
         out.warning(
             "provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'",
             false,

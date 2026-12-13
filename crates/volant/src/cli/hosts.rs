@@ -92,7 +92,7 @@ pub(super) fn limit_names(
     let Some(pattern) = pattern else {
         return Ok(None);
     };
-    let resolution = inventory.resolve(&pattern);
+    let resolution = inventory.resolve_settings(&pattern);
     if let Some(bad) = &resolution.invalid {
         anyhow::bail!("Invalid host list pattern: {bad}");
     }
@@ -105,7 +105,7 @@ pub(super) fn limit_names(
     }
     // The implicit localhost passes a limit only when the inventory has no host: measured on
     // ansible-core 2.19.12, `-l localhost` against `web1 web2` leaves no host, and the run ends.
-    let bare = inventory.resolve("all").hosts.is_empty();
+    let bare = inventory.all_host_names().is_empty();
     Ok(Some(
         resolution
             .hosts
@@ -277,7 +277,7 @@ pub(super) fn play_hosts(
     warned: &mut HashSet<String>,
     ordered: bool,
 ) -> anyhow::Result<Vec<Host>> {
-    let resolution = inventory.resolve(&play.hosts);
+    let resolution = inventory.resolve_settings(&play.hosts);
     if let Some(bad) = &resolution.invalid {
         anyhow::bail!("Invalid host list pattern: {bad}");
     }

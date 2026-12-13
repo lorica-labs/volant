@@ -43,7 +43,7 @@ impl Adhoc {
         limit: Option<&HashSet<String>>,
         out: &mut Renderer,
     ) -> anyhow::Result<Option<i32>> {
-        let found = inventory.resolve(&play.hosts);
+        let found = inventory.resolve_settings(&play.hosts);
         // Measured on ansible-core 2.19.12: with `host_pattern_mismatch = error` and no
         // `--limit`, the ad hoc command's own look at the pattern turns the refusal into a
         // warning, and the play then resolves its hosts itself, a template rendered first: `ansible
@@ -80,7 +80,7 @@ impl Adhoc {
             self.deprecate_callbacks(out);
             return Ok(None);
         }
-        let bare = inventory.resolve("all").hosts.is_empty();
+        let bare = inventory.all_host_names().is_empty();
         if empty && !bare && limit.is_some() {
             return Err(Refusal::plain(
                 1,

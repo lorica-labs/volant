@@ -2,7 +2,7 @@
 //! Building a `VarStore` from an inventory, its settings, and the inventory changes a play makes.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -32,10 +32,16 @@ pub(super) fn inventory_maps(
     let mut inventory_vars = BTreeMap::new();
     let mut host_line_vars = BTreeMap::new();
     let mut group_names = BTreeMap::new();
+    let mut layers: HashMap<Vec<&str>, Tagged> = HashMap::new();
     for host in &groups["all"] {
         // Not `resolve`: a name that is both a group and a host resolves as the group, and
         // an empty group would leave this host without its own inventory variables.
-        inventory_vars.insert(host.clone(), layering.vars_of(host));
+        // The groups' variables alone, one copy for the hosts of the same groups: the host's
+        // own are in `host_line_vars`, and go over these where a host's variables are built.
+        let layer = layers
+            .entry(layering.group_key(host))
+            .or_insert_with(|| layering.group_vars_of(host));
+        inventory_vars.insert(host.clone(), layer.clone());
         host_line_vars.insert(
             host.clone(),
             layering.line_vars(host).cloned().unwrap_or_default(),

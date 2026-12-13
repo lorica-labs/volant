@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use serde_json::Value;
 
 use super::{Group, Host, Inventory, implicit_localhost};
+use crate::tags::Tagged;
 
 impl Inventory {
     /// Adds `host` to `group`, creating the group: what `add_host` and `group_by` do mid-run.
@@ -82,7 +83,7 @@ impl Inventory {
 
     /// Lays `vars` over what the inventory gives a group, or a host, as the reference merges what
     /// a vars plugin answers at the inventory stage. `all` is there even when no source wrote it.
-    pub fn merge_vars(&mut self, group: bool, name: &str, vars: &crate::tags::Tagged) {
+    pub fn merge_vars(&mut self, group: bool, name: &str, vars: &Tagged) {
         let target = if group && name == "all" {
             Some(&mut self.group_mut("all").vars)
         } else if group {
@@ -248,14 +249,18 @@ impl Inventory {
     /// name the inventory does not hold. One walk over the groups serves every name, where asking
     /// for each name separately walks them all again for each: a pattern over a large inventory
     /// then costs the square of its size.
-    pub(super) fn hosts_with_vars(&self, names: &[String]) -> Vec<Host> {
+    pub(super) fn hosts_with_vars(&self, names: &[String], settings_only: bool) -> Vec<Host> {
         let layering = self.layering();
         names
             .iter()
             .map(|name| match layering.host(name) {
                 Some(host) => Host {
                     name: host.name.clone(),
-                    vars: layering.vars_of(name),
+                    vars: if settings_only {
+                        layering.settings_of(name)
+                    } else {
+                        layering.vars_of(name)
+                    },
                 },
                 None => implicit_localhost(name),
             })

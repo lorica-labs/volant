@@ -287,6 +287,22 @@ impl Inventory {
     /// no plain term at all (`!web`, `&web` alone) it prepends an implicit `all` so the exclusion
     /// or intersection has something to start from, rather than starting from nothing.
     pub fn resolve(&self, pattern: &str) -> Resolution {
+        let (mut res, selected) = self.select(pattern);
+        res.hosts = self.hosts_with_vars(&selected, false);
+        res
+    }
+
+    /// [`Inventory::resolve`] with each host's `ansible_*` variables alone, which is what a run
+    /// reads of a resolved host. A host's other variables live in the store, once: a copy of
+    /// them for every host of a play grows with the inventory times its group variables.
+    pub fn resolve_settings(&self, pattern: &str) -> Resolution {
+        let (mut res, selected) = self.select(pattern);
+        res.hosts = self.hosts_with_vars(&selected, true);
+        res
+    }
+
+    /// What `pattern` selects, by name, and what resolving it said.
+    fn select(&self, pattern: &str) -> (Resolution, Vec<String>) {
         let mut res = Resolution::default();
         let group_names: HashSet<&str> = self.groups.iter().map(|g| g.name.as_str()).collect();
         for name in self
@@ -336,8 +352,7 @@ impl Inventory {
             let drop: HashSet<String> = self.matching(name, &mut res).into_iter().collect();
             selected.retain(|h| !drop.contains(h));
         }
-        res.hosts = self.hosts_with_vars(&selected);
-        res
+        (res, selected)
     }
 
     /// Hosts named by one term, in inventory order. Records unmatched terms. A name that exactly

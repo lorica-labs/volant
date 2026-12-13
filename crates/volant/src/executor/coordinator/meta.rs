@@ -126,7 +126,7 @@ pub(super) fn apply_meta(
                 // goes out in the same publish as the dismissal, for the reason the end of a
                 // batch does.
                 let found: Vec<String> = fresh
-                    .resolve(cx.pattern)
+                    .resolve_settings(cx.pattern)
                     .hosts
                     .into_iter()
                     .map(|host| host.name)

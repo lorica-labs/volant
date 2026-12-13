@@ -32,8 +32,17 @@ pub fn same(a: &Value, b: &Value) -> bool {
 /// so a by-value comparison could go red in exactly one situation: Volant declining to emit an
 /// ansible-core internal for a task that never asked for it. The fix that would suggest itself is
 /// hard-coding `false` into Volant's output to please the fixture.
+///
+/// systemd sets `ExecMainHandoffTimestamp` once the started process has run its program, and
+/// `systemctl show` leaves out a property that is still empty. A `systemd` task that reads the
+/// unit just after starting it may come before that moment, and the native module, which starts
+/// faster than the Python one, often does. Their values are volatile anyway.
 #[cfg(target_os = "linux")]
-pub const IF_BOTH: &[&str] = &["_ansible_no_log"];
+pub const IF_BOTH: &[&str] = &[
+    "_ansible_no_log",
+    "status.ExecMainHandoffTimestamp",
+    "status.ExecMainHandoffTimestampMonotonic",
+];
 
 /// `ok:`/`changed:`/`fatal:` lines from `-v` on, keyed by the task banner they arrived under. A
 /// body indented over several lines (a `debug`'s, or any from `-vvv` on) ends at its own `}`.

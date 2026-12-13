@@ -1,5 +1,5 @@
 ---
-sourceHash: 40fd5a4a758b
+sourceHash: ddec245f7bf3
 title: Plantillas
 description: Jinja2 en el controlador, el modo estricto, las condiciones, los filtros, tests y lookups que ofrece Volant, y cómo se renderizan los archivos de plantilla.
 ---
@@ -152,7 +152,7 @@ Las claves son los seis delimitadores, `trim_blocks`, `lstrip_blocks`, `newline_
 
 `output_encoding` escribe UTF-8, UTF-8 con firma, Latin-1, ASCII, cp1252, ISO 8859-15, Shift JIS, UTF-16 y UTF-32, con los nombres y alias que conoce Python (`latin-1`, `iso8859_1`, `utf_16_le`, `windows-1252`). UTF-16 y UTF-32 sin orden escriben una marca de orden de bytes y después little-endian. Un carácter que la codificación no puede contener hace fallar la tarea con el mensaje de Python, que nombra el carácter y su posición. Cualquier otra codificación se rechaza por su nombre.
 
-El salto de línea final del propio archivo sobrevive al renderizado. [Plugins de acción](/es/docs/internals/action-plugins/#template) cubre el resto de lo que hace el módulo `template`.
+El salto de línea final del propio archivo sobrevive al renderizado. Un renderizado que no emite nada, como un `if` falso o solo un `{% set %}`, escribe un archivo vacío, como en ansible-core. [Plugins de acción](/es/docs/internals/action-plugins/#template) cubre el resto de lo que hace el módulo `template`.
 
 Cómo se mantienen literales las llaves que construye un bloque `raw` o una expresión está en [Llaves literales](/es/docs/reference/templates/#llaves-literales).
 

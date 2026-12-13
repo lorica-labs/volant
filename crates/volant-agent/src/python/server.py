@@ -366,7 +366,7 @@ def roll_back(before):
                 delattr(package, child)
 
 
-def preimport(module_fqn, blob):
+def preimport(module_fqn, blob, profile):
     """Imports, in this parent, what `module_fqn` imports whenever it loads, so the children of its
     later tasks find it done. Measured, `systemd_service` spends 207 ms of its 229 importing.
 
@@ -382,6 +382,9 @@ def preimport(module_fqn, blob):
     back: that part stays cold, and the child imports it with the setup it needs, as the
     reference's would. The imports see /dev/null as their standard streams, as the child does:
     this parent's own stdin and stdout carry the agent's frames.
+
+    The serialization modules of `profile` are imported too: `AnsibleModule` loads them by name as
+    it runs, so no import statement names them and every child would import them again.
 
     Returns the module's spec, for `KnownSpec`, or `None` when it could not be found.
     """
@@ -438,6 +441,9 @@ def preimport(module_fqn, blob):
         return True
 
     try:
+        for way in ("c2m", "m2c"):
+            name = "ansible.module_utils._internal._json._profiles._module_%s_%s" % (profile, way)
+            load(ast.Import(names=[ast.alias(name=name)]), {})
         spec = importlib.util.find_spec(module_fqn)
         tree = ast.parse(spec.loader.get_source(module_fqn))
         walk(tree.body, {"__name__": module_fqn, "__package__": module_fqn.rpartition(".")[0]})
@@ -757,7 +763,7 @@ def main():
         # asks the next one not to preload this module (`preload: false`).
         if preload:
             preimported.add(request["module_fqn"])
-            spec = preimport(request["module_fqn"], blob)
+            spec = preimport(request["module_fqn"], blob, request["profile"])
             if spec is not None:
                 specs[request["module_fqn"]] = spec
         if cache is not None:

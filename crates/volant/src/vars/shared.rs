@@ -249,7 +249,7 @@ impl VarStore {
     /// The deprecated `play_hosts` answers with the batch, not the play: measured on
     /// ansible-core 2.19.12, `h2` in the first batch of a `serial: 2` run over three hosts reads
     /// `['h2']` from it where `ansible_play_hosts` says `['h2', 'h3']`.
-    pub fn shared_values(&mut self, scope: &Scope) -> Arc<Map<String, Value>> {
+    pub fn shared_values(&mut self, scope: &Scope) -> Arc<crate::vars::ReadMap> {
         if let Some((key, map)) = &self.shared
             && key.0 == scope.play_hosts
             && key.1 == scope.batch_hosts
@@ -278,7 +278,7 @@ impl VarStore {
         );
         map.insert("ansible_play_batch".to_string(), batch.clone());
         map.insert("play_hosts".to_string(), batch);
-        let shared = Arc::new(map);
+        let shared = Arc::new(crate::vars::ReadMap::from(map));
         self.shared = Some((
             (
                 scope.play_hosts.clone(),

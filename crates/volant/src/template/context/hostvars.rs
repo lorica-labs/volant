@@ -22,7 +22,7 @@ pub(in crate::template) struct Hostvars {
     /// The inventory-wide values, whose `groups` say which hosts the inventory lists. The map
     /// answers for the three spellings of the controller whether they are listed or not, and an
     /// iteration shows only the listed ones, as the reference's does.
-    pub(super) listed: Option<Arc<Map<String, Value>>>,
+    pub(super) listed: Option<Arc<crate::vars::ReadMap>>,
     /// Which of those list a name from a managed host, and whether the hosts of this map do.
     pub(super) data_lists: Option<Arc<BTreeSet<String>>>,
     pub(super) tainted: Tainted,

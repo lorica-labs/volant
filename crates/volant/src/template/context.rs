@@ -106,14 +106,14 @@ pub struct Vars<'a> {
     /// here rather than copied into every host's map for every task. Consulted *before* `map`,
     /// because these used to be written into it last and last is what wins. A name written into
     /// the map later still wins, because `HostVars::insert` takes it out of here first.
-    pub shared: Option<&'a Arc<Map<String, Value>>>,
+    pub shared: Option<&'a Arc<crate::vars::ReadMap>>,
     /// The names of `shared` that list a name `add_host` or `group_by` took from what a managed
     /// host sent. The strings of `shared` carry no tags, so the list as a whole answers for them.
     pub data_lists: Option<&'a Arc<BTreeSet<String>>>,
     /// The host's gathered facts, a layer shared rather than copied into `map` for every task.
     /// Consulted after `shared` and before `map`: whoever builds it leaves out every fact a layer
     /// of `map` outranks, so the facts left answer ahead of the layers below them.
-    pub facts: Option<&'a Arc<Map<String, Value>>>,
+    pub facts: Option<&'a Arc<crate::vars::ReadMap>>,
     /// Variables an item shares with the others of its loop, read after `map`: a name in `map`
     /// answers first. A caller that owns its whole map leaves it empty.
     pub base: Option<&'a crate::tags::Stack>,
@@ -198,9 +198,9 @@ pub(super) struct Context {
     pub(super) result: Mutex<Option<minijinja::Value>>,
     pub(super) base: Option<crate::tags::Stack>,
     pub(super) hostvars: Option<Arc<crate::vars::HostvarsMap>>,
-    pub(super) shared: Option<Arc<Map<String, Value>>>,
+    pub(super) shared: Option<Arc<crate::vars::ReadMap>>,
     pub(super) data_lists: Option<Arc<BTreeSet<String>>>,
-    pub(super) facts: Option<Arc<Map<String, Value>>>,
+    pub(super) facts: Option<Arc<crate::vars::ReadMap>>,
     /// Where the values of `vars` are kept once converted, for every render that reads the same
     /// map: a `hostvars` entry's.
     pub(super) converted: Option<Arc<crate::vars::Converted>>,

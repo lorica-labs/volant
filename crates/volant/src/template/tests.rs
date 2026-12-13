@@ -291,7 +291,7 @@ fn hostvars_hides_the_unlisted_controller_from_iteration(
         "127.0.0.1": {"inventory_hostname": "localhost"},
         "::1": {"inventory_hostname": "localhost"}
     }))));
-    let shared = Arc::new(plain(json!({"groups": {"all": ["h1"]}})));
+    let shared = read_map(json!({"groups": {"all": ["h1"]}}));
     let own = Map::new();
     let vars = Vars {
         map: &own,
@@ -444,7 +444,7 @@ fn the_context_hands_out_the_shared_view_and_ranks_inventory_wide_names() {
     }
     {
         let t = templar();
-        let shared = Arc::new(plain(json!({"groups": {"web": ["h1"]}})));
+        let shared = read_map(json!({"groups": {"web": ["h1"]}}));
         let fact = vars(json!({"groups": "a set_fact wrote this", "own": 1}));
         let vars = Vars {
             map: &fact,
@@ -480,8 +480,8 @@ fn the_context_hands_out_the_shared_view_and_ranks_inventory_wide_names() {
             json!({"groups": "a set_fact wrote this", "own": 1}),
         ),
     ] {
-        let shared = Arc::new(plain(json!({"groups": {"web": ["h1"]}})));
-        let facts = Arc::new(plain(json!({"own": 2})));
+        let shared = read_map(json!({"groups": {"web": ["h1"]}}));
+        let facts = read_map(json!({"own": 2}));
         let own = vars(own);
         let base = crate::tags::Stack::new(vec![vars(base)]);
         let (ctx, _) = context_of(
@@ -528,9 +528,7 @@ fn extract_reads_hostvars_by_host_name_and_taints_like_a_bare_read() {
             "h2": {"ansible_facts": {}},
             "h3": {"ansible_facts": {"default_ipv4": {"address": "192.0.2.3"}}},
         }))));
-        let shared = Arc::new(plain(
-            json!({"groups": {"server": ["h1"], "agent": ["h2", "h3"]}}),
-        ));
+        let shared = read_map(json!({"groups": {"server": ["h1"], "agent": ["h2", "h3"]}}));
         for (server_group, want) in [
             ("server", json!(["192.0.2.1", "192.0.2.3"])),
             ("nosuch", json!(["192.0.2.3"])),
@@ -1527,10 +1525,10 @@ fn the_variables_of_another_host_render_and_built_braces_stay_text() {
 #[test]
 fn a_group_name_turned_into_braces_by_a_filter_stays_text() {
     let t = templar();
-    let shared = Arc::new(plain(json!({
+    let shared = read_map(json!({
         "groups": {"all": ["h1"], "LBLB 1 + 1 }}": ["h1"]},
         "group_names": ["LBLB 1 + 1 }}"],
-    })));
+    }));
     let empty = Map::new();
     for text in [
         "{{ groups | list | map('replace', 'LB', '{') | list | sort }}",
@@ -1878,7 +1876,7 @@ fn unsafe_text_and_facts_are_data_through_a_nested_variable() {
     let t = templar();
     let mut map = vars(json!({"c": 7, "v": "{{ u }}", "w": "{{ f }}"}));
     map.insert("u".into(), json!("{{ c }}"), None);
-    let facts = Arc::new(plain(json!({"f": "{{ c }}"})));
+    let facts = read_map(json!({"f": "{{ c }}"}));
     let vars = Vars {
         facts: Some(&facts),
         ..Vars::from(&map)
@@ -1946,14 +1944,14 @@ fn a_nested_read_renders_only_variables_that_read_author_text() {
         "b": "{{ c }}",
         "s": "{{ b | int + 1 }}",
     }));
-    let clean = Arc::new(plain(json!({
+    let clean = read_map(json!({
         "groups": {"all": ["h1"], "web": ["h2"]},
         "ansible_play_hosts_all": ["h1", "h2"],
-    })));
-    let brace = Arc::new(plain(json!({
+    }));
+    let brace = read_map(json!({
         "groups": {"all": ["h1"], "{{ 1 + 1 }}": ["h2"]},
         "ansible_play_hosts_all": ["h1", "{{ 1 + 1 }}"],
-    })));
+    }));
     let none = Arc::new(BTreeSet::new());
     let data = Arc::new(BTreeSet::from(
         ["groups", "ansible_play_hosts_all"].map(String::from),
@@ -1961,7 +1959,7 @@ fn a_nested_read_renders_only_variables_that_read_author_text() {
     // Where the store tracks the names and none holds host text, a read of them is the author's.
     fn view<'a>(
         map: &'a crate::tags::Tagged,
-        shared: &'a Arc<Map<String, Value>>,
+        shared: &'a Arc<crate::vars::ReadMap>,
         data_lists: Option<&'a Arc<BTreeSet<String>>>,
     ) -> Vars<'a> {
         Vars {
@@ -2287,4 +2285,8 @@ fn an_undefined_read_names_what_was_missing(#[case] source: &str, #[case] want: 
     let err = templar().render(source, &own).unwrap_err();
     assert_eq!(err.0, want, "{source}");
     assert!(err.is_undefined(), "{source}");
+}
+
+fn read_map(values: Value) -> Arc<crate::vars::ReadMap> {
+    Arc::new(plain(values).into())
 }

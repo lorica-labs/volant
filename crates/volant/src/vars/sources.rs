@@ -26,9 +26,9 @@ pub struct HostSources {
     pub(super) data_magic: Vec<&'static str>,
     /// The gathered facts that beat the layers below `play_vars`.
     pub(super) answering: BTreeSet<String>,
-    pub(super) shared: Arc<Map<String, Value>>,
+    pub(super) shared: Arc<crate::vars::ReadMap>,
     pub(super) data_lists: Arc<BTreeSet<String>>,
-    pub(super) gathered: Arc<Map<String, Value>>,
+    pub(super) gathered: Arc<crate::vars::ReadMap>,
     /// The gathered facts that answer with tags, left out of `gathered`.
     pub(super) tagged_facts: Tagged,
 }

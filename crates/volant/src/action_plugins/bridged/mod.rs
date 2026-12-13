@@ -118,7 +118,7 @@ fn play_context_of(ctx: &Context<'_>, running: &Map<String, Value>) -> Value {
 /// them, the host's own map last. Each other host's variables are asked for when a plugin reads
 /// them, so `hostvars` is left out.
 fn flat_vars(vars: &crate::vars::HostVars) -> Map<String, Value> {
-    let mut flat: Map<String, Value> = (*vars.shared).clone();
+    let mut flat: Map<String, Value> = Map::clone(&vars.shared);
     flat.extend(vars.facts.iter().map(|(k, v)| (k.clone(), v.clone())));
     flat.extend(
         vars.own_variables()

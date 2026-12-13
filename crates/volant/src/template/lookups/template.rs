@@ -189,7 +189,7 @@ pub(super) fn render_template_at(
             named.iter().for_each(|k| {
                 f.shift_remove(*k);
             });
-            Arc::new(f)
+            Arc::new(f.into())
         } else {
             Arc::clone(f)
         }

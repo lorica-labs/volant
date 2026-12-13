@@ -4,8 +4,6 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
-
 use super::{Scope, VarStore};
 use crate::tags::Tagged;
 use crate::template::Vars;
@@ -15,7 +13,7 @@ use crate::template::Vars;
 pub(crate) struct PlayView {
     pub vars: Tagged,
     /// `groups` and the three host lists.
-    pub shared: Arc<Map<String, Value>>,
+    pub shared: Arc<crate::vars::ReadMap>,
     /// Which of those list a name from a managed host, once the run has made one.
     pub data_lists: Arc<BTreeSet<String>>,
     /// Every host's view, once the run has a play behind it.

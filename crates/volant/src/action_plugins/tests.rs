@@ -9,7 +9,7 @@ fn a_gathered_fact_is_read_from_the_facts_layer() {
     let facts: Map<String, Value> =
         serde_json::from_str(r#"{"ansible_facts": {"pkg_mgr": "apt"}}"#).unwrap();
     let vars = HostVars {
-        facts: Arc::new(facts),
+        facts: Arc::new(facts.into()),
         ..HostVars::default()
     };
     assert_eq!(fact(&vars, "pkg_mgr"), Some("apt"));

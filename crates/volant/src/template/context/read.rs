@@ -287,13 +287,13 @@ impl Context {
         if let Some(shared) = &self.shared
             && let Some(value) = shared.get(key)
         {
-            return Some((crate::template::bigint::to_template(value), true));
+            return Some((shared.template_value(key, value), true));
         }
         // Between the two: the facts that answer, the ones no layer of the map outranks.
         if let Some(facts) = &self.facts
             && let Some(value) = facts.get(key)
         {
-            return Some((crate::template::bigint::to_template(value), true));
+            return Some((facts.template_value(key, value), true));
         }
         if key == LOOP_KEY
             && let (Some(Value::Object(fields)), Some(base)) = (self.vars.get(key), &self.base)

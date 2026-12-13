@@ -1,0 +1,7 @@
+# The check mode markers, the line saying a host starts a task, and failures on standard error.
+args: [-i, inv.ini, play.yml, --check, -f, "1"]
+env:
+  ANSIBLE_CHECK_MODE_MARKERS: "true"
+  ANSIBLE_SHOW_PER_HOST_START: "true"
+  ANSIBLE_DISPLAY_FAILED_STDERR: "true"
+stderr: true

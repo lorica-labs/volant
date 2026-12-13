@@ -316,7 +316,7 @@ impl Renderer {
                 self.paint(FAILED, &format!("fatal: [{who}]: FAILED! => {json}"))
             }
         };
-        let _ = writeln!(self.out, "{line}");
+        self.result_line(outcome, &line);
         if outcome == Outcome::Ignored && label.is_none() {
             self.ignoring();
         }

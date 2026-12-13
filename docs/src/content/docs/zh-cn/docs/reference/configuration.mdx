@@ -1,5 +1,5 @@
 ---
-sourceHash: e132acacfa0b
+sourceHash: 174c5cc20f46
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -94,6 +94,18 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="show_task_path_on_failure" id="defaults-show-task-path-on-failure" default="false" env="ANSIBLE_SHOW_TASK_PATH_ON_FAILURE">
   在失败 task 的 `fatal:` 行之前打印 `task path: <file>:<line>`。从 `-vv` 起，这一行已经跟在每个 task 横幅之后，所以在那里这个设置没有任何变化。循环项的 `failed:` 行和不可达的主机不会得到路径行。与 Ansible 一样，`y`、`yes`、`on`、`true`、`t` 和 `1` 在任何大小写下都会开启它，其他任何词（包括空的环境变量）都保持关闭。
+</Option>
+
+<Option name="display_failed_stderr" id="defaults-display-failed-stderr" default="false" env="ANSIBLE_DISPLAY_FAILED_STDERR">
+  将失败或无法连接的主机的 `fatal:` 和 `failed:` 行，以及它们上方的 `[ERROR]` 块，写到标准错误。`...ignoring` 行和其他内容仍写到标准输出。与 Ansible 一样，`minimal` 和 `oneline` 回调不读取此选项。
+</Option>
+
+<Option name="check_mode_markers" id="defaults-check-mode-markers" default="false" env="ANSIBLE_CHECK_MODE_MARKERS">
+  在输出中标记检查模式：使用 `--check` 时，在第一个 play 之前和汇总之后打印 `DRY RUN`；在检查模式下运行的 play、任务或 handler 的标题后追加 ` [CHECK MODE]`。
+</Option>
+
+<Option name="show_per_host_start" id="defaults-show-per-host-start" default="false" env="ANSIBLE_SHOW_PER_HOST_START">
+  在每个任务和 handler 标题下，为任务启动所在的每台主机打印 ` [started TASK: <名称> on <主机>]`，包括被跳过的主机。若多台主机通知了同一个 handler，每台主机的行打印在该主机结果的上方，而 Ansible 可能把它们一起打印在标题下。
 </Option>
 
 <Option name="force_color" id="defaults-force-color" default="false" env="ANSIBLE_FORCE_COLOR">

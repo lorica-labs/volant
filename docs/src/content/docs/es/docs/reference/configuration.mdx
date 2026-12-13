@@ -1,5 +1,5 @@
 ---
-sourceHash: e132acacfa0b
+sourceHash: 174c5cc20f46
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -94,6 +94,18 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 
 <Option name="show_task_path_on_failure" id="defaults-show-task-path-on-failure" default="false" env="ANSIBLE_SHOW_TASK_PATH_ON_FAILURE">
   Imprime `task path: <file>:<line>` antes de la línea `fatal:` de una tarea fallida. Desde `-vv` la línea ya sigue al banner de cada tarea, así que aquí no cambia nada. La línea `failed:` del elemento de un bucle y un host inalcanzable no reciben línea de ruta. Como en Ansible, `y`, `yes`, `on`, `true`, `t` y `1` lo activan en cualquier caso, y cualquier otra palabra, también una variable vacía, lo deja desactivado.
+</Option>
+
+<Option name="display_failed_stderr" id="defaults-display-failed-stderr" default="false" env="ANSIBLE_DISPLAY_FAILED_STDERR">
+  Envía a la salida de errores las líneas `fatal:` y `failed:` de los hosts con fallo o inalcanzables, y el bloque `[ERROR]` que las precede. La línea `...ignoring` y todo lo demás siguen en la salida estándar. Como en Ansible, los callbacks `minimal` y `oneline` no leen esta opción.
+</Option>
+
+<Option name="check_mode_markers" id="defaults-check-mode-markers" default="false" env="ANSIBLE_CHECK_MODE_MARKERS">
+  Marca el modo check en la salida: con `--check`, `DRY RUN` antes del primer play y después del resumen, y ` [CHECK MODE]` tras la cabecera de un play, tarea o handler que se ejecuta en modo check.
+</Option>
+
+<Option name="show_per_host_start" id="defaults-show-per-host-start" default="false" env="ANSIBLE_SHOW_PER_HOST_START">
+  Debajo de cada cabecera de tarea y de handler, imprime ` [started TASK: <nombre> on <host>]` por cada host en el que empieza la tarea, incluidos los omitidos. En un handler notificado por varios hosts, cada línea aparece sobre el resultado de su host, mientras que Ansible puede imprimirlas juntas bajo la cabecera.
 </Option>
 
 <Option name="force_color" id="defaults-force-color" default="false" env="ANSIBLE_FORCE_COLOR">

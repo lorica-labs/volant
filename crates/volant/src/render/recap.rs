@@ -38,6 +38,7 @@ impl Renderer {
             if let Some(custom) = custom {
                 self.custom_stats(custom);
             }
+            self.dry_run();
         }
         self.aggregates_recap();
         self.hear_stats(stats, custom);

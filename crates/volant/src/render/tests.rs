@@ -215,15 +215,15 @@ fn strip_ansi(s: &str) -> String {
 /// the unreachable, no-hosts and retry lines are the reference's own.
 #[test]
 fn banners_recap_and_status_lines() {
-    let out = capture(|r| r.play("Smoke test"));
+    let out = capture(|r| r.play_marked("Smoke test", ""));
     let line = out.lines().nth(1).unwrap();
     assert!(line.starts_with("PLAY [Smoke test] ***"));
     assert_eq!(line.len(), 80);
     assert_eq!(out, format!("\n{line}\n"));
-    let out = capture(|r| r.play("Déploiement été"));
+    let out = capture(|r| r.play_marked("Déploiement été", ""));
     assert_eq!(out.lines().nth(1).unwrap().chars().count(), 80);
     let name = "x".repeat(120);
-    let out = capture(|r| r.play(&name));
+    let out = capture(|r| r.play_marked(&name, ""));
     assert_eq!(out.lines().nth(1).unwrap(), format!("PLAY [{name}] ***"));
     let out = capture(|r| r.task("Say hello"));
     assert!(
@@ -463,6 +463,16 @@ fn no_diff_starts_no_helper(#[case] result: serde_json::Value) {
     assert!(shown.starts_with("changed: [h]"), "{shown}");
 }
 
+/// The output settings showing these lines, with the task arguments in the banner.
+fn shows(skipped_hosts: bool, ok_hosts: bool) -> crate::config::Display {
+    crate::config::Display {
+        skipped_hosts,
+        ok_hosts,
+        args_to_stdout: true,
+        ..Default::default()
+    }
+}
+
 /// With `skipped` or `ok` lines hidden a task's banner waits for the first line that shows, and a
 /// task whose lines all hid never gets one; `display_args_to_stdout` puts the arguments in it.
 #[rstest]
@@ -476,7 +486,7 @@ fn a_banner_waits_for_a_line_that_shows(
     #[case] want: &str,
 ) {
     let out = capture_with_color(false, |r| {
-        r.set_display(skipped, ok, true);
+        r.set_display(&shows(skipped, ok), false);
         r.task_args(Some("k=v"));
         r.task("t");
         for outcome in [Outcome::Skipped, Outcome::Ok] {
@@ -501,7 +511,7 @@ fn a_banner_waits_for_a_line_that_shows(
 #[test]
 fn the_banner_arguments_follow_the_task() {
     let out = capture(|r| {
-        r.set_display(true, true, true);
+        r.set_display(&shows(true, true), false);
         r.task_args(Some(""));
         r.task("empty");
         r.task_args(None);

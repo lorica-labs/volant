@@ -94,7 +94,7 @@ fn pinned_id() -> String {
         .unwrap_or_default()
 }
 
-/// What the distribution says of itself and of the pinned runtime ([`facts`]).
+/// What the distribution says of itself and of the pinned runtime ([`mod@facts`]).
 pub(crate) fn facts() -> Result<facts::Facts, String> {
     facts::facts(&pinned_id())
 }

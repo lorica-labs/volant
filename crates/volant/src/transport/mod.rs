@@ -16,6 +16,8 @@ mod docker;
 mod escalation;
 mod exec;
 mod fused;
+#[cfg(windows)]
+mod keeper;
 mod kubectl;
 mod login;
 mod lxd;
@@ -44,6 +46,10 @@ pub use defaults::{
 };
 pub use docker::{DockerSettings, PluginSettings};
 pub use exec::{ExecTarget, KeptFile, Lines};
+#[cfg(windows)]
+pub(crate) use keeper::Lent;
+#[cfg(windows)]
+pub use keeper::serve_if_asked as serve_keeper_if_asked;
 pub use login::login_name;
 #[cfg(test)]
 pub(crate) use names::all as connection_variables;

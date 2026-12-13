@@ -17,8 +17,8 @@ use std::sync::Mutex;
 
 use std::io::Write as _;
 
-use tokio::io::AsyncReadExt;
-use tokio::process::{ChildStderr, Command};
+use tokio::io::{AsyncRead, AsyncReadExt};
+use tokio::process::Command;
 use tokio::sync::oneshot;
 
 use crate::agent::{AgentLink, AgentSource};
@@ -144,7 +144,7 @@ enum Then {
 }
 
 impl Held {
-    fn new(mut pipe: ChildStderr) -> Held {
+    fn new(mut pipe: impl AsyncRead + Send + Unpin + 'static) -> Held {
         let (tx, mut rx) = oneshot::channel();
         let held = std::sync::Arc::new(Mutex::new(Vec::new()));
         let (kept, forwarded) = (std::sync::Arc::clone(&held), std::sync::Arc::clone(&held));

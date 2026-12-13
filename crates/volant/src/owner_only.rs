@@ -17,15 +17,18 @@ use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{CloseHandle, GENERIC_ALL, GENERIC_WRITE, HANDLE, LocalFree};
 use windows_sys::Win32::Security::Authorization::{
-    ConvertSidToStringSidW, GetSecurityInfo, SE_FILE_OBJECT, SetNamedSecurityInfoW,
+    ConvertSidToStringSidW, GetSecurityInfo, SE_FILE_OBJECT, SE_KERNEL_OBJECT, SE_OBJECT_TYPE,
+    SetNamedSecurityInfoW,
 };
 use windows_sys::Win32::Security::{
     ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_REVISION, AddAccessAllowedAceEx,
     CONTAINER_INHERIT_ACE, DACL_SECURITY_INFORMATION, EqualSid, GetAce, GetLengthSid,
-    GetTokenInformation, INHERIT_ONLY_ACE, InitializeAcl, IsWellKnownSid, OBJECT_INHERIT_ACE,
-    OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSID, TOKEN_OWNER,
-    TOKEN_QUERY, TOKEN_USER, TokenOwner, TokenUser, WinAuthenticatedUserSid,
-    WinBuiltinAdministratorsSid, WinBuiltinUsersSid, WinLocalSystemSid, WinWorldSid,
+    GetTokenInformation, INHERIT_ONLY_ACE, InitializeAcl, InitializeSecurityDescriptor,
+    IsWellKnownSid, OBJECT_INHERIT_ACE, OWNER_SECURITY_INFORMATION,
+    PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES,
+    SECURITY_DESCRIPTOR, SetSecurityDescriptorDacl, TOKEN_OWNER, TOKEN_QUERY, TOKEN_USER,
+    TokenOwner, TokenUser, WinAuthenticatedUserSid, WinBuiltinAdministratorsSid,
+    WinBuiltinUsersSid, WinLocalSystemSid, WinWorldSid,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     DELETE, FILE_ALL_ACCESS, FILE_APPEND_DATA, FILE_DELETE_CHILD, FILE_FLAG_BACKUP_SEMANTICS,
@@ -35,6 +38,9 @@ use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken}
 
 /// `ACCESS_ALLOWED_ACE_TYPE`, from a module of `windows-sys` this crate does not otherwise need.
 const ACCESS_ALLOWED: u8 = 0;
+
+/// `SECURITY_DESCRIPTOR_REVISION`, from another module of `windows-sys` this crate does not need.
+const SECURITY_DESCRIPTOR_REVISION: u32 = 1;
 
 /// The rights that let an account change what a directory or file holds, or who may.
 const WRITES: u32 = FILE_WRITE_DATA
@@ -83,12 +89,17 @@ pub(crate) fn check(path: &Path) -> io::Result<()> {
 /// `Authenticated Users`, `Users`) may write to it: what a mode without the `o+w` bit is on
 /// Unix, for a directory others may share by design.
 pub(crate) fn check_not_public(path: &Path) -> io::Result<()> {
-    judged(&open(path)?, path, Writers::Public)
+    judged(&open(path)?, path, Writers::Public, SE_FILE_OBJECT)
 }
 
 /// [`check`] for a file already open, named `path` in the refusal.
 pub(crate) fn check_open(file: &File, path: &Path) -> io::Result<()> {
-    judged(file, path, Writers::Others)
+    judged(file, path, Writers::Others, SE_FILE_OBJECT)
+}
+
+/// [`check`] for the client end of a named pipe, whose access list is read as a kernel object's.
+pub(crate) fn check_pipe(pipe: &File, name: &Path) -> io::Result<()> {
+    judged(pipe, name, Writers::Others, SE_KERNEL_OBJECT)
 }
 
 /// Who may not write to what is checked.
@@ -107,7 +118,7 @@ fn open(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-fn judged(file: &File, path: &Path, writers: Writers) -> io::Result<()> {
+fn judged(file: &File, path: &Path, writers: Writers, kind: SE_OBJECT_TYPE) -> io::Result<()> {
     let token = Token::current()?;
     let (mut owner, mut dacl, mut descriptor) = (null_mut(), null_mut(), null_mut());
     // SAFETY: the out pointers outlive the call; the descriptor it allocates holds `owner` and
@@ -115,7 +126,7 @@ fn judged(file: &File, path: &Path, writers: Writers) -> io::Result<()> {
     let status = unsafe {
         GetSecurityInfo(
             file.as_raw_handle(),
-            SE_FILE_OBJECT,
+            kind,
             OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
             &mut owner,
             null_mut(),
@@ -212,8 +223,30 @@ pub(crate) fn entries(path: &Path) -> u16 {
 /// Sets the access list of `path` to full control for each of `sids`, inherited below it and
 /// not from above.
 fn set_access(path: &Path, sids: &[PSID]) -> io::Result<()> {
-    // SAFETY: the list is built in `buffer`, sized for its header and one entry per SID, and
-    // outlives every call that reads it; `wide` is the path, ended by a NUL.
+    let mut buffer = access_list(sids, OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE)?;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: the list lives in `buffer` for the whole call; `wide` is the path, ended by a NUL.
+    let status = unsafe {
+        SetNamedSecurityInfoW(
+            wide.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            null_mut(),
+            null_mut(),
+            buffer.as_mut_ptr().cast(),
+            null(),
+        )
+    };
+    if status != 0 {
+        return Err(io::Error::from_raw_os_error(status as i32));
+    }
+    Ok(())
+}
+
+/// An access list of full control for each of `sids`, with the entry flags `inherit`, built in
+/// the buffer returned.
+fn access_list(sids: &[PSID], inherit: u32) -> io::Result<Vec<u64>> {
+    // SAFETY: the list is built in `buffer`, sized for its header and one entry per SID.
     unsafe {
         let size = size_of::<ACL>()
             + sids
@@ -226,26 +259,44 @@ fn set_access(path: &Path, sids: &[PSID]) -> io::Result<()> {
             return Err(io::Error::last_os_error());
         }
         for sid in sids {
-            let inherit = OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE;
             if AddAccessAllowedAceEx(acl, ACL_REVISION, inherit, FILE_ALL_ACCESS, *sid) == 0 {
                 return Err(io::Error::last_os_error());
             }
         }
-        let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-        let status = SetNamedSecurityInfoW(
-            wide.as_ptr(),
-            SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-            null_mut(),
-            null_mut(),
-            acl,
-            null(),
-        );
-        if status != 0 {
-            return Err(io::Error::from_raw_os_error(status as i32));
+        Ok(buffer)
+    }
+}
+
+/// Runs `create` with security attributes that give this user full control of the object it
+/// creates and nobody else any access, as a named pipe of this user's needs. The pointer is a
+/// `SECURITY_ATTRIBUTES`, valid for the call only.
+pub(crate) fn owner_only_attributes<R>(
+    create: impl FnOnce(*mut std::ffi::c_void) -> R,
+) -> io::Result<R> {
+    let token = Token::current()?;
+    let mut list = access_list(&[token.user()], 0)?;
+    // SAFETY: a descriptor of zeros is what `InitializeSecurityDescriptor` fills in.
+    let mut descriptor: SECURITY_DESCRIPTOR = unsafe { std::mem::zeroed() };
+    let pointer: PSECURITY_DESCRIPTOR = (&raw mut descriptor).cast();
+    // SAFETY: the descriptor and the list it points to both outlive `create`.
+    unsafe {
+        if InitializeSecurityDescriptor(pointer, SECURITY_DESCRIPTOR_REVISION) == 0
+            || SetSecurityDescriptorDacl(pointer, 1, list.as_mut_ptr().cast(), 0) == 0
+        {
+            return Err(io::Error::last_os_error());
         }
     }
-    Ok(())
+    let mut attributes = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: pointer,
+        bInheritHandle: 0,
+    };
+    Ok(create((&raw mut attributes).cast()))
+}
+
+/// This user's SID, written as `S-1-5-...`.
+pub(crate) fn user_sid() -> io::Result<String> {
+    Ok(sid_text(Token::current()?.user()))
 }
 
 /// `sid` written as `S-1-5-...`.

@@ -1,5 +1,5 @@
 ---
-sourceHash: c232bd116cad
+sourceHash: 501dec58659c
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -391,6 +391,8 @@ Volant 为同一台 inventory 主机发起的所有 `ssh` 运行，共享同一�
 这个客户端无法共享连接，所以每次 `ssh` 调用都会建立自己的连接。Volant 会把 `-o ControlMaster=no -o ControlPath=none` 放在你自己的参数之前，因此为 Linux 写的 `~/.ssh/config` 仍然可用。如果你的 `ssh` 参数设置了 `ControlMaster`、`ControlPath` 或 `ControlPersist`，它们会保留在命令行上，Volant 只警告一次：`ControlMaster is not supported by OpenSSH for Windows`。
 
 每次调用都要完整地交换一次密钥，所以一个链接会在一次 `ssh` 调用里检查缓存的 agent，主机上没有时上传它，然后启动它。不使用 `become` 的主机，或 `sudo` 不要求密码的主机，只需要这一次调用。`su` 和要求密码的 `sudo` 会走较长的路径，探测、上传和启动各用一次单独的调用。
+
+在两次运行之间，Volant 自己保留连接，作用相当于 Linux 上的 `ControlPersist`。第一次运行会在后台启动一个 `volant.exe`，由它运行每个连接的 `ssh.exe` 并转发其输入和输出。一次运行结束后，这个进程会把每个空闲连接保留 30 秒，主机上的代理也继续运行；在这段时间内开始的运行无需重新交换密钥就能取回它。进程在 30 秒内没有可保留的连接时退出。运行通过一个只有你的账户能打开的命名管道与它通信，并在使用前检查管道的所有者和访问控制列表。提供密码的连接不会被保留，`sudo` 要求输入密码的连接也不会。`meta: reset_connection` 会关闭该主机被保留的连接。在 Linux 上关闭连接共享的设置同样会关闭此功能：`ssh_control_master = false`、`VOLANT_SSH_CONTROL_MASTER=0`，或在你自己的 `ssh` 参数中设置 `ControlMaster`、`ControlPath` 或 `ControlPersist`。
 
 密钥可以来自 Windows 的 `ssh-agent` 服务，它默认是关闭的：在管理员 PowerShell 中用 `Set-Service ssh-agent -StartupType Automatic` 和 `Start-Service ssh-agent` 启动它，再用 `ssh-add` 添加你的密钥。通过 `-k`、`--connection-password-file` 或 `ansible_password` 给出的密码会经由 `SSH_ASKPASS` 传给 `ssh.exe`，与 Linux 上相同。
 

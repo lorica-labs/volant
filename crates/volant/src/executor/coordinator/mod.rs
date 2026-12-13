@@ -315,8 +315,16 @@ pub(super) async fn run_batch(
             };
         }
         for host in &play_hosts {
+            // A handler's `show_per_host_start` line waits for its host's turn: only the hosts
+            // that were notified start it, and they say so in any order.
+            macro_rules! start {
+                () => {
+                    step_header!(host);
+                    handler_started(&step, index, host, &plan, &progress_tx, state, &names, out);
+                };
+            }
             if started.get(&index).is_some_and(|h| h.contains(host)) {
-                step_header!(host);
+                start!();
             }
             loop {
                 // The batch is lost: every host of it is out of the play, the way the reference
@@ -465,19 +473,7 @@ pub(super) async fn run_batch(
                     }) if !free => {
                         started.entry(at).or_default().insert(starter.clone());
                         if at == index && starter == *host {
-                            step_header!(host);
-                        }
-                        if at == index {
-                            handler_started(
-                                &step,
-                                index,
-                                &starter,
-                                &plan,
-                                &progress_tx,
-                                state,
-                                &names,
-                                out,
-                            );
+                            start!();
                         }
                     }
                     Some(Event::Started { .. }) => {}

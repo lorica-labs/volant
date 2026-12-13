@@ -1,5 +1,5 @@
 ---
-sourceHash: 5a8299408d3d
+sourceHash: 174c5cc20f46
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -105,7 +105,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="show_per_host_start" id="defaults-show-per-host-start" default="false" env="ANSIBLE_SHOW_PER_HOST_START">
-  在每个任务和 handler 标题下，为任务启动所在的每台主机打印 ` [started TASK: <名称> on <主机>]`，包括被跳过的主机。
+  在每个任务和 handler 标题下，为任务启动所在的每台主机打印 ` [started TASK: <名称> on <主机>]`，包括被跳过的主机。若多台主机通知了同一个 handler，每台主机的行打印在该主机结果的上方，而 Ansible 可能把它们一起打印在标题下。
 </Option>
 
 <Option name="force_color" id="defaults-force-color" default="false" env="ANSIBLE_FORCE_COLOR">

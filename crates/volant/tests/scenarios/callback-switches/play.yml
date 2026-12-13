@@ -2,7 +2,7 @@
   gather_facts: false
   tasks:
     - debug: {msg: m}
-      changed_when: true
+      changed_when: inventory_hostname == "h1"
       notify: hh
     - debug: {msg: skipped}
       when: inventory_hostname == "h1"

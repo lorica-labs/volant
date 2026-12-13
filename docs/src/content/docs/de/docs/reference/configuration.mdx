@@ -1,5 +1,5 @@
 ---
-sourceHash: 5a8299408d3d
+sourceHash: 174c5cc20f46
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -105,7 +105,7 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 </Option>
 
 <Option name="show_per_host_start" id="defaults-show-per-host-start" default="false" env="ANSIBLE_SHOW_PER_HOST_START">
-  Gibt unter jedem Task- und Handler-Banner für jeden Host, auf dem der Task startet, ` [started TASK: <Name> on <Host>]` aus, auch für übersprungene Hosts.
+  Gibt unter jedem Task- und Handler-Banner für jeden Host, auf dem der Task startet, ` [started TASK: <Name> on <Host>]` aus, auch für übersprungene Hosts. Bei einem Handler, den mehrere Hosts benachrichtigt haben, steht jede Zeile über dem Ergebnis ihres Hosts; Ansible kann sie gemeinsam unter dem Banner ausgeben.
 </Option>
 
 <Option name="force_color" id="defaults-force-color" default="false" env="ANSIBLE_FORCE_COLOR">

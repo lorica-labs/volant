@@ -104,7 +104,7 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="show_per_host_start" id="defaults-show-per-host-start" default="false" env="ANSIBLE_SHOW_PER_HOST_START">
-  Under each task and handler banner, print ` [started TASK: <name> on <host>]` for every host the task starts on, a skipped one included.
+  Under each task and handler banner, print ` [started TASK: <name> on <host>]` for every host the task starts on, a skipped one included. A handler several hosts were notified of prints each host's line above that host's result, where Ansible may print them together under the banner.
 </Option>
 
 <Option name="force_color" id="defaults-force-color" default="false" env="ANSIBLE_FORCE_COLOR">

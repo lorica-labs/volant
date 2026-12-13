@@ -1,5 +1,5 @@
 ---
-sourceHash: 5a8299408d3d
+sourceHash: 174c5cc20f46
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -105,7 +105,7 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="show_per_host_start" id="defaults-show-per-host-start" default="false" env="ANSIBLE_SHOW_PER_HOST_START">
-  Debajo de cada cabecera de tarea y de handler, imprime ` [started TASK: <nombre> on <host>]` por cada host en el que empieza la tarea, incluidos los omitidos.
+  Debajo de cada cabecera de tarea y de handler, imprime ` [started TASK: <nombre> on <host>]` por cada host en el que empieza la tarea, incluidos los omitidos. En un handler notificado por varios hosts, cada línea aparece sobre el resultado de su host, mientras que Ansible puede imprimirlas juntas bajo la cabecera.
 </Option>
 
 <Option name="force_color" id="defaults-force-color" default="false" env="ANSIBLE_FORCE_COLOR">

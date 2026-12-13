@@ -373,7 +373,7 @@ fn highest(names: &[String]) -> Option<String> {
 fn load_yaml(text: &str) -> Value {
     crate::yaml::load(text, "role")
         .ok()
-        .and_then(|docs| docs.first().and_then(|d| crate::yaml::to_json(d).ok()))
+        .and_then(|docs| docs.first().and_then(|d| crate::yaml::to_data_json(d).ok()))
         .unwrap_or(Value::Null)
 }
 

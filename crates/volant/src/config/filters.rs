@@ -16,7 +16,7 @@ pub(super) fn load(path: &Path) -> anyhow::Result<()> {
         .ok()
         .and_then(|text| {
             let docs = crate::yaml::load_plain(&text, &path.display().to_string()).ok()?;
-            crate::yaml::to_json(docs.first()?).ok()
+            crate::yaml::to_data_json(docs.first()?).ok()
         })
         .map(|doc| {
             ["module_rejectlist", "module_blacklist"]

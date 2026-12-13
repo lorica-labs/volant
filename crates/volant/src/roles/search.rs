@@ -191,7 +191,7 @@ fn unsupported(role: &Path) -> bool {
     };
     let Some(Ok(runtime)) = crate::yaml::load(&text, &path.display().to_string())
         .ok()
-        .and_then(|docs| docs.first().map(crate::yaml::to_json))
+        .and_then(|docs| docs.first().map(crate::yaml::to_data_json))
     else {
         return false;
     };

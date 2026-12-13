@@ -1495,3 +1495,15 @@ fn keys_equal_by_value_are_one_key() {
         ("\"1\": s\n1: n\n", json!({"1": "n"})),
     ]);
 }
+
+/// A file that is data keeps a template literal's backslashes as written; a file that is rendered
+/// holds them doubled for the template engine.
+#[test]
+fn a_data_file_keeps_template_backslashes_as_written() {
+    let docs = load(r#"a: '{{ "x\y" }}'"#, "t").unwrap();
+    assert_eq!(
+        to_data_json(&docs[0]).unwrap(),
+        json!({"a": r#"{{ "x\y" }}"#})
+    );
+    assert_eq!(to_json(&docs[0]).unwrap(), json!({"a": r#"{{ "x\\y" }}"#}));
+}

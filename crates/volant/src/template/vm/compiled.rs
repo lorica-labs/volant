@@ -6,7 +6,7 @@
 //! hosts, compiling took more time than running. The code depends on the text alone, so it is
 //! kept with the text it borrows from, and a render of a known text only runs it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use minijinja::AutoEscape;
@@ -20,9 +20,13 @@ use super::{
     unary,
 };
 
-/// Entries kept before a table starts over. The texts are the playbook's own, so a run stays far
-/// below it.
-const MAX_KEPT: usize = 8192;
+/// What a table may hold, counted with [`ENTRY`] per entry. The oldest entries go first: a play
+/// renders a text for its hosts close together in time, so what is still in use is recent.
+const BUDGET: usize = 16 << 20;
+
+/// What a kept entry costs besides its text: minijinja starts each code buffer at 256
+/// instructions, with room for 128 lines and 128 spans, about 12 KB however short the text.
+const ENTRY: usize = 12 << 10;
 
 /// The text a template was compiled from, and its name, which the code borrows.
 pub(in crate::template) struct Source {
@@ -121,13 +125,29 @@ pub(super) fn expression(expr: &str) -> Result<Expression, minijinja::Error> {
 /// Compiled code by the text it was compiled from. A text that does not compile is compiled
 /// again each time, so its error is raised each time.
 pub(in crate::template) struct Kept<T> {
-    table: Mutex<HashMap<String, Arc<T>>>,
+    table: Mutex<Table<T>>,
+}
+
+struct Table<T> {
+    code: HashMap<Arc<str>, Arc<T>>,
+    /// The texts in the order they were kept.
+    order: VecDeque<Arc<str>>,
+    /// What the kept entries cost, as [`cost`] counts it.
+    bytes: usize,
+}
+
+fn cost(text: &str) -> usize {
+    ENTRY + 2 * text.len()
 }
 
 impl<T> Default for Kept<T> {
     fn default() -> Self {
         Self {
-            table: Mutex::new(HashMap::new()),
+            table: Mutex::new(Table {
+                code: HashMap::new(),
+                order: VecDeque::new(),
+                bytes: 0,
+            }),
         }
     }
 }
@@ -142,14 +162,40 @@ impl<T> Kept<T> {
         // Compiled under the lock: hosts that start together all ask for the same texts, and each
         // text is then compiled once, not once per host that missed it.
         let mut table = self.table.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(code) = table.get(text) {
+        if let Some(code) = table.code.get(text) {
             return Ok(Arc::clone(code));
         }
         let code = Arc::new(compile()?);
-        if table.len() >= MAX_KEPT {
-            table.clear();
+        while table.bytes + cost(text) > BUDGET
+            && let Some(oldest) = table.order.pop_front()
+        {
+            table.code.remove(&oldest);
+            table.bytes -= cost(&oldest);
         }
-        table.insert(text.to_string(), Arc::clone(&code));
+        let text: Arc<str> = Arc::from(text);
+        table.bytes += cost(&text);
+        table.order.push_back(Arc::clone(&text));
+        table.code.insert(text, Arc::clone(&code));
         Ok(code)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A run with more distinct texts than the budget holds keeps the latest ones within it.
+    #[test]
+    fn a_table_stays_within_its_budget() {
+        let kept = Kept::<usize>::default();
+        let texts: Vec<String> = (0..2 * BUDGET / ENTRY).map(|i| format!("t{i}")).collect();
+        for (i, text) in texts.iter().enumerate() {
+            kept.get_or_compile(text, || Ok(i)).unwrap();
+        }
+        let table = kept.table.lock().unwrap();
+        assert!(table.bytes <= BUDGET);
+        assert_eq!(table.code.len(), table.order.len());
+        assert!(table.code.contains_key(texts.last().unwrap().as_str()));
+        assert!(!table.code.contains_key(texts[0].as_str()));
     }
 }

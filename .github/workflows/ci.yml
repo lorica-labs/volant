@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+  # The merge queue tests each pull request on top of main and the pull requests queued before it,
+  # with the same jobs as a pull request: two that pass apart can still break main together.
+  merge_group:
   push:
     branches: [main]
 
@@ -47,7 +50,7 @@ jobs:
       - id: diff
         run: |
           set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
             {
               echo code=true
               echo build=true
@@ -58,7 +61,8 @@ jobs:
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The checkout is the merge commit: its first parent is the base branch.
+          # The checkout is the merge commit, or the merge queue's commit: its first parent is the
+          # base branch.
           changed=$(git diff --name-only HEAD^1 HEAD)
           generated='^docs/src/content/docs/docs/(reference/(keywords|parity|modules)|hosts/connections)\.md$'
           if grep -Ev '^(docs/|[^/]+\.md$)' <<<"$changed" | grep -q . || grep -Eq "$generated" <<<"$changed"; then
@@ -273,9 +277,9 @@ jobs:
       # 39 % longer and half again the CPU. Main runs them once under llvm-cov instead, for the
       # coverage figure, which is for information and fails nothing. Main also builds the plain tests, which llvm-cov keeps out of its own target
       # directory: the cache a pull request restores then holds the build it runs.
-      - if: matrix.os == 'macos-latest' || (matrix.os == 'ubuntu-latest' && github.event_name == 'pull_request')
+      - if: matrix.os == 'macos-latest' || (matrix.os == 'ubuntu-latest' && github.event_name != 'push')
         env:
-          NEXTEST_PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'default' }}
+          NEXTEST_PROFILE: ${{ github.event_name != 'push' && 'pr' || 'default' }}
         run: cargo nextest run --workspace --no-tests=fail
       # On Windows the tests once ran for most of an hour, until the run was cancelled, with
       # nothing in the log to say what held them. Past 25 minutes the processes still running are
@@ -284,7 +288,7 @@ jobs:
       # output open keeps the step from ending.
       - if: matrix.os == 'windows-latest'
         env:
-          NEXTEST_PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'default' }}
+          NEXTEST_PROFILE: ${{ github.event_name != 'push' && 'pr' || 'default' }}
         shell: pwsh
         timeout-minutes: 30
         run: |
@@ -331,15 +335,15 @@ jobs:
           ./volant.exe --version
           printf -- '- hosts: localhost\n  connection: local\n  gather_facts: false\n  tasks:\n    - command: uname -s\n      register: system\n    - assert:\n        that: system.stdout == "Linux"\n' > site.yml
           env -u VOLANT_AGENT_DIR ./volant.exe playbook -i localhost, site.yml
-      - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+      - if: matrix.os == 'ubuntu-latest' && github.event_name == 'push'
         run: cargo nextest run --workspace --no-run
-      - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+      - if: matrix.os == 'ubuntu-latest' && github.event_name == 'push'
         run: just coverage
       # The report reuses the profile data `just coverage` left behind rather than running the
       # tests again.
-      - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+      - if: matrix.os == 'ubuntu-latest' && github.event_name == 'push'
         run: just coverage-lcov
-      - if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+      - if: matrix.os == 'ubuntu-latest' && github.event_name == 'push'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: lcov.info

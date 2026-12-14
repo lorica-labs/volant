@@ -67,6 +67,12 @@ pub(crate) fn answers(
         {
             typed = Some(default.clone());
         }
+        // A private answer, the default it fell back to included, is masked from here on.
+        if entry.private
+            && let Some(text) = typed.as_deref()
+        {
+            crate::secrets::register(text);
+        }
         let mut text = match (typed, &entry.encrypt) {
             (Some(text), _) => text,
             (None, Some(_)) => bail!("vars_prompt '{}' has no value to encrypt", entry.name),

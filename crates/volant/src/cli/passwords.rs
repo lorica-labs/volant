@@ -102,6 +102,8 @@ pub(super) fn ask_passwords(
     } else if let Some(path) = &args.escalation.become_password_file {
         escalation = Some(password_from_file(path)?);
     }
+    // Masked in everything the run displays: the `secret` options they are resolved into.
+    crate::secrets::register_all(connection.iter().chain(&escalation).map(String::as_str));
     Ok((connection, escalation))
 }
 

@@ -42,8 +42,7 @@ pub(super) fn helper_args() -> [&'static str; 3] {
     [resolve::NO_CWD_IMPORTS, "-c", BOOTSTRAP]
 }
 
-/// What every helper's ansible-core reads from its environment: the run's collections and its
-/// configuration file.
+/// What every helper's ansible-core reads from its environment: the collections and the config.
 pub(super) fn helper_env() -> Vec<(&'static str, String)> {
     let collections = crate::runtime::collections::helper_env();
     let config = crate::config::helper_config();
@@ -66,6 +65,8 @@ pub struct PythonBuilder {
     pub(super) stdout: Option<BufReader<ChildStdout>>,
     /// The interpreter it runs under, as it was started.
     pub(super) python: String,
+    /// How many of the run's secrets it has been told of.
+    pub(crate) secrets_seen: usize,
 }
 
 impl PythonBuilder {
@@ -144,6 +145,7 @@ impl PythonBuilder {
             stdin: Some(stdin),
             stdout: Some(stdout),
             python: python.to_string(),
+            secrets_seen: 0,
         })
     }
 

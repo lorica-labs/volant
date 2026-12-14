@@ -5,23 +5,37 @@
 /// `Origin: ...`, a blank line, then the task's line and the two before it, numbered, with a
 /// marker under the column: `SourceContext.from_origin` and its `__str__`.
 pub(crate) fn source_context(origin: &crate::playbook::Origin) -> String {
+    let mut out = origin_line(origin);
     // A file with no position: the reference names a vaulted file that could not be opened by its
     // path alone. A value no file holds is shown the same way (`Origin::described`).
     if origin.line == 0 {
-        return format!("Origin: {}", origin.path);
+        return out;
     }
-    // A line with no column, as an INI file places a variable: the whole line is marked.
-    let mut out = if origin.col == 0 {
-        format!("Origin: {}:{}", origin.path, origin.line)
-    } else {
-        format!("Origin: {}:{}:{}", origin.path, origin.line, origin.col)
-    };
     let annotated = annotated_lines(origin);
     if !annotated.is_empty() {
         out.push_str("\n\n");
         out.push_str(&annotated.join("\n"));
     }
     out
+}
+
+/// [`source_context`] of an error that must not show its source: `SourceContext.error('content
+/// redacted', origin)`.
+pub(super) fn redacted_context(origin: &crate::playbook::Origin) -> String {
+    format!(
+        "{}\n\n(source not shown: content redacted)",
+        origin_line(origin)
+    )
+}
+
+/// `Origin: <file>:<line>:<col>`. A line with no column, as an INI file places a variable, is
+/// named without one.
+fn origin_line(origin: &crate::playbook::Origin) -> String {
+    match (origin.line, origin.col) {
+        (0, _) => format!("Origin: {}", origin.path),
+        (line, 0) => format!("Origin: {}:{line}", origin.path),
+        (line, col) => format!("Origin: {}:{line}:{col}", origin.path),
+    }
 }
 
 pub(super) fn annotated_lines(origin: &crate::playbook::Origin) -> Vec<String> {

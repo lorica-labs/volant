@@ -2576,6 +2576,27 @@ def write_frame(stream, message):
     stream.flush()
 
 
+# What the controller is told of the secrets registered here: ansible-core's tracker of new ones.
+SECRETS = []
+
+
+def told(request):
+    """Registers the secrets the controller sends with `request`, which this process then masks
+    with as the run does. The tracker starts with the first request, after the version check."""
+    if not SECRETS:
+        try:
+            from ansible.module_utils._internal._secrets import _secret_masker
+        except ImportError:
+            return
+        SECRETS.append(_secret_masker.track_new_secrets())
+    if request.get("secrets"):
+        from ansible.module_utils.secrets import register_secrets
+
+        register_secrets(request["secrets"])
+        # Not new to the controller, which sent them.
+        SECRETS[0].flush()
+
+
 def main():
     # The frames keep the real stdout. Anything else that prints - the plugin loader, a
     # collection imported under it - goes to stderr, which the controller passes through.
@@ -2607,6 +2628,7 @@ def main():
         if request is None:
             close_lingering()
             return
+        told(request)
         if "call" in request or "action" in request:
             try:
                 if "action" in request:
@@ -2616,6 +2638,9 @@ def main():
             except Exception as failure:
                 answer = {"error": {"kind": "plugin", "message": str(failure)}}
             answer["id"] = request.get("id")
+            secrets = SECRETS[0].flush() if SECRETS else ()
+            if secrets:
+                answer["secrets"] = sorted(secrets)
             write_frame(frames, answer)
             continue
         try:

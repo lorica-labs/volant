@@ -111,7 +111,6 @@ pub fn any() -> bool {
 
 /// The secrets registered after the first `seen`, and how many there are now: what a helper
 /// process that has heard of `seen` of them is told next.
-#[cfg_attr(not(unix), allow(dead_code))]
 pub fn since(seen: usize) -> (usize, Vec<String>) {
     if count().load(Ordering::Acquire) <= seen {
         return (seen, Vec::new());
@@ -126,7 +125,6 @@ pub fn since(seen: usize) -> (usize, Vec<String>) {
 /// `request`, a JSON object for a Python helper, with the secrets registered since that helper
 /// last heard of them in front: it registers them before it reads the rest, so what it masks is
 /// what the run masks. `seen` is how many it has heard of.
-#[cfg_attr(not(unix), allow(dead_code))]
 pub fn told<'a>(request: &'a [u8], seen: &mut usize) -> Cow<'a, [u8]> {
     let (now, new) = since(*seen);
     *seen = now;

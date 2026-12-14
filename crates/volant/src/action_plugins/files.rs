@@ -3,8 +3,8 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use crate::value::TaskResult;
 use crate::value::Value;
-use volant_protocol::TaskResult;
 use volant_protocol::encoding::{sha1_hex, sha1_hex_of};
 
 use std::collections::BTreeSet;

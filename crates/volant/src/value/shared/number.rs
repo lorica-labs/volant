@@ -70,6 +70,16 @@ impl Number {
         serde_json::Number::from_f64(f).map(Self::from)
     }
 
+    /// As `serde_json` holds it.
+    pub(super) fn to_wire(&self) -> serde_json::Number {
+        match &self.0 {
+            Repr::Int(int) => (*int).into(),
+            Repr::Text(text) => {
+                serde_json::Number::from_str(text).expect("the text of a number parses")
+            }
+        }
+    }
+
     /// The JSON text.
     pub fn text(&self) -> std::borrow::Cow<'_, str> {
         match &self.0 {

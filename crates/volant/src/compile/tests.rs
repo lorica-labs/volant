@@ -1333,7 +1333,7 @@ fn role_statement_options_are_read_like_the_reference(
         include_role_entry(&args)
     } else {
         flatten::import_role_entry(&PlayTask {
-            args,
+            args: Arc::unwrap_or_clone(args),
             ..PlayTask::empty()
         })
     };

@@ -58,7 +58,7 @@ fn module_defaults_follow_the_reference(
 ) {
     let layers = layers.as_array().expect("layers");
     assert_eq!(
-        Value::Object(
+        Value::from(
             defaults_for(module, &|_| None, layers, &groups(), &mut as_written).expect("defaults")
         ),
         want
@@ -150,9 +150,9 @@ fn a_redirected_action_gets_the_defaults_of_the_action() {
         )
         .expect("defaults")
     };
-    assert_eq!(Value::Object(of("t.c.module")), json!({}));
-    assert_eq!(Value::Object(of("t.c.eos")), json!({"a": 1}));
-    assert_eq!(Value::Object(of("t.c.redirected")), json!({"a": 1}));
+    assert_eq!(Value::from(of("t.c.module")), json!({}));
+    assert_eq!(Value::from(of("t.c.eos")), json!({"a": 1}));
+    assert_eq!(Value::from(of("t.c.redirected")), json!({"a": 1}));
 }
 
 /// A `with_<name>` is asked about unless `ansible.builtin` ships the lookup, under either of its

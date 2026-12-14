@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The line an include item shows, and what it counts as.
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 
 use crate::playbook::PlayTask;
 use crate::stats::Outcome;

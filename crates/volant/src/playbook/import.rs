@@ -5,6 +5,7 @@
 use crate::value::Value;
 use anyhow::{Context, bail};
 use saphyr::{Scalar, Yaml};
+use std::sync::Arc;
 
 use crate::yaml::field;
 
@@ -72,7 +73,9 @@ impl Import {
             None | Some(Yaml::Value(Scalar::Null)) => crate::tags::Tagged::default(),
             Some(node @ Yaml::Mapping(_)) => {
                 match crate::yaml::to_tagged_json(node).context("'vars'")? {
-                    Value::Object(map) => super::origin::tagged_vars(node, map),
+                    Value::Object(map) => {
+                        super::origin::tagged_vars(node, Arc::unwrap_or_clone(map))
+                    }
                     _ => crate::tags::Tagged::default(),
                 }
             }

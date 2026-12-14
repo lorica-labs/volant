@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use crate::value::Value;
+use crate::value::{FromAgent, TaskResult};
 use tokio::sync::watch;
-use volant_protocol::{BatchOutcome, FromAgent, Task, TaskResult, ToAgent};
+use volant_protocol::{BatchOutcome, Task, ToAgent};
 
 use crate::executor::CANCEL_GRACE;
 use crate::python::Union;
@@ -57,7 +58,8 @@ pub(super) async fn send_batch<C: AgentChannel>(
     logs: &mut Vec<String>,
 ) -> (Vec<Option<TaskResult>>, Result<BatchOutcome, String>) {
     // Asked for only when a task wants a terminal: working the line out can cost an `ssh -G`.
-    let wants = |t: &Task| t.args.get(TTY_KEY) == Some(&Value::Bool(true));
+    let wants =
+        |t: &Task| t.args.get(TTY_KEY) == Some(&serde_json::Value::from(&Value::Bool(true)));
     let close = if tasks.iter().any(wants) {
         link.tty_close().await
     } else {

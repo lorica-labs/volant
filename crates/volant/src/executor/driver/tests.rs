@@ -330,7 +330,7 @@ fn a_role_is_marked_where_it_crosses_hosts(
     }
     let mut base = Definitions::default();
     if let Some(map) = definitions {
-        base.add(&serde_json::from_value(map).expect("a map"));
+        base.add(&serde_json::from_value(serde_json::Value::from(map)).expect("a map"));
     }
     let marks = marked_in(tree.path(), &base);
     for (name, boundary) in expected {
@@ -427,7 +427,12 @@ fn a_dynamic_read_through_a_definition_is_a_boundary() {
         ..Compiled::default()
     };
     let mut defs = Definitions::default();
-    defs.add(&serde_json::from_value(json!({"peer": "{{ vars[peer_name] }}"})).expect("a map"));
+    defs.add(
+        &serde_json::from_value(serde_json::Value::from(
+            json!({"peer": "{{ vars[peer_name] }}"}),
+        ))
+        .expect("a map"),
+    );
     mark_boundaries(&mut c, &defs, Path::new("."), &mut Marks::default());
     assert_eq!(boundaries(&c), [true]);
 }

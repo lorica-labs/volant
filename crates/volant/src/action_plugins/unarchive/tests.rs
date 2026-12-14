@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::value::json;
 
@@ -72,7 +73,7 @@ fn start_plain(args: &Map<String, Value>, dir: &Path) -> Box<dyn Plugin> {
 
 fn run(plugin: &mut dyn Plugin, last: Option<Value>) -> Sub {
     let last = last.map(|v| match v {
-        Value::Object(map) => TaskResult(map),
+        Value::Object(map) => TaskResult(Arc::unwrap_or_clone(map)),
         _ => unreachable!(),
     });
     match plugin.next(last) {
@@ -85,8 +86,8 @@ fn done(plugin: &mut dyn Plugin, last: Value) -> Value {
     let Value::Object(last) = last else {
         unreachable!()
     };
-    match plugin.next(Some(TaskResult(last))) {
-        Step::Done(result) => Value::Object(result.0),
+    match plugin.next(Some(TaskResult(Arc::unwrap_or_clone(last)))) {
+        Step::Done(result) => Value::from(result.0),
         other => panic!("another sub-task: {other:?}"),
     }
 }
@@ -111,9 +112,9 @@ fn args(dir: &Path, extra: Value) -> Map<String, Value> {
         unreachable!()
     };
     if let Value::Object(extra) = extra {
-        args.extend(extra);
+        Arc::make_mut(&mut args).extend(Arc::unwrap_or_clone(extra));
     }
-    args
+    Arc::unwrap_or_clone(args)
 }
 
 /// A destination confirmed to exist and be a directory: what every case beyond the first two
@@ -297,9 +298,9 @@ fn what_cannot_be_unpacked_is_refused_before_the_host_is_asked() {
     ] {
         let mut task_args = args(&dir, json!({}));
         if let Value::Object(extra) = extra {
-            for (k, v) in extra {
+            for (k, v) in Arc::unwrap_or_clone(extra) {
                 if v.is_null() {
-                    task_args.remove(&k);
+                    task_args.swap_remove(&k);
                 } else {
                     task_args.insert(k, v);
                 }
@@ -321,7 +322,7 @@ fn creates_already_there_skips_before_dest_is_asked() {
     let sub = run(plugin.as_mut(), None);
     assert_eq!(sub.module, "stat");
     assert_eq!(
-        Value::Object(sub.args),
+        Value::from(sub.args),
         json!({"path": "/tmp/unarchive-marker", "follow": true, "get_checksum": false,
                "get_mime": false, "get_attributes": false, "checksum_algorithm": "sha1"})
     );
@@ -402,7 +403,7 @@ fn a_local_source_is_staged_and_sent() {
     );
     assert_eq!(sub.module, "unarchive");
     assert_eq!(
-        Value::Object(sub.args),
+        Value::from(sub.args),
         json!({"dest": dir.join("dest").display().to_string()})
     );
     assert_eq!(
@@ -442,7 +443,7 @@ fn remote_src_sends_the_module_alone() {
     );
     assert_eq!(sub.module, "unarchive");
     assert_eq!(
-        Value::Object(sub.args),
+        Value::from(sub.args),
         json!({"src": "/on/the/host.tar.gz", "dest": dir.join("dest").display().to_string(),
                "remote_src": true})
     );

@@ -48,9 +48,9 @@ fn alike(theirs: &Value, ours: &Value) -> bool {
         (Value::Number(n), Value::String(s)) | (Value::String(s), Value::Number(n)) => {
             s.trim() == n.to_string()
         }
-        (Value::String(s), Value::Bool(b)) => s == &b.to_string(),
+        (Value::String(s), Value::Bool(b)) => s.as_str() == b.to_string(),
         (Value::Array(x), Value::Array(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|(a, b)| alike(a, b))
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| alike(a, b))
         }
         (Value::Array(x), Value::String(s)) => {
             let parts: Vec<&str> = s.split(',').map(str::trim).collect();
@@ -70,12 +70,19 @@ pub(super) fn moved(
 ) -> Map<String, Value> {
     fn walk(value: &Value, from: &str, to: &str) -> Value {
         match value {
-            Value::String(s) => Value::String(s.replace(from, to)),
-            Value::Array(items) => Value::Array(items.iter().map(|v| walk(v, from, to)).collect()),
+            Value::String(s) => Value::from(s.replace(from, to)),
+            Value::Array(items) => Value::Array(
+                items
+                    .iter()
+                    .map(|v| walk(v, from, to))
+                    .collect::<Vec<_>>()
+                    .into(),
+            ),
             Value::Object(map) => Value::Object(
                 map.iter()
                     .map(|(k, v)| (k.clone(), walk(v, from, to)))
-                    .collect(),
+                    .collect::<Map>()
+                    .into(),
             ),
             other => other.clone(),
         }

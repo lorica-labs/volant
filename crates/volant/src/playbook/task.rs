@@ -279,7 +279,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
             .as_str()
             .ok_or_else(|| anyhow!("task '{label}': 'meta' takes an action name"))?;
         let mut args = Map::new();
-        args.insert("_raw_params".into(), Value::String(action.to_string()));
+        args.insert("_raw_params".into(), Value::from(action.to_string()));
         args
     } else if is_known(&module)
         || crate::python::is_python_module(&module)

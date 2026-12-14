@@ -673,7 +673,7 @@ fn unsafe_text_escapes_and_reads_back_whatever_it_holds() {
         "{{ \u{1f600} }}",
         "{{ a\u{85}b }}\n\r\t",
     ] {
-        let wrapped = unsafe_data(Value::String(text.into()));
+        let wrapped = unsafe_data(Value::from(text));
         let templar = crate::template::Templar::new(std::env::temp_dir());
         assert_eq!(
             templar.render(wrapped.as_str().unwrap(), &crate::value::Map::new()),
@@ -891,7 +891,7 @@ fn leaf_count(value: &Value) -> usize {
     let (mut leaves, mut stack) = (0, vec![value]);
     while let Some(value) = stack.pop() {
         match value {
-            Value::Array(items) => stack.extend(items),
+            Value::Array(items) => stack.extend(items.iter()),
             Value::Object(map) => stack.extend(map.values()),
             _ => leaves += 1,
         }
@@ -1050,7 +1050,7 @@ fn aliases_of_a_big_scalar_are_counted_by_their_bytes() {
 /// string each time, so a document of a few hundred bytes took gigabytes.
 #[test]
 fn nested_unsafe_wraps_a_string_once() {
-    let once = unsafe_data(Value::String("{{".into()));
+    let once = unsafe_data(Value::from("{{"));
     for levels in [1, 2, 3, 32, 254] {
         let text = format!(
             "{}\"{{{{\"{}\n",

@@ -123,8 +123,8 @@ fn record(dir: &Path, set: &str, wheels: &[Wheel]) -> Result<(), String> {
         .as_object_mut()
         .ok_or_else(|| format!("{} is not a JSON object", path.display()))?;
     fields
-        .entry("extras")
-        .or_insert_with(|| Value::Object(Map::new()))
+        .entry("extras".into())
+        .or_insert_with(|| Value::from(Map::new()))
         .as_object_mut()
         .ok_or_else(|| format!("the extras of {} are not a JSON object", path.display()))?
         .insert(set.to_owned(), listed(wheels));

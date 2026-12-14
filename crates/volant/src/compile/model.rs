@@ -190,7 +190,7 @@ impl IncludeParams {
             let mut names = list(self).unwrap_or_default();
             names.extend(list(outer).unwrap_or_default());
             if !names.is_empty() {
-                out.values.insert(key.into(), Value::Array(names), None);
+                out.values.insert(key.into(), Value::from(names), None);
             }
         }
         out

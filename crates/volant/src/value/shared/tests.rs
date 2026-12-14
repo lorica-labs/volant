@@ -62,6 +62,21 @@ fn numbers_compare_and_read_as_serde_json_s_do() {
         serde_json::from_str::<Value>("2.5").unwrap()
     );
     assert_eq!(Value::from(f64::NAN), Value::Null);
+    // What `serde_json` refuses is refused: a number text behind its private key, and a list
+    // index with a sign or a leading zero.
+    for text in ["x", "01"] {
+        let document = format!(r#"{{"$serde_json::private::Number": "{text}"}}"#);
+        assert!(
+            serde_json::from_str::<serde_json::Value>(&document).is_err(),
+            "{text}"
+        );
+        assert!(serde_json::from_str::<Value>(&document).is_err(), "{text}");
+    }
+    let list = json!([1, 2]);
+    for pointer in ["/+1", "/01"] {
+        assert_eq!(list.pointer(pointer), None, "{pointer}");
+    }
+    assert_eq!(list.pointer("/1"), Some(&json!(2)));
 }
 
 #[test]

@@ -118,12 +118,13 @@ pub(crate) fn of_template(key: &Value) -> Option<(String, Typed)> {
         ValueKind::Bool => Some((key.is_true().to_string(), Typed::Bool(key.is_true()))),
         // `as_i64` takes a float with no fraction too: the serialized number tells them apart.
         ValueKind::Number => match serde_json::to_value(key).ok()? {
-            crate::value::Value::Number(n) if !n.is_f64() => {
+            serde_json::Value::Number(n) if !n.is_f64() => {
                 let n = n.as_i64()?;
                 Some((n.to_string(), Typed::Int(n)))
             }
-            crate::value::Value::Number(n) => {
-                let text = crate::playbook::python_repr(&crate::value::Value::Number(n.clone()));
+            serde_json::Value::Number(n) => {
+                let text =
+                    crate::playbook::python_repr(&crate::value::Value::Number(n.clone().into()));
                 Some((text, Typed::Float(n.as_f64()?)))
             }
             _ => None,

@@ -5,8 +5,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 use volant_protocol::encoding::{md5_hex_of, sha1_hex, sha1_hex_of};
 
 use super::Fetch;
@@ -22,9 +22,12 @@ impl Fetch {
         // Measured: `changed: false`, the local sums, and no remote one.
         let mut out = Map::new();
         out.insert("changed".into(), Value::Bool(false));
-        out.insert("checksum".into(), Value::String(remote.to_string()));
-        out.insert("dest".into(), Value::String(path.display().to_string()));
-        out.insert("file".into(), Value::String(self.source.clone()));
+        out.insert("checksum".into(), Value::from(remote.to_string()));
+        out.insert(
+            "dest".into(),
+            Value::String(path.display().to_string().into()),
+        );
+        out.insert("file".into(), Value::from(self.source.clone()));
         out.insert("md5sum".into(), md5_of(path));
         Some(TaskResult(out))
     }
@@ -94,7 +97,7 @@ impl Fetch {
 
     /// `tmp`, whose bytes sum to `new`, checked against the host's sum and renamed over `path`.
     pub(super) fn finish(&self, path: &Path, tmp: &Path, new: String, remote: &str) -> TaskResult {
-        let dest = Value::String(path.display().to_string());
+        let dest = Value::String(path.display().to_string().into());
         // Read before the rename, while the bytes are still at `tmp`.
         let md5 = md5_of(tmp);
         let mut out = Map::new();
@@ -102,18 +105,18 @@ impl Fetch {
             // Unlike the reference, which leaves the mismatched file in place, nothing is written.
             let _ = std::fs::remove_file(tmp);
             out.insert("failed".into(), Value::Bool(true));
-            out.insert("msg".into(), Value::String("checksum mismatch".into()));
-            out.insert("file".into(), Value::String(self.source.clone()));
+            out.insert("msg".into(), Value::from("checksum mismatch"));
+            out.insert("file".into(), Value::from(self.source.clone()));
         } else if let Err(err) = std::fs::rename(tmp, path) {
             let _ = std::fs::remove_file(tmp);
             return TaskResult::failed_with(format!("Failed to fetch the file: {err}"));
         } else {
             out.insert("changed".into(), Value::Bool(true));
         }
-        out.insert("checksum".into(), Value::String(new));
+        out.insert("checksum".into(), Value::from(new));
         out.insert("dest".into(), dest);
         out.insert("md5sum".into(), md5);
-        out.insert("remote_checksum".into(), Value::String(remote.to_string()));
+        out.insert("remote_checksum".into(), Value::from(remote.to_string()));
         out.insert("remote_md5sum".into(), Value::Null);
         TaskResult(out)
     }
@@ -124,5 +127,5 @@ impl Fetch {
 fn md5_of(path: &Path) -> Value {
     std::fs::File::open(path)
         .and_then(md5_hex_of)
-        .map_or(Value::Null, Value::String)
+        .map_or(Value::Null, Value::from)
 }

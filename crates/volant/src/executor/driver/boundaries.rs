@@ -141,7 +141,7 @@ pub(crate) fn strings<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
         Value::String(s) => out.push(s),
         Value::Array(items) => items.iter().for_each(|v| strings(v, out)),
         Value::Object(map) => {
-            for (k, v) in map {
+            for (k, v) in map.iter() {
                 out.push(k);
                 strings(v, out);
             }
@@ -283,7 +283,7 @@ impl Definitions {
     }
 
     pub(in crate::executor) fn add(&mut self, map: &Map<String, Value>) {
-        for (name, value) in map {
+        for (name, value) in map.iter() {
             let mut texts = Vec::new();
             strings(value, &mut texts);
             let mut named = BTreeSet::new();

@@ -12,8 +12,9 @@
 //! file a registered value names, so a host that controls a command's output can have any file
 //! the operator can read sent to it: see `files::check_host_named` for the two stricter modes.
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
+use std::sync::Arc;
 use volant_protocol::encoding::sha1_hex;
 
 use super::files::{
@@ -170,11 +171,14 @@ fn source(ctx: &Context<'_>) -> Result<Option<CopyOf>, String> {
             .map_err(|err| format!("could not read src={}: {err}", found.display()))?;
     }
     let mut args = args.clone();
-    args.insert("src".into(), Value::String(found.display().to_string()));
+    args.insert(
+        "src".into(),
+        Value::String(found.display().to_string().into()),
+    );
     // Read off the local file, as the reference does. Left to the module, `preserve` would
     // read the mode of the private copy the agent staged, and set that.
     if args.get("mode").and_then(Value::as_str) == Some("preserve") {
-        args.insert("mode".into(), Value::String(local_mode(found)?));
+        args.insert("mode".into(), Value::from(local_mode(found)?));
     }
     Ok(Some(CopyOf {
         payload,
@@ -187,7 +191,7 @@ fn source(ctx: &Context<'_>) -> Result<Option<CopyOf>, String> {
 /// or a list through `json.dumps`, anything else as Python prints it.
 fn content_text(content: &Value) -> String {
     match content {
-        Value::String(s) => s.clone(),
+        Value::String(s) => s.to_string(),
         Value::Bool(true) => "True".into(),
         Value::Bool(false) => "False".into(),
         // `json.dumps` with its defaults, `ensure_ascii` among them.
@@ -276,12 +280,12 @@ fn inside(dir: &str, name: &str) -> String {
 /// hands on.
 pub(super) fn stat(path: &str, follow: bool, checksum: bool) -> Step {
     let mut args = Map::new();
-    args.insert("path".into(), Value::String(path.to_string()));
+    args.insert("path".into(), Value::from(path.to_string()));
     args.insert("follow".into(), Value::Bool(follow));
     args.insert("get_checksum".into(), Value::Bool(checksum));
     args.insert("get_mime".into(), Value::Bool(false));
     args.insert("get_attributes".into(), Value::Bool(false));
-    args.insert("checksum_algorithm".into(), Value::String("sha1".into()));
+    args.insert("checksum_algorithm".into(), Value::from("sha1"));
     Sub::run("stat", args)
 }
 
@@ -290,7 +294,7 @@ pub(super) fn stat_of(path: &str, result: TaskResult) -> Result<Map<String, Valu
     if !result.failed()
         && let Some(Value::Object(stat)) = result.0.get("stat")
     {
-        return Ok(stat.clone());
+        return Ok(Arc::unwrap_or_clone(stat.clone()));
     }
     let msg = ["module_stderr", "module_stdout", "msg"]
         .iter()
@@ -326,14 +330,14 @@ impl Copy {
             // what, nothing more.
             let mut result = Map::new();
             result.insert("changed".into(), Value::Bool(false));
-            result.insert("dest".into(), Value::String(self.dest.clone()));
+            result.insert("dest".into(), Value::from(self.dest.clone()));
             result.insert(
                 "src".into(),
                 self.of
                     .args
                     .get("src")
                     .cloned()
-                    .unwrap_or_else(|| Value::String(self.of.basename.clone())),
+                    .unwrap_or_else(|| Value::from(self.of.basename.clone())),
             );
             return Step::Done(TaskResult(result));
         }
@@ -380,13 +384,13 @@ impl Copy {
             .filter(|(k, _)| FILE_ARGS.contains(&k.as_str()))
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
-        args.insert("dest".into(), Value::String(self.dest.clone()));
+        args.insert("dest".into(), Value::from(self.dest.clone()));
         args.insert(
             "_original_basename".into(),
-            Value::String(self.of.basename.clone()),
+            Value::from(self.of.basename.clone()),
         );
         args.insert("recurse".into(), Value::Bool(false));
-        args.insert("state".into(), Value::String("file".into()));
+        args.insert("state".into(), Value::from("file"));
         Sub {
             module: "file",
             args,
@@ -412,21 +416,21 @@ impl Copy {
         // `src` is the agent's to write, and only the staged path may stand there: a path of
         // the controller's left in it would be read on the host.
         for key in ["content", "decrypt", "src"] {
-            args.remove(key);
+            args.swap_remove(key);
         }
-        args.insert("dest".into(), Value::String(self.dest.clone()));
+        args.insert("dest".into(), Value::from(self.dest.clone()));
         args.insert(
             "_original_basename".into(),
-            Value::String(self.of.basename.clone()),
+            Value::from(self.of.basename.clone()),
         );
         args.insert("follow".into(), Value::Bool(self.follow));
         if !truthy(args.get("checksum")) {
-            args.insert("checksum".into(), Value::String(self.checksum.clone()));
+            args.insert("checksum".into(), Value::from(self.checksum.clone()));
         }
         // The name the module's own messages call it by, which is the reference's.
         args.insert(
             "_ansible_module_name".into(),
-            Value::String("ansible.legacy.copy".into()),
+            Value::from("ansible.legacy.copy"),
         );
         self.state = State::Module("copy");
         Step::Run(Sub {
@@ -440,10 +444,10 @@ impl Copy {
     /// sum when the module gave none, and `dest` for the `path` that `file` reports.
     fn finish(&self, result: TaskResult) -> TaskResult {
         let mut out = Map::new();
-        out.insert("diff".into(), Value::Array(Vec::new()));
+        out.insert("diff".into(), Value::Array(Arc::default()));
         out.extend(result.0);
         if !truthy(out.get("checksum")) {
-            out.insert("checksum".into(), Value::String(self.checksum.clone()));
+            out.insert("checksum".into(), Value::from(self.checksum.clone()));
         }
         let mut out = TaskResult(out);
         if !out.failed()

@@ -15,7 +15,7 @@ impl Renderer {
             return;
         }
         let dump = |map: &crate::value::Map<String, crate::value::Value>| {
-            dumps_indented(&crate::value::Value::Object(map.clone()), 0, 1).replace('\n', "")
+            dumps_indented(&crate::value::Value::from(map.clone()), 0, 1).replace('\n', "")
         };
         self.banner("CUSTOM STATS:");
         let run = stats.run();

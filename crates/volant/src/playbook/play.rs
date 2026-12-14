@@ -2,6 +2,7 @@
 //! Parsing one play and its roles, vars prompts and play-level lists.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::value::{Map, Value};
 use anyhow::{Context, anyhow, bail};
@@ -96,7 +97,7 @@ pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
     let vars = match field(yaml, "vars") {
         None | Some(Yaml::Value(Scalar::Null)) => crate::tags::Tagged::default(),
         Some(v) => match crate::yaml::to_tagged_json(v).context("'vars'")? {
-            Value::Object(map) => super::origin::tagged_vars(v, map),
+            Value::Object(map) => super::origin::tagged_vars(v, Arc::unwrap_or_clone(map)),
             _ => bail!("'vars' must be a mapping"),
         },
     };
@@ -246,7 +247,7 @@ fn prompt_origins(yaml: &Yaml) -> Vec<Option<Origin>> {
 fn vars_prompt(yaml: &Yaml) -> anyhow::Result<Vec<Map<String, Value>>> {
     let entries = match raw_keyword(yaml, "vars_prompt")? {
         None => return Ok(Vec::new()),
-        Some(Value::Array(items)) => items,
+        Some(Value::Array(items)) => Arc::unwrap_or_clone(items),
         Some(one) => vec![one],
     };
     entries
@@ -261,7 +262,7 @@ fn vars_prompt(yaml: &Yaml) -> anyhow::Result<Vec<Map<String, Value>>> {
             if let Some(key) = map.keys().find(|k| !PROMPT_KEYS.contains(&k.as_str())) {
                 bail!("Invalid vars_prompt data structure, found unsupported key '{key}'");
             }
-            Ok(map)
+            Ok(Arc::unwrap_or_clone(map))
         })
         .collect()
 }

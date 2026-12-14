@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
+use crate::value::TaskResult;
 use tokio::sync::watch;
 use volant_protocol::modules::CHECK_MODE_ARG;
-use volant_protocol::{BatchOutcome, Task, TaskResult};
+use volant_protocol::{BatchOutcome, Task};
 
 use crate::executor::CANCEL_GRACE;
 use crate::executor::prepare::Item;

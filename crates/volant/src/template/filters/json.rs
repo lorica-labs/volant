@@ -272,7 +272,7 @@ fn dumps(v: &crate::value::Value, options: &Dumps, depth: usize) -> Result<Strin
         }
         crate::value::Value::Array(items) => {
             let mut fields = Vec::with_capacity(items.len());
-            for item in items {
+            for item in items.iter() {
                 fields.push(format!(
                     "{}{}",
                     pad(depth + 1),

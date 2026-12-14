@@ -187,7 +187,7 @@ pub(in crate::executor) fn merged_vars(
         } else {
             "inventory_hostname"
         };
-        let address = ssh_host.unwrap_or_else(|| Value::String(host.to_string()));
+        let address = ssh_host.unwrap_or_else(|| Value::from(host.to_string()));
         let tree = vars.tree(from).cloned();
         vars.insert_tagged("ansible_host".into(), address, tree);
         apart_from_vars(&mut vars, "ansible_host");
@@ -198,7 +198,7 @@ pub(in crate::executor) fn merged_vars(
     insert_play_role_names(&mut vars, &play_role_lists(plan, &compiled.roles));
     vars.insert(
         "ansible_play_name".into(),
-        Value::String(plan.play_name.clone()),
+        Value::from(plan.play_name.clone()),
     );
     vars
 }
@@ -208,9 +208,9 @@ pub(in crate::executor) fn merged_vars(
 pub(super) fn apart_from_vars(vars: &mut HostVars, name: &str) {
     let mut names = match vars.get(crate::template::NOT_IN_VARS) {
         Some(Value::Array(names)) => names.clone(),
-        _ => Vec::new(),
+        _ => Arc::new(Vec::new()),
     };
-    names.push(Value::String(name.to_string()));
+    Arc::make_mut(&mut names).push(Value::from(name.to_string()));
     vars.insert(crate::template::NOT_IN_VARS.into(), Value::Array(names));
 }
 
@@ -268,7 +268,16 @@ fn role_lists(roles: &[crate::roles::RoleVars]) -> [Value; 4] {
     let mut all: Vec<String> = play.iter().chain(&dependent).cloned().collect();
     all.sort();
     all.dedup();
-    let list = |names: &[String]| Value::Array(names.iter().cloned().map(Value::String).collect());
+    let list = |names: &[String]| {
+        Value::Array(
+            names
+                .iter()
+                .cloned()
+                .map(Value::from)
+                .collect::<Vec<_>>()
+                .into(),
+        )
+    };
     [list(&play), list(&play), list(&dependent), list(&all)]
 }
 
@@ -276,11 +285,11 @@ fn role_lists(roles: &[crate::roles::RoleVars]) -> [Value; 4] {
 /// (`VariableManager._get_magic_variables`): `role_name` without the collection,
 /// `ansible_role_name` with it, and `ansible_collection_name`, null outside a collection.
 fn insert_role_names(vars: &mut HostVars, role: &crate::roles::RoleVars) {
-    vars.insert("role_name".into(), Value::String(role.role_name.clone()));
-    vars.insert("ansible_role_name".into(), Value::String(role.full_name()));
+    vars.insert("role_name".into(), Value::from(role.role_name.clone()));
+    vars.insert("ansible_role_name".into(), Value::from(role.full_name()));
     vars.insert(
         "ansible_collection_name".into(),
-        role.collection.clone().map_or(Value::Null, Value::String),
+        role.collection.clone().map_or(Value::Null, Value::from),
     );
 }
 

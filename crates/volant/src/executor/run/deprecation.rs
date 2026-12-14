@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 
 use crate::tags::{Children, Deprecated, TagSet, TagSetId, TagTree};
 
@@ -19,7 +19,7 @@ pub(super) fn register_deprecations(result: &mut TaskResult) {
         return;
     };
     let any = !list.is_empty();
-    for item in list.iter_mut() {
+    for item in Arc::make_mut(list).iter_mut() {
         if item.get("__ansible_type").and_then(Value::as_str) != Some("DeprecationSummary") {
             continue;
         }
@@ -63,7 +63,7 @@ fn registered(
         "deprecator".into(),
         json!({ "resolved_name": resolved, "type": kind }),
     );
-    Value::Object(shown)
+    Value::from(shown)
 }
 
 /// The key a result holds the tags of its values under, as JSON: a `_volant_` key, which
@@ -94,7 +94,9 @@ pub(super) fn value_tags(result: &TaskResult) -> Vec<(String, TagTree)> {
     let tree = result
         .0
         .get(VALUE_TAGS_KEY)
-        .and_then(|kept| serde_json::from_value::<TagTree>(kept.clone()).ok())
+        .and_then(|kept| {
+            serde_json::from_value::<TagTree>(serde_json::Value::from(kept.clone())).ok()
+        })
         .filter(TagTree::is_known);
     match tree {
         Some(TagTree::Node(_, Children::Map(kids))) => kids.into(),
@@ -134,7 +136,12 @@ fn untag(value: &mut Value) -> Option<TagTree> {
                     ..TagSet::default()
                 })
             });
-            Some((own, map.remove("value").unwrap_or(Value::Null)))
+            Some((
+                own,
+                Arc::make_mut(map)
+                    .swap_remove("value")
+                    .unwrap_or(Value::Null),
+            ))
         }
         _ => None,
     };
@@ -145,12 +152,13 @@ fn untag(value: &mut Value) -> Option<TagTree> {
     }
     let children = match value {
         Value::Object(map) => Children::Map(
-            map.iter_mut()
+            Arc::make_mut(map)
+                .iter_mut()
                 .filter_map(|(key, v)| Some((key.clone(), untag(v)?)))
                 .collect(),
         ),
         Value::Array(items) => Children::Seq(
-            items
+            Arc::make_mut(items)
                 .iter_mut()
                 .enumerate()
                 .filter_map(|(i, v)| Some((i, untag(v)?)))
@@ -209,17 +217,17 @@ fn add_read_deprecations(result: &mut TaskResult) {
             d.msg.clone(),
             resolved,
             kind.unwrap_or(Value::Null),
-            d.date.clone().map(Value::String),
-            d.version.clone().map(Value::String),
+            d.date.clone().map(Value::from),
+            d.version.clone().map(Value::from),
         )
     });
     let list = result
         .0
-        .entry("deprecations")
-        .or_insert_with(|| Value::Array(Vec::new()));
+        .entry("deprecations".into())
+        .or_insert_with(|| Value::Array(Arc::default()));
     if let Value::Array(list) = list {
-        list.extend(printed);
-        list.extend(shown);
+        Arc::make_mut(list).extend(printed);
+        Arc::make_mut(list).extend(shown);
     }
     if !read.is_empty() {
         result.0.insert(SHOW_KEY.into(), Value::Bool(true));
@@ -232,7 +240,7 @@ const SHOW_KEY: &str = "_volant_show_deprecations";
 
 /// [`deprecation_warnings`] for a result a module sent through the agent, taking the mark off.
 pub(super) fn module_deprecation_warnings(result: &mut TaskResult) -> Vec<String> {
-    if result.0.remove(SHOW_KEY).is_some() {
+    if result.0.swap_remove(SHOW_KEY).is_some() {
         deprecation_warnings(result)
     } else {
         Vec::new()
@@ -360,8 +368,8 @@ fn join_sentences(first: &str, second: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use crate::value::TaskResult;
     use crate::value::json;
-    use volant_protocol::TaskResult;
 
     use super::{join_sentences, keep_value_tags, removal, value_tags};
 
@@ -380,7 +388,7 @@ mod tests {
             },
             "plain": "x",
         });
-        let mut r = TaskResult(serde_json::from_value(wire).unwrap());
+        let mut r = TaskResult(serde_json::from_value(serde_json::Value::from(wire)).unwrap());
         keep_value_tags(&mut r);
         assert_eq!(r.0["deprecated_result"], json!("v"));
         let kept = value_tags(&r);

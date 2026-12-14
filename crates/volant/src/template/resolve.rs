@@ -96,7 +96,7 @@ impl Templar {
             if let Ok(text) = crate::vault::reveal(&ciphertext) {
                 let tree = TagTree::Leaf(crate::tags::vaulted(own, &ciphertext));
                 Arc::make_mut(&mut tags).insert(k.clone(), tree);
-                revealed.push((k.clone(), Value::String(text)));
+                revealed.push((k.clone(), Value::from(text)));
             }
         }
         if !revealed.is_empty() {
@@ -262,7 +262,8 @@ impl Templar {
                         kids.extend(kid.map(|kid| (i, kid)));
                         out
                     })
-                    .collect();
+                    .collect::<Vec<_>>()
+                    .into();
                 (Value::Array(out), TagTree::node(own, Children::Seq(kids)))
             }
             Value::Object(map) => {
@@ -275,7 +276,8 @@ impl Templar {
                         kids.extend(kid.map(|kid| (k.clone(), kid)));
                         (k.clone(), out)
                     })
-                    .collect();
+                    .collect::<Map>()
+                    .into();
                 (
                     Value::Object(out),
                     TagTree::node(own, Children::Map(kids.into())),

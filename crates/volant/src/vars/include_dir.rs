@@ -8,6 +8,7 @@
 //! one key by key, whole values and not merged.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::value::{Map, Value};
 use regex::Regex;
@@ -228,7 +229,7 @@ pub fn include_dir(top: &str, scan: &Scan) -> Result<Loaded, Failure> {
                 Value::Null => {}
                 Value::Object(map) => {
                     here.overlay(&crate::tags::Tagged::new(
-                        map,
+                        Arc::unwrap_or_clone(map),
                         crate::tags::top_level(document.tags),
                     ));
                 }

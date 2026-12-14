@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The pieces of the bridged plugin that need no state: private files, command and failure replies.
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 
 use super::super::Context;
 use crate::bridge::Reply;
@@ -87,7 +87,7 @@ pub(super) fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Re
 /// `raw`'s arguments for a command line.
 pub(super) fn raw(cmd: String) -> Map<String, Value> {
     let mut args = Map::new();
-    args.insert("_raw_params".into(), Value::String(cmd));
+    args.insert("_raw_params".into(), Value::from(cmd));
     args
 }
 

@@ -676,7 +676,7 @@ impl Rng {
             0 => json!(self.below(100)),
             1 => json!(format!("v{}", self.below(100))),
             2 => json!(null),
-            3 => Value::Object(self.map(depth - 1)),
+            3 => Value::from(self.map(depth - 1)),
             _ => json!([self.value(depth - 1), self.value(depth - 1)]),
         }
     }
@@ -1717,7 +1717,7 @@ fn a_later_file_replaces_whole_values() {
         .ok()
         .expect("the directory reads");
     assert_eq!(
-        Value::Object(read.facts),
+        Value::from(read.facts),
         json!({"k": {"b": 2}, "list": [2], "only": 1})
     );
     assert_eq!(read.files.len(), 3);
@@ -1764,7 +1764,7 @@ fn a_directory_that_cannot_be_read_says_why(
         panic!("the module answers this failure");
     };
     assert_eq!(got, format!("{top}/{message}"));
-    assert_eq!(Value::Object(kept), facts);
+    assert_eq!(Value::from(kept), facts);
     let want: Vec<String> = files.iter().map(|f| format!("{top}/{f}")).collect();
     assert_eq!(read, want);
 }

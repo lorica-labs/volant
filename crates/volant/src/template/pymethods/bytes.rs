@@ -125,18 +125,21 @@ pub(crate) fn kept_text(value: &crate::value::Value) -> crate::value::Value {
     use crate::value::Value as Json;
     match value {
         Json::String(s) if crate::yaml::date_text(s).is_some() => {
-            crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::String)
+            crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::from)
         }
         Json::String(s) => crate::yaml::binary_text(s)
             .and_then(|data| volant_protocol::encoding::b64_decode(&data).ok())
             .map_or_else(
                 || value.clone(),
-                |b| Json::String(String::from_utf8_lossy(&b).into_owned()),
+                |b| Json::from(String::from_utf8_lossy(&b).into_owned()),
             ),
-        Json::Array(items) => Json::Array(items.iter().map(kept_text).collect()),
-        Json::Object(map) => {
-            Json::Object(map.iter().map(|(k, v)| (k.clone(), kept_text(v))).collect())
-        }
+        Json::Array(items) => Json::Array(items.iter().map(kept_text).collect::<Vec<_>>().into()),
+        Json::Object(map) => Json::Object(
+            map.iter()
+                .map(|(k, v)| (k.clone(), kept_text(v)))
+                .collect::<crate::value::Map>()
+                .into(),
+        ),
         other => other.clone(),
     }
 }

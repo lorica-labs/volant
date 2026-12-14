@@ -4,6 +4,7 @@
 use crate::value::{Map, Value};
 use anyhow::{Context, anyhow, bail};
 use saphyr::{Scalar, Yaml};
+use std::sync::Arc;
 use volant_protocol::modules::short_name;
 
 use crate::keywords::BLOCK_SECTIONS;
@@ -122,7 +123,7 @@ pub(super) fn mapping(yaml: &Yaml, key: &str, context: &str) -> anyhow::Result<T
         None | Some(Yaml::Value(Scalar::Null)) => Ok(Tagged::default()),
         Some(v) => {
             match crate::yaml::to_tagged_json(v).with_context(|| format!("{context}'{key}'"))? {
-                Value::Object(map) => Ok(super::origin::tagged_vars(v, map)),
+                Value::Object(map) => Ok(super::origin::tagged_vars(v, Arc::unwrap_or_clone(map))),
                 _ => bail!("{context}'{key}' must be a mapping"),
             }
         }
@@ -269,11 +270,11 @@ fn mark_unsafe_expression(
         return;
     };
     if let Some(data) = unsafe_expression(node) {
-        args.insert(key.into(), Value::String(data));
+        args.insert(key.into(), Value::from(data));
     } else if let (Yaml::Sequence(items), Some(Value::Array(out))) = (node, args.get_mut(key)) {
-        for (item, slot) in items.iter().zip(out) {
+        for (item, slot) in items.iter().zip(Arc::make_mut(out)) {
             if let Some(data) = unsafe_expression(item) {
-                *slot = Value::String(data);
+                *slot = Value::from(data);
             }
         }
     }
@@ -326,7 +327,7 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
         }
         Yaml::Mapping(entries) => {
             if let Value::Object(map) = to_json(value)? {
-                args = map;
+                args = Arc::unwrap_or_clone(map);
             }
             mark_unsafe_expression(module, entries, &mut args);
         }
@@ -336,10 +337,10 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
         Yaml::Value(Scalar::String(s)) if is_command_line(module) => {
             let (options, raw) = crate::splitter::parse_kv_raw(s)?;
             for (k, v) in options {
-                args.insert(k, Value::String(v));
+                args.insert(k, Value::from(v));
             }
             if let Some(raw) = raw {
-                args.insert("_raw_params".into(), Value::String(raw));
+                args.insert("_raw_params".into(), Value::from(raw));
             }
         }
         // Every free-form module keeps its line whole but `include_vars`, whose line is `key=value`
@@ -347,7 +348,7 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
         Yaml::Value(Scalar::String(s))
             if is_free_form(module) && short_name(module) != "include_vars" =>
         {
-            args.insert("_raw_params".into(), Value::String(s.to_string()));
+            args.insert("_raw_params".into(), Value::from(s.to_string()));
         }
         // A collection's module, or a name a `library/` may hold, read as the reference's
         // `parse_kv` reads it: a word without `=` is kept in `_raw_params`, and a string that
@@ -358,10 +359,10 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
             let (options, raw) =
                 crate::splitter::parse_kv(s).unwrap_or((Vec::new(), Some(s.to_string())));
             for (k, v) in options {
-                args.insert(k, Value::String(v));
+                args.insert(k, Value::from(v));
             }
             if let Some(raw) = raw {
-                args.insert("_raw_params".into(), Value::String(raw));
+                args.insert("_raw_params".into(), Value::from(raw));
             }
         }
         // A builtin's: a word that is not `key=value` is kept the same way and fails the task
@@ -370,10 +371,10 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
         Yaml::Value(Scalar::String(s)) => {
             let (options, raw) = crate::splitter::parse_kv(s)?;
             for (k, v) in options {
-                args.insert(k, Value::String(v));
+                args.insert(k, Value::from(v));
             }
             if let Some(raw) = raw {
-                args.insert("_raw_params".into(), Value::String(raw));
+                args.insert("_raw_params".into(), Value::from(raw));
             }
         }
         Yaml::Value(Scalar::Null) => {}

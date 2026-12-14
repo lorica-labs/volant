@@ -72,7 +72,7 @@ pub(super) fn target(
         first_set(vars, names).cloned().or_else(|| {
             env.iter()
                 .find_map(|name| std::env::var(name).ok())
-                .map(Value::String)
+                .map(Value::from)
         })
     };
     let set = |names: &[&str], env: &[&str]| {
@@ -120,7 +120,7 @@ pub(super) fn target(
     }
     prefix.push("--".to_string());
     let env = match first_set(vars, &KUBECTL_LOCAL_ENV_VARS) {
-        Some(Value::Object(map)) => map.clone(),
+        Some(Value::Object(map)) => Map::clone(map),
         Some(Value::String(text)) if !text.is_empty() => {
             serde_json::from_str(text).map_err(|err| {
                 anyhow::anyhow!(
@@ -128,7 +128,7 @@ pub(super) fn target(
                 )
             })?
         }
-        _ => Map::new(),
+        _ => Arc::unwrap_or_clone(Arc::new(Map::new())),
     };
     let shell = first_set(vars, &CHROOT_EXECUTABLE)
         .and_then(Value::as_str)
@@ -184,7 +184,7 @@ fn written(config: &Map<String, Value>) -> anyhow::Result<Arc<TempPath>> {
 /// A value as the plugin hands it to `kubectl`: Python's `str` of it.
 fn word(value: &Value) -> String {
     match value {
-        Value::String(text) => text.clone(),
+        Value::String(text) => text.to_string(),
         Value::Bool(true) => "True".to_string(),
         Value::Bool(false) => "False".to_string(),
         other => other.to_string(),

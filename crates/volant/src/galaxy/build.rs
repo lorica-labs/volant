@@ -9,6 +9,7 @@
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::value::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
@@ -67,17 +68,18 @@ pub(super) struct Entry {
 /// Gives the keys `info` leaves out their empty values, a lone list item its list.
 fn complete(info: &mut Map<String, Value>) {
     for key in STRINGS {
-        info.entry(key).or_insert(Value::Null);
+        info.entry(key.into()).or_insert(Value::Null);
     }
     for key in LISTS {
-        let value = info.entry(key).or_insert(Value::Null);
+        let value = info.entry(key.into()).or_insert(Value::Null);
         *value = match value.take() {
             Value::Null => json!([]),
             Value::Array(list) => Value::Array(list),
             other => json!([other]),
         };
     }
-    info.entry("dependencies").or_insert_with(|| json!({}));
+    info.entry("dependencies".into())
+        .or_insert_with(|| json!({}));
 }
 
 impl Source {
@@ -137,9 +139,9 @@ impl Source {
                 unknown.join(", ")
             );
         }
-        complete(&mut info);
+        complete(Arc::make_mut(&mut info));
         if info["version"].is_null() || info["version"] == json!("") {
-            info["version"] = json!("*");
+            Arc::make_mut(&mut info)["version"] = json!("*");
         }
         if info.contains_key("manifest") {
             if !info["build_ignore"].as_array().is_none_or(Vec::is_empty) {
@@ -153,7 +155,7 @@ impl Source {
         }
         Ok(Self {
             path: dir.to_path_buf(),
-            info,
+            info: Arc::unwrap_or_clone(info),
         })
     }
 
@@ -169,10 +171,10 @@ impl Source {
                 dir.display()
             )));
         };
-        complete(&mut info);
+        complete(Arc::make_mut(&mut info));
         Ok(Self {
             path: dir.to_path_buf(),
-            info,
+            info: Arc::unwrap_or_clone(info),
         })
     }
 
@@ -186,7 +188,7 @@ impl Source {
             Value::Array(_) | Value::Object(_) => Err(Failure::error(format!(
                 "Invalid version found for the collection '{wanted}'. {NEEDED}"
             ))),
-            Value::String(text) if text == "*" || Version::parse(text).is_some() => Ok(()),
+            Value::String(text) if text.as_str() == "*" || Version::parse(text).is_some() => Ok(()),
             other => Err(Failure::error(format!(
                 "Invalid version found for the collection '{wanted}': {shown} (<class '{}'>). {NEEDED}",
                 super::requirements::python_type(other)
@@ -198,14 +200,14 @@ impl Source {
     pub(super) fn set_dependencies(&mut self, dependencies: Vec<(String, String)>) {
         let map: Map<String, Value> = dependencies
             .into_iter()
-            .map(|(name, range)| (name, Value::String(range)))
+            .map(|(name, range)| (name, Value::from(range)))
             .collect();
-        self.info["dependencies"] = Value::Object(map);
+        self.info["dependencies"] = Value::from(map);
     }
 
     fn text(&self, key: &str) -> String {
         match &self.info[key] {
-            Value::String(s) => s.clone(),
+            Value::String(s) => s.to_string(),
             Value::Null => String::new(),
             other => other.to_string(),
         }

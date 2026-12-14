@@ -4,8 +4,9 @@
 
 use std::time::Duration;
 
+use crate::value::{FromAgent, TaskResult};
 use crate::value::{Map, Value};
-use volant_protocol::{FromAgent, TaskResult, ToAgent};
+use volant_protocol::ToAgent;
 
 use super::channel::AgentChannel;
 
@@ -123,7 +124,7 @@ pub(in crate::executor) fn get_answer(got: Result<String, String>) -> TaskResult
     match got {
         Ok(sum) => {
             let mut done = Map::new();
-            done.insert("checksum".into(), Value::String(sum));
+            done.insert("checksum".into(), Value::from(sum));
             TaskResult(done)
         }
         Err(why) => TaskResult::failed_with(why),

@@ -319,7 +319,7 @@ fn hash_value(value: &Value, h: &mut Keyed) {
         }
         Value::Number(n) => {
             h.write_u8(2);
-            n.as_str().hash(h);
+            n.text().hash(h);
         }
         Value::String(s) => {
             h.write_u8(3);
@@ -333,7 +333,7 @@ fn hash_value(value: &Value, h: &mut Keyed) {
         Value::Object(map) => {
             h.write_u8(5);
             h.write_usize(map.len());
-            for (key, item) in map {
+            for (key, item) in map.iter() {
                 key.hash(h);
                 hash_value(item, h);
             }
@@ -377,7 +377,7 @@ mod tests {
 
     fn rendered(bytes: usize) -> Rendered {
         Rendered {
-            value: Value::String("x".repeat(bytes)),
+            value: Value::from("x".repeat(bytes)),
             tree: None,
             from_host: false,
             converted: Slot::default(),

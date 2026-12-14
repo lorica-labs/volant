@@ -5,7 +5,8 @@
 
 use std::io::{BufRead, Write};
 
-use serde_json::{Value, json};
+use serde_json::json;
+use volant::value::Value;
 
 fn main() -> std::io::Result<()> {
     // The comparison counts duplicate keys itself; the warnings would only fill the terminal.

@@ -47,7 +47,7 @@ pub fn settled(entry: &Map<String, Value>) -> std::borrow::Cow<'_, Map<String, V
     }
     let mut entry = entry.clone();
     match crate::runtime::resolve::controller_python() {
-        Some(python) => entry.insert("ansible_python_interpreter".into(), Value::String(python)),
+        Some(python) => entry.insert("ansible_python_interpreter".into(), Value::from(python)),
         None => entry.shift_remove("ansible_python_interpreter"),
     };
     std::borrow::Cow::Owned(entry)
@@ -57,7 +57,7 @@ pub fn settled(entry: &Map<String, Value>) -> std::borrow::Cow<'_, Map<String, V
 pub fn settled_all(hostvars: &crate::vars::HostvarsMap) -> Map<String, Value> {
     hostvars
         .iter()
-        .map(|(host, entry)| (host.clone(), Value::Object(settled(entry).into_owned())))
+        .map(|(host, entry)| (host.clone(), Value::from(settled(entry).into_owned())))
         .collect()
 }
 
@@ -104,7 +104,7 @@ impl HostVars {
     ) -> Option<Value> {
         if self.shared.contains_key(&key) {
             let mut shared = Map::clone(&self.shared);
-            shared.remove(&key);
+            shared.swap_remove(&key);
             self.shared = Arc::new(shared.into());
         }
         if self.facts.contains_key(&key) {
@@ -130,7 +130,7 @@ impl HostVars {
             .and_then(Value::as_object)
             .cloned()
             .unwrap_or_default();
-        namespace.insert("ansible_facts".into(), Value::Object(namespaced));
+        namespace.insert("ansible_facts".into(), Value::from(namespaced));
         // Every name written below leaves the shared layers at once: one copy of each for the
         // whole write, where a write per name copied them once per name.
         let names: std::collections::HashSet<&str> = flat
@@ -139,7 +139,7 @@ impl HostVars {
             .chain(["ansible_facts"])
             .collect();
         self.leave_shared(&names);
-        self.insert_from_host("ansible_facts".into(), Value::Object(namespace));
+        self.insert_from_host("ansible_facts".into(), Value::from(namespace));
         for (key, value) in flat {
             self.insert_from_host(key, value);
         }
@@ -177,7 +177,7 @@ impl HostVars {
         let value = self.get(key)?;
         match (key, value, self.base.get(crate::template::ALLITEMS_KEY)) {
             ("ansible_loop", Value::Object(fields), Some(list)) => {
-                Some(Value::Object(crate::template::with_allitems(fields, list)))
+                Some(Value::from(crate::template::with_allitems(fields, list)))
             }
             (_, value, _) => Some(value.clone()),
         }
@@ -194,7 +194,7 @@ impl HostVars {
                 .iter()
                 .map(|(k, v)| (k.clone(), v.clone())),
         );
-        flat.remove("hostvars");
+        flat.swap_remove("hostvars");
         flat
     }
 

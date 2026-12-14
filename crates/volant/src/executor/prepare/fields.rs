@@ -2,9 +2,10 @@
 //! The fields of one item rendered: its `when`, its arguments and the keywords read per item.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 
 use crate::playbook::{Flag, PlayTask};
@@ -325,7 +326,7 @@ fn render_args(
     };
     let raw = if let Some(key) = unrendered {
         let mut raw = task.args.clone();
-        raw.remove(key);
+        raw.swap_remove(key);
         std::borrow::Cow::Owned(raw)
     } else {
         std::borrow::Cow::Borrowed(&task.args)
@@ -352,7 +353,7 @@ fn render_args(
     let mut splatted: BTreeMap<String, (Value, bool, Option<TagTree>)> = BTreeMap::new();
     for (template, _, own) in &task.splats {
         let (value, tainted, tree) = templar
-            .render_value_tagged(&Value::String(template.clone()), vars)
+            .render_value_tagged(&Value::from(template.clone()), vars)
             .map_err(|err| splat_failure(task, &super::undefined_name(template, err.0)))?;
         // A plugin that takes raw parameters keeps the action's own value, rendered, as them.
         if *own && crate::action_plugins::takes_raw_params(&task.module) {
@@ -372,7 +373,7 @@ fn render_args(
                 ),
             ));
         };
-        for (key, value) in fields {
+        for (key, value) in Arc::unwrap_or_clone(fields) {
             let tree = tree.as_ref().and_then(|tree| tree.at(&key)).cloned();
             splatted.insert(key, (value, tainted, tree));
         }
@@ -419,12 +420,12 @@ fn render_args(
         defaults.extend(std::mem::take(&mut map));
         map = defaults;
     }
-    let mut rendered = Value::Object(map);
+    let mut rendered = Value::from(map);
     remove_omit(&mut rendered);
     let Value::Object(map) = rendered else {
         unreachable!("an object renders to an object")
     };
-    Ok((map, untrusted, tags))
+    Ok((Arc::unwrap_or_clone(map), untrusted, tags))
 }
 
 /// One `module_defaults` value as the mapping it stands for: a mapping with each of its values
@@ -449,12 +450,12 @@ fn render_default(
             let mut wrapped = Map::new();
             wrapped.insert("value".into(), other.clone());
             let (mut rendered, tainted) = templar.render_map_tainted(&wrapped, vars)?;
-            match rendered.remove("value") {
+            match rendered.swap_remove("value") {
                 Some(Value::Object(map)) => {
                     if tainted.contains("value") {
                         untrusted.extend(map.keys().cloned());
                     }
-                    Ok(map)
+                    Ok(Arc::unwrap_or_clone(map))
                 }
                 Some(Value::Null) => Ok(Map::new()),
                 _ => Err(not_a_mapping()),

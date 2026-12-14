@@ -6,9 +6,9 @@
 use std::fmt::Write as _;
 
 use clap::Parser as _;
-use serde_json::Value;
 use volant::bridge::PluginKind;
 use volant::keywords::{self, Support};
+use volant::value::Value;
 use volant_protocol::modules;
 
 fn reference() -> Value {
@@ -226,7 +226,7 @@ fn bridged(kind: PluginKind, fqcn: &str) -> (Status, &'static str) {
 /// A filter or test is known when minijinja does not call it unknown. An error about the
 /// probe's input (`'x' | combine`) still means the filter exists.
 fn jinja_known(t: &volant::template::Templar, expr: &str, unknown: &str) -> bool {
-    match t.render(expr, &serde_json::Map::new()) {
+    match t.render(expr, &volant::value::Map::new()) {
         Ok(_) => true,
         Err(e) => !e.0.contains(unknown),
     }
@@ -423,10 +423,9 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
             matches!(n, "default" | "minimal" | "oneline" | "tree" | "junit")
         }),
         ("connection", |n: &str| {
-            let vars: serde_json::Map<String, Value> =
-                [("ansible_connection".to_string(), Value::from(n))]
-                    .into_iter()
-                    .collect();
+            let vars: volant::value::Map = [("ansible_connection".to_string(), Value::from(n))]
+                .into_iter()
+                .collect();
             volant::transport::Transport::for_vars("h", &vars, &defaults()).is_ok()
         }),
     ] {
@@ -535,7 +534,7 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
                 .is_some_and(|names| names.iter().any(|n| n == name))
         };
         for n in names(c, &["connection"]) {
-            let vars: serde_json::Map<String, Value> =
+            let vars: volant::value::Map =
                 [("ansible_connection".to_string(), Value::from(n.as_str()))]
                     .into_iter()
                     .collect();

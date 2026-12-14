@@ -2,6 +2,7 @@
 //! Per-host counters for the play recap and the process exit code, as ansible-playbook counts them.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::value::{Map, Value};
 
@@ -47,7 +48,7 @@ pub struct Stats {
     failing: std::collections::BTreeSet<String>,
     dark: std::collections::BTreeSet<String>,
     /// Under `volant shadow replay`, the replay every result line is also shown to.
-    pub(crate) replay: Option<std::sync::Arc<crate::shadow::replay::Replay>>,
+    pub(crate) replay: Option<Arc<crate::shadow::replay::Replay>>,
 }
 
 /// A replay reads the recap the run ends with, which is this one's when it is dropped.
@@ -211,17 +212,19 @@ fn aggregated(held: &Value, new: &Value) -> Option<Value> {
     match (held, new) {
         (Value::Object(a), Value::Object(b)) => {
             let mut merged = a.clone();
-            for (key, value) in b {
+            for (key, value) in b.iter() {
                 let next = match merged.get(key) {
                     Some(Value::Object(_)) if value.is_object() => aggregated(&merged[key], value),
                     _ => Some(value.clone()),
                 };
-                merged.insert(key.clone(), next?);
+                Arc::make_mut(&mut merged).insert(key.clone(), next?);
             }
             Some(Value::Object(merged))
         }
-        (Value::Array(a), Value::Array(b)) => Some(Value::Array([a.clone(), b.clone()].concat())),
-        (Value::String(a), Value::String(b)) => Some(Value::String(format!("{a}{b}"))),
+        (Value::Array(a), Value::Array(b)) => {
+            Some(Value::from([a.as_slice(), b.as_slice()].concat()))
+        }
+        (Value::String(a), Value::String(b)) => Some(Value::from(format!("{a}{b}"))),
         (Value::Bool(a), Value::Bool(b)) => Some(Value::from(i64::from(*a) + i64::from(*b))),
         // `isinstance(what, type(held))`: an integer or a boolean may join an integer.
         (Value::Number(a), Value::Number(b)) if a.is_f64() && b.is_f64() => {

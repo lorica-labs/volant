@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The error markers and warnings of a `debug: var` whose value did not render.
 
+use crate::value::TaskResult;
 use crate::value::Value;
-use volant_protocol::TaskResult;
+use std::sync::Arc;
 
 use super::argspec::action_name;
 use crate::executor::prepare::Item;
@@ -33,14 +34,17 @@ error {count} - {}",
                     e.0
                 );
                 warned.push(placed_warning(&text, at.as_ref()));
-                *value = Value::String(format!("<< error {count} - {} >>", e.0));
+                *value = Value::from(format!("<< error {count} - {} >>", e.0));
             }
         }
-        Value::Array(items) => items.iter_mut().enumerate().for_each(|(i, item)| {
-            let tree = tree.and_then(|t| t.index(i));
-            mark_failed(item, tree, None, render, count, warned);
-        }),
-        Value::Object(map) => map.iter_mut().for_each(|(k, item)| {
+        Value::Array(items) => Arc::make_mut(items)
+            .iter_mut()
+            .enumerate()
+            .for_each(|(i, item)| {
+                let tree = tree.and_then(|t| t.index(i));
+                mark_failed(item, tree, None, render, count, warned);
+            }),
+        Value::Object(map) => Arc::make_mut(map).iter_mut().for_each(|(k, item)| {
             let tree = tree.and_then(|t| t.at(k));
             mark_failed(item, tree, Some(k), render, count, warned);
         }),
@@ -92,7 +96,7 @@ pub(super) const OMITTED: &str =
 
 /// A warning shown at `origin` and registered as `text` alone, as the reference's `debug` does.
 pub(super) fn placed_warning(text: &str, origin: Option<&crate::playbook::Origin>) -> Value {
-    Value::String(crate::render::placed_warning(text, origin))
+    Value::from(crate::render::placed_warning(text, origin))
 }
 
 /// The failure of a `debug` whose arguments its argument spec refuses.

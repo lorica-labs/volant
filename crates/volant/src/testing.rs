@@ -2,6 +2,7 @@
 //! Shapes more than one module's tests build.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::value::{Map, Value};
@@ -30,7 +31,7 @@ pub(crate) fn written_hostvars(hosts: crate::tags::Tagged) -> crate::vars::Hostv
         .iter()
         .map(|(host, view)| {
             let entry = crate::vars::HostEntry::from(written(view));
-            (host.clone(), std::sync::Arc::new(entry))
+            (host.clone(), Arc::new(entry))
         })
         .collect()
 }
@@ -64,7 +65,7 @@ pub(crate) fn from_host_names(
     let facts = layers
         .facts
         .iter()
-        .filter(|(_, v)| **v != Value::Object(Map::new()));
+        .filter(|(_, v)| **v != Value::from(Map::new()));
     held.filter(|name| layers.map.is_from_host(name))
         .chain(below)
         .chain(facts.map(|(name, _)| name))

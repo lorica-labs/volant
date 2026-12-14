@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
+use crate::value::TaskResult;
 use crate::value::{Value, json};
-use volant_protocol::TaskResult;
 
 use crate::executor::prepare::Item;
 use crate::playbook::PlayTask;
@@ -218,7 +218,7 @@ pub(super) fn raised(msg: &str, causes: Vec<Value>) -> TaskResult {
     if !causes.is_empty() {
         failed
             .0
-            .insert(crate::render::CHAIN_KEY.into(), Value::Array(causes));
+            .insert(crate::render::CHAIN_KEY.into(), Value::from(causes));
     }
     failed
 }
@@ -307,7 +307,7 @@ pub(in crate::executor) fn judge_attempt(
     // The item's label is rendered once its last attempt is in, as `finish` does it.
     match attempt_verdict(task, item, raw, attempt, retry, templar) {
         Attempt::Done(mut r) => {
-            r.0.remove(crate::shadow::replay::FINAL);
+            r.0.swap_remove(crate::shadow::replay::FINAL);
             if let Some(message) = &item.label_error {
                 crate::executor::prepare::label_failed(message, &mut r);
             }
@@ -317,7 +317,7 @@ pub(in crate::executor) fn judge_attempt(
             Attempt::Done(r)
         }
         Attempt::Again(left, mut r) => {
-            r.0.remove(crate::shadow::replay::FINAL);
+            r.0.swap_remove(crate::shadow::replay::FINAL);
             Attempt::Again(left, r)
         }
     }

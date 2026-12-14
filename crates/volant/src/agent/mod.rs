@@ -3,11 +3,12 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::value::FromAgent;
 use anyhow::{Context, bail};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::process::Child;
 use tokio::sync::mpsc;
-use volant_protocol::{FromAgent, PROTOCOL_VERSION, ToAgent};
+use volant_protocol::{PROTOCOL_VERSION, ToAgent};
 
 mod blobs;
 mod decode;

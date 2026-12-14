@@ -1670,7 +1670,7 @@ fn a_stored_string_ending_in_an_open_comment_is_kept() {
     let stored = vars(json!({"a": "x{#", "b": "{#", "c": "y{#-", "d": "z{#+", "e": "{# c #}w"}));
     let resolved = t.resolve_vars(&stored);
     assert_eq!(
-        Value::Object(resolved.into_values()),
+        Value::from(resolved.into_values()),
         json!({"a": "x{#", "b": "{#", "c": "y{#-", "d": "z{#+", "e": "w"})
     );
     assert_eq!(t.render("{{ a }}", &stored).unwrap(), json!("x{#"));
@@ -2046,7 +2046,7 @@ fn integers_of_any_width_keep_their_digits_through_templates() {
         "340282366920938463463374607431768211456",
     );
     let wide = format!("1{}", "0".repeat(400));
-    let vars = vars(Value::Object(Map::from_iter([
+    let vars = vars(Value::from(Map::from_iter([
         ("a".to_string(), number(u64_end)),
         ("b".to_string(), number(i128_end)),
         ("c".to_string(), number(past)),

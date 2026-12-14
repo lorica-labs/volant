@@ -2,6 +2,7 @@
 //! One pass over a string, as the reference's `Templar.template` does it.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use crate::value::Value;
 use minijinja::syntax::SyntaxConfig;
@@ -58,7 +59,7 @@ impl Templar {
         ctx: &minijinja::Value,
     ) -> Result<Value, TemplateError> {
         if !Self::is_template(text) {
-            return Ok(Value::String(text.to_string()));
+            return Ok(Value::from(text.to_string()));
         }
         // The lexer reads a lone `\r` and `\r\n` as `\n`, then drops one line end at the end.
         let source = if text.contains('\r') {
@@ -135,7 +136,7 @@ impl Templar {
             }
         }
         super::tagged::set_result(ctx, None);
-        Ok(with_line_ends(Value::String(out), text))
+        Ok(with_line_ends(Value::from(out), text))
     }
 }
 
@@ -175,7 +176,7 @@ fn with_line_ends(mut value: Value, template: &str) -> Value {
         let wanted = trailing_newlines(template);
         let got = trailing_newlines(text);
         if wanted > got {
-            text.extend(std::iter::repeat_n('\n', wanted - got));
+            Arc::make_mut(text).extend(std::iter::repeat_n('\n', wanted - got));
         }
     }
     value

@@ -16,7 +16,7 @@ pub(in crate::executor) const DEBUG: &str = "ansible._protomatter.debug";
 /// 2.19.12's `ReplacingMarkerBehavior` does.
 pub(super) fn debug(task: &PlayTask, item: &Item, templar: &Templar) -> Map<String, Value> {
     let expressions = match task.args.get("expression") {
-        Some(Value::String(one)) => vec![one.clone()],
+        Some(Value::String(one)) => vec![one.to_string()],
         Some(Value::Array(many)) => many
             .iter()
             .map(|e| e.as_str().map_or_else(|| e.to_string(), str::to_string))
@@ -40,7 +40,7 @@ pub(super) fn debug(task: &PlayTask, item: &Item, templar: &Templar) -> Map<Stri
         .collect();
     let mut r = Map::new();
     r.insert("_ansible_verbose_always".into(), json!(true));
-    r.insert("expression_result".into(), Value::Array(results));
+    r.insert("expression_result".into(), Value::from(results));
     if !warnings.is_empty() {
         r.insert("warnings".into(), json!(warnings));
     }

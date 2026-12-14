@@ -3,8 +3,8 @@
 
 use std::sync::Mutex;
 
+use crate::value::TaskResult;
 use tokio::sync::mpsc;
-use volant_protocol::TaskResult;
 
 use super::Driver;
 use crate::executor::coordinator::Event;

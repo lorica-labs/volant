@@ -86,7 +86,7 @@ fn trusted_leaves(value: &Value, tree: Option<&crate::tags::TagTree>, out: &mut 
                 crate::tags::is_known(tree.own()) && !crate::tags::is_trusted(tree.own())
             });
             if !untrusted {
-                out.insert(s.clone());
+                out.insert(s.to_string());
             }
         }
         Value::Array(items) => {
@@ -95,7 +95,7 @@ fn trusted_leaves(value: &Value, tree: Option<&crate::tags::TagTree>, out: &mut 
             }
         }
         Value::Object(map) => {
-            for (key, item) in map {
+            for (key, item) in map.iter() {
                 trusted_leaves(item, tree.and_then(|t| t.at(key)), out);
             }
         }
@@ -107,7 +107,7 @@ fn trusted_leaves(value: &Value, tree: Option<&crate::tags::TagTree>, out: &mut 
 fn leaves(value: &Value, out: &mut HashSet<String>) {
     match value {
         Value::String(s) => {
-            out.insert(s.clone());
+            out.insert(s.to_string());
         }
         Value::Array(items) => items.iter().for_each(|v| leaves(v, out)),
         Value::Object(map) => map.values().for_each(|v| leaves(v, out)),
@@ -151,7 +151,7 @@ pub(in crate::inventory) fn invalid_chars_report(name: &str) -> Option<String> {
     }
     let items: Vec<String> = seen
         .into_iter()
-        .map(|c| python_repr(&Value::String(c.to_string())))
+        .map(|c| python_repr(&Value::from(c.to_string())))
         .collect();
     Some(format!("{{{}}}", items.join(", ")))
 }
@@ -164,7 +164,7 @@ pub(super) fn safe_group_name(name: &str) -> String {
 /// Python's `str()` of a value.
 pub(in crate::inventory) fn py_str(value: &Value) -> String {
     match value {
-        Value::String(s) => s.clone(),
+        Value::String(s) => s.to_string(),
         other => python_repr(other),
     }
 }

@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::value::{Map, Value};
 use anyhow::{Context, bail};
@@ -34,9 +35,7 @@ pub(crate) fn merge_hash(
     let mut out = existing.clone();
     for (key, value) in new {
         let merged = match (out.get(key), value) {
-            (Some(Value::Object(old)), Value::Object(fresh)) => {
-                Value::Object(merge_hash(old, fresh))
-            }
+            (Some(Value::Object(old)), Value::Object(fresh)) => Value::from(merge_hash(old, fresh)),
             _ => value.clone(),
         };
         out.insert(key.clone(), merged);
@@ -49,7 +48,7 @@ pub(crate) fn merge_hash(
 fn combine_one(target: &mut Map<String, Value>, key: &str, value: &Value) {
     let merged = match (hash_merge(), target.get(key), value) {
         (true, Some(Value::Object(old)), Value::Object(fresh)) => {
-            Value::Object(merge_hash(old, fresh))
+            Value::from(merge_hash(old, fresh))
         }
         _ => value.clone(),
     };
@@ -257,7 +256,10 @@ pub fn read_vars_document(path: &Path) -> anyhow::Result<VarsDocument> {
 pub fn load_vars_file(path: &Path) -> anyhow::Result<Tagged> {
     let document = read_vars_document(path)?;
     match document.value {
-        Value::Object(map) => Ok(Tagged::new(map, top_level(document.tags))),
+        Value::Object(map) => Ok(Tagged::new(
+            Arc::unwrap_or_clone(map),
+            top_level(document.tags),
+        )),
         Value::Null => Ok(Tagged::default()),
         _ => bail!(
             "{}: a variables file must contain a mapping",
@@ -273,10 +275,10 @@ pub fn load_play_vars_file(path: &Path) -> anyhow::Result<Tagged> {
     match document.value {
         Value::Array(items) if items.iter().all(Value::is_object) => {
             let mut merged = Tagged::default();
-            for (i, item) in items.into_iter().enumerate() {
+            for (i, item) in Arc::unwrap_or_clone(items).into_iter().enumerate() {
                 if let Value::Object(map) = item {
                     let tags = top_level(document.tags.as_ref().and_then(|t| t.index(i)).cloned());
-                    for (name, value) in map {
+                    for (name, value) in Arc::unwrap_or_clone(map) {
                         let tree = tags.get(&name).cloned();
                         merged.insert(name, value, tree);
                     }
@@ -350,7 +352,7 @@ pub fn parse_extra_vars(items: &[String], base: &Path) -> anyhow::Result<Tagged>
         } else if let Ok(Value::Object(map)) = serde_json::from_str::<Value>(item) {
             // JSON is read as ansible-core's own decoder reads it, `__ansible_unsafe` and all:
             // measured, `-e '{"x": {"__ansible_unsafe": "{{ 1 }}"}}'` keeps `{{ 1 }}` as text.
-            for (name, value) in &map {
+            for (name, value) in map.iter() {
                 super::reserved::hold_extra_described(name, "<unknown>");
                 let (value, tree) = yaml::unsafe_markers(value, origin);
                 out.combine_one(name, &value, tree.as_ref());
@@ -371,7 +373,7 @@ pub fn parse_extra_vars(items: &[String], base: &Path) -> anyhow::Result<Tagged>
             let map = options
                 .into_iter()
                 .chain(raw.map(|raw| ("_raw_params".to_string(), raw)))
-                .map(|(k, v)| (k, Value::String(yaml::literal_escapes(&v))))
+                .map(|(k, v)| (k, Value::from(yaml::literal_escapes(&v))))
                 .collect::<Map<String, Value>>();
             map.keys()
                 .for_each(|k| super::reserved::hold_extra_described(k, "<CLI option '-e'>"));

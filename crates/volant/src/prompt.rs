@@ -44,11 +44,11 @@ pub(crate) fn answers(
             .chain(std::iter::repeat(None)),
     ) {
         rendered.push(
-            render_once(templar, &Value::Object(entry.clone()), vars)
+            render_once(templar, &Value::from(entry.clone()), vars)
                 .map_err(|err| unrendered(err, origin))?,
         );
     }
-    let entries = Value::Array(rendered);
+    let entries = Value::from(rendered);
     let mut out = Vec::new();
     for entry in entries.as_array().into_iter().flatten() {
         let entry = Entry::read(entry)?;
@@ -82,7 +82,7 @@ pub(crate) fn answers(
                 entry.salt_size,
             )?;
         }
-        let value = Value::String(text);
+        let value = Value::from(text);
         // The reference marks what it asked for as safe to template unless `unsafe` says not.
         out.push((entry.name, value, !entry.unsafe_text));
     }
@@ -133,12 +133,14 @@ fn render_once(
             items
                 .iter()
                 .map(|item| render_once(templar, item, vars))
-                .collect::<Result<_, _>>()?,
+                .collect::<Result<Vec<_>, _>>()?
+                .into(),
         ),
         Value::Object(map) => Value::Object(
             map.iter()
                 .map(|(key, item)| Ok((key.clone(), render_once(templar, item, vars)?)))
-                .collect::<Result<_, crate::template::TemplateError>>()?,
+                .collect::<Result<Map, crate::template::TemplateError>>()?
+                .into(),
         ),
         other => other.clone(),
     })
@@ -188,7 +190,7 @@ impl Entry {
         let text = |key: &str| -> anyhow::Result<Option<String>> {
             get(key)
                 .map(|value| match value {
-                    Value::String(text) => Ok(text.clone()),
+                    Value::String(text) => Ok(text.to_string()),
                     Value::Bool(b) => Ok(if *b { "True" } else { "False" }.to_string()),
                     Value::Number(n) => Ok(n.to_string()),
                     other => bail!(
@@ -208,7 +210,7 @@ impl Entry {
             ),
         };
         Ok(Self {
-            prompt: text("prompt")?.unwrap_or_else(|| name.clone()),
+            prompt: text("prompt")?.unwrap_or_else(|| name.to_string()),
             default: text("default")?,
             private: flag("private", true)?,
             confirm: flag("confirm", false)?,
@@ -216,7 +218,7 @@ impl Entry {
             salt_size,
             salt: text("salt")?,
             unsafe_text: flag("unsafe", false)?,
-            name,
+            name: name.to_string(),
         })
     }
 
@@ -256,7 +258,7 @@ fn hash(
     salt_size: Option<i64>,
 ) -> anyhow::Result<String> {
     let vars = Map::from_iter([
-        ("secret".to_string(), Value::String(text.to_string())),
+        ("secret".to_string(), Value::from(text.to_string())),
         ("algorithm".to_string(), Value::from(algorithm)),
         ("salt".to_string(), salt.map_or(Value::Null, Value::from)),
         (
@@ -271,7 +273,7 @@ fn hash(
         )
         .map_err(|err| anyhow!("{}", err.0))?
     {
-        Value::String(hashed) => Ok(hashed),
+        Value::String(hashed) => Ok(hashed.to_string()),
         other => bail!("the hash of a vars_prompt answer came back as {other}"),
     }
 }

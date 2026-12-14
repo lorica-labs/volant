@@ -46,7 +46,7 @@ pub fn with_allitems(fields: &Map<String, Value>, all: &Value) -> Map<String, Va
             out.insert("allitems".into(), all.clone());
         }
     }
-    out.entry("allitems").or_insert_with(|| all.clone());
+    out.entry("allitems".into()).or_insert_with(|| all.clone());
     out
 }
 
@@ -289,7 +289,7 @@ pub fn complete_loop(all: &mut Map<String, Value>) {
     };
     if let Some(Value::Object(fields)) = all.get(LOOP_KEY) {
         let whole = with_allitems(fields, &list);
-        all.insert(LOOP_KEY.into(), Value::Object(whole));
+        all.insert(LOOP_KEY.into(), Value::from(whole));
     }
 }
 

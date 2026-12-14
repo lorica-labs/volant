@@ -300,7 +300,7 @@ impl Context {
             && base.contains_key(ALLITEMS_KEY)
         {
             let view = minijinja::Value::from_object(LoopView {
-                fields: fields.clone(),
+                fields: Arc::unwrap_or_clone(fields.clone()),
                 base: base.clone(),
             });
             return Some((view, true));

@@ -301,7 +301,7 @@ impl Files {
         let outer = serde_json::from_slice::<Value>(&bytes)
             .map_err(|e| python_json_error(&e))
             .and_then(|v| match v {
-                Value::Object(mut m) => match m.remove("__payload__") {
+                Value::Object(mut m) => match Arc::make_mut(&mut m).swap_remove("__payload__") {
                     Some(Value::String(payload)) => Ok(payload),
                     _ => Err("'__payload__'".to_string()),
                 },
@@ -336,7 +336,7 @@ impl Files {
             serde_json::from_str::<Value>(&payload)
         };
         match parsed {
-            Ok(Value::Object(facts)) => Ok(Some(facts)),
+            Ok(Value::Object(facts)) => Ok(Some(Arc::unwrap_or_clone(facts))),
             Ok(_) => Err(CacheFailure {
                 warning: None,
                 error: "Unexpected Exception, this is probably a bug: the cached facts are not a dictionary".to_string(),
@@ -354,7 +354,7 @@ impl Files {
     /// Writes `host`'s file whole: a temporary file in the directory, mode 0644, then a rename.
     /// `facts` is in the form the file holds, see [`tag`].
     pub fn write(&self, host: &str, facts: &Map<String, Value>) -> std::io::Result<()> {
-        let payload = dumps(&Value::Object(facts.clone()));
+        let payload = dumps(&Value::from(facts.clone()));
         if json_depth(&payload) > MAX_JSON_DEPTH {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,

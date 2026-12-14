@@ -164,7 +164,7 @@ impl Renderer {
         &mut self,
         host: &str,
         outcome: crate::stats::Outcome,
-        result: &volant_protocol::TaskResult,
+        result: &crate::value::TaskResult,
         censored: bool,
         error: Option<&super::ErrorBlock>,
         item: bool,

@@ -6,7 +6,7 @@ use super::init::{Init, collection};
 
 fn init<'a>(name: &'a str, path: &'a str, skeleton: Option<&'a str>) -> Init<'a> {
     let mut extra_vars = Map::new();
-    extra_vars.insert("min_ansible_version".into(), Value::String("2.17".into()));
+    extra_vars.insert("min_ansible_version".into(), Value::from("2.17"));
     Init {
         name,
         init_path: path,

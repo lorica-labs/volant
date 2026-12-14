@@ -40,10 +40,10 @@ pub(super) fn validation(
         ),
     };
     let mut args = Map::new();
-    args.insert("argument_spec".to_string(), Value::Object(spec));
+    args.insert("argument_spec".to_string(), Value::from(spec));
     args.insert(
         "provided_arguments".to_string(),
-        Value::Object(entry.params.as_map().clone()),
+        Value::from(entry.params.as_map().clone()),
     );
     args.insert(
         "validate_args_context".to_string(),
@@ -158,9 +158,7 @@ fn gather_args(play: &Play) -> Map<String, Value> {
     let mut args = Map::new();
     if let Some(subset) = &play.gather_subset {
         let subset = match subset {
-            Value::String(text) if !Templar::is_template(text) => {
-                Value::Array(vec![subset.clone()])
-            }
+            Value::String(text) if !Templar::is_template(text) => Value::from(vec![subset.clone()]),
             other => other.clone(),
         };
         args.insert("gather_subset".into(), subset);
@@ -207,7 +205,7 @@ pub(crate) fn compile_with(
     static_vars.overlay(extra);
     static_vars.insert(
         "playbook_dir".into(),
-        Value::String(play.dir.display().to_string()),
+        Value::String(play.dir.display().to_string().into()),
         None,
     );
     let mut builder = Builder {

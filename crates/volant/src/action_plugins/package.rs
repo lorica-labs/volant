@@ -10,8 +10,8 @@
 //! [`modules_for`]'s closed list. The worst a host can do is have another builtin backend run,
 //! which the reference lets it do as well, and never a module the run did not put in its union.
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 
 use super::{
@@ -54,7 +54,7 @@ impl<'a> Package<'a> {
             )));
         };
         let mut args = self.args.clone();
-        args.remove("use");
+        args.swap_remove("use");
         self.state = State::Module(module);
         Sub::run(module, args)
     }

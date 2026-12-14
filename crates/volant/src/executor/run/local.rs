@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 use std::io::IsTerminal as _;
 use std::sync::Mutex;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use tokio::sync::watch;
-use volant_protocol::TaskResult;
 use volant_protocol::modules::{FAIL, short_name};
 
 use crate::compile::Step;
@@ -168,7 +168,7 @@ pub(in crate::executor) fn set_fact_names<'a>(
         let mut names = Vec::new();
         for key in item.args.keys().filter(|k| *k != "cacheable") {
             let (name, tainted) = templar
-                .render_value_tainted(&Value::String(key.clone()), &item.vars)
+                .render_value_tainted(&Value::from(key.clone()), &item.vars)
                 .map_err(|e| raised(&format!("Task failed: {}", e.0), Vec::new()))?;
             if let Some(why) = crate::playbook::invalid_variable_name(&name) {
                 return Err(raised(&format!("Task failed: {why}"), Vec::new()));
@@ -178,7 +178,7 @@ pub(in crate::executor) fn set_fact_names<'a>(
             };
             names.push((
                 key.clone(),
-                name,
+                name.to_string(),
                 tainted || item.args_untrusted.contains(key),
             ));
         }
@@ -222,7 +222,7 @@ fn set_fact_tags(task: &PlayTask, item: &Item) -> crate::tags::TagMap {
         .filter_map(|(key, name, _)| {
             let tree = match vaulted_fact(task, item, key) {
                 Some(wrapper) => crate::tags::uniform(
-                    &Value::String(wrapper),
+                    &Value::from(wrapper),
                     crate::tags::origin_described("set_fact"),
                     true,
                 )?,
@@ -318,11 +318,11 @@ fn local_result(
                     let at = task.value_origins.get(&format!("args.{key}:key"));
                     crate::vars::reserved::warn_if_reserved(&name, at);
                     let value =
-                        vaulted_fact(task, item, &key).map_or_else(|| value.clone(), Value::String);
+                        vaulted_fact(task, item, &key).map_or_else(|| value.clone(), Value::from);
                     (name, value)
                 })
                 .collect();
-            r.insert("ansible_facts".into(), Value::Object(facts));
+            r.insert("ansible_facts".into(), Value::from(facts));
             super::include_vars::put_tags(&mut r, set_fact_tags(task, item));
             r.insert("changed".into(), json!(false));
             r.insert("failed".into(), json!(false));
@@ -404,7 +404,7 @@ fn local_result(
                             warned.push(placed_warning(OMITTED, at));
                         }
                         if !warned.is_empty() {
-                            r.insert("warnings".into(), Value::Array(warned));
+                            r.insert("warnings".into(), Value::from(warned));
                         }
                         r.insert(var.to_string(), v)
                     }
@@ -452,7 +452,7 @@ fn local_result(
                         let (shown, said) =
                             templar.evaluate_marked(var, &item.vars).unwrap_or_else(|| {
                                 let marker = format!("<< error 1 - {} >>", e.0);
-                                (Value::String(marker), vec![e.0.clone()])
+                                (Value::from(marker), vec![e.0.clone()])
                             });
                         // A failure inside a variable's template is placed at that template.
                         let inner = crate::template::inner_origin(&e.0).flatten();

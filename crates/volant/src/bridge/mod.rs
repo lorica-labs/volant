@@ -224,16 +224,16 @@ impl Bridge {
             // Built as a map, not with `json!`: that serializes the values again, and a float
             // that is not a number (`'nan' | float`) does not serialize, where the helper's
             // `json.loads` reads the `NaN` it is written as.
-            Value::Object(Map::from_iter([
+            Value::from(Map::from_iter([
                 ("kind".to_string(), json!(kind.as_str())),
                 ("name".to_string(), json!(name)),
-                ("args".to_string(), Value::Array(args.to_vec())),
-                ("kwargs".to_string(), Value::Object(kwargs.clone())),
+                ("args".to_string(), Value::from(args.to_vec())),
+                ("kwargs".to_string(), Value::from(kwargs.clone())),
                 (
                     "vars".to_string(),
                     vars.cloned().map_or(Value::Null, |mut vars| {
                         crate::python::crossing::vars_in(&mut vars);
-                        Value::Object(vars)
+                        Value::from(vars)
                     }),
                 ),
             ])),
@@ -310,7 +310,7 @@ impl Bridge {
         names
             .iter()
             .map(|name| match answer.get(name) {
-                Some(Value::String(found)) => Ok((name.clone(), Some(found.clone()))),
+                Some(Value::String(found)) => Ok((name.clone(), Some(found.to_string()))),
                 Some(Value::Null) => Ok((name.clone(), None)),
                 _ => Err(defaults_shape()),
             })
@@ -358,7 +358,7 @@ impl Bridge {
             "diff",
             json!({"kind": "diff", "name": "diff", "args": [diff], "kwargs": {"color": color}}),
         )? {
-            Value::String(text) => Ok(text),
+            Value::String(text) => Ok(text.to_string()),
             _ => Err(BridgeError::Helper(
                 "the Python helper answered the diff in a shape it should not".into(),
             )),
@@ -431,7 +431,7 @@ impl Bridge {
             kind,
             json!({"kind": kind, "name": kind, "args": names, "kwargs": {}}),
         )? {
-            Value::Object(answer) => Ok(answer),
+            Value::Object(answer) => Ok(Arc::unwrap_or_clone(answer)),
             _ => Err(defaults_shape()),
         }
     }
@@ -460,7 +460,7 @@ impl Bridge {
         *next += 1;
         let id = *next;
         // As in `call`: `json!` would serialize `call` again and refuse a `NaN` in it.
-        let request = crate::template::json_text(&Value::Object(Map::from_iter([
+        let request = crate::template::json_text(&Value::from(Map::from_iter([
             ("id".to_string(), json!(id)),
             ("call".to_string(), call),
         ])));

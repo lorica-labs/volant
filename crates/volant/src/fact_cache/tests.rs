@@ -23,7 +23,7 @@ fn a_file_is_what_the_reference_writes() {
         r#"{"__payload__": "{\"ansible_x\": \"\\u00e9\\ud83d\\ude00\\u007f\", \"n\": [1, {\"a\": null}]}"}"#
     );
     let back = cache(dir.path(), 0).read("h1").unwrap().unwrap();
-    assert_eq!(Value::Object(back), facts);
+    assert_eq!(Value::from(back), facts);
 }
 
 /// A `set_fact` value comes back from the file with the place it was written and its trust.

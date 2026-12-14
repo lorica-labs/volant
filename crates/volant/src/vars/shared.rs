@@ -83,7 +83,7 @@ impl HostEntry {
     /// A view with no tags: none of its strings is a template.
     pub fn untagged(value: Value) -> Self {
         let map = match value {
-            Value::Object(map) => map,
+            Value::Object(map) => Arc::unwrap_or_clone(map),
             _ => Map::new(),
         };
         Self::from(Tagged::from(map))
@@ -174,14 +174,14 @@ impl VarStore {
         let mut out = Map::new();
         for name in self.dynamic.group_order() {
             if let Some(members) = self.groups.get(&name) {
-                out.insert(name, serde_json::to_value(members).unwrap_or_default());
+                out.insert(name, crate::value::to_value(members).unwrap_or_default());
             }
         }
         for (name, members) in &self.groups {
             if !out.contains_key(name) {
                 out.insert(
                     name.clone(),
-                    serde_json::to_value(members).unwrap_or_default(),
+                    crate::value::to_value(members).unwrap_or_default(),
                 );
             }
         }
@@ -268,17 +268,17 @@ impl VarStore {
         self.host_facts.retain(|host, _| live.contains(host));
         let batch = serde_json::to_value(&*scope.batch_hosts).unwrap_or_default();
         let mut map = Map::new();
-        map.insert("groups".to_string(), Value::Object(self.groups_in_order()));
+        map.insert("groups".to_string(), Value::from(self.groups_in_order()));
         map.insert(
             "ansible_play_hosts".to_string(),
-            serde_json::to_value(&*scope.play_hosts).unwrap_or_default(),
+            Value::from(serde_json::to_value(&*scope.play_hosts).unwrap_or_default()),
         );
         map.insert(
             "ansible_play_hosts_all".to_string(),
-            serde_json::to_value(&*self.play_hosts_all(scope)).unwrap_or_default(),
+            Value::from(serde_json::to_value(&*self.play_hosts_all(scope)).unwrap_or_default()),
         );
-        map.insert("ansible_play_batch".to_string(), batch.clone());
-        map.insert("play_hosts".to_string(), batch);
+        map.insert("ansible_play_batch".to_string(), Value::from(batch.clone()));
+        map.insert("play_hosts".to_string(), Value::from(batch));
         let shared = Arc::new(crate::vars::ReadMap::from(map));
         self.shared = Some((
             (

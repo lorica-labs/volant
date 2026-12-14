@@ -9,7 +9,7 @@ use crate::compile::{Step, StepKind};
 use crate::playbook::PlayTask;
 use crate::render::{Dump, Renderer};
 use crate::stats::{Outcome, Stats, exit_code};
-use volant_protocol::TaskResult;
+use crate::value::TaskResult;
 
 /// A coordinator over one list of hosts, which the batch and the play share.
 ///

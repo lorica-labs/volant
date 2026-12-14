@@ -481,7 +481,7 @@ fn an_undefined_loop_waits_for_the_when() {
         assert_eq!(items[0].element, None);
         let skipped = items[0].skipped.as_ref().expect("skipped").0.clone();
         assert_eq!(
-            Value::Object(skipped),
+            Value::from(skipped),
             json!({
                 "changed": false,
                 "skipped": true,

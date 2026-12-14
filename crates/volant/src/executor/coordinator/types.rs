@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use volant_protocol::TaskResult;
+use crate::value::TaskResult;
 
 use crate::agent::AgentLink;
 use crate::compile::Compiled;

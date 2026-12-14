@@ -162,7 +162,7 @@ fn yaml_value(file: &Path, key: &str) -> Option<String> {
     let docs = crate::yaml::load(&text, &file.display().to_string()).ok()?;
     let value = crate::yaml::to_data_json(docs.first()?).ok()?;
     match &value[key] {
-        crate::value::Value::String(s) => Some(s.clone()),
+        crate::value::Value::String(s) => Some(s.to_string()),
         crate::value::Value::Null => None,
         other => Some(other.to_string()),
     }

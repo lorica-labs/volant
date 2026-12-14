@@ -9,7 +9,7 @@ fn dump(filter: &str, value: Value) -> String {
         .render(&format!("{{{{ v | {filter} }}}}"), &vars)
         .unwrap()
     {
-        Value::String(s) => s,
+        Value::String(s) => s.to_string(),
         other => panic!("not a string: {other}"),
     }
 }
@@ -153,7 +153,7 @@ fn to_yaml_writes_a_collection_of_scalars_inline() {
 
 fn render(text: &str, vars: Value) -> String {
     match templar().render(text, vars.as_object().unwrap()).unwrap() {
-        Value::String(s) => s,
+        Value::String(s) => s.to_string(),
         other => panic!("not a string: {other}"),
     }
 }
@@ -201,7 +201,7 @@ fn where_libyaml_and_emitter_py_differ_this_is_libyaml() {
     assert_eq!(
         dump(
             "to_nice_yaml",
-            Value::Object(Map::from_iter([(key.clone(), json!(1))]))
+            Value::from(Map::from_iter([(key.clone(), json!(1))]))
         ),
         format!("{key}: 1\n")
     );
@@ -209,7 +209,7 @@ fn where_libyaml_and_emitter_py_differ_this_is_libyaml() {
     assert_eq!(
         dump(
             "to_nice_yaml",
-            Value::Object(Map::from_iter([(key.clone(), json!(1))]))
+            Value::from(Map::from_iter([(key.clone(), json!(1))]))
         ),
         format!("? {key}\n: 1\n")
     );

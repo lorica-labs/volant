@@ -2469,7 +2469,7 @@ fn registered_cases(
 fn native_play_source() -> serde_json::Value {
     let text = std::fs::read_to_string(fixture("ssh/natives.yml")).unwrap();
     let docs = volant::yaml::load(&text, "natives.yml").unwrap();
-    volant::yaml::to_json(&docs[0]).unwrap()
+    volant::yaml::to_json(&docs[0]).unwrap().into()
 }
 
 /// `ssh/natives.yml` ready to run, and its cases tagged `tag`.

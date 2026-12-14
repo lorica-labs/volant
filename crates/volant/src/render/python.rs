@@ -5,8 +5,8 @@
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 
 use super::{DIFF_KEY, LOOP_RESULTS, Renderer};
 use crate::python::CallbackHelper;
@@ -135,7 +135,7 @@ impl Renderer {
                     .and_then(|task| steps.get(task).copied()),
                 extra: query.get("extra") == Some(&Value::Bool(true)),
             }),
-            None => Value::Object(Map::new()),
+            None => Value::Object(std::sync::Arc::new(Map::new())),
         };
         if let Err(why) = helper.ask(&request, &mut answer) {
             let _ = writeln!(anstream::stderr(), "[ERROR]: {why}");
@@ -402,10 +402,10 @@ impl Renderer {
             let mut all: Map<String, Value> = custom
                 .hosts()
                 .iter()
-                .map(|(host, stats)| (host.clone(), Value::Object(stats.clone())))
+                .map(|(host, stats)| (host.clone(), Value::from(stats.clone())))
                 .collect();
             if !custom.run().is_empty() {
-                all.insert("_run".into(), Value::Object(custom.run().clone()));
+                all.insert("_run".into(), Value::from(custom.run().clone()));
             }
             all
         });
@@ -463,7 +463,7 @@ fn prompt_fields(entry: &Map<String, Value>) -> Map<String, Value> {
 /// `results`, and `no_log` and the item's label as the keys a plugin's result is made from.
 fn plugin_data(result: &TaskResult, label: Option<&str>, censored: bool) -> Map<String, Value> {
     let mut data = result.0.clone();
-    if let Some(items) = data.remove(LOOP_RESULTS) {
+    if let Some(items) = data.swap_remove(LOOP_RESULTS) {
         data.insert("results".into(), items);
     }
     data.retain(|key, _| !key.starts_with("_volant_"));
@@ -488,7 +488,7 @@ mod tests {
         result.insert(LOOP_RESULTS.into(), json!([1]));
         let data = plugin_data(&TaskResult(result), Some("x"), true);
         assert_eq!(
-            Value::Object(data),
+            Value::from(data),
             json!({
                 "changed": true,
                 "results": [1],

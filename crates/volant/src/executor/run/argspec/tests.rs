@@ -2,6 +2,7 @@
 
 use crate::value::{Value, json};
 use rstest::rstest;
+use std::sync::Arc;
 
 use super::validate::validate;
 
@@ -58,5 +59,5 @@ fn role_spec_errors(#[case] spec: Value, #[case] params: Value, #[case] want: Ve
     let (Value::Object(spec), Value::Object(mut params)) = (spec, params) else {
         panic!("spec and params are mappings");
     };
-    assert_eq!(validate(&spec, &mut params), want);
+    assert_eq!(validate(&spec, Arc::make_mut(&mut params)), want);
 }

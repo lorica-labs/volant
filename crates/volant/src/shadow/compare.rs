@@ -247,7 +247,7 @@ fn replayed(
         let line = Line {
             item,
             status: done.status.to_owned(),
-            result: Value::Object(done.result.clone()),
+            result: Value::from(done.result.clone()),
         };
         list.last_mut().expect("pushed above").lines.push(line);
     }
@@ -411,7 +411,7 @@ fn compare_line(
         }
     }
     if !ansible.is_empty() {
-        found.push(("judgment", Value::Object(ansible), Value::Object(volant)));
+        found.push(("judgment", Value::from(ansible), Value::from(volant)));
     }
     let key = (
         host.to_owned(),
@@ -436,7 +436,7 @@ fn compare_line(
                     .or_default() += 1;
             }
             if !x.is_empty() {
-                found.push(("args", Value::Object(x), Value::Object(y)));
+                found.push(("args", Value::from(x), Value::from(y)));
             }
             return;
         }
@@ -475,7 +475,7 @@ fn compare_recap(
             name: String::new(),
             kind: "judgment",
             ansible: recorded.clone(),
-            volant: Value::Object(volant),
+            volant: Value::from(volant),
         });
     }
 }

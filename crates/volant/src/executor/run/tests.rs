@@ -51,6 +51,7 @@ use crate::template::Templar;
 use crate::testing::from_host_names;
 use crate::testing::{hvars, scratch, task, templar, vars};
 use crate::transport::{ConnectionDefaults, Transport};
+use crate::value::{FromAgent, TaskResult};
 use crate::value::{Map, Value, json};
 use crate::vars::{HostVars, VarStore};
 use std::collections::BTreeMap;
@@ -62,7 +63,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::watch;
-use volant_protocol::{BatchOutcome, FromAgent, StagedFile, Task, TaskResult, ToAgent};
+use volant_protocol::{BatchOutcome, StagedFile, Task, ToAgent};
 
 /// Every row of `LOCAL_MODULES` has an arm in `run_local` behind it.
 #[tokio::test]
@@ -209,12 +210,12 @@ async fn local_with_vars(
 async fn an_assert_that_holds_passes() {
     let r = local("assert", json!({"that": ["1 == 1", "2 > 1"]})).await;
     assert_eq!(
-        Value::Object(r.0),
+        Value::from(r.0),
         json!({"_ansible_verbose_always": true, "changed": false, "msg": "All assertions passed"})
     );
     let r = local("assert", json!({"that": "1 == 1", "success_msg": "fine"})).await;
     assert_eq!(
-        Value::Object(r.0),
+        Value::from(r.0),
         json!({"_ansible_verbose_always": true, "changed": false, "msg": "fine"})
     );
 }
@@ -225,7 +226,7 @@ async fn an_assert_that_holds_passes() {
 async fn a_failed_assert_names_the_first_false_element_as_written() {
     let r = local("assert", json!({"that": "1 == 2"})).await;
     assert_eq!(
-        Value::Object(r.0),
+        Value::from(r.0),
         json!({"_ansible_verbose_always": true, "assertion": "1 == 2", "changed": false, "evaluated_to": false, "failed": true, "msg": "Assertion failed"})
     );
     let r = local("assert", json!({"that": false})).await;
@@ -242,7 +243,7 @@ async fn fail_msg_and_its_alias_replace_the_message_and_quiet_only_hides_the_bod
     for key in ["fail_msg", "msg"] {
         let r = local("assert", json!({"that": "1 == 2", key: "custom"})).await;
         assert_eq!(
-            Value::Object(r.0),
+            Value::from(r.0),
             json!({"_ansible_verbose_always": true, "assertion": "1 == 2", "changed": false, "evaluated_to": false, "failed": true, "msg": "custom"}),
             "{key}"
         );
@@ -251,7 +252,7 @@ async fn fail_msg_and_its_alias_replace_the_message_and_quiet_only_hides_the_bod
     let mut loud = local("assert", json!({"that": "1 == 2"})).await;
     let quiet = local("assert", json!({"that": "1 == 2", "quiet": true})).await;
     assert_eq!(
-        loud.0.remove(crate::render::VERBOSE_ALWAYS),
+        loud.0.swap_remove(crate::render::VERBOSE_ALWAYS),
         Some(json!(true))
     );
     assert_eq!(loud.0, quiet.0);
@@ -312,7 +313,7 @@ async fn a_that_reading_a_registered_value_reads_it_as_data() {
         (json!("r.stdout == '1 == 2'"), false),
     ] {
         let mut r = local_with("assert", json!({"that": that}), with_registered(json!({}))).await;
-        let deprecations = r.0.remove("deprecations");
+        let deprecations = r.0.swap_remove("deprecations");
         assert_eq!(
             deprecations.is_some_and(|d| d[0]["msg"]
                 .as_str()
@@ -321,7 +322,7 @@ async fn a_that_reading_a_registered_value_reads_it_as_data() {
             "{that}"
         );
         assert_eq!(
-            Value::Object(r.0),
+            Value::from(r.0),
             json!({"_ansible_verbose_always": true, "changed": false, "msg": "All assertions passed"}),
             "{that}"
         );
@@ -340,7 +341,7 @@ async fn a_that_naming_a_task_list_reads_its_items_as_written() {
     )
     .await;
     assert_eq!(r.0["msg"], json!("All assertions passed"));
-    let deprecations = r.0.remove("deprecations").expect("a deprecation");
+    let deprecations = r.0.swap_remove("deprecations").expect("a deprecation");
     assert_eq!(deprecations.as_array().map(Vec::len), Some(1));
 }
 
@@ -562,7 +563,7 @@ async fn a_failed_controller_side_task_registers_an_exception() {
 async fn fail_fails_with_its_message_as_given() {
     let r = local("fail", json!({})).await;
     assert_eq!(
-        Value::Object(r.0),
+        Value::from(r.0),
         json!({"changed": false, "failed": true, "msg": "Failed as requested from task"})
     );
     let r = local("fail", json!({"msg": "custom failure"})).await;
@@ -585,11 +586,11 @@ async fn a_pause_of_zero_seconds_waits_one() {
         began.elapsed()
     );
     for stamp in ["start", "stop"] {
-        let value = r.0.remove(stamp).expect(stamp);
+        let value = r.0.swap_remove(stamp).expect(stamp);
         assert_eq!(value.as_str().map(str::len), Some(26), "{value}");
     }
     // The seconds in `stdout` are measured, so a slow runner prints 1.01: check the prefix.
-    let stdout = r.0.remove("stdout").expect("stdout");
+    let stdout = r.0.swap_remove("stdout").expect("stdout");
     assert!(
         stdout
             .as_str()
@@ -597,7 +598,7 @@ async fn a_pause_of_zero_seconds_waits_one() {
         "{stdout}"
     );
     assert_eq!(
-        Value::Object(r.0),
+        Value::from(r.0),
         json!({"changed": false, "delta": 1, "echo": true, "rc": 0, "stderr": "", "user_input": ""})
     );
 }
@@ -614,7 +615,7 @@ async fn a_pause_too_long_for_the_clock_fails_at_once() {
             .await
             .expect("the pause fails rather than waits");
         assert_eq!(
-            Value::Object(r.0),
+            Value::from(r.0),
             json!({"failed": true, "msg": "Task failed: timestamp out of range for C PyTime_t"}),
             "{args}"
         );
@@ -675,7 +676,7 @@ async fn a_prompt_on_a_terminal_is_refused() {
         .await
         .expect("nothing stops this run");
         assert_eq!(
-            Value::Object(r.0),
+            Value::from(r.0),
             json!({"failed": true, "msg": PROMPT_REFUSED}),
             "{args}"
         );
@@ -1230,9 +1231,9 @@ fn a_raw_argument_on_a_collection_module_fails_the_task_when_it_runs() {
     let refused = results[0].clone().expect("the item that runs reports");
     assert!(results[1].is_none(), "a skipped item keeps its skip");
     let expected = json!({"changed": false, "exception": "(traceback unavailable)", "failed": true, "msg": "Task failed: Action 'ns.coll.m' does not support raw params."});
-    assert_eq!(Value::Object(refused.0.clone()), expected);
+    assert_eq!(Value::from(refused.0.clone()), expected);
     let judged = finish(&t, &items[0], refused, &templar);
-    assert_eq!(Value::Object(judged.0), expected);
+    assert_eq!(Value::from(judged.0), expected);
 
     for (module, action) in [
         ("ping", "ansible.builtin.ping"),
@@ -1705,7 +1706,10 @@ fn a_terminal_is_given_by_the_controller_alone(
     }
     let mut tasks = vec![protocol_task(&task(module), &item, None)];
     give_terminals(&mut tasks, close.map(str::to_string));
-    assert_eq!(tasks[0].args.get(TTY_KEY).cloned(), sent);
+    assert_eq!(
+        tasks[0].args.get(TTY_KEY).cloned(),
+        sent.map(serde_json::Value::from)
+    );
 }
 
 /// A batch the agent reports cancelled when this side never asked is an error, not a stop.
@@ -2266,7 +2270,7 @@ fn an_unreachable_result_ends_the_item(#[case] result: Value, #[case] ends: bool
     let Value::Object(map) = result else {
         unreachable!("the rows are objects")
     };
-    let ran = unreachable_ending(TaskResult(map));
+    let ran = unreachable_ending(TaskResult(Arc::unwrap_or_clone(map)));
     assert_eq!(
         matches!(ran, Err(Err(ref msg)) if ends && msg == "boom"),
         ends,
@@ -2304,7 +2308,7 @@ async fn a_package_task_runs_the_module_its_manager_names() {
     assert_eq!(sent[0].len(), 1, "{:?}", sent[0]);
     assert_eq!(sent[0][0].module, "apt");
     assert_eq!(
-        Value::Object(sent[0][0].args.clone()),
+        Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
         json!({"name": "bash"}),
         "`use` is the plugin's and never reaches the module"
     );
@@ -2341,7 +2345,7 @@ async fn a_package_task_runs_the_module_its_manager_names() {
     let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
     assert_eq!(modules, ["setup", "apt"], "{:?}", agent.sent);
     assert_eq!(
-        Value::Object(sent[0][0].args.clone()),
+        Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
         json!({"filter": ["ansible_pkg_mgr"], "gather_subset": ["!all"]})
     );
     let result = ran.expect("the item finished");
@@ -2360,7 +2364,7 @@ async fn a_package_task_runs_the_module_its_manager_names() {
     );
     // Measured: the task registers the module's result as it is.
     assert_eq!(
-        Value::Object(result.0),
+        Value::from(result.0),
         json!({"cache_updated": false, "changed": false})
     );
 }
@@ -2511,12 +2515,12 @@ async fn a_yum_task_runs_the_dnf_module() {
         let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
         assert_eq!(modules, ["dnf"], "{spelling}: {:?}", agent.sent);
         assert_eq!(
-            Value::Object(sent[0][0].args.clone()),
+            Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
             json!({"name": "bash", "state": "present"}),
             "{spelling}"
         );
         assert_eq!(
-            Value::Object(ran.expect("the item finished").0),
+            Value::from(ran.expect("the item finished").0),
             json!({"changed": true, "msg": "installed", "rc": 0}),
             "{spelling}"
         );
@@ -2562,11 +2566,11 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
             assert_eq!(modules, ["setup", module], "{answer}: {:?}", agent.sent);
             assert_eq!(
-                Value::Object(sent[0][0].args.clone()),
+                Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
                 json!({"filter": ["ansible_pkg_mgr"], "gather_subset": ["!all"]})
             );
             assert_eq!(
-                Value::Object(sent[1][0].args.clone()),
+                Value::from(serde_json::Value::Object(sent[1][0].args.clone())),
                 json!({"name": "bash"})
             );
             assert_eq!(
@@ -2575,7 +2579,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             );
             let result = ran.expect("the item finished");
             assert_eq!(
-                Value::Object(result.0.clone()),
+                Value::from(result.0.clone()),
                 json!({"ansible_facts": {"pkg_mgr": answer}, "changed": false, "results": []}),
                 "{answer}"
             );
@@ -2618,11 +2622,13 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             .collect();
         assert_eq!(modules, ["setup", "dnf"], "{:?}", agent.sent);
         assert_eq!(
-            Value::Object(batches_sent(&agent)[1][0].args.clone()),
+            Value::from(serde_json::Value::Object(
+                batches_sent(&agent)[1][0].args.clone()
+            )),
             json!({"name": "bash"})
         );
         assert_eq!(
-            Value::Object(ran.expect("the item finished").0),
+            Value::from(ran.expect("the item finished").0),
             json!({"ansible_facts": {"pkg_mgr": "dnf"}, "changed": true})
         );
 
@@ -2655,11 +2661,11 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             assert_eq!(sent.len(), 1, "{:?}", agent.sent);
             assert_eq!(sent[0][0].module, module);
             assert_eq!(
-                Value::Object(sent[0][0].args.clone()),
+                Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
                 json!({"name": "bash"})
             );
             assert_eq!(
-                Value::Object(ran.expect("the item finished").0),
+                Value::from(ran.expect("the item finished").0),
                 json!({"changed": false})
             );
         }
@@ -2806,11 +2812,11 @@ async fn a_plugin_item_ends_the_way_its_module_and_link_do() {
         let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
         assert_eq!(modules, ["setup", "systemd"], "{:?}", agent.sent);
         assert_eq!(
-            Value::Object(sent[0][0].args.clone()),
+            Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
             json!({"filter": ["ansible_service_mgr"], "gather_subset": ["!all"]})
         );
         assert_eq!(
-            Value::Object(sent[1][0].args.clone()),
+            Value::from(serde_json::Value::Object(sent[1][0].args.clone())),
             json!({"name": "cron", "state": "started"})
         );
         assert_eq!(
@@ -2842,7 +2848,7 @@ async fn a_plugin_item_ends_the_way_its_module_and_link_do() {
             assert_eq!(sent.len(), 1, "{:?}", agent.sent);
             assert_eq!(sent[0][0].module, module);
             assert_eq!(
-                Value::Object(sent[0][0].args.clone()),
+                Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
                 json!({"name": "cron"})
             );
         }
@@ -3027,7 +3033,7 @@ async fn a_plugin_item_ends_the_way_its_module_and_link_do() {
         };
         let built = sub_task(&task("copy"), &bare_item(), &sub, None, &python3(), None)
             .expect("a native sub-task builds");
-        assert_eq!(built.args.get("cmd"), Some(&json!("true")));
+        assert_eq!(built.args.get("cmd"), Some(&serde_json::json!("true")));
         assert!(
             !built.args.contains_key("_ansible_module_name"),
             "{built:?}"
@@ -3919,7 +3925,7 @@ async fn a_plugin_s_retries_run_on_the_item_s_time_and_until_reads_the_last_resu
         assert_eq!(result.0["changed"], json!(true), "{result:?}");
         assert_eq!(result.0["attempts"], json!(2));
 
-        let timed_out = Value::Object(TaskResult::timed_out(1).0);
+        let timed_out = Value::from(TaskResult::timed_out(1).0);
         let mut agent = FakeAgent::answering(
             [vec![state("ab", true)], one_result(1, timed_out).to_vec()].concat(),
         );
@@ -4081,7 +4087,7 @@ fn payload(blob: &str, interpreter: &str) -> volant_protocol::PythonPayload {
         module_fqn: "ansible.modules.ping".into(),
         profile: "legacy".into(),
         rlimit_nofile: 0,
-        extensions: Map::new(),
+        extensions: serde_json::Map::new(),
         interpreter: interpreter.into(),
     }
 }
@@ -4611,10 +4617,12 @@ async fn a_real_link_s_stop_batch_forward_reaches_the_agent() {
         tasks: vec![Task {
             only_if: None,
             module: "shell".into(),
-            args: json!({"_raw_params": format!("sleep {marker} & wait")})
-                .as_object()
-                .unwrap()
-                .clone(),
+            args: crate::value::to_wire(
+                &json!({"_raw_params": format!("sleep {marker} & wait")})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ),
             ignore_errors: false,
             timeout: None,
             environment: BTreeMap::default(),
@@ -4737,7 +4745,7 @@ async fn a_reboot_waits_for_a_new_boot_id_or_fails_by_name() {
             .await
             .expect("the item ran to its end");
         assert_eq!(
-            Value::Object(result.0),
+            Value::from(result.0),
             json!({"changed": true, "elapsed": 0, "rebooted": true})
         );
         assert_eq!(
@@ -4760,11 +4768,11 @@ async fn a_reboot_waits_for_a_new_boot_id_or_fails_by_name() {
         );
         let first = batches_sent(links[0]);
         assert_eq!(
-            Value::Object(first[0][0].args.clone()),
+            Value::from(serde_json::Value::Object(first[0][0].args.clone())),
             json!({"gather_subset": ["min"]})
         );
         assert_eq!(
-            Value::Object(first[2][0].args.clone()),
+            Value::from(serde_json::Value::Object(first[2][0].args.clone())),
             json!({"paths": ["/sbin", "/bin", "/usr/sbin", "/usr/bin", "/usr/local/sbin"],
                 "patterns": ["shutdown"], "file_type": "any"})
         );
@@ -4860,7 +4868,7 @@ async fn a_reboot_that_cannot_start_says_why() {
             .await
             .expect("the item ran to its end");
         assert_eq!(
-            Value::Object(result.0),
+            Value::from(result.0),
             json!({"changed": false, "elapsed": 0, "failed": true,
                 "msg": "Running reboot with local connection would reboot the control node.",
                 "rebooted": false, "_volant_unsent": true})

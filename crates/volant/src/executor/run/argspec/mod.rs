@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 use volant_protocol::modules::{ModuleSpec, short_name};
 
 use crate::playbook::PlayTask;

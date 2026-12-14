@@ -4,7 +4,7 @@
 
 use std::io::Write;
 
-use volant_protocol::TaskResult;
+use crate::value::TaskResult;
 
 use super::{
     CENSORED, CENSORED_ITEM, CHANGED, DIFF_KEY, Dump, ERROR_KEY, FAILED, OK, Renderer, SKIPPED,
@@ -65,22 +65,22 @@ impl Renderer {
         // validate and a failed `lineinfile`, which also show no `invocation` and no `diff`: its
         // `_dump_results` keeps those two from `-vvv` on, read off the source and not measured.
         if !censored {
-            body.remove("failed");
-            body.remove("skipped");
+            body.swap_remove("failed");
+            body.swap_remove("skipped");
             if self.verbosity < 3 {
                 // The reference's `_dump_results` keeps the diff and the `invocation` off the line
                 // of every outcome below `-vvv`; it prints the diff apart. Measured on `ok`,
                 // `changed`, `failed` and `skipped` results at `-v` and `-vv`, no module keeps it.
-                body.remove("diff");
-                body.remove("invocation");
+                body.swap_remove("diff");
+                body.swap_remove("invocation");
             }
         }
         // Registered and never shown: the reference's callback pops it off every line, measured.
         // Its `_dump_results` pops the warnings and the deprecations too, which it shows apart.
-        body.remove("exception");
-        body.remove("warnings");
-        body.remove("deprecations");
-        body.remove(ERROR_KEY);
+        body.swap_remove("exception");
+        body.swap_remove("warnings");
+        body.swap_remove("deprecations");
+        body.swap_remove(ERROR_KEY);
         if dump == Dump::Debug {
             // The reference's `_clean_results` for a `debug`, ansible-core 2.19.12: a result with
             // a `msg` keeps it alone, whatever `changed_when`, `failed_when` and `until` added
@@ -105,7 +105,7 @@ impl Renderer {
                     "ansible_index_var",
                     "ansible_loop",
                 ] {
-                    body.remove(key);
+                    body.swap_remove(key);
                 }
             }
         }
@@ -178,11 +178,11 @@ impl Renderer {
                     "deprecations",
                     ERROR_KEY,
                 ] {
-                    body.remove(key);
+                    body.swap_remove(key);
                 }
                 if self.verbosity < 3 {
-                    body.remove("invocation");
-                    body.remove("diff");
+                    body.swap_remove("invocation");
+                    body.swap_remove("diff");
                 }
                 body
             };
@@ -365,7 +365,7 @@ impl Renderer {
 pub(super) fn rc_text(body: &crate::value::Map<String, crate::value::Value>) -> String {
     match body.get("rc") {
         None => "-1".to_string(),
-        Some(crate::value::Value::String(s)) => s.clone(),
+        Some(crate::value::Value::String(s)) => s.to_string(),
         Some(other) => crate::playbook::python_repr(other),
     }
 }
@@ -404,7 +404,7 @@ impl Renderer {
             }),
         };
         if !self.yaml {
-            let body = crate::value::Value::Object(body);
+            let body = crate::value::Value::from(body);
             return match indent {
                 Some(_) => ansible_json_indented(&body, 0),
                 None => ansible_json(&body),
@@ -419,7 +419,7 @@ impl Renderer {
             }
         }
         let dumped =
-            crate::template::callback_yaml(&crate::value::Value::Object(body), indent, lossy);
+            crate::template::callback_yaml(&crate::value::Value::from(body), indent, lossy);
         let mut out = String::from("\n");
         // `str.splitlines(keepends=True)`'s boundaries; a line of whitespace only gets no prefix.
         let breaks = |c: char| {
@@ -478,7 +478,7 @@ fn command_text(
     // `%s` of the value, and `''` for a key that is not there.
     let text = |key: &str| match body.get(key) {
         None => String::new(),
-        Some(crate::value::Value::String(s)) => s.clone(),
+        Some(crate::value::Value::String(s)) => s.to_string(),
         Some(other) => crate::playbook::python_repr(other),
     };
     let rc = rc_text(body);

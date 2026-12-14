@@ -225,9 +225,9 @@ fn scalar_json(scalar: &Scalar<'_>, unsafe_text: bool) -> Value {
         Scalar::Boolean(b) => Value::Bool(*b),
         Scalar::Integer(i) => Value::from(*i),
         Scalar::FloatingPoint(f) => crate::value::Number::from_f64(f.into_inner())
-            .map_or_else(|| Value::String(f.to_string()), Value::Number),
-        Scalar::String(s) if unsafe_text => Value::String(s.to_string()),
-        Scalar::String(s) => Value::String(super::escapes::literal_escapes(s)),
+            .map_or_else(|| Value::from(f.to_string()), Value::Number),
+        Scalar::String(s) if unsafe_text => Value::from(s.to_string()),
+        Scalar::String(s) => Value::from(super::escapes::literal_escapes(s)),
     }
 }
 
@@ -237,7 +237,7 @@ fn scalar_array(items: &[Yaml<'_>]) -> Value {
         Yaml::Value(scalar) => Some(scalar_json(scalar, false)),
         _ => None,
     });
-    Value::Array(scalars.collect())
+    Value::Array(scalars.collect::<Vec<_>>().into())
 }
 
 /// A mapping key as a JSON object holds it: a string as written, and a number, a boolean or null
@@ -292,7 +292,7 @@ fn typed_text(key: &Yaml<'_>, typed: &mut Vec<(String, Typed)>) -> anyhow::Resul
 /// A converted mapping, its typed keys remembered for the templates that read it.
 fn finished(out: &mut Map<String, Value>, typed: &[(String, Typed)]) -> Value {
     crate::template::typed_keys::remember(out, typed);
-    Value::Object(std::mem::take(out))
+    Value::from(std::mem::take(out))
 }
 
 /// A collection of the lowered tree whose children are being converted.
@@ -347,7 +347,7 @@ pub(super) fn to_json(root: &Yaml, no_tags: bool) -> anyhow::Result<Value> {
                 Yaml::Tagged(tag, inner) if tag.handle == "!" && is_vault(&tag.suffix) => {
                     match &**inner {
                         Yaml::Value(Scalar::String(s)) => {
-                            done = Some(Value::String(vault_data(s)));
+                            done = Some(Value::from(vault_data(s)));
                         }
                         _ => bail!("!vault takes a string"),
                     }
@@ -395,7 +395,7 @@ pub(super) fn to_json(root: &Yaml, no_tags: bool) -> anyhow::Result<Value> {
         match open.last_mut() {
             Some(Converting::Array { items, out }) => match items.next() {
                 Some(item) => next = Some(item),
-                None => done = Some(Value::Array(std::mem::take(out))),
+                None => done = Some(Value::from(std::mem::take(out))),
             },
             Some(Converting::Object {
                 entries,

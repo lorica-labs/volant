@@ -72,7 +72,7 @@ impl Scan {
     }
 
     pub(super) fn map(&mut self, map: &Map<String, Value>, place: &str) {
-        for (name, value) in map {
+        for (name, value) in map.iter() {
             self.define(name, value);
         }
         let mut texts = Vec::new();
@@ -93,11 +93,11 @@ impl Scan {
             self.text(&text, &place);
         }
         if let Ok(map) = crate::vars::load_vars_file(path) {
-            let value = Value::Object(map.into_values());
+            let value = Value::from(map.into_values());
             if path.components().any(|c| c.as_os_str() == "meta") {
                 self.define_all(&value);
             } else if let Value::Object(map) = &value {
-                for (name, value) in map {
+                for (name, value) in map.iter() {
                     self.define(name, value);
                 }
             }
@@ -119,7 +119,7 @@ impl Scan {
     pub(super) fn define_all(&mut self, value: &Value) {
         match value {
             Value::Object(map) => {
-                for (name, value) in map {
+                for (name, value) in map.iter() {
                     self.define(name, value);
                     self.define_all(value);
                 }

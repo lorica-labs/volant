@@ -2,7 +2,6 @@
 //! JSON in and out, the same bytes as `serde_json::Value` reads and writes.
 
 use std::fmt;
-use std::str::FromStr as _;
 use std::sync::Arc;
 
 use serde::de::{DeserializeOwned, MapAccess, SeqAccess, Visitor};
@@ -17,9 +16,7 @@ impl Serialize for Number {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self.as_i64() {
             Some(int) if self.text() == int.to_string() => serializer.serialize_i64(int),
-            _ => serde_json::Number::from_str(&self.text())
-                .map_err(serde::ser::Error::custom)?
-                .serialize(serializer),
+            _ => self.to_wire().serialize(serializer),
         }
     }
 }
@@ -97,7 +94,9 @@ impl<'de> Visitor<'de> for ValueVisitor {
         };
         if key == NUMBER {
             let text: String = entries.next_value()?;
-            return Ok(Value::Number(Number::from_json_text(&text)));
+            // Any document can spell the key, so the text is checked as `serde_json` checks it.
+            let number: serde_json::Number = text.parse().map_err(serde::de::Error::custom)?;
+            return Ok(Value::Number(number.into()));
         }
         loop {
             let value = entries.next_value()?;
@@ -132,6 +131,28 @@ impl From<serde_json::Value> for Value {
                 .collect::<Map>()
                 .into(),
         }
+    }
+}
+
+/// As `serde_json` holds it, copied.
+impl From<&Value> for serde_json::Value {
+    fn from(value: &Value) -> Self {
+        match value {
+            Value::Null => Self::Null,
+            Value::Bool(b) => Self::Bool(*b),
+            Value::Number(n) => Self::Number(n.to_wire()),
+            Value::String(s) => Self::String(s.to_string()),
+            Value::Array(items) => Self::Array(items.iter().map(Self::from).collect()),
+            Value::Object(map) => {
+                Self::Object(map.iter().map(|(k, v)| (k.clone(), v.into())).collect())
+            }
+        }
+    }
+}
+
+impl From<Value> for serde_json::Value {
+    fn from(value: Value) -> Self {
+        Self::from(&value)
     }
 }
 

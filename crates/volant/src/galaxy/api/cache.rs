@@ -4,6 +4,7 @@
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::value::{Map, Value, json};
 
@@ -55,15 +56,18 @@ impl Cache {
                 }
                 let fresh = json!({"version": 1});
                 let _ = std::fs::write(&path, fresh.to_string());
-                fresh.as_object().cloned().unwrap_or_default()
+                Arc::new(fresh.as_object().cloned().unwrap_or_default())
             }
         };
-        Some(Self { path, data })
+        Some(Self {
+            path,
+            data: Arc::unwrap_or_clone(data),
+        })
     }
 
     /// The entries of one server, `host:port`.
     pub(super) fn server(&mut self, id: &str) -> &mut Map<String, Value> {
-        let entry = self.data.entry(id).or_insert_with(|| json!({}));
+        let entry = self.data.entry(id.into()).or_insert_with(|| json!({}));
         if !entry.is_object() {
             *entry = json!({});
         }
@@ -71,7 +75,7 @@ impl Cache {
     }
 
     pub(super) fn save(&self) {
-        let _ = std::fs::write(&self.path, Value::Object(self.data.clone()).to_string());
+        let _ = std::fs::write(&self.path, Value::from(self.data.clone()).to_string());
     }
 }
 

@@ -1109,12 +1109,14 @@ corpus-report:
     print("\n".join(rows))
     ' "$root" "$PWD/crates/volant/tests/fixtures/corpus/corpus.yml"
 
-# The controller's peak memory on four plays over 200 local hosts, each held under a bound, so a
-# change that brings back a per-host or per-task copy fails here. The plays:
+# The controller's peak memory on four plays over 200 local hosts and two on one host, each held
+# under a bound, so a change that brings back a per-host or per-task copy fails here. The plays:
 # - `hostvars`: ten groups of 20 hosts, 100 KB of `group_vars` per group, five tasks;
 # - `roles`: 30 roles of five `debug` tasks reading the role's default;
 # - `registered`: a 20,000-line result registered on every host, then read ten times;
-# - `mixed`: 20 tasks of `set_fact`, `debug`, `when` and templated values.
+# - `mixed`: 20 tasks of `set_fact`, `debug`, `when` and templated values;
+# - `int`: one host, a `set_fact` that grows a list over a loop of 4,000 items;
+# - `intreg`: the same loop with `register`.
 # Each runs three times; the median of the peak resident size is checked. The runs are pinned to
 # four CPUs so the runtime starts the same number of workers on every machine. The bounds are the
 # medians the CI runner measured on the commit that set them, plus about 20%: raising one needs a
@@ -1128,7 +1130,7 @@ heap-budget volant="target/release/volant":
     volant="$(realpath "{{volant}}")"
     # The agent next to the controller, as a release build leaves it, unless the caller names one.
     export VOLANT_AGENT_DIR="$(realpath "${VOLANT_AGENT_DIR:-$(dirname "$volant")}")"
-    declare -A bound=([hostvars]=112 [roles]=74 [registered]=560 [mixed]=66)
+    declare -A bound=([hostvars]=112 [roles]=74 [registered]=490 [mixed]=66 [int]=260 [intreg]=470)
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     inventory() {
@@ -1137,7 +1139,7 @@ heap-budget volant="target/release/volant":
             for n in $(seq 20); do echo "h$g-$n ansible_connection=local"; done
         done > "$1/hosts.ini"
     }
-    mkdir -p "$work"/{hostvars/group_vars,roles,registered,mixed}
+    mkdir -p "$work"/{hostvars/group_vars,roles,registered,mixed,int,intreg}
     for dir in hostvars roles registered mixed; do inventory "$work/$dir"; done
     for g in $(seq 0 9); do
         python3 -c 'import json, sys; g = sys.argv[1]; print(json.dumps({"hv_" + g: [{"name": f"item{i}", "group": g, "value": i, "text": "x" * 64} for i in range(900)]}))' "g$g" > "$work/hostvars/group_vars/g$g.yml"
@@ -1179,6 +1181,13 @@ heap-budget volant="target/release/volant":
             echo "    - set_fact: {l$i: \"{{{{ (l$((i - 1)) | default([])) + [d$i.n] }}\"}"
         done
     } > "$work/mixed/play.yml"
+    {
+        echo "- hosts: all"; echo "  gather_facts: false"; echo "  tasks:"
+        echo '    - set_fact: {acc: "{{{{ (acc | default([])) + [item] }}"}'
+        echo '      loop: "{{{{ range(4000) | list }}"'
+    } > "$work/int/play.yml"
+    { cat "$work/int/play.yml"; echo "      register: out"; } > "$work/intreg/play.yml"
+    for dir in int intreg; do echo "h ansible_connection=local" > "$work/$dir/hosts.ini"; done
     peak() {
         python3 -c 'import resource, subprocess, sys
     with open(sys.argv[1], "w") as log:
@@ -1186,7 +1195,7 @@ heap-budget volant="target/release/volant":
     print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024)' "$@"
     }
     failed=0
-    for case in hostvars roles registered mixed; do
+    for case in hostvars roles registered mixed int intreg; do
         cd "$work/$case"
         runs=()
         for i in 1 2 3; do

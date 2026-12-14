@@ -11,6 +11,7 @@
 //! sub-directories is read with.
 
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use crate::tags::Tagged;
 use crate::value::{Map, Value};
@@ -393,13 +394,13 @@ fn argument_spec(role: &Path, entry: &str) -> anyhow::Result<ArgumentSpec> {
         };
         let options = match spec.get("options") {
             Some(Value::Object(options)) => options.clone(),
-            _ => Map::new(),
+            _ => Arc::new(Map::new()),
         };
         let description = spec
             .get("short_description")
             .and_then(Value::as_str)
             .map(str::to_string);
-        return Ok((Some(options), description));
+        return Ok((Some(Arc::unwrap_or_clone(options)), description));
     }
     Ok((None, None))
 }

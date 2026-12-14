@@ -2,6 +2,7 @@
 //! Loop items: `loop`, `with_*` and their options.
 
 use crate::value::{Map, Value};
+use std::sync::Arc;
 
 use crate::playbook::PlayTask;
 use crate::tags::TagTree;
@@ -43,7 +44,7 @@ pub(super) fn loop_options(
     let unconverted = |key: &str, value: &Value, to: &str| {
         let shown = match value {
             Value::String(s) => s.clone(),
-            other => other.to_string(),
+            other => other.to_string().into(),
         };
         TemplateError(format!(
             "{KEYWORD_ERROR}'{key}': The value '{shown}' could not be converted to '{to}'."
@@ -77,15 +78,15 @@ pub(super) fn loop_options(
             }
         }
     };
-    let loop_var = match rendered("loop_var", &Some(Value::String(task.loop_var.clone())))? {
+    let loop_var = match rendered("loop_var", &Some(Value::from(task.loop_var.clone())))? {
         Some(Value::String(name)) => name,
-        _ => task.loop_var.clone(),
+        _ => Arc::new(task.loop_var.clone()),
     };
     Ok(LoopOptions {
         extended: flag("extended", &task.loop_extended, false)?,
         allitems: flag("extended_allitems", &task.loop_allitems, true)?,
         pause,
-        loop_var,
+        loop_var: loop_var.to_string(),
     })
 }
 
@@ -129,7 +130,7 @@ pub(super) fn loop_list(
     }
     let list = match (recorded, rendered) {
         (Some(items), _) => items.into_iter().map(|item| (item, None)).collect(),
-        (None, Value::Array(items)) => without_omit(items, tree.as_ref()),
+        (None, Value::Array(items)) => without_omit(Arc::unwrap_or_clone(items), tree.as_ref()),
         // `with_items` takes anything that is not a list as a list of one.
         (None, other) if task.with_items => vec![(other, tree)],
         (None, other) => {
@@ -170,7 +171,7 @@ fn without_omit(items: Vec<Value>, tree: Option<&TagTree>) -> LoopItems {
 
 fn holds_omit(value: &Value) -> bool {
     match value {
-        Value::String(s) => s == crate::vars::omit_token(),
+        Value::String(s) => s.as_str() == crate::vars::omit_token(),
         Value::Array(items) => items.iter().any(holds_omit),
         Value::Object(map) => map.values().any(holds_omit),
         _ => false,
@@ -218,7 +219,7 @@ pub(super) fn with_lookup_items(
         render_terms(templar, raw, vars, omit_undefined, &mut tainted)?
     };
     let terms = match terms {
-        Some(Value::Array(terms)) => terms,
+        Some(Value::Array(terms)) => Arc::unwrap_or_clone(terms),
         Some(term) => vec![term],
         None => Vec::new(),
     };
@@ -226,7 +227,7 @@ pub(super) fn with_lookup_items(
     // lookup as values, never as text to compile. A read of the name gives them as bound.
     const TERMS: &str = "__volant_with_terms";
     let mut scope = vars.clone();
-    scope.insert(TERMS.into(), Value::Array(terms));
+    scope.insert(TERMS.into(), Value::from(terms));
     // What `first_found.py` does when it runs for a `with_` loop: it searches a subdirectory of
     // each entry first, chosen by the task's action as written - `templates` when the name holds
     // `template`, `vars` when it holds `var`, `files` otherwise - and a plain `lookup()` never does.
@@ -238,7 +239,7 @@ pub(super) fn with_lookup_items(
             .unwrap_or("file");
         scope.insert(
             "volant::first_found_subdir".into(),
-            Value::String(format!("{subdir}s")),
+            Value::from(format!("{subdir}s")),
         );
     }
     let (found, from_lookup) = templar.evaluate_tainted(
@@ -248,7 +249,7 @@ pub(super) fn with_lookup_items(
     // What a lookup read at run time is data, as a host's answer is: its items are never rendered.
     tainted |= from_lookup;
     let list = match found {
-        Value::Array(list) => list,
+        Value::Array(list) => Arc::unwrap_or_clone(list),
         one => vec![one],
     };
     Ok((list.into_iter().map(|item| (item, None)).collect(), tainted))
@@ -304,19 +305,19 @@ pub(super) fn render_terms(
         },
         Value::Array(items) => {
             let mut out = Vec::new();
-            for item in items {
+            for item in items.iter() {
                 out.extend(render_terms(templar, item, vars, omit_undefined, tainted)?);
             }
-            Value::Array(out)
+            Value::from(out)
         }
         Value::Object(map) => {
             let mut out = Map::new();
-            for (key, value) in map {
+            for (key, value) in map.iter() {
                 if let Some(value) = render_terms(templar, value, vars, omit_undefined, tainted)? {
                     out.insert(key.clone(), value);
                 }
             }
-            Value::Object(out)
+            Value::from(out)
         }
         other => other.clone(),
     }))
@@ -325,7 +326,7 @@ pub(super) fn render_terms(
 pub(super) fn flatten_once(list: Vec<(Value, Option<TagTree>)>) -> Vec<(Value, Option<TagTree>)> {
     list.into_iter()
         .flat_map(|(item, tree)| match item {
-            Value::Array(inner) => with_their_tags(inner, tree.as_ref()),
+            Value::Array(inner) => with_their_tags(Arc::unwrap_or_clone(inner), tree.as_ref()),
             other => vec![(other, tree)],
         })
         .collect()

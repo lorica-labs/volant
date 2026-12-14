@@ -20,7 +20,7 @@ fn target_with(
     keywords: &ConnectionKeywords,
 ) -> SshTarget {
     let mut vars = vars.as_object().unwrap().clone();
-    vars.entry("ansible_connection")
+    vars.entry("ansible_connection".into())
         .or_insert_with(|| json!("paramiko_ssh"));
     match Transport::for_task("web1", &vars, defaults, keywords).unwrap() {
         Transport::Ssh(target) => target,

@@ -8,8 +8,9 @@
 //! asks for any of those here fails its item, naming the step, and the driver never groups a
 //! task whose plugin can.
 
+use crate::value::TaskResult;
 use tokio::sync::watch;
-use volant_protocol::{BatchOutcome, NOT_RUN, OnlyIf, TaskResult};
+use volant_protocol::{BatchOutcome, NOT_RUN, OnlyIf};
 
 use crate::action_plugins::{FileBlob, Plugin, Step, Sub};
 use crate::executor::prepare::Item;

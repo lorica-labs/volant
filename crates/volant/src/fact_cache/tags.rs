@@ -3,6 +3,7 @@
 //! `TrustedAsTemplate`, the two a `set_fact` value carries.
 
 use crate::value::{Map, Value, json};
+use std::sync::Arc;
 
 use crate::tags::{Children, TagSet, TagSetId, TagTree};
 
@@ -20,7 +21,8 @@ pub fn tag(value: &Value, tree: Option<&TagTree>) -> Value {
                     .iter()
                     .enumerate()
                     .map(|(i, v)| tag(v, tree.and_then(|t| t.index(i))))
-                    .collect(),
+                    .collect::<Vec<_>>()
+                    .into(),
             ),
         ),
         Value::Object(map) => (
@@ -28,7 +30,8 @@ pub fn tag(value: &Value, tree: Option<&TagTree>) -> Value {
             Value::Object(
                 map.iter()
                     .map(|(k, v)| (k.clone(), tag(v, tree.and_then(|t| t.at(k)))))
-                    .collect(),
+                    .collect::<Map>()
+                    .into(),
             ),
         ),
         other => return other.clone(),
@@ -61,7 +64,7 @@ fn wire(id: TagSetId) -> Vec<Value> {
             }
         }
         tag.insert("__ansible_type".into(), "Origin".into());
-        out.push(Value::Object(tag));
+        out.push(Value::from(tag));
     }
     if set.trusted {
         out.push(json!({"__ansible_type": "TrustedAsTemplate"}));
@@ -84,14 +87,19 @@ pub fn split(value: Value) -> (Value, Option<TagTree>) {
                 .get("tags")
                 .and_then(Value::as_array)
                 .map_or(TagSetId::NONE, |tags| read(tags));
-            (own, map.remove("value").unwrap_or(Value::Null))
+            (
+                own,
+                Arc::make_mut(&mut map)
+                    .swap_remove("value")
+                    .unwrap_or(Value::Null),
+            )
         }
         other => (TagSetId::NONE, other),
     };
     match value {
         Value::Object(map) => {
             let mut kids = Vec::new();
-            let plain = map
+            let plain = Arc::unwrap_or_clone(map)
                 .into_iter()
                 .map(|(k, v)| {
                     let (v, tree) = split(v);
@@ -100,7 +108,8 @@ pub fn split(value: Value) -> (Value, Option<TagTree>) {
                     }
                     (k, v)
                 })
-                .collect();
+                .collect::<Map>()
+                .into();
             (
                 Value::Object(plain),
                 TagTree::node(own, Children::Map(kids.into())),
@@ -108,7 +117,7 @@ pub fn split(value: Value) -> (Value, Option<TagTree>) {
         }
         Value::Array(items) => {
             let mut kids = Vec::new();
-            let plain = items
+            let plain = Arc::unwrap_or_clone(items)
                 .into_iter()
                 .enumerate()
                 .map(|(i, v)| {
@@ -118,7 +127,8 @@ pub fn split(value: Value) -> (Value, Option<TagTree>) {
                     }
                     v
                 })
-                .collect();
+                .collect::<Vec<_>>()
+                .into();
             (Value::Array(plain), TagTree::node(own, Children::Seq(kids)))
         }
         other => (other, (!own.is_none()).then_some(TagTree::Leaf(own))),

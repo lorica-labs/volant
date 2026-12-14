@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! An item's `loop_control.label`: rendered, and the failures it leaves on a result.
 
+use crate::value::TaskResult;
 use crate::value::Value;
-use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 
 use crate::playbook::PlayTask;
@@ -112,7 +112,7 @@ pub(in crate::executor) fn label_after(
         return item.label.clone();
     }
     let mut vars = item.vars.clone();
-    vars.insert(name.clone(), Value::Object(result.0.clone()));
+    vars.insert(name.clone(), Value::from(result.0.clone()));
     match templar.render(template, &vars) {
         Ok(label) => Some(display(&label)),
         Err(e) => {
@@ -131,7 +131,7 @@ pub(in crate::executor) fn label_failed(message: &str, result: &mut TaskResult) 
     result.0.insert("failed".into(), Value::Bool(true));
     result
         .0
-        .insert("msg".into(), Value::String(message.to_string()));
+        .insert("msg".into(), Value::from(message.to_string()));
     result
         .0
         .insert(crate::render::NO_BLOCK_KEY.into(), Value::Bool(true));

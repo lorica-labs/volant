@@ -18,8 +18,8 @@
 
 use std::collections::BTreeSet;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 
 use super::copy::{failing_with, stat, stat_of};
 use super::files::{Payload, ansible_bool, check_host_named, not_found, search_paths};
@@ -90,7 +90,7 @@ impl Unarchive {
         let mut args = ctx.args.clone();
         let mut remote_src = args.get("remote_src").is_some_and(ansible_bool);
         // The reference's checks, in its order and in its words.
-        if let Some(copy) = args.remove("copy") {
+        if let Some(copy) = args.swap_remove("copy") {
             if args.contains_key("remote_src") {
                 return Err("parameters are mutually exclusive: ('copy', 'remote_src')".into());
             }
@@ -146,7 +146,7 @@ impl Unarchive {
     fn source_and_send(&mut self) -> Step {
         let mut args = self.args.clone();
         let decrypt = flag(&args, "decrypt", true);
-        args.remove("decrypt");
+        args.swap_remove("decrypt");
         if self.remote_src {
             self.state = State::Module;
             return Sub::run("unarchive", args);
@@ -188,7 +188,7 @@ impl Unarchive {
             Ok(blob) => blob,
             Err(err) => return Step::Done(TaskResult::failed_with(unreadable(err))),
         };
-        args.remove("src");
+        args.swap_remove("src");
         self.state = State::Module;
         Step::Run(Sub {
             module: "unarchive",
@@ -203,7 +203,7 @@ impl Unarchive {
 fn skip(msg: String) -> TaskResult {
     let mut map = Map::new();
     map.insert("changed".into(), Value::Bool(false));
-    map.insert("msg".into(), Value::String(msg));
+    map.insert("msg".into(), Value::from(msg));
     map.insert("skipped".into(), Value::Bool(true));
     TaskResult(map)
 }

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use tokio::sync::watch;
-use volant_protocol::TaskResult;
 use volant_protocol::modules::{ASSERT, PAUSE};
 
 use crate::executor::prepare::Item;
@@ -80,11 +81,11 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
                 return untrusted_that();
             }
             match that {
-                Value::Array(list) => list.clone(),
+                Value::Array(list) => Vec::clone(list),
                 one => vec![one.clone()],
             }
         }
-        Value::Array(list) => list.clone(),
+        Value::Array(list) => Vec::clone(list),
         Value::String(s) if Templar::is_template(s) => match written_conditions(task, s) {
             Some(list) => list,
             None => match templar.render_value_tagged(that, &item.vars) {
@@ -95,7 +96,7 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
                     let Value::Array(list) = rendered else {
                         unreachable!("matched as a list")
                     };
-                    list
+                    Arc::unwrap_or_clone(list)
                 }
                 _ => vec![that.clone()],
             },
@@ -108,7 +109,7 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
     if item
         .args
         .get("quiet")
-        .and_then(volant_protocol::modules::arg_bool)
+        .and_then(|v| volant_protocol::modules::arg_bool(&serde_json::Value::from(v)))
         != Some(true)
     {
         r.insert(crate::render::VERBOSE_ALWAYS.into(), json!(true));
@@ -117,7 +118,7 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
     for (i, condition) in conditions.iter().enumerate() {
         // A YAML boolean reaches `condition` spelled the way `when` spells one.
         let text = match condition {
-            Value::String(s) => s.clone(),
+            Value::String(s) => s.to_string(),
             Value::Bool(b) => if *b { "True" } else { "False" }.to_string(),
             other => other.to_string(),
         };
@@ -210,7 +211,7 @@ pub(in crate::executor) fn pause_lines(module: &str, item: &Item) -> Vec<String>
     let echo = item
         .args
         .get("echo")
-        .and_then(volant_protocol::modules::arg_bool)
+        .and_then(|v| volant_protocol::modules::arg_bool(&serde_json::Value::from(v)))
         .unwrap_or(true);
     let hidden = if echo { "" } else { " (output is hidden)" };
     let mut lines = vec![format!("Pausing for {} seconds{hidden}", seconds.max(1))];
@@ -246,7 +247,7 @@ pub(super) async fn pause(
     let echo = item
         .args
         .get("echo")
-        .and_then(volant_protocol::modules::arg_bool)
+        .and_then(|v| volant_protocol::modules::arg_bool(&serde_json::Value::from(v)))
         .unwrap_or(true);
     let mut r = Map::new();
     r.insert("start".into(), json!(utc_timestamp(' ')));

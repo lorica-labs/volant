@@ -18,7 +18,8 @@ fn shown_map(vars: BTreeMap<String, Value>, tags: &crate::tags::TagMap, listing:
     Value::Object(
         vars.iter()
             .map(|(name, value)| (name.clone(), show_unsafe(value, tags.get(name), listing)))
-            .collect(),
+            .collect::<crate::value::Map>()
+            .into(),
     )
 }
 
@@ -42,7 +43,7 @@ impl Inventory {
     /// What `ansible-inventory --host` prints for a host: its variables, `{}` when it has none.
     pub fn host_dump(&self, name: &str, vars_of: &VarsOf<'_>) -> Value {
         self.shown_vars(name, vars_of, false)
-            .unwrap_or_else(|| Value::Object(crate::value::Map::new()))
+            .unwrap_or_else(|| Value::from(crate::value::Map::new()))
     }
 
     /// The inventory with only the named hosts left in it. Groups keep their children and their
@@ -103,7 +104,7 @@ impl Inventory {
         if let Some(vars) = shown_group_vars("all") {
             all.insert("vars".into(), vars);
         }
-        out.insert("all".into(), Value::Object(all));
+        out.insert("all".into(), Value::from(all));
         for group in self.groups.iter().filter(|g| g.name != "all") {
             let mut body = crate::value::Map::new();
             if !group.children.is_empty() {
@@ -116,10 +117,10 @@ impl Inventory {
                 body.insert("vars".into(), vars);
             }
             if !body.is_empty() {
-                out.insert(group.name.clone(), Value::Object(body));
+                out.insert(group.name.clone(), Value::from(body));
             }
         }
-        Value::Object(out)
+        Value::from(out)
     }
 
     /// What `ansible-inventory --list --yaml` dumps, built as its `yaml_inventory` builds it:
@@ -244,7 +245,7 @@ impl Inventory {
                 continue;
             }
             if name != "all" {
-                names.push(Value::String(child.clone()));
+                names.push(Value::from(child.clone()));
             }
             let sub = self.toml_group(&child, has_ungrouped, seen_hosts, host_vars, group_vars);
             results.extend(sub);
@@ -256,23 +257,23 @@ impl Inventory {
             } else {
                 crate::value::Map::new()
             };
-            hosted.insert(host, Value::Object(vars));
+            hosted.insert(host, Value::from(vars));
         }
         let mut body = crate::value::Map::new();
         if !names.is_empty() {
-            body.insert("children".into(), Value::Array(names));
+            body.insert("children".into(), Value::from(names));
         }
         if !hosted.is_empty() {
-            body.insert("hosts".into(), Value::Object(hosted));
+            body.insert("hosts".into(), Value::from(hosted));
         }
         let vars = group_vars(name);
         if !vars.is_empty() {
-            body.insert("vars".into(), Value::Object(vars));
+            body.insert("vars".into(), Value::from(vars));
         }
         if body.is_empty() {
             results.shift_remove(name);
         } else {
-            results.insert(name.to_string(), Value::Object(body));
+            results.insert(name.to_string(), Value::from(body));
         }
         results
     }

@@ -69,7 +69,7 @@ pub(super) fn read_text(
 }
 
 fn table<'a>(entries: impl Iterator<Item = (&'a str, &'a Item)>) -> Value {
-    Value::Object(
+    Value::from(
         entries
             .map(|(key, item)| (key.to_string(), item_value(item)))
             .collect::<Map<_, _>>(),
@@ -81,25 +81,28 @@ fn item_value(item: &Item) -> Value {
         Item::None => Value::Null,
         Item::Value(v) => value(v),
         Item::Table(t) => table(t.iter()),
-        Item::ArrayOfTables(a) => Value::Array(a.iter().map(|t| table(t.iter())).collect()),
+        Item::ArrayOfTables(a) => {
+            Value::Array(a.iter().map(|t| table(t.iter())).collect::<Vec<_>>().into())
+        }
     }
 }
 
 fn value(v: &toml_edit::Value) -> Value {
     use toml_edit::Value as T;
     match v {
-        T::String(s) => Value::String(crate::yaml::literal_escapes(s.value())),
+        T::String(s) => Value::from(crate::yaml::literal_escapes(s.value())),
         T::Integer(i) => Value::from(*i.value()),
         T::Float(f) => {
             crate::value::Number::from_f64(*f.value()).map_or(Value::Null, Value::Number)
         }
         T::Boolean(b) => Value::Bool(*b.value()),
-        T::Datetime(d) => Value::String(d.value().to_string()),
-        T::Array(a) => Value::Array(a.iter().map(value).collect()),
+        T::Datetime(d) => Value::String(d.value().to_string().into()),
+        T::Array(a) => Value::Array(a.iter().map(value).collect::<Vec<_>>().into()),
         T::InlineTable(t) => Value::Object(
             t.iter()
                 .map(|(key, v)| (key.to_string(), value(v)))
-                .collect(),
+                .collect::<Map>()
+                .into(),
         ),
     }
 }

@@ -4,11 +4,13 @@
 //! reference runs `sudo` for every task; a link runs it once, so the words it kept stand for
 //! those of each task.
 
+use crate::value::FromAgent;
 use crate::value::Value;
+use std::sync::Arc;
 use tokio::io::AsyncRead;
 use tokio::process::Child;
+use volant_protocol::ToAgent;
 use volant_protocol::modules::short_name;
-use volant_protocol::{FromAgent, ToAgent};
 
 use super::{AgentLink, Input};
 
@@ -70,11 +72,11 @@ fn prepend(preamble: &Preamble, answer: &mut FromAgent) {
         let Some(Value::String(text)) = result.0.get_mut(key) else {
             continue;
         };
-        text.insert_str(0, before);
-        let lines: Vec<Value> = text.lines().map(|l| Value::String(l.into())).collect();
+        Arc::make_mut(text).insert_str(0, before);
+        let lines: Vec<Value> = text.lines().map(Value::from).collect();
         let key = format!("{key}_lines");
         if result.0.contains_key(&key) {
-            result.0.insert(key, Value::Array(lines));
+            result.0.insert(key, Value::from(lines));
         }
     }
 }
@@ -82,7 +84,7 @@ fn prepend(preamble: &Preamble, answer: &mut FromAgent) {
 #[cfg(test)]
 mod tests {
     use crate::value::json;
-    use volant_protocol::{FromAgent, TaskResult};
+    use crate::value::{FromAgent, TaskResult};
 
     use super::{Preamble, prepend};
 

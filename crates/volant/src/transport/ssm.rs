@@ -112,7 +112,7 @@ pub(super) fn target(
     let text = |names: &[&str], env: &[&str]| {
         first_set(vars, names)
             .and_then(|value| match value {
-                Value::String(text) => Some(text.clone()),
+                Value::String(text) => Some(text.to_string()),
                 Value::Number(number) => Some(number.to_string()),
                 _ => None,
             })
@@ -172,9 +172,9 @@ pub(super) fn target(
             .is_none()
             .then(|| "session-manager-plugin command not found in PATH".to_string()),
         plugin: found.unwrap_or_default(),
-        name,
-        instance,
-        region,
+        name: name.clone(),
+        instance: instance.clone(),
+        region: region.clone(),
         profile: text(&AWS_SSM_PROFILE, &["AWS_PROFILE"]),
         document: text(&AWS_SSM_DOCUMENT, &[]),
         credentials,

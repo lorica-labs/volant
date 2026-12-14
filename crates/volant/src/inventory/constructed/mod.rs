@@ -3,6 +3,7 @@
 //! built, for each host an earlier source added, from Jinja expressions over its variables.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::value::{Map, Value};
 
@@ -50,7 +51,7 @@ impl InventoryPlugin for Constructed {
         };
         Run {
             options,
-            templar: cx.templar_for(base, &Value::Object(config)),
+            templar: cx.templar_for(base, &Value::from(config)),
             plugin_vars,
         }
         .hosts(into)
@@ -87,7 +88,7 @@ pub(super) fn read_config(
             named.as_deref().unwrap_or("none found")
         )));
     }
-    Ok(config)
+    Ok(Arc::unwrap_or_clone(config))
 }
 
 /// Why a plugin stopped, worded the way the reference's exception type words it.
@@ -139,7 +140,7 @@ impl Options {
         };
         let map = |name: &str| match config.get(name) {
             None | Some(Value::Null) => Ok(Map::new()),
-            Some(Value::Object(m)) => Ok(m.clone()),
+            Some(Value::Object(m)) => Ok(Map::clone(m)),
             Some(other) => Err(format!(
                 "Invalid type for configuration option {name}: expected a dict, got {}",
                 Dialect::Toml.type_name(other)
@@ -147,7 +148,7 @@ impl Options {
         };
         let keyed_groups = match config.get("keyed_groups") {
             None | Some(Value::Null) => Vec::new(),
-            Some(Value::Array(list)) => list.clone(),
+            Some(Value::Array(list)) => Arc::unwrap_or_clone(list.clone()),
             Some(other) => {
                 return Err(format!(
                     "Invalid type for configuration option keyed_groups: expected a list, got {}",
@@ -315,7 +316,7 @@ impl Run {
             vec![py_str(default.unwrap_or(&Value::Null))]
         } else {
             match &key {
-                Value::String(text) => vec![text.clone()],
+                Value::String(text) => vec![text.to_string()],
                 Value::Array(items) => items
                     .iter()
                     .map(|item| match default {

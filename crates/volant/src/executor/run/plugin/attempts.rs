@@ -3,12 +3,13 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
 use tokio::sync::watch;
 use volant_protocol::modules::{
     CHECK_MODE_ARG, DIFF_ARG, MODULE_TMP_ARG, RLIMIT_NOFILE_ARG, short_name,
 };
-use volant_protocol::{BatchOutcome, Task, TaskResult};
+use volant_protocol::{BatchOutcome, Task};
 
 use crate::executor::prepare::Item;
 use crate::playbook::PlayTask;
@@ -186,8 +187,8 @@ impl<C: AgentChannel, R: Relink<C>> Look for OwnedLook<'_, '_, C, R> {
         stop_broken: &mut bool,
         logs: &mut Vec<String>,
     ) -> Result<Option<TaskResult>, Result<BatchOutcome, String>> {
-        let mut args = ask.args;
-        args.remove("_async_dir");
+        let mut args: Map = ask.args.into_iter().map(|(k, v)| (k, v.into())).collect();
+        args.swap_remove("_async_dir");
         let mut status = self.task.clone();
         status.module = "async_status".into();
         status.async_val = 0;
@@ -396,18 +397,18 @@ pub(in crate::executor) fn protocol_task(
     let mut args = item.args.clone();
     // The terminal is the controller's to give, never a task's to ask for. `raw` is the one
     // playbook module the reference runs through `ssh -tt`: it sends no stdin.
-    args.remove(TTY_KEY);
+    args.swap_remove(TTY_KEY);
     if short_name(&task.module) == "raw" {
         args.insert(TTY_KEY.into(), Value::Bool(true));
     }
     // What the reference's `async_status` action plugin adds, whatever the task wrote there.
     if short_name(&task.module) == "async_status" {
-        args.insert("_async_dir".into(), Value::String(async_dir(&item.vars)));
+        args.insert("_async_dir".into(), Value::from(async_dir(&item.vars)));
     }
     Task {
         only_if: None,
         module: task.module.clone(),
-        args: with_modes(task, item, args),
+        args: crate::value::to_wire(&with_modes(task, item, args)),
         // An item is not the task: a failing item never stops the ones behind it, exactly as in
         // Ansible. The task's own failure is decided later, by `report_task`, from every item's
         // result.
@@ -468,14 +469,14 @@ pub(in crate::executor::run) fn with_modes(
 ) -> Map<String, Value> {
     crate::config::target_args(&item.vars, task.censors(), &mut args);
     for (key, on) in [(CHECK_MODE_ARG, item.check_mode), (DIFF_ARG, item.diff)] {
-        args.remove(key);
+        args.swap_remove(key);
         if on == Some(true) {
             args.insert(key.into(), Value::Bool(true));
         }
     }
     // The soft limit on open files the reference's module wrapper sets, which `raw` never goes
     // through. A value that is not a whole number is left to the module's defaults.
-    args.remove(RLIMIT_NOFILE_ARG);
+    args.swap_remove(RLIMIT_NOFILE_ARG);
     if short_name(&task.module) != "raw"
         && let Some(limit) =
             crate::vars::host_setting(&item.vars, "ansible_python_module_rlimit_nofile")
@@ -488,7 +489,7 @@ pub(in crate::executor::run) fn with_modes(
     {
         args.insert(RLIMIT_NOFILE_ARG.into(), Value::from(limit));
     }
-    args.remove(MODULE_TMP_ARG);
+    args.swap_remove(MODULE_TMP_ARG);
     if pipelines(&item.vars) {
         args.insert(MODULE_TMP_ARG.into(), Value::Bool(true));
     }

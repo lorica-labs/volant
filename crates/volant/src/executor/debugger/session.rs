@@ -84,9 +84,9 @@ impl Session {
     pub(in crate::executor) fn render_args(&self) -> Result<Map<String, Value>, String> {
         match self
             .templar
-            .render_value(&Value::Object(self.raw_args.clone()), &self.vars)
+            .render_value(&Value::from(self.raw_args.clone()), &self.vars)
         {
-            Ok(Value::Object(map)) => Ok(map),
+            Ok(Value::Object(map)) => Ok(Arc::unwrap_or_clone(map)),
             Ok(other) => Err(format!("the arguments rendered to {other}")),
             Err(err) => Err(err.0),
         }
@@ -163,21 +163,22 @@ impl Session {
             all.entry(k.clone()).or_insert_with(|| v.clone());
         }
         all.entry("hostvars".to_string())
-            .or_insert_with(|| Value::Object(crate::vars::settled_all(&self.vars.hostvars)));
+            .or_insert_with(|| Value::from(crate::vars::settled_all(&self.vars.hostvars)));
         all
     }
 
     fn json(&self, value: Py) -> Result<Value, PyError> {
         match value {
             Py::Json(v) => Ok(v),
-            Py::View(_, items) => Ok(Value::Array(items)),
+            Py::View(_, items) => Ok(Value::from(items)),
             Py::Items(items) => Ok(Value::Array(
                 items
                     .into_iter()
-                    .map(|(k, v)| Value::Array(vec![Value::String(k), v]))
-                    .collect(),
+                    .map(|(k, v)| Value::from(vec![Value::from(k), v]))
+                    .collect::<Vec<_>>()
+                    .into(),
             )),
-            Py::Task | Py::Host | Py::Result => Ok(Value::String(self.repr(&value))),
+            Py::Task | Py::Host | Py::Result => Ok(Value::from(self.repr(&value))),
         }
     }
 
@@ -188,7 +189,7 @@ impl Session {
                 "task" => Ok(Py::Task),
                 "host" => Ok(Py::Host),
                 "result" => Ok(Py::Result),
-                "task_vars" => Ok(Py::Json(Value::Object(self.task_vars()))),
+                "task_vars" => Ok(Py::Json(Value::from(self.task_vars()))),
                 _ => Err(PyError::Name(name.clone())),
             },
             Expr::Literal(v) => Ok(Py::Json(v.clone())),
@@ -196,18 +197,19 @@ impl Session {
                 items
                     .iter()
                     .map(|i| self.eval(i).and_then(|v| self.json(v)))
-                    .collect::<Result<_, _>>()?,
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into(),
             ))),
             Expr::Dict(pairs) => {
                 let mut map = Map::new();
                 for (k, v) in pairs {
                     let key = match self.eval(k).and_then(|k| self.json(k))? {
-                        Value::String(s) => s,
+                        Value::String(s) => s.to_string(),
                         other => expr::repr(&other, false),
                     };
                     map.insert(key, self.eval(v).and_then(|v| self.json(v))?);
                 }
-                Ok(Py::Json(Value::Object(map)))
+                Ok(Py::Json(Value::from(map)))
             }
             Expr::Attr(base, name) => self.attr(self.eval(base)?, name),
             Expr::Index(base, index) => {
@@ -230,7 +232,8 @@ impl Session {
                 }
                 let n = match self.eval(&args[0])? {
                     Py::Json(Value::String(s)) => s.chars().count(),
-                    Py::Json(Value::Array(a)) | Py::View(_, a) => a.len(),
+                    Py::Json(Value::Array(a)) => a.len(),
+                    Py::View(_, a) => a.len(),
                     Py::Json(Value::Object(m)) => m.len(),
                     Py::Items(i) => i.len(),
                     other => {
@@ -248,13 +251,11 @@ impl Session {
 
     fn attr(&self, base: Py, name: &str) -> Result<Py, PyError> {
         let found = match (&base, name) {
-            (Py::Task, "name") | (Py::Result, "task_name") => {
-                Some(Value::String(self.name.clone()))
-            }
-            (Py::Task, "action") => Some(Value::String(self.action.clone())),
-            (Py::Task, "args") => Some(Value::Object(self.args.clone())),
-            (Py::Host, "name") => Some(Value::String(self.host.clone())),
-            (Py::Result, "_return_data") => Some(Value::Object(self.result.clone())),
+            (Py::Task, "name") | (Py::Result, "task_name") => Some(Value::from(self.name.clone())),
+            (Py::Task, "action") => Some(Value::from(self.action.clone())),
+            (Py::Task, "args") => Some(Value::from(self.args.clone())),
+            (Py::Host, "name") => Some(Value::from(self.host.clone())),
+            (Py::Result, "_return_data") => Some(Value::from(self.result.clone())),
             _ => None,
         };
         found.map(Py::Json).ok_or_else(|| {
@@ -289,7 +290,7 @@ impl Session {
         match name {
             "keys" => none(Py::View(
                 "dict_keys",
-                map.keys().cloned().map(Value::String).collect(),
+                map.keys().cloned().map(Value::from).collect(),
             )),
             "values" => none(Py::View("dict_values", map.values().cloned().collect())),
             "items" => none(Py::Items(
@@ -331,7 +332,7 @@ impl Session {
                 set(&mut self.locals[name.as_str()], &keys, value)
             }
             Expr::Attr(base, attr) if **base == Expr::Name("task".into()) && attr == "args" => {
-                let mut args = Value::Object(std::mem::take(&mut self.args));
+                let mut args = Value::from(std::mem::take(&mut self.args));
                 let done = if keys.is_empty() {
                     if value.is_object() {
                         args = value;
@@ -343,7 +344,7 @@ impl Session {
                     set(&mut args, &keys, value)
                 };
                 if let Value::Object(map) = args {
-                    self.args = map;
+                    self.args = Arc::unwrap_or_clone(map);
                 }
                 done
             }
@@ -352,17 +353,17 @@ impl Session {
                     return Err(PyError::Key(keys[0].clone()));
                 };
                 if keys.len() == 1 {
-                    self.vars.insert(top.clone(), value);
+                    self.vars.insert(top.to_string(), value);
                     return Ok(());
                 }
                 let mut current = self
                     .task_vars()
-                    .remove(top)
+                    .swap_remove(top.as_str())
                     .ok_or_else(|| PyError::Key(keys[0].clone()))?;
                 set(&mut current, &keys[1..], value)?;
                 // A value keeps its tags after an edit inside it.
                 let tree = self.vars.tree(top).cloned();
-                self.vars.insert_tagged(top.clone(), current, tree);
+                self.vars.insert_tagged(top.to_string(), current, tree);
                 Ok(())
             }
             other => match self.eval(other)? {
@@ -400,7 +401,7 @@ impl Session {
                         .iter()
                         .map(|(k, v)| format!(
                             "({}, {})",
-                            expr::repr(&Value::String(k.clone()), false),
+                            expr::repr(&Value::from(k.clone()), false),
                             expr::repr(v, false)
                         ))
                         .collect()
@@ -431,25 +432,25 @@ fn set(target: &mut Value, keys: &[Value], value: Value) -> Result<(), PyError> 
     let mut at = target;
     for key in path {
         let found = match (&mut *at, key) {
-            (Value::Object(map), Value::String(k)) => map.get_mut(k),
+            (Value::Object(map), Value::String(k)) => Arc::make_mut(map).get_mut(k.as_str()),
             (Value::Array(items), Value::Number(n)) => n
                 .as_u64()
                 .and_then(|i| usize::try_from(i).ok())
-                .and_then(|i| items.get_mut(i)),
+                .and_then(|i| Arc::make_mut(items).get_mut(i)),
             _ => None,
         };
         at = found.ok_or_else(|| PyError::Key(key.clone()))?;
     }
     match (at, last) {
         (Value::Object(map), Value::String(k)) => {
-            map.insert(k.clone(), value);
+            Arc::make_mut(map).insert(k.to_string(), value);
             Ok(())
         }
         (Value::Array(items), Value::Number(n)) => {
             let slot = n
                 .as_u64()
                 .and_then(|i| usize::try_from(i).ok())
-                .and_then(|i| items.get_mut(i))
+                .and_then(|i| Arc::make_mut(items).get_mut(i))
                 .ok_or(PyError::Index)?;
             *slot = value;
             Ok(())

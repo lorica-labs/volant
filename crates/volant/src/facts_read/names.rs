@@ -135,7 +135,7 @@ impl Scan {
             },
             Value::Array(terms) => {
                 let mut out = Vec::new();
-                for term in terms {
+                for term in terms.iter() {
                     out.extend(self.first_found_names(term, task, depth)?);
                 }
                 Some(out)
@@ -321,7 +321,7 @@ impl Scan {
         let mut out = Vec::new();
         for item in lists.into_iter().flatten() {
             match item {
-                Value::Array(inner) if task.with_items => out.extend(inner),
+                Value::Array(inner) if task.with_items => out.extend(inner.iter()),
                 other => out.push(other),
             }
         }

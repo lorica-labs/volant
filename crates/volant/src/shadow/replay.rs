@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 
 use super::recording::Recording;
 use crate::playbook::{Origin, PlayTask};
@@ -89,7 +89,7 @@ impl Replay {
         // A path a module answered, such as a job's status file, is read back under this directory.
         let places = (recording.header.cwd.clone(), root.display().to_string());
         let here = |result: &Value| match result {
-            Value::Object(map) => Value::Object(super::alike::moved(map, &places)),
+            Value::Object(map) => Value::from(super::alike::moved(map, &places)),
             other => other.clone(),
         };
         let mut paths: HashMap<&str, String> = HashMap::new();
@@ -204,7 +204,7 @@ impl Replay {
         // The callback's copy of a result has no `failed`, which `clean_copy` took off: the status
         // is what is left of it, and all there is for a failure with no `rc`, a job's end included.
         if answer.status == "failed" && attempt > answer.attempts.len() {
-            reply.entry("failed").or_insert(Value::Bool(true));
+            reply.entry("failed".into()).or_insert(Value::Bool(true));
         }
         // An `until` that reads an unknown value ends at the attempt the recording ended at.
         if !task.until.is_empty() && attempt > answer.attempts.len() {

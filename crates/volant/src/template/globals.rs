@@ -84,7 +84,8 @@ pub(super) fn python_type(value: &Value) -> &'static str {
     match value.kind() {
         ValueKind::None => "NoneType",
         ValueKind::Bool => "bool",
-        ValueKind::Number => serde_json::to_value(value).map_or("int", |json| type_name(&json)),
+        ValueKind::Number => serde_json::to_value(value)
+            .map_or("int", |json| type_name(&crate::value::Value::from(json))),
         _ if super::bigint::is_big(value) => "int",
         ValueKind::String => "str",
         ValueKind::Bytes => "bytes",
@@ -393,7 +394,10 @@ pub(super) fn undef(state: &State, args: Rest<ValueOrKwargs>) -> Result<Value, E
             python_type(wrong)
         );
         let json = serde_json::to_value(wrong).unwrap_or_default();
-        super::pymethods::bytes::note_unstored(&said, crate::playbook::python_repr(&json));
+        super::pymethods::bytes::note_unstored(
+            &said,
+            crate::playbook::python_repr(&crate::value::Value::from(json)),
+        );
         return super::context::capture(state, "AnsibleTypeError", super::bridged::raise(said));
     }
     let hint = hint.and_then(|v| v.as_str().map(str::to_string));

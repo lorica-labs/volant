@@ -2,8 +2,9 @@
 //! The `[ERROR]:` and `fatal:` blocks: the error's cause chain, its message and the source excerpt.
 
 use std::io::Write;
+use std::sync::Arc;
 
-use volant_protocol::TaskResult;
+use crate::value::TaskResult;
 
 use super::{CENSORED, FAILED, Renderer, UNREACHABLE};
 
@@ -50,7 +51,7 @@ pub fn lead(msg: &str) -> crate::value::Value {
     let mut c = crate::value::Map::new();
     c.insert("msg".into(), msg.into());
     c.insert("lead".into(), true.into());
-    crate::value::Value::Object(c)
+    crate::value::Value::from(c)
 }
 
 /// The key the executor leaves a failure's causes under, as `[{"msg", "path", "line", "col",
@@ -91,7 +92,7 @@ pub fn cause(
     if let Some(help) = help {
         c.insert("help".into(), help.into());
     }
-    crate::value::Value::Object(c)
+    crate::value::Value::from(c)
 }
 
 pub(super) fn causes_of(result: &TaskResult) -> Vec<Cause> {
@@ -243,7 +244,7 @@ pub const ERROR_KEY: &str = "_volant_error";
 
 pub(super) fn message_of(result: &TaskResult) -> String {
     match result.0.get("msg") {
-        Some(crate::value::Value::String(s)) if !s.is_empty() => s.clone(),
+        Some(crate::value::Value::String(s)) if !s.is_empty() => s.to_string(),
         Some(crate::value::Value::String(_)) | None => "Unknown error.".to_string(),
         Some(other) => ansible_json(other),
     }
@@ -376,7 +377,7 @@ impl Renderer {
             .map(|(_, result)| {
                 let mut result = result.clone();
                 result.insert("exception".into(), "(traceback unavailable)".into());
-                crate::value::Value::Object(result)
+                crate::value::Value::from(result)
             })
             .collect();
         let body = if censored {
@@ -394,7 +395,12 @@ impl Renderer {
         if self.tree.is_some()
             && let crate::value::Value::Object(map) = &body
         {
-            self.tree_file(host, "v2_runner_on_unreachable", map.clone(), false);
+            self.tree_file(
+                host,
+                "v2_runner_on_unreachable",
+                Arc::unwrap_or_clone(map.clone()),
+                false,
+            );
         }
         if self.oneline {
             let msg = body.get("msg").and_then(crate::value::Value::as_str);
@@ -406,7 +412,10 @@ impl Renderer {
             let crate::value::Value::Object(body) = body else {
                 return;
             };
-            let line = format!("{host} | UNREACHABLE! => {}", self.minimal_dump(body));
+            let line = format!(
+                "{host} | UNREACHABLE! => {}",
+                self.minimal_dump(Arc::unwrap_or_clone(body))
+            );
             let _ = writeln!(self.out, "{}", self.paint(UNREACHABLE, &line));
             return;
         }
@@ -416,7 +425,9 @@ impl Renderer {
             _ => host.to_string(),
         };
         let json = match body {
-            crate::value::Value::Object(body) => self.dump_result(body, false, None),
+            crate::value::Value::Object(body) => {
+                self.dump_result(Arc::unwrap_or_clone(body), false, None)
+            }
             other => ansible_json(&other),
         };
         let line = format!("fatal: [{who}]: UNREACHABLE! => {json}");

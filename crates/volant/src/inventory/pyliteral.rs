@@ -80,24 +80,25 @@ impl Lit {
         Some(match self {
             Self::Int(n) => Value::Number(n.parse::<Number>().ok()?),
             Self::Float(f) => Value::Number(Number::from_f64(f)?),
-            Self::Complex(r, i) => Value::String(complex_repr(r, i)),
-            Self::Str(s) => Value::String(s),
-            Self::Bytes(b) => Value::String(String::from_utf8(b).ok()?),
+            Self::Complex(r, i) => Value::from(complex_repr(r, i)),
+            Self::Str(s) => Value::from(s),
+            Self::Bytes(b) => Value::from(String::from_utf8(b).ok()?),
             Self::Bool(b) => Value::Bool(b),
             Self::None => Value::Null,
-            Self::Ellipsis => Value::String("...".to_string()),
+            Self::Ellipsis => Value::String("...".to_string().into()),
             Self::List(items) | Self::Set(items) => Value::Array(
                 items
                     .into_iter()
                     .map(Self::into_json)
-                    .collect::<Option<_>>()?,
+                    .collect::<Option<Vec<_>>>()?
+                    .into(),
             ),
             Self::Dict(entries) => {
                 let mut map = Map::new();
                 for (key, value) in entries {
                     map.insert(key.key_text()?, value.into_json()?);
                 }
-                Value::Object(map)
+                Value::from(map)
             }
         })
     }

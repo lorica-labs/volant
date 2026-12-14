@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
+use crate::value::TaskResult;
 use crate::value::{Value, json};
-use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 
 use crate::executor::prepare::Item;
@@ -52,7 +53,7 @@ pub(in crate::executor) fn record_registered(
     // deletes the top-level key, and only that one: a loop's items keep theirs), so a playbook
     // reading `r.invocation` fails there. `-vvv` still shows it, from the result itself.
     if let Value::Object(map) = &mut value {
-        map.remove("invocation");
+        Arc::make_mut(map).swap_remove("invocation");
         // A deprecation's text is only shown: the result keeps it in `deprecations`. A shown
         // text with a NUL in it registers what follows the NUL.
         let warnings: Vec<&str> = warnings
@@ -63,7 +64,7 @@ pub(in crate::executor) fn record_registered(
             })
             .collect();
         if !warnings.is_empty() {
-            map.insert("warnings".into(), json!(warnings));
+            Arc::make_mut(map).insert("warnings".into(), json!(warnings));
         }
     }
     let tree = super::register::with_masks(&value, tree);
@@ -83,7 +84,10 @@ pub(in crate::executor) fn record_unrun(
     result: TaskResult,
 ) -> TaskResult {
     let mut registered = result.clone();
-    registered.0.entry("changed").or_insert(Value::Bool(false));
+    registered
+        .0
+        .entry("changed".into())
+        .or_insert(Value::Bool(false));
     registered
         .0
         .insert("exception".into(), Value::from("(traceback unavailable)"));
@@ -260,10 +264,13 @@ fn say_inventory_change(kind: &str, result: &mut TaskResult) {
         crate::value::json!({"text": format!("creating host via 'add_host': hostname={h}"), "level": 2})
     });
     if warned {
-        append(result, "warnings", Value::String(
-            "Invalid characters were found in group names but not replaced, use -vvvv to see details"
-                .into(),
-        ));
+        append(
+            result,
+            "warnings",
+            Value::from(
+                "Invalid characters were found in group names but not replaced, use -vvvv to see details",
+            ),
+        );
     }
     if let Some(line) = line {
         append(result, "_volant_display", line);
@@ -275,9 +282,9 @@ fn append(result: &mut TaskResult, key: &str, value: Value) {
     if let Value::Array(list) = result
         .0
         .entry(key.to_string())
-        .or_insert_with(|| Value::Array(Vec::new()))
+        .or_insert_with(|| Value::Array(Arc::default()))
     {
-        list.push(value);
+        Arc::make_mut(list).push(value);
     }
 }
 

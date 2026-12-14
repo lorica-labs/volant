@@ -53,8 +53,8 @@ fn agents() -> AgentSource {
 }
 
 fn local_host() -> Host {
-    let mut vars = serde_json::Map::new();
-    vars.insert("ansible_connection".to_string(), json!("local"));
+    let mut vars = volant::value::Map::new();
+    vars.insert("ansible_connection".to_string(), "local".into());
     Host {
         name: "localhost".to_string(),
         vars: vars.into(),
@@ -218,7 +218,7 @@ async fn wait_until(condition: impl Fn() -> bool) -> bool {
 }
 
 /// One task in a batch of its own, and its result.
-async fn run_one(link: &mut AgentLink, id: u64, task: Task) -> volant_protocol::TaskResult {
+async fn run_one(link: &mut AgentLink, id: u64, task: Task) -> volant::value::TaskResult {
     link.send(&ToAgent::RunBatch {
         id,
         tasks: vec![task],
@@ -262,7 +262,7 @@ async fn an_async_job_outlives_the_link_that_started_it() {
         },
     )
     .await;
-    assert_eq!(started.0["started"], json!(true), "{started:?}");
+    assert_eq!(started.0["started"], true, "{started:?}");
     let jid = started.0["ansible_job_id"].as_str().unwrap().to_string();
     drop(first);
     let mut second = transport.connect(&agents(), None).await.unwrap();
@@ -279,15 +279,15 @@ async fn an_async_job_outlives_the_link_that_started_it() {
     let mut finished = None;
     for id in 2..200 {
         let result = run_one(&mut second, id, status.clone()).await;
-        if result.0["finished"] == json!(true) {
+        if result.0["finished"] == true {
             finished = Some(result);
             break;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     let finished = finished.expect("the job never finished");
-    assert_eq!(finished.0["rc"], json!(0), "{finished:?}");
-    assert_eq!(finished.0["stdout"], json!("done"));
+    assert_eq!(finished.0["rc"], 0, "{finished:?}");
+    assert_eq!(finished.0["stdout"], "done");
     second.shutdown().await;
 }
 

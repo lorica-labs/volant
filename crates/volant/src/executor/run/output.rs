@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use crate::value::TaskResult;
 use crate::value::Value;
-use volant_protocol::{Task, TaskResult};
+use std::sync::Arc;
+use volant_protocol::Task;
 
 use crate::stats::Outcome;
 
@@ -16,11 +18,13 @@ pub(super) const TTY_KEY: &str = "_volant_tty";
 pub(super) fn give_terminals(tasks: &mut [Task], close: Option<String>) {
     for task in tasks {
         if let Some(marked) = task.args.remove(TTY_KEY)
-            && marked == Value::Bool(true)
+            && marked == serde_json::Value::Bool(true)
             && let Some(close) = &close
         {
-            task.args
-                .insert(TTY_KEY.into(), Value::String(close.clone()));
+            task.args.insert(
+                TTY_KEY.into(),
+                serde_json::Value::from(Value::from(close.clone())),
+            );
         }
     }
 }
@@ -54,7 +58,7 @@ pub(crate) fn drop_internal_keys(result: &mut TaskResult) {
         !key.starts_with("_volant_") && (!key.starts_with("_ansible_") || key == "_ansible_parsed")
     });
     if let Some(Value::Object(facts)) = result.0.get_mut("ansible_facts") {
-        facts.retain(|key, _| {
+        Arc::make_mut(facts).retain(|key, _| {
             !key.starts_with("discovered_interpreter_")
                 && !key.starts_with("ansible_discovered_interpreter_")
         });
@@ -114,7 +118,7 @@ pub(super) fn add_output_lines(result: &mut TaskResult) {
             Some(value) if python_falsy(value) => Vec::new(),
             _ => continue,
         };
-        result.0.insert(lines.to_string(), Value::Array(split));
+        result.0.insert(lines.to_string(), Value::from(split));
     }
 }
 
@@ -127,7 +131,7 @@ pub(super) fn add_output_lines(result: &mut TaskResult) {
 /// does a failed `raw`, which never goes through `_parse_returned_data`: `TaskExecutor._execute`
 /// normalises every task's final result the same way (`maybe_raise_on_result`).
 pub(super) fn summarise_exception(result: &mut TaskResult) {
-    let sent = result.0.remove("exception");
+    let sent = result.0.swap_remove("exception");
     let traceback = sent
         .clone()
         .filter(|sent| !python_falsy(sent) && sent.is_string())
@@ -413,7 +417,7 @@ pub(super) fn chain_cause(
         );
         result
             .0
-            .insert(crate::render::CHAIN_KEY.into(), Value::Array(chain));
+            .insert(crate::render::CHAIN_KEY.into(), Value::from(chain));
     }
     if let Some(mut links) = cause.and_then(verbose_segments)
         && links.len() > 1
@@ -435,7 +439,7 @@ pub(super) fn chain_cause(
         );
         result
             .0
-            .insert(crate::render::CHAIN_KEY.into(), Value::Array(chain));
+            .insert(crate::render::CHAIN_KEY.into(), Value::from(chain));
     }
 }
 

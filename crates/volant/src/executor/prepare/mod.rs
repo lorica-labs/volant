@@ -3,8 +3,8 @@
 
 use std::sync::Mutex;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 
 use crate::compile::Step;
@@ -114,7 +114,7 @@ pub(super) fn prepare(
     };
     // Measured on ansible-core 2.19.12: `environment` reads the task's layers as written,
     // outermost first, whatever a variable of that name holds, and renders their templates.
-    let environment = Value::Array(task.environment.clone());
+    let environment = Value::from(task.environment.clone());
     let origin = crate::tags::origin_described("the task's environment");
     let tree = crate::tags::uniform(&environment, origin, true);
     base.insert_tagged("environment".into(), environment, tree);
@@ -193,7 +193,7 @@ pub(super) fn prepare(
         Vec::new()
     };
     let list_value = (options.extended && options.allitems)
-        .then(|| Value::Array(list.iter().map(|v| (*v).clone()).collect()));
+        .then(|| Value::Array(list.iter().map(|v| (*v).clone()).collect::<Vec<_>>().into()));
     // The list of all the items is one value for the loop: an item reads it through
     // `ansible_loop.allitems`, see `ALLITEMS_KEY`.
     if let Some(all) = &list_value {
@@ -222,11 +222,11 @@ pub(super) fn prepare(
             vars.insert_tagged(options.loop_var.clone(), el.clone(), tree);
             vars.insert(
                 "ansible_loop_var".into(),
-                Value::String(options.loop_var.clone()),
+                Value::from(options.loop_var.clone()),
             );
             if let Some(name) = &task.index_var {
                 vars.insert(name.clone(), Value::from(index));
-                vars.insert("ansible_index_var".into(), Value::String(name.clone()));
+                vars.insert("ansible_index_var".into(), Value::from(name.clone()));
             }
             if options.extended {
                 let last = list.len() - 1;
@@ -247,9 +247,9 @@ pub(super) fn prepare(
                 // Its items are the loop's, so they are as much a managed host's as the
                 // loop variable is.
                 if items_from_host {
-                    vars.insert_from_host("ansible_loop".into(), Value::Object(ansible_loop));
+                    vars.insert_from_host("ansible_loop".into(), Value::from(ansible_loop));
                 } else {
-                    vars.insert("ansible_loop".into(), Value::Object(ansible_loop));
+                    vars.insert("ansible_loop".into(), Value::from(ansible_loop));
                 }
             }
             // Variables naming the loop variable could not resolve before it was bound. One of
@@ -464,7 +464,7 @@ pub(super) fn prepare(
 /// playbook's key order, `(item=[1, 'a', True, None])`, and bytes as `(item=b'abc')`.
 pub(super) fn display(v: &Value) -> String {
     match v {
-        Value::String(s) => crate::template::kept_repr(s).unwrap_or_else(|| s.clone()),
+        Value::String(s) => crate::template::kept_repr(s).unwrap_or_else(|| s.to_string()),
         other => python_repr(other),
     }
 }

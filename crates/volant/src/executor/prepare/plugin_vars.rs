@@ -19,12 +19,12 @@ use crate::vars::{Scope, VarStore};
 /// names the plugin may not render as templates: what a managed host sent. Every other value was
 /// written in the playbook or the inventory, which the reference trusts.
 fn mapping(mut vars: Map<String, Value>, trusted: impl Fn(&str) -> bool) -> Value {
-    if let Some(Value::Array(apart)) = vars.remove(crate::template::NOT_IN_VARS) {
+    if let Some(Value::Array(apart)) = vars.swap_remove(crate::template::NOT_IN_VARS) {
         for name in apart.iter().filter_map(Value::as_str) {
-            vars.remove(name);
+            vars.swap_remove(name);
         }
     }
-    vars.remove("hostvars");
+    vars.swap_remove("hostvars");
     let untrusted: Vec<&String> = vars.keys().filter(|name| !trusted(name)).collect();
     crate::value::json!({ "untrusted": untrusted, "vars": vars })
 }

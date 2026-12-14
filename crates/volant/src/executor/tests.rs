@@ -183,7 +183,7 @@ fn a_templated_hosts_renders_to_patterns(
     let inventory = crate::inventory::Inventory::load(&inventory).expect("the inventory loads");
     let extra: Map<String, Value> = extra
         .iter()
-        .map(|(k, v)| ((*k).to_string(), Value::String((*v).to_string())))
+        .map(|(k, v)| ((*k).to_string(), Value::String((*v).to_string().into())))
         .collect();
     let store = std::sync::Mutex::new(
         VarStore::new(

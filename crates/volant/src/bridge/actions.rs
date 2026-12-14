@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Action plugins, each run in a helper of the pool while it runs.
 
+use std::sync::Arc;
 use std::sync::MutexGuard;
 use std::time::Instant;
 
@@ -66,9 +67,9 @@ impl Bridge {
                 call.link.cloned().unwrap_or(Value::Null),
             ),
         ]);
-        let request = crate::template::json_text(&Value::Object(Map::from_iter([
+        let request = crate::template::json_text(&Value::from(Map::from_iter([
             ("id".to_string(), json!(id)),
-            ("action".to_string(), Value::Object(action)),
+            ("action".to_string(), Value::from(action)),
         ])));
         if request.len() > MAX_FRAME_LEN {
             self.lock_actions().idle.push(helper);
@@ -97,7 +98,8 @@ impl Bridge {
                 }
                 // The persistent process a task started is the host's until a reset ends it.
                 if let Ok(Value::Object(map)) = &mut outcome
-                    && let Some(Value::String(path)) = map.remove("_volant_socket")
+                    && let Some(Value::String(path)) =
+                        Arc::make_mut(map).swap_remove("_volant_socket")
                     && let Some(host) = host
                 {
                     self.note_socket(host, &path);

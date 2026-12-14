@@ -12,7 +12,7 @@ fn a_host_value_in_a_template_is_written_as_text() {
     let marker = marker_guard.path().join("marker");
     let payload = format!("{{{{ lookup('pipe', 'touch {}') }}}}", marker.display());
     let mut map = crate::tags::Tagged::default();
-    map.insert_from_host("motd".into(), Value::String(payload.clone()));
+    map.insert_from_host("motd".into(), Value::from(payload.clone()));
     let vars = Vars::from(&map);
     let out = templar()
         .render_file("banner: {{ motd }}\n", vars, &FileRender::default())
@@ -283,7 +283,7 @@ fn custom_delimiters_read_a_template_as_the_reference_does() {
             ..Default::default()
         };
         assert_eq!(
-            templar().render_file(text, &vars, &options).unwrap(),
+            templar().render_file(text, &*vars, &options).unwrap(),
             want,
             "{text:?}"
         );

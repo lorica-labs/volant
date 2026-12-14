@@ -336,13 +336,13 @@ impl Server {
             let server = store.server(&id);
             let fqcn = format!("{namespace}.{name}");
             let cached = server
-                .entry("modified")
+                .entry("modified".into())
                 .or_insert_with(|| json!({}))
                 .get(&fqcn)
                 .cloned();
             if cached.as_ref() != Some(&modified) {
                 server["modified"][&fqcn] = modified;
-                server.remove(&key);
+                server.swap_remove(&key);
                 store.save();
             }
         }

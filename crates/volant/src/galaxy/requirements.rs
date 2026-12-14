@@ -4,6 +4,7 @@
 //! `RoleRequirement.role_yaml_parse`, `Requirement.from_requirement_dict`).
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::value::Value;
 
@@ -69,7 +70,7 @@ pub fn read(path: &Path, old_format: bool, verbose: u8) -> Result<Requirements, 
                     "Expecting requirements file to be a dict with the key 'collections' that contains a list of collections to install",
                 ));
             }
-            for entry in &entries {
+            for entry in entries.iter() {
                 out.roles.extend(role_entry(entry, path, verbose)?);
             }
         }
@@ -113,9 +114,9 @@ fn load(path: &Path) -> anyhow::Result<Value> {
 /// character, nothing for a missing or empty value.
 fn items(value: Option<&Value>) -> Vec<Value> {
     match value {
-        Some(Value::Array(list)) => list.clone(),
-        Some(Value::String(s)) => s.chars().map(|c| Value::String(c.to_string())).collect(),
-        Some(Value::Object(map)) => map.keys().map(|k| Value::String(k.clone())).collect(),
+        Some(Value::Array(list)) => Arc::unwrap_or_clone(list.clone()),
+        Some(Value::String(s)) => s.chars().map(|c| Value::from(c.to_string())).collect(),
+        Some(Value::Object(map)) => map.keys().map(|k| Value::from(k.clone())).collect(),
         _ => Vec::new(),
     }
 }
@@ -286,7 +287,7 @@ pub fn collection(entry: &Value) -> Result<Collection, Failure> {
         Value::String(_) | Value::Null => {
             let mut map = crate::value::Map::new();
             map.insert("name".into(), entry.clone());
-            map
+            Arc::new(map)
         }
         other => {
             return Err(Failure::unexpected(&format!(
@@ -367,7 +368,7 @@ pub fn from_string(input: &str) -> Result<Collection, Failure> {
     } else {
         map.insert("name".into(), input.into());
     }
-    collection(&Value::Object(map))
+    collection(&Value::from(map))
 }
 
 fn not_resolvable(name: Option<&str>, source: Option<&str>) -> Failure {
@@ -450,7 +451,7 @@ fn pointed(s: &str) -> Kind {
 /// A scalar as Python's `str()` prints it.
 fn text(value: &Value) -> String {
     match value {
-        Value::String(s) => s.clone(),
+        Value::String(s) => s.to_string(),
         Value::Null => "None".into(),
         Value::Bool(true) => "True".into(),
         Value::Bool(false) => "False".into(),

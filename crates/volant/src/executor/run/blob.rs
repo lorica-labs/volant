@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
-use volant_protocol::{BatchOutcome, FromAgent, Task, TaskResult, ToAgent};
+use crate::value::{FromAgent, TaskResult};
+use volant_protocol::{BatchOutcome, Task, ToAgent};
 
 use crate::action_plugins::BlobBody;
 use crate::action_plugins::files::ON_DISK_LEN;
@@ -57,7 +59,7 @@ async fn place_blob<C: AgentChannel>(
     link: &mut C,
     host: &str,
     hash: &str,
-    frame: impl Future<Output = Result<std::sync::Arc<BlobFrame>, String>>,
+    frame: impl Future<Output = Result<Arc<BlobFrame>, String>>,
     staged: bool,
     logs: &mut Vec<String>,
 ) -> Result<bool, String> {
@@ -214,7 +216,7 @@ pub(super) async fn put_file_within<C: AgentChannel>(
         let over_pipe = link.memory().over_pipe();
         let frame = async move {
             let bytes = bytes.to_vec();
-            Ok(std::sync::Arc::new(if over_pipe {
+            Ok(Arc::new(if over_pipe {
                 BlobFrame::raw(bytes)
             } else {
                 BlobFrame::packed(bytes)

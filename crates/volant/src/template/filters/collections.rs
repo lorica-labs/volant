@@ -4,6 +4,7 @@
 
 use minijinja::value::{Kwargs, Rest, ValueKind};
 use minijinja::{Error, ErrorKind, Value};
+use std::sync::Arc;
 
 use super::{data, from_json_value, invalid};
 
@@ -42,7 +43,7 @@ pub(super) fn combine(first: Value, rest: Rest<Value>, kwargs: Kwargs) -> Result
     for term in std::iter::once(&first).chain(rest.iter()) {
         match data(term)? {
             crate::value::Value::Array(items) => {
-                dicts.extend(items.into_iter().filter(|v| !null(v)));
+                dicts.extend(Arc::unwrap_or_clone(items).into_iter().filter(|v| !null(v)));
             }
             v if !null(&v) => dicts.push(v),
             _ => {}
@@ -77,7 +78,12 @@ pub(super) fn combine(first: Value, rest: Rest<Value>, kwargs: Kwargs) -> Result
     });
     let mut out = dicts.next().unwrap_or_default();
     for other in dicts {
-        merge_into(&mut out, other, recursive, &list_merge);
+        merge_into(
+            Arc::make_mut(&mut out),
+            Arc::unwrap_or_clone(other),
+            recursive,
+            &list_merge,
+        );
     }
     Ok(from_json_value(crate::value::Value::Object(out)))
 }
@@ -91,17 +97,22 @@ pub(super) fn merge_into(
     for (k, v) in source {
         match (target.get_mut(&k), v) {
             (Some(crate::value::Value::Object(t)), crate::value::Value::Object(s)) if recursive => {
-                merge_into(t, s, recursive, list_merge);
+                merge_into(
+                    Arc::make_mut(t),
+                    Arc::unwrap_or_clone(s),
+                    recursive,
+                    list_merge,
+                );
             }
             (Some(crate::value::Value::Array(t)), crate::value::Value::Array(s))
                 if list_merge == "append" =>
             {
-                t.extend(s);
+                Arc::make_mut(t).extend(Arc::unwrap_or_clone(s));
             }
             (Some(crate::value::Value::Array(t)), crate::value::Value::Array(mut s))
                 if list_merge == "prepend" =>
             {
-                s.append(t);
+                Arc::make_mut(&mut s).append(Arc::make_mut(t));
                 *t = s;
             }
             // `_rp`, "remove present": what the lower list holds that the higher one also holds
@@ -109,11 +120,11 @@ pub(super) fn merge_into(
             (Some(crate::value::Value::Array(t)), crate::value::Value::Array(mut s))
                 if list_merge == "append_rp" || list_merge == "prepend_rp" =>
             {
-                t.retain(|z| !s.contains(z));
+                Arc::make_mut(t).retain(|z| !s.contains(z));
                 if list_merge == "append_rp" {
-                    t.append(&mut s);
+                    Arc::make_mut(t).append(Arc::make_mut(&mut s));
                 } else {
-                    s.append(t);
+                    Arc::make_mut(&mut s).append(Arc::make_mut(t));
                     *t = s;
                 }
             }
@@ -142,7 +153,7 @@ pub(super) fn dict2items(value: Value, kwargs: Kwargs) -> Result<Value, Error> {
         .unwrap_or_else(|| map.keys().map(|k| Value::from(k.as_str())).collect());
     let items: Vec<Value> = keys
         .into_iter()
-        .zip(map)
+        .zip(Arc::unwrap_or_clone(map))
         .map(|(k, (_, v))| {
             Value::from_pairs([
                 (Value::from(key_name.as_str()), k),
@@ -172,7 +183,7 @@ pub(super) fn items2dict(value: Value, kwargs: Kwargs) -> Result<Value, Error> {
     };
     let shown = crate::playbook::python_repr(&given);
     let mut out = crate::value::Map::new();
-    for item in items {
+    for item in items.iter() {
         let crate::value::Value::Object(map) = item else {
             return Err(invalid(format!(
                 "items2dict requires a list of dictionaries, got {shown} instead."
@@ -186,7 +197,7 @@ pub(super) fn items2dict(value: Value, kwargs: Kwargs) -> Result<Value, Error> {
         let key = key.as_str().map_or_else(|| key.to_string(), str::to_string);
         out.insert(key, value.clone());
     }
-    Ok(from_json_value(crate::value::Value::Object(out)))
+    Ok(from_json_value(crate::value::Value::from(out)))
 }
 
 #[derive(Clone, Copy)]
@@ -230,12 +241,15 @@ pub(super) fn flatten(value: Value, levels: Option<i64>, kwargs: Kwargs) -> Resu
     kwargs.assert_all_used()?;
     // Python iterates whatever it is given: the characters of a text, the keys of a mapping.
     let items = match data(&value)? {
-        crate::value::Value::Array(items) => items,
+        crate::value::Value::Array(items) => Arc::unwrap_or_clone(items),
         crate::value::Value::String(text) => text
             .chars()
-            .map(|c| crate::value::Value::String(c.to_string()))
-            .collect(),
-        crate::value::Value::Object(map) => map.into_iter().map(|(k, _)| k.into()).collect(),
+            .map(|c| crate::value::Value::from(c.to_string()))
+            .collect::<Vec<_>>(),
+        crate::value::Value::Object(map) => Arc::unwrap_or_clone(map)
+            .into_iter()
+            .map(|(k, _)| k.into())
+            .collect::<Vec<_>>(),
         _ => {
             return Err(invalid(format!(
                 "'{}' object is not iterable",
@@ -243,8 +257,10 @@ pub(super) fn flatten(value: Value, levels: Option<i64>, kwargs: Kwargs) -> Resu
             )));
         }
     };
-    Ok(from_json_value(crate::value::Value::Array(flatten_items(
-        items, levels, skip_nulls,
+    Ok(from_json_value(crate::value::Value::from(flatten_items(
+        Arc::unwrap_or_clone(Arc::new(items)),
+        levels,
+        skip_nulls,
     ))))
 }
 
@@ -260,10 +276,14 @@ pub(super) fn flatten_items(
         }
         match (element, levels) {
             (crate::value::Value::Array(inner), None) => {
-                out.extend(flatten_items(inner, None, skip_nulls));
+                out.extend(flatten_items(Arc::unwrap_or_clone(inner), None, skip_nulls));
             }
             (crate::value::Value::Array(inner), Some(n)) if n >= 1 => {
-                out.extend(flatten_items(inner, Some(n - 1), skip_nulls));
+                out.extend(flatten_items(
+                    Arc::unwrap_or_clone(inner),
+                    Some(n - 1),
+                    skip_nulls,
+                ));
             }
             (other, _) => out.push(other),
         }
@@ -314,21 +334,25 @@ pub(super) fn subelements(value: Value, path: Value, kwargs: Kwargs) -> Result<V
     let skip_missing: bool = kwargs.get::<Option<bool>>("skip_missing")?.unwrap_or(false);
     kwargs.assert_all_used()?;
     let elements = match data(&value)? {
-        Json::Object(map) => map.into_iter().map(|(_, v)| v).collect(),
+        Json::Object(map) => Arc::unwrap_or_clone(map)
+            .into_iter()
+            .map(|(_, v)| v)
+            .collect::<Vec<_>>()
+            .into(),
         Json::Array(items) => items,
         _ => return Err(invalid("obj must be a list of dicts or a nested dict")),
     };
     let keys = match data(&path)? {
         Json::Array(keys) => keys,
-        Json::String(text) => text.split('.').map(|k| Json::String(k.into())).collect(),
+        Json::String(text) => text.split('.').map(Json::from).collect::<Vec<_>>().into(),
         _ => return Err(invalid("subelements must be a list or a string")),
     };
     let mut out = Vec::new();
-    for element in elements {
+    for element in Arc::unwrap_or_clone(elements) {
         let mut values = element.clone();
-        for key in &keys {
+        for key in keys.iter() {
             let next = match (&values, key) {
-                (Json::Object(map), Json::String(k)) => map.get(k).cloned().ok_or(true),
+                (Json::Object(map), Json::String(k)) => map.get(k.as_str()).cloned().ok_or(true),
                 (Json::Array(items), Json::Number(n)) => n
                     .as_u64()
                     .and_then(|i| items.get(usize::try_from(i).ok()?).cloned())
@@ -338,7 +362,7 @@ pub(super) fn subelements(value: Value, path: Value, kwargs: Kwargs) -> Result<V
             values = match next {
                 Ok(found) => found,
                 Err(true) if skip_missing => {
-                    values = Json::Array(Vec::new());
+                    values = Json::Array(Arc::default());
                     break;
                 }
                 Err(true) => {
@@ -364,7 +388,7 @@ pub(super) fn subelements(value: Value, path: Value, kwargs: Kwargs) -> Result<V
                 python_repr(&values)
             )));
         };
-        for one in found {
+        for one in Arc::unwrap_or_clone(found) {
             let pair = vec![from_json_value(element.clone()), from_json_value(one)];
             out.push(Value::from(minijinja::value::Tuple::from(pair)));
         }

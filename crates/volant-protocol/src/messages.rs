@@ -141,7 +141,7 @@ pub enum ToAgent {
 /// Agent to controller.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum FromAgent {
+pub enum FromAgent<R = TaskResult> {
     Ready {
         protocol: u32,
         version: String,
@@ -166,7 +166,7 @@ pub enum FromAgent {
     TaskResult {
         batch: u64,
         index: usize,
-        result: TaskResult,
+        result: R,
         /// How the agent ran the task and how long it took. Absent from an older agent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ran: Option<Ran>,
@@ -358,128 +358,140 @@ pub struct PythonPayload {
 #[serde(transparent)]
 pub struct TaskResult(pub Map<String, Value>);
 
-impl TaskResult {
-    /// ansible-core 2.19.12's rule, measured: `changed` decides by Python truthiness, so
-    /// `"yes"`, `"false"` and `1` report `changed:` and `0`, `null`, `""` and `[]` do not. The
-    /// value is registered as the module wrote it (`r.changed` reads `yes`), so nothing here
-    /// rewrites it; `changed_when` does, with a boolean.
-    pub fn changed(&self) -> bool {
-        self.0.get("changed").is_some_and(truthy)
-    }
+/// The reading of a result's `changed`, `failed` and `skipped`, and the results made here, for
+/// this crate's [`TaskResult`] and for the controller's, which holds its own values. The type
+/// is `$result(pub Map)`, and `Value` and `Map` are the ones in scope where this is used.
+#[macro_export]
+#[doc(hidden)]
+macro_rules! task_result {
+    ($result:ident) => {
+        impl $result {
+            /// ansible-core 2.19.12's rule, measured: `changed` decides by Python truthiness, so
+            /// `"yes"`, `"false"` and `1` report `changed:` and `0`, `null`, `""` and `[]` do not. The
+            /// value is registered as the module wrote it (`r.changed` reads `yes`), so nothing here
+            /// rewrites it; `changed_when` does, with a boolean.
+            pub fn changed(&self) -> bool {
+                self.0.get("changed").is_some_and(truthy)
+            }
 
-    /// By Python truthiness, as `changed` and `failed` are: measured on ansible-core 2.19.12, a
-    /// module printing `skipped: "yes"` shows `skipping:`, `r is skipped` is `true` and the recap
-    /// counts `skipped=1`.
-    pub fn skipped(&self) -> bool {
-        self.0.get("skipped").is_some_and(truthy)
-    }
+            /// By Python truthiness, as `changed` and `failed` are: measured on ansible-core 2.19.12, a
+            /// module printing `skipped: "yes"` shows `skipping:`, `r is skipped` is `true` and the recap
+            /// counts `skipped=1`.
+            pub fn skipped(&self) -> bool {
+                self.0.get("skipped").is_some_and(truthy)
+            }
 
-    /// ansible-core 2.19.12's rule, measured: a present `failed` decides by Python truthiness
-    /// (`"yes"` and `"false"` fail, `0`, `null`, `""` and `[]` do not), and only when it is
-    /// absent does `rc` decide, failing on anything present but `0` or `"0"` - `null`, `"2"`,
-    /// `""` and `true` fail, `0.0` and `false` (both equal to `0` in Python) do not.
-    /// `failed_when: false` can rescue a non-zero `rc`.
-    pub fn failed(&self) -> bool {
-        match self.0.get("failed") {
-            Some(value) => truthy(value),
-            None => match self.0.get("rc") {
-                None => false,
-                Some(Value::Number(n)) => n.as_f64() != Some(0.0),
-                Some(Value::Bool(b)) => *b,
-                Some(Value::String(s)) => s != "0",
-                Some(_) => true,
-            },
+            /// ansible-core 2.19.12's rule, measured: a present `failed` decides by Python truthiness
+            /// (`"yes"` and `"false"` fail, `0`, `null`, `""` and `[]` do not), and only when it is
+            /// absent does `rc` decide, failing on anything present but `0` or `"0"` - `null`, `"2"`,
+            /// `""` and `true` fail, `0.0` and `false` (both equal to `0` in Python) do not.
+            /// `failed_when: false` can rescue a non-zero `rc`.
+            pub fn failed(&self) -> bool {
+                match self.0.get("failed") {
+                    Some(value) => truthy(value),
+                    None => match self.0.get("rc") {
+                        None => false,
+                        Some(Value::Number(n)) => n.as_f64() != Some(0.0),
+                        Some(Value::Bool(b)) => *b,
+                        Some(Value::String(s)) => s.as_str() != "0",
+                        Some(_) => true,
+                    },
+                }
+            }
+
+            /// Whether this result fails its task, as ansible-core 2.19.12's `TaskResult.is_failed`
+            /// reads it: `failed_when_result` decides when the result carries one, and `failed` only
+            /// otherwise. The two differ on a result whose `until` ran out of retries: the executor sets
+            /// `failed: true` on it after `failed_when` ran, so `failed_when: false` leaves a result that
+            /// registers as failed and a task that passed. `failed` stays what `r is failed` reads.
+            pub fn is_failed(&self) -> bool {
+                self.is_failed_among(self.0.contains_key(FAILED_WHEN_RESULT))
+            }
+
+            /// [`Self::is_failed`] for a result among a loop's: `decided` says whether one of them carries
+            /// `failed_when_result` ([`failed_when_decides`]). When one does, only those decide for the
+            /// task, and an item that failed without one does not fail it. Measured on ansible-core
+            /// 2.19.12: a loop whose first item exhausted its retries under `failed_when: false` and whose
+            /// second failed to render `retries` prints `failed:` for the second and passes the task.
+            pub fn is_failed_among(&self, decided: bool) -> bool {
+                if decided {
+                    self.0.get(FAILED_WHEN_RESULT).is_some_and(truthy)
+                } else {
+                    self.failed()
+                }
+            }
+
+            /// Makes a result that counts as failed say `failed: true`, which is what the reference
+            /// registers for one: measured, `failed: "yes"` and `failed: 1` both register `True`, while a
+            /// falsy `failed` (`0`, `null`) is kept as the module wrote it.
+            pub fn settle_failed(&mut self) {
+                let failed = self.failed();
+                if failed || !self.0.contains_key("failed") {
+                    self.0.insert("failed".into(), Value::Bool(failed));
+                }
+            }
+
+            pub fn failed_with(msg: impl Into<String>) -> Self {
+                let mut map = Map::new();
+                map.insert("failed".into(), Value::Bool(true));
+                let msg: String = msg.into();
+                map.insert("msg".into(), Value::from(msg));
+                Self(map)
+            }
+
+            /// A task that ran out of its `timeout:` keyword, on the agent or on the controller.
+            /// Measured on ansible-core 2.19.12, for `command` and for `pause` alike: no `cmd`, no
+            /// `rc`/`stdout`/`stderr` (the reference drops those too, even when the command had already
+            /// produced output), and no `timedout.frame` (an Ansible-internal traceback hint there is
+            /// nothing here to reproduce).
+            pub fn timed_out(seconds: u64) -> Self {
+                let mut map = Map::new();
+                map.insert("changed".into(), Value::Bool(false));
+                map.insert("failed".into(), Value::Bool(true));
+                map.insert(
+                    "msg".into(),
+                    Value::from(format!("Task failed: Timed out after {seconds} second(s).")),
+                );
+                // `frame` is the reference's own, measured on a module and a controller-side action
+                // alike: there is no Python frame to point at here either.
+                let mut timedout = Map::new();
+                timedout.insert(
+                    "frame".into(),
+                    Value::from(
+                        "Configure `DISPLAY_TRACEBACK` to see a traceback on timeout errors.",
+                    ),
+                );
+                timedout.insert("period".into(), Value::from(seconds));
+                map.insert("timedout".into(), Value::from(timedout));
+                Self(map)
+            }
         }
-    }
 
-    /// Whether this result fails its task, as ansible-core 2.19.12's `TaskResult.is_failed`
-    /// reads it: `failed_when_result` decides when the result carries one, and `failed` only
-    /// otherwise. The two differ on a result whose `until` ran out of retries: the executor sets
-    /// `failed: true` on it after `failed_when` ran, so `failed_when: false` leaves a result that
-    /// registers as failed and a task that passed. `failed` stays what `r is failed` reads.
-    pub fn is_failed(&self) -> bool {
-        self.is_failed_among(self.0.contains_key(FAILED_WHEN_RESULT))
-    }
+        const FAILED_WHEN_RESULT: &str = "failed_when_result";
 
-    /// [`Self::is_failed`] for a result among a loop's: `decided` says whether one of them carries
-    /// `failed_when_result` ([`failed_when_decides`]). When one does, only those decide for the
-    /// task, and an item that failed without one does not fail it. Measured on ansible-core
-    /// 2.19.12: a loop whose first item exhausted its retries under `failed_when: false` and whose
-    /// second failed to render `retries` prints `failed:` for the second and passes the task.
-    pub fn is_failed_among(&self, decided: bool) -> bool {
-        if decided {
-            self.0.get(FAILED_WHEN_RESULT).is_some_and(truthy)
-        } else {
-            self.failed()
+        /// Whether one of a task's results carries `failed_when_result`, which then decides for all of
+        /// them: see `is_failed_among` on the result.
+        pub fn failed_when_decides<'a>(results: impl IntoIterator<Item = &'a $result>) -> bool {
+            results
+                .into_iter()
+                .any(|r| r.0.contains_key(FAILED_WHEN_RESULT))
         }
-    }
 
-    /// Makes a result that counts as failed say `failed: true`, which is what the reference
-    /// registers for one: measured, `failed: "yes"` and `failed: 1` both register `True`, while a
-    /// falsy `failed` (`0`, `null`) is kept as the module wrote it.
-    pub fn settle_failed(&mut self) {
-        let failed = self.failed();
-        if failed || !self.0.contains_key("failed") {
-            self.0.insert("failed".into(), Value::Bool(failed));
+        /// Python's truthiness of a JSON value, which is how the reference reads a result's `failed`.
+        fn truthy(value: &Value) -> bool {
+            match value {
+                Value::Null => false,
+                Value::Bool(b) => *b,
+                Value::Number(n) => n.as_f64() != Some(0.0),
+                Value::String(s) => !s.is_empty(),
+                Value::Array(a) => !a.is_empty(),
+                Value::Object(o) => !o.is_empty(),
+            }
         }
-    }
-
-    pub fn failed_with(msg: impl Into<String>) -> Self {
-        let mut map = Map::new();
-        map.insert("failed".into(), Value::Bool(true));
-        map.insert("msg".into(), Value::String(msg.into()));
-        Self(map)
-    }
-
-    /// A task that ran out of its `timeout:` keyword, on the agent or on the controller.
-    /// Measured on ansible-core 2.19.12, for `command` and for `pause` alike: no `cmd`, no
-    /// `rc`/`stdout`/`stderr` (the reference drops those too, even when the command had already
-    /// produced output), and no `timedout.frame` (an Ansible-internal traceback hint there is
-    /// nothing here to reproduce).
-    pub fn timed_out(seconds: u64) -> Self {
-        let mut map = Map::new();
-        map.insert("changed".into(), Value::Bool(false));
-        map.insert("failed".into(), Value::Bool(true));
-        map.insert(
-            "msg".into(),
-            Value::String(format!("Task failed: Timed out after {seconds} second(s).")),
-        );
-        // `frame` is the reference's own, measured on a module and a controller-side action
-        // alike: there is no Python frame to point at here either.
-        let mut timedout = Map::new();
-        timedout.insert(
-            "frame".into(),
-            Value::String(
-                "Configure `DISPLAY_TRACEBACK` to see a traceback on timeout errors.".into(),
-            ),
-        );
-        timedout.insert("period".into(), Value::from(seconds));
-        map.insert("timedout".into(), Value::Object(timedout));
-        Self(map)
-    }
+    };
 }
 
-const FAILED_WHEN_RESULT: &str = "failed_when_result";
-
-/// Whether one of a task's results carries `failed_when_result`, which then decides for all of
-/// them: see [`TaskResult::is_failed_among`].
-pub fn failed_when_decides<'a>(results: impl IntoIterator<Item = &'a TaskResult>) -> bool {
-    results
-        .into_iter()
-        .any(|r| r.0.contains_key(FAILED_WHEN_RESULT))
-}
-
-/// Python's truthiness of a JSON value, which is how the reference reads a result's `failed`.
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64() != Some(0.0),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    }
-}
+task_result!(TaskResult);
 
 #[cfg(test)]
 mod tests;

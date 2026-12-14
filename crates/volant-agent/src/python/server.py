@@ -648,6 +648,8 @@ def run_child(request, blob, loader, basic, spec, out_w, err_w, timing_w, forked
             module_fqn=request["module_fqn"],
             modlib_path=blob,
             extensions=request.get("extensions", {}),
+            # What the module masks in its own log and does not report back as new.
+            secrets=frozenset(request.get("secrets") or ()),
         )
     except SystemExit as exit_:
         # What the interpreter itself does with each form: an integer is the status, no argument

@@ -760,6 +760,7 @@ fn python_task(union: &str, file: &str) -> Task {
             profile: "legacy".into(),
             rlimit_nofile: 0,
             extensions: Map::new(),
+            secrets: Vec::new(),
             interpreter: PYTHON.into(),
         }),
         files: vec![StagedFile {
@@ -777,7 +778,7 @@ fn build_payload(body: &str) -> Vec<u8> {
     const BUILD: &str = r##"
 import base64, io, sys, zipfile
 
-loader = 'import json, sys\n\n\ndef run_module(json_params, profile, module_fqn, modlib_path, extensions):\n    args = json.loads(json_params)["ANSIBLE_MODULE_ARGS"]' + sys.argv[1]
+loader = 'import json, sys\n\n\ndef run_module(json_params, profile, module_fqn, modlib_path, extensions, secrets):\n    args = json.loads(json_params)["ANSIBLE_MODULE_ARGS"]' + sys.argv[1]
 buf = io.BytesIO()
 archive = zipfile.ZipFile(buf, "w")
 for name in [

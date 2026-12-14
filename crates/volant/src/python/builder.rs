@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::io::{BufReader, Read, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 
+use crate::value::Value;
 use anyhow::{Context, bail};
-use serde_json::Value;
 use volant_protocol::frame::{read_frame, write_frame};
 
 use super::module_path::module_path;
@@ -161,7 +161,7 @@ impl PythonBuilder {
             ask(
                 stdin,
                 self.stdout.as_mut().expect("stdout is read here"),
-                &serde_json::json!({ "plugin_dirs": dirs, "module_path": module_path }),
+                &crate::value::json!({ "plugin_dirs": dirs, "module_path": module_path }),
                 "add the plugin directories",
             )?;
         }
@@ -284,7 +284,7 @@ pub(super) fn exchange<W: Write, R: Read>(
     let answer = ask(
         to,
         from,
-        &serde_json::json!({ "modules": modules }),
+        &crate::value::json!({ "modules": modules }),
         "build the modules",
     )?;
     let zip_b64 = answer
@@ -375,7 +375,7 @@ pub(super) fn resolve_exchange<W: Write, R: Read>(
     let answer = ask(
         to,
         from,
-        &serde_json::json!({ "resolve": modules }),
+        &crate::value::json!({ "resolve": modules }),
         "resolve the modules",
     )?;
     let answers = answer
@@ -434,7 +434,7 @@ pub(crate) fn resolved_from(asked: &str, value: &Value) -> anyhow::Result<Resolv
 /// [`resolved_from`] the other way.
 pub(crate) fn resolved_json(resolved: &Resolved) -> Value {
     match resolved {
-        Resolved::Module { fqcn, collection } => serde_json::json!({
+        Resolved::Module { fqcn, collection } => crate::value::json!({
             "module": fqcn,
             "collection": collection.as_ref().map(|(name, version)| [name, version]),
         }),
@@ -442,13 +442,13 @@ pub(crate) fn resolved_json(resolved: &Resolved) -> Value {
             fqcn,
             with_module,
             raw_params,
-        } => serde_json::json!({
+        } => crate::value::json!({
             "action_plugin": fqcn,
             "with_module": with_module,
             "raw_params": raw_params,
         }),
-        Resolved::Unusable { reason } => serde_json::json!({ "unusable": reason }),
-        Resolved::Missing { collection } => serde_json::json!({ "missing": collection }),
+        Resolved::Unusable { reason } => crate::value::json!({ "unusable": reason }),
+        Resolved::Missing { collection } => crate::value::json!({ "missing": collection }),
     }
 }
 

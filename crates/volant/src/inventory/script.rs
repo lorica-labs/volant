@@ -2,7 +2,7 @@
 //! The `script` inventory plugin: an executable run with `--list`, and with `--host` for each
 //! host when it gives no `_meta.hostvars`.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::{Inventory, InventoryPlugin, ParseCx, PluginError, Source, ini, verify};
 

@@ -11,7 +11,7 @@
 
 use std::path::PathBuf;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::choose::remote_tmp_of;
 use super::defaults::{ConnectionDefaults, ConnectionKeywords};

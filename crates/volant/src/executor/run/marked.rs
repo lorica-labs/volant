@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The error markers and warnings of a `debug: var` whose value did not render.
 
-use serde_json::Value;
+use crate::value::Value;
 use volant_protocol::TaskResult;
 
 use super::argspec::action_name;

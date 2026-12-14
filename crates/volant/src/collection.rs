@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use crate::bridge::{Bridge, BridgeError, PluginKind};
 use crate::compile::{Compiled, Handler, Step};

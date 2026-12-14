@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use crate::playbook::{Apply, PlayTask, TaskFileRefused};
 use crate::roles::{RoleEntry, RoleVars};
@@ -38,7 +38,7 @@ impl IncludeRequest {
     /// part of it because two hosts handing the same file different values are two different
     /// expansions, whatever the line would read.
     pub fn key(&self) -> String {
-        serde_json::json!({
+        crate::value::json!({
             "what": &self.what,
             "vars": sorted(&self.vars.values),
             "label": &self.label,
@@ -372,7 +372,7 @@ pub(crate) fn role_identity(entry: &RoleEntry, vars: &Map<String, Value>) -> Str
     // ansible-core 2.19.12 with the `roles` target's `end_role.yml`. A role of `roles:` does not
     // count, measured as well.
     let (name, identity) = super::builder::identity_with(entry, vars);
-    format!("include {}", serde_json::json!([name, identity]))
+    format!("include {}", crate::value::json!([name, identity]))
 }
 
 /// A boolean option of a role statement: `public`, `allow_duplicates` or `rolespec_validate`.

@@ -13,7 +13,7 @@ mod shell;
 
 use std::time::Duration;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::agent::{AgentLink, AgentSource};
 use crate::spawn::SpawnAlone as _;
@@ -187,7 +187,7 @@ impl SsmTarget {
     /// The local command that starts the session and carries it: the controller's Python with
     /// boto3, which becomes `session-manager-plugin`.
     fn starter(&self, python: &str) -> tokio::process::Command {
-        let options = serde_json::json!({
+        let options = crate::value::json!({
             "instance": self.instance,
             "region": self.region,
             "profile": self.profile,

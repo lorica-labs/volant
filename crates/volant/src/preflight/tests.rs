@@ -178,7 +178,7 @@ fn the_modules_this_release_runs_are_admitted(
     let TaskOrBlock::Task(task) = &pb.plays[0].tasks[0] else {
         panic!("a task");
     };
-    assert_eq!(task.args.get("name"), Some(&serde_json::json!("bash")));
+    assert_eq!(task.args.get("name"), Some(&crate::value::json!("bash")));
     if [
         "setup",
         "package_facts",
@@ -231,7 +231,7 @@ fn collection_modules_are_set_aside_and_the_controllers_answers_refused() {
             module_fqn: "fqn".into(),
             profile: "legacy".into(),
             rlimit_nofile: 0,
-            extensions: serde_json::Map::new(),
+            extensions: crate::value::Map::new(),
             core: false,
         };
         let union = crate::python::Union {
@@ -313,7 +313,7 @@ fn collection_modules_are_set_aside_and_the_controllers_answers_refused() {
                         module_fqn: format!("fqn.{k}"),
                         profile: "legacy".into(),
                         rlimit_nofile: 0,
-                        extensions: serde_json::Map::new(),
+                        extensions: crate::value::Map::new(),
                         core: true,
                     },
                 )

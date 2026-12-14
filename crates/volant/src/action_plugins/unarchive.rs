@@ -18,7 +18,7 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::TaskResult;
 
 use super::copy::{failing_with, stat, stat_of};

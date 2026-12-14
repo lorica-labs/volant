@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::value::{Map, Value};
 use anyhow::bail;
-use serde_json::{Map, Value};
 use volant_protocol::modules::short_name;
 
 use crate::playbook::{Block, PlayTask, TaskOrBlock};
@@ -59,7 +59,7 @@ pub(super) fn identity(entry: &RoleEntry) -> (String, Value) {
 pub(super) fn identity_with(entry: &RoleEntry, vars: &Map<String, Value>) -> (String, Value) {
     (
         entry.name.clone(),
-        serde_json::json!({
+        crate::value::json!({
             "params": sorted(&entry.params),
             "vars": sorted(vars),
             "when": entry.keywords.when,

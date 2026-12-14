@@ -5,7 +5,7 @@
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
-use serde_json::json;
+use crate::value::json;
 
 use crate::agent::AgentSource;
 use crate::inventory::Host;

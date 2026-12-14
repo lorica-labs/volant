@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Keyword helpers and the module tables the parser consults.
 
+use crate::value::Value;
 use anyhow::bail;
 use saphyr::{Scalar, Yaml};
-use serde_json::Value;
 use volant_protocol::modules::{import_module, include_module, local, native, short_name};
 
 use crate::yaml::{as_bool, field, to_json};
@@ -83,7 +83,7 @@ pub(crate) fn names_no_action(module: &str) -> bool {
 pub(super) fn kv_args<'a>(
     task: &'a Yaml<'a>,
     action: &Yaml,
-    given: &serde_json::Map<String, Value>,
+    given: &crate::value::Map<String, Value>,
 ) -> Option<&'a Yaml<'a>> {
     let keyword = field(task, "args")?;
     let keys: std::collections::BTreeSet<&str> = given

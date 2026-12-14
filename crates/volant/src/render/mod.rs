@@ -85,7 +85,7 @@ pub struct Renderer {
     minimal: Option<String>,
     /// What the `minimal` callback prints for an ad hoc `include_tasks` or `include_role` in
     /// place of `included:`: the statement's own result, once per host, and the hosts shown it.
-    minimal_include: Option<serde_json::Map<String, serde_json::Value>>,
+    minimal_include: Option<crate::value::Map<String, crate::value::Value>>,
     include_shown: std::collections::HashSet<String>,
     /// `result_format = yaml`: a result is dumped as YAML rather than JSON.
     yaml: bool,
@@ -254,7 +254,7 @@ impl Renderer {
     }
 
     /// The result an ad hoc include shows under the `minimal` callback, see `included`.
-    pub fn set_minimal_include(&mut self, result: serde_json::Map<String, serde_json::Value>) {
+    pub fn set_minimal_include(&mut self, result: crate::value::Map<String, crate::value::Value>) {
         self.minimal_include = Some(result);
     }
 

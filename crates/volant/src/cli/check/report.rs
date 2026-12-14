@@ -3,7 +3,7 @@
 
 use std::fmt::Write;
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 /// Why a playbook is not `ready`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -168,7 +168,7 @@ pub(super) fn render_template_at(
         None,
     );
     // The lookup renders no destination, which the reference leaves `None`.
-    map.insert("template_destpath".into(), serde_json::Value::Null, None);
+    map.insert("template_destpath".into(), crate::value::Value::Null, None);
     for (name, value) in crate::template::file_vars(path) {
         map.insert(name.into(), value, None);
     }
@@ -185,7 +185,7 @@ pub(super) fn render_template_at(
     // answer first from its own layer.
     let facts = facts.map(|f| {
         if named.iter().any(|k| f.contains_key(*k)) {
-            let mut f = serde_json::Map::clone(f);
+            let mut f = crate::value::Map::clone(f);
             named.iter().for_each(|k| {
                 f.shift_remove(*k);
             });

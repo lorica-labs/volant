@@ -2,7 +2,7 @@
 //! The tagged form ansible-core caches a fact in, and the tags read back from it: `Origin` and
 //! `TrustedAsTemplate`, the two a `set_fact` value carries.
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 use crate::tags::{Children, TagSet, TagSetId, TagTree};
 

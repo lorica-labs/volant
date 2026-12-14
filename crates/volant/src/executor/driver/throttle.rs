@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::compile::{Step, StepKind};
 use crate::executor::prepare::{Gate, Prepared, undefined_name};
@@ -113,7 +113,7 @@ pub(super) fn causes(task: &PlayTask, message: &str) -> Option<Value> {
         return crate::executor::prepare::undefined::finalization_causes(task, message);
     };
     let at = task.throttle.as_ref().and_then(|t| t.origin.as_ref());
-    Some(serde_json::json!([
+    Some(crate::value::json!([
         crate::render::cause("Error processing keyword 'throttle'.", at, None),
         crate::render::cause(sentence, at, None)
     ]))

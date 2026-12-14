@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
+use crate::value::{Value, json};
 use rstest::rstest;
-use serde_json::{Value, json};
 
 use super::{PLUGINS, ParamikoSettings};
 use crate::transport::{ConnectionDefaults, ConnectionKeywords, SshTarget, Transport};
@@ -199,7 +199,7 @@ fn the_settings_apply_when_the_host_is_silent() {
 /// `ansible.builtin.paramiko` loads nothing in ansible-core 2.19.12, so it stays refused.
 #[test]
 fn the_name_ansible_core_does_not_load_is_refused() {
-    let mut vars = serde_json::Map::new();
+    let mut vars = crate::value::Map::new();
     vars.insert(
         "ansible_connection".into(),
         json!("ansible.builtin.paramiko"),

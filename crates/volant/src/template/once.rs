@@ -3,8 +3,8 @@
 
 use std::borrow::Cow;
 
+use crate::value::Value;
 use minijinja::syntax::SyntaxConfig;
-use serde_json::Value;
 
 use super::file::trailing_newlines;
 use super::missing::named;

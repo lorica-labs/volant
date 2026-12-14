@@ -2,8 +2,8 @@
 
 use super::*;
 
+use crate::value::json;
 use rstest::rstest;
-use serde_json::json;
 use volant_protocol::LogLevel;
 
 fn result_frame(body: &str) -> Vec<u8> {

@@ -129,16 +129,16 @@ impl<'a> ParseCx<'a> {
     /// A templar for the Jinja text in `config`. It reaches the Python helper only when that text
     /// names a filter or test the engine lacks: starting the helper is not free, and a config of
     /// core filters must not start it. Names passed as strings (`map('f')`) are not looked for.
-    pub fn templar_for(&self, base: PathBuf, config: &serde_json::Value) -> Templar {
+    pub fn templar_for(&self, base: PathBuf, config: &crate::value::Value) -> Templar {
         static NAMES: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(r"\|\s*([A-Za-z_][\w.]*)|\bis\s+(?:not\s+)?([A-Za-z_][\w.]*)")
                 .expect("static regex")
         });
-        fn strings<'v>(value: &'v serde_json::Value, out: &mut Vec<&'v str>) {
+        fn strings<'v>(value: &'v crate::value::Value, out: &mut Vec<&'v str>) {
             match value {
-                serde_json::Value::String(s) => out.push(s),
-                serde_json::Value::Array(a) => a.iter().for_each(|v| strings(v, out)),
-                serde_json::Value::Object(o) => o.values().for_each(|v| strings(v, out)),
+                crate::value::Value::String(s) => out.push(s),
+                crate::value::Value::Array(a) => a.iter().for_each(|v| strings(v, out)),
+                crate::value::Value::Object(o) => o.values().for_each(|v| strings(v, out)),
                 _ => {}
             }
         }

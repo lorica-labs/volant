@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::{VarStore, omit_token};
 /// An inventory name without its domain, which is what `inventory_hostname_short` reports.
@@ -130,5 +130,5 @@ fn parse_ansible_version() -> Value {
         parts.next().unwrap_or(0),
         parts.next().unwrap_or(0),
     );
-    serde_json::json!({ "full": full, "major": major, "minor": minor, "revision": revision, "string": full })
+    crate::value::json!({ "full": full, "major": major, "minor": minor, "revision": revision, "string": full })
 }

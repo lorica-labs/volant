@@ -6,8 +6,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::value::{Map, Value};
 use minijinja::value::{Enumerator, Object};
-use serde_json::{Map, Value};
 
 mod held;
 mod hostvars;

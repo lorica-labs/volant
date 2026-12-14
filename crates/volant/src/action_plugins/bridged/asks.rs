@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 

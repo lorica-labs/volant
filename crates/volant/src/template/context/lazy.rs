@@ -6,8 +6,8 @@
 use std::cell::RefCell;
 use std::sync::{Arc, Weak};
 
+use crate::value::Value;
 use minijinja::value::{Enumerator, Object, ObjectRepr};
-use serde_json::Value;
 
 use super::Context;
 use crate::tags::TagTree;

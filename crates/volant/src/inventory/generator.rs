@@ -2,7 +2,7 @@
 //! The `generator` inventory plugin of ansible-core 2.19.12: one host for each combination of
 //! its layers, named by a template, under the chain of parent groups the config describes.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::auto::failed;
 use super::constructed::{invalid_chars_report, py_str, read_config, reason, verify_config};

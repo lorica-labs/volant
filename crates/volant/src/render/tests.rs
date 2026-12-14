@@ -2,8 +2,8 @@
 use super::excerpt::annotated_lines;
 use super::*;
 use crate::stats::{CustomStats, Outcome, Stats};
+use crate::value::json;
 use rstest::rstest;
-use serde_json::json;
 use std::sync::{Arc, Mutex};
 use volant_protocol::TaskResult;
 
@@ -161,7 +161,7 @@ fn shorten_is_textwrap_shorten(#[case] text: &str, #[case] width: usize, #[case]
     assert_eq!(shorten(text, width), want);
 }
 
-fn result(v: serde_json::Value) -> TaskResult {
+fn result(v: crate::value::Value) -> TaskResult {
     TaskResult(v.as_object().unwrap().clone())
 }
 
@@ -360,7 +360,7 @@ fn banners_recap_and_status_lines() {
 fn a_result_prints_the_reference_line(
     #[case] verbosity: u8,
     #[case] outcome: Outcome,
-    #[case] body: serde_json::Value,
+    #[case] body: crate::value::Value,
     #[case] item: Option<&str>,
     #[case] dump: Dump,
     #[case] censored: bool,
@@ -447,7 +447,7 @@ CUSTOM STATS: {}
 #[case::empty_list(json!({"changed": true, "diff": [], "_volant_diff": true}))]
 #[case::unchanged(json!({"changed": false, "diff": {"before": {}, "after": {}}, "_volant_diff": true}))]
 #[case::not_asked(json!({"changed": true, "diff": {"before": "a", "after": "b"}}))]
-fn no_diff_starts_no_helper(#[case] result: serde_json::Value) {
+fn no_diff_starts_no_helper(#[case] result: crate::value::Value) {
     let starts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = Arc::clone(&starts);
     let bridge = crate::bridge::Bridge::with_start(Box::new(move || {
@@ -493,7 +493,7 @@ fn a_banner_waits_for_a_line_that_shows(
             r.result(
                 "h",
                 outcome,
-                &TaskResult(serde_json::Map::new()),
+                &TaskResult(crate::value::Map::new()),
                 None,
                 Dump::No,
                 false,
@@ -525,10 +525,10 @@ fn the_banner_arguments_follow_the_task() {
 /// a result of megabytes held up to twice its text while the line was printed.
 #[test]
 fn a_large_body_is_dumped_into_a_buffer_its_size() {
-    let lines: Vec<serde_json::Value> = (0..100_000)
-        .map(|n| serde_json::Value::String(format!("line {n} of the output of a command")))
+    let lines: Vec<crate::value::Value> = (0..100_000)
+        .map(|n| crate::value::Value::String(format!("line {n} of the output of a command")))
         .collect();
-    let body = serde_json::json!({"stdout_lines": lines, "rc": 0, "changed": false});
+    let body = crate::value::json!({"stdout_lines": lines, "rc": 0, "changed": false});
     for text in [ansible_json(&body), ansible_json_indented(&body, 0)] {
         assert!(
             text.capacity() <= text.len() + text.len() / 4,

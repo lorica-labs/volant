@@ -4,7 +4,7 @@
 //! reference runs `sudo` for every task; a link runs it once, so the words it kept stand for
 //! those of each task.
 
-use serde_json::Value;
+use crate::value::Value;
 use tokio::io::AsyncRead;
 use tokio::process::Child;
 use volant_protocol::modules::short_name;
@@ -81,7 +81,7 @@ fn prepend(preamble: &Preamble, answer: &mut FromAgent) {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use crate::value::json;
     use volant_protocol::{FromAgent, TaskResult};
 
     use super::{Preamble, prepend};

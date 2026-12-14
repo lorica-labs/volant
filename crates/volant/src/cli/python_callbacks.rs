@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use super::args::PlaybookArgs;
 use crate::config::Config;

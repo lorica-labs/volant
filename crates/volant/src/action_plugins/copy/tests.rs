@@ -3,7 +3,7 @@ use crate::testing::scratch;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 use super::*;
 use crate::action_plugins::{Context, Plugin, Step};

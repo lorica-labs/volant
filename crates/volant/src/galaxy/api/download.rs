@@ -5,7 +5,7 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use serde_json::json;
+use crate::value::json;
 use sha2::{Digest as _, Sha256};
 
 use super::{Server, VersionInfo};

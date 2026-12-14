@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError, RwLock};
 
+use crate::value::Value;
 use minijinja::machinery::{Instruction, Instructions};
 use minijinja::{Environment, ErrorKind};
-use serde_json::Value;
 
 use crate::bridge::{Bridge, PluginKind};
 

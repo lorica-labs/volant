@@ -2,7 +2,7 @@
 use super::*;
 use crate::stats::Outcome;
 use crate::testing::task;
-use serde_json::json;
+use crate::value::json;
 
 /// The task's verdict and each line's outcome, for two failed items of a loop.
 async fn two_failed_items(ignored: &[Option<bool>]) -> (bool, Vec<Outcome>) {

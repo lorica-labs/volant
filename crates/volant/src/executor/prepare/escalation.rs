@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Privilege escalation for one task on one host.
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};

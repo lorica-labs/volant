@@ -26,7 +26,7 @@ use emitter::{dump, emit};
 /// when none is given; `lossy` is `pretty_results` on, which cleans such a string to keep the
 /// block form.
 pub(crate) fn callback_yaml(
-    value: &serde_json::Value,
+    value: &crate::value::Value,
     indent: Option<usize>,
     lossy: bool,
 ) -> String {
@@ -51,12 +51,12 @@ pub(crate) fn inventory_yaml(value: &Value) -> String {
 }
 
 /// A JSON value as a node of [`inventory_yaml`]'s document; a clone of it is the same node.
-pub(crate) fn node(value: &serde_json::Value) -> Value {
+pub(crate) fn node(value: &crate::value::Value) -> Value {
     match value {
-        serde_json::Value::Array(items) => {
+        crate::value::Value::Array(items) => {
             Value::from_object(items.iter().map(node).collect::<Vec<Value>>())
         }
-        serde_json::Value::Object(map) => mapping(map.iter().map(|(k, v)| (k.clone(), node(v)))),
+        crate::value::Value::Object(map) => mapping(map.iter().map(|(k, v)| (k.clone(), node(v)))),
         scalar => super::bigint::to_template(scalar),
     }
 }

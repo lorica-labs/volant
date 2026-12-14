@@ -16,21 +16,21 @@ fn tarball(
     links: &[(&str, &str)],
 ) -> String {
     let mut listed = vec![
-        serde_json::json!({"name": ".", "ftype": "dir", "chksum_type": null, "chksum_sha256": null, "format": 1}),
+        crate::value::json!({"name": ".", "ftype": "dir", "chksum_type": null, "chksum_sha256": null, "format": 1}),
     ];
     // Links first: a link may come before the file it points to, as in `ansible.posix`.
     for (name, _) in links {
-        listed.push(serde_json::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": "", "format": 1}));
+        listed.push(crate::value::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": "", "format": 1}));
     }
     for (name, _, data) in files {
-        listed.push(serde_json::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": format!("{:x}", Sha256::digest(data)), "format": 1}));
+        listed.push(crate::value::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": format!("{:x}", Sha256::digest(data)), "format": 1}));
     }
     for name in extra_listed {
-        listed.push(serde_json::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": "", "format": 1}));
+        listed.push(crate::value::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": "", "format": 1}));
     }
     let files_json =
-        serde_json::to_vec(&serde_json::json!({"files": listed, "format": 1})).expect("json");
-    let manifest = serde_json::to_vec(&serde_json::json!({"collection_info": {"namespace": "acme", "name": "demo", "version": "1.0.0", "dependencies": {}}, "format": 1})).expect("json");
+        serde_json::to_vec(&crate::value::json!({"files": listed, "format": 1})).expect("json");
+    let manifest = serde_json::to_vec(&crate::value::json!({"collection_info": {"namespace": "acme", "name": "demo", "version": "1.0.0", "dependencies": {}}, "format": 1})).expect("json");
     let path = dir.join("acme-demo-1.0.0.tar.gz");
     let gz = flate2::write::GzEncoder::new(
         std::fs::File::create(&path).expect("created"),

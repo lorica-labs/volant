@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::path::PathBuf;
 
+use crate::value::{Map, Value};
 use rstest::rstest;
-use serde_json::{Map, Value};
 use tokio::sync::watch;
 
 use super::Abort;
@@ -38,7 +38,7 @@ fn max_fail_percentage_reads_a_number(
     .plays
     .remove(0);
     let templar = Templar::new(PathBuf::from("."));
-    let vars = crate::testing::written(&serde_json::json!({"pct": 30}));
+    let vars = crate::testing::written(&crate::value::json!({"pct": 30}));
     let got = max_fail_percentage(&play, &templar, &vars);
     match want {
         Ok(limit) => assert_eq!(got.expect("the keyword reads"), limit),
@@ -89,7 +89,7 @@ fn play_flags_are_rendered_when_the_play_starts(
     .plays
     .remove(0);
     let templar = Templar::new(PathBuf::from("."));
-    let vars = crate::testing::written(&serde_json::json!({"on": true, "off": false}));
+    let vars = crate::testing::written(&crate::value::json!({"on": true, "off": false}));
     let got = play_flags(&play, &templar, &vars);
     match want {
         Ok(flag) => {

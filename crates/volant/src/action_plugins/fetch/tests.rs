@@ -2,7 +2,7 @@
 use crate::testing::scratch;
 use std::collections::BTreeSet;
 
-use serde_json::json;
+use crate::value::json;
 use volant_protocol::encoding::b64_encode;
 
 use super::*;

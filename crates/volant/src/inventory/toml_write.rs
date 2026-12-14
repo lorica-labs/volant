@@ -5,7 +5,7 @@
 
 use std::fmt::Write;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 const INDENT: &str = "    ";
 const MAX_LINE: usize = 100;
@@ -160,7 +160,7 @@ fn string(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use crate::value::json;
 
     use super::*;
 

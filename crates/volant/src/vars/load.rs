@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use crate::value::{Map, Value};
 use anyhow::{Context, bail};
-use serde_json::{Map, Value};
 
 use super::Tagged;
 use crate::tags::{TagTree, top_level};

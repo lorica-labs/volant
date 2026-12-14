@@ -8,9 +8,9 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, OnceLock};
 
+use crate::value::Map;
 use minijinja::value::{Kwargs, Rest, ValueKind, ValueOrKwargs};
 use minijinja::{Environment, Error, ErrorKind, State, Value};
-use serde_json::Map;
 
 use crate::bridge::{Bridge, BridgeError, PluginKind};
 
@@ -174,7 +174,7 @@ pub(super) fn lookup(
         .lookup_needs(name)
         .map_err(|err| failed(kind, name, err))?;
     let mut vars = Map::new();
-    let read = |vars: &mut Map<String, serde_json::Value>, key: &str| -> Result<(), Error> {
+    let read = |vars: &mut Map<String, crate::value::Value>, key: &str| -> Result<(), Error> {
         if let Some(value) = state.lookup(key).filter(|v| !v.is_undefined()) {
             vars.insert(key.to_string(), to_json(kind, name, &value)?);
         }
@@ -207,14 +207,14 @@ pub(super) fn lookup(
                 continue;
             }
             if let Some(raw) = unrendered(state, key) {
-                vars.insert(key.clone(), serde_json::json!({ UNRENDERED: raw }));
+                vars.insert(key.clone(), crate::value::json!({ UNRENDERED: raw }));
             }
         }
     }
     if (needs.all || needs.names.iter().any(|n| n == "hostvars"))
         && let Some(hosts) = hostvars(state)
     {
-        vars.insert("hostvars".into(), serde_json::json!({ HOSTVARS: hosts }));
+        vars.insert("hostvars".into(), crate::value::json!({ HOSTVARS: hosts }));
     }
     super::lookups::taint(state);
     bridge
@@ -229,7 +229,7 @@ const HOSTVARS: &str = "__volant_hostvars__";
 /// Every host's variables as an action plugin's `hostvar` ask answers them: the helper renders a
 /// variable when the plugin reads it, in that host's context, and a host holding a managed
 /// host's value is data. Measured on ansible-core 2.19.12 with `merge_variables` and `groups=`.
-fn hostvars(state: &State) -> Option<Map<String, serde_json::Value>> {
+fn hostvars(state: &State) -> Option<Map<String, crate::value::Value>> {
     let root = state.lookup(super::CONTEXT_KEY)?;
     let context = root.downcast_object_ref::<super::context::Context>()?;
     let hosts = context.hostvars.as_ref()?;
@@ -237,15 +237,16 @@ fn hostvars(state: &State) -> Option<Map<String, serde_json::Value>> {
         .shared
         .as_ref()
         .and_then(|shared| shared.get("groups"))
-        .and_then(serde_json::Value::as_object);
+        .and_then(crate::value::Value::as_object);
     Some(
         hosts
             .iter()
             .map(|(host, entry)| {
-                let mut vars = serde_json::Value::Object(crate::vars::settled(entry).into_owned());
+                let mut vars =
+                    crate::value::Value::Object(crate::vars::settled(entry).into_owned());
                 // `group_names` is a magic variable the entry does not carry: the groups that
                 // hold the host, `all` aside, sorted, as `hostvars[host]` answers it.
-                if let (serde_json::Value::Object(map), Some(groups)) = (&mut vars, groups)
+                if let (crate::value::Value::Object(map), Some(groups)) = (&mut vars, groups)
                     && !map.contains_key("group_names")
                 {
                     let mut names: Vec<&String> = groups
@@ -259,11 +260,11 @@ fn hostvars(state: &State) -> Option<Map<String, serde_json::Value>> {
                         .map(|(name, _)| name)
                         .collect();
                     names.sort();
-                    map.insert("group_names".into(), serde_json::json!(names));
+                    map.insert("group_names".into(), crate::value::json!(names));
                 }
                 (
                     host.clone(),
-                    serde_json::json!({
+                    crate::value::json!({
                         "vars": vars,
                         "trusted": entry.all_templates_trusted(),
                     }),
@@ -305,7 +306,7 @@ fn sendable(
     name: &str,
     positional: &[Value],
     keywords: Vec<(String, Value)>,
-) -> Result<(Vec<serde_json::Value>, Map<String, serde_json::Value>), Error> {
+) -> Result<(Vec<crate::value::Value>, Map<String, crate::value::Value>), Error> {
     let all = || positional.iter().chain(keywords.iter().map(|(_, v)| v));
     if !matches!(kind, PluginKind::Lookup) && all().any(super::holds_undefined) {
         return Err(Error::from(ErrorKind::UndefinedError));
@@ -338,9 +339,9 @@ const UNDEFINED_MARK: &str = "__volant_undefined__";
 /// What a `PluginInfo` a lookup answers comes back as: `{PLUGIN_INFO_MARK: {fields}}`.
 const PLUGIN_INFO_MARK: &str = "__volant_plugin_info__";
 
-fn to_json(kind: PluginKind, name: &str, value: &Value) -> Result<serde_json::Value, Error> {
+fn to_json(kind: PluginKind, name: &str, value: &Value) -> Result<crate::value::Value, Error> {
     if value.is_undefined() {
-        return Ok(serde_json::json!({ UNDEFINED_MARK: super::UNDEFINED }));
+        return Ok(crate::value::json!({ UNDEFINED_MARK: super::UNDEFINED }));
     }
     if super::holds_undefined(value) {
         if value.kind() == ValueKind::Map {
@@ -351,13 +352,13 @@ fn to_json(kind: PluginKind, name: &str, value: &Value) -> Result<serde_json::Va
                     to_json(kind, name, &value.get_item(&key)?)?,
                 );
             }
-            return Ok(serde_json::Value::Object(out));
+            return Ok(crate::value::Value::Object(out));
         }
         return value
             .try_iter()?
             .map(|item| to_json(kind, name, &item))
             .collect::<Result<_, _>>()
-            .map(serde_json::Value::Array);
+            .map(crate::value::Value::Array);
     }
     super::bigint::to_json(value).map_err(|err| {
         raise(format!(
@@ -369,20 +370,22 @@ fn to_json(kind: PluginKind, name: &str, value: &Value) -> Result<serde_json::Va
 
 /// A lookup's answer as the template holds it: a mark the helper sent back is undefined again,
 /// where it stands, so it fails only where it is used, and a plugin object is one again.
-fn revived(value: &serde_json::Value) -> Value {
-    fn mark(value: &serde_json::Value) -> Option<(&str, &serde_json::Value)> {
+fn revived(value: &crate::value::Value) -> Value {
+    fn mark(value: &crate::value::Value) -> Option<(&str, &crate::value::Value)> {
         match value {
-            serde_json::Value::Object(map) if map.len() == 1 => map
+            crate::value::Value::Object(map) if map.len() == 1 => map
                 .iter()
                 .find(|(k, _)| *k == UNDEFINED_MARK || *k == PLUGIN_INFO_MARK)
                 .map(|(k, v)| (k.as_str(), v)),
             _ => None,
         }
     }
-    fn holds_mark(value: &serde_json::Value) -> bool {
+    fn holds_mark(value: &crate::value::Value) -> bool {
         match value {
-            serde_json::Value::Array(items) => items.iter().any(holds_mark),
-            serde_json::Value::Object(map) => mark(value).is_some() || map.values().any(holds_mark),
+            crate::value::Value::Array(items) => items.iter().any(holds_mark),
+            crate::value::Value::Object(map) => {
+                mark(value).is_some() || map.values().any(holds_mark)
+            }
             _ => false,
         }
     }
@@ -391,10 +394,10 @@ fn revived(value: &serde_json::Value) -> Value {
         _ if let Some((_, fields)) = mark(value) => Value::from_object(
             super::protomatter::PluginInfo(super::bigint::to_template(fields)),
         ),
-        serde_json::Value::Array(items) if holds_mark(value) => {
+        crate::value::Value::Array(items) if holds_mark(value) => {
             Value::from(items.iter().map(revived).collect::<Vec<_>>())
         }
-        serde_json::Value::Object(map) if holds_mark(value) => Value::from_object(
+        crate::value::Value::Object(map) if holds_mark(value) => Value::from_object(
             map.iter()
                 .map(|(k, v)| (Value::from(k.as_str()), revived(v)))
                 .collect::<indexmap::IndexMap<_, _>>(),

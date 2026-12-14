@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
+use crate::value::json;
 use rstest::rstest;
-use serde_json::json;
 
 use super::Failure;
 use super::requirements::{Collection, Kind, Requirements, Role, collection, read, role};

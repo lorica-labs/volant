@@ -242,14 +242,14 @@ pub(super) fn record(id: &str, triple: &str, manifest: &Manifest, platform: &Pla
         .wheels
         .iter()
         .map(|wheel| {
-            serde_json::json!({
+            crate::value::json!({
                 "name": wheel.name,
                 "version": wheel.version,
                 "sha256": wheel.file.sha256,
             })
         })
         .collect();
-    let record = serde_json::json!({
+    let record = crate::value::json!({
         "id": id,
         "triple": triple,
         "python": manifest.python,

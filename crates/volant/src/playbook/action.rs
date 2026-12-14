@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The module an `action:` or `local_action:` statement names, and its arguments.
 
+use crate::value::Value;
 use anyhow::bail;
 use saphyr::{Scalar, Yaml};
-use serde_json::Value;
 
 use super::keywords::{possibly_all_template, warn_action_mapping};
 

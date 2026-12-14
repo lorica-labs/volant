@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::io::IsTerminal as _;
 use std::sync::Mutex;
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use tokio::sync::watch;
 use volant_protocol::TaskResult;
 use volant_protocol::modules::{FAIL, short_name};

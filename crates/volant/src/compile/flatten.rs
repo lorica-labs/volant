@@ -4,8 +4,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::value::{Map, Value};
 use anyhow::bail;
-use serde_json::{Map, Value};
 
 use crate::playbook::{Play, PlayTask};
 use crate::roles::{RoleEntry, RoleKind, RoleSearch, RoleVars};
@@ -47,7 +47,7 @@ pub(super) fn validation(
     );
     args.insert(
         "validate_args_context".to_string(),
-        serde_json::json!({
+        crate::value::json!({
             "argument_spec_name": entry.from.tasks,
             // `Role._role_name`: the role's own name, without its collection.
             "name": crate::roles::identity(path, &entry.name).0,

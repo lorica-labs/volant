@@ -17,7 +17,7 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::super::context::Vars;
 use super::super::vm::{TemplateReads, holds_trusted_template};
@@ -388,19 +388,19 @@ mod tests {
     #[test]
     fn a_kept_render_is_converted_once_for_every_map() {
         let t = crate::testing::templar();
-        let map = crate::testing::written(&serde_json::json!({
+        let map = crate::testing::written(&crate::value::json!({
             "base": {"a": 1},
             "derived": "{{ base | combine({'b': 2}) }}",
         }));
         let first = t.resolve_vars(&map);
         assert_eq!(
             t.render("{{ derived.b }}", &first).unwrap(),
-            serde_json::json!(2)
+            crate::value::json!(2)
         );
         let mut second = t.resolve_vars(&map);
-        second.insert("environment".into(), serde_json::json!([]), None);
+        second.insert("environment".into(), crate::value::json!([]), None);
         assert!(second.conversions().contains("derived"));
-        second.insert("derived".into(), serde_json::json!(1), None);
+        second.insert("derived".into(), crate::value::json!(1), None);
         assert!(!second.conversions().contains("derived"));
     }
 
@@ -431,9 +431,9 @@ mod tests {
     #[test]
     fn a_held_layer_is_keyed_by_itself() {
         let t = crate::testing::templar();
-        let layer = crate::testing::written(&serde_json::json!({"cfg": {"a": 1}}));
+        let layer = crate::testing::written(&crate::value::json!({"cfg": {"a": 1}}));
         let stack = crate::tags::Stack::new(vec![layer.clone()]);
-        let map = crate::testing::written(&serde_json::json!({"x": "{{ cfg.a }}"}));
+        let map = crate::testing::written(&crate::value::json!({"x": "{{ cfg.a }}"}));
         let vars = |base| Vars {
             base: Some(base),
             ..Vars::from(&map)
@@ -441,19 +441,19 @@ mod tests {
         let held = Arc::strong_count(layer.shared_values());
         assert_eq!(
             t.resolve_vars(vars(&stack)).get("x"),
-            Some(&serde_json::json!(1))
+            Some(&crate::value::json!(1))
         );
         assert!(Arc::strong_count(layer.shared_values()) > held);
         assert_eq!(
             t.resolve_vars(vars(&stack)).get("x"),
-            Some(&serde_json::json!(1))
+            Some(&crate::value::json!(1))
         );
         assert_eq!(t.memo().table.lock().unwrap().kept.len(), 1);
-        let copy = crate::testing::written(&serde_json::json!({"cfg": {"a": 1}}));
+        let copy = crate::testing::written(&crate::value::json!({"cfg": {"a": 1}}));
         let other = crate::tags::Stack::new(vec![copy]);
         assert_eq!(
             t.resolve_vars(vars(&other)).get("x"),
-            Some(&serde_json::json!(1))
+            Some(&crate::value::json!(1))
         );
         assert_eq!(t.memo().table.lock().unwrap().kept.len(), 2);
     }
@@ -462,21 +462,21 @@ mod tests {
     #[test]
     fn a_chain_of_variables_is_kept_whole() {
         let t = crate::testing::templar();
-        let map = crate::testing::written(&serde_json::json!({
+        let map = crate::testing::written(&crate::value::json!({
             "base": "b",
             "a0": "{{ base }}",
             "a1": "{{ a0 }}-y",
             "a2": "{{ a1 }}-y",
         }));
         let first = t.resolve_vars(&map);
-        assert_eq!(first.get("a2"), Some(&serde_json::json!("b-y-y")));
+        assert_eq!(first.get("a2"), Some(&crate::value::json!("b-y-y")));
         assert_eq!(t.memo().table.lock().unwrap().kept.len(), 3);
-        let other = crate::testing::written(&serde_json::json!({
+        let other = crate::testing::written(&crate::value::json!({
             "base": "c", "a0": "{{ base }}", "a1": "{{ a0 }}-y", "a2": "{{ a1 }}-y",
         }));
         assert_eq!(
             t.resolve_vars(&other).get("a2"),
-            Some(&serde_json::json!("c-y-y"))
+            Some(&crate::value::json!("c-y-y"))
         );
     }
 }

@@ -63,7 +63,7 @@ fn the_install_carries_the_pins_of_the_platform() {
             "2.19.12".to_string(),
         ]
     );
-    let record: serde_json::Value = serde_json::from_str(&args[5]).unwrap();
+    let record: crate::value::Value = serde_json::from_str(&args[5]).unwrap();
     assert_eq!(record["triple"], "x86_64-unknown-linux-gnu");
     assert_eq!(
         args[6..],
@@ -397,7 +397,7 @@ exec {real} \"$@\"
             "{said}"
         );
         let text = std::fs::read_to_string(runtime.join("RUNTIME.json")).unwrap();
-        let record: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let record: crate::value::Value = serde_json::from_str(&text).unwrap();
         assert_eq!(record["id"], "r");
         assert_eq!(record["extras"]["windows"][0]["version"], "0.5.0");
         std::fs::remove_file(&pip).unwrap();

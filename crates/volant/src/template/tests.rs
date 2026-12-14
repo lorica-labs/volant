@@ -2,10 +2,10 @@
 use super::*;
 use crate::bridge::Bridge;
 use crate::testing::templar;
+use crate::value::json;
+use crate::value::{Map, Value};
 use context::Hostvars;
 use minijinja::Environment;
-use serde_json::json;
-use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;

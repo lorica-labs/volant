@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::playbook::{Flag, python_repr};
 use crate::template::{Templar, TemplateError};

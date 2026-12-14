@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::*;
-use serde_json::json;
+use crate::value::json;
 
 /// A key written twice keeps its last value instead of being refused.
 #[test]
@@ -676,7 +676,7 @@ fn unsafe_text_escapes_and_reads_back_whatever_it_holds() {
         let wrapped = unsafe_data(Value::String(text.into()));
         let templar = crate::template::Templar::new(std::env::temp_dir());
         assert_eq!(
-            templar.render(wrapped.as_str().unwrap(), &serde_json::Map::new()),
+            templar.render(wrapped.as_str().unwrap(), &crate::value::Map::new()),
             Ok(json!(text))
         );
     }

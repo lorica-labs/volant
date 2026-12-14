@@ -2,7 +2,7 @@
 //! Whether the arguments Volant sends are the ones a module ran with, allowing for what the
 //! module itself converts.
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 /// The keys Volant sent whose value differs from the one the module ran with, and the reason of
 /// each argument not compared because it is unknown. Keys only in the recording are the module's

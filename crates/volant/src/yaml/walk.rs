@@ -8,9 +8,9 @@
 
 use std::borrow::Cow;
 
+use crate::value::{Map, Value};
 use anyhow::{anyhow, bail};
 use saphyr::{Mapping, MarkedYaml, Scalar, Tag, Yaml, YamlData};
-use serde_json::{Map, Value};
 
 use crate::template::typed_keys::Typed;
 
@@ -224,7 +224,7 @@ fn scalar_json(scalar: &Scalar<'_>, unsafe_text: bool) -> Value {
         Scalar::Null => Value::Null,
         Scalar::Boolean(b) => Value::Bool(*b),
         Scalar::Integer(i) => Value::from(*i),
-        Scalar::FloatingPoint(f) => serde_json::Number::from_f64(f.into_inner())
+        Scalar::FloatingPoint(f) => crate::value::Number::from_f64(f.into_inner())
             .map_or_else(|| Value::String(f.to_string()), Value::Number),
         Scalar::String(s) if unsafe_text => Value::String(s.to_string()),
         Scalar::String(s) => Value::String(super::escapes::literal_escapes(s)),

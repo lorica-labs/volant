@@ -2,7 +2,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use serde_json::Value;
+use crate::value::Value;
 use volant_protocol::modules::is_builtin;
 
 use super::super::run::first_batch_id;
@@ -13,9 +13,9 @@ use super::{Definitions, Marks, mark_boundaries, plugin_step};
 use crate::compile::{Compiled, Step, StepKind};
 use crate::playbook::PlayTask;
 use crate::testing::{scratch, task, write};
+use crate::value::json;
 use crate::vars::VarStore;
 use rstest::rstest;
-use serde_json::json;
 
 /// Each host's run of each play numbers its batches in a range of its own.
 #[test]

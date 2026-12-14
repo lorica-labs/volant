@@ -11,7 +11,7 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use crate::template::Templar;
 use crate::vars::HostVars;
@@ -277,8 +277,8 @@ pub(in crate::executor) fn render_deferred(
 
 #[cfg(test)]
 mod tests {
+    use crate::value::json;
     use rstest::rstest;
-    use serde_json::json;
 
     use super::{Carry, mentions};
     use crate::vars::HostVars;
@@ -320,7 +320,7 @@ mod tests {
         assert!(!carry.reach.contains("other"));
     }
 
-    fn item(x: serde_json::Value) -> crate::executor::prepare::Item {
+    fn item(x: crate::value::Value) -> crate::executor::prepare::Item {
         let mut vars = HostVars::default();
         vars.insert("x".into(), x.clone());
         crate::executor::prepare::Item {
@@ -379,7 +379,7 @@ mod tests {
     #[case::plain_text("x", "x", false)]
     #[case::nested(json!({"k": ["{{ x }}"]}), "x", true)]
     fn a_template_mentions_a_name_only_as_a_word(
-        #[case] value: impl Into<serde_json::Value>,
+        #[case] value: impl Into<crate::value::Value>,
         #[case] name: &str,
         #[case] found: bool,
     ) {

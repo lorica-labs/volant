@@ -38,14 +38,18 @@ fn a_defaults_directory_merges_its_files_in_name_order() {
     let tmp = tree();
     let dir = tmp.path().to_path_buf();
     let role = load(&dir.join("roles/base"), "base", &RoleFrom::default()).unwrap();
-    assert_eq!(role.defaults["x"], serde_json::json!("b"), "b.yml is later");
-    assert_eq!(role.defaults["y"], serde_json::json!("from-first"));
-    assert_eq!(role.vars["v"], serde_json::json!("role-var"));
+    assert_eq!(
+        role.defaults["x"],
+        crate::value::json!("b"),
+        "b.yml is later"
+    );
+    assert_eq!(role.defaults["y"], crate::value::json!("from-first"));
+    assert_eq!(role.vars["v"], crate::value::json!("role-var"));
     assert_eq!(role.tasks.len(), 1);
     assert!(role.allow_duplicates);
     assert_eq!(role.dependencies.len(), 1);
     assert_eq!(role.dependencies[0].name, "other");
-    assert_eq!(role.dependencies[0].params["p"], serde_json::json!("v"));
+    assert_eq!(role.dependencies[0].params["p"], crate::value::json!("v"));
 }
 
 /// `defaults/main.yml` beside a `defaults/main/` directory wins outright and the directory is
@@ -56,7 +60,7 @@ fn a_file_beats_a_directory_of_the_same_name() {
     let dir = tmp.path().to_path_buf();
     std::fs::write(dir.join("roles/base/defaults/main.yml"), "x: fromfile\n").unwrap();
     let role = load(&dir.join("roles/base"), "base", &RoleFrom::default()).unwrap();
-    assert_eq!(role.defaults["x"], serde_json::json!("fromfile"));
+    assert_eq!(role.defaults["x"], crate::value::json!("fromfile"));
     assert!(
         !role.defaults.contains_key("y"),
         "the directory is not read at all"
@@ -82,7 +86,7 @@ fn a_named_file_that_is_not_there_is_refused_and_a_missing_main_is_not() {
     std::fs::write(dir.join("roles/bare/defaults/main.yml"), "q: 1\n").unwrap();
     let role = load(&dir.join("roles/bare"), "bare", &RoleFrom::default()).unwrap();
     assert!(role.tasks.is_empty(), "a role may have no tasks at all");
-    assert_eq!(role.defaults["q"], serde_json::json!(1));
+    assert_eq!(role.defaults["q"], crate::value::json!(1));
 }
 
 /// The searched list, and the sentence a missing role is refused with, are the reference's own

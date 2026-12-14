@@ -84,7 +84,7 @@ impl super::super::Templar {
         &self,
         expr: &str,
         vars: impl Into<super::super::Vars<'a>>,
-    ) -> Option<(serde_json::Value, Vec<String>)> {
+    ) -> Option<(crate::value::Value, Vec<String>)> {
         MARK.set(true);
         let out = self.evaluate_tagged(expr, vars);
         MARK.set(false);

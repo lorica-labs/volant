@@ -65,7 +65,7 @@ impl Tarball {
                 "Collection at '{given}' does not contain the required file MANIFEST.json."
             )));
         };
-        let json: serde_json::Value = serde_json::from_slice(&manifest.data).map_err(|_| {
+        let json: crate::value::Value = serde_json::from_slice(&manifest.data).map_err(|_| {
             Failure::error(
                 "Collection tar file member MANIFEST.json does not contain a valid json string.",
             )
@@ -128,7 +128,7 @@ impl Tarball {
         let Some(files) = self.members.get("FILES.json") else {
             return Err(unexpected("\"filename 'FILES.json' not found\""));
         };
-        let files: serde_json::Value =
+        let files: crate::value::Value =
             serde_json::from_slice(&files.data).map_err(|e| unexpected(&e.to_string()))?;
         self.extract_file("FILES.json", dest, None)?;
         let entries = files

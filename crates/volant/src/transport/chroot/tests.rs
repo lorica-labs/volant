@@ -2,7 +2,7 @@
 
 use std::os::unix::fs::PermissionsExt;
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use super::refusal;
 use crate::transport::{ConnectionFailsTask, ConnectionKeywords, ExecTarget, Transport};

@@ -10,7 +10,7 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
 
 use super::Failure;

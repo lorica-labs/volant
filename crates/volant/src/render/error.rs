@@ -46,11 +46,11 @@ pub struct Cause {
 }
 
 /// The first link of [`CHAIN_KEY`] when it replaces the `Task failed.` that opens the block.
-pub fn lead(msg: &str) -> serde_json::Value {
-    let mut c = serde_json::Map::new();
+pub fn lead(msg: &str) -> crate::value::Value {
+    let mut c = crate::value::Map::new();
     c.insert("msg".into(), msg.into());
     c.insert("lead".into(), true.into());
-    serde_json::Value::Object(c)
+    crate::value::Value::Object(c)
 }
 
 /// The key the executor leaves a failure's causes under, as `[{"msg", "path", "line", "col",
@@ -80,8 +80,8 @@ pub fn cause(
     msg: &str,
     origin: Option<&crate::playbook::Origin>,
     help: Option<&str>,
-) -> serde_json::Value {
-    let mut c = serde_json::Map::new();
+) -> crate::value::Value {
+    let mut c = crate::value::Map::new();
     c.insert("msg".into(), msg.into());
     if let Some(o) = origin {
         c.insert("path".into(), o.path.to_string().into());
@@ -91,16 +91,16 @@ pub fn cause(
     if let Some(help) = help {
         c.insert("help".into(), help.into());
     }
-    serde_json::Value::Object(c)
+    crate::value::Value::Object(c)
 }
 
 pub(super) fn causes_of(result: &TaskResult) -> Vec<Cause> {
-    let Some(serde_json::Value::Array(list)) = result.0.get(CHAIN_KEY) else {
+    let Some(crate::value::Value::Array(list)) = result.0.get(CHAIN_KEY) else {
         return Vec::new();
     };
-    let text = |c: &serde_json::Value, key: &str| {
+    let text = |c: &crate::value::Value, key: &str| {
         c.get(key)
-            .and_then(serde_json::Value::as_str)
+            .and_then(crate::value::Value::as_str)
             .map(str::to_string)
     };
     list.iter()
@@ -114,10 +114,10 @@ pub(super) fn causes_of(result: &TaskResult) -> Vec<Cause> {
 }
 
 /// The place a [`cause`] value carries, if it carries one.
-fn origin_of(c: &serde_json::Value) -> Option<crate::playbook::Origin> {
+fn origin_of(c: &crate::value::Value) -> Option<crate::playbook::Origin> {
     let number = |key: &str| {
         c.get(key)
-            .and_then(serde_json::Value::as_u64)
+            .and_then(crate::value::Value::as_u64)
             .and_then(|n| usize::try_from(n).ok())
     };
     Some(crate::playbook::Origin {
@@ -129,7 +129,7 @@ fn origin_of(c: &serde_json::Value) -> Option<crate::playbook::Origin> {
 
 /// The text [`lead`] put first in the failure's chain, when there is one.
 fn lead_of(result: &TaskResult) -> Option<String> {
-    let serde_json::Value::Array(list) = result.0.get(CHAIN_KEY)? else {
+    let crate::value::Value::Array(list) = result.0.get(CHAIN_KEY)? else {
         return None;
     };
     let first = list.first().filter(|c| c.get("lead").is_some())?;
@@ -147,13 +147,13 @@ impl ErrorBlock {
         let message = result
             .0
             .get(ERROR_KEY)
-            .and_then(serde_json::Value::as_str)
+            .and_then(crate::value::Value::as_str)
             .map_or_else(|| task_failed(&message_of(result)), str::to_string);
         let censored = censored && !result.0.contains_key(SHOWN_KEY);
         let unknown = result
             .0
             .get(UNKNOWN_KEY)
-            .and_then(serde_json::Value::as_str)
+            .and_then(crate::value::Value::as_str)
             .map(str::to_string);
         Self {
             message: if censored { censor(&message) } else { message },
@@ -243,8 +243,8 @@ pub const ERROR_KEY: &str = "_volant_error";
 
 pub(super) fn message_of(result: &TaskResult) -> String {
     match result.0.get("msg") {
-        Some(serde_json::Value::String(s)) if !s.is_empty() => s.clone(),
-        Some(serde_json::Value::String(_)) | None => "Unknown error.".to_string(),
+        Some(crate::value::Value::String(s)) if !s.is_empty() => s.clone(),
+        Some(crate::value::Value::String(_)) | None => "Unknown error.".to_string(),
         Some(other) => ansible_json(other),
     }
 }
@@ -360,7 +360,10 @@ impl Renderer {
         &mut self,
         host: &str,
         msg: &str,
-        items: &[(Option<String>, serde_json::Map<String, serde_json::Value>)],
+        items: &[(
+            Option<String>,
+            crate::value::Map<String, crate::value::Value>,
+        )],
         censored: bool,
         delegate: Option<&str>,
     ) {
@@ -368,39 +371,39 @@ impl Renderer {
             return;
         }
         self.flush_banner();
-        let results: Vec<serde_json::Value> = items
+        let results: Vec<crate::value::Value> = items
             .iter()
             .map(|(_, result)| {
                 let mut result = result.clone();
                 result.insert("exception".into(), "(traceback unavailable)".into());
-                serde_json::Value::Object(result)
+                crate::value::Value::Object(result)
             })
             .collect();
         let body = if censored {
-            serde_json::json!({"censored": CENSORED, "changed": false})
+            crate::value::json!({"censored": CENSORED, "changed": false})
         } else if !items.is_empty() {
-            serde_json::json!({
+            crate::value::json!({
                 "changed": false,
                 "msg": "All items completed",
                 "results": results,
                 "unreachable": true
             })
         } else {
-            serde_json::json!({"changed": false, "msg": msg, "unreachable": true})
+            crate::value::json!({"changed": false, "msg": msg, "unreachable": true})
         };
         if self.tree.is_some()
-            && let serde_json::Value::Object(map) = &body
+            && let crate::value::Value::Object(map) = &body
         {
             self.tree_file(host, "v2_runner_on_unreachable", map.clone(), false);
         }
         if self.oneline {
-            let msg = body.get("msg").and_then(serde_json::Value::as_str);
+            let msg = body.get("msg").and_then(crate::value::Value::as_str);
             let line = format!("{host} | UNREACHABLE!: {}", msg.unwrap_or_default());
             let _ = writeln!(self.out, "{}", self.paint(UNREACHABLE, &line));
             return;
         }
         if self.minimal.is_some() {
-            let serde_json::Value::Object(body) = body else {
+            let crate::value::Value::Object(body) = body else {
                 return;
             };
             let line = format!("{host} | UNREACHABLE! => {}", self.minimal_dump(body));
@@ -413,7 +416,7 @@ impl Renderer {
             _ => host.to_string(),
         };
         let json = match body {
-            serde_json::Value::Object(body) => self.dump_result(body, false, None),
+            crate::value::Value::Object(body) => self.dump_result(body, false, None),
             other => ansible_json(&other),
         };
         let line = format!("fatal: [{who}]: UNREACHABLE! => {json}");

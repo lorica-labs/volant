@@ -93,7 +93,7 @@ fn plays_and_tasks_are_loaded() {
     assert_eq!(t.args["chdir"], "/tmp");
 
     let t = all[4];
-    assert_eq!(t.args["argv"], serde_json::json!([true]));
+    assert_eq!(t.args["argv"], crate::value::json!([true]));
     assert_eq!(t.args["chdir"], "/");
 }
 
@@ -316,11 +316,11 @@ fn loop_control_sub_keys_are_read() {
     assert_eq!(
         (&t.loop_extended, &t.loop_allitems),
         (
-            &Some(serde_json::json!(true)),
-            &Some(serde_json::json!(false))
+            &Some(crate::value::json!(true)),
+            &Some(crate::value::json!(false))
         )
     );
-    assert_eq!(t.loop_pause, Some(serde_json::json!(0.5)));
+    assert_eq!(t.loop_pause, Some(crate::value::json!(0.5)));
     assert_eq!(t.break_when, ["a", "b"]);
     for bad in ["index_var: [i]", "break_when: {a: b}"] {
         assert!(parse(&task(bad), "x.yml").is_err(), "{bad}");
@@ -497,8 +497,11 @@ const KEYWORDS: &str = r#"
 fn play_and_task_keywords_are_read_raw() {
     let pb = parse(KEYWORDS, "k.yml").unwrap();
     let play = &pb.plays[0];
-    assert_eq!(play.vars["port"], serde_json::json!(80));
-    assert_eq!(play.vars["greeting"], serde_json::json!("hello {{ name }}"));
+    assert_eq!(play.vars["port"], crate::value::json!(80));
+    assert_eq!(
+        play.vars["greeting"],
+        crate::value::json!("hello {{ name }}")
+    );
     assert_eq!(
         play.vars_files,
         [vec!["vars/common.yml"], vec!["vars/{{ env }}.yml"]]
@@ -506,7 +509,7 @@ fn play_and_task_keywords_are_read_raw() {
     let t = tasks(play);
     assert_eq!(t[0].when, ["port > 1"]);
     assert_eq!(t[0].register.as_deref(), Some("out"));
-    assert_eq!(t[0].vars["local"], serde_json::json!(1));
+    assert_eq!(t[0].vars["local"], crate::value::json!(1));
     assert_eq!(t[0].timeout, Some(5));
     assert_eq!(
         t[0].args["_raw_params"], "echo {{ port }}",
@@ -517,13 +520,16 @@ fn play_and_task_keywords_are_read_raw() {
     assert_eq!(t[1].changed_when, ["False"]);
     assert_eq!(t[1].failed_when, ["out.rc != 0", "'oops' in out.stdout"]);
 
-    assert_eq!(t[2].loop_items, Some(serde_json::json!("{{ ['a', 'b'] }}")));
+    assert_eq!(
+        t[2].loop_items,
+        Some(crate::value::json!("{{ ['a', 'b'] }}"))
+    );
     assert_eq!(t[2].loop_var, "item");
     assert!(t[2].loop_label.is_none());
 
     assert_eq!(
         t[3].loop_items,
-        Some(serde_json::json!([{"name": "a"}, {"name": "b"}]))
+        Some(crate::value::json!([{"name": "a"}, {"name": "b"}]))
     );
     assert_eq!(t[3].loop_var, "server");
     assert_eq!(t[3].loop_label.as_deref(), Some("{{ server.name }}"));
@@ -588,7 +594,7 @@ fn a_block_takes_its_sections_and_its_inherited_keywords() {
     assert_eq!(b.keywords.when, ["ready"]);
     assert_eq!(b.keywords.r#become, Some(true));
     assert_eq!(b.keywords.ignore_errors, Some(Flag::Fixed(true)));
-    assert_eq!(b.keywords.vars["a"], serde_json::json!(1));
+    assert_eq!(b.keywords.vars["a"], crate::value::json!(1));
     assert!(
         b.keywords.module.is_empty(),
         "a block names no module of its own"
@@ -671,7 +677,7 @@ fn what_the_loader_keeps_for_the_preflight() {
         .unwrap_or_else(|e| panic!("{action}: {e:#}"));
         let t = first(&pb);
         assert_eq!(t.module, "meta");
-        assert_eq!(t.args["_raw_params"], serde_json::json!(action));
+        assert_eq!(t.args["_raw_params"], crate::value::json!(action));
     }
 }
 
@@ -808,8 +814,8 @@ fn an_import_entry_accepts_the_keywords_it_does_not_pass_on() {
 }
 
 /// The typed value and the waiting template of one keyword, on a task, a block or a role entry.
-fn kept(task: &PlayTask, key: &str) -> (serde_json::Value, Option<String>) {
-    use serde_json::json;
+fn kept(task: &PlayTask, key: &str) -> (crate::value::Value, Option<String>) {
+    use crate::value::json;
     let d = &task.deferred;
     match key {
         "become" => (json!(task.r#become), d.r#become.clone()),
@@ -826,8 +832,8 @@ fn kept(task: &PlayTask, key: &str) -> (serde_json::Value, Option<String>) {
 }
 
 /// The same for a play.
-fn kept_by_play(play: &Play, key: &str) -> (serde_json::Value, Option<String>) {
-    use serde_json::json;
+fn kept_by_play(play: &Play, key: &str) -> (crate::value::Value, Option<String>) {
+    use crate::value::json;
     let d = &play.deferred;
     match key {
         "become" => (json!(play.r#become), d.r#become.clone()),
@@ -848,19 +854,19 @@ fn kept_by_play(play: &Play, key: &str) -> (serde_json::Value, Option<String>) {
 /// A template waits in `deferred` with its typed field unset, wherever it is written; a literal
 /// fills the typed field. A play has no `delegate_facts`, `async` or `poll`; a block no `async`.
 #[rstest]
-#[case::escalation("become", "true", serde_json::json!(true))]
-#[case::no_log("no_log", "true", serde_json::json!(true))]
-#[case::run_once("run_once", "true", serde_json::json!(true))]
-#[case::any_errors_fatal("any_errors_fatal", "true", serde_json::json!(true))]
-#[case::ignore_unreachable("ignore_unreachable", "true", serde_json::json!(true))]
-#[case::delegate_facts("delegate_facts", "true", serde_json::json!(true))]
-#[case::timeout("timeout", "3", serde_json::json!(3))]
-#[case::async_keyword("async", "3", serde_json::json!(3))]
-#[case::poll("poll", "3", serde_json::json!(3))]
+#[case::escalation("become", "true", crate::value::json!(true))]
+#[case::no_log("no_log", "true", crate::value::json!(true))]
+#[case::run_once("run_once", "true", crate::value::json!(true))]
+#[case::any_errors_fatal("any_errors_fatal", "true", crate::value::json!(true))]
+#[case::ignore_unreachable("ignore_unreachable", "true", crate::value::json!(true))]
+#[case::delegate_facts("delegate_facts", "true", crate::value::json!(true))]
+#[case::timeout("timeout", "3", crate::value::json!(3))]
+#[case::async_keyword("async", "3", crate::value::json!(3))]
+#[case::poll("poll", "3", crate::value::json!(3))]
 fn a_keyword_that_may_be_a_template_is_kept_for_the_task_that_runs(
     #[case] key: &str,
     #[case] literal: &str,
-    #[case] typed: serde_json::Value,
+    #[case] typed: crate::value::Value,
 ) {
     let layers: [(&str, &str); 4] = [
         ("task", "tasks:\n    - command: echo\n      KEY: VALUE\n"),
@@ -883,7 +889,7 @@ fn a_keyword_that_may_be_a_template_is_kept_for_the_task_that_runs(
         for (value, want_typed, want_template) in [
             (
                 "\"{{ v }}\"",
-                serde_json::Value::Null,
+                crate::value::Value::Null,
                 Some("{{ v }}".to_string()),
             ),
             (literal, typed.clone(), None),
@@ -906,8 +912,8 @@ fn a_keyword_that_may_be_a_template_is_kept_for_the_task_that_runs(
                 _ => kept_by_play(play, key),
             };
             // `poll` and `async` read as unset when absent, which `kept` shows as null or 0.
-            let got_typed = if got_typed == serde_json::json!(0) && want_typed.is_null() {
-                serde_json::Value::Null
+            let got_typed = if got_typed == crate::value::json!(0) && want_typed.is_null() {
+                crate::value::Value::Null
             } else {
                 got_typed
             };
@@ -1039,7 +1045,7 @@ fn a_condition_that_is_no_expression_loads_with_its_place() {
         panic!("a task")
     };
     let (value, at) = broken_condition(&task.when[1]).expect("held");
-    assert_eq!(value, serde_json::json!(3));
+    assert_eq!(value, crate::value::json!(3));
     assert_eq!(
         (at.expect("placed").line, task.when[0].as_str()),
         (4, "True")

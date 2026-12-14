@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use crate::value::{Value, json};
 use rstest::rstest;
-use serde_json::{Value, json};
 
 use super::validate::validate;
 

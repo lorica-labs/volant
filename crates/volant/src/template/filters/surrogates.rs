@@ -65,8 +65,8 @@ fn surrogate(c: char) -> Option<u32> {
 
 /// Every string of `value` with its stand-ins resolved: an error under
 /// `MODULE_STRICT_UTF8_RESPONSE`, `?` otherwise.
-pub(super) fn resolve(value: &mut serde_json::Value) -> Result<(), String> {
-    use serde_json::Value;
+pub(super) fn resolve(value: &mut crate::value::Value) -> Result<(), String> {
+    use crate::value::Value;
     match value {
         Value::String(s) => text(s),
         Value::Array(items) => items.iter_mut().try_for_each(resolve),
@@ -139,12 +139,12 @@ mod tests {
     fn a_lone_surrogate_is_refused_where_it_stands() {
         let refusal = |json: &str| {
             let (text, lone) = stand_in(json);
-            let mut value: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let mut value: crate::value::Value = serde_json::from_str(&text).unwrap();
             (lone, resolve(&mut value).err(), value)
         };
         assert_eq!(
             refusal(r#""\ud83d\ude00 \\udc80""#),
-            (false, None, serde_json::json!("😀 \\udc80"))
+            (false, None, crate::value::json!("😀 \\udc80"))
         );
         let refused =
             "Refusing to deserialize an invalid UTF8 string value: 'utf-8' codec can't encode";

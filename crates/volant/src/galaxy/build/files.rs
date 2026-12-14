@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use crate::value::Value;
 use sha2::{Digest as _, Sha256};
 
 use super::{Entry, IGNORED_DIRS};

@@ -192,16 +192,16 @@ pub fn begin_failures() {
 
 /// The failure of the first `!vault` value still wrapped inside `value`: a list or mapping keeps
 /// a member that failed to render as written, and a whole value that is printed reads them all.
-pub fn unread(value: &serde_json::Value) -> Option<String> {
+pub fn unread(value: &crate::value::Value) -> Option<String> {
     match value {
-        serde_json::Value::String(s) => {
+        crate::value::Value::String(s) => {
             let ciphertext = crate::yaml::vault_text(s)?;
             reveal(&ciphertext)
                 .err()
                 .map(|reason| undecryptable(&ciphertext, &reason))
         }
-        serde_json::Value::Array(items) => items.iter().find_map(unread),
-        serde_json::Value::Object(map) => map.values().find_map(unread),
+        crate::value::Value::Array(items) => items.iter().find_map(unread),
+        crate::value::Value::Object(map) => map.values().find_map(unread),
         _ => None,
     }
 }

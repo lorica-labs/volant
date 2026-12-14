@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use crate::value::{Map, json};
 use rstest::rstest;
-use serde_json::{Map, json};
 
-fn render(template: &str) -> Result<serde_json::Value, String> {
+fn render(template: &str) -> Result<crate::value::Value, String> {
     let vars = json!({"s": "a", "one": 1, "nothing": null, "l": [1], "d": {}, "mixed": [1, "a"]});
     crate::testing::templar()
         .render(template, vars.as_object().unwrap_or(&Map::new()))
@@ -47,7 +47,7 @@ fn a_wide_integer_compares_exactly(#[case] template: &str, #[case] want: bool) {
 #[case("{% if 1 < 2 < 3 %}a{% endif %}{{ 'b' if 3 < 2 < 1 else 'c' }}", json!("ac"))]
 fn chains_and_membership_keep_their_meaning(
     #[case] template: &str,
-    #[case] want: serde_json::Value,
+    #[case] want: crate::value::Value,
 ) {
     assert_eq!(render(template), Ok(want), "{template}");
 }

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 use crate::bridge::Bridge;
 use crate::config::Config;

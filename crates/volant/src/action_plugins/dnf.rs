@@ -13,7 +13,7 @@
 //! The host's answer only picks between the two module names written in [`backend`], and is
 //! never compiled.
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use volant_protocol::TaskResult;
 
 use super::{Context, Plugin, Step, Sub, fact, gathered, lost, setup_failed, setup_for};

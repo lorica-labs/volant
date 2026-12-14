@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use super::{Shell, SsmTarget};
 use crate::transport::{ConnectionKeywords, Transport};
@@ -85,7 +85,7 @@ fn credentials_come_from_variables_then_the_environment_and_never_print() {
 #[test]
 fn no_session_manager_plugin_makes_the_host_unreachable_with_the_plugin_s_words() {
     let _path = crate::testing::SearchPath::set("/nonexistent");
-    let mut vars = serde_json::Map::new();
+    let mut vars = crate::value::Map::new();
     vars.insert("ansible_connection".into(), json!("amazon.aws.aws_ssm"));
     let Transport::Ssm(target) = Transport::for_task(
         "web1",

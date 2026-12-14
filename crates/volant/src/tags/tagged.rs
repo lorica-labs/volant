@@ -13,7 +13,7 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::{TagMap, TagTree};
 

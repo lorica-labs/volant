@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use serde_json::Value;
+use crate::value::Value;
 use tokio::sync::mpsc;
 use volant_protocol::TaskResult;
 

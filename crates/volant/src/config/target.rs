@@ -5,7 +5,7 @@
 
 use std::sync::LazyLock;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::modules::{NO_LOG_ARG, SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG};
 
 use super::callback_flag;

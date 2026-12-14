@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use crate::transport::{ConnectionKeywords, ExecTarget, Transport};
 

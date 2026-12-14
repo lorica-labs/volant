@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use super::Failure;
 use super::settings::ServerSettings;

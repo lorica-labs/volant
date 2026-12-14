@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use volant_protocol::modules::short_name;
 

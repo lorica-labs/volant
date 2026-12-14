@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use serde_json::Value;
+use crate::value::Value;
 use volant_protocol::modules::short_name;
 
 use crate::playbook::{HandlerTask, PlayTask};

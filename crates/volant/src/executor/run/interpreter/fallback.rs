@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use tokio::sync::watch;
 use volant_protocol::interpreter::CANDIDATES;
 use volant_protocol::{Task, TaskResult};

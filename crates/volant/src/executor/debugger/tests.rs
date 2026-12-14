@@ -105,7 +105,7 @@ fn a_line_at_the_prompt_answers_as_the_reference_does(
     let mut s = session_for_tests("h1", "t_ok");
     s.vars
         .map
-        .insert("x".to_string(), serde_json::json!(1), None);
+        .insert("x".to_string(), crate::value::json!(1), None);
     assert_eq!(typed(&mut s, &[line]), (printed.to_string(), next));
 }
 
@@ -115,7 +115,7 @@ fn a_line_at_the_prompt_answers_as_the_reference_does(
 fn the_prompt_keeps_what_was_typed() {
     let mut s = session_for_tests("h1", "t_ok");
     s.raw_args
-        .insert("_raw_params".to_string(), serde_json::json!("{{ cmd }}"));
+        .insert("_raw_params".to_string(), crate::value::json!("{{ cmd }}"));
     let lines = [
         "p host",
         "",
@@ -137,7 +137,7 @@ fn the_prompt_keeps_what_was_typed() {
 /// A mapping too wide for one line prints one sorted key per line, as `pprint` does.
 #[test]
 fn a_wide_mapping_prints_one_key_per_line() {
-    let value = serde_json::json!({"b": "x".repeat(40), "a": "y".repeat(40)});
+    let value = crate::value::json!({"b": "x".repeat(40), "a": "y".repeat(40)});
     assert_eq!(
         expr::pformat(&value),
         format!("{{'a': '{}',\n 'b': '{}'}}", "y".repeat(40), "x".repeat(40))

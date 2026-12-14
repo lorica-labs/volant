@@ -7,7 +7,7 @@
 
 use std::sync::OnceLock;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::config::Config;
 use crate::inventory::Inventory;
@@ -199,12 +199,12 @@ mod tests {
     /// A network OS names the fact module `gather_facts` adds for it; one the table lacks, none.
     #[test]
     fn a_network_os_names_its_fact_module() {
-        let vars = serde_json::json!({
+        let vars = crate::value::json!({
             "ansible_facts_modules": ["mine"],
             "ansible_network_os": "cisco.ios.ios",
         });
         assert_eq!(named(|key| vars.get(key)), ["mine", "cisco.ios.ios_facts"]);
-        let vars = serde_json::json!({"ansible_network_os": ["ios", "nosuch"]});
+        let vars = crate::value::json!({"ansible_network_os": ["ios", "nosuch"]});
         assert_eq!(named(|key| vars.get(key)), ["ansible.legacy.ios_facts"]);
     }
 

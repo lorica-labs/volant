@@ -37,11 +37,13 @@ pub(super) fn combine(first: Value, rest: Rest<Value>, kwargs: Kwargs) -> Result
     }
     // The reference's `flatten(terms, levels=1)`: a list among the terms gives its items, and a
     // null, `'None'` or `'null'` drops out.
-    let null = |v: &serde_json::Value| v.is_null() || v == "None" || v == "null";
+    let null = |v: &crate::value::Value| v.is_null() || v == "None" || v == "null";
     let mut dicts = Vec::new();
     for term in std::iter::once(&first).chain(rest.iter()) {
         match data(term)? {
-            serde_json::Value::Array(items) => dicts.extend(items.into_iter().filter(|v| !null(v))),
+            crate::value::Value::Array(items) => {
+                dicts.extend(items.into_iter().filter(|v| !null(v)));
+            }
             v if !null(&v) => dicts.push(v),
             _ => {}
         }
@@ -50,7 +52,7 @@ pub(super) fn combine(first: Value, rest: Rest<Value>, kwargs: Kwargs) -> Result
     if n < 2 {
         let one = dicts.pop();
         return Ok(from_json_value(
-            one.unwrap_or_else(|| serde_json::json!({})),
+            one.unwrap_or_else(|| crate::value::json!({})),
         ));
     }
     // The reference merges from the last term down, so the first pair it refuses is the last one
@@ -70,33 +72,33 @@ pub(super) fn combine(first: Value, rest: Rest<Value>, kwargs: Kwargs) -> Result
         )));
     }
     let mut dicts = dicts.into_iter().filter_map(|v| match v {
-        serde_json::Value::Object(m) => Some(m),
+        crate::value::Value::Object(m) => Some(m),
         _ => None,
     });
     let mut out = dicts.next().unwrap_or_default();
     for other in dicts {
         merge_into(&mut out, other, recursive, &list_merge);
     }
-    Ok(from_json_value(serde_json::Value::Object(out)))
+    Ok(from_json_value(crate::value::Value::Object(out)))
 }
 
 pub(super) fn merge_into(
-    target: &mut serde_json::Map<String, serde_json::Value>,
-    source: serde_json::Map<String, serde_json::Value>,
+    target: &mut crate::value::Map<String, crate::value::Value>,
+    source: crate::value::Map<String, crate::value::Value>,
     recursive: bool,
     list_merge: &str,
 ) {
     for (k, v) in source {
         match (target.get_mut(&k), v) {
-            (Some(serde_json::Value::Object(t)), serde_json::Value::Object(s)) if recursive => {
+            (Some(crate::value::Value::Object(t)), crate::value::Value::Object(s)) if recursive => {
                 merge_into(t, s, recursive, list_merge);
             }
-            (Some(serde_json::Value::Array(t)), serde_json::Value::Array(s))
+            (Some(crate::value::Value::Array(t)), crate::value::Value::Array(s))
                 if list_merge == "append" =>
             {
                 t.extend(s);
             }
-            (Some(serde_json::Value::Array(t)), serde_json::Value::Array(mut s))
+            (Some(crate::value::Value::Array(t)), crate::value::Value::Array(mut s))
                 if list_merge == "prepend" =>
             {
                 s.append(t);
@@ -104,7 +106,7 @@ pub(super) fn merge_into(
             }
             // `_rp`, "remove present": what the lower list holds that the higher one also holds
             // goes, and the higher one is put after it, or before it.
-            (Some(serde_json::Value::Array(t)), serde_json::Value::Array(mut s))
+            (Some(crate::value::Value::Array(t)), crate::value::Value::Array(mut s))
                 if list_merge == "append_rp" || list_merge == "prepend_rp" =>
             {
                 t.retain(|z| !s.contains(z));
@@ -115,7 +117,7 @@ pub(super) fn merge_into(
                     *t = s;
                 }
             }
-            (Some(serde_json::Value::Array(_)), serde_json::Value::Array(_))
+            (Some(crate::value::Value::Array(_)), crate::value::Value::Array(_))
                 if list_merge == "keep" => {}
             (_, v) => {
                 target.insert(k, v);
@@ -132,7 +134,7 @@ pub(super) fn dict2items(value: Value, kwargs: Kwargs) -> Result<Value, Error> {
         .get::<Option<String>>("value_name")?
         .unwrap_or_else(|| "value".to_string());
     kwargs.assert_all_used()?;
-    let serde_json::Value::Object(map) = data(&value)? else {
+    let crate::value::Value::Object(map) = data(&value)? else {
         return Err(invalid("dict2items requires a dictionary"));
     };
     // A key YAML gave a type keeps it: see `template::typed_keys`.
@@ -162,16 +164,16 @@ pub(super) fn items2dict(value: Value, kwargs: Kwargs) -> Result<Value, Error> {
     // Ported from `list_of_dict_key_value_elements_to_dict` in `ansible/plugins/filter/core.py`
     // (2.19.12), its three errors in its words.
     let given = data(&value)?;
-    let serde_json::Value::Array(items) = &given else {
+    let crate::value::Value::Array(items) = &given else {
         return Err(invalid(format!(
             "items2dict requires a list, got <class '{}'> instead.",
             crate::template::type_name(&given)
         )));
     };
     let shown = crate::playbook::python_repr(&given);
-    let mut out = serde_json::Map::new();
+    let mut out = crate::value::Map::new();
     for item in items {
-        let serde_json::Value::Object(map) = item else {
+        let crate::value::Value::Object(map) = item else {
             return Err(invalid(format!(
                 "items2dict requires a list of dictionaries, got {shown} instead."
             )));
@@ -184,7 +186,7 @@ pub(super) fn items2dict(value: Value, kwargs: Kwargs) -> Result<Value, Error> {
         let key = key.as_str().map_or_else(|| key.to_string(), str::to_string);
         out.insert(key, value.clone());
     }
-    Ok(from_json_value(serde_json::Value::Object(out)))
+    Ok(from_json_value(crate::value::Value::Object(out)))
 }
 
 #[derive(Clone, Copy)]
@@ -228,12 +230,12 @@ pub(super) fn flatten(value: Value, levels: Option<i64>, kwargs: Kwargs) -> Resu
     kwargs.assert_all_used()?;
     // Python iterates whatever it is given: the characters of a text, the keys of a mapping.
     let items = match data(&value)? {
-        serde_json::Value::Array(items) => items,
-        serde_json::Value::String(text) => text
+        crate::value::Value::Array(items) => items,
+        crate::value::Value::String(text) => text
             .chars()
-            .map(|c| serde_json::Value::String(c.to_string()))
+            .map(|c| crate::value::Value::String(c.to_string()))
             .collect(),
-        serde_json::Value::Object(map) => map.into_iter().map(|(k, _)| k.into()).collect(),
+        crate::value::Value::Object(map) => map.into_iter().map(|(k, _)| k.into()).collect(),
         _ => {
             return Err(invalid(format!(
                 "'{}' object is not iterable",
@@ -241,26 +243,26 @@ pub(super) fn flatten(value: Value, levels: Option<i64>, kwargs: Kwargs) -> Resu
             )));
         }
     };
-    Ok(from_json_value(serde_json::Value::Array(flatten_items(
+    Ok(from_json_value(crate::value::Value::Array(flatten_items(
         items, levels, skip_nulls,
     ))))
 }
 
 pub(super) fn flatten_items(
-    items: Vec<serde_json::Value>,
+    items: Vec<crate::value::Value>,
     levels: Option<i64>,
     skip_nulls: bool,
-) -> Vec<serde_json::Value> {
+) -> Vec<crate::value::Value> {
     let mut out = Vec::new();
     for element in items {
         if skip_nulls && (element.is_null() || element == "None" || element == "null") {
             continue;
         }
         match (element, levels) {
-            (serde_json::Value::Array(inner), None) => {
+            (crate::value::Value::Array(inner), None) => {
                 out.extend(flatten_items(inner, None, skip_nulls));
             }
-            (serde_json::Value::Array(inner), Some(n)) if n >= 1 => {
+            (crate::value::Value::Array(inner), Some(n)) if n >= 1 => {
                 out.extend(flatten_items(inner, Some(n - 1), skip_nulls));
             }
             (other, _) => out.push(other),
@@ -308,7 +310,7 @@ pub(super) fn extract(
 /// dotted path, or the list of keys, reaches in it, as a tuple, with the reference's errors.
 pub(super) fn subelements(value: Value, path: Value, kwargs: Kwargs) -> Result<Value, Error> {
     use crate::playbook::python_repr;
-    use serde_json::Value as Json;
+    use crate::value::Value as Json;
     let skip_missing: bool = kwargs.get::<Option<bool>>("skip_missing")?.unwrap_or(false);
     kwargs.assert_all_used()?;
     let elements = match data(&value)? {

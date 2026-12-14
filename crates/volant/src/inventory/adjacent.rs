@@ -31,7 +31,11 @@ impl InventoryPlugin for Adjacent {
             .helper()
             .inventory_plugin(self.0, source.text())
             .map_err(|e| super::auto::failed(e.to_string()))?;
-        if answer.get("declined").and_then(serde_json::Value::as_bool) == Some(true) {
+        if answer
+            .get("declined")
+            .and_then(crate::value::Value::as_bool)
+            == Some(true)
+        {
             return Err(super::auto::failed(DECLINED.to_string()));
         }
         super::collection::read(&answer, source, into, cx)

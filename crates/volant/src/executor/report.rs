@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Turning one task's results into the events the coordinator shows.
 
-use serde_json::Value;
+use crate::value::Value;
 use tokio::sync::{mpsc, oneshot};
 use volant_protocol::{TaskResult, failed_when_decides};
 
@@ -392,7 +392,7 @@ fn aggregate(
                 m.insert(crate::render::LOOP_RESULTS.into(), items);
             }
             // The label each item showed, which a rescue reads as `_ansible_item_label`.
-            let labels = serde_json::json!(labels);
+            let labels = crate::value::json!(labels);
             m.insert(super::run::ITEM_LABELS.into(), labels);
             TaskResult(m)
         }
@@ -457,7 +457,7 @@ fn generated_source(task: &PlayTask) -> Option<String> {
         return None;
     }
     let context = task.args.get("validate_args_context")?;
-    let ds = serde_json::json!({
+    let ds = crate::value::json!({
         "action": "ansible.builtin.validate_argument_spec",
         "args": {
             "argument_spec": task.args.get("argument_spec")?,
@@ -482,7 +482,7 @@ fn generated_source(task: &PlayTask) -> Option<String> {
 /// and that name under `ansible_loop_var`.
 pub(super) fn item_keys(
     task: &PlayTask,
-    result: &mut serde_json::Map<String, Value>,
+    result: &mut crate::value::Map<String, Value>,
     element: &Value,
 ) {
     // An item a loop kept as bytes shows as its text, as the result of a template does.

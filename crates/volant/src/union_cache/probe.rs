@@ -12,7 +12,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use super::entry::read_own;
 use super::sweep::{check_dir, write_new};

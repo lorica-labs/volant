@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::PoisonError;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::{Bridge, PluginKind};
 

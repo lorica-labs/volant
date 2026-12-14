@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::{FromAgent, TaskResult, ToAgent};
 
 use super::channel::AgentChannel;

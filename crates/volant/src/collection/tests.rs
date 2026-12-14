@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::*;
+use crate::value::json;
 use rstest::rstest;
-use serde_json::json;
 
 fn as_written(_: &str, value: &Value) -> Rendered {
     Ok(value.as_object().cloned().unwrap_or_default())

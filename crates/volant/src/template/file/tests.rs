@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use crate::testing::{scratch, templar};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::*;
 
@@ -161,7 +161,7 @@ fn syntax(parts: [&str; 6]) -> Syntax {
 #[expect(clippy::too_many_lines)]
 fn custom_delimiters_read_a_template_as_the_reference_does() {
     const D: [&str; 6] = ["{{", "}}", "{%", "%}", "{#", "#}"];
-    let vars = serde_json::json!({"x": "val", "items": [1, 2]});
+    let vars = crate::value::json!({"x": "val", "items": [1, 2]});
     let Value::Object(vars) = vars else {
         unreachable!()
     };

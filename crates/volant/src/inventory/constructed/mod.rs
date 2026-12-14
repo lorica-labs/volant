@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 mod helpers;
 mod plugin_vars;

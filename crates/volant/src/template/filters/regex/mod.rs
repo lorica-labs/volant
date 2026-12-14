@@ -44,7 +44,11 @@ fn to_text(value: &Value) -> String {
         return String::from_utf8_lossy(&bytes.0).into_owned();
     }
     value.as_str().map_or_else(
-        || python_repr(&crate::template::bigint::to_json(value).unwrap_or(serde_json::Value::Null)),
+        || {
+            python_repr(
+                &crate::template::bigint::to_json(value).unwrap_or(crate::value::Value::Null),
+            )
+        },
         str::to_string,
     )
 }
@@ -98,7 +102,7 @@ fn text_arg(filter: &str, what: &str, slot: Option<&Option<Value>>) -> Result<St
             invalid(format!(
                 "{filter}: the {what} must be a string, not {}",
                 python_repr(
-                    &crate::template::bigint::to_json(v).unwrap_or(serde_json::Value::Null)
+                    &crate::template::bigint::to_json(v).unwrap_or(crate::value::Value::Null)
                 )
             ))
         }),

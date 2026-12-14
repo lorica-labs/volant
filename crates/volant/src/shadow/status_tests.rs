@@ -130,11 +130,11 @@ fn both_formats_say_the_same() {
     assert_eq!(json["verdict"], "diverged");
     assert_eq!(
         json["last_divergence"]["kinds"],
-        serde_json::json!(["args"])
+        crate::value::json!(["args"])
     );
     assert_eq!(
         json["reasons"],
-        serde_json::json!(["the last replay diverged"])
+        crate::value::json!(["the last replay diverged"])
     );
 }
 

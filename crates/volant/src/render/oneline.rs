@@ -29,8 +29,8 @@ impl Renderer {
             .is_some_and(|action| MODULE_NO_JSON.contains(&action));
         // `indent=0` puts every key on a line of its own and the callback joins them again. A
         // result that asks for the pretty form, or `-vvv`, gets four spaces, which stay.
-        let json = |body: serde_json::Map<String, serde_json::Value>| {
-            let value = serde_json::Value::Object(body);
+        let json = |body: crate::value::Map<String, crate::value::Value>| {
+            let value = crate::value::Value::Object(body);
             if verbose_always(result, censored) || self.verbosity > 2 {
                 ansible_json_indented(&value, 0).replace('\n', "")
             } else {
@@ -71,9 +71,9 @@ impl Renderer {
     /// What `oneline` says of a failed result's `exception` when the action is not a command: the
     /// last line of it, or from `-vvv` the whole text with its line breaks taken out. A value
     /// that is not text is shown as Python prints it, where the reference fails.
-    fn exception_note(&self, exception: &serde_json::Value) -> String {
+    fn exception_note(&self, exception: &crate::value::Value) -> String {
         let text = match exception {
-            serde_json::Value::String(text) => text.clone(),
+            crate::value::Value::String(text) => text.clone(),
             other => crate::playbook::python_repr(other),
         };
         if self.verbosity < 3 {
@@ -95,10 +95,10 @@ impl Renderer {
 fn oneline_command(
     host: &str,
     caption: &str,
-    body: &serde_json::Map<String, serde_json::Value>,
+    body: &crate::value::Map<String, crate::value::Value>,
 ) -> String {
     let escaped = |key: &str| match body.get(key) {
-        Some(serde_json::Value::String(s)) => s.replace('\n', "\\n").replace('\r', "\\r"),
+        Some(crate::value::Value::String(s)) => s.replace('\n', "\\n").replace('\r', "\\r"),
         _ => String::new(),
     };
     let rc = rc_text(body);

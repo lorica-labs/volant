@@ -6,10 +6,10 @@
 use std::borrow::Cow;
 use std::fmt::Write;
 
+use crate::value::Value;
 use anyhow::{Context, anyhow, bail};
 use saphyr::{Mapping, MarkedYaml, Scalar, Yaml, YamlLoader};
 use saphyr_parser::{ScalarStyle, Tag};
-use serde_json::Value;
 
 mod chomp;
 mod escapes;

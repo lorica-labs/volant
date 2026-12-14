@@ -7,8 +7,8 @@ use super::union_build::{gathering_only, no_builder, union_from};
 use super::*;
 use crate::runtime::resolve::current;
 use crate::testing::scratch;
+use crate::value::{Map, Value};
 use rstest::rstest;
-use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::io::Cursor;
 use std::process::Stdio;
@@ -1039,13 +1039,13 @@ fn canned_under(
 ) -> String {
     let sources = source.map_or(Value::Null, |path| {
         let now = crate::union_cache::Source::now(path).unwrap();
-        serde_json::json!([{
+        crate::value::json!([{
             "path": crossing::path_in(path.to_str().unwrap()),
             "len": now.len,
             "mtime_ns": i64::try_from(now.mtime_ns).unwrap(),
         }])
     });
-    serde_json::json!({
+    crate::value::json!({
         "zip_b64": volant_protocol::encoding::b64_encode(zip),
         "modules": {"ping": {"module_fqn": "ansible.modules.ping", "profile": "legacy",
             "rlimit_nofile": 0, "extensions": {}}},

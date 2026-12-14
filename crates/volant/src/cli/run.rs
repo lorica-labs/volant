@@ -538,7 +538,7 @@ async fn run_all(
     // connection later than this. A host those make local is checked when its link opens
     // instead, so this is an early word rather than a guarantee.
     let is_local = |host: &Host| {
-        let mut vars: serde_json::Map<String, serde_json::Value> = host
+        let mut vars: crate::value::Map<String, crate::value::Value> = host
             .vars
             .iter()
             .map(|(k, v)| (k.clone(), v.clone()))

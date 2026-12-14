@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::expr::{self, Expr, PyError, Statement};
 use crate::render::Renderer;

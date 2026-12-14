@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What a host's driver tells the coordinator about a step besides its results.
 
-use serde_json::Value;
+use crate::value::Value;
 use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 

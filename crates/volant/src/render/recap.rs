@@ -14,8 +14,8 @@ impl Renderer {
         if stats.is_empty() || self.minimal.is_some() {
             return;
         }
-        let dump = |map: &serde_json::Map<String, serde_json::Value>| {
-            dumps_indented(&serde_json::Value::Object(map.clone()), 0, 1).replace('\n', "")
+        let dump = |map: &crate::value::Map<String, crate::value::Value>| {
+            dumps_indented(&crate::value::Value::Object(map.clone()), 0, 1).replace('\n', "")
         };
         self.banner("CUSTOM STATS:");
         let run = stats.run();

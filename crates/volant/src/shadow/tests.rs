@@ -14,7 +14,7 @@ fn the_extra_vars_hash_is_the_callback_s() {
 
 fn header(dir: &Path, playbook_hash: &str) -> recording::Header {
     let site = sha256_of(&dir.join("site.yml")).unwrap();
-    serde_json::from_value(serde_json::json!({
+    serde_json::from_value(crate::value::json!({
         "format": 1,
         "ansible_core": "2.19.12",
         "cli": {"extra_vars": ["@vars.yml"]},

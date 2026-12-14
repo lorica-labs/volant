@@ -2,7 +2,7 @@
 //! One role entry read into the play: its dependencies, what it inherits along their chain, its
 //! handlers, its argument-spec check and its tasks.
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::playbook::PlayTask;
 use crate::roles::{RoleEntry, RoleKind, RoleVars};
@@ -245,7 +245,7 @@ fn instance_identity(
     allow_duplicates: bool,
     key: &(String, Value),
 ) -> (Option<String>, bool) {
-    let identity = serde_json::json!([&key.0, &key.1]);
+    let identity = crate::value::json!([&key.0, &key.1]);
     match kind {
         RoleKind::Include => (None, false),
         RoleKind::Import => (Some(format!("include {identity}")), statement_unique),

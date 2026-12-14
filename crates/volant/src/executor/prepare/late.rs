@@ -9,7 +9,7 @@
 
 use std::sync::Mutex;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::compile::Step;
 use crate::executor::coordinator::Progress;

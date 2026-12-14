@@ -60,7 +60,7 @@ fn fingerprint<'a>(keys: impl Iterator<Item = &'a String>) -> u128 {
 
 /// Remembers that the keys `typed` names, of the mapping `map`, are typed.
 pub(crate) fn remember(
-    map: &serde_json::Map<String, serde_json::Value>,
+    map: &crate::value::Map<String, crate::value::Value>,
     typed: &[(String, Typed)],
 ) {
     if typed.is_empty() {
@@ -83,7 +83,7 @@ fn looks_typed(text: &str) -> bool {
 }
 
 /// The keys of `map` as a template reads them: typed where the mapping was remembered so.
-pub(crate) fn keys(map: &serde_json::Map<String, serde_json::Value>) -> Option<Vec<Value>> {
+pub(crate) fn keys(map: &crate::value::Map<String, crate::value::Value>) -> Option<Vec<Value>> {
     if !map.keys().any(|k| looks_typed(k)) {
         return None;
     }
@@ -100,7 +100,7 @@ pub(crate) fn keys(map: &serde_json::Map<String, serde_json::Value>) -> Option<V
 }
 
 /// Whether `key` of `map` was `None`, which Python's `json.dumps` writes `null`.
-pub(crate) fn is_none(map: &serde_json::Map<String, serde_json::Value>, key: &str) -> bool {
+pub(crate) fn is_none(map: &crate::value::Map<String, crate::value::Value>, key: &str) -> bool {
     key == "None"
         && keys(map).is_some_and(|keys| {
             map.keys()
@@ -118,12 +118,12 @@ pub(crate) fn of_template(key: &Value) -> Option<(String, Typed)> {
         ValueKind::Bool => Some((key.is_true().to_string(), Typed::Bool(key.is_true()))),
         // `as_i64` takes a float with no fraction too: the serialized number tells them apart.
         ValueKind::Number => match serde_json::to_value(key).ok()? {
-            serde_json::Value::Number(n) if !n.is_f64() => {
+            crate::value::Value::Number(n) if !n.is_f64() => {
                 let n = n.as_i64()?;
                 Some((n.to_string(), Typed::Int(n)))
             }
-            serde_json::Value::Number(n) => {
-                let text = crate::playbook::python_repr(&serde_json::Value::Number(n.clone()));
+            crate::value::Value::Number(n) => {
+                let text = crate::playbook::python_repr(&crate::value::Value::Number(n.clone()));
                 Some((text, Typed::Float(n.as_f64()?)))
             }
             _ => None,

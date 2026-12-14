@@ -6,8 +6,8 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use crate::value::json;
 use rstest::rstest;
-use serde_json::json;
 
 use crate::inventory::Host;
 use crate::testing::{defaults, scratch};

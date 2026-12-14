@@ -2,7 +2,7 @@
 //! The URLs and the HTTP error messages of ansible-galaxy 2.19.12 (`_urljoin`, `GalaxyError`,
 //! `get_cache_id`).
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::galaxy::Failure;
 

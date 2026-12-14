@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! An item's `loop_control.label`: rendered, and the failures it leaves on a result.
 
-use serde_json::Value;
+use crate::value::Value;
 use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 

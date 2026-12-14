@@ -122,7 +122,7 @@ fn collections(paths: &[PathBuf]) -> Vec<Entry> {
 fn collection_version(dir: &Path) -> String {
     let manifest = std::fs::read(dir.join("MANIFEST.json"))
         .ok()
-        .and_then(|d| serde_json::from_slice::<serde_json::Value>(&d).ok());
+        .and_then(|d| serde_json::from_slice::<crate::value::Value>(&d).ok());
     if let Some(version) = manifest
         .as_ref()
         .and_then(|m| m["collection_info"]["version"].as_str())
@@ -162,8 +162,8 @@ fn yaml_value(file: &Path, key: &str) -> Option<String> {
     let docs = crate::yaml::load(&text, &file.display().to_string()).ok()?;
     let value = crate::yaml::to_data_json(docs.first()?).ok()?;
     match &value[key] {
-        serde_json::Value::String(s) => Some(s.clone()),
-        serde_json::Value::Null => None,
+        crate::value::Value::String(s) => Some(s.clone()),
+        crate::value::Value::Null => None,
         other => Some(other.to_string()),
     }
 }

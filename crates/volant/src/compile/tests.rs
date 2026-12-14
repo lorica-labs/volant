@@ -2,8 +2,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::value::{Value, json};
 use rstest::rstest;
-use serde_json::{Value, json};
 
 use super::include::{include_options, include_role_entry};
 use super::*;
@@ -618,8 +618,8 @@ fn a_block_s_keywords_reach_the_tasks_under_it() {
     assert_eq!(inherits.become_user.as_deref(), Some("deploy"));
     assert!(inherits.ignores_errors());
     assert_eq!(inherits.timeout, Some(7));
-    assert_eq!(inherits.vars["shared"], serde_json::json!("block"));
-    assert_eq!(inherits.vars["only"], serde_json::json!("block"));
+    assert_eq!(inherits.vars["shared"], crate::value::json!("block"));
+    assert_eq!(inherits.vars["only"], crate::value::json!("block"));
 
     let overrides = &c.steps[1].task;
     assert_eq!(
@@ -632,8 +632,8 @@ fn a_block_s_keywords_reach_the_tasks_under_it() {
         !overrides.ignores_errors(),
         "measured: a task's own 'ignore_errors: false' beats the block's 'true'"
     );
-    assert_eq!(overrides.vars["shared"], serde_json::json!("task"));
-    assert_eq!(overrides.vars["only"], serde_json::json!("block"));
+    assert_eq!(overrides.vars["shared"], crate::value::json!("task"));
+    assert_eq!(overrides.vars["only"], crate::value::json!("block"));
     // The block's name belongs to no step: measured, it is shown nowhere.
     assert_eq!(names(&c), ["inherits", "overrides"]);
 }

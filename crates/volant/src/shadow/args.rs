@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The `volant playbook` arguments of a recorded run, read from the options ansible-core parsed.
 
+use crate::value::Value;
 use clap::Parser as _;
-use serde_json::Value;
 
 use super::recording::Header;
 use super::relative;

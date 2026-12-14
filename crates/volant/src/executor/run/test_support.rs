@@ -8,8 +8,8 @@ use crate::agent::BlobMemory;
 use crate::executor::prepare::Item;
 use crate::python::{ModulePayload, Union};
 use crate::testing::vars;
+use crate::value::{Map, Value, json};
 use crate::vars::HostVars;
-use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 #[cfg(unix)]

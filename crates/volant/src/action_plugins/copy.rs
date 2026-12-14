@@ -12,7 +12,7 @@
 //! file a registered value names, so a host that controls a command's output can have any file
 //! the operator can read sent to it: see `files::check_host_named` for the two stricter modes.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::TaskResult;
 use volant_protocol::encoding::sha1_hex;
 

@@ -333,7 +333,7 @@ pub fn installed(output: &Path, verbose: u8) -> Vec<(String, String)> {
             let Ok(text) = std::fs::read(collection.join("MANIFEST.json")) else {
                 continue;
             };
-            let Ok(json) = serde_json::from_slice::<serde_json::Value>(&text) else {
+            let Ok(json) = serde_json::from_slice::<crate::value::Value>(&text) else {
                 continue;
             };
             let info = &json["collection_info"];

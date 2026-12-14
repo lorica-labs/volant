@@ -7,7 +7,7 @@ use std::io::{BufRead, IsTerminal};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use tokio::sync::{OwnedSemaphorePermit, watch};
 use volant_protocol::TaskResult;
 
@@ -150,7 +150,7 @@ pub(super) fn causes(task: &PlayTask, message: &str) -> Option<Value> {
         Some(Debugger::Invalid(_, origin)) => origin.as_ref(),
         _ => None,
     };
-    Some(serde_json::json!([
+    Some(crate::value::json!([
         crate::render::cause("Error processing keyword 'debugger'.", at, None),
         crate::render::cause(sentence, at, None)
     ]))
@@ -213,7 +213,7 @@ const REDO_KEY: &str = "_volant_redo";
 pub(super) fn redo_result(edits: Option<Edits>) -> TaskResult {
     let edits = edits.map_or(
         Value::Null,
-        |e| serde_json::json!({"set": e.set, "removed": e.removed}),
+        |e| crate::value::json!({"set": e.set, "removed": e.removed}),
     );
     TaskResult(Map::from_iter([(REDO_KEY.to_string(), edits)]))
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 use super::super::Templar;
 use crate::tags::Tagged;

@@ -5,8 +5,8 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use crate::tags::{TagTree, Tagged};
+use crate::value::Value;
 use regex::Regex;
-use serde_json::Value;
 
 use super::yaml::add_child_checked;
 use super::{Inventory, InventoryError, InventoryPlugin, ParseCx, PluginError, Source, ranges};
@@ -288,7 +288,7 @@ fn uncommented(line: &str) -> &str {
     line
 }
 
-fn key_values(words: &[String]) -> Result<serde_json::Map<String, Value>, String> {
+fn key_values(words: &[String]) -> Result<crate::value::Map<String, Value>, String> {
     words
         .iter()
         .map(|w| {
@@ -311,7 +311,11 @@ fn line_tree(value: &Value, file: Option<&Path>, line: usize) -> Option<TagTree>
     crate::tags::uniform(value, origin, true)
 }
 
-fn line_tagged(vars: &serde_json::Map<String, Value>, file: Option<&Path>, line: usize) -> Tagged {
+fn line_tagged(
+    vars: &crate::value::Map<String, Value>,
+    file: Option<&Path>,
+    line: usize,
+) -> Tagged {
     let mut out = Tagged::default();
     for (key, value) in vars {
         if let (Value::String(text), Some(path)) = (value, file)

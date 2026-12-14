@@ -3,8 +3,8 @@
 //! mapping carries the `Origin` it was written at, and each string of a trusted file is
 //! `TrustedAsTemplate`, except under `!unsafe`. Booleans and nulls carry nothing.
 
+use crate::value::Value;
 use saphyr::{Scalar, Yaml};
-use serde_json::Value;
 
 use super::{Origins, is_vault, scalar, walk::key_text};
 use crate::tags::{self, Children, TagSet, TagTree};

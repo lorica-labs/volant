@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::compile::{IncludeParams, Origin};
 use crate::template::Templar;

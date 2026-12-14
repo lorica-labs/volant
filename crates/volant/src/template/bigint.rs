@@ -51,7 +51,7 @@ impl BigInt {
         }
     }
 
-    fn number(&self) -> serde_json::Number {
+    fn number(&self) -> crate::value::Number {
         self.to_string()
             .parse()
             .expect("decimal digits are a JSON number")
@@ -146,7 +146,7 @@ pub(crate) fn is_big(value: &Value) -> bool {
     value.downcast_object_ref::<BigInt>().is_some()
 }
 
-fn number(n: &serde_json::Number) -> Value {
+fn number(n: &crate::value::Number) -> Value {
     if let Some(i) = n.as_i64() {
         return Value::from(i);
     }
@@ -163,8 +163,8 @@ fn number(n: &serde_json::Number) -> Value {
 }
 
 /// The template value of a JSON value, every integer exact.
-pub(crate) fn to_template(value: &serde_json::Value) -> Value {
-    use serde_json::Value as Json;
+pub(crate) fn to_template(value: &crate::value::Value) -> Value {
+    use crate::value::Value as Json;
     if let Some(text) = json_non_finite(value) {
         return Value::from(text.parse::<f64>().unwrap_or(f64::NAN));
     }
@@ -236,8 +236,8 @@ pub(crate) fn python_non_finite(value: &Value) -> Option<&'static str> {
 /// The JSON value of a template value, every integer exact, a NaN or an infinity kept as the
 /// number Python writes. Built by hand: `serde_json::to_value` reads a number's text again and
 /// refuses `NaN`.
-pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Error> {
-    use serde_json::Value as Json;
+pub(crate) fn to_json(value: &Value) -> Result<crate::value::Value, serde_json::Error> {
+    use crate::value::Value as Json;
     if let Some(big) = value.downcast_object_ref::<BigInt>() {
         return Ok(Json::Number(big.number()));
     }
@@ -263,7 +263,7 @@ pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Er
             Ok(Json::Array(items))
         }
         ValueKind::Map => {
-            let mut map = serde_json::Map::new();
+            let mut map = crate::value::Map::new();
             // A number, a boolean or `None` as a key is held as its text and remembered typed.
             let mut typed = Vec::new();
             if let Ok(keys) = value.try_iter() {
@@ -305,12 +305,12 @@ pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, serde_json::Er
 const NON_FINITE_PREFIX: &str = "\u{0}volant:float:";
 
 /// `text`, one of `NaN`, `Infinity` and `-Infinity`, as a `serde_json::Value` holds it.
-pub(crate) fn non_finite_json(text: &str) -> serde_json::Value {
-    serde_json::Value::String(format!("{NON_FINITE_PREFIX}{text}"))
+pub(crate) fn non_finite_json(text: &str) -> crate::value::Value {
+    crate::value::Value::String(format!("{NON_FINITE_PREFIX}{text}"))
 }
 
 /// `NaN`, `Infinity` or `-Infinity` when `value` holds one: see [`non_finite_json`].
-pub(crate) fn json_non_finite(value: &serde_json::Value) -> Option<&str> {
+pub(crate) fn json_non_finite(value: &crate::value::Value) -> Option<&str> {
     value
         .as_str()?
         .strip_prefix(NON_FINITE_PREFIX)
@@ -319,7 +319,7 @@ pub(crate) fn json_non_finite(value: &serde_json::Value) -> Option<&str> {
 
 /// `value` as JSON text, a NaN or an infinity written as the bare word Python's `json.loads`
 /// reads.
-pub(crate) fn json_text(value: &serde_json::Value) -> String {
+pub(crate) fn json_text(value: &crate::value::Value) -> String {
     let text = value.to_string();
     // A date the YAML loader wrapped is written as the ISO text it holds, as the reference
     // writes a `date`.
@@ -337,8 +337,8 @@ pub(crate) fn json_text(value: &serde_json::Value) -> String {
         })
 }
 
-fn dates_as_text(value: &serde_json::Value) -> serde_json::Value {
-    use serde_json::Value as Json;
+fn dates_as_text(value: &crate::value::Value) -> crate::value::Value {
+    use crate::value::Value as Json;
     match value {
         Json::String(s) => crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::String),
         Json::Array(items) => Json::Array(items.iter().map(dates_as_text).collect()),
@@ -445,7 +445,7 @@ mod tests {
     #[case(&format!("[-{}, 0, 7]", "1".repeat(80)))]
     #[case("[9223372036854775808, 18446744073709551615, -9223372036854775809]")]
     fn json_survives_a_round_trip_through_a_template_value(#[case] text: &str) {
-        let json: serde_json::Value = serde_json::from_str(text).unwrap();
+        let json: crate::value::Value = serde_json::from_str(text).unwrap();
         let back = to_json(&to_template(&json)).unwrap();
         assert_eq!(back.to_string(), json.to_string());
     }

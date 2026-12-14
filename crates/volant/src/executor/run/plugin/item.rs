@@ -53,7 +53,7 @@ pub(in crate::executor::run) async fn run_plugin_item<C: AgentChannel, R: Relink
     stop: &mut watch::Receiver<bool>,
     stop_broken: &mut bool,
     logs: &mut Vec<String>,
-    displays: &mut Vec<serde_json::Value>,
+    displays: &mut Vec<crate::value::Value>,
 ) -> Result<TaskResult, Result<BatchOutcome, String>> {
     use crate::action_plugins::{Step, Sub, gone, link_failure};
     use tokio::time::Instant;

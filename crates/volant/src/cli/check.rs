@@ -13,7 +13,7 @@ mod report;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::stages;
 use crate::bridge::Bridge;

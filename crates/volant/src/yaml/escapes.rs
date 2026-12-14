@@ -10,8 +10,8 @@
 
 use std::sync::LazyLock;
 
+use crate::value::Value;
 use regex::Regex;
-use serde_json::Value;
 
 /// A `{% raw %}` block, which Jinja2 does not read: its text stays as written.
 static RAW: LazyLock<Regex> = LazyLock::new(|| {

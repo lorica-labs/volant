@@ -486,5 +486,13 @@ pub(crate) fn module_facts(name: &str, value: &Value) -> anyhow::Result<ModuleFa
             .cloned()
             .with_context(|| format!("the python helper reported no extensions for '{name}'"))?,
         core: value.get("core").and_then(Value::as_bool).unwrap_or(false),
+        deprecations: value
+            .get("deprecations")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect(),
     })
 }

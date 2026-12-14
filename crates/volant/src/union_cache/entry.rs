@@ -237,6 +237,7 @@ pub fn store(dir: &Path, key: &CacheKey, entry: &Entry) -> io::Result<()> {
                 "rlimit_nofile": facts.rlimit_nofile,
                 "extensions": facts.extensions,
                 "core": facts.core,
+                "deprecations": facts.deprecations,
             });
             (name.clone(), facts)
         })

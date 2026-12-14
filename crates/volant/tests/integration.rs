@@ -33,6 +33,7 @@ mod local_wsl;
 mod lock_cli;
 mod loop_memory;
 mod lxd_e2e;
+mod module_deprecations;
 mod network_cli;
 mod owned_cli;
 mod parity;

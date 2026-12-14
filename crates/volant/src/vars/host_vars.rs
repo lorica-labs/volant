@@ -295,7 +295,16 @@ impl HostSettings for BTreeMap<String, Value> {
 }
 
 impl HostSettings for HostVars {
+    /// A connection variable the engine set for the task's templates alone is not a setting: see
+    /// [`crate::template::TEMPLATES_ONLY`].
     fn setting(&self, name: &str) -> Option<&Value> {
+        let templates_only = || match self.get(crate::template::TEMPLATES_ONLY) {
+            Some(Value::Array(names)) => names.iter().any(|n| n.as_str() == Some(name)),
+            _ => false,
+        };
+        if name.starts_with("ansible_") && templates_only() {
+            return None;
+        }
         self.get(name)
     }
 }

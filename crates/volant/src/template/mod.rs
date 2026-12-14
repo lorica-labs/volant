@@ -168,6 +168,12 @@ pub(crate) const HOSTVARS_KEYS: &str = "volant::hostvars_keys";
 /// out.
 pub(crate) const NOT_IN_VARS: &str = "__volant_not_in_vars";
 
+/// A task variable listing the connection variables the engine added for the task's templates
+/// alone, from `PlayContext.update_vars`: the reference adds them to the copy of the variables it
+/// renders the task with, not to those it configures the connection from, so a host setting read
+/// for the connection does not see them.
+pub(crate) const TEMPLATES_ONLY: &str = "__volant_templates_only";
+
 /// The name `Context` answers with itself, for `lookup('template')`, which renders a file
 /// against the same variables and the same trust as the render that called it. Unreachable from
 /// a playbook for the same reason as `HOSTVARS_KEYS`; through `lookup('vars', ...)` it hands back

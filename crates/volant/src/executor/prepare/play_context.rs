@@ -7,7 +7,8 @@
 //! delegated item, else what the command line, `ansible.cfg` and the task's keywords say. Each of
 //! its names the task's variables do not set then gets that value, unless it has none. The values
 //! stay out of `hostvars` and of `vars`, as there: measured, `'ansible_connection' in vars` is
-//! false while `lookup('vars', 'ansible_timeout')` answers.
+//! false while `lookup('vars', 'ansible_timeout')` answers. Nor does the connection read them: the
+//! reference configures it from the variables as they were.
 
 use crate::tags::TagTree;
 use crate::transport::{ConnectionDefaults, ConnectionKeywords};
@@ -109,6 +110,7 @@ pub(super) fn update_vars(vars: &mut HostVars, delegate: Option<&str>, run: &Fal
             if vars.get(name).is_none() {
                 vars.insert_tagged((*name).to_string(), value.clone(), tree.clone());
                 super::vars::apart_from_vars(vars, name);
+                super::vars::listed_under(vars, crate::template::TEMPLATES_ONLY, name);
             }
         }
     }
@@ -170,5 +172,38 @@ fn delegated_connection(
         Some(Value::String(c)) if c.as_str() == "local" => Value::from("ssh"),
         Some(other) => other,
         None => Value::from("ssh"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use crate::transport::{ConnectionKeywords, Transport};
+    use crate::value::Value;
+    use crate::vars::HostVars;
+
+    /// Measured on ansible-core 2.19.12: `[paramiko_connection] timeout = 2` keeps a paramiko
+    /// connection's timeout at 2 although the task's templates read `ansible_ssh_timeout` as 10.
+    #[test]
+    fn the_connection_is_configured_without_the_variables_added_for_templates() {
+        let mut defaults = crate::testing::defaults();
+        defaults.connect_timeout = Duration::from_secs(10);
+        defaults.plugins.paramiko.timeout = Some(Duration::from_secs(2));
+        let keywords = ConnectionKeywords::default();
+        let mut vars = HostVars::default();
+        vars.insert("ansible_connection".into(), Value::from("paramiko_ssh"));
+        let run = super::Fallbacks {
+            defaults: &defaults,
+            keywords: &keywords,
+            pipelining: false,
+        };
+        super::update_vars(&mut vars, None, &run);
+        assert_eq!(vars.get("ansible_ssh_timeout"), Some(&Value::from(10)));
+        let Ok(Transport::Ssh(target)) = Transport::for_task("h", &vars, &defaults, &keywords)
+        else {
+            panic!("a paramiko host connects over ssh");
+        };
+        assert_eq!(target.connect_timeout, Duration::from_secs(2));
     }
 }

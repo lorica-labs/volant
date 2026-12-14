@@ -345,15 +345,11 @@ fn attempt_verdict(
         // Measured on ansible-core 2.19.12: `changed: false`, and a cause pointing at the
         // `until` value.
         Err(e) => {
-            return Attempt::Done(raised(
-                &conditional_error(&e),
-                vec![conditional_cause(
-                    &e,
-                    crate::executor::prepare::undefined::broken_at(&task.until, &e.0)
-                        .as_ref()
-                        .or(task.value_origins.get("until")),
-                )],
-            ));
+            let at = crate::executor::prepare::undefined::broken_at(&task.until, &e.0);
+            let at = at.as_ref().or(task.value_origins.get("until"));
+            let link = "An 'until' expression failed.";
+            let (brief, chain) = expression_failed(link, conditional_cause(&e, at));
+            return Attempt::Done(raised(&format!("Task failed: {brief}"), chain));
         }
         Ok(true) => {
             settle_failure(&mut r, task);
@@ -398,16 +394,43 @@ pub(super) fn conditional_sentence(err: &TemplateError) -> String {
     }
 }
 
+/// The brief message and the chain of a condition that cannot be evaluated, `cause`, raised
+/// behind `link`, the sentence ansible-core 2.22 puts in front of it (`An 'until' expression
+/// failed.`) at the same place. `format_event_verbose_message` merges the two links into one when
+/// the condition's carries no help.
+pub(super) fn expression_failed(link: &str, cause: Value) -> (String, Vec<Value>) {
+    let sentence = cause.get("msg").and_then(Value::as_str).unwrap_or_default();
+    let brief = crate::render::concat_message(link, sentence);
+    if cause.get("help").is_some() {
+        let mut head = cause.clone();
+        if let Value::Object(map) = &mut head {
+            let map = std::sync::Arc::make_mut(map);
+            map.insert("msg".into(), link.into());
+            map.swap_remove("help");
+        }
+        return (brief, vec![head, cause]);
+    }
+    let mut merged = cause;
+    if let Value::Object(map) = &mut merged {
+        std::sync::Arc::make_mut(map).insert("msg".into(), brief.clone().into());
+    }
+    (brief, vec![merged])
+}
+
+/// The help the reference prints under the error of a condition, if any.
+pub(super) fn condition_help(err: &TemplateError) -> Option<&'static str> {
+    match err.0.as_str() {
+        crate::template::UNTRUSTED => Some(crate::template::UNTRUSTED_HELP),
+        crate::playbook::MUST_BE_STRINGS => Some(crate::playbook::MUST_BE_STRINGS_HELP),
+        text => crate::template::broken_help(text),
+    }
+}
+
 /// The cause a condition that cannot be evaluated gives at `origin`, with the reference's help
 /// under an untrusted expression.
 pub(super) fn conditional_cause(
     err: &TemplateError,
     origin: Option<&crate::playbook::Origin>,
 ) -> Value {
-    let help = match err.0.as_str() {
-        crate::template::UNTRUSTED => Some(crate::template::UNTRUSTED_HELP),
-        crate::playbook::MUST_BE_STRINGS => Some(crate::playbook::MUST_BE_STRINGS_HELP),
-        text => crate::template::broken_help(text),
-    };
-    crate::render::cause(&conditional_sentence(err), origin, help)
+    crate::render::cause(&conditional_sentence(err), origin, condition_help(err))
 }

@@ -174,8 +174,9 @@ fn parse_at(
                 };
                 let import =
                     Import::read(entry).with_context(|| format!("{source}: play {}", i + 1))?;
+                // A file that is not there: exit 1, measured on ansible-core 2.22.1.
                 if !path.exists() {
-                    return Err(missing_import(&path));
+                    return Err(crate::stats::Refusal::plain(1, unreadable_line(&path)));
                 }
                 let mut imported = read(&path, depth + 1, rendering)
                     .with_context(|| format!("{source}: import_playbook {name}"))?
@@ -231,15 +232,21 @@ fn not_a_playbook(doc: Option<&Yaml<'_>>, text: &str, source: &str) -> anyhow::E
     }
 }
 
-/// An `import_playbook` of a file that is not there: exit 1, measured on ansible-core 2.19.12.
-fn missing_import(path: &Path) -> anyhow::Error {
+/// What the reference's loader says of a file that is not there, measured on ansible-core 2.22.1.
+/// The `errno` tail is Python's; this engine asks the filesystem and keeps the sentence.
+pub(crate) fn unreadable_file(path: &Path) -> String {
     let p = path.display();
-    crate::stats::Refusal::plain(
-        1,
-        format!(
-            "Unable to retrieve file contents.\nCould not find or access '{p}' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '{p}'\n"
-        ),
+    format!(
+        "Unable to retrieve file contents. Could not find or access '{p}' on the Ansible Controller: [Errno 2] No such file or directory: '{p}'"
     )
+}
+
+/// The help the reference prints after [`unreadable_file`] on the `[ERROR]` line.
+pub(crate) const REMOTE_SRC_HELP: &str = "If you are using a module and expect the file to exist on the remote, see the remote_src option.";
+
+/// The `[ERROR]` line of a file that is not there: [`unreadable_file`] and its help on one line.
+pub(crate) fn unreadable_line(path: &Path) -> String {
+    format!("{} {REMOTE_SRC_HELP}", unreadable_file(path))
 }
 
 /// A play, with the names of its `roles:` entries rendered where they are templates.

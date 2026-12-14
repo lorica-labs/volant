@@ -10,6 +10,7 @@ use crate::template::{Templar, TemplateError};
 use crate::vars::HostVars;
 
 use super::argspec::refusal;
+use super::conditions::{CONDITION_KEY, condition_failure, unevaluable};
 use super::local::set_fact_data;
 use super::output::{
     CAUSE_KEY, RAISED_SKIP, brief_message, chain_cause, grouped_segment, python_falsy,
@@ -97,51 +98,40 @@ pub(super) fn apply_conditions(
     );
     if !task.changed_when.is_empty() {
         match all_hold(&task.changed_when, &vars, templar) {
-            Ok(changed) => result.0.insert("changed".into(), json!(changed)),
+            Ok(changed) => {
+                result.0.insert("changed".into(), json!(changed));
+                result
+                    .0
+                    .insert("changed_when_result".into(), json!(changed));
+            }
             // A condition that reads an unknown value keeps the recorded decision.
-            Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => None,
-            Err(e) => return unevaluable(result, "changed", &e),
+            Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => {}
+            Err(e) => return unevaluable(result, task, "changed", &e),
         };
     }
     if !task.failed_when.is_empty() {
-        let failed = match all_hold(&task.failed_when, &vars, templar) {
-            Ok(failed) => failed,
-            Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => result.failed(),
-            Err(e) => return unevaluable(result, "failed", &e),
-        };
-        result.0.insert("failed_when_result".into(), json!(failed));
-        // Over a non-zero rc too: the condition has spoken.
-        result.0.insert("failed".into(), json!(failed));
-        // Measured on ansible-core 2.19.12: `command: "false"` under `failed_when: false`
-        // registers `failed_when_suppressed_exception: "(traceback unavailable)"` and no
-        // `exception`.
-        if !failed && let Some(exception) = result.0.swap_remove("exception") {
+        // ansible-core 2.22 sets the module's `exception` aside whatever the condition says, and
+        // a condition that holds raises one of its own.
+        if let Some(exception) = result.0.swap_remove("exception") {
             result
                 .0
                 .insert("failed_when_suppressed_exception".into(), exception);
         }
+        let failed = match all_hold(&task.failed_when, &vars, templar) {
+            Ok(failed) => failed,
+            Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => result.failed(),
+            Err(e) => return unevaluable(result, task, "failed", &e),
+        };
+        result.0.insert("failed_when_result".into(), json!(failed));
+        // Over a non-zero rc too: the condition has spoken.
+        result.0.insert("failed".into(), json!(failed));
+        if failed {
+            result.0.insert(
+                CONDITION_KEY.into(),
+                json!({"brief": "A 'failed_when' expression evaluated to 'True'."}),
+            );
+        }
     }
-    result
-}
-
-/// A result whose `changed_when` or `failed_when` could not be evaluated, as ansible-core's
-/// `_execute` leaves it: every key the module returned kept, `failed` set, and the error under
-/// `changed_when_result` or `failed_when_result`, the conditions after it not evaluated. Its `msg`
-/// is then [`settle_failure`]'s. Measured on ansible-core 2.19.12: `command: "true"` under
-/// `failed_when: nosuch == 1` registers `failed_when_result: "Error while evaluating conditional:
-/// 'nosuch' is undefined"` beside its `rc` and its empty `msg`; `changed_when: a.nokey` registers
-/// `changed_when_result` and never reads a `failed_when: true` behind it; a syntax error reads
-/// `Syntax error in template: unexpected '*'`. The prefixes are the reference's; what follows them
-/// is this engine's wording of the same fault.
-fn unevaluable(mut result: TaskResult, condition: &str, err: &TemplateError) -> TaskResult {
-    let text = match err.0.strip_prefix("syntax error: ") {
-        Some(rest) => format!("Syntax error in template: {rest}"),
-        None => super::retry::conditional_sentence(err),
-    };
-    result.0.insert("failed".into(), json!(true));
-    result
-        .0
-        .insert(format!("{condition}_when_result"), json!(text));
     result
 }
 
@@ -183,13 +173,20 @@ pub(in crate::executor) fn break_after(
         }
         match held {
             Ok(true) => {}
-            Ok(false) => return false,
+            Ok(false) => {
+                result.0.insert("break_when_result".into(), json!(false));
+                return false;
+            }
             Err(err) => {
-                *result = unevaluable(std::mem::take(result), "break", &err);
+                *result = unevaluable(std::mem::take(result), task, "break", &err);
+                settle_failure(result, task);
                 return true;
             }
         }
     }
+    // Measured on ansible-core 2.22.1: every item a `break_when` was evaluated after carries
+    // its verdict.
+    result.0.insert("break_when_result".into(), json!(true));
     true
 }
 
@@ -320,7 +317,12 @@ fn lay_returned_facts(
 pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
     let cause = result.0.swap_remove(CAUSE_KEY);
     let raised_fail = result.0.swap_remove(super::RAISED_FAIL).is_some();
-    if result.failed() {
+    let condition = result.0.swap_remove(CONDITION_KEY);
+    if result.failed()
+        && let Some(condition) = condition
+    {
+        condition_failure(result, task, &condition);
+    } else if result.failed() {
         // `raw` is the reference's action plugin, whose failure is the action's own.
         let local = volant_protocol::modules::local(&task.module).is_some()
             || short_name(&task.module) == "raw";
@@ -358,6 +360,7 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
             None => String::new(),
         };
         let detail = brief.unwrap_or_else(|| msg.clone());
+        chain_not_found(result, &msg);
         // `AnsibleError`: an empty message is the default one alone, `Action failed.`.
         // `Unexpected AnsibleActionFail error: ...` is the sentence the reference's own `copy`
         // fails with for a source that is not there, and its block carries it as it is. Any
@@ -365,9 +368,7 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
         // does an `AnsibleActionFail` the plugin raised: only a failure it returned is `Action`.
         let message = if msg.starts_with("Task failed: ") {
             msg
-        } else if (raised_fail && grouped.is_none())
-            || msg.starts_with("Unexpected AnsibleActionFail error: ")
-        {
+        } else if (raised_fail && grouped.is_none()) || msg.starts_with(UNEXPECTED_ACTION_FAIL) {
             crate::render::task_failed(&msg)
         } else if detail.is_empty() {
             crate::render::task_failed(&by_failed)
@@ -415,6 +416,30 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
                 .0
                 .insert("exception".into(), json!("(traceback unavailable)"));
         }
+    }
+}
+
+/// What the reference's `copy` puts before an error it did not expect.
+const UNEXPECTED_ACTION_FAIL: &str = "Unexpected AnsibleActionFail error: ";
+
+/// `copy`'s `AnsibleFileNotFound` behind its `Unexpected AnsibleActionFail error.`, measured on
+/// ansible-core 2.22.1: the sentence and its help as the link behind the action's.
+fn chain_not_found(result: &mut TaskResult, msg: &str) {
+    if let Some(why) = msg.strip_prefix(UNEXPECTED_ACTION_FAIL)
+        && why.starts_with("Could not find or access '")
+        && !result.0.contains_key(crate::render::CHAIN_KEY)
+    {
+        result.0.insert(
+            crate::render::CHAIN_KEY.into(),
+            json!([
+                crate::render::lead("Task failed: Unexpected AnsibleActionFail error."),
+                crate::render::cause(
+                    why,
+                    None,
+                    Some(crate::action_plugins::files::NOT_FOUND_HELP)
+                )
+            ]),
+        );
     }
 }
 

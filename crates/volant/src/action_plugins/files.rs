@@ -45,28 +45,22 @@ pub(crate) fn search_paths(
     out
 }
 
-/// The reference's refusal when none of the [`search_paths`] is there, which ends with the hint
-/// about `remote_src`. An absolute name is not searched for, so the list is left out.
+/// The reference's refusal when none of the [`search_paths`] is there (`AnsibleFileNotFound`). An
+/// absolute name is not searched for, so the list is left out. Since ansible-core 2.22 the hint
+/// about `remote_src` is the error's help, [`NOT_FOUND_HELP`], not part of its message.
 pub(crate) fn not_found(name: &str, searched: &[PathBuf]) -> String {
-    let hint = "If you are using a module and expect the file to exist on the remote, see the remote_src option";
     if crate::dirs::is_absolute(Path::new(name)) {
-        return format!(
-            "Could not find or access '{name}' on the Ansible Controller.
-{hint}"
-        );
+        return format!("Could not find or access '{name}' on the Ansible Controller.");
     }
     let searched: Vec<String> = searched.iter().map(|p| p.display().to_string()).collect();
     format!(
-        "Could not find or access '{name}'
-Searched in:
-	{} on the Ansible Controller.
-{hint}",
-        searched.join(
-            "
-	"
-        )
+        "Could not find or access '{name}'\nSearched in:\n\t{} on the Ansible Controller.",
+        searched.join("\n\t")
     )
 }
+
+/// The help the reference prints under a [`not_found`] error, when it shows its chain.
+pub(crate) const NOT_FOUND_HELP: &str = crate::playbook::REMOTE_SRC_HELP;
 
 /// What `host_named_paths` says about a controller source `name` that `untrusted` lists `arg`
 /// as named by a managed host, made before the file is read. Where the text of the name decides,
@@ -244,14 +238,14 @@ mod tests;
 const UNREADABLE: &str = "an error occurred while trying to read the file ";
 
 /// Why the controller file `found` could not be read: the loader's sentence with Python's
-/// `OSError` behind it, measured on ansible-core 2.19.12.
+/// `OSError` behind it, measured on ansible-core 2.22.1: the path is a text string there.
 pub(super) fn unreadable(found: &Path, err: &std::io::Error) -> String {
     match err.raw_os_error() {
         Some(errno) => {
             let shown = found.display();
             let text = err.to_string();
             let reason = text.split(" (os error").next().unwrap_or(&text);
-            format!("{UNREADABLE}'{shown}': [Errno {errno}] {reason}: b'{shown}'")
+            format!("{UNREADABLE}'{shown}': [Errno {errno}] {reason}: '{shown}'")
         }
         None => format!("could not read src={}: {err}", found.display()),
     }

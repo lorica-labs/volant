@@ -73,20 +73,12 @@ pub(super) fn include_request(
                 name,
             );
             if !path.is_file() {
-                // The reference's own three sentences, measured word for word, with the file
-                // named as the playbook wrote it and the path it looked in spelled out. The
-                // `errno` tail is Python's; this engine reaches the same conclusion by asking the
-                // filesystem, so the sentence is kept and the number with it.
+                // Measured on ansible-core 2.22.1: the loader's sentence as the `msg`, and an
+                // `[ERROR]` line in front of the `fatal:` one with the help behind it.
                 let mut body = Map::new();
                 body.insert("changed".into(), json!(false));
-                body.insert("include".into(), json!(name));
-                body.insert(
-                    "reason".into(),
-                    json!(format!(
-                        "Could not find or access '{p}' on the Ansible Controller: Unable to retrieve file contents.\nCould not find or access '{p}' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '{p}'",
-                        p = path.display()
-                    )),
-                );
+                body.insert("msg".into(), json!(crate::playbook::unreadable_file(&path)));
+                body.insert(super::shown::MISSING_FILE.into(), json!(true));
                 return Err(TaskResult(body));
             }
             // Shown the way the reference shows it: absolute, with `.` and `..` folded out.

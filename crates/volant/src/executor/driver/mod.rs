@@ -2439,7 +2439,7 @@ pub(super) async fn drive_host(
             // fails that task, and a rescue around it takes the failure with the error's own
             // sentence in `ansible_failed_result.msg`.
             let rescuable = !handlers_only && rescue_target(&c, index).is_some();
-            // Measured: a failure of `ignore_errors` itself is ignored, as an item's is.
+            // Measured on ansible-core 2.22.1: a failure of `ignore_errors` itself is not ignored.
             let sentence = err.0.trim_start_matches("Task failed: ");
             let own = sentence.starts_with("Error processing keyword 'ignore_errors'");
             if let Some(result) = report_task(
@@ -2449,7 +2449,7 @@ pub(super) async fn drive_host(
                 task,
                 results,
                 &[None],
-                &[own.then_some(true)],
+                &[own.then_some(false)],
                 &[],
                 &[],
                 dump_of(task),

@@ -138,7 +138,18 @@ impl Unarchive {
             .find(|p| p.exists())
             .cloned()
             .ok_or_else(|| {
-                TaskResult::failed_with(format!("Task failed: {}", not_found(src, &searched)))
+                // Measured on ansible-core 2.22.1: the sentence, then a chain to it with its help.
+                let why = not_found(src, &searched);
+                let mut failed = TaskResult::failed_with(format!("Task failed: {why}"));
+                failed.0.insert(
+                    crate::render::CHAIN_KEY.into(),
+                    crate::value::json!([crate::render::cause(
+                        &why,
+                        None,
+                        Some(super::files::NOT_FOUND_HELP)
+                    )]),
+                );
+                failed
             })
     }
 

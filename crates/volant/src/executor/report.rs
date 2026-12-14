@@ -36,9 +36,6 @@ pub(super) fn mark_item(
 ) {
     super::run::keep_item_tags(task, item, r);
     loop_keys(task, item, r, templar);
-    if let Some(hidden) = super::prepare::item_no_log(task, item, templar) {
-        r.0.insert(NO_LOG_KEY.into(), hidden.into());
-    }
     if let Some(delegate) = &item.delegate {
         r.0.insert(DELEGATE_KEY.into(), delegate.name.clone().into());
         // Measured on ansible-core 2.19.12: under `delegate_facts` each item's facts go to its
@@ -51,13 +48,16 @@ pub(super) fn mark_item(
 }
 
 /// Puts in the result `r` of `item` what the loop gives each item's result beyond the item
-/// itself, a skipped item's included.
+/// itself, a skipped item's included: its own `no_log` among them.
 pub(super) fn loop_keys(
     task: &PlayTask,
     item: &super::prepare::Item,
     r: &mut TaskResult,
     templar: &crate::template::Templar,
 ) {
+    if let Some(hidden) = super::prepare::item_no_log(task, item, templar) {
+        r.0.insert(NO_LOG_KEY.into(), hidden.into());
+    }
     // Measured on ansible-core 2.19.12: an item's result holds its `index_var` beside
     // `ansible_index_var`, registered and shown.
     if let Some(name) = &task.index_var

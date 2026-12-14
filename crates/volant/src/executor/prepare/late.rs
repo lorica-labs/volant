@@ -143,6 +143,22 @@ pub(in crate::executor) fn item_no_log(
     Some(boolean_keyword("no_log", raw, &item.vars, templar).unwrap_or(true))
 }
 
+/// The `no_log` of a task a `when` left out, when the keyword is a template: what [`resolve`]
+/// decides for a task that runs, over the items the `when` skipped. Measured on ansible-core
+/// 2.19.12: a skipped task, or loop, whose `no_log` renders true prints the censored result.
+pub(in crate::executor) fn skipped_no_log(
+    task: &PlayTask,
+    items: &[super::Item],
+    templar: &Templar,
+) -> Option<bool> {
+    let raw = task.deferred.no_log.as_deref()?;
+    Some(
+        items
+            .iter()
+            .any(|item| boolean_keyword("no_log", raw, &item.vars, templar).unwrap_or(true)),
+    )
+}
+
 /// Renders the templated keywords of `step` for one host. `items` holds the variables of each loop
 /// item that runs, or of the task itself when it has no loop; the caller has already evaluated the
 /// task's `when` and holds no skipped item.

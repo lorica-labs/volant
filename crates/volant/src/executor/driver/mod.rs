@@ -1068,9 +1068,12 @@ pub(super) async fn drive_host(
                     {
                         items.truncate(at + 1);
                     }
-                    let labels: Vec<Option<String>> =
-                        items.iter().map(|i| i.label.clone()).collect();
-                    let results = rendered::skipped_results(task, items, decided, &templar);
+                    let skipped = rendered::skipped_results(task, items, decided, &templar);
+                    let (results, labels, task) = (
+                        skipped.results,
+                        skipped.labels,
+                        skipped.task.as_ref().unwrap_or(task),
+                    );
                     // A skipped task fails nothing, so no rescue is in question for it, and it
                     // made no attempt to retry.
                     // No delegate on a skipped task: measured on ansible-core 2.19.12, a

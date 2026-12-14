@@ -1,0 +1,3 @@
+# A templated `no_log` that renders true censors a skipped task and each skipped loop item it
+# renders true for, as a literal one does.
+args: [-i, inv.ini, -v, play.yml]

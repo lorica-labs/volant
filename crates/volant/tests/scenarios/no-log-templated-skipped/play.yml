@@ -1,0 +1,22 @@
+- hosts: h1
+  gather_facts: false
+  vars: {nl: true}
+  tasks:
+    - name: skipped loop
+      debug: {msg: x}
+      no_log: "{{ nl }}"
+      loop: [{name: a, password: s3cret}]
+      when: item.priv is defined
+    - name: skipped task
+      debug: {msg: x}
+      no_log: "{{ nl }}"
+      when: false
+    - name: skipped items, each its own no_log
+      debug: {msg: x}
+      no_log: "{{ item.name == 'a' }}"
+      loop: [{name: a, password: s3cret}, {name: b, password: p2}]
+      when: item.priv is defined
+    - name: templated false
+      debug: {msg: x}
+      no_log: "{{ not nl }}"
+      when: false

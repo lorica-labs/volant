@@ -85,8 +85,8 @@ pub(super) fn value_origin(value: &Yaml<'_>) -> Option<Origin> {
 }
 
 /// Where each value of the mapping `node` was written, under `prefix.key`, each key of the
-/// arguments under `args.key:key`, and each condition of a `that` list, which the reference
-/// points at when that condition fails.
+/// arguments under `args.key:key`, and each item of a `that` or `ignore_files` list, which the
+/// reference points at when that item fails.
 pub(super) fn entry_origins(
     node: &Yaml<'_>,
     prefix: &str,
@@ -104,10 +104,10 @@ pub(super) fn entry_origins(
         {
             out.insert(format!("args.{k}:key"), origin);
         }
-        if let ("that", Yaml::Sequence(items)) = (k, v) {
+        if let ("that" | "ignore_files", Yaml::Sequence(items)) = (k, v) {
             for (i, item) in items.iter().enumerate() {
                 if let Some(origin) = value_origin(item) {
-                    out.insert(format!("{prefix}.that.{i}"), origin);
+                    out.insert(format!("{prefix}.{k}.{i}"), origin);
                 }
             }
         }

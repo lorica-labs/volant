@@ -2,7 +2,7 @@
 //! The directory form of `include_vars`: which files of a tree it reads, in which order, and what
 //! it answers when one of them cannot be used.
 //!
-//! The rules are those of ansible-core 2.19.12's `include_vars` action, measured: directories
+//! The rules are those of ansible-core 2.22.1's `include_vars` action, measured: directories
 //! are visited in the order of their full paths as text, the files of one directory in the order
 //! of their names, hidden files and directories included, and a later file overrides an earlier
 //! one key by key, whole values and not merged.
@@ -20,9 +20,8 @@ pub struct Scan {
     /// How many levels are read, the directory itself being the first. Zero reads them all.
     depth: f64,
     matcher: Option<Regex>,
-    /// The patterns of `ignore_files`, or the sentence the reference's loop dies with when the
-    /// value is not something it can iterate. Looked at only when a file is tested.
-    ignore: Result<Vec<String>, String>,
+    /// The patterns of `ignore_files`, each compiled only when a file is tested against it.
+    ignore: Vec<String>,
     extensions: Vec<Value>,
     ignore_unknown: bool,
 }
@@ -53,12 +52,12 @@ pub enum Failure {
 
 /// How the reference's error block prints an exception the action raised.
 pub enum Chain {
-    /// On its own line.
-    Alone,
     /// Behind `Task failed.` as a cause, because it was raised from inside another exception.
     Cause,
     /// As a cause that names the file it is about.
     CauseAt(String),
+    /// As a cause placed at the `ignore_files` pattern of this index.
+    Pattern(usize),
 }
 
 impl Scan {
@@ -66,7 +65,6 @@ impl Scan {
     /// it before it looks at the directory; the error is Python's sentence for the pattern.
     pub fn new(
         files_matching: Option<&str>,
-        ignore: Result<Vec<String>, String>,
         extensions: Vec<Value>,
         ignore_unknown: bool,
     ) -> Result<Scan, String> {
@@ -80,10 +78,17 @@ impl Scan {
         Ok(Scan {
             depth: 0.0,
             matcher,
-            ignore,
+            ignore: Vec::new(),
             extensions,
             ignore_unknown,
         })
+    }
+
+    /// The scan with these `ignore_files` patterns.
+    #[must_use]
+    pub fn ignoring(mut self, ignore: Vec<String>) -> Scan {
+        self.ignore = ignore;
+        self
     }
 
     /// The scan limited to `depth` levels.
@@ -105,16 +110,16 @@ impl Scan {
     /// Whether an `ignore_files` pattern, anchored at the end of the name, finds `name`. Each
     /// pattern is compiled when it is reached, so one behind a match is never judged.
     fn ignored(&self, name: &str) -> Result<bool, Failure> {
-        let patterns = self.ignore.as_ref().map_err(|text| Failure::Raised {
-            text: text.clone(),
-            chain: Chain::Alone,
-        })?;
-        for pattern in patterns {
-            let invalid = || Failure::Raised {
-                text: format!("Invalid regular expression: {pattern}"),
-                chain: Chain::Cause,
-            };
-            let re = Regex::new(&format!("{pattern}$")).map_err(|_| invalid())?;
+        for (index, pattern) in self.ignore.iter().enumerate() {
+            let anchored = format!("{pattern}$");
+            let re = Regex::new(&anchored).map_err(|e| Failure::Raised {
+                text: format!(
+                    "Invalid regular expression: {}: {}",
+                    crate::playbook::python_repr(&Value::from(pattern.as_str())),
+                    python_regex_error(&anchored).unwrap_or_else(|| first_line(&e.to_string()))
+                ),
+                chain: Chain::Pattern(index),
+            })?;
             if re.is_match(name) {
                 return Ok(true);
             }
@@ -210,7 +215,11 @@ pub fn include_dir(top: &str, scan: &Scan) -> Result<Loaded, Failure> {
                     continue;
                 }
                 return Err(Failure::Returned {
-                    message: format!("{path} does not have a valid extension: {}", scan.listing()),
+                    message: format!(
+                        "{} does not have a valid extension: {}",
+                        crate::playbook::python_repr(&Value::from(path.as_str())),
+                        scan.listing()
+                    ),
                     facts: loaded.facts,
                     files: loaded.files,
                     encrypted: loaded.encrypted,
@@ -235,7 +244,10 @@ pub fn include_dir(top: &str, scan: &Scan) -> Result<Loaded, Failure> {
                 }
                 _ => {
                     return Err(Failure::Returned {
-                        message: format!("{path} must be stored as a dictionary/hash"),
+                        message: format!(
+                            "{} must be stored as a dictionary/hash",
+                            crate::playbook::python_repr(&Value::from(path.as_str()))
+                        ),
                         facts: loaded.facts,
                         files: loaded.files,
                         encrypted: loaded.encrypted,

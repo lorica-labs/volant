@@ -124,18 +124,18 @@ fn mark(value: &mut Value, tree: &crate::tags::TagTree) {
         Value::String(_) => {
             if crate::tags::is_trusted(tree.own()) && crate::template::holds_template(value) {
                 let text = value.take();
-                *value = serde_json::json!({ crate::template::UNRENDERED: text });
+                *value = crate::value::json!({ crate::template::UNRENDERED: text });
             }
         }
         Value::Array(items) => {
-            for (i, item) in items.iter_mut().enumerate() {
+            for (i, item) in Arc::make_mut(items).iter_mut().enumerate() {
                 if let Some(tree) = tree.index(i) {
                     mark(item, tree);
                 }
             }
         }
         Value::Object(map) => {
-            for (at, (key, item)) in map.iter_mut().enumerate() {
+            for (at, (key, item)) in Arc::make_mut(map).iter_mut().enumerate() {
                 if let Some(tree) = tree.at_nth(at, key) {
                     mark(item, tree);
                 }

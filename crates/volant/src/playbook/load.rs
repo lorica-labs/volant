@@ -111,16 +111,17 @@ fn read(path: &Path, depth: usize, rendering: &Rendering<'_>) -> anyhow::Result<
     )
 }
 
-/// A playbook's own directory, absolute where the filesystem allows it: `group_vars/`,
-/// `host_vars/`, relative `vars_files` entries, the `roles/` directory, lookups and the
-/// `playbook_dir` variable all resolve against it. An empty parent means the file was named with
-/// no directory at all, so it is the working directory.
+/// A playbook's own directory, made absolute with its links kept, as `os.path.abspath` makes it:
+/// `group_vars/`, `host_vars/`, relative `vars_files` entries, the `roles/` directory, lookups and
+/// the `playbook_dir` variable all resolve against it. Measured on ansible-core 2.19.12, a
+/// playbook run through a linked directory has the link's path as `playbook_dir`. An empty parent
+/// means the file was named with no directory at all, so it is the working directory.
 pub(crate) fn base_dir(path: &Path) -> PathBuf {
     let dir = match path.parent() {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
         _ => PathBuf::from("."),
     };
-    crate::dirs::canonical(&dir).unwrap_or(dir)
+    crate::vault::normalize(&dir)
 }
 
 pub fn parse(text: &str, source: &str) -> anyhow::Result<Playbook> {

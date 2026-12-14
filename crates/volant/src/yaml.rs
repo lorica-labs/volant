@@ -125,8 +125,7 @@ fn duplicate_keys(source: &str) -> anyhow::Result<()> {
         if mode == 2 {
             continue;
         }
-        let path = crate::dirs::canonical(source.as_ref())
-            .map_or_else(|_| source.to_string(), |p| p.display().to_string());
+        let path = noted::shown_path(source);
         let origin = crate::playbook::Origin {
             path: path.into(),
             line,

@@ -28,6 +28,7 @@ mod host_named_paths;
 mod inventory_cli;
 mod inventory_golden;
 mod kubectl_e2e;
+mod linked_dir;
 mod local_transport;
 mod local_wsl;
 mod lock_cli;

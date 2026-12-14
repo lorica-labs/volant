@@ -1,0 +1,12 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    am: "{{ fips | ternary('scram', 'md5') }}"
+    fips: false
+    ents: [{t: host, m: "{{ am }}"}]
+    mp: {k: "{{ am }}"}
+  tasks:
+    - name: fresh
+      template: {src: b.j2, dest: "{{ playbook_dir }}/b.conf", mode: "0600"}
+    - name: converged
+      template: {src: b.j2, dest: "{{ playbook_dir }}/b.conf", mode: "0600"}

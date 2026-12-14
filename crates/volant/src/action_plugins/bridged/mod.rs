@@ -317,6 +317,15 @@ pub(super) fn start(
         .as_str()
         .unwrap_or_default()
         .to_string();
+    let from = if ctx.delegated {
+        ctx.item_vars
+    } else {
+        ctx.running_vars
+    };
+    let templated = crate::python::crossing::templates_in(&mut task_vars, from);
+    if !templated.is_empty() {
+        task_vars.insert("_volant_templated".into(), json!(templated));
+    }
     crate::python::crossing::vars_in(&mut task_vars);
     let task_vars = Value::Object(task_vars);
     // A host no agent runs on: the helper makes the connection itself, and the plugin's own

@@ -11,6 +11,7 @@ import socket
 import struct
 import sys
 import threading
+import types
 
 TQM = []
 PLAYBOOK = []
@@ -41,6 +42,7 @@ def load(request):
     from ansible import constants as C, context
     from ansible.executor.task_queue_manager import TaskQueueManager
     from ansible.module_utils.common.collections import ImmutableDict
+    from ansible.parsing.dataloader import DataLoader
     from ansible.plugins.loader import add_all_plugin_dirs, init_plugin_loader
     from ansible.utils.collection_loader import AnsibleCollectionConfig
     from ansible.utils.display import Display
@@ -58,6 +60,9 @@ def load(request):
     tqm._run_tree = False
     tqm._callback_plugins = []
     tqm._callback_lock = threading.Lock()
+    # What `load_callbacks` templates the callbacks' documented variables with: no extra vars here.
+    tqm._loader = DataLoader()
+    tqm._variable_manager = types.SimpleNamespace(_extra_vars={})
     tqm.load_callbacks()
     if not request["stdout"]:
         tqm._callback_plugins.pop(0)

@@ -107,7 +107,6 @@ async fn every_local_module_has_an_arm_in_run_local() {
             skipped: None,
             set_fact_names: std::sync::OnceLock::new(),
             label_error: None,
-            label_raised: None,
             notify: Vec::new(),
         };
         // Arguments are deliberately empty: what is asserted is that the name is known, not
@@ -871,7 +870,8 @@ fn a_loop_aggregate_follows_ansible_shape() {
     let agg = registered_value(&t, &results);
     assert_eq!(agg["changed"], json!(true));
     assert_eq!(agg["failed"], json!(true));
-    assert_eq!(agg["skipped"], json!(false));
+    // ansible-core 2.22 leaves `skipped` off unless every item skipped.
+    assert_eq!(agg["skipped"], Value::Null);
     assert_eq!(agg["msg"], json!("One or more items failed"));
     assert_eq!(agg["results"][1]["item"], json!(2));
     assert_eq!(agg["results"][1]["ansible_loop_var"], json!("item"));
@@ -900,7 +900,6 @@ fn a_result_that_ran_says_whether_it_failed() {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     };
     let failed = |r: Value| {
@@ -954,7 +953,6 @@ fn the_recap_counts_changed_the_way_the_reference_does() {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     };
     let plain = task("command");
@@ -1016,7 +1014,6 @@ fn failed_when_false_rescues_a_non_zero_rc() {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     };
     let r = apply_conditions(
@@ -3681,7 +3678,7 @@ async fn a_retried_copy_runs_once_or_replays_its_whole_sequence() {
         let result = ran.expect("the item ran").expect("nothing stopped it");
         assert!(result.failed(), "{result:?}");
         assert_eq!(result.0["attempts"], json!(2));
-        assert_eq!(lefts, [2, 1], "`(2 retries left)` then `(1 retries left)`");
+        assert_eq!(lefts, [1, 0], "`(1 retries left)` then `(0 retries left)`");
         assert_eq!(
             modules_sent(&agent),
             ["stat", "copy", "stat", "copy", "stat", "copy"]
@@ -3717,7 +3714,8 @@ fn retries_r_is_r_plus_one_runs_reporting_r_attempts() {
         match judge_attempt(&t, &item, failing(), attempt, &retry, &templar) {
             Attempt::Done(r) => break r,
             Attempt::Again(left, failed) => {
-                assert_eq!(failed.0["attempts"], json!(attempt));
+                // The attempt about to start, as ansible-core 2.22 reports it.
+                assert_eq!(failed.0["attempts"], json!(attempt + 1));
                 assert_eq!(
                     failed.0["retries"],
                     json!(3),
@@ -3728,7 +3726,7 @@ fn retries_r_is_r_plus_one_runs_reporting_r_attempts() {
         }
     };
     assert_eq!(attempt, 3, "three runs");
-    assert_eq!(lefts, [2, 1]);
+    assert_eq!(lefts, [1, 0]);
     assert_eq!(last.0["attempts"], json!(2));
     assert!(last.failed());
 
@@ -3783,7 +3781,7 @@ fn changed_when_reads_the_attempt_it_judges() {
     let rc = |rc: i64| TaskResult(vars(json!({"rc": rc, "changed": true})));
     assert!(matches!(
         judge_attempt(&t, &item, rc(1), 1, &retry, &templar),
-        Attempt::Again(3, _)
+        Attempt::Again(2, _)
     ));
     let Attempt::Done(r) = judge_attempt(&t, &item, rc(0), 2, &retry, &templar) else {
         panic!("rc 0 ends the loop");
@@ -3882,7 +3880,7 @@ async fn a_delay_at_the_edge_of_the_clock_never_panics() {
         let result = ran.expect("the item ran").expect("nothing stopped it");
         assert_eq!(msg(&result), PYTIME_OUT_OF_RANGE);
         assert_eq!(result.0["changed"], json!(false));
-        assert_eq!(lefts, [1]);
+        assert_eq!(lefts, [0]);
     }
     {
         let mut stop = watch::channel(false).1;
@@ -4034,7 +4032,7 @@ async fn a_plugin_s_retries_run_on_the_item_s_time_and_until_reads_the_last_resu
         let result = ran.expect("the item ran").expect("nothing stopped it");
         assert!(!result.failed(), "{result:?}");
         assert_eq!(result.0["attempts"], json!(2));
-        assert_eq!(lefts, [3]);
+        assert_eq!(lefts, [2]);
     }
 }
 
@@ -4062,7 +4060,7 @@ async fn a_stop_between_two_attempts_ends_the_item_at_once() {
     )
     .await;
     assert!(matches!(ran, Ok(None)), "{ran:?}");
-    assert_eq!(lefts, [2]);
+    assert_eq!(lefts, [1]);
     assert_eq!(modules_sent(&agent.agent), ["copy"]);
 }
 

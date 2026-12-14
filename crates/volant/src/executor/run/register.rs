@@ -45,9 +45,6 @@ pub(in crate::executor) fn registered_tree(
         let tree = serde_json::from_value::<TagTree>(serde_json::Value::from(kept.clone())).ok()?;
         tree.is_known().then(|| (task.loop_var.clone(), tree))
     };
-    if crate::executor::prepare::raised_by_label(results).is_some() {
-        return None;
-    }
     if !loops(task, results.first().map(|(element, _)| element)) {
         let r = &results.first()?.1;
         let children = facts(r)
@@ -103,10 +100,6 @@ pub(in crate::executor) fn registered_item(
 }
 
 fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: bool) -> Value {
-    // A label that raised fails the whole task: its failure is what is registered.
-    if let Some(r) = crate::executor::prepare::raised_by_label(results) {
-        return Value::from(crate::executor::report::without_error(r).0);
-    }
     if !loops(task, results.first().map(|(element, _)| element)) {
         return results.first().map_or(Value::Null, |(_, r)| {
             Value::from(crate::executor::report::without_error(r).0)
@@ -131,12 +124,13 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
     );
     // Measured on ansible-core 2.19.12: a loop with a failed item registers `One or more items
     // failed`, `ignore_errors` or not, and one whose every item was skipped `All items skipped`.
+    // Measured on ansible-core 2.22.1: `failed` is always there, `skipped` only when it is true.
     let failed = results.iter().any(|(_, r)| r.failed());
-    if failed {
-        agg.insert("failed".into(), json!(true));
-    }
+    agg.insert("failed".into(), json!(failed));
     let skipped = results.iter().all(|(_, r)| r.skipped());
-    agg.insert("skipped".into(), json!(skipped));
+    if skipped {
+        agg.insert("skipped".into(), json!(true));
+    }
     let msg = if skipped {
         "All items skipped"
     } else if failed {

@@ -37,7 +37,6 @@ pub(super) fn local_item(args: Value) -> Item {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     }
 }
@@ -364,7 +363,6 @@ pub(super) fn bare_item() -> Item {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     }
 }

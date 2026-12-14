@@ -123,18 +123,11 @@ pub(super) async fn report_task(
     delegate: Option<&str>,
     hold: Hold<'_>,
 ) -> Option<TaskResult> {
-    // A label that raised ends the task after the items before it: they print their lines, and
-    // the failure stands for the whole task in place of the loop's aggregate.
-    let raised = crate::executor::prepare::raised_by_label(&results).cloned();
-    let mut results = results;
-    if raised.is_some() {
-        results.pop();
-    }
     // Measured on ansible-core 2.19.12: a task delegated to its own host shows no arrow,
     // `changed: [h1]` under `delegate_to: h1`, as the default callback's `host_label` compares the
     // two names.
     let delegate = delegate.filter(|to| *to != host);
-    let is_loop = loops(task, results.first().map(|(element, _)| element)) || raised.is_some();
+    let is_loop = loops(task, results.first().map(|(element, _)| element));
     let censored = task.censors();
     let ignores = |i: usize| {
         ignored
@@ -150,11 +143,9 @@ pub(super) async fn report_task(
     let failure_stands = results
         .iter()
         .enumerate()
-        .any(|(i, (_, r))| r.is_failed_among(decided) && !ignores(i))
-        || (raised.is_some() && !task.ignores_errors());
+        .any(|(i, (_, r))| r.is_failed_among(decided) && !ignores(i));
     let any_failed = results.iter().any(|(_, r)| r.is_failed_among(decided));
-    let aggregate = (is_loop && raised.is_none())
-        .then(|| aggregate(task, &results, dump, any_failed, censored));
+    let aggregate = is_loop.then(|| aggregate(task, &results, dump, any_failed, censored));
     // The result the debugger judges: the task's own, or the loop's aggregate.
     let judged = match &aggregate {
         Some((aggregate, _)) => Some(classify_as(
@@ -313,30 +304,6 @@ pub(super) async fn report_task(
     let mut failure = first_failure.map(|r| without_error(&r));
     if is_loop {
         say_reserved().await;
-    }
-    if let Some(r) = raised {
-        let outcome = classify(&r, task.ignores_errors(), rescuable);
-        failure = Some(without_error(&r));
-        let _ = tx
-            .send(Event::Result {
-                host: host.to_string(),
-                index,
-                label: None,
-                outcome,
-                error: Some(Box::new(ErrorBlock::of(
-                    &r,
-                    task.origin.as_ref().filter(|_| !task.implicit),
-                    censored,
-                ))),
-                result: r,
-                dump,
-                show: true,
-                counts: true,
-                censored,
-                delegate: delegate.map(str::to_string),
-                task_origin: task.origin.clone(),
-            })
-            .await;
     }
     if let Some((aggregate, show)) = aggregate {
         let mut aggregate = aggregate;

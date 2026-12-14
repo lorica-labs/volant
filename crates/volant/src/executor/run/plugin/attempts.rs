@@ -237,8 +237,8 @@ impl<C: AgentChannel, R: Relink<C>> Look for OwnedLook<'_, '_, C, R> {
 /// last attempt staged. `until` reads the result the sequence ended with, once `changed_when`
 /// and `failed_when` have judged it, which is the rule a module's retry follows. Measured on
 /// ansible-core 2.19.12: `retries: 3` with no `until` on a `copy` that succeeds is `attempts=1`,
-/// and `retries: 2` on one that fails prints `FAILED - RETRYING ... (2 retries left)` then
-/// `(1 retries left)` and fails with `"attempts": 2`.
+/// and `retries: 2` on one that fails prints `FAILED - RETRYING ... (1 retries left)` then
+/// `(0 retries left)` (ansible-core 2.22) and fails with `"attempts": 2`.
 ///
 /// With no `retry`, one attempt, and the result comes back unjudged, the way the plugin path
 /// has always handed it to the reporting loop. `Ok(None)` is a run stopped while it waited

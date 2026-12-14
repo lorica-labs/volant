@@ -47,7 +47,7 @@ Eine Schleife rendert die Argumente, das `when`, die Keywords und das Label eine
 - Ein Element, das sich nicht rendern lässt, schlägt allein fehl, als `failed: [h] (item=2)`. Die Elemente danach laufen weiter, und der Task endet mit `One or more items failed`.
 - Ein `break_when`, das die Schleife zuerst beendet, verbirgt die Render-Fehler der Elemente danach.
 - Eine `debug`- oder `set_fact`-Schleife mit `loop_control.pause` rendert jedes Element nach der Pause, sodass `now()` die Zeit liest, zu der das Element läuft, und ein `set_fact` in einer Schleife gibt weiterhin an die folgenden Elemente weiter, was es gesetzt hat.
-- Ein `loop_control.label`, das eine undefinierte Variable liest, lässt sein Element fehlschlagen, nachdem das Modul gelaufen ist.
+- Ein `loop_control.label`, das nicht gerendert werden kann, gibt eine Warnung aus, und die Zeile zeigt stattdessen das Element.
 
 ## `with_first_found` und `with_fileglob`
 
@@ -105,4 +105,3 @@ Ein Task mit Schleife wiederholt jedes Element für sich und beendet die Versuch
 ## Unterschiede zu Ansible
 
 - Ein `until`-Ausdruck, der sich nicht auswerten lässt, wird mit dem Präfix von ansible-core und der eigenen Meldung von Volant gemeldet, genauso wie ein fehlschlagendes `when`.
-- Ein `loop_control.label`, das aus einem anderen Grund als einer undefinierten Variable fehlschlägt, etwa ein Lookup, das einen Fehler auslöst, lässt den Task fehlschlagen, bevor ein Element läuft. ansible-core beendet den Task, nachdem dieses Element gelaufen ist.

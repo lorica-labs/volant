@@ -82,7 +82,11 @@ pub(super) fn prepare(
         .to_path_buf();
     // A looped `set_fact` hands what it sets to the items after it, so it keeps the variables
     // before they resolve each other: see `carry`.
-    let carries = task.loop_items.is_some() && short_name(&task.module) == "set_fact";
+    // ansible-core 2.22 lays an item's facts over the next item's variables unless they go to
+    // the host the task is delegated to.
+    let carries = task.loop_items.is_some()
+        && short_name(&task.module) == "set_fact"
+        && !(task.delegate_to.is_some() && task.delegates_facts());
     let (mut base, mut carry) = if carries {
         let merged = merged_vars(
             host,
@@ -265,8 +269,7 @@ pub(super) fn prepare(
             &fallbacks,
         );
         delegates.push(delegate);
-        let (label, label_error, label_raised) =
-            raises(label_for(task, element.as_ref(), &vars, templar))?;
+        let (label, label_error) = label_for(task, element.as_ref(), &vars, templar);
         // A field of a loop item that fails to render fails that item alone, when the loop
         // reaches it. Measured on ansible-core 2.19.12: `failed: [h] (item=2)` between two items
         // that ran, then `One or more items failed`; an item behind a `break_when` that ended
@@ -330,7 +333,6 @@ pub(super) fn prepare(
             set_fact_names: std::sync::OnceLock::new(),
             notify,
             label_error,
-            label_raised,
             deferred: fields.deferred,
             escalation: None,
             delegate: None,
@@ -339,22 +341,9 @@ pub(super) fn prepare(
             && !item.deferred
         {
             carry.take(&item, templar);
-            // The reference renders `loop_control.label` after the item ran, so it reads the
-            // facts the item just set.
-            if task.loop_label.is_some() {
-                let mut after = item.vars.clone();
-                carry.lay_over(&mut after);
-                (item.label, item.label_error, item.label_raised) =
-                    raises(label_for(task, item.element.as_ref(), &after, templar))?;
-            }
         }
         settle_label(task, &mut item);
-        let ends = item.label_raised.is_some();
         items.push(item);
-        // The task ends at this item: nothing behind it is rendered or runs.
-        if ends {
-            break;
-        }
     }
     // Every item failing to render its `notify` is the task's own failure.
     if let Some(err) = first_notify_error.filter(|_| notify_failures == items.len()) {

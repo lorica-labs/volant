@@ -36,6 +36,21 @@ Filters, tests and lookups that run in Python never see the vault password. The 
 
 A value that came back from a managed host is never decrypted with the run's secrets, and never templated again. See [Values from hosts are never templated](/docs/variables/templating/#values-from-hosts-are-never-templated).
 
+## Secrets are masked in the output
+
+Like ansible-core 2.22, Volant replaces every secret it knows with `$REDACTED$` in everything the run prints: task lines, warnings, errors, `-v` lines, the `log_path` file and the results callback plugins receive. A secret is masked wherever it appears, inside a longer word as well, whatever its length. Variables keep the real value: a registered result, a `when` or an `assert` sees it unchanged.
+
+These values are secrets:
+
+- the text of a `!vault` value once it is decrypted, and every string and number of a vaulted file (vars files, `include_vars`, tasks files);
+- the vault passwords, the connection and escalation passwords (`-k`, `-K`, `ansible_password`, `ansible_become_password`), the answer to a private `vars_prompt` and to a `pause` with `echo: false`;
+- the value given to the `register_secret` filter, the secret and the text of the `vault` and `unvault` filters, and what the `unvault` and `password` lookups return;
+- the value of a module option marked `no_log`, once the module has run. The result keeps that value.
+
+The `mask_secrets` filter masks the secrets in a text built by hand: `{{ message | mask_secrets }}`, or `mask_secrets(mask_placeholder='***')` for another placeholder.
+
+A value is masked from the moment it becomes a secret: a task name that shows a `no_log` option before its module runs prints it. A value derived from a secret, such as its base64 form, a hash or a part of it, is not masked. A short or common secret masks every place it appears: a vaulted `yes` turns every `yes` in the output into `$REDACTED$`.
+
 ## Encrypting and viewing files
 
 `volant vault encrypt`, `decrypt` and `view` work on the same files as `ansible-vault`: a file encrypted by one is read by the other, with the default id and with a label.

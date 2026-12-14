@@ -4,7 +4,7 @@
 //! 2.19.12's `ArgumentSpecValidator` (`module_utils/common/arg_spec.py` and `parameters.py`),
 //! pass for pass and sentence for sentence.
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use volant_protocol::TaskResult;
 
 use crate::executor::prepare::{Item, display};

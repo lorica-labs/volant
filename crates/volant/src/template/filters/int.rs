@@ -30,13 +30,13 @@ pub(super) fn to_int(value: Value, args: Rest<Value>, kwargs: Kwargs) -> Result<
         ));
     }
     Ok(match super::json(&value) {
-        serde_json::Value::Number(n) => n
+        crate::value::Value::Number(n) => n
             .as_i64()
             .map(Value::from)
             .or_else(|| integer(&n.to_string()))
             .unwrap_or_else(|| float_to_int(n.as_f64().unwrap_or(f64::NAN), default)),
-        serde_json::Value::Bool(b) => Value::from(i64::from(b)),
-        serde_json::Value::String(text) => base_of(base.as_ref())
+        crate::value::Value::Bool(b) => Value::from(i64::from(b)),
+        crate::value::Value::String(text) => base_of(base.as_ref())
             .and_then(|base| parse_int(&text, base))
             .or_else(|| parse_float(&text).map(|f| float_to_int(f, default.clone())))
             .unwrap_or(default),

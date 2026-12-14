@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use crate::python::crossing::{STAT, Stat, stat_of};
 

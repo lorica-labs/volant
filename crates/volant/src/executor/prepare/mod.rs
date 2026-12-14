@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 

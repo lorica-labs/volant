@@ -8,7 +8,7 @@ use crate::template::Vars;
 use crate::testing::{
     from_host_names, hosts_with_host_values, scratch, write, written, written_tree,
 };
-use serde_json::json;
+use crate::value::json;
 
 fn tree() -> tempfile::TempDir {
     let tmp = scratch();

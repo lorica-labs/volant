@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::io::Write;
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use volant_protocol::TaskResult;
 
 use super::recap_json::{ansible_json, dumps_indented};

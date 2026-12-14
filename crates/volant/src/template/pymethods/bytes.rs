@@ -121,8 +121,8 @@ pub(crate) fn kept_repr(text: &str) -> Option<String> {
 }
 
 /// `value` with each bytes or date wrapper read as its text, as a result shows them.
-pub(crate) fn kept_text(value: &serde_json::Value) -> serde_json::Value {
-    use serde_json::Value as Json;
+pub(crate) fn kept_text(value: &crate::value::Value) -> crate::value::Value {
+    use crate::value::Value as Json;
     match value {
         Json::String(s) if crate::yaml::date_text(s).is_some() => {
             crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::String)
@@ -369,7 +369,7 @@ pub(crate) fn result_error(error: &str) -> String {
 
 /// `bigint::to_json`, with every bytes value in `value` read as its text first. A type or a
 /// function is no result: it fails as ansible-core's refusal to store one.
-pub(crate) fn to_json(value: &Value) -> Result<serde_json::Value, String> {
+pub(crate) fn to_json(value: &Value) -> Result<crate::value::Value, String> {
     if let Some((kind, repr)) = super::super::globals::unstorable(value) {
         let said = format!("{UNSTORABLE}Type '{kind}' is unsupported for variable storage.");
         UNSTORED.with(|u| *u.borrow_mut() = Some((said.clone(), repr)));

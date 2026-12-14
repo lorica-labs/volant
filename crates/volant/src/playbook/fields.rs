@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Keyword values read out of a task or a play: tags, timeouts, conditions, module arguments.
 
+use crate::value::{Map, Value};
 use anyhow::{Context, anyhow, bail};
 use saphyr::{Scalar, Yaml};
-use serde_json::{Map, Value};
 use volant_protocol::modules::short_name;
 
 use crate::keywords::BLOCK_SECTIONS;
@@ -214,8 +214,8 @@ pub(super) fn condition(node: &Yaml, key: &str, context: &str) -> anyhow::Result
         Yaml::Value(Scalar::String(s)) => Ok(s.to_string()),
         Yaml::Value(Scalar::Boolean(b)) => Ok(if *b { "True" } else { "False" }.to_string()),
         other if matches!(key, "when" | "until" | "changed_when" | "failed_when") => {
-            let at = value_origin(other).map(|o| serde_json::json!([&*o.path, o.line, o.col]));
-            let held = serde_json::json!({"value": to_json(other)?, "at": at});
+            let at = value_origin(other).map(|o| crate::value::json!([&*o.path, o.line, o.col]));
+            let held = crate::value::json!({"value": to_json(other)?, "at": at});
             Ok(format!("{NOT_A_CONDITION}{held}"))
         }
         other => bail!(

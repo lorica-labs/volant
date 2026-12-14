@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A module's arguments given as one template, and a module named by one.
 
+use crate::value::{Map, Value};
 use saphyr::{Scalar, Yaml};
-use serde_json::{Map, Value};
 
 use crate::yaml::field;
 

@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Instant;
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 use volant_protocol::frame::MAX_FRAME_LEN;
 
 use super::{Ask, BridgeError, Reply};

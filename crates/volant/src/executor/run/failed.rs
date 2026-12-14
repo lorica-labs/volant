@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `ansible_failed_task` and `ansible_failed_result`: what a `rescue` reads of the failure it took.
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 

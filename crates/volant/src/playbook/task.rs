@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
+use crate::value::{Map, Value};
 use anyhow::{Context, anyhow, bail};
 use saphyr::{Scalar, Yaml};
-use serde_json::{Map, Value};
 use volant_protocol::modules::{import_module, include_module, is_known, short_name};
 
 use crate::keywords::{block_keyword, handler_keyword, loop_control_keyword, task_keyword};

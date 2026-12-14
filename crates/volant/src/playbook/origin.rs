@@ -66,7 +66,7 @@ pub(crate) fn tree_of(node: &Yaml<'_>) -> Option<crate::tags::TagTree> {
 /// `values`, the mapping `node` holds, with the tags of each of its entries.
 pub(crate) fn tagged_vars(
     node: &Yaml<'_>,
-    values: serde_json::Map<String, serde_json::Value>,
+    values: crate::value::Map<String, crate::value::Value>,
 ) -> crate::tags::Tagged {
     crate::tags::Tagged::new(values, crate::tags::top_level(tree_of(node)))
 }

@@ -3,7 +3,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use serde_json::Value;
+use crate::value::Value;
 use volant_protocol::TaskResult;
 use volant_protocol::encoding::{sha1_hex, sha1_hex_of};
 

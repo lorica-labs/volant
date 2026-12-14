@@ -2,7 +2,7 @@
 //! How a task that dies on a name with no value is worded, and the chain and place its error
 //! carries: its arguments, its `when` and its `loop_control` fields.
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};
@@ -91,7 +91,7 @@ fn when_causes(task: &PlayTask, message: &str) -> Option<Value> {
         // A condition that is no expression is placed where it was written, whichever layer.
         let broken = broken_at(&task.when, sentence);
         let at = broken.as_ref().or(task.value_origins.get("when"));
-        return Some(serde_json::json!([crate::render::cause(
+        return Some(crate::value::json!([crate::render::cause(
             sentence, at, help
         )]));
     }
@@ -133,7 +133,7 @@ fn keyword_causes(task: &PlayTask, message: &str) -> Option<Value> {
     if let Some(value) = sentence.strip_prefix(&format!("Error processing keyword '{key}': "))
         && (literal_timeout || value.starts_with("The value "))
     {
-        return Some(serde_json::json!([
+        return Some(crate::value::json!([
             crate::render::cause(
                 &format!("Error processing keyword '{key}'."),
                 Some(origin),
@@ -142,7 +142,7 @@ fn keyword_causes(task: &PlayTask, message: &str) -> Option<Value> {
             crate::render::cause(value, Some(origin), None)
         ]));
     }
-    Some(serde_json::json!([crate::render::cause(
+    Some(crate::value::json!([crate::render::cause(
         sentence,
         Some(origin),
         None
@@ -182,7 +182,7 @@ pub(in crate::executor) fn mark_keyword(
         && task.loop_items.as_ref().is_some_and(Value::is_string)
     {
         let at = crate::render::cause("", task.value_origins.get("loop"), None);
-        let chain = serde_json::json!([
+        let chain = crate::value::json!([
             crate::render::lead("Error rendering template."),
             unknown_cause(reason, &repr)
         ]);
@@ -247,7 +247,7 @@ pub(in crate::executor) fn mark_keyword(
     let at = crate::render::cause("", Some(origin), None);
     result.0.insert(crate::render::AT_KEY.into(), at);
     if !undefined {
-        let chain = serde_json::json!([
+        let chain = crate::value::json!([
             crate::render::lead(&format!("{}'{key}'.", super::item::KEYWORD_ERROR)),
             crate::render::cause(why, Some(origin), None)
         ]);

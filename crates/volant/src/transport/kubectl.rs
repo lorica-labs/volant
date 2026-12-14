@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use tempfile::TempPath;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::choose::remote_tmp_of;
 use super::defaults::ConnectionDefaults;

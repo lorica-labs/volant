@@ -5,7 +5,7 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 /// The response cache file, `<GALAXY_CACHE_DIR>/api.json` (`_load_cache`, `_set_cache`).
 pub(super) struct Cache {

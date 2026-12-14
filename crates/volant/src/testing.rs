@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use crate::compile::{Compiled, TagSelection, compile};
 use crate::playbook::{PlayTask, Playbook, parse};

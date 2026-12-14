@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use crate::bridge::{ActionCall, Bridge, Reply};
 

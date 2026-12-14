@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The values of a script's answer: where they come from, their types and their markers.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::py_repr;
 

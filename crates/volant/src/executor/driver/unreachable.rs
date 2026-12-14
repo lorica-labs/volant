@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-use serde_json::Value;
+use crate::value::Value;
 use tokio::sync::mpsc;
 use volant_protocol::TaskResult;
 
@@ -151,7 +151,7 @@ pub(super) fn lost_items(
         .filter(|item| item.skipped.is_none())
         .map(|item| {
             ignored &= item_ignores_unreachable(task, item, templar);
-            let mut result = serde_json::Map::new();
+            let mut result = crate::value::Map::new();
             result.insert("ansible_loop_var".into(), task.loop_var.clone().into());
             result.insert("changed".into(), Value::Bool(false));
             result.insert("item".into(), item.element.clone().unwrap_or(Value::Null));

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::sync::Arc;
 
+use crate::value::{Map, Value, json};
 use rstest::rstest;
-use serde_json::{Map, Value, json};
 
 use crate::tags::{OriginId, TagMap, TagSet, TagSetId, TagTree, intern, origin_described};
 use crate::template::Vars;

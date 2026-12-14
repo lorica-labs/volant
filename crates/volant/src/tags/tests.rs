@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::*;
-use serde_json::json;
+use crate::value::json;
 
 fn trusted_at(line: u32) -> TagSetId {
     intern(TagSet {

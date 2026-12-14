@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The pieces of the bridged plugin that need no state: private files, command and failure replies.
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use volant_protocol::TaskResult;
 
 use super::super::Context;

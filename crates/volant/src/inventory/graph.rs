@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::{Group, Host, Inventory, implicit_localhost};
 use crate::tags::Tagged;
@@ -73,7 +73,7 @@ impl Inventory {
     }
 
     /// Adds a host, or merges `vars` into the one of that name.
-    pub fn add_host(&mut self, name: &str, vars: serde_json::Map<String, Value>) {
+    pub fn add_host(&mut self, name: &str, vars: crate::value::Map<String, Value>) {
         match self.host_index.get(name) {
             Some(&i) => {
                 self.unsafe_vars
@@ -93,10 +93,12 @@ impl Inventory {
         let groups: Vec<Value> = self
             .groups
             .iter()
-            .map(|g| serde_json::json!({"name": g.name, "hosts": g.hosts, "children": g.children}))
+            .map(
+                |g| crate::value::json!({"name": g.name, "hosts": g.hosts, "children": g.children}),
+            )
             .collect();
         let hosts: Vec<&str> = self.hosts.iter().map(|h| h.name.as_str()).collect();
-        serde_json::json!({"groups": groups, "hosts": hosts})
+        crate::value::json!({"groups": groups, "hosts": hosts})
     }
 
     /// Lays `vars` over what the inventory gives a group, or a host, as the reference merges what

@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::TaskResult;
 
 use super::adhoc_options::{deprecated_options, tree_dir};

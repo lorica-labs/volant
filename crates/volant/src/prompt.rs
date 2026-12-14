@@ -4,8 +4,8 @@
 //! On a terminal each entry is a prompt; anywhere else the entry takes its default, with one
 //! warning for the run. A name given with `-e` is never asked, hashed or defaulted.
 
+use crate::value::{Map, Value};
 use anyhow::{anyhow, bail};
-use serde_json::{Map, Value};
 
 use crate::executor::as_bool_value;
 use crate::playbook::{Origin, Play};

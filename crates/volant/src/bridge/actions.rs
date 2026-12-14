@@ -4,7 +4,7 @@
 use std::sync::MutexGuard;
 use std::time::Instant;
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use volant_protocol::frame::MAX_FRAME_LEN;
 
 use super::conversation::converse;

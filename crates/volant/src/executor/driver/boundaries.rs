@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::modules::{is_builtin, resolved_name, short_name};
 
 use crate::compile::{Compiled, Step, after, after_failure, rescue_target};

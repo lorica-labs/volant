@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use crate::testing::templar;
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 fn dump(filter: &str, value: Value) -> String {
     let mut vars = Map::new();

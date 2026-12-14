@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::TaskResult;
 
 use crate::action_plugins::Kind;

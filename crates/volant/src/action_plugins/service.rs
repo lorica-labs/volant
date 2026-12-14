@@ -10,7 +10,7 @@
 //!
 //! As with `package`, the host's answer is only ever looked up in a closed list.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 

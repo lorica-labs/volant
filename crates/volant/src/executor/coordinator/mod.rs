@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use serde_json::Map;
+use crate::value::Map;
 use tokio::sync::{Semaphore, mpsc, watch};
 
 use crate::agent::AgentSource;

@@ -2,7 +2,7 @@
 //! An inventory plugin of a collection, named by an `auto` file: ansible-core runs it in the
 //! Python helper, which starts only then, and its answer is read here.
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::{Inventory, ParseCx, PluginError, Source, ini};
 use crate::yaml;

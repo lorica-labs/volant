@@ -131,7 +131,7 @@ fn the_variables_of_a_group_rewritten_as_a_host_are_untrusted() {
     assert!(trusted("g"));
     assert!(!trusted("r"));
     let vars = loaded.inventory.tagged_group_vars("g");
-    assert_eq!(vars.get("u"), Some(&serde_json::json!("y")));
+    assert_eq!(vars.get("u"), Some(&crate::value::json!("y")));
     assert!(
         !vars
             .tree("u")

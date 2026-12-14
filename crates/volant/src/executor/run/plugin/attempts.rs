@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use tokio::sync::watch;
 use volant_protocol::modules::{
     CHECK_MODE_ARG, DIFF_ARG, MODULE_TMP_ARG, RLIMIT_NOFILE_ARG, short_name,

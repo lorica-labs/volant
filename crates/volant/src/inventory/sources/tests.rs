@@ -48,7 +48,7 @@ fn a_collection_plugin_s_answer_is_read_as_data() {
     let cx = quiet_cx(&config);
     let source = Source::new("/tmp/inv.yml");
     let mut inventory = Inventory::default();
-    let answer = serde_json::json!({
+    let answer = crate::value::json!({
         "verbose": ["Using inventory plugin 'x.y.z' to process inventory source '/tmp/inv.yml'"],
         "warnings": ["Found variable using reserved name 'name'."],
         "hosts": [{"name": "h1", "vars": {
@@ -71,10 +71,10 @@ fn a_collection_plugin_s_answer_is_read_as_data() {
     );
     assert_eq!(
         inventory.dump()["_meta"]["hostvars"]["h1"],
-        serde_json::json!({"a": {"__ansible_unsafe": "{{ boom }}"}, "n": 3, "ok": "plain"})
+        crate::value::json!({"a": {"__ansible_unsafe": "{{ boom }}"}, "n": 3, "ok": "plain"})
     );
     let cx = quiet_cx(&config);
-    let failed = serde_json::json!({"verbose": [], "warnings": ["w"], "error": "boom"});
+    let failed = crate::value::json!({"verbose": [], "warnings": ["w"], "error": "boom"});
     let err = super::super::collection::read(&failed, &source, &mut inventory, &cx).unwrap_err();
     assert_eq!(err.message, "boom");
     assert!(cx.notes.into_inner().contains(&Note::Warning("w".into())));

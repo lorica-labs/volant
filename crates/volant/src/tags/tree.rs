@@ -2,7 +2,7 @@
 //! The tags of a value's parts, in the value's own shape. Only the tagged parts and the
 //! containers above them have a node: an untagged value has no tree at all.
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::{Entries, TagSetId};
 

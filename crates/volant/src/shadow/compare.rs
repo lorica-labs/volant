@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 use super::alike::{different_args, moved};
 use super::recording::Recording;

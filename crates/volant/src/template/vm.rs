@@ -6,12 +6,12 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use crate::value::Value;
 use minijinja::machinery::{
     CompiledTemplate, Instruction, Instructions, TemplateConfig, eval, make_string_output,
 };
 use minijinja::syntax::SyntaxConfig;
 use minijinja::{AutoEscape, ErrorKind};
-use serde_json::Value;
 
 mod closure;
 pub(super) mod compiled;

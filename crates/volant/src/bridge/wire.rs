@@ -4,7 +4,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 /// What an action plugin asks of the host while it runs, done by the controller over the host's
 /// own link.
@@ -145,7 +145,7 @@ impl Reply {
     pub(super) fn to_json(&self) -> Value {
         match self {
             // Not `json!`, which serializes `value` again and refuses a `NaN` in it.
-            Reply::Value(value) => Value::Object(serde_json::Map::from_iter([(
+            Reply::Value(value) => Value::Object(crate::value::Map::from_iter([(
                 "value".to_string(),
                 value.clone(),
             )])),

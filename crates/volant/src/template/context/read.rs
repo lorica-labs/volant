@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::super::tagged::{to_template_cached, to_template_layer, to_template_tagged};
 use super::super::vm::holds_trusted_template;

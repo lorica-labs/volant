@@ -211,7 +211,7 @@ pub(super) fn merge(outer: &PlayTask, inner: &PlayTask) -> PlayTask {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use crate::value::json;
 
     use super::*;
 

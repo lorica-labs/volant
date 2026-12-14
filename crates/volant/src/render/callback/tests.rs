@@ -3,8 +3,8 @@
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
+use crate::value::json;
 use rstest::rstest;
-use serde_json::json;
 use volant_protocol::TaskResult;
 
 use super::{LOOP_RESULTS, StdoutCallback};
@@ -38,7 +38,7 @@ fn printed(
     String::from_utf8(buf.lock().unwrap().clone()).unwrap()
 }
 
-fn result(value: serde_json::Value) -> TaskResult {
+fn result(value: crate::value::Value) -> TaskResult {
     TaskResult(value.as_object().unwrap().clone())
 }
 
@@ -197,7 +197,7 @@ fn the_json_callback_prints_one_document_at_the_recap() {
     let escaped = format!("h{}u00e9llo", '\\');
     assert!(text.is_ascii() && text.contains(&escaped), "{text}");
     assert_eq!(text.lines().count(), 1, "{text}");
-    let doc: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let doc: crate::value::Value = serde_json::from_str(&text).unwrap();
     let play = &doc["plays"][0];
     assert_eq!(play["play"]["name"], "p");
     let tasks = play["tasks"].as_array().unwrap();
@@ -261,7 +261,7 @@ fn the_json_document_carries_outcomes_stats_and_custom_stats() {
         out.recap(&stats, Some(&custom));
     });
     assert!(text.starts_with("{\n    \"custom_stats\""), "{text}");
-    let doc: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let doc: crate::value::Value = serde_json::from_str(&text).unwrap();
     let task = &doc["plays"][0]["tasks"][0];
     assert!(
         task["task"]["path"]

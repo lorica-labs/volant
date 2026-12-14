@@ -19,7 +19,7 @@
 
 use std::time::{Duration, Instant};
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use volant_protocol::TaskResult;
 
 use super::{Context, Plugin, Step, Sub, is_gone, lost};

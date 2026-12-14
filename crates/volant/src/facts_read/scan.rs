@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::decide::{ANY, MOST_PASSES, OTHER_MODULES_KEYS};
 

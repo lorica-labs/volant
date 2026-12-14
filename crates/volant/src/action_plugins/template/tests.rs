@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::path::Path;
 
-use serde_json::json;
+use crate::value::json;
 use volant_protocol::TaskResult;
 
 use super::*;

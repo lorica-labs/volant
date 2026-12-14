@@ -57,7 +57,7 @@ pub const BOOLEAN_KEYWORDS: [&str; 6] = [
 ];
 
 /// A module template and the arguments its `action:` statement gave it, as written.
-pub type DeferredModule = (String, serde_json::Value);
+pub type DeferredModule = (String, crate::value::Value);
 
 impl Deferred {
     /// The layer of a task whose `action:` may have named its module by a template.

@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 #[cfg(unix)]
 use super::key::CONFIG_BOUND;

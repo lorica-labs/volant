@@ -2,7 +2,7 @@
 //! `ansible._protomatter.debug`, the action ansible-core's own integration targets evaluate
 //! expressions with. Not a public interface there, and not one here.
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 use crate::executor::prepare::Item;
 use crate::playbook::PlayTask;

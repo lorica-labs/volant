@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use serde_json::json;
+use crate::value::json;
 
 use super::*;
 

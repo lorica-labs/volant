@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::Failure;
 
@@ -284,7 +284,7 @@ pub fn collection(entry: &Value) -> Result<Collection, Failure> {
     let map = match entry {
         Value::Object(map) => map.clone(),
         Value::String(_) | Value::Null => {
-            let mut map = serde_json::Map::new();
+            let mut map = crate::value::Map::new();
             map.insert("name".into(), entry.clone());
             map
         }
@@ -353,7 +353,7 @@ pub fn collection(entry: &Value) -> Result<Collection, Failure> {
 /// A collection named on the command line: an FQCN or a pointer as it is, `name:version`, or a
 /// name with a PEP 440 specifier such as `a.b>=1.0` (`Requirement.from_string`).
 pub fn from_string(input: &str) -> Result<Collection, Failure> {
-    let mut map = serde_json::Map::new();
+    let mut map = crate::value::Map::new();
     if concrete(input) || is_collection_name(input) {
         map.insert("name".into(), input.into());
     } else if let Some((name, version)) = input.split_once(':') {

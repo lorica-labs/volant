@@ -36,8 +36,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::value::Value;
 use regex::Regex;
-use serde_json::Value;
 
 pub(crate) use patterns::glob_match;
 use patterns::{apply_subscript, split_subscript, split_terms};
@@ -279,7 +279,7 @@ impl Inventory {
     pub fn from_groups(groups: &BTreeMap<String, Vec<String>>) -> Self {
         let mut inv = Inventory::default();
         for name in groups.get("all").into_iter().flatten() {
-            inv.add_host(name, serde_json::Map::new());
+            inv.add_host(name, crate::value::Map::new());
         }
         for (name, hosts) in groups {
             inv.group_mut(name).hosts.clone_from(hosts);

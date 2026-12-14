@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use volant_protocol::modules::{resolved_name, short_name};
 use volant_protocol::{BatchOutcome, StagedFile, Task, TaskResult};
 

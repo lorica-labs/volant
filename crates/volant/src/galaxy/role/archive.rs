@@ -5,7 +5,7 @@
 use std::io::Read as _;
 use std::path::{Component, Path, PathBuf};
 
-use serde_json::json;
+use crate::value::json;
 
 use super::{Options, Role};
 use crate::galaxy::Failure;

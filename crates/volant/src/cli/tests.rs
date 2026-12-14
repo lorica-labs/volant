@@ -70,7 +70,7 @@ fn the_native_switch_and_facts_reach_the_payloads() {
         module_fqn: format!("ansible.modules.{name}"),
         profile: "legacy".into(),
         rlimit_nofile: 0,
-        extensions: serde_json::Map::new(),
+        extensions: crate::value::Map::new(),
         core: true,
     };
     let union = python::Union {
@@ -175,7 +175,7 @@ fn the_profile_stays_off_stdout_and_lands_in_its_file() {
 /// Runs `playbook` over the local hosts `hosts` with `forks` and gives the profile file's last
 /// line, the times and the byte counts of answers that carry times left out.
 #[cfg(unix)]
-fn counters_of(hosts: &[&str], playbook: &str, forks: &str) -> serde_json::Value {
+fn counters_of(hosts: &[&str], playbook: &str, forks: &str) -> crate::value::Value {
     let mut env = crate::testing::Env::hold();
     let dir_guard = scratch();
     let dir = dir_guard.path().to_path_buf();
@@ -200,7 +200,7 @@ fn counters_of(hosts: &[&str], playbook: &str, forks: &str) -> serde_json::Value
     let args = ["volant", "--no-color", "-i", &inventory, "-f", forks, &site];
     assert_eq!(run(PlaybookArgs::try_parse_from(args).unwrap()), 0);
     let text = std::fs::read_to_string(&json).unwrap();
-    let mut last: serde_json::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+    let mut last: crate::value::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
     for timed in ["bridge_nanos", "wire_out_bytes", "wire_in_bytes"] {
         last["counters"].as_object_mut().unwrap().remove(timed);
     }
@@ -225,7 +225,7 @@ fn the_counters_end_the_profile_and_ignore_the_forks() {
     assert_eq!(one["counters"]["render_when"], 6, "{one}");
     assert_eq!(
         one["repeats"],
-        serde_json::json!({"total": 3, "top": [["x == 1", 3]]}),
+        crate::value::json!({"total": 3, "top": [["x == 1", 3]]}),
         "{one}"
     );
     assert_eq!(counters_of(&hosts, playbook, "5"), one);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::*;
+use crate::value::json;
 use rstest::rstest;
-use serde_json::json;
 
 const SAMPLE: &str = r#"
 # hosts without a group land in "ungrouped"

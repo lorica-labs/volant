@@ -284,9 +284,9 @@ impl super::Templar {
     /// itself still fails.
     pub fn render_omitting_undefined<'a>(
         &self,
-        raw: &serde_json::Value,
+        raw: &crate::value::Value,
         vars: impl Into<super::Vars<'a>>,
-    ) -> Result<(serde_json::Value, bool), TemplateError> {
+    ) -> Result<(crate::value::Value, bool), TemplateError> {
         OMIT.set(true);
         let out = self.render_value_tainted(raw, vars);
         OMIT.set(false);

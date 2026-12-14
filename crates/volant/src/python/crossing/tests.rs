@@ -52,7 +52,7 @@ fn a_list_of_windows_paths_becomes_a_list_of_linux_paths() {
 
 #[test]
 fn only_the_variables_that_hold_controller_paths_are_translated() {
-    let mut vars = serde_json::json!({
+    let mut vars = crate::value::json!({
         "playbook_dir": r"C:\work",
         "ansible_search_path": [r"C:\work\roles\web", r"C:\work"],
         "_volant_search_path": [r"C:\work"],
@@ -61,7 +61,7 @@ fn only_the_variables_that_hold_controller_paths_are_translated() {
     linux_vars(vars.as_object_mut().unwrap());
     assert_eq!(
         vars,
-        serde_json::json!({
+        crate::value::json!({
             "playbook_dir": "/mnt/c/work",
             "ansible_search_path": ["/mnt/c/work/roles/web", "/mnt/c/work"],
             "_volant_search_path": ["/mnt/c/work"],
@@ -74,7 +74,7 @@ fn only_the_variables_that_hold_controller_paths_are_translated() {
 /// read again under the same interpreter: never through the `\\wsl.localhost` share.
 #[test]
 fn a_traced_list_keeps_the_paths_the_helper_read() {
-    let answer = serde_json::json!({
+    let answer = crate::value::json!({
         "zip_b64": "UEsD",
         "modules": {"ping": {"module_fqn": "ansible.modules.ping", "profile": "legacy",
             "rlimit_nofile": 0, "extensions": {}}},
@@ -203,13 +203,13 @@ fn a_real_helper_builds_a_union_and_runs_a_filter() {
             PluginKind::Filter,
             "ansible.builtin.regex_replace",
             &[
-                serde_json::json!("abc"),
-                serde_json::json!("b"),
-                serde_json::json!("x"),
+                crate::value::json!("abc"),
+                crate::value::json!("b"),
+                crate::value::json!("x"),
             ],
             &Map::new(),
             None,
         )
         .expect("the filter runs");
-    assert_eq!(value, serde_json::json!("axc"));
+    assert_eq!(value, crate::value::json!("axc"));
 }

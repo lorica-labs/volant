@@ -4,9 +4,9 @@
 
 use std::cmp::Ordering;
 
+use crate::value::Value as Json;
 use minijinja::value::Kwargs;
 use minijinja::{Environment, Error, ErrorKind, Value};
-use serde_json::Value as Json;
 
 use super::add_test;
 use super::truthy;
@@ -263,7 +263,7 @@ fn version_test(
 #[cfg(test)]
 mod unit {
     use crate::testing::templar;
-    use serde_json::{Map, json};
+    use crate::value::{Map, json};
 
     /// Measured on ansible-core 2.19.12, in one expression each, and printed word for word: a
     /// boolean rendered into text is `True`/`False` in minijinja as it is in Jinja2.

@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use super::compare::{Divergence, KINDS, Report};
 
@@ -133,7 +133,7 @@ fn diff(ansible: &Value, volant: &Value) -> String {
         .filter(|k| a.get(*k) != v.get(*k))
         .map(|k| {
             let side =
-                |m: &serde_json::Map<String, Value>| m.get(k).cloned().unwrap_or(Value::Null);
+                |m: &crate::value::Map<String, Value>| m.get(k).cloned().unwrap_or(Value::Null);
             format!("{k}: {} -> {}", side(a), side(v))
         })
         .collect::<Vec<_>>()

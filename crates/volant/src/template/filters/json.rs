@@ -33,9 +33,9 @@ pub(super) fn to_nice_json(value: Value, kwargs: Kwargs) -> Result<Value, Error>
 
 /// A `!vault` inside a container that the run could not decrypt stays as the loader wrote it, to
 /// fail when something reads it; writing the container out as JSON reads it.
-fn no_undecryptable(data: &serde_json::Value) -> Result<(), Error> {
+fn no_undecryptable(data: &crate::value::Value) -> Result<(), Error> {
     match data {
-        serde_json::Value::String(text) => match crate::yaml::vault_text(text) {
+        crate::value::Value::String(text) => match crate::yaml::vault_text(text) {
             Some(ciphertext) => crate::vault::reveal(&ciphertext)
                 .map(drop)
                 .map_err(|reason| {
@@ -46,8 +46,8 @@ fn no_undecryptable(data: &serde_json::Value) -> Result<(), Error> {
                 }),
             None => Ok(()),
         },
-        serde_json::Value::Array(items) => items.iter().try_for_each(no_undecryptable),
-        serde_json::Value::Object(map) => map.values().try_for_each(no_undecryptable),
+        crate::value::Value::Array(items) => items.iter().try_for_each(no_undecryptable),
+        crate::value::Value::Object(map) => map.values().try_for_each(no_undecryptable),
         _ => Ok(()),
     }
 }
@@ -197,7 +197,7 @@ fn separators(pair: &Value) -> Result<(String, String), Error> {
 /// between items once there is an indent, keys in their order unless `sort_keys`, non-ASCII text
 /// escaped.
 pub(crate) fn python_json(
-    v: &serde_json::Value,
+    v: &crate::value::Value,
     indent: Option<usize>,
     sort_keys: bool,
     ensure_ascii: bool,
@@ -217,7 +217,7 @@ pub(crate) fn python_json(
 /// `v` as `json.dumps` writes it under `options`. With `ensure_ascii` every character past ASCII
 /// is escaped as `\uXXXX`, a UTF-16 surrogate pair for one outside the basic plane, and a float is
 /// written as Python's `repr` writes it.
-fn dumps(v: &serde_json::Value, options: &Dumps, depth: usize) -> Result<String, String> {
+fn dumps(v: &crate::value::Value, options: &Dumps, depth: usize) -> Result<String, String> {
     let pad = |d: usize| {
         options
             .indent
@@ -246,9 +246,9 @@ fn dumps(v: &serde_json::Value, options: &Dumps, depth: usize) -> Result<String,
     };
     let sep = &options.item_sep;
     Ok(match v {
-        serde_json::Value::Object(map) if map.is_empty() => "{}".to_string(),
-        serde_json::Value::Array(items) if items.is_empty() => "[]".to_string(),
-        serde_json::Value::Object(map) => {
+        crate::value::Value::Object(map) if map.is_empty() => "{}".to_string(),
+        crate::value::Value::Array(items) if items.is_empty() => "[]".to_string(),
+        crate::value::Value::Object(map) => {
             let mut keys: Vec<&String> = map.keys().collect();
             if options.sort_keys {
                 keys.sort();
@@ -270,7 +270,7 @@ fn dumps(v: &serde_json::Value, options: &Dumps, depth: usize) -> Result<String,
             }
             format!("{{{}{}}}", fields.join(sep), pad(depth))
         }
-        serde_json::Value::Array(items) => {
+        crate::value::Value::Array(items) => {
             let mut fields = Vec::with_capacity(items.len());
             for item in items {
                 fields.push(format!(
@@ -281,7 +281,7 @@ fn dumps(v: &serde_json::Value, options: &Dumps, depth: usize) -> Result<String,
             }
             format!("[{}{}]", fields.join(sep), pad(depth))
         }
-        serde_json::Value::String(_) if let Some(word) = crate::template::json_non_finite(v) => {
+        crate::value::Value::String(_) if let Some(word) = crate::template::json_non_finite(v) => {
             if !options.allow_nan {
                 let python = match word {
                     "NaN" => "nan",
@@ -294,9 +294,9 @@ fn dumps(v: &serde_json::Value, options: &Dumps, depth: usize) -> Result<String,
             }
             word.to_string()
         }
-        serde_json::Value::String(s) => string(s),
+        crate::value::Value::String(s) => string(s),
         // A float, as opposed to an integer of any width, is written with a point or an exponent.
-        serde_json::Value::Number(n) if n.to_string().contains(['.', 'e', 'E']) => n
+        crate::value::Value::Number(n) if n.to_string().contains(['.', 'e', 'E']) => n
             .as_f64()
             .map_or_else(|| n.to_string(), crate::template::python_float_repr),
         other => serde_json::to_string(other).unwrap_or_default(),
@@ -334,13 +334,13 @@ fn from_json_legacy(state: &minijinja::State, value: &Value) -> Result<Value, Er
     Ok(crate::template::tagged::kept(state, &parsed, tree.as_ref()))
 }
 
-fn parsed_json(value: &Value) -> Result<serde_json::Value, Error> {
+fn parsed_json(value: &Value) -> Result<crate::value::Value, Error> {
     let text = value
         .as_str()
         .ok_or_else(|| invalid("from_json requires a string"))?;
     let (text, lone) = super::surrogates::stand_in(text);
     let text = non_finite_words(&text);
-    let mut parsed: serde_json::Value = serde_json::from_str(&text)
+    let mut parsed: crate::value::Value = serde_json::from_str(&text)
         .map_err(|e| invalid(crate::pyjson::python_json_error(text.as_bytes(), &e)))?;
     if lone {
         super::surrogates::resolve(&mut parsed).map_err(|e| {

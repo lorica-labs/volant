@@ -4,7 +4,7 @@
 //! that a sub-option spec can ask for: `mutually_exclusive` and the `required_*` family. Each
 //! raises on the first group it finds broken, so each adds at most one error.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use crate::executor::prepare::display;
 use crate::template::truthy;

@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 /// The interpreter `python` names and the distribution it runs in: `wsl:<distro>:<path>` picks
 /// one, and anything else runs in the one the launcher chooses.

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use tokio::sync::Notify;
 use volant_protocol::TaskResult;
 

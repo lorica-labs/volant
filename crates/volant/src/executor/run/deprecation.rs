@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use volant_protocol::TaskResult;
 
 use crate::tags::{Children, Deprecated, TagSet, TagSetId, TagTree};
@@ -360,7 +360,7 @@ fn join_sentences(first: &str, second: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use crate::value::json;
     use volant_protocol::TaskResult;
 
     use super::{join_sentences, keep_value_tags, removal, value_tags};

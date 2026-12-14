@@ -2,8 +2,8 @@
 //! The path of an import, rendered while the play compiles.
 
 use crate::tags::Tagged;
+use crate::value::Value;
 use anyhow::bail;
-use serde_json::Value;
 
 use crate::playbook::PlayTask;
 use crate::template::Templar;

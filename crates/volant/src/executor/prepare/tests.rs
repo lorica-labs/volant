@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use tokio::sync::watch;
 
 use super::connect::connect_for;

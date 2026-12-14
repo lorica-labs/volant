@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use tokio::sync::{Semaphore, mpsc, watch};
 use volant_protocol::modules::short_name;
 use volant_protocol::{BatchOutcome, TaskResult};
@@ -2422,7 +2422,7 @@ pub(super) async fn drive_host(
                 // Measured: one cause, the keyword's sentence at where its value was written.
                 result.0.insert(
                     crate::render::CHAIN_KEY.into(),
-                    serde_json::json!([crate::render::cause(
+                    crate::value::json!([crate::render::cause(
                         detail,
                         task.value_origins.get("notify"),
                         None

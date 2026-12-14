@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::recap_json::dumps_indented;
 use decimal::exact;

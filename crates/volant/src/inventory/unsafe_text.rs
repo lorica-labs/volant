@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::tags::TagTree;
 
@@ -11,7 +11,7 @@ use crate::tags::TagTree;
 pub(super) fn mark_unsafe(value: &mut Value, computed: &HashSet<String>) {
     match value {
         Value::String(text) if computed.contains(text.as_str()) => {
-            *value = serde_json::json!({ "__ansible_unsafe": text });
+            *value = crate::value::json!({ "__ansible_unsafe": text });
         }
         Value::Array(items) => items.iter_mut().for_each(|v| mark_unsafe(v, computed)),
         Value::Object(map) => map.values_mut().for_each(|v| mark_unsafe(v, computed)),
@@ -25,9 +25,9 @@ pub(super) fn show_unsafe(value: &Value, tree: Option<&TagTree>, listing: bool) 
     match value {
         Value::String(text) => {
             if let Some(cipher) = crate::yaml::vault_text(text) {
-                serde_json::json!({ "__ansible_vault": cipher })
+                crate::value::json!({ "__ansible_vault": cipher })
             } else if listing && tree.is_some_and(|t| !crate::tags::is_trusted(t.own())) {
-                serde_json::json!({ "__ansible_unsafe": text })
+                crate::value::json!({ "__ansible_unsafe": text })
             } else {
                 value.clone()
             }

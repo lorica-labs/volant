@@ -29,7 +29,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::Value;
+use crate::value::Value;
 use tokio::sync::watch;
 
 use crate::agent::AgentSource;

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 use tokio::sync::watch;
 use volant_protocol::{BatchOutcome, Task, TaskResult};
 

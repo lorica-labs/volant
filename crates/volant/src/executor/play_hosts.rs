@@ -16,7 +16,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::play_checks::read_vars_files;
 use super::python_type;

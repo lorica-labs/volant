@@ -6,7 +6,7 @@
 
 use std::ops::{Deref, DerefMut};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::Converted;
 
@@ -70,7 +70,7 @@ mod tests {
     fn a_name_is_converted_once_until_the_map_is_written() {
         let mut map = ReadMap::from(Map::from_iter([(
             "groups".into(),
-            serde_json::json!({"all": ["h1"]}),
+            crate::value::json!({"all": ["h1"]}),
         )]));
         let value = map["groups"].clone();
         let first = map.template_value("groups", &value);

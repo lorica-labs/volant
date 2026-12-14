@@ -52,15 +52,15 @@ pub(crate) fn active() -> bool {
 /// `render`, whose result is the unknown value's marker when what it rendered read one, whether
 /// it then succeeded or failed. Outside a replay, `render` alone.
 pub(super) fn through(
-    render: impl FnOnce() -> Result<serde_json::Value, super::TemplateError>,
-) -> Result<serde_json::Value, super::TemplateError> {
+    render: impl FnOnce() -> Result<crate::value::Value, super::TemplateError>,
+) -> Result<crate::value::Value, super::TemplateError> {
     if !active() {
         return render();
     }
     let before = begin();
     let result = render();
     match end(before) {
-        Some(reason) => Ok(serde_json::Value::String(marker(&reason))),
+        Some(reason) => Ok(crate::value::Value::String(marker(&reason))),
         None => result,
     }
 }
@@ -84,11 +84,11 @@ pub(crate) fn reason_in(text: &str) -> Option<&str> {
 }
 
 /// The reason of the first marker anywhere in a JSON value, keys included.
-pub(crate) fn reason_in_json(value: &serde_json::Value) -> Option<String> {
+pub(crate) fn reason_in_json(value: &crate::value::Value) -> Option<String> {
     match value {
-        serde_json::Value::String(s) => reason_in(s).map(str::to_owned),
-        serde_json::Value::Array(items) => items.iter().find_map(reason_in_json),
-        serde_json::Value::Object(map) => map.iter().find_map(|(k, v)| {
+        crate::value::Value::String(s) => reason_in(s).map(str::to_owned),
+        crate::value::Value::Array(items) => items.iter().find_map(reason_in_json),
+        crate::value::Value::Object(map) => map.iter().find_map(|(k, v)| {
             reason_in(k)
                 .map(str::to_owned)
                 .or_else(|| reason_in_json(v))

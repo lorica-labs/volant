@@ -3,7 +3,7 @@
 //! `httpapi` hosts: the socket each host's tasks use, kept as the strategy's
 //! `_active_connections` keeps it, and their end.
 
-use serde_json::json;
+use crate::value::json;
 
 use super::{Bridge, PluginKind};
 

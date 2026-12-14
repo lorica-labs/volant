@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use serde_json::Value;
+use crate::value::Value;
 
 /// Why `-e` cannot be read, worded as the reference words it: the message, its `Origin:` when it
 /// has one, and the exit code the run ends with.

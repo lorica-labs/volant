@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use crate::value::{Map, Value as Json, json};
 use minijinja::{Environment, Value};
-use serde_json::{Map, Value as Json, json};
 
 use super::mutable::{identity, is_literal, mutable, plain_list, plain_map, snapshot};
 
@@ -66,7 +66,7 @@ fn within<T: Send + 'static>(secs: u64, f: impl FnOnce() -> T + Send + 'static) 
         .expect("the template did not finish")
 }
 
-fn render(template: &'static str) -> Result<serde_json::Value, String> {
+fn render(template: &'static str) -> Result<crate::value::Value, String> {
     within(20, move || {
         crate::testing::templar()
             .render(template, &Map::new())
@@ -535,7 +535,7 @@ fn sorting_a_wide_integer_is_exact() {
 #[case("{{ ('abc'.encode())[5:] }}|{{ ('abc'.encode())[:-5] }}", json!("|"))]
 #[case("{{ 'ab'.encode() + 'c'.encode() }}", json!("abc"))]
 #[case("{{ [1, 2][1:] }} {{ 'abc'[1:] }}", json!("[2] bc"))]
-fn bytes_answer_as_python_s(#[case] template: &'static str, #[case] want: serde_json::Value) {
+fn bytes_answer_as_python_s(#[case] template: &'static str, #[case] want: crate::value::Value) {
     assert_eq!(render(template), Ok(want), "{template}");
 }
 

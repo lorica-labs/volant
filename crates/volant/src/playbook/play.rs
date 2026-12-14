@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
+use crate::value::{Map, Value};
 use anyhow::{Context, anyhow, bail};
 use saphyr::{Scalar, Yaml};
-use serde_json::{Map, Value};
 
 use crate::keywords::{block_keyword, play_keyword};
 use crate::roles::{RoleEntry, RoleFrom};

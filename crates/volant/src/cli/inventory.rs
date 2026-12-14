@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::value::Value;
 use clap::Args;
 use serde::{Serialize, Serializer};
-use serde_json::Value;
 
 use super::announce::{announce, inventory_sources};
 use crate::bridge::Bridge;
@@ -262,7 +262,7 @@ fn list_text(
             if export {
                 group_vars(name).into_values()
             } else {
-                serde_json::Map::new()
+                crate::value::Map::new()
             }
         };
         let mut hosts = |host: &str| ordered(host).into_values();
@@ -307,7 +307,7 @@ fn host_text(
 
 /// A TOML document as text. The reference prints nothing and exits 1 for an empty one, and
 /// exits 250 for a value TOML cannot hold.
-fn toml_text(table: &serde_json::Map<String, Value>) -> Result<String, i32> {
+fn toml_text(table: &crate::value::Map<String, Value>) -> Result<String, i32> {
     match toml_dumps(table) {
         Ok(text) if text.is_empty() => Err(1),
         Ok(text) => Ok(text),
@@ -484,7 +484,7 @@ mod tests {
 
     #[test]
     fn json_is_four_spaces_sorted_and_not_escaped() {
-        let value = serde_json::json!({"b": [1, {"z": null, "a": "café"}], "a": {}});
+        let value = crate::value::json!({"b": [1, {"z": null, "a": "café"}], "a": {}});
         assert_eq!(
             to_json(&value).unwrap(),
             "{\n    \"a\": {},\n    \"b\": [\n        1,\n        {\n            \"a\": \"café\",\n            \"z\": null\n        }\n    ]\n}"

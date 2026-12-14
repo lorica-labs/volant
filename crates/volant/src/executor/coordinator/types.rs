@@ -303,8 +303,10 @@ pub(in crate::executor) enum MetaEffect {
 /// Measured on ansible-core 2.19.12: each item tries the connection and reports
 /// `failed: [h] (item=1) => {..., "unreachable": true}`, then the task's `UNREACHABLE!` line holds
 /// the items under `results`.
-pub(in crate::executor) type LostItem =
-    (Option<String>, serde_json::Map<String, serde_json::Value>);
+pub(in crate::executor) type LostItem = (
+    Option<String>,
+    crate::value::Map<String, crate::value::Value>,
+);
 
 /// What a host that could not be reached shows: the reference's error block, then a line per
 /// loop item, then the `UNREACHABLE!` line.

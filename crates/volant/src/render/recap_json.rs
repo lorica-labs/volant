@@ -4,7 +4,7 @@
 //! Every level writes into the one buffer: built level by level, a large result such as a
 //! command's `stdout_lines` was copied once per level it sits under.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 /// Ansible dumps results as JSON with sorted keys and `": "` and `", "` separators.
 pub(crate) fn ansible_json(value: &Value) -> String {

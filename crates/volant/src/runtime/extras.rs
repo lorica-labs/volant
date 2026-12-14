@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::host_triple;
 use super::install::{
@@ -144,7 +144,7 @@ pub(super) fn listed(wheels: &[Wheel]) -> Value {
     wheels
         .iter()
         .map(|wheel| {
-            serde_json::json!({
+            crate::value::json!({
                 "name": wheel.name,
                 "version": wheel.version,
                 "sha256": wheel.file.sha256,

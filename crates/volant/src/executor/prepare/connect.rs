@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::compile::Origin;
 use crate::playbook::PlayTask;
@@ -145,7 +145,7 @@ pub(super) fn delegate_of_item(
     let delegate = delegate_named(task, vars, templar);
     if let Ok(Some((name, _))) = &delegate {
         let mut own = vars.hostvars.get(name).map_or_else(
-            || serde_json::json!({}),
+            || crate::value::json!({}),
             |entry| Value::Object(settled(entry).into_owned()),
         );
         // Measured on ansible-core 2.19.12: a delegate with neither `ansible_host` nor
@@ -155,9 +155,9 @@ pub(super) fn delegate_of_item(
             && !own.contains_key("ansible_host")
             && !own.contains_key("ansible_ssh_host")
         {
-            own.insert("ansible_host".into(), serde_json::json!(name));
+            own.insert("ansible_host".into(), crate::value::json!(name));
         }
-        let value = serde_json::json!({ name: own });
+        let value = crate::value::json!({ name: own });
         vars.insert_from_host("ansible_delegated_vars".into(), value);
     }
     delegate

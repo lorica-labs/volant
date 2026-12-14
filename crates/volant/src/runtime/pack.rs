@@ -84,7 +84,7 @@ fn tar_error(e: &std::io::Error, verb: &str) -> String {
 
 /// Checks a packed runtime's record against the host it is installed on.
 fn check_record(record: &str, host: &str, ansible_core: &str) -> Result<(), String> {
-    let record: serde_json::Value =
+    let record: crate::value::Value =
         serde_json::from_str(record).map_err(|e| format!("its {RECORD} is not valid JSON: {e}"))?;
     let field = |name: &str| record.get(name).and_then(|value| value.as_str());
     let packed = field("triple").ok_or_else(|| format!("its {RECORD} names no platform"))?;

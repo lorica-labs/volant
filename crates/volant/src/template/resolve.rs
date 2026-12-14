@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::context::{Vars, context_of};
 use super::tagged::{take_result, with_origin};

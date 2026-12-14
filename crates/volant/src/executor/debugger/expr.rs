@@ -3,7 +3,7 @@
 //! `len()`, the `keys()`, `values()` and `items()` of a mapping, and assignment to a subscript.
 //! Values print as Python's `repr` and `pprint.pformat` print them.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use crate::playbook::python_repr;
 

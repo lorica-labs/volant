@@ -4,9 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::value::Value;
 use anyhow::{Context, anyhow, bail};
 use saphyr::{Scalar, Yaml};
-use serde_json::Value;
 
 use crate::bridge::Bridge;
 use crate::keywords::BLOCK_SECTIONS;

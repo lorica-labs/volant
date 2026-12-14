@@ -64,7 +64,7 @@ pub(crate) struct TagRegistry {
 
 impl TagRegistry {
     /// The template value of `value`, a result, with `tree` as its tags.
-    pub(super) fn keeping(&self, value: &serde_json::Value, tree: Option<&TagTree>) -> Value {
+    pub(super) fn keeping(&self, value: &crate::value::Value, tree: Option<&TagTree>) -> Value {
         let out = built(value, tree);
         if let Some(tree) = tree {
             self.settle();
@@ -253,7 +253,7 @@ pub(super) fn tag(state: &minijinja::State, value: &Value, id: TagSetId) {
 /// The template value of `value`, a filter's result, with `tree` as its tags.
 pub(super) fn kept(
     state: &minijinja::State,
-    value: &serde_json::Value,
+    value: &crate::value::Value,
     tree: Option<&TagTree>,
 ) -> Value {
     let root = state.lookup(super::CONTEXT_KEY);
@@ -385,7 +385,7 @@ fn address(value: &Value) -> Option<usize> {
 /// The template value of the variable `name` of `tags`, its tags left for the registry to find
 /// when something asks.
 pub(crate) fn to_template_tagged(
-    value: &serde_json::Value,
+    value: &crate::value::Value,
     name: &str,
     tags: Option<&Arc<TagMap>>,
     registry: &TagRegistry,
@@ -401,7 +401,7 @@ pub(crate) fn to_template_tagged(
 /// [`to_template_tagged`] for the variable `name` of a map that does not change, converted once
 /// into `cache` for all the renders that read it.
 pub(crate) fn to_template_cached(
-    value: &serde_json::Value,
+    value: &crate::value::Value,
     name: &str,
     tags: Option<&Arc<TagMap>>,
     registry: &TagRegistry,
@@ -420,7 +420,7 @@ pub(crate) fn to_template_cached(
 pub(crate) fn to_template_layer(
     layer: &crate::tags::Tagged,
     name: &str,
-    value: &serde_json::Value,
+    value: &crate::value::Value,
     registry: &TagRegistry,
 ) -> Value {
     let found = layer.tags().get_full(name);
@@ -433,8 +433,8 @@ pub(crate) fn to_template_layer(
 
 /// `to_template`, with each tagged string an allocation of its own, which is how a render finds
 /// it again.
-fn built(value: &serde_json::Value, tree: Option<&TagTree>) -> Value {
-    use serde_json::Value as Json;
+fn built(value: &crate::value::Value, tree: Option<&TagTree>) -> Value {
+    use crate::value::Value as Json;
     let Some(tree) = tree else {
         return super::bigint::to_template(value);
     };

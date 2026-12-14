@@ -132,7 +132,7 @@ fn announce(
             .args
             .iter()
             .map(|(key, value)| match value {
-                serde_json::Value::String(text) => format!("{key}={text}"),
+                crate::value::Value::String(text) => format!("{key}={text}"),
                 other => format!("{key}={}", crate::playbook::python_repr(other)),
             })
             .collect::<Vec<_>>()
@@ -182,7 +182,7 @@ fn python_task(
 ) -> crate::render::PythonTask {
     let task = &step.task;
     let path = path_of(step);
-    let mut fields = serde_json::Map::new();
+    let mut fields = crate::value::Map::new();
     let compiled = plan.steps();
     let role = step.role.and_then(|i| compiled.roles.get(i));
     let mut name = name;
@@ -194,8 +194,7 @@ fn python_task(
                 .unwrap_or(name);
         }
         let dir = &step.origin.role_dir;
-        let role =
-            serde_json::json!({"name": role.role_name, "collection": role.collection, "path": dir});
+        let role = crate::value::json!({"name": role.role_name, "collection": role.collection, "path": dir});
         fields.insert("role".into(), role);
     }
     fields.insert("name".into(), name.into());

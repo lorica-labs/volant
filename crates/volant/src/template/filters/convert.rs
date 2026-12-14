@@ -21,12 +21,12 @@ use super::{invalid, json};
 pub(super) fn to_bool(value: Value) -> bool {
     let plain = json(&value);
     let held = match &plain {
-        serde_json::Value::Bool(b) => return *b,
-        serde_json::Value::Number(n) => match n.as_i64() {
+        crate::value::Value::Bool(b) => return *b,
+        crate::value::Value::Number(n) => match n.as_i64() {
             Some(n @ (0 | 1)) => return n == 1,
             _ => n.as_f64() == Some(1.0),
         },
-        serde_json::Value::String(s) => match s.to_lowercase().as_str() {
+        crate::value::Value::String(s) => match s.to_lowercase().as_str() {
             "yes" | "on" | "1" | "true" => return true,
             "no" | "off" | "0" | "false" => return false,
             _ => false,
@@ -34,8 +34,8 @@ pub(super) fn to_bool(value: Value) -> bool {
         _ => false,
     };
     let shown = match &plain {
-        serde_json::Value::Null => "None".to_string(),
-        serde_json::Value::String(s) => py_repr(s),
+        crate::value::Value::Null => "None".to_string(),
+        crate::value::Value::String(s) => py_repr(s),
         _ => env::container_repr(&value).unwrap_or_else(|| value.to_string()),
     };
     crate::playbook::deprecate_once(&format!(
@@ -73,9 +73,9 @@ pub(super) fn to_float(value: Value, args: Rest<Value>, kwargs: Kwargs) -> Resul
         )));
     }
     let read = match json(&value) {
-        serde_json::Value::Number(n) => n.as_f64(),
-        serde_json::Value::Bool(b) => Some(if b { 1.0 } else { 0.0 }),
-        serde_json::Value::String(s) => python_float(&s),
+        crate::value::Value::Number(n) => n.as_f64(),
+        crate::value::Value::Bool(b) => Some(if b { 1.0 } else { 0.0 }),
+        crate::value::Value::String(s) => python_float(&s),
         _ => None,
     };
     Ok(read.map_or(default, Value::from))

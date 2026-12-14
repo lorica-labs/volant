@@ -9,8 +9,8 @@
 
 use std::path::Path;
 
+use crate::value::{Map, Value};
 use regex::Regex;
-use serde_json::{Map, Value};
 
 use super::load::{VaultFile, read_vars_document};
 

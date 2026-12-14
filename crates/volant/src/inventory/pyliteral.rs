@@ -3,7 +3,7 @@
 //! conversions (`_parse_recursive_coerce_types_and_tag` in ansible-core 2.19.12): a tuple or a
 //! set is a list, bytes are their UTF-8 text, and `...` or a complex number is its text.
 
-use serde_json::{Map, Number, Value};
+use crate::value::{Map, Number, Value};
 
 mod strings;
 

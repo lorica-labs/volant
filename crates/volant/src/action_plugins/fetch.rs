@@ -24,7 +24,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::TaskResult;
 use volant_protocol::encoding::{b64_decode, sha1_hex};
 

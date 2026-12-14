@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A play or task name whose template does not render, marked as ansible-core marks it.
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::template::TemplateError;
 

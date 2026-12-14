@@ -51,8 +51,8 @@ use crate::template::Templar;
 use crate::testing::from_host_names;
 use crate::testing::{hvars, scratch, task, templar, vars};
 use crate::transport::{ConnectionDefaults, Transport};
+use crate::value::{Map, Value, json};
 use crate::vars::{HostVars, VarStore};
-use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 #[cfg(unix)]

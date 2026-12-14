@@ -12,7 +12,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::copy::{CopyOf, copy_bytes, failing, failing_with};
 use super::files::local_mode;

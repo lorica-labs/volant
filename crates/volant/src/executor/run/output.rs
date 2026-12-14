@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use serde_json::Value;
+use crate::value::Value;
 use volant_protocol::{Task, TaskResult};
 
 use crate::stats::Outcome;
@@ -441,7 +441,7 @@ pub(super) fn chain_cause(
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use crate::value::json;
 
     use super::*;
 
@@ -453,7 +453,7 @@ mod tests {
             "ansible_bogus_interpreter": "kept for clean_facts to warn about",
             "test_fact": 1,
         });
-        let mut result = TaskResult(serde_json::Map::from_iter([(
+        let mut result = TaskResult(crate::value::Map::from_iter([(
             "ansible_facts".to_string(),
             facts,
         )]));

@@ -2,8 +2,8 @@
 //! The `auto` inventory plugin of ansible-core 2.19.12: a YAML file whose `plugin:` key names the
 //! plugin that reads it, and the config file reader that plugin's targets share.
 
+use crate::value::Value;
 use saphyr::{Scalar, Yaml};
-use serde_json::Value;
 
 use super::yaml::{Dialect, falsy, load_failure};
 use super::{Inventory, InventoryPlugin, PLUGINS, ParseCx, PluginError, Source};

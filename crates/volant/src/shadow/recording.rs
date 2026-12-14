@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
+use crate::value::{Map, Value};
 use serde::Deserialize;
-use serde_json::{Map, Value};
 
 /// The newest recording format this Volant reads.
 pub(crate) const FORMAT: u64 = 1;

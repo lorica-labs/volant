@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Loop items: `loop`, `with_*` and their options.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use crate::playbook::PlayTask;
 use crate::tags::TagTree;
@@ -276,7 +276,7 @@ pub(in crate::executor) fn undefined_causes(task: &PlayTask, message: &str) -> O
     let sentence = message.strip_prefix("Task failed: ")?;
     task.loop_items.as_ref()?.as_str()?;
     is_named(sentence).then(|| {
-        serde_json::json!([crate::render::cause(
+        crate::value::json!([crate::render::cause(
             sentence,
             task.value_origins.get("loop"),
             None

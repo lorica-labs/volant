@@ -5,8 +5,8 @@
 use std::path::Path;
 
 use crate::tags::{TagTree, Tagged};
+use crate::value::{Map, Value};
 use saphyr::{Scalar, Yaml};
-use serde_json::{Map, Value};
 
 use super::ini::{expand_hostpattern, priority};
 use super::{Inventory, InventoryPlugin, ParseCx, PluginError, Source};

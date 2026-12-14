@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::Inventory;
 use super::unsafe_text::{mark_unsafe, show_unsafe};
@@ -42,7 +42,7 @@ impl Inventory {
     /// What `ansible-inventory --host` prints for a host: its variables, `{}` when it has none.
     pub fn host_dump(&self, name: &str, vars_of: &VarsOf<'_>) -> Value {
         self.shown_vars(name, vars_of, false)
-            .unwrap_or_else(|| Value::Object(serde_json::Map::new()))
+            .unwrap_or_else(|| Value::Object(crate::value::Map::new()))
     }
 
     /// The inventory with only the named hosts left in it. Groups keep their children and their
@@ -87,30 +87,30 @@ impl Inventory {
                 .into_parts();
             (!vars.is_empty()).then(|| shown_map(vars.into_iter().collect(), &tags, true))
         };
-        let mut out = serde_json::Map::new();
-        let hostvars: serde_json::Map<String, Value> = self
+        let mut out = crate::value::Map::new();
+        let hostvars: crate::value::Map<String, Value> = self
             .hosts
             .iter()
             .filter_map(|h| Some((h.name.clone(), self.shown_vars(&h.name, vars_of, true)?)))
             .collect();
         out.insert(
             "_meta".into(),
-            serde_json::json!({ "hostvars": hostvars, "profile": "inventory_legacy" }),
+            crate::value::json!({ "hostvars": hostvars, "profile": "inventory_legacy" }),
         );
         let top = self.top_groups();
-        let mut all = serde_json::Map::new();
-        all.insert("children".into(), serde_json::json!(top));
+        let mut all = crate::value::Map::new();
+        all.insert("children".into(), crate::value::json!(top));
         if let Some(vars) = shown_group_vars("all") {
             all.insert("vars".into(), vars);
         }
         out.insert("all".into(), Value::Object(all));
         for group in self.groups.iter().filter(|g| g.name != "all") {
-            let mut body = serde_json::Map::new();
+            let mut body = crate::value::Map::new();
             if !group.children.is_empty() {
-                body.insert("children".into(), serde_json::json!(group.children));
+                body.insert("children".into(), crate::value::json!(group.children));
             }
             if !group.hosts.is_empty() {
-                body.insert("hosts".into(), serde_json::json!(group.hosts));
+                body.insert("hosts".into(), crate::value::json!(group.hosts));
             }
             if let Some(vars) = shown_group_vars(&group.name) {
                 body.insert("vars".into(), vars);
@@ -205,9 +205,9 @@ impl Inventory {
     /// hosts then without variables.
     pub fn toml_document(
         &self,
-        host_vars: &mut dyn FnMut(&str) -> serde_json::Map<String, Value>,
-        group_vars: &mut dyn FnMut(&str) -> serde_json::Map<String, Value>,
-    ) -> serde_json::Map<String, Value> {
+        host_vars: &mut dyn FnMut(&str) -> crate::value::Map<String, Value>,
+        group_vars: &mut dyn FnMut(&str) -> crate::value::Map<String, Value>,
+    ) -> crate::value::Map<String, Value> {
         if self.detached {
             return Inventory::default().toml_document(host_vars, group_vars);
         }
@@ -226,9 +226,9 @@ impl Inventory {
         name: &str,
         has_ungrouped: bool,
         seen_hosts: &mut HashSet<String>,
-        host_vars: &mut dyn FnMut(&str) -> serde_json::Map<String, Value>,
-        group_vars: &mut dyn FnMut(&str) -> serde_json::Map<String, Value>,
-    ) -> serde_json::Map<String, Value> {
+        host_vars: &mut dyn FnMut(&str) -> crate::value::Map<String, Value>,
+        group_vars: &mut dyn FnMut(&str) -> crate::value::Map<String, Value>,
+    ) -> crate::value::Map<String, Value> {
         let (children, hosts) = if name == "all" {
             (self.top_groups(), Vec::new())
         } else {
@@ -236,7 +236,7 @@ impl Inventory {
                 .map(|g| (g.children.clone(), g.hosts.clone()))
                 .unwrap_or_default()
         };
-        let mut results = serde_json::Map::new();
+        let mut results = crate::value::Map::new();
         results.insert(name.to_string(), Value::Null);
         let mut names = Vec::new();
         for child in children.into_iter().filter(|c| c != "all") {
@@ -249,16 +249,16 @@ impl Inventory {
             let sub = self.toml_group(&child, has_ungrouped, seen_hosts, host_vars, group_vars);
             results.extend(sub);
         }
-        let mut hosted = serde_json::Map::new();
+        let mut hosted = crate::value::Map::new();
         for host in hosts {
             let vars = if seen_hosts.insert(host.clone()) {
                 host_vars(&host)
             } else {
-                serde_json::Map::new()
+                crate::value::Map::new()
             };
             hosted.insert(host, Value::Object(vars));
         }
-        let mut body = serde_json::Map::new();
+        let mut body = crate::value::Map::new();
         if !names.is_empty() {
             body.insert("children".into(), Value::Array(names));
         }

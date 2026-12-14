@@ -2,9 +2,9 @@
 //! The keywords of an `import_playbook` entry: `when`, `tags` and `vars`, which reach every play
 //! the file brings in.
 
+use crate::value::Value;
 use anyhow::{Context, bail};
 use saphyr::{Scalar, Yaml};
-use serde_json::Value;
 
 use crate::yaml::field;
 

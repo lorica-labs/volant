@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
+use crate::value::{Value, json};
 use rstest::rstest;
-use serde_json::{Value, json};
 
 use super::{DockerSettings, Options, PluginSettings, exec_argv, extra_env, inspect_argv, program};
 use crate::transport::{ConnectionDefaults, ConnectionKeywords, Transport};

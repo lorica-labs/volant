@@ -73,7 +73,7 @@ pub(in crate::executor) struct Kept {
     pub(in crate::executor) throttles: Mutex<HashMap<usize, Arc<Gate>>>,
     /// The play's role lists, with the number of roles they were built from: an `include_role`
     /// only adds roles, so the count says when they are out of date.
-    pub(in crate::executor) role_lists: Mutex<Option<(usize, Arc<[serde_json::Value; 4]>)>>,
+    pub(in crate::executor) role_lists: Mutex<Option<(usize, Arc<[crate::value::Value; 4]>)>>,
 }
 
 /// The play's `strategy`. `Debug` walks as `Linear` does and opens the debugger prompt on a

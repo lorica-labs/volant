@@ -2,7 +2,7 @@
 //! The `toml` inventory plugin: the same groups as the `yaml` one, written as tables, read with
 //! the TOML 1.0 grammar `tomllib` takes.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use toml_edit::{DocumentMut, Item};
 
 use super::yaml::{Dialect, falsy, read_groups};
@@ -90,7 +90,9 @@ fn value(v: &toml_edit::Value) -> Value {
     match v {
         T::String(s) => Value::String(crate::yaml::literal_escapes(s.value())),
         T::Integer(i) => Value::from(*i.value()),
-        T::Float(f) => serde_json::Number::from_f64(*f.value()).map_or(Value::Null, Value::Number),
+        T::Float(f) => {
+            crate::value::Number::from_f64(*f.value()).map_or(Value::Null, Value::Number)
+        }
         T::Boolean(b) => Value::Bool(*b.value()),
         T::Datetime(d) => Value::String(d.value().to_string()),
         T::Array(a) => Value::Array(a.iter().map(value).collect()),

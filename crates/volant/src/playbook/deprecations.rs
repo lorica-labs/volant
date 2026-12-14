@@ -2,7 +2,7 @@
 //! The deprecations the run prints for what a playbook writes, and the ones a task's templates
 //! raised, which the task registers.
 
-use serde_json::Value;
+use crate::value::Value;
 
 static DEPRECATION_WARNINGS: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(true);
@@ -121,7 +121,7 @@ pub(crate) fn deprecate_conditional_template(origin: Option<&super::Origin>) {
         "Conditionals should not be surrounded by templating delimiters such as {{{{ }}}} or {{% %}}. This feature will be removed from ansible-core version 2.23.{place}"
     );
     SHOWN.with_borrow_mut(|shown| {
-        shown.push(serde_json::json!({
+        shown.push(crate::value::json!({
             "msg": "Conditionals should not be surrounded by templating delimiters such as {{ }} or {% %}.",
             "collection_name": "ansible.builtin",
             "version": "2.23",

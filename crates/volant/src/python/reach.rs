@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::value::Value;
 use anyhow::{Context, bail};
-use serde_json::Value;
 use volant_protocol::modules::short_name;
 
 use super::types::{is_resolved_name, payload_key};

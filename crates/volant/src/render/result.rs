@@ -16,12 +16,12 @@ use super::recap_json::{ansible_json, ansible_json_indented};
 
 /// What the reference's callback shows of a `no_log` result: [`CENSORED`] and the keys its
 /// `_PRESERVE` keeps (`attempts`, `changed`, `retries`), `changed` present unless a skipped result had none.
-pub(super) fn censored_body(result: &TaskResult) -> serde_json::Map<String, serde_json::Value> {
-    let mut body = serde_json::Map::new();
-    body.insert("censored".into(), serde_json::json!(CENSORED));
+pub(super) fn censored_body(result: &TaskResult) -> crate::value::Map<String, crate::value::Value> {
+    let mut body = crate::value::Map::new();
+    body.insert("censored".into(), crate::value::json!(CENSORED));
     // A skipped `meta` carries no `changed` and the reference shows none for it.
     if result.0.contains_key("changed") || !result.skipped() {
-        body.insert("changed".into(), serde_json::json!(result.changed()));
+        body.insert("changed".into(), crate::value::json!(result.changed()));
     }
     for key in ["attempts", "retries"] {
         if let Some(value) = result.0.get(key) {
@@ -34,7 +34,7 @@ pub(super) fn censored_body(result: &TaskResult) -> serde_json::Map<String, serd
 /// Whether the reference shows this result's body at every verbosity: it carries
 /// [`VERBOSE_ALWAYS`] and is not censored, which drops the key.
 pub(super) fn verbose_always(result: &TaskResult, censored: bool) -> bool {
-    !censored && result.0.get(VERBOSE_ALWAYS) == Some(&serde_json::Value::Bool(true))
+    !censored && result.0.get(VERBOSE_ALWAYS) == Some(&crate::value::Value::Bool(true))
 }
 
 impl Renderer {
@@ -45,7 +45,7 @@ impl Renderer {
         result: &TaskResult,
         dump: Dump,
         censored: bool,
-    ) -> serde_json::Map<String, serde_json::Value> {
+    ) -> crate::value::Map<String, crate::value::Value> {
         let mut body = if censored {
             censored_body(result)
         } else {
@@ -115,12 +115,12 @@ impl Renderer {
     /// The block `v2_on_file_diff` prints in front of a changed result's line, when the task
     /// asked for diffs and the result carries one: the helper is asked only then.
     fn print_diff(&mut self, outcome: Outcome, result: &TaskResult, censored: bool) {
-        let asked = result.0.get(DIFF_KEY) == Some(&serde_json::Value::Bool(true));
+        let asked = result.0.get(DIFF_KEY) == Some(&crate::value::Value::Bool(true));
         let diff = result.0.get("diff").filter(|d| match d {
-            serde_json::Value::Null | serde_json::Value::Bool(false) => false,
-            serde_json::Value::String(s) => !s.is_empty(),
-            serde_json::Value::Array(a) => !a.is_empty(),
-            serde_json::Value::Object(o) => !o.is_empty(),
+            crate::value::Value::Null | crate::value::Value::Bool(false) => false,
+            crate::value::Value::String(s) => !s.is_empty(),
+            crate::value::Value::Array(a) => !a.is_empty(),
+            crate::value::Value::Object(o) => !o.is_empty(),
             _ => true,
         });
         let (true, Some(diff), Some(bridge), true) = (
@@ -362,17 +362,20 @@ impl Renderer {
 }
 
 /// `result.get('rc', -1)` as `%s` prints it.
-pub(super) fn rc_text(body: &serde_json::Map<String, serde_json::Value>) -> String {
+pub(super) fn rc_text(body: &crate::value::Map<String, crate::value::Value>) -> String {
     match body.get("rc") {
         None => "-1".to_string(),
-        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(crate::value::Value::String(s)) => s.clone(),
         Some(other) => crate::playbook::python_repr(other),
     }
 }
 
 impl Renderer {
     /// `_dump_results(result, indent=4)`, the `minimal` callback's.
-    pub(super) fn minimal_dump(&self, body: serde_json::Map<String, serde_json::Value>) -> String {
+    pub(super) fn minimal_dump(
+        &self,
+        body: crate::value::Map<String, crate::value::Value>,
+    ) -> String {
         self.dump_result(body, false, Some(4))
     }
 
@@ -386,7 +389,7 @@ impl Renderer {
     /// trailing line break is the line's own.
     pub(super) fn dump_result(
         &self,
-        mut body: serde_json::Map<String, serde_json::Value>,
+        mut body: crate::value::Map<String, crate::value::Value>,
         verbose_always: bool,
         indent: Option<usize>,
     ) -> String {
@@ -401,7 +404,7 @@ impl Renderer {
             }),
         };
         if !self.yaml {
-            let body = serde_json::Value::Object(body);
+            let body = crate::value::Value::Object(body);
             return match indent {
                 Some(_) => ansible_json_indented(&body, 0),
                 None => ansible_json(&body),
@@ -416,7 +419,7 @@ impl Renderer {
             }
         }
         let dumped =
-            crate::template::callback_yaml(&serde_json::Value::Object(body), indent, lossy);
+            crate::template::callback_yaml(&crate::value::Value::Object(body), indent, lossy);
         let mut out = String::from("\n");
         // `str.splitlines(keepends=True)`'s boundaries; a line of whitespace only gets no prefix.
         let breaks = |c: char| {
@@ -470,12 +473,12 @@ pub(super) const MODULE_NO_JSON: [&str; 17] = [
 fn command_text(
     host: &str,
     caption: &str,
-    body: &serde_json::Map<String, serde_json::Value>,
+    body: &crate::value::Map<String, crate::value::Value>,
 ) -> String {
     // `%s` of the value, and `''` for a key that is not there.
     let text = |key: &str| match body.get(key) {
         None => String::new(),
-        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(crate::value::Value::String(s)) => s.clone(),
         Some(other) => crate::playbook::python_repr(other),
     };
     let rc = rc_text(body);

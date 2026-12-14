@@ -6,7 +6,7 @@
 //! ones when a host sets both. Each list here is that order reversed: the first name set is the
 //! one that applies. A variable that holds no value (null) counts as not set.
 
-use serde_json::Value;
+use crate::value::Value;
 
 use crate::vars::{HostSettings, host_setting};
 

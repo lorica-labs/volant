@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 /// How one task went on one host, from the renderer's point of view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

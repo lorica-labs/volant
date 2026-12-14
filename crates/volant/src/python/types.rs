@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::modules::short_name;
 
 /// The helper itself, shipped in the binary and handed to the interpreter on its command line.

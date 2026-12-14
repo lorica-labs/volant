@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Connection names, resolved by the controller's ansible-core through the run's helper.
 
-use serde_json::Value;
+use crate::value::Value;
 
 use super::Bridge;
 use crate::transport::{Resolution, ResolveConnection};
@@ -54,8 +54,8 @@ fn resolution_of(name: &str, answer: Option<&Value>) -> anyhow::Result<Resolutio
 
 #[cfg(test)]
 mod tests {
+    use crate::value::json;
     use rstest::rstest;
-    use serde_json::json;
 
     use super::resolution_of;
     use crate::transport::Resolution;
@@ -78,7 +78,7 @@ mod tests {
         Resolution::Unusable("AnsiblePluginRemovedError: gone".into())
     )]
     fn the_helper_s_answer_reads_as_a_resolution(
-        #[case] answer: serde_json::Value,
+        #[case] answer: crate::value::Value,
         #[case] want: Resolution,
     ) {
         assert_eq!(resolution_of("x", Some(&answer)).unwrap(), want);
@@ -88,7 +88,7 @@ mod tests {
     #[case(None)]
     #[case(Some(json!("chroot")))]
     #[case(Some(json!({"fqcn": "a.b.c"})))]
-    fn an_answer_out_of_shape_is_an_error(#[case] answer: Option<serde_json::Value>) {
+    fn an_answer_out_of_shape_is_an_error(#[case] answer: Option<crate::value::Value>) {
         assert!(resolution_of("x", answer.as_ref()).is_err());
     }
 

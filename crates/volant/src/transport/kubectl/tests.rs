@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use crate::transport::{ConnectionKeywords, ExecTarget, Lines, Transport};
 
@@ -184,7 +184,7 @@ fn kubectl_local_env_vars_take_a_mapping_or_its_json() {
 #[test]
 fn kubectl_missing_from_path_makes_the_target_unavailable() {
     let _path = crate::testing::SearchPath::set("/nonexistent");
-    let mut vars = serde_json::Map::new();
+    let mut vars = crate::value::Map::new();
     vars.insert(
         "ansible_connection".into(),
         json!("kubernetes.core.kubectl"),

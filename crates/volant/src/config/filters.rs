@@ -21,7 +21,7 @@ pub(super) fn load(path: &Path) -> anyhow::Result<()> {
         .map(|doc| {
             ["module_rejectlist", "module_blacklist"]
                 .iter()
-                .filter_map(|key| doc.get(*key).and_then(serde_json::Value::as_array))
+                .filter_map(|key| doc.get(*key).and_then(crate::value::Value::as_array))
                 .flatten()
                 .filter_map(|name| name.as_str().map(str::to_string))
                 .collect()

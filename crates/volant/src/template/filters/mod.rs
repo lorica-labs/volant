@@ -354,14 +354,14 @@ pub fn register(
     super::pymethods::register(env);
 }
 
-fn json(v: &Value) -> serde_json::Value {
-    super::bigint::to_json(v).unwrap_or(serde_json::Value::Null)
+fn json(v: &Value) -> crate::value::Value {
+    super::bigint::to_json(v).unwrap_or(crate::value::Value::Null)
 }
 
 /// `json`, for a filter whose result carries the value on. An undefined value inside it would
 /// come out as `null`; measured on ansible-core 2.19.12, `{'k': nope} | dict2items`,
 /// `[[nope]] | flatten` and `{'a': 1} | combine({'k': nope})` are undefined reads.
-fn data(v: &Value) -> Result<serde_json::Value, Error> {
+fn data(v: &Value) -> Result<crate::value::Value, Error> {
     if super::holds_undefined(v) {
         return Err(Error::from(ErrorKind::UndefinedError));
     }
@@ -371,7 +371,7 @@ fn data(v: &Value) -> Result<serde_json::Value, Error> {
     Ok(json(v))
 }
 
-fn from_json_value(v: serde_json::Value) -> Value {
+fn from_json_value(v: crate::value::Value) -> Value {
     super::bigint::to_template(&v)
 }
 
@@ -384,7 +384,7 @@ fn truthy_test(v: Value, convert: Option<bool>, kwargs: Kwargs) -> Result<bool, 
     };
     kwargs.assert_all_used()?;
     let v = json(&v);
-    if convert && let serde_json::Value::String(text) = &v {
+    if convert && let crate::value::Value::String(text) = &v {
         match text.trim().to_lowercase().as_str() {
             "y" | "yes" | "on" | "1" | "true" | "t" => return Ok(true),
             "n" | "no" | "off" | "0" | "false" | "f" => return Ok(false),

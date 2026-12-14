@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value, json};
+use crate::value::{Map, Value, json};
 
 use super::Failure;
 use super::requirements::is_collection_name;

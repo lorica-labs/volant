@@ -105,7 +105,7 @@ fn the_requests_are_those_ansible_galaxy_makes() {
     server
         .version_info("demo", "base", "2.0.0")
         .expect("record");
-    let recorded: serde_json::Value =
+    let recorded: crate::value::Value =
         serde_json::from_str(&std::fs::read_to_string(RECORDED).expect("recorded")).expect("json");
     let want: Vec<String> = recorded["requests"]
         .as_array()

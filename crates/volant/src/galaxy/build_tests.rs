@@ -50,7 +50,7 @@ fn a_build_leaves_out_what_the_reference_leaves_out() {
     );
     let dest = dir.path().join("cols/ansible_collections/acme/demo");
     tarball.install(&dest).expect("installs");
-    let files: serde_json::Value =
+    let files: crate::value::Value =
         serde_json::from_slice(&std::fs::read(dest.join("FILES.json")).expect("read"))
             .expect("json");
     let names: Vec<&str> = files["files"]

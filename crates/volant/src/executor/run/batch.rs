@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use serde_json::Value;
+use crate::value::Value;
 use tokio::sync::watch;
 use volant_protocol::{BatchOutcome, FromAgent, Task, TaskResult, ToAgent};
 
@@ -172,7 +172,7 @@ async fn died<C: AgentChannel>(link: &mut C, received: &mut [Option<TaskResult>]
             _ => "",
         };
         let mut result = TaskResult(
-            serde_json::json!({
+            crate::value::json!({
                 "changed": false,
                 "failed": true,
                 "module_stderr": stderr,

@@ -3,7 +3,7 @@
 //! The type checkers of ansible-core 2.19.12's `module_utils/common/validation.py`, each with
 //! the conversion it makes and the sentence it raises when it cannot make it.
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use crate::executor::prepare::display;
 use crate::executor::python_type;
@@ -139,7 +139,7 @@ pub(super) fn dict_from_str(text: &str) -> Result<Value, String> {
     if !field.is_empty() {
         fields.push(field);
     }
-    let mut map = serde_json::Map::new();
+    let mut map = crate::value::Map::new();
     for field in fields {
         let Some((key, value)) = field.split_once('=') else {
             return Err(
@@ -214,7 +214,7 @@ fn check_float(value: &Value) -> Result<Value, String> {
         Value::String(s) if !is_bytes(value) => s
             .trim()
             .parse::<f64>()
-            .map(|f| serde_json::Number::from_f64(f).map_or_else(|| value.clone(), Value::Number))
+            .map(|f| crate::value::Number::from_f64(f).map_or_else(|| value.clone(), Value::Number))
             .map_err(|_| format!("{} cannot be converted to a float", class(value))),
         _ => Err(format!("{} cannot be converted to a float", class(value))),
     }

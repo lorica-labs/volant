@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The request that runs a run's vars plugins in the helper.
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 
 use super::{Bridge, BridgeError, PluginKind};
 

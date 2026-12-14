@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use tokio::sync::watch;
 
 use super::{Named, PlayPlan, merged_vars};
@@ -26,7 +26,7 @@ fn mapping(mut vars: Map<String, Value>, trusted: impl Fn(&str) -> bool) -> Valu
     }
     vars.remove("hostvars");
     let untrusted: Vec<&String> = vars.keys().filter(|name| !trusted(name)).collect();
-    serde_json::json!({ "untrusted": untrusted, "vars": vars })
+    crate::value::json!({ "untrusted": untrusted, "vars": vars })
 }
 
 /// What a read naming no host gets: the play's variables and the inventory-wide ones.

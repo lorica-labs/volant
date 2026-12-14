@@ -147,8 +147,8 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    use crate::value::{Map, Value};
     use rstest::rstest;
-    use serde_json::{Map, Value};
 
     use super::{ConnectionNames, Resolution, ResolveConnection, redirect_lines};
     use crate::transport::{ConnectionFailsTask, Transport};

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::*;
-use serde_json::json;
+use crate::value::json;
 
 /// A gathered fact sits in its own layer beside the host's map, not in it, and the backend
 /// `package` and `service` pick is read off it all the same.

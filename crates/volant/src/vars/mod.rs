@@ -58,7 +58,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use crate::bridge::Bridge;
 use crate::inventory::{Inventory, PluginConfig, Source};

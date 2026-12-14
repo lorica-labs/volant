@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use crate::value::{Map, Value};
 use minijinja::value::{Enumerator, Object};
-use serde_json::{Map, Value};
 
 use super::super::HOSTVARS_KEYS;
 use super::super::templar::Templar;

@@ -13,8 +13,8 @@
 use std::path::{Component, Path, PathBuf};
 
 use crate::tags::Tagged;
+use crate::value::{Map, Value};
 use anyhow::{Context, bail};
-use serde_json::{Map, Value};
 
 use crate::playbook::{HandlerTask, PlayTask, TaskOrBlock};
 

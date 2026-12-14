@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 
 use super::ConsoleArgs;
 use super::builtins::Done;

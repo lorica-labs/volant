@@ -2,7 +2,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use serde_json::json;
+use crate::value::json;
 
 use super::*;
 use crate::config::HostNamedPaths;

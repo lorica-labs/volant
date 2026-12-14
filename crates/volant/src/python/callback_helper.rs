@@ -2,7 +2,7 @@
 //! The helper that runs Python callback plugins, apart from the run's other helpers: what a plugin
 //! prints goes to the run's own stdout, so its frames cross a socket given as its stdin.
 
-use serde_json::Value;
+use crate::value::Value;
 
 /// The helper's source: `callbacks.py`.
 #[cfg_attr(not(unix), allow(dead_code))]
@@ -64,7 +64,7 @@ impl CallbackHelper {
                 .ok_or("the Python callback helper exited")?;
             let answer: Value = serde_json::from_slice(&frame).map_err(|err| err.to_string())?;
             if let Some(query) = answer.get("ask") {
-                let reply = serde_json::json!({ "vars": variables(query) });
+                let reply = crate::value::json!({ "vars": variables(query) });
                 write_frame(&mut self.channel, reply.to_string().as_bytes())
                     .map_err(|err| err.to_string())?;
                 continue;

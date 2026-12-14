@@ -194,7 +194,7 @@ fn shares_a_file(sub: &Sub, staged: &[(String, FileBlob)]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::Map;
+    use crate::value::Map;
 
     use super::{FileBlob, Sub, shares_a_file};
 

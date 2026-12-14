@@ -10,7 +10,7 @@
 //! [`modules_for`]'s closed list. The worst a host can do is have another builtin backend run,
 //! which the reference lets it do as well, and never a module the run did not put in its union.
 
-use serde_json::{Map, Value};
+use crate::value::{Map, Value};
 use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 

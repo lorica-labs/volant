@@ -10,7 +10,7 @@ fn python_json_matches_json_dumps() {
         // `json.dumps` with its default `ensure_ascii`: DEL, a character past ASCII and one
         // outside the basic plane (a surrogate pair), and the escapes below space as serde writes
         // them, which are Python's as well.
-        let v = serde_json::json!("a\u{7f}é\u{1F600}\u{1}");
+        let v = crate::value::json!("a\u{7f}é\u{1F600}\u{1}");
         assert_eq!(
             python_json(&v, None, false, true, 0),
             concat!(
@@ -23,7 +23,7 @@ fn python_json_matches_json_dumps() {
         );
     }
     {
-        let v = serde_json::json!({"b": 1, "a": [1, 2]});
+        let v = crate::value::json!({"b": 1, "a": [1, 2]});
         assert_eq!(
             python_json(&v, None, false, false, 0),
             r#"{"b": 1, "a": [1, 2]}"#
@@ -34,7 +34,7 @@ fn python_json_matches_json_dumps() {
         );
     }
     {
-        use serde_json::json;
+        use crate::value::json;
         let render = |text: &str| render(text, json!({}));
         assert_eq!(
             render("{{ {'é': 1, 'b': 'ü'} | to_json }}"),
@@ -55,15 +55,15 @@ fn python_json_matches_json_dumps() {
     }
 }
 
-fn render(text: &str, vars: serde_json::Value) -> Result<serde_json::Value, String> {
+fn render(text: &str, vars: crate::value::Value) -> Result<crate::value::Value, String> {
     templar()
         .render(text, vars.as_object().unwrap())
         .map_err(|e| e.0)
 }
 
 fn text(text: &str) -> String {
-    match render(text, serde_json::json!({})).unwrap() {
-        serde_json::Value::String(s) => s,
+    match render(text, crate::value::json!({})).unwrap() {
+        crate::value::Value::String(s) => s,
         other => other.to_string(),
     }
 }
@@ -105,7 +105,8 @@ fn the_filters_print_what_the_reference_printed() {
         );
     }
     {
-        let vars = serde_json::json!({"managed": "Ansible managed", "two": "two\nlines", "x": "x"});
+        let vars =
+            crate::value::json!({"managed": "Ansible managed", "two": "two\nlines", "x": "x"});
         let r = |t: &str| render(t, vars.clone()).unwrap();
         assert_eq!(r("{{ managed | comment }}"), "#\n# Ansible managed\n#");
         assert_eq!(r("{{ two | comment('c') }}"), "//\n// two\n// lines\n//");
@@ -122,45 +123,45 @@ fn the_filters_print_what_the_reference_printed() {
         assert!(err.contains("Invalid style 'pascal'."), "{err}");
     }
     {
-        let r = |t: &str| render(t, serde_json::json!({})).unwrap();
+        let r = |t: &str| render(t, crate::value::json!({})).unwrap();
         assert_eq!(
             r("{{ ['b','a','b'] | union(['c','a']) | sort }}"),
-            serde_json::json!(["a", "b", "c"])
+            crate::value::json!(["a", "b", "c"])
         );
         assert_eq!(
             r("{{ ['b','a'] | difference(['a']) }}"),
-            serde_json::json!(["b"])
+            crate::value::json!(["b"])
         );
         // A list of lists is not hashable, and the reference falls back to the input's order.
         assert_eq!(
             r("{{ [[1], [2]] | intersect([[2]]) }}"),
-            serde_json::json!([[2]])
+            crate::value::json!([[2]])
         );
     }
     {
-        let r = |t: &str| render(t, serde_json::json!({})).unwrap();
+        let r = |t: &str| render(t, crate::value::json!({})).unwrap();
         assert_eq!(
             r("{{ [1, none, 'None', 'null', [2, none]] | flatten }}"),
-            serde_json::json!([1, 2])
+            crate::value::json!([1, 2])
         );
         assert_eq!(
             r("{{ [1, none, [2]] | flatten(skip_nulls=false) }}"),
-            serde_json::json!([1, null, 2])
+            crate::value::json!([1, null, 2])
         );
         assert_eq!(
             r("{{ [1, [2]] | flatten(levels=0) }}"),
-            serde_json::json!([1, [2]])
+            crate::value::json!([1, [2]])
         );
     }
     {
-        let vars = serde_json::json!({
+        let vars = crate::value::json!({
             "doc": "a: 1\nb: [x, y]",
             "bad": "a: [1",
             "two": "a: 1\n---\nb: 2\n",
         });
         assert_eq!(
             render("{{ doc | from_yaml }}", vars.clone()).unwrap(),
-            serde_json::json!({"a": 1, "b": ["x", "y"]})
+            crate::value::json!({"a": 1, "b": ["x", "y"]})
         );
         assert!(
             render("{{ two | from_yaml }}", vars.clone())
@@ -173,8 +174,8 @@ fn the_filters_print_what_the_reference_printed() {
                 .contains("from_yaml: invalid YAML"),
         );
         assert_eq!(
-            render("{{ none | from_yaml }}", serde_json::json!({})).unwrap(),
-            serde_json::Value::Null
+            render("{{ none | from_yaml }}", crate::value::json!({})).unwrap(),
+            crate::value::Value::Null
         );
     }
     {
@@ -192,14 +193,14 @@ fn the_filters_print_what_the_reference_printed() {
         assert!(
             render(
                 "{{ 'x' | regex_escape('posix_extended') }}",
-                serde_json::json!({})
+                crate::value::json!({})
             )
             .unwrap_err()
             .contains("Regex type (posix_extended) not yet implemented")
         );
     }
     {
-        use serde_json::json;
+        use crate::value::json;
         let render = |text: &str| render(text, json!({}));
         assert_eq!(
             render("{{ (nope | default(none)) is none }}"),
@@ -216,7 +217,7 @@ fn the_filters_print_what_the_reference_printed() {
 #[test]
 fn a_bad_filter_call_fails_naming_what_was_wrong() {
     {
-        let err = render("{{ 'not base64!' | b64decode }}", serde_json::json!({})).unwrap_err();
+        let err = render("{{ 'not base64!' | b64decode }}", crate::value::json!({})).unwrap_err();
         assert!(err.contains("b64decode"), "{err}");
         // Whitespace is skipped, as `base64.b64decode` does without `validate=True`.
         assert_eq!(text("{{ 'YWJj ' | b64decode }}"), "abc");
@@ -225,7 +226,7 @@ fn a_bad_filter_call_fails_naming_what_was_wrong() {
         assert_eq!(text("{{ 'ab?>' | b64encode(urlsafe=true) }}"), "YWI_Pg==");
         let err = render(
             "{{ 'x' | to_uuid(namespace='bogus') }}",
-            serde_json::json!({}),
+            crate::value::json!({}),
         )
         .unwrap_err();
         assert!(
@@ -241,12 +242,16 @@ fn a_bad_filter_call_fails_naming_what_was_wrong() {
     {
         let t = templar();
         let err = t
-            .render("{{ 1 | some_unknown_filter }}", &serde_json::Map::new())
+            .render("{{ 1 | some_unknown_filter }}", &crate::value::Map::new())
             .unwrap_err();
         assert!(err.0.contains("some_unknown_filter"), "{err}");
     }
     {
-        let err = render("{{ 'x' | ansible.builtin.ipwrap }}", serde_json::json!({})).unwrap_err();
+        let err = render(
+            "{{ 'x' | ansible.builtin.ipwrap }}",
+            crate::value::json!({}),
+        )
+        .unwrap_err();
         assert!(err.contains("unknown filter"), "{err}");
     }
 }
@@ -259,10 +264,10 @@ fn ipwrap_brackets_ipv6_and_nothing_else() {
         assert_eq!(
             render(
                 "{{ ['192.0.2.1', '2001:db8::1', 'example.org', '192.0.2.0/24', '2001:db8::/64', ''] | ansible.utils.ipwrap }}",
-                serde_json::json!({})
+                crate::value::json!({})
             )
             .unwrap(),
-            serde_json::json!([
+            crate::value::json!([
                 "192.0.2.1",
                 "[2001:db8::1]",
                 "example.org",
@@ -280,7 +285,7 @@ fn ipwrap_brackets_ipv6_and_nothing_else() {
             text("{{ '192.0.2.1' | ansible.utils.ipwrap }}"),
             "192.0.2.1"
         );
-        let err = render("{{ 42 | ansible.utils.ipwrap }}", serde_json::json!({})).unwrap_err();
+        let err = render("{{ 42 | ansible.utils.ipwrap }}", crate::value::json!({})).unwrap_err();
         assert!(
             err.contains(
                 "The filter plugin 'ansible.utils.ipwrap' failed: Unrecognized type <<class 'int'>> for ipwrap filter <value>"
@@ -311,7 +316,7 @@ fn ipwrap_brackets_ipv6_and_nothing_else() {
 #[expect(clippy::too_many_lines)]
 fn every_name_k3s_ansible_calls_answers_under_its_alias_too() {
     {
-        use serde_json::json;
+        use crate::value::json;
         let rows = [
             (
                 "{{ '2001:db8::1' | ansible.utils.ipwrap }}",
@@ -397,18 +402,18 @@ fn every_name_k3s_ansible_calls_answers_under_its_alias_too() {
         assert_eq!(
             render(
                 "{{ missing | ansible.builtin.default('y') }}",
-                serde_json::json!({})
+                crate::value::json!({})
             )
             .unwrap(),
-            serde_json::json!("y")
+            crate::value::json!("y")
         );
         assert_eq!(
             render(
                 "{{ 'a b' is ansible.builtin.match('a') }}",
-                serde_json::json!({})
+                crate::value::json!({})
             )
             .unwrap(),
-            serde_json::json!(true)
+            crate::value::json!(true)
         );
     }
 }
@@ -416,7 +421,7 @@ fn every_name_k3s_ansible_calls_answers_under_its_alias_too() {
 /// `extract`'s vectors, each produced by ansible-core 2.19.12 on localhost.
 #[test]
 fn extract_reads_container_item_then_each_more_key() {
-    use serde_json::json;
+    use crate::value::json;
     let r = |t: &str| render(t, json!({}));
     assert_eq!(
         r("{{ 'a' | extract({'a': {'x': {'y': 5} } }, ['x', 'y']) }}"),
@@ -474,56 +479,56 @@ fn the_regex_filters_return_what_python_re_returned() {
     let rows = [
         (
             "{{ 'a1b2' | regex_findall('([a-z])[0-9]') }}",
-            serde_json::json!(["a", "b"]),
+            crate::value::json!(["a", "b"]),
         ),
         (
             "{{ 'a1b2' | regex_findall('([a-z])([0-9])') }}",
-            serde_json::json!([["a", "1"], ["b", "2"]]),
+            crate::value::json!([["a", "1"], ["b", "2"]]),
         ),
         (
             "{{ 'a1b2' | regex_findall('((a)|(b))[0-9]') }}",
-            serde_json::json!([["a", "a", ""], ["b", "", "b"]]),
+            crate::value::json!([["a", "a", ""], ["b", "", "b"]]),
         ),
         (
             "{{ 'ab12' | regex_findall('[a-z]*') }}",
-            serde_json::json!(["ab", "", "", ""]),
+            crate::value::json!(["ab", "", "", ""]),
         ),
         (
             "{{ 'aAbB' | regex_findall('([a-z])', false, true) }}",
-            serde_json::json!(["a", "A", "b", "B"]),
+            crate::value::json!(["a", "A", "b", "B"]),
         ),
         (
             "{{ 'abc' | regex_replace('b*', '-') }}",
-            serde_json::json!("-a--c-"),
+            crate::value::json!("-a--c-"),
         ),
         (
             "{{ 'ab' | regex_replace('(a)', '$1') }}",
-            serde_json::json!("$1b"),
+            crate::value::json!("$1b"),
         ),
         (
             "{{ 'aab' | regex_replace('a', 'x', count=1) }}",
-            serde_json::json!("xab"),
+            crate::value::json!("xab"),
         ),
         (
             "{{ 'ab' | regex_search('(a)|(b)', '\\1', '\\2') }}",
-            serde_json::json!(["a", null]),
+            crate::value::json!(["a", null]),
         ),
         (
             "{{ 12321 | regex_replace('2', 'x') }}",
-            serde_json::json!("1x3x1"),
+            crate::value::json!("1x3x1"),
         ),
         (
             "{{ 'a{,1}' | regex_replace('a{,1}', 'x') }}",
-            serde_json::json!("xx{x,x1x}x"),
+            crate::value::json!("xx{x,x1x}x"),
         ),
         (
             "{{ 'ab' | regex_replace('[[:alpha:]]', 'x') }}",
-            serde_json::json!("ab"),
+            crate::value::json!("ab"),
         ),
     ];
     for (template, want) in rows {
         assert_eq!(
-            render(template, serde_json::json!({})),
+            render(template, crate::value::json!({})),
             Ok(want),
             "{template}"
         );
@@ -561,7 +566,7 @@ fn a_pattern_without_a_rust_counterpart_is_refused_by_name() {
         ),
     ];
     for (template, construct) in rows {
-        let vars = serde_json::json!({"t": "a=1\nb=2\n"});
+        let vars = crate::value::json!({"t": "a=1\nb=2\n"});
         let err = render(template, vars).unwrap_err();
         assert!(
             err.contains("unsupported regular expression") && err.contains(construct),
@@ -589,7 +594,7 @@ fn a_pattern_without_a_rust_counterpart_is_refused_by_name() {
         ("{{ 'ab' | regex_findall('b\\z') }}", "bad escape \\z"),
         ("{{ 'ab' is regex('(') }}", "unterminated subpattern"),
     ] {
-        let err = render(template, serde_json::json!({})).unwrap_err();
+        let err = render(template, crate::value::json!({})).unwrap_err();
         assert!(err.contains(reason), "{template}: {err}");
     }
 }
@@ -634,7 +639,7 @@ fn int_strips_and_refuses_as_python_does() {
             "do_int() got multiple values for argument 'default'",
         ),
     ] {
-        let err = render(template, serde_json::json!({})).unwrap_err();
+        let err = render(template, crate::value::json!({})).unwrap_err();
         assert!(err.contains(reason), "{template}: {err}");
     }
 }
@@ -643,7 +648,7 @@ fn int_strips_and_refuses_as_python_does() {
 /// path through something that is not a mapping in the reference's words.
 #[test]
 fn subelements_gives_tuples_and_the_references_errors() {
-    let vars = serde_json::json!({"d": [{"n": "a", "g": ["x", "y"]}]});
+    let vars = crate::value::json!({"d": [{"n": "a", "g": ["x", "y"]}]});
     let map = vars.as_object().unwrap();
     let t = crate::template::Templar::new(PathBuf::new());
     assert_eq!(
@@ -652,7 +657,7 @@ fn subelements_gives_tuples_and_the_references_errors() {
             map
         )
         .unwrap(),
-        serde_json::json!(true)
+        crate::value::json!(true)
     );
     let err = t
         .render("{{ d | subelements(['g', 'k']) }}", map)
@@ -704,9 +709,9 @@ fn a_salted_vault_gives_ansible_s_text() {
 #[case::method_type("{{ 'x' | attr('upper') | type_debug }}", "builtin_function_or_method")]
 #[case::plain_not_callable("{{ 1 is callable }} {{ {} is callable }}", "False False")]
 fn expressions_read_as_ansible_core(#[case] text: &str, #[case] want: &str) {
-    let users = serde_json::json!({"users": [{"a": 1, "k": 2}, {"a": 3}]});
+    let users = crate::value::json!({"users": [{"a": 1, "k": 2}, {"a": 3}]});
     let got = render(text, users).map(|v| match v {
-        serde_json::Value::String(s) => s,
+        crate::value::Value::String(s) => s,
         other => other.to_string(),
     });
     assert_eq!(got.as_deref(), Ok(want), "{text}");
@@ -743,7 +748,7 @@ fn expressions_read_as_ansible_core(#[case] text: &str, #[case] want: &str) {
     "Type 'builtin_function_or_method' is unsupported for variable storage."
 )]
 fn expressions_fail_as_ansible_core(#[case] text: &str, #[case] want: &str) {
-    let users = serde_json::json!({"users": [{"a": 1, "k": 2}, {"a": 3}]});
+    let users = crate::value::json!({"users": [{"a": 1, "k": 2}, {"a": 3}]});
     let got = render(text, users).expect_err(text);
     assert!(got.contains(want), "{text}: {got}");
 }

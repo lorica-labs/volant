@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::Instant;
 
-use serde_json::{Value, json};
+use crate::value::{Value, json};
 use volant_protocol::{ExecPath, Ran};
 
 mod counters;
@@ -294,7 +294,7 @@ impl Profile {
             // `ran`'s fields spread into the line, so `path` sits beside `module`.
             let mut line = match serde_json::to_value(&record.ran)? {
                 Value::Object(ran) => ran,
-                _ => serde_json::Map::new(),
+                _ => crate::value::Map::new(),
             };
             line.insert("host".into(), json!(record.host));
             line.insert("index".into(), json!(record.index));
@@ -303,11 +303,11 @@ impl Profile {
             line.insert("prepare_micros".into(), json!(record.prepare_micros));
             writeln!(out, "{}", Value::Object(line))?;
         }
-        let counted: serde_json::Map<String, Value> = counters()
+        let counted: crate::value::Map<String, Value> = counters()
             .into_iter()
             .map(|(name, value)| (name.to_string(), json!(value)))
             .collect();
-        let bridge: serde_json::Map<String, Value> = bridge_table()
+        let bridge: crate::value::Map<String, Value> = bridge_table()
             .into_iter()
             .map(|(name, (calls, nanos))| (name, json!({ "calls": calls, "nanos": nanos })))
             .collect();

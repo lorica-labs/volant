@@ -372,6 +372,52 @@ fn ssh_an_outdated_cached_agent_is_replaced() {
     }
 }
 
+/// What `ssh` notices while it connects stays off a run that connects, as ansible-core keeps it:
+/// the second run finds the agent in place and no master to share, so the call that starts the
+/// agent opens the connection and is the one that adds the unknown host key.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "needs sshd on localhost, run through just ssh-test"]
+fn ssh_a_host_key_added_while_connecting_is_not_printed() {
+    use std::os::unix::fs::DirBuilderExt as _;
+    let dir = tmp("known-hosts");
+    let inv = inventory_with_ssh_args(
+        &dir,
+        &[("box", "")],
+        "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+    );
+    for run in ["first", "second"] {
+        // A control directory of its own for each run, so the second shares no master.
+        let runtime = PathBuf::from(format!("/tmp/vkh-{}-{run}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&runtime);
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&runtime)
+            .unwrap();
+        let out = volant_env_within(
+            &["playbook", "-i", &inv, &fixture("ssh/e2e.yml")],
+            &[("XDG_RUNTIME_DIR", runtime.to_str().unwrap())],
+            Duration::from_secs(120),
+        );
+        let text = both(&out);
+        for socket in std::fs::read_dir(runtime.join("volant-cm"))
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+        {
+            let _ = Command::new("ssh")
+                .arg("-o")
+                .arg(format!("ControlPath={}", socket.path().display()))
+                .args(["-O", "exit", "unused"])
+                .output();
+        }
+        let _ = std::fs::remove_dir_all(&runtime);
+        assert_eq!(out.status.code(), Some(0), "{run}: {text}");
+        assert!(!text.contains("Permanently added"), "{run}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// An agent directory another account made first, holding a program that answers the probe, is
 /// never run and is named; once it is gone, the run works and makes a private directory.
 #[test]

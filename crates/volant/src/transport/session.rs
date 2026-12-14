@@ -191,16 +191,9 @@ impl SshTarget {
             Some(_) => format!("exec {}", escalated_command(escalated, &start)),
         };
         let mut argv = self.ssh_argv(&remote);
-        if !CLIENT_SHARES {
-            // A call of its own connection says what `ssh` noticed while connecting, such as a
-            // host key added to a known hosts file, on the stderr the agent's goes to. A shared
-            // connection leaves that to its master. The operator's own `LogLevel` comes first.
-            let address = argv.len() - 3;
-            argv.splice(
-                address..address,
-                ["-o".to_string(), "LogLevel=ERROR".into()],
-            );
-        }
+        // This call connects when it has no master to share, the bootstrap having found the
+        // agent in place after the last master went idle, and then it is the master.
+        quiet(&mut argv);
         super::trace::exec(self, &argv);
         let child = Command::new(&argv[0])
             .args(&argv[1..])
@@ -300,8 +293,8 @@ impl SshTarget {
     /// `ssh -tt` running `command` behind `su`, with `stdin` and `stdout` piped for
     /// [`su_exchange`]. `su` reads its password from a terminal, so the remote side gets one;
     /// `-e none` keeps the agent's bytes from ever reading as an escape sequence once they
-    /// travel over it, and `LogLevel=ERROR` keeps `ssh` from announcing the closed connection
-    /// on the controller's stderr when the link ends.
+    /// travel over it, and [`quiet`] keeps `ssh` from announcing the closed connection on the
+    /// controller's stderr when the link ends.
     fn spawn_su(
         &self,
         escalation: &Escalation,
@@ -317,11 +310,7 @@ impl SshTarget {
             su_command(escalation, command, success)
         );
         let mut argv = self.ssh_argv_with(&remote, compress);
-        let address = argv.len() - 3;
-        argv.splice(
-            address..address,
-            ["-o".to_string(), "LogLevel=ERROR".into()],
-        );
+        quiet(&mut argv);
         argv.splice(1..1, ["-tt".to_string(), "-e".into(), "none".into()]);
         super::trace::exec(self, &argv);
         Command::new(&argv[0])
@@ -408,4 +397,16 @@ impl SshTarget {
         }
         Ok(captured)
     }
+}
+
+/// Puts `-o LogLevel=ERROR` before the address of `argv`, for an `ssh` whose stderr is the
+/// controller's: what `ssh` notices while it connects, such as a host key added to a known hosts
+/// file, stays off the run, as ansible-core keeps it off a connection that works. The operator's
+/// own `LogLevel` comes first: `ssh` keeps the first value it reads.
+pub(super) fn quiet(argv: &mut Vec<String>) {
+    let address = argv.len() - 3;
+    argv.splice(
+        address..address,
+        ["-o".to_string(), "LogLevel=ERROR".into()],
+    );
 }

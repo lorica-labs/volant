@@ -60,7 +60,9 @@ impl SshTarget {
             None => fused,
             Some(_) => format!("exec {}", escalated_command(escalated, &fused)),
         };
-        let argv = self.ssh_argv(&remote);
+        let mut argv = self.ssh_argv(&remote);
+        // The held stderr is forwarded whole once the agent answers.
+        super::session::quiet(&mut argv);
         super::trace::exec(self, &argv);
         let mut child = Command::new(&argv[0])
             .args(&argv[1..])

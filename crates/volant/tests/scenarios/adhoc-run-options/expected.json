@@ -13,19 +13,19 @@
   },
   {
     "code": 0,
-    "stdout": "h1 | CHANGED => {\n    \"ansible_job_id\": \"j23503163443.489066\",\n    \"changed\": true,\n    \"cmd\": \"sleep 1; echo hi\",\n    \"delta\": \"0:00:01.008026\",\n    \"end\": \"2026-10-24 15:31:16.475441\",\n    \"finished\": true,\n    \"msg\": \"\",\n    \"rc\": 0,\n    \"results_file\": \"<results-file>\",\n    \"start\": \"2026-10-24 15:31:15.467415\",\n    \"started\": true,\n    \"stderr\": \"\",\n    \"stderr_lines\": [],\n    \"stdout\": \"hi\",\n    \"stdout_lines\": [\n        \"hi\"\n    ]\n}\n"
+    "stdout": "h1 | CHANGED => {\n    \"ansible_job_id\": \"j603893550230.189420\",\n    \"changed\": true,\n    \"cmd\": \"sleep 1; echo hi\",\n    \"delta\": \"0:00:01.039532\",\n    \"end\": \"2026-12-14 22:05:33.198203\",\n    \"finished\": true,\n    \"msg\": \"\",\n    \"rc\": 0,\n    \"results_file\": \"<results-file>\",\n    \"start\": \"2026-12-14 22:05:32.158671\",\n    \"started\": true,\n    \"stderr\": \"\",\n    \"stderr_lines\": [],\n    \"stdout\": \"hi\",\n    \"stdout_lines\": [\n        \"hi\"\n    ]\n}\n"
   },
   {
     "code": 0,
-    "stdout": "h1 | CHANGED => {\n    \"ansible_job_id\": \"j313355230135.489136\",\n    \"changed\": true,\n    \"cmd\": [\n        \"echo\",\n        \"hi;\",\n        \"echo\",\n        \"there\"\n    ],\n    \"delta\": \"0:00:00.007122\",\n    \"end\": \"2026-10-24 15:31:18.873532\",\n    \"finished\": true,\n    \"msg\": \"\",\n    \"rc\": 0,\n    \"results_file\": \"<results-file>\",\n    \"start\": \"2026-10-24 15:31:18.866410\",\n    \"started\": true,\n    \"stderr\": \"\",\n    \"stderr_lines\": [],\n    \"stdout\": \"hi; echo there\",\n    \"stdout_lines\": [\n        \"hi; echo there\"\n    ]\n}\n"
+    "stdout": "h1 | CHANGED => {\n    \"ansible_job_id\": \"j12013165752.192350\",\n    \"changed\": true,\n    \"cmd\": [\n        \"echo\",\n        \"hi;\",\n        \"echo\",\n        \"there\"\n    ],\n    \"delta\": \"0:00:00.026319\",\n    \"end\": \"2026-12-14 22:05:49.789894\",\n    \"finished\": true,\n    \"msg\": \"\",\n    \"rc\": 0,\n    \"results_file\": \"<results-file>\",\n    \"start\": \"2026-12-14 22:05:49.763575\",\n    \"started\": true,\n    \"stderr\": \"\",\n    \"stderr_lines\": [],\n    \"stdout\": \"hi; echo there\",\n    \"stdout_lines\": [\n        \"hi; echo there\"\n    ]\n}\n"
   },
   {
     "code": 2,
-    "stdout": "[ERROR]: Task failed: Module failed: non-zero return code\nOrigin: <adhoc 'command' task>\n\n{'action': 'command', 'args': {'_raw_params': 'false'}, 'timeout': 0, 'async_val': 10, 'poll': 1}\n\nh1 | FAILED | rc=1 >>\nnon-zero return code\n"
+    "stdout": "[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.\nOrigin: <adhoc 'command' task>\n\n{'action': 'command', 'args': {'_raw_params': 'false'}, 'timeout': 0, 'async_val': 10, 'poll': 1}\n\nh1 | FAILED | rc=1 >>\nThe command exited with a non-zero return code.\n"
   },
   {
     "code": 0,
-    "stdout": "h1 | CHANGED => {\n    \"ansible_job_id\": \"j887791681522.489274\",\n    \"changed\": true,\n    \"cmd\": \"sleep 1\",\n    \"delta\": \"0:00:01.008703\",\n    \"end\": \"2026-10-24 15:31:26.661664\",\n    \"finished\": true,\n    \"msg\": \"\",\n    \"rc\": 0,\n    \"results_file\": \"<results-file>\",\n    \"start\": \"2026-10-24 15:31:25.652961\",\n    \"started\": true,\n    \"stderr\": \"\",\n    \"stderr_lines\": [],\n    \"stdout\": \"\",\n    \"stdout_lines\": []\n}\n"
+    "stdout": "h1 | CHANGED => {\n    \"ansible_job_id\": \"j34280270008.193765\",\n    \"changed\": true,\n    \"cmd\": \"sleep 1\",\n    \"delta\": \"0:00:01.057787\",\n    \"end\": \"2026-12-14 22:06:21.812326\",\n    \"finished\": true,\n    \"msg\": \"\",\n    \"rc\": 0,\n    \"results_file\": \"<results-file>\",\n    \"start\": \"2026-12-14 22:06:20.754539\",\n    \"started\": true,\n    \"stderr\": \"\",\n    \"stderr_lines\": [],\n    \"stdout\": \"\",\n    \"stdout_lines\": []\n}\n"
   },
   {
     "code": 0,
@@ -33,11 +33,11 @@
   },
   {
     "code": 0,
-    "stdout": "h1 | CHANGED => {\n    \"ansible_job_id\": \"j69138246939.489374\",\n    \"changed\": true,\n    \"finished\": false,\n    \"results_file\": \"<results-file>\",\n    \"started\": true\n}\n"
+    "stdout": "h1 | CHANGED => {\n    \"ansible_job_id\": \"j950411910053.200404\",\n    \"changed\": true,\n    \"finished\": false,\n    \"results_file\": \"<results-file>\",\n    \"started\": true\n}\n"
   },
   {
     "code": 0,
-    "stdout": "h1 | SUCCESS => {\n    \"ansible_job_id\": \"j287919519432.489405\",\n    \"changed\": false,\n    \"finished\": true,\n    \"ping\": \"pong\",\n    \"results_file\": \"<results-file>\",\n    \"started\": true,\n    \"stderr\": \"\",\n    \"stderr_lines\": [],\n    \"stdout\": \"\",\n    \"stdout_lines\": []\n}\n"
+    "stdout": "h1 | SUCCESS => {\n    \"ansible_job_id\": \"j367541856743.202671\",\n    \"changed\": false,\n    \"finished\": true,\n    \"ping\": \"pong\",\n    \"results_file\": \"<results-file>\",\n    \"started\": true,\n    \"stderr\": \"\",\n    \"stderr_lines\": [],\n    \"stdout\": \"\",\n    \"stdout_lines\": []\n}\n"
   },
   {
     "code": 2,

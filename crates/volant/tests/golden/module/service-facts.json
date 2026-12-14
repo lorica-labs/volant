@@ -1,8 +1,19 @@
 {
-  "_ansible_no_log": false,
   "action": "service_facts",
   "ansible_facts": {
     "services": {
+      "apache-htcacheclean@.service": {
+        "name": "apache-htcacheclean@.service",
+        "source": "systemd",
+        "state": "unknown",
+        "status": "disabled"
+      },
+      "apache2@.service": {
+        "name": "apache2@.service",
+        "source": "systemd",
+        "state": "unknown",
+        "status": "disabled"
+      },
       "apport-coredump-hook@.service": {
         "name": "apport-coredump-hook@.service",
         "source": "systemd",
@@ -20,18 +31,6 @@
         "source": "systemd",
         "state": "unknown",
         "status": "alias"
-      },
-      "capsule@.service": {
-        "name": "capsule@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
-      "chrony-dnssrv@.service": {
-        "name": "chrony-dnssrv@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
       },
       "container-getty@.service": {
         "name": "container-getty@.service",
@@ -98,17 +97,41 @@
         "state": "unknown",
         "status": "static"
       },
-      "polkit-agent-helper@.service": {
-        "name": "polkit-agent-helper@.service",
+      "pg_basebackup@.service": {
+        "name": "pg_basebackup@.service",
         "source": "systemd",
         "state": "unknown",
         "status": "static"
       },
-      "quotaon@.service": {
-        "name": "quotaon@.service",
+      "pg_compresswal@.service": {
+        "name": "pg_compresswal@.service",
         "source": "systemd",
         "state": "unknown",
         "status": "static"
+      },
+      "pg_dump@.service": {
+        "name": "pg_dump@.service",
+        "source": "systemd",
+        "state": "unknown",
+        "status": "static"
+      },
+      "pg_receivewal@.service": {
+        "name": "pg_receivewal@.service",
+        "source": "systemd",
+        "state": "unknown",
+        "status": "disabled"
+      },
+      "podman-kube@.service": {
+        "name": "podman-kube@.service",
+        "source": "systemd",
+        "state": "unknown",
+        "status": "disabled"
+      },
+      "postgresql@.service": {
+        "name": "postgresql@.service",
+        "source": "systemd",
+        "state": "unknown",
+        "status": "indirect"
       },
       "serial-getty@.service": {
         "name": "serial-getty@.service",
@@ -116,38 +139,8 @@
         "state": "unknown",
         "status": "disabled"
       },
-      "sshd-unix-local@.service": {
-        "name": "sshd-unix-local@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "alias"
-      },
-      "sshd@.service": {
-        "name": "sshd@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "indirect"
-      },
-      "systemd-ask-password@.service": {
-        "name": "systemd-ask-password@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
       "systemd-backlight@.service": {
         "name": "systemd-backlight@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
-      "systemd-creds@.service": {
-        "name": "systemd-creds@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
-      "systemd-factory-reset@.service": {
-        "name": "systemd-factory-reset@.service",
         "source": "systemd",
         "state": "unknown",
         "status": "static"
@@ -164,12 +157,6 @@
         "state": "unknown",
         "status": "static"
       },
-      "systemd-journald-sync@.service": {
-        "name": "systemd-journald-sync@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
       "systemd-journald.service": {
         "name": "systemd-journald.service",
         "source": "systemd",
@@ -178,18 +165,6 @@
       },
       "systemd-journald@.service": {
         "name": "systemd-journald@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
-      "systemd-loop@.service": {
-        "name": "systemd-loop@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
-      "systemd-mute-console@.service": {
-        "name": "systemd-mute-console@.service",
         "source": "systemd",
         "state": "unknown",
         "status": "static"
@@ -212,26 +187,8 @@
         "state": "unknown",
         "status": "static"
       },
-      "systemd-pcrlock@.service": {
-        "name": "systemd-pcrlock@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
-      "systemd-quotacheck@.service": {
-        "name": "systemd-quotacheck@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
       "systemd-sysext@.service": {
         "name": "systemd-sysext@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
-      "systemd-validatefs@.service": {
-        "name": "systemd-validatefs@.service",
         "source": "systemd",
         "state": "unknown",
         "status": "static"
@@ -265,23 +222,8 @@
         "source": "systemd",
         "state": "unknown",
         "status": "static"
-      },
-      "xfs_scrub_media@.service": {
-        "name": "xfs_scrub_media@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
-      },
-      "xfs_scrub_media_fail@.service": {
-        "name": "xfs_scrub_media_fail@.service",
-        "source": "systemd",
-        "state": "unknown",
-        "status": "static"
       }
     }
   },
-  "changed": false,
-  "invocation": {
-    "module_args": {}
-  }
+  "changed": false
 }

@@ -11,8 +11,8 @@
   },
   {
     "code": 2,
-    "stderr": "[ERROR]: Invalid parameter specified beginning with keyword '_ansible_' for action 'ansible.builtin.debug': '_ansible_foo'. The prefix '_ansible_' is reserved for internal use only.\n",
-    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"runs\"\n}\n\nTASK [include_tasks] ***********************************************************\nfatal: [h1]: FAILED! => {\"changed\": false, \"include\": \"reserved.yml\", \"reason\": \"Invalid parameter specified beginning with keyword '_ansible_' for action 'ansible.builtin.debug': '_ansible_foo'. The prefix '_ansible_' is reserved for internal use only.\"}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+    "stderr": "",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"runs\"\n}\n\nTASK [include_tasks] ***********************************************************\n[ERROR]: Invalid parameter specified beginning with keyword '_ansible_' for action 'ansible.builtin.debug': '_ansible_foo'. The prefix '_ansible_' is reserved for internal use only.\nfatal: [h1]: FAILED! => {\"changed\": false, \"msg\": \"Invalid parameter specified beginning with keyword '_ansible_' for action 'ansible.builtin.debug': '_ansible_foo'. The prefix '_ansible_' is reserved for internal use only.\"}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
   },
   {
     "code": 0,

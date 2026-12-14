@@ -12,7 +12,7 @@
   "repos": [],
   "requests": [],
   "setup": [],
-  "stderr": "[WARNING]: - <golden-tmp>/local.tar.gz was NOT installed successfully: the specified roles path exists and is not a directory.\n[ERROR]: - you can use --ignore-errors to skip failed roles and finish processing the list.\n",
-  "stdout": "Starting galaxy role install process\n- extracting <golden-tmp>/local.tar.gz to <golden-tmp>/local.tar.gz\n",
+  "stderr": "[WARNING]: The role name '<golden-tmp>/local.tar.gz' resolves to a path outside of the configured role directory\n[ERROR]: - you can use --ignore-errors to skip failed roles and finish processing the list.\n",
+  "stdout": "Starting galaxy role install process\n",
   "tree": {}
 }

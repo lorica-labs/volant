@@ -20,7 +20,7 @@ from pathlib import Path
 
 RELEASE = "20261013"
 PYTHON = "3.13.16"
-ANSIBLE_CORE = "2.19.12"
+ANSIBLE_CORE = "2.22.1"
 BASE = f"https://github.com/astral-sh/python-build-standalone/releases/download/{RELEASE}"
 
 # The pip platform tags of each triple, lowest system requirement first so pip prefers the wheel

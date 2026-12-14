@@ -8,35 +8,35 @@
     "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [install entry] ***********************************************************\nincluded: rr for localhost\n\nTASK [rr : debug] **************************************************************\nok: [localhost] => {\n    \"msg\": \"tasks install, extra=unset\"\n}\n\nTASK [nested entry] ************************************************************\nincluded: rr for localhost\n\nTASK [rr : debug] **************************************************************\nok: [localhost] => {\n    \"msg\": \"tasks sub/x\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=4    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
   },
   {
-    "code": 4,
+    "code": 1,
     "stdout": ""
   },
   {
-    "code": 4,
+    "code": 1,
     "stdout": ""
   },
   {
-    "code": 4,
+    "code": 1,
     "stdout": ""
   },
   {
-    "code": 4,
+    "code": 1,
     "stdout": ""
   },
   {
-    "code": 4,
+    "code": 1,
     "stdout": ""
   },
   {
-    "code": 4,
+    "code": 1,
     "stdout": ""
   },
   {
-    "code": 4,
+    "code": 1,
     "stdout": ""
   },
   {
-    "code": 4,
+    "code": 1,
     "stdout": ""
   }
 ]

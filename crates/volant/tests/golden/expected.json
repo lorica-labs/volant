@@ -261,7 +261,7 @@
     "case": {
       "when": "'yes'"
     },
-    "error": "Task failed: Conditional result (True) was derived from value of type 'str' at '<tmpdir>/golden.yml:182:11'. Conditionals must have a boolean result."
+    "error": "Task failed: A 'when' expression failed: Conditional result (True) was derived from value of type 'str' at '<tmpdir>/golden.yml:182:11'. Conditionals must have a boolean result."
   },
   {
     "case": {
@@ -270,7 +270,7 @@
         "x": "false"
       }
     },
-    "error": "Task failed: Conditional result (True) was derived from value of type 'str' at '<tmpdir>/golden.yml:186:10'. Conditionals must have a boolean result."
+    "error": "Task failed: A 'when' expression failed: Conditional result (True) was derived from value of type 'str' at '<tmpdir>/golden.yml:186:10'. Conditionals must have a boolean result."
   },
   {
     "case": {
@@ -285,7 +285,7 @@
     "case": {
       "when": "missing > 3"
     },
-    "error": "Task failed: Error while evaluating conditional: 'missing' is undefined"
+    "error": "Task failed: A 'when' expression failed: Error while evaluating conditional: 'missing' is undefined"
   },
   {
     "case": {
@@ -2101,7 +2101,7 @@
     "case": {
       "template": "{{ 'ab' is regex('b', match_type='nope') }}"
     },
-    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The test plugin 'ansible.builtin.regex' failed: 'str' object is not callable"
+    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The test plugin 'ansible.builtin.regex' failed: Invalid match_type specified. Expected one of: search, match, fullmatch."
   },
   {
     "case": {
@@ -3211,7 +3211,7 @@
       "bridge": true,
       "template": "{{ lookup('url', 'file:///var/tmp/volant-golden-fs/nope') }}"
     },
-    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The lookup plugin 'url' failed: Failed lookup url for file:///var/tmp/volant-golden-fs/nope : <urlopen error [Errno 2] No such file or directory: '/var/tmp/volant-golden-fs/nope'>"
+    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The lookup plugin 'url' failed: Failed lookup url for file:///var/tmp/volant-golden-fs/nope: <urlopen error [Errno 2] No such file or directory: '/var/tmp/volant-golden-fs/nope'>"
   },
   {
     "case": {
@@ -3522,7 +3522,7 @@
       ],
       "template": "{{ lookup('community.general.random_pet', words='x') }}"
     },
-    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The lookup plugin 'community.general.random_pet' failed: Config 'words' for 'ansible_collections.community.general.plugins.lookup.random_pet' lookup plugin from 'Direct' has an invalid value: Invalid value provided for 'int': 'x'"
+    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The lookup plugin 'community.general.random_pet' failed: Config 'words' for 'ansible_collections.community.general.plugins.lookup.random_pet' lookup plugin from 'Direct' has an invalid value: Invalid value provided for 'int': 'x'."
   },
   {
     "case": {
@@ -3542,7 +3542,7 @@
       ],
       "template": "{{ lookup('community.general.random_words', numwords='x') }}"
     },
-    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The lookup plugin 'community.general.random_words' failed: Config 'numwords' for 'ansible_collections.community.general.plugins.lookup.random_words' lookup plugin from 'Direct' has an invalid value: Invalid value provided for 'int': 'x'"
+    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The lookup plugin 'community.general.random_words' failed: Config 'numwords' for 'ansible_collections.community.general.plugins.lookup.random_words' lookup plugin from 'Direct' has an invalid value: Invalid value provided for 'int': 'x'."
   },
   {
     "case": {
@@ -3552,7 +3552,7 @@
       ],
       "template": "{{ 'x' | password_hash('sha512', 'saltsalt') }}"
     },
-    "result": "$6$rounds=656000$saltsalt$CHgiItE4beFovthSccE/CsdUJxVzICPubIvQ6GPX/JtuBSTyrDH9wFkJjigJToyotqa8caasS4Tyo/LMQSmpt/"
+    "result": "$6$rounds=656000$n34PoBLM$G7IImL8JCNH2I/5IRIadMBmr5aiDhSjKcvjwK26X9WPjCShoGTWXh607EX/2B5OuN0TjR2011rG98tfgeRrHW."
   },
   {
     "case": {
@@ -3562,7 +3562,7 @@
       ],
       "template": "{{ 'x' | password_hash('sha256', 'saltsalt') }}"
     },
-    "result": "$5$rounds=535000$saltsalt$ns44IdlGJ8mM3ZV7nMCoEDtUqYM1nWDzeDXq6bx4LI3"
+    "result": "$5$rounds=535000$n34PoBLM$dYbFaq.jK8dtY8fQ4rXR16xRoc3MveoAUZfz2P.1Ou5"
   },
   {
     "case": {
@@ -3572,7 +3572,7 @@
       ],
       "template": "{{ 'x' | password_hash('md5_crypt', 'saltsalt') }}"
     },
-    "result": "$1$saltsalt$4px9i58NU2Z2/vZOUlGjq."
+    "result": "$1$n34PoBLM$g2w7JuRS9e77GEXpIGXPk1"
   },
   {
     "case": {
@@ -3582,7 +3582,7 @@
       ],
       "template": "{{ 'x' | password_hash('sha512', 'bad salt!') }}"
     },
-    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The filter plugin 'ansible.builtin.password_hash' failed: Could not hash the secret: invalid characters in sha512_crypt salt"
+    "error": "Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': The filter plugin 'ansible.builtin.password_hash' failed: invalid characters in salt"
   },
   {
     "case": {
@@ -4865,7 +4865,7 @@
       "bridge": true,
       "template": "{{ lookup('community.general.collection_version', 'community.general') }}"
     },
-    "result": "13.4.0"
+    "result": "14.1.0"
   },
   {
     "case": {
@@ -6056,13 +6056,13 @@
         },
         "d": {
           "k": "x",
-          "only_y": 2,
           "only_x": 1,
+          "only_y": 2,
           "own": 3
         }
       }
     },
-    "result": "{\"k\": \"x\", \"only_y\": 2, \"only_x\": 1, \"own\": 3}"
+    "result": "{\"k\": \"x\", \"only_x\": 1, \"only_y\": 2, \"own\": 3}"
   },
   {
     "case": {
@@ -6090,11 +6090,11 @@
       "vars": {
         "d": {
           "a": 1,
-          "b": 4
+          "b": 3
         }
       }
     },
-    "result": "{\"a\": 1, \"b\": 4}"
+    "result": "{\"a\": 1, \"b\": 3}"
   },
   {
     "case": {
@@ -11706,7 +11706,7 @@
     "case": {
       "when": "{% if true %}true{% endif %}"
     },
-    "error": "Task failed: Encountered untrusted template or expression."
+    "error": "Task failed: A 'when' expression failed: Encountered untrusted template or expression."
   },
   {
     "case": {

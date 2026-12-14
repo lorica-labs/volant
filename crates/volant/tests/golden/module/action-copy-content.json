@@ -1,5 +1,4 @@
 {
-  "_ansible_no_log": false,
   "action": "copy",
   "changed": true,
   "checksum": "6fcf9dfbd479ed82697fee719b9f8c610a11ff2a",

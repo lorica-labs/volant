@@ -415,7 +415,7 @@ fn a_collection_the_controller_cannot_run_is_answered_name_by_name() {
 const ANSIBLE_POSIX: &str = "2.2.2";
 
 /// The same for `community.general`.
-const COMMUNITY_GENERAL: &str = "13.4.0";
+const COMMUNITY_GENERAL: &str = "14.1.0";
 
 /// The helper under the controller's ansible-core, or `None` after saying why the test is
 /// skipped. Under `VOLANT_PYTHON` there is no skip.
@@ -1392,10 +1392,10 @@ fn a_server_is_needed_only_past_the_agents_natives() {
 /// series starts. The `ansible` package here reports only its version, as ansible-core 2.22 does.
 #[cfg(unix)]
 #[rstest]
-#[case::later_series("2.22.1", true)]
-#[case::earlier_series("2.18.6", true)]
-#[case::longer_minor("2.190.1", true)]
-#[case::pinned_series("2.19.0", false)]
+#[case::later_series("2.23.0", true)]
+#[case::earlier_series("2.19.12", true)]
+#[case::longer_minor("2.220.1", true)]
+#[case::pinned_series("2.22.0", false)]
 fn an_ansible_core_outside_the_pinned_series_stops_the_helper(
     #[case] version: &str,
     #[case] refused: bool,
@@ -1416,7 +1416,7 @@ fn an_ansible_core_outside_the_pinned_series_stops_the_helper(
             let text = format!("{err:#}");
             assert!(err.is::<crate::stats::Refusal>(), "{text}");
             assert!(text.contains(&format!("ansible-core {version},")), "{text}");
-            assert!(text.contains("supports ansible-core 2.19 only"), "{text}");
+            assert!(text.contains("supports ansible-core 2.22 only"), "{text}");
             assert!(text.contains("VOLANT_RUNTIME=managed"), "{text}");
             assert!(!text.contains('\n'), "{text}");
         }

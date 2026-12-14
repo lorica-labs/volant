@@ -42,7 +42,7 @@ pub(crate) fn target_args<V: HostSettings + ?Sized>(
     args: &mut Map<String, Value>,
 ) {
     for key in [NO_LOG_ARG, SYSLOG_FACILITY_ARG, SELINUX_SPECIAL_FS_ARG] {
-        args.remove(key);
+        args.swap_remove(key);
     }
     let no_syslog = match host_setting(vars, "ansible_no_target_syslog") {
         Some(Value::Bool(on)) => *on,
@@ -55,7 +55,7 @@ pub(crate) fn target_args<V: HostSettings + ?Sized>(
     }
     let facility = host_setting(vars, "ansible_syslog_facility")
         .cloned()
-        .or_else(|| SYSLOG_FACILITY.clone().map(Value::String));
+        .or_else(|| SYSLOG_FACILITY.clone().map(Value::from));
     if let Some(facility) = facility.filter(|f| f.as_str() != Some("LOG_USER")) {
         args.insert(SYSLOG_FACILITY_ARG.into(), facility);
     }

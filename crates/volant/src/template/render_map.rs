@@ -155,20 +155,20 @@ impl Templar {
                     kids.extend(tree.map(|t| (i, t)));
                 }
                 (
-                    Value::Array(out),
+                    Value::from(out),
                     with_children(leaf(false), Children::Seq(kids)),
                 )
             }
             Value::Object(map) => {
                 let mut out = Map::new();
                 let mut kids = Vec::new();
-                for (k, v) in map {
+                for (k, v) in map.iter() {
                     let (item, tree) = self.render_value_in(v, ctx, tainted, any, tagging)?;
                     out.insert(k.clone(), item);
                     kids.extend(tree.map(|t| (k.clone(), t)));
                 }
                 (
-                    Value::Object(out),
+                    Value::from(out),
                     with_children(leaf(false), Children::Map(kids.into())),
                 )
             }

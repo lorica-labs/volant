@@ -3,6 +3,7 @@
 //! `{group: {vars, children, hosts}}` the way ansible-core 2.19.12's plugins do.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::tags::{TagTree, Tagged};
 use crate::value::{Map, Value};
@@ -150,11 +151,11 @@ fn lower(root: &Yaml) -> Result<Value, String> {
 fn groups_value(node: &Yaml) -> Result<Value, String> {
     let mut out = Map::new();
     if let Yaml::Mapping(map) = node {
-        for (name, data) in map {
+        for (name, data) in map.iter() {
             out.insert(group_name(name)?, group_value(data)?);
         }
     }
-    Ok(Value::Object(out))
+    Ok(Value::from(out))
 }
 
 fn group_name(key: &Yaml) -> Result<String, String> {
@@ -174,13 +175,13 @@ fn group_value(node: &Yaml) -> Result<Value, String> {
         return yaml::to_tagged_json(node).map_err(|e| e.to_string());
     };
     let mut out = Map::new();
-    for (key, data) in map {
+    for (key, data) in map.iter() {
         let key = scalar_text(key);
         let value = match (key.as_str(), data) {
             ("children", Yaml::Mapping(_)) => groups_value(data)?,
             ("hosts", Yaml::Mapping(hosts)) => {
                 let mut patterns = Map::new();
-                for (pattern, vars) in hosts {
+                for (pattern, vars) in hosts.iter() {
                     if pattern.as_str().is_none() {
                         return Err(format!(
                             "Host pattern {} must be a string. Enclose integers/floats in \
@@ -193,13 +194,13 @@ fn group_value(node: &Yaml) -> Result<Value, String> {
                         yaml::to_tagged_json(vars).map_err(|e| e.to_string())?,
                     );
                 }
-                Value::Object(patterns)
+                Value::from(patterns)
             }
             _ => yaml::to_tagged_json(data).map_err(|e| e.to_string())?,
         };
         out.insert(key, value);
     }
-    Ok(Value::Object(out))
+    Ok(Value::from(out))
 }
 
 /// What `add_group` says of a group name that is no string.
@@ -224,7 +225,7 @@ pub(super) fn falsy(value: &Value) -> bool {
 /// Python's `str()` of a value, near enough for the one message that prints it.
 fn show(value: &Value) -> String {
     match value {
-        Value::String(s) => s.clone(),
+        Value::String(s) => s.to_string(),
         other => other.to_string(),
     }
 }
@@ -245,7 +246,7 @@ pub(super) fn read_groups(
         cx,
     };
     if let Value::Object(map) = groups {
-        for (name, data) in map {
+        for (name, data) in map.iter() {
             reader.group(name, data, tree.and_then(|t| t.at(name)))?;
         }
     }
@@ -308,7 +309,7 @@ impl Reader<'_, '_> {
             Dialect::Yaml => ("dictionary", "dictionary"),
             Dialect::Toml => ("dict", "list"),
         };
-        for (key, data) in map {
+        for (key, data) in map.iter() {
             let invalid = |this: &Self, entry: &str, wanted: &str| {
                 format!(
                     "Invalid \"{entry}\" entry for \"{name}\" group, requires a {wanted}, found \
@@ -332,13 +333,13 @@ impl Reader<'_, '_> {
             }
             match (key.as_str(), data) {
                 ("vars", Value::Object(vars)) => {
-                    for (var, value) in vars {
+                    for (var, value) in vars.iter() {
                         self.group_var(name, var, value, section("vars").and_then(|t| t.at(var)))?;
                     }
                 }
                 ("vars", _) => return Err(invalid(self, "vars", word)),
                 ("children", Value::Object(children)) if self.dialect == Dialect::Yaml => {
-                    for (child, data) in children {
+                    for (child, data) in children.iter() {
                         let tree = section("children").and_then(|t| t.at(child));
                         if !self.group(child, data, tree)? {
                             return Err(format!("{child} is not a known host nor group"));
@@ -347,17 +348,17 @@ impl Reader<'_, '_> {
                     }
                 }
                 ("children", Value::Array(children)) if self.dialect == Dialect::Toml => {
-                    for child in children {
+                    for child in children.iter() {
                         let Value::String(child) = child else {
                             return Err(bad_group(&show(child), &self.dialect.type_name(child)));
                         };
-                        self.group(child, &Value::Object(Map::new()), None)?;
+                        self.group(child, &Value::from(Map::new()), None)?;
                         self.child(name, child)?;
                     }
                 }
                 ("children", _) => return Err(invalid(self, "children", list)),
                 ("hosts", Value::Object(hosts)) => {
-                    for (pattern, vars) in hosts {
+                    for (pattern, vars) in hosts.iter() {
                         self.hosts(
                             name,
                             pattern,
@@ -389,8 +390,8 @@ impl Reader<'_, '_> {
         }
         for section in ["vars", "children", "hosts"] {
             if let Some(Value::String(s)) = map.get(section) {
-                let single = Map::from_iter([(s.clone(), Value::Null)]);
-                map.insert(section.to_string(), Value::Object(single));
+                let single = Map::from_iter([(s.to_string(), Value::Null)]);
+                map.insert(section.to_string(), Value::from(single));
             }
             if let Some(v) = map.get(section)
                 && !matches!(v, Value::Null | Value::Object(_))
@@ -451,7 +452,7 @@ impl Reader<'_, '_> {
     ) -> Result<(), String> {
         let vars = match vars {
             Value::Object(vars) => vars.clone(),
-            v if self.dialect == Dialect::Yaml && falsy(v) => Map::new(),
+            v if self.dialect == Dialect::Yaml && falsy(v) => Arc::new(Map::new()),
             other => {
                 return Err(format!(
                     "Invalid data from file, expected dictionary and got:\n\n{}",
@@ -465,7 +466,7 @@ impl Reader<'_, '_> {
             if let Some(port) = port.filter(|p| *p != 0) {
                 all.insert("ansible_port".to_string(), Value::from(port), None);
             }
-            for (var, value) in &vars {
+            for (var, value) in vars.iter() {
                 all.insert(
                     var.clone(),
                     value.clone(),

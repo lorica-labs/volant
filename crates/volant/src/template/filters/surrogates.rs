@@ -7,6 +7,7 @@
 //! position. Off, the string keeps it, and the display prints `?` in its place with a warning.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 use std::sync::Mutex;
 
 /// Where a lone surrogate is kept while the text is parsed: the first of 2048 private-use
@@ -68,14 +69,14 @@ fn surrogate(c: char) -> Option<u32> {
 pub(super) fn resolve(value: &mut crate::value::Value) -> Result<(), String> {
     use crate::value::Value;
     match value {
-        Value::String(s) => text(s),
-        Value::Array(items) => items.iter_mut().try_for_each(resolve),
+        Value::String(s) => text(Arc::make_mut(s)),
+        Value::Array(items) => Arc::make_mut(items).iter_mut().try_for_each(resolve),
         Value::Object(map) => {
             let entries = std::mem::take(map);
-            for (mut key, mut item) in entries {
+            for (mut key, mut item) in Arc::unwrap_or_clone(entries) {
                 text(&mut key)?;
                 resolve(&mut item)?;
-                map.insert(key, item);
+                Arc::make_mut(map).insert(key, item);
             }
             Ok(())
         }

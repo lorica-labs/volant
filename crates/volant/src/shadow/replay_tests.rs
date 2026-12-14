@@ -93,7 +93,7 @@ fn the_answer_is_the_module_s() {
     );
     let answer = replay.answer("h", &task, 0, 0, 1).unwrap().0;
     assert_eq!(
-        Value::Object(answer),
+        Value::from(answer),
         json!({"rc": 0, "changed": true, "invocation": {"module_args": {}}})
     );
 }
@@ -166,7 +166,7 @@ fn a_censored_result_answers_its_status() {
         .unwrap()
         .0;
     assert_eq!(
-        Value::Object(answer),
+        Value::from(answer),
         json!({"changed": true, "_volant_censored": true})
     );
 }

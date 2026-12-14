@@ -8,6 +8,7 @@
 //! decode them. Volant doubles those backslashes when it loads the data, so that the engine reads
 //! each escape as the two characters written, and undoes it where the text is shown as stored.
 
+use std::sync::Arc;
 use std::sync::LazyLock;
 
 use crate::value::Value;
@@ -62,9 +63,13 @@ pub fn as_reference(value: &mut Value) {
 
 fn each_string(value: &mut Value, change: &dyn Fn(&str) -> String) {
     match value {
-        Value::String(s) => *s = change(s),
-        Value::Array(items) => items.iter_mut().for_each(|v| each_string(v, change)),
-        Value::Object(map) => map.values_mut().for_each(|v| each_string(v, change)),
+        Value::String(s) => *s = Arc::new(change(s)),
+        Value::Array(items) => Arc::make_mut(items)
+            .iter_mut()
+            .for_each(|v| each_string(v, change)),
+        Value::Object(map) => Arc::make_mut(map)
+            .values_mut()
+            .for_each(|v| each_string(v, change)),
         _ => {}
     }
 }

@@ -32,6 +32,6 @@ fn only_what_volant_sent_is_compared() {
         "_volant_tty": true});
     let (ansible, volant, _) =
         different_args(recorded.as_object().unwrap(), sent.as_object().unwrap());
-    assert_eq!(Value::Object(ansible), json!({"_raw_params": "echo a"}));
-    assert_eq!(Value::Object(volant), json!({"_raw_params": "echo b"}));
+    assert_eq!(Value::from(ansible), json!({"_raw_params": "echo a"}));
+    assert_eq!(Value::from(volant), json!({"_raw_params": "echo b"}));
 }

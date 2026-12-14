@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `ansible_failed_task` and `ansible_failed_result`: what a `rescue` reads of the failure it took.
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
+use std::sync::Arc;
 use volant_protocol::modules::short_name;
 
 use crate::playbook::{Flag, PlayTask};
@@ -17,7 +18,7 @@ fn written(condition: &str) -> Value {
 
 /// `until`, `changed_when` or `failed_when`, each condition as [`written`] gives it.
 fn conditions(list: &[String]) -> Value {
-    Value::Array(list.iter().map(|c| written(c)).collect())
+    Value::Array(list.iter().map(|c| written(c)).collect::<Vec<_>>().into())
 }
 
 /// `ansible_failed_task`: the task that failed, as a rescue reads it.
@@ -45,7 +46,8 @@ fn conditions(list: &[String]) -> Value {
 pub(in crate::executor) fn failed_task_value(task: &PlayTask, view: FailedView) -> Value {
     let loops = task.loop_items.is_some();
     let mut out = Map::new();
-    let strings = |list: &[String]| Value::Array(list.iter().map(|s| json!(s)).collect());
+    let strings =
+        |list: &[String]| Value::Array(list.iter().map(|s| json!(s)).collect::<Vec<_>>().into());
     let flag = |flag: &Option<Flag>| match flag {
         Some(Flag::Fixed(b)) => json!(b),
         Some(Flag::Template(t)) => json!(t),
@@ -64,7 +66,7 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, view: FailedView) 
         let value = match kw.name {
             "action" => json!(short_name(&task.module)),
             "any_errors_fatal" => json!(task.any_errors_fatal.unwrap_or(false)),
-            "args" => Value::Object(task.args.clone()),
+            "args" => Value::from(task.args.clone()),
             "async" => json!(task.async_val),
             "become" => json!(task.r#become.unwrap_or(false)),
             "become_user" => json!(task.become_user),
@@ -82,9 +84,9 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, view: FailedView) 
                 (Some(delay), false) => as_float(delay),
             },
             "diff" => flag(&task.diff),
-            "environment" if loops => Value::Array(task.environment.clone()),
+            "environment" if loops => Value::from(task.environment.clone()),
             "environment" if view.environment.is_empty() => json!([{}]),
-            "environment" => Value::Array(view.environment.clone()),
+            "environment" => Value::from(view.environment.clone()),
             "failed_when" => conditions(&task.failed_when),
             "ignore_errors" => match &task.ignore_errors {
                 Some(Flag::Fixed(b)) => json!(b),
@@ -93,7 +95,7 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, view: FailedView) 
             },
             "loop" => task.loop_items.clone().unwrap_or(Value::Null),
             "loop_control" => loop_control(task),
-            "module_defaults" => Value::Array(task.module_defaults.clone()),
+            "module_defaults" => Value::from(task.module_defaults.clone()),
             "name" if task.named => json!(task.name),
             "name" => json!(""),
             "no_log" => json!(task.censors()),
@@ -114,7 +116,7 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, view: FailedView) 
             "throttle" => task.throttle.as_ref().map_or(json!(0), |t| t.value.clone()),
             "timeout" => json!(task.timeout.unwrap_or(0)),
             "until" => conditions(&task.until),
-            "vars" => Value::Object(task.vars.as_map().clone()),
+            "vars" => Value::from(task.vars.as_map().clone()),
             // A condition written as a YAML boolean stays one, as the reference keeps it.
             "when" => Value::Array(
                 task.when
@@ -124,7 +126,8 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, view: FailedView) 
                         "False" => json!(false),
                         w => written(w),
                     })
-                    .collect(),
+                    .collect::<Vec<_>>()
+                    .into(),
             ),
             _ => Value::Null,
         };
@@ -141,7 +144,7 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, view: FailedView) 
     out.insert("loop_with".into(), loop_with);
     out.insert("squashed".into(), json!(true));
     out.insert("uuid".into(), json!(task_uuid(task, "task")));
-    Value::Object(out)
+    Value::from(out)
 }
 
 /// `loop_control` with every field the reference's object has, set or not.
@@ -213,31 +216,32 @@ pub(in crate::executor) fn failed_result_value(task: &PlayTask, result: &TaskRes
     let mut out = crate::executor::report::without_error(result).0;
     match items {
         Some(Value::Array(items)) => {
-            let items = items
+            let items = Arc::unwrap_or_clone(items)
                 .into_iter()
                 .enumerate()
                 .map(|(i, mut item)| {
                     if let Value::Object(item) = &mut item {
-                        engine_keys(task, item);
+                        engine_keys(task, Arc::make_mut(item));
                         let label = match labels.and_then(|l| l.get(i)) {
-                            Some(Value::String(label)) => json!(label),
+                            Some(Value::String(label)) => json!(label.as_str()),
                             _ => item.get(&task.loop_var).cloned().unwrap_or(Value::Null),
                         };
-                        item.insert("_ansible_item_label".into(), label);
-                        item.insert("_ansible_item_result".into(), json!(true));
-                        item.insert(
+                        Arc::make_mut(item).insert("_ansible_item_label".into(), label);
+                        Arc::make_mut(item).insert("_ansible_item_result".into(), json!(true));
+                        Arc::make_mut(item).insert(
                             "_ansible_ignore_unreachable".into(),
                             json!(task.ignores_unreachable()),
                         );
                     }
                     item
                 })
-                .collect();
+                .collect::<Vec<_>>()
+                .into();
             out.insert("results".into(), Value::Array(items));
         }
         _ => engine_keys(task, &mut out),
     }
-    Value::Object(out)
+    Value::from(out)
 }
 
 /// The `_ansible_` keys every result of `task` carries, an item's as well.

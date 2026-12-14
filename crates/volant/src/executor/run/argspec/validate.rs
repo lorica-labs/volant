@@ -4,8 +4,9 @@
 //! 2.19.12's `ArgumentSpecValidator` (`module_utils/common/arg_spec.py` and `parameters.py`),
 //! pass for pass and sentence for sentence.
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
+use std::sync::Arc;
 
 use crate::executor::prepare::{Item, display};
 use crate::template::truthy;
@@ -31,7 +32,7 @@ type Unsupported = (String, Vec<String>, Vec<String>);
 pub(in crate::executor::run) fn validate_argument_spec(item: &Item) -> TaskResult {
     let spec = match item.args.get("argument_spec") {
         Some(Value::Object(spec)) => spec.clone(),
-        _ => Map::new(),
+        _ => Arc::new(Map::new()),
     };
     // `combine_vars(args_from_vars, provided_arguments)`: what the host has under a name the
     // spec knows, then the entry's own on top.
@@ -40,14 +41,14 @@ pub(in crate::executor::run) fn validate_argument_spec(item: &Item) -> TaskResul
         .filter_map(|name| Some((name.clone(), item.vars.get(name.as_str())?.clone())))
         .collect();
     if let Some(Value::Object(provided)) = item.args.get("provided_arguments") {
-        params.extend(provided.clone());
+        params.extend(Map::clone(provided));
     }
     let errors = validate(&spec, &mut params);
     let context = item
         .args
         .get("validate_args_context")
         .cloned()
-        .unwrap_or(Value::Object(Map::new()));
+        .unwrap_or(Value::from(Map::new()));
     let mut r = Map::new();
     r.insert("changed".into(), json!(false));
     if errors.is_empty() {
@@ -171,7 +172,7 @@ fn sub_dicts(spec: &Params, params: &Params) -> Result<(), String> {
             continue;
         }
         let items = match value {
-            Value::Array(items) => items.clone(),
+            Value::Array(items) => Vec::clone(items),
             other => vec![other.clone()],
         };
         for item in items {
@@ -293,7 +294,7 @@ fn argument_types(
         };
         let element_type = type_name(Some(elements));
         let mut kept = Vec::new();
-        for item in items {
+        for item in items.iter() {
             match convert(item, &element_type) {
                 Ok(item) => kept.push(item),
                 Err(why) => errors.push(format!(
@@ -307,7 +308,7 @@ fn argument_types(
                 )),
             }
         }
-        params.insert(name.clone(), Value::Array(kept));
+        params.insert(name.clone(), Value::from(kept));
     }
 }
 
@@ -431,7 +432,7 @@ fn sub_spec(
         };
         context.push(name.clone());
         let elements: Vec<&mut Value> = match value {
-            Value::Array(items) => items.iter_mut().collect(),
+            Value::Array(items) => Arc::make_mut(items).iter_mut().collect(),
             other => vec![other],
         };
         for element in elements {
@@ -441,7 +442,7 @@ fn sub_spec(
                 ));
                 continue;
             };
-            let aliases = handle_aliases(sub_spec_of, sub).unwrap_or_else(|e| {
+            let aliases = handle_aliases(sub_spec_of, Arc::make_mut(sub)).unwrap_or_else(|e| {
                 errors.push(e);
                 Vec::new()
             });
@@ -450,13 +451,19 @@ fn sub_spec(
             errors.extend(
                 families::mutually_exclusive(option.get("mutually_exclusive"), sub, context).err(),
             );
-            set_defaults(sub_spec_of, sub, false);
+            set_defaults(sub_spec_of, Arc::make_mut(sub), false);
             errors.extend(required_arguments(sub_spec_of, sub, context).err());
-            argument_types(sub_spec_of, sub, context, errors);
-            argument_values(sub_spec_of, sub, context, errors);
+            argument_types(sub_spec_of, Arc::make_mut(sub), context, errors);
+            argument_values(sub_spec_of, Arc::make_mut(sub), context, errors);
             errors.extend(families::required(option, sub, context));
-            set_defaults(sub_spec_of, sub, true);
-            sub_spec(sub_spec_of, sub, context, errors, unsupported);
+            set_defaults(sub_spec_of, Arc::make_mut(sub), true);
+            sub_spec(
+                sub_spec_of,
+                Arc::make_mut(sub),
+                context,
+                errors,
+                unsupported,
+            );
         }
         context.pop();
     }

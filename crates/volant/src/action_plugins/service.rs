@@ -10,8 +10,8 @@
 //!
 //! As with `package`, the host's answer is only ever looked up in a closed list.
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 
 use super::{Context, Kind, Plugin, Step, Sub, fact, gathered, lost, modules_for, setup_for};
@@ -50,12 +50,12 @@ impl<'a> Service<'a> {
             .find(|m| *m != "setup" && *m == short_name(name))
             .unwrap_or("service");
         let mut args = self.args.clone();
-        args.remove("use");
+        args.swap_remove("use");
         // The reference strips by the name as the host or the playbook gave it, so a spelled-out
         // `ansible.builtin.systemd` keeps its arguments there and here.
         if name == "systemd" {
             for unused in UNUSED_BY_SYSTEMD {
-                if args.remove(unused).is_some() {
+                if args.swap_remove(unused).is_some() {
                     // A name from the list above, never a value, so `no_log` has nothing to hide.
                     self.warnings.push(format!(
                         "Ignoring \"{unused}\" as it is not used in \"systemd\""

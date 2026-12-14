@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
+use std::sync::Arc;
 use volant_protocol::modules::{resolved_name, short_name};
-use volant_protocol::{BatchOutcome, StagedFile, Task, TaskResult};
+use volant_protocol::{BatchOutcome, StagedFile, Task};
 
 use crate::executor::prepare::Item;
 use crate::playbook::PlayTask;
@@ -183,10 +185,10 @@ pub(in crate::executor) fn stamp_discovery(result: &mut TaskResult, interpreter:
     }
     let facts = result
         .0
-        .entry("ansible_facts")
-        .or_insert_with(|| Value::Object(Map::new()));
+        .entry("ansible_facts".into())
+        .or_insert_with(|| Value::from(Map::new()));
     if let Value::Object(facts) = facts {
-        facts.insert(DISCOVERED_INTERPRETER.into(), json!(interpreter));
+        Arc::make_mut(facts).insert(DISCOVERED_INTERPRETER.into(), json!(interpreter));
     }
 }
 
@@ -196,7 +198,10 @@ pub(in crate::executor) fn stamp_discovery(result: &mut TaskResult, interpreter:
 const UNSENT_KEY: &str = "_volant_unsent";
 
 pub(in crate::executor) fn mark_unsent(result: &mut TaskResult) {
-    result.0.entry("changed").or_insert(Value::Bool(false));
+    result
+        .0
+        .entry("changed".into())
+        .or_insert(Value::Bool(false));
     result.0.insert(UNSENT_KEY.into(), Value::Bool(true));
 }
 
@@ -226,14 +231,14 @@ pub(in crate::executor) fn legacy_discovery<V: crate::vars::HostSettings + ?Size
     });
     let shown = TaskResult(Map::from_iter([(
         "deprecations".to_string(),
-        Value::Array(vec![deprecation.clone()]),
+        Value::from(vec![deprecation.clone()]),
     )]));
     match result.0.get_mut("deprecations") {
-        Some(Value::Array(list)) => list.push(deprecation),
+        Some(Value::Array(list)) => Arc::make_mut(list).push(deprecation),
         _ => {
             result
                 .0
-                .insert("deprecations".into(), Value::Array(vec![deprecation]));
+                .insert("deprecations".into(), Value::from(vec![deprecation]));
         }
     }
     super::deprecation::deprecation_warnings(&shown)
@@ -377,12 +382,12 @@ pub(super) fn sub_task(
             args: {
                 // The agent's own modules know neither of these, which are for Python.
                 let mut args = sub.args.clone();
-                args.remove("_ansible_module_name");
-                args.remove("_ansible_tracebacks_for");
+                args.swap_remove("_ansible_module_name");
+                args.swap_remove("_ansible_tracebacks_for");
                 if sub.module == "raw" {
-                    args
+                    crate::value::to_wire(&args)
                 } else {
-                    with_modes(task, item, args)
+                    crate::value::to_wire(&with_modes(task, item, args))
                 }
             },
             job: sub_job(task, item, sub),
@@ -396,7 +401,7 @@ pub(super) fn sub_task(
     Ok(Task {
         only_if: None,
         module: sub.module.to_string(),
-        args: with_modes(task, item, sub.args.clone()),
+        args: crate::value::to_wire(&with_modes(task, item, sub.args.clone())),
         ignore_errors: item.ignore_errors.unwrap_or_else(|| task.ignores_errors())
             || task.loop_items.is_some(),
         timeout: task.timeout,
@@ -451,9 +456,9 @@ pub(in crate::executor::run) fn take_unreachable_display(
 ) {
     if result.0.get("unreachable") == Some(&Value::Bool(true))
         && !result.failed()
-        && let Some(Value::Array(events)) = result.0.remove("_volant_display")
+        && let Some(Value::Array(events)) = result.0.swap_remove("_volant_display")
     {
-        displays.extend(events);
+        displays.extend(Arc::unwrap_or_clone(events));
     }
 }
 

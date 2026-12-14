@@ -15,9 +15,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use tokio::sync::Notify;
-use volant_protocol::TaskResult;
 
 use super::files::{ansible_bool, check_host_named, contained_refusal};
 use super::{Context, Plugin, Step, Sub, lost};
@@ -234,17 +234,17 @@ pub(super) fn start(
     // The terminal is the controller's to give: a plugin forwarding these arguments to `raw` or
     // `command` must not carry a task's own request for one.
     let mut forwarded = ctx.args.clone();
-    forwarded.remove("_volant_tty");
+    forwarded.swap_remove("_volant_tty");
     let vault_src = match decrypted_src(name, &ctx) {
         Ok(Some((dir, key, value))) => {
-            forwarded.insert(key.into(), Value::String(value));
+            forwarded.insert(key.into(), Value::from(value));
             Some(dir)
         }
         Ok(None) => None,
         Err(msg) => return super::copy::failing(msg),
     };
     crate::python::crossing::args_in(&mut forwarded);
-    task.insert("args".into(), Value::Object(forwarded));
+    task.insert("args".into(), Value::from(forwarded));
     if let Some(environment) = ctx.environment.filter(|e| !e.is_empty()) {
         task.insert("environment".into(), json!(environment));
     }
@@ -269,7 +269,7 @@ pub(super) fn start(
     if !ctx.module_defaults.is_empty() {
         task.insert("module_defaults".into(), json!(ctx.module_defaults));
     }
-    let task = Value::Object(task);
+    let task = Value::from(task);
     // What the link is opened with comes from the host the module runs on, the delegate when
     // there is one. What the plugin reads as `task_vars` is the task's own host, and the delegate's
     // variables are in `ansible_delegated_vars`, as the reference hands them over.
@@ -280,7 +280,7 @@ pub(super) fn start(
         let delegate = ctx.link.delegate.clone().unwrap_or_default();
         own.insert(
             "ansible_delegated_vars".into(),
-            json!({ delegate: Value::Object(running.clone()) }),
+            json!({ delegate: Value::from(running.clone()) }),
         );
         own
     } else {
@@ -327,7 +327,7 @@ pub(super) fn start(
         task_vars.insert("_volant_templated".into(), json!(templated));
     }
     crate::python::crossing::vars_in(&mut task_vars);
-    let task_vars = Value::Object(task_vars);
+    let task_vars = Value::from(task_vars);
     // A host no agent runs on: the helper makes the connection itself, and the plugin's own
     // become plugin when the task escalates.
     let link = ctx.link.owned.as_ref().map(|connection| {

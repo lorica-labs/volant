@@ -157,7 +157,7 @@ pub fn merge(
         return theirs.cloned();
     };
     let mut children = Vec::new();
-    for (key, value) in old {
+    for (key, value) in old.iter() {
         let tree = match new.get(key) {
             Some(fresh) => merge(
                 mine.and_then(|t| t.at(key)),

@@ -182,7 +182,7 @@ fn extra_env(value: Option<&Value>) -> Result<Vec<(String, String)>, String> {
         Some(Value::Object(map)) => map
             .iter()
             .map(|(key, value)| match value {
-                Value::String(text) => Ok((key.clone(), text.clone())),
+                Value::String(text) => Ok((key.clone(), text.to_string())),
                 other => Err(format!(
                     "Non-string value found for extra_env option. Ambiguous env options must be wrapped in quotes to avoid them being interpreted. Value: {}",
                     python_repr(other)
@@ -221,7 +221,7 @@ pub(super) fn flag(value: &Value) -> bool {
 
 fn text_of(value: &Value) -> Option<String> {
     match value {
-        Value::String(text) => Some(text.clone()),
+        Value::String(text) => Some(text.to_string()),
         Value::Number(number) => Some(number.to_string()),
         _ => None,
     }

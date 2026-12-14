@@ -2,7 +2,8 @@
 //! Tasks answered from a recording instead of a host, for `volant shadow replay`: the same
 //! results the batch and plugin paths hand back, judged the same way.
 
-use volant_protocol::{BatchOutcome, TaskResult};
+use crate::value::TaskResult;
+use volant_protocol::BatchOutcome;
 
 use crate::executor::RunOptions;
 use crate::executor::prepare::Item;

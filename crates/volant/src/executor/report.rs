@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Turning one task's results into the events the coordinator shows.
 
-use crate::value::Value;
+use crate::value::{TaskResult, Value, failed_when_decides};
+use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
-use volant_protocol::{TaskResult, failed_when_decides};
 
 use crate::playbook::{Flag, PlayTask};
 use crate::render::{DIFF_KEY, Dump, ERROR_KEY, ErrorBlock};
@@ -254,7 +254,7 @@ pub(super) async fn report_task(
         } else {
             r
         };
-        shown.0.remove(ERROR_KEY);
+        shown.0.swap_remove(ERROR_KEY);
         if is_loop && let Some(element) = &element {
             item_keys(task, &mut shown.0, element);
         }
@@ -323,7 +323,7 @@ pub(super) async fn report_task(
             let items = kept
                 .into_iter()
                 .map(|(element, r)| registered_item(task, element.as_ref(), r));
-            *slot = Value::Array(items.collect());
+            *slot = items.collect();
         }
         let outcome = classify_as(&aggregate, any_failed, !failure_stands, rescuable);
         // Measured on ansible-core 2.19.12: a rescue reading `ansible_failed_result.results`
@@ -387,13 +387,13 @@ fn aggregate(
     let aggregate = match registered_summary(task, results) {
         // The items are not part of the line the `default` callback prints; `minimal` and
         // `oneline` show them, and read them back from here.
-        Value::Object(mut m) => {
-            if let Some(items) = m.remove("results") {
+        Value::Object(m) => {
+            let mut m = Arc::unwrap_or_clone(m);
+            if let Some(items) = m.swap_remove("results") {
                 m.insert(crate::render::LOOP_RESULTS.into(), items);
             }
             // The label each item showed, which a rescue reads as `_ansible_item_label`.
-            let labels = crate::value::json!(labels);
-            m.insert(super::run::ITEM_LABELS.into(), labels);
+            m.insert(super::run::ITEM_LABELS.into(), crate::value::json!(labels));
             TaskResult(m)
         }
         _ => TaskResult::default(),
@@ -425,7 +425,7 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
 
 /// [`without_error`] in place.
 pub(super) fn strip_error(r: &mut TaskResult) {
-    r.0.remove(ERROR_KEY);
+    r.0.swap_remove(ERROR_KEY);
     r.0.retain(|k, _| {
         !k.starts_with("_ansible_")
             && (!k.starts_with("_volant_") || k == crate::template::unknown::CENSORED)
@@ -441,10 +441,10 @@ pub(super) fn strip_error(r: &mut TaskResult) {
 pub(super) fn strip_internal(value: &mut Value) {
     match value {
         Value::Object(map) => {
-            map.retain(|k, _| !k.starts_with("_ansible_"));
-            map.values_mut().for_each(strip_internal);
+            Arc::make_mut(map).retain(|k, _| !k.starts_with("_ansible_"));
+            Arc::make_mut(map).values_mut().for_each(strip_internal);
         }
-        Value::Array(items) => items.iter_mut().for_each(strip_internal),
+        Value::Array(items) => Arc::make_mut(items).iter_mut().for_each(strip_internal),
         _ => {}
     }
 }

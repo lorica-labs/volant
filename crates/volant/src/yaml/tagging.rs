@@ -130,7 +130,8 @@ pub(crate) fn unsafe_markers(value: &Value, origin: tags::OriginId) -> (Value, O
                     kids.extend(tree.map(|tree| (k.clone(), tree)));
                     (k.clone(), v)
                 })
-                .collect();
+                .collect::<crate::value::Map>()
+                .into();
             (
                 Value::Object(out),
                 TagTree::node(set(false), Children::Map(kids.into())),
@@ -146,7 +147,8 @@ pub(crate) fn unsafe_markers(value: &Value, origin: tags::OriginId) -> (Value, O
                     kids.extend(tree.map(|tree| (i, tree)));
                     v
                 })
-                .collect();
+                .collect::<Vec<_>>()
+                .into();
             (
                 Value::Array(out),
                 TagTree::node(set(false), Children::Seq(kids)),

@@ -12,7 +12,7 @@ use crate::executor::python_type;
 /// checker for fails the way calling its missing checker does.
 pub(super) fn convert(value: &Value, wanted: &str) -> Result<Value, String> {
     match wanted {
-        "str" | "path" => Ok(Value::String(to_str(value))),
+        "str" | "path" => Ok(Value::from(to_str(value))),
         "list" => check_list(value),
         "dict" => check_dict(value),
         "bool" => check_bool(value),
@@ -148,7 +148,7 @@ pub(super) fn dict_from_str(text: &str) -> Result<Value, String> {
         };
         map.insert(key.to_string(), json!(value));
     }
-    Ok(Value::Object(map))
+    Ok(Value::from(map))
 }
 
 /// `check_type_bool`, through `boolean()` for a string or a number. The reference lists its

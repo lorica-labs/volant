@@ -198,7 +198,7 @@ pub(crate) fn first_set<'a, V: HostSettings + ?Sized>(
 /// `ansible_password=1234` reaches here; any other shape is no password.
 pub(crate) fn secret_text(value: &Value) -> Option<String> {
     match value {
-        Value::String(text) => Some(text.clone()),
+        Value::String(text) => Some(text.to_string()),
         Value::Number(number) => Some(number.to_string()),
         _ => None,
     }

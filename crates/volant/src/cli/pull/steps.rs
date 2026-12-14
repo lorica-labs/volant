@@ -76,7 +76,7 @@ pub(super) fn native_checkout(
     }
     let line = format!(
         "localhost | {state} => {}\n",
-        ansible_json_indented(&Value::Object(answer.result), 0)
+        ansible_json_indented(&Value::from(answer.result), 0)
     );
     print!("{line}");
     out.push_str(&line);

@@ -158,6 +158,22 @@ impl Value {
         index.of_mut(self)
     }
 
+    /// The value at a JSON Pointer (`/a/0/b`), as `serde_json` reads one.
+    pub fn pointer(&self, pointer: &str) -> Option<&Value> {
+        if pointer.is_empty() {
+            return Some(self);
+        }
+        pointer
+            .strip_prefix('/')?
+            .split('/')
+            .map(|token| token.replace("~1", "/").replace("~0", "~"))
+            .try_fold(self, |target, token| match target {
+                Self::Object(map) => map.get(&token),
+                Self::Array(items) => items.get(token.parse::<usize>().ok()?),
+                _ => None,
+            })
+    }
+
     /// The value, leaving `null` in its place.
     pub fn take(&mut self) -> Value {
         std::mem::take(self)

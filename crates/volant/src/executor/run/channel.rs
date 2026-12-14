@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use volant_protocol::{FromAgent, ToAgent};
+use crate::value::FromAgent;
+use volant_protocol::ToAgent;
 
 use crate::agent::{AgentLink, AgentSource, BlobMemory};
 use crate::executor::{LinkKey, Reboots};

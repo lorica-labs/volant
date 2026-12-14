@@ -3,6 +3,7 @@
 //! its layers, named by a template, under the chain of parent groups the config describes.
 
 use crate::value::{Map, Value};
+use std::sync::Arc;
 
 use super::auto::failed;
 use super::constructed::{invalid_chars_report, py_str, read_config, reason, verify_config};
@@ -55,11 +56,11 @@ impl InventoryPlugin for Generator {
         let parents = hosts
             .get("parents")
             .cloned()
-            .unwrap_or(Value::Array(Vec::new()));
+            .unwrap_or(Value::Array(Arc::default()));
         let run = Run {
             templar: cx.templar_for(
                 source.path().parent().map(Into::into).unwrap_or_default(),
-                &Value::Object(config.clone()),
+                &Value::from(config.clone()),
             ),
             cx,
             file: source.path(),
@@ -161,7 +162,7 @@ impl Run<'_, '_> {
                 inv.group_mut(&group);
             }
             if let Some(Value::Object(set)) = parent.get("vars") {
-                for (var, value) in set {
+                for (var, value) in set.iter() {
                     let mut place = step(index, "vars");
                     place.push(var.clone());
                     let value = self.template(value, vars, &place)?;
@@ -186,7 +187,9 @@ impl Run<'_, '_> {
             self.parents(
                 inv,
                 &group,
-                parent.get("parents").unwrap_or(&Value::Array(Vec::new())),
+                parent
+                    .get("parents")
+                    .unwrap_or(&Value::Array(Arc::default())),
                 vars,
                 &step(index, "parents"),
             )?;
@@ -222,9 +225,9 @@ fn origin_of(source: &Source, path: &[String]) -> Option<String> {
 /// What iterating a value yields, as Python iterates it.
 fn items(value: &Value) -> Result<Vec<Value>, String> {
     match value {
-        Value::Array(list) => Ok(list.clone()),
-        Value::String(text) => Ok(text.chars().map(|c| Value::String(c.to_string())).collect()),
-        Value::Object(map) => Ok(map.keys().cloned().map(Value::String).collect()),
+        Value::Array(list) => Ok(Arc::unwrap_or_clone(list.clone())),
+        Value::String(text) => Ok(text.chars().map(|c| Value::from(c.to_string())).collect()),
+        Value::Object(map) => Ok(map.keys().cloned().map(Value::from).collect()),
         other => Err(format!(
             "'{}' object is not iterable",
             Dialect::Toml

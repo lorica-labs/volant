@@ -5,10 +5,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
 use tokio::sync::{Semaphore, mpsc, watch};
+use volant_protocol::BatchOutcome;
 use volant_protocol::modules::short_name;
-use volant_protocol::{BatchOutcome, TaskResult};
 
 use crate::agent::{AgentLink, AgentSource};
 use crate::compile::{Step, StepKind, after_failure, first, rescue_target, rescuer};

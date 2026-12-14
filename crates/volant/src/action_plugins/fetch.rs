@@ -24,8 +24,8 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 use volant_protocol::encoding::{b64_decode, sha1_hex};
 
 use super::copy::{failing, stat, stat_of};
@@ -254,11 +254,11 @@ impl Fetch {
             if self.fail_on_missing {
                 out.insert("changed".into(), Value::Bool(false));
                 out.insert("failed".into(), Value::Bool(true));
-                out.insert("msg".into(), Value::String(IS_A_DIRECTORY.into()));
+                out.insert("msg".into(), Value::from(IS_A_DIRECTORY));
             } else {
                 out.insert(
                     "msg".into(),
-                    Value::String(format!("{IS_A_DIRECTORY}, not transferring, ignored")),
+                    Value::from(format!("{IS_A_DIRECTORY}, not transferring, ignored")),
                 );
             }
             return Step::Done(TaskResult(out));
@@ -309,7 +309,7 @@ impl Fetch {
     fn slurp(&mut self) -> Step {
         self.state = State::Slurp;
         let mut args = Map::new();
-        args.insert("src".into(), Value::String(self.src.clone()));
+        args.insert("src".into(), Value::from(self.src.clone()));
         Sub::run("slurp", args)
     }
 
@@ -317,11 +317,11 @@ impl Fetch {
     fn missing(&self, msg: String) -> TaskResult {
         let mut out = Map::new();
         out.insert("changed".into(), Value::Bool(false));
-        out.insert("file".into(), Value::String(self.source.clone()));
+        out.insert("file".into(), Value::from(self.source.clone()));
         if self.fail_on_missing {
             out.insert("failed".into(), Value::Bool(true));
         }
-        out.insert("msg".into(), Value::String(msg));
+        out.insert("msg".into(), Value::from(msg));
         TaskResult(out)
     }
 
@@ -346,7 +346,7 @@ impl Fetch {
             } else {
                 self.missing(String::new())
             };
-            out.0.insert("msg".into(), Value::String(msg));
+            out.0.insert("msg".into(), Value::from(msg));
             return out;
         }
         let data = match (

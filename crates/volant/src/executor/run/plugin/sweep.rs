@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use crate::value::json;
 use tokio::sync::watch;
 use volant_protocol::{StagedFile, Task};
 
@@ -81,7 +80,7 @@ pub(super) async fn sweep_staged<C: AgentChannel>(
     }
     let args = ["follow", "get_checksum", "get_mime", "get_attributes"]
         .into_iter()
-        .map(|key| (key.to_string(), json!(false)))
+        .map(|key| (key.to_string(), serde_json::json!(false)))
         .collect();
     let sweep = Task {
         module: "stat".into(),

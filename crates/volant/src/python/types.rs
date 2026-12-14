@@ -271,7 +271,7 @@ impl ModulePayload {
             module_fqn: self.facts.module_fqn.clone(),
             profile: self.facts.profile.clone(),
             rlimit_nofile: self.facts.rlimit_nofile,
-            extensions: self.facts.extensions.clone(),
+            extensions: crate::value::to_wire(&self.facts.extensions.clone()),
             interpreter: interpreter.to_string(),
         }
     }

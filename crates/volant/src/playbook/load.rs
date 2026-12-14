@@ -260,7 +260,7 @@ fn rendered_play(
     vars.overlay(rendering.vars);
     vars.insert(
         "playbook_dir".into(),
-        Value::String(dir.display().to_string()),
+        Value::String(dir.display().to_string().into()),
         None,
     );
     for role in play
@@ -269,7 +269,7 @@ fn rendered_play(
         .filter(|r| Templar::is_template(&r.name))
     {
         match rendering.templar.render(&role.name, &vars) {
-            Ok(Value::String(name)) => role.name = name,
+            Ok(Value::String(name)) => role.name = name.to_string(),
             Ok(other) => bail!(
                 "the role name {:?} renders to {other}, not a name",
                 role.name
@@ -319,7 +319,9 @@ fn imported_playbook(entry: &Yaml, rendering: &Rendering<'_>) -> anyhow::Result<
     // beside `vars: {test_var: other.yml}` imports `other.yml`.
     let written = crate::yaml::field(entry, "vars");
     let mut vars = match written.map(|node| (node, crate::yaml::to_tagged_json(node))) {
-        Some((node, Ok(Value::Object(own)))) => super::origin::tagged_vars(node, own),
+        Some((node, Ok(Value::Object(own)))) => {
+            super::origin::tagged_vars(node, Arc::unwrap_or_clone(own))
+        }
         _ => crate::tags::Tagged::default(),
     };
     vars.overlay(rendering.vars);
@@ -328,7 +330,7 @@ fn imported_playbook(entry: &Yaml, rendering: &Rendering<'_>) -> anyhow::Result<
         .render(raw, &vars)
         .map_err(|err| anyhow!("Error processing keyword 'import_playbook': {}", err.0))?;
     match rendered {
-        Value::String(name) => Ok(Some(name)),
+        Value::String(name) => Ok(Some(name.to_string())),
         other => bail!("Error processing keyword 'import_playbook': {other} is not a file name"),
     }
 }

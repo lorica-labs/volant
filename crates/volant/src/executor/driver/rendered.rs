@@ -5,9 +5,9 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use crate::value::TaskResult;
 use crate::value::Value;
 use tokio::sync::mpsc;
-use volant_protocol::TaskResult;
 
 use crate::compile::{Compiled, Step, StepKind};
 use crate::template::{Templar, TemplateError};

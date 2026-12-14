@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
+use std::sync::Arc;
 use volant_protocol::modules::short_name;
 
 use crate::compile::Compiled;
@@ -41,7 +42,7 @@ pub(in crate::executor) fn registered_tree(
     };
     let item = |r: &TaskResult| {
         let kept = r.0.get(ITEM_TAGS_KEY)?;
-        let tree = serde_json::from_value::<TagTree>(kept.clone()).ok()?;
+        let tree = serde_json::from_value::<TagTree>(serde_json::Value::from(kept.clone())).ok()?;
         tree.is_known().then(|| (task.loop_var.clone(), tree))
     };
     if crate::executor::prepare::raised_by_label(results).is_some() {
@@ -98,29 +99,30 @@ pub(in crate::executor) fn registered_item(
     if let Some(el) = element {
         crate::executor::report::item_keys(task, &mut r.0, el);
     }
-    Value::Object(r.0)
+    Value::from(r.0)
 }
 
 fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: bool) -> Value {
     // A label that raised fails the whole task: its failure is what is registered.
     if let Some(r) = crate::executor::prepare::raised_by_label(results) {
-        return Value::Object(crate::executor::report::without_error(r).0);
+        return Value::from(crate::executor::report::without_error(r).0);
     }
     if !loops(task, results.first().map(|(element, _)| element)) {
         return results.first().map_or(Value::Null, |(_, r)| {
-            Value::Object(crate::executor::report::without_error(r).0)
+            Value::from(crate::executor::report::without_error(r).0)
         });
     }
     if results.is_empty() {
         let mut agg = empty_loop_result().0;
-        agg.insert("results".into(), Value::Array(Vec::new()));
-        return Value::Object(agg);
+        agg.insert("results".into(), Value::Array(Arc::default()));
+        return Value::from(agg);
     }
     let list = results
         .iter()
         .filter(|_| items)
         .map(|(element, r)| registered_item(task, element.as_ref(), r.clone()))
-        .collect();
+        .collect::<Vec<_>>()
+        .into();
     let mut agg = Map::new();
     agg.insert("results".into(), Value::Array(list));
     agg.insert(
@@ -143,7 +145,7 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
         "All items completed"
     };
     agg.insert("msg".into(), json!(msg));
-    Value::Object(agg)
+    Value::from(agg)
 }
 
 /// The handlers one finished task asks for, if it changed anything and did not fail, and the
@@ -190,7 +192,7 @@ pub(in crate::executor) fn notified_handlers(
                 return Some(name.clone());
             }
             match templar.render(name, vars) {
-                Ok(Value::String(rendered)) => Some(rendered),
+                Ok(Value::String(rendered)) => Some(rendered.to_string()),
                 Ok(other) => Some(display(&other)),
                 Err(e) => {
                     if h.listen.is_empty() {
@@ -235,10 +237,10 @@ pub(in crate::executor) fn warn_raw_environment(
     for (_, result) in results.iter_mut().filter(|(_, r)| !r.skipped()) {
         if let Value::Array(list) = result
             .0
-            .entry("warnings")
-            .or_insert_with(|| Value::Array(Vec::new()))
+            .entry("warnings".into())
+            .or_insert_with(|| Value::Array(Arc::default()))
         {
-            list.push("raw module does not support the environment keyword".into());
+            Arc::make_mut(list).push("raw module does not support the environment keyword".into());
         }
     }
 }
@@ -252,12 +254,12 @@ pub(in crate::executor) fn take_warnings(
 ) -> Vec<String> {
     let mut out = Vec::new();
     for (_, result) in results.iter_mut() {
-        if let Some(Value::Array(list)) = result.0.remove("warnings") {
+        if let Some(Value::Array(list)) = result.0.swap_remove("warnings") {
             out.extend(list.iter().map(warning_text));
         }
         // A bridged plugin's deprecation, after its warnings: measured on ansible-core 2.19.12.
         // A module's own are drawn from its result, one line each, unless deprecations are off.
-        if let Some(Value::String(text)) = result.0.remove(super::DEPRECATION_TEXT) {
+        if let Some(Value::String(text)) = result.0.swap_remove(super::DEPRECATION_TEXT) {
             let text = crate::playbook::deprecation_header_once(&text);
             out.push(format!("{}{text}", crate::render::RAW_WARNING));
         } else {
@@ -274,7 +276,7 @@ pub(in crate::executor) fn take_warnings(
 /// alone. Anything else is shown as its JSON.
 pub(super) fn warning_text(warning: &Value) -> String {
     if let Value::String(text) = warning {
-        return text.clone();
+        return text.to_string();
     }
     let mut parts = Vec::new();
     let mut event = warning.get("event");

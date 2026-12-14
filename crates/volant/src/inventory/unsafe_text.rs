@@ -2,6 +2,7 @@
 //! Text from a host, marked the way `ansible-inventory --list` prints it.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use crate::value::Value;
 
@@ -11,10 +12,14 @@ use crate::tags::TagTree;
 pub(super) fn mark_unsafe(value: &mut Value, computed: &HashSet<String>) {
     match value {
         Value::String(text) if computed.contains(text.as_str()) => {
-            *value = crate::value::json!({ "__ansible_unsafe": text });
+            *value = crate::value::json!({ "__ansible_unsafe": text.as_str() });
         }
-        Value::Array(items) => items.iter_mut().for_each(|v| mark_unsafe(v, computed)),
-        Value::Object(map) => map.values_mut().for_each(|v| mark_unsafe(v, computed)),
+        Value::Array(items) => Arc::make_mut(items)
+            .iter_mut()
+            .for_each(|v| mark_unsafe(v, computed)),
+        Value::Object(map) => Arc::make_mut(map)
+            .values_mut()
+            .for_each(|v| mark_unsafe(v, computed)),
         _ => {}
     }
 }
@@ -27,7 +32,7 @@ pub(super) fn show_unsafe(value: &Value, tree: Option<&TagTree>, listing: bool) 
             if let Some(cipher) = crate::yaml::vault_text(text) {
                 crate::value::json!({ "__ansible_vault": cipher })
             } else if listing && tree.is_some_and(|t| !crate::tags::is_trusted(t.own())) {
-                crate::value::json!({ "__ansible_unsafe": text })
+                crate::value::json!({ "__ansible_unsafe": text.as_str() })
             } else {
                 value.clone()
             }
@@ -37,7 +42,8 @@ pub(super) fn show_unsafe(value: &Value, tree: Option<&TagTree>, listing: bool) 
                 .iter()
                 .enumerate()
                 .map(|(i, v)| show_unsafe(v, tree.and_then(|t| t.index(i)), listing))
-                .collect(),
+                .collect::<Vec<_>>()
+                .into(),
         ),
         Value::Object(map) if map.len() == 1 && map.contains_key("__ansible_unsafe") => {
             value.clone()
@@ -50,7 +56,8 @@ pub(super) fn show_unsafe(value: &Value, tree: Option<&TagTree>, listing: bool) 
                         show_unsafe(v, tree.and_then(|t| t.at(k)), listing),
                     )
                 })
-                .collect(),
+                .collect::<crate::value::Map>()
+                .into(),
         ),
         other => other.clone(),
     }

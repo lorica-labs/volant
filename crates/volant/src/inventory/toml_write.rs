@@ -29,7 +29,7 @@ fn chunks(
         match value {
             Value::Object(map) => tables.push((key, map, false)),
             Value::Array(items) if is_aot(items) && !suitable_all(items)? => {
-                for item in items {
+                for item in items.iter() {
                     if let Value::Object(map) = item {
                         tables.push((key, map, true));
                     }
@@ -76,7 +76,7 @@ fn is_aot(items: &[Value]) -> bool {
 
 /// Whether every table of the array fits on one line, as an inline table.
 fn suitable_all(items: &[Value]) -> Result<bool, String> {
-    for item in items {
+    for item in items.iter() {
         if let Value::Object(map) = item {
             let rendered = format!("{INDENT}{},", inline_table(map)?);
             if rendered.chars().count() > MAX_LINE || rendered.contains('\n') {

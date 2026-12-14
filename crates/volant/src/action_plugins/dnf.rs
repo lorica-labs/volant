@@ -13,8 +13,8 @@
 //! The host's answer only picks between the two module names written in [`backend`], and is
 //! never compiled.
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 
 use super::{Context, Plugin, Step, Sub, fact, gathered, lost, setup_failed, setup_for};
 
@@ -74,8 +74,8 @@ impl<'a> Dnf<'a> {
             return Step::Done(failed);
         };
         let mut args = self.args.clone();
-        args.remove("use");
-        args.remove("use_backend");
+        args.swap_remove("use");
+        args.swap_remove("use_backend");
         self.state = State::Module(module);
         Sub::run(module, args)
     }
@@ -86,7 +86,7 @@ impl<'a> Dnf<'a> {
         if let Some(name) = &self.pkg_mgr {
             result
                 .0
-                .entry("ansible_facts")
+                .entry("ansible_facts".into())
                 .or_insert_with(|| json!({ "pkg_mgr": name }));
         }
         result

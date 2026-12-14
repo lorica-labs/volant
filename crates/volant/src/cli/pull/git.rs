@@ -51,7 +51,7 @@ pub(super) fn checkout(repo: &Repo<'_>) -> Answer {
         Ok(result) => (false, result),
         Err(failure) => (true, failure),
     };
-    result.entry("changed").or_insert(Value::Bool(false));
+    result.entry("changed".into()).or_insert(Value::Bool(false));
     for (text, lines) in [("stdout", "stdout_lines"), ("stderr", "stderr_lines")] {
         if let Some(Value::String(s)) = result.get(text) {
             let split: Vec<Value> = s.lines().map(Value::from).collect();

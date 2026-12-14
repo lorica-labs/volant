@@ -63,7 +63,7 @@ fn render(text: &str, vars: crate::value::Value) -> Result<crate::value::Value, 
 
 fn text(text: &str) -> String {
     match render(text, crate::value::json!({})).unwrap() {
-        crate::value::Value::String(s) => s,
+        crate::value::Value::String(s) => s.to_string(),
         other => other.to_string(),
     }
 }
@@ -711,7 +711,7 @@ fn a_salted_vault_gives_ansible_s_text() {
 fn expressions_read_as_ansible_core(#[case] text: &str, #[case] want: &str) {
     let users = crate::value::json!({"users": [{"a": 1, "k": 2}, {"a": 3}]});
     let got = render(text, users).map(|v| match v {
-        crate::value::Value::String(s) => s,
+        crate::value::Value::String(s) => s.to_string(),
         other => other.to_string(),
     });
     assert_eq!(got.as_deref(), Ok(want), "{text}");

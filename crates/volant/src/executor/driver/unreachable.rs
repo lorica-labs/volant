@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What an unreachable host leaves behind under `ignore_unreachable`.
 
+use std::sync::Arc;
 use std::sync::Mutex;
 
+use crate::value::TaskResult;
 use crate::value::Value;
 use tokio::sync::mpsc;
-use volant_protocol::TaskResult;
 
 use crate::playbook::PlayTask;
 use crate::vars::VarStore;
@@ -49,7 +50,7 @@ pub(super) async fn ignore_unreachable(
     }
     result
         .0
-        .insert("msg".into(), Value::String(shown(task, reason)));
+        .insert("msg".into(), Value::from(shown(task, reason)));
     result.0.insert("unreachable".into(), Value::Bool(true));
     // Measured on ansible-core 2.19.12: a host the connection lost registers the same
     // `exception` a failure does; an action that returned `unreachable` itself registers none.
@@ -66,14 +67,14 @@ pub(super) async fn ignore_unreachable(
             .map(|(_, item)| {
                 let mut kept = item.clone();
                 if let Some(Value::String(msg)) = kept.get_mut("msg") {
-                    *msg = shown(task, msg);
+                    *msg = Arc::new(shown(task, msg));
                 }
                 kept.insert("exception".into(), "(traceback unavailable)".into());
-                Value::Object(kept)
+                Value::from(kept)
             })
             .collect();
         result.0.insert("msg".into(), "All items completed".into());
-        result.0.insert("results".into(), Value::Array(kept));
+        result.0.insert("results".into(), Value::from(kept));
     }
     record_registered(
         &mut store.lock().expect("vars lock"),

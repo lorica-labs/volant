@@ -3,6 +3,7 @@
 //! writes it, from ansible-core's default skeleton or from a skeleton directory.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::value::{Map, Value, json};
 use regex::Regex;
@@ -145,7 +146,7 @@ fn inject_data(namespace: &str, name: &str) -> Map<String, Value> {
     }) else {
         unreachable!("a JSON object literal")
     };
-    map
+    Arc::unwrap_or_clone(map)
 }
 
 /// Why a skeleton was not written: a file operation, or a template and its error.
@@ -180,7 +181,7 @@ fn empty(dir: &Path) -> std::io::Result<()> {
 /// `text` rendered with `vars`, as a skeleton's `.j2` file is.
 fn render(text: &str, vars: &Map<String, Value>) -> Result<String, crate::template::TemplateError> {
     Ok(match Templar::new(PathBuf::from(".")).render(text, vars)? {
-        Value::String(s) => s,
+        Value::String(s) => s.to_string(),
         other => other.to_string(),
     })
 }

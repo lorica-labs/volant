@@ -164,10 +164,14 @@ pub(super) fn restricted_fact(key: &str) -> bool {
 fn strip_internal_keys(value: &mut Value) {
     match value {
         Value::Object(map) => {
-            map.retain(|key, _| !key.starts_with("_ansible_"));
-            map.values_mut().for_each(strip_internal_keys);
+            Arc::make_mut(map).retain(|key, _| !key.starts_with("_ansible_"));
+            Arc::make_mut(map)
+                .values_mut()
+                .for_each(strip_internal_keys);
         }
-        Value::Array(items) => items.iter_mut().for_each(strip_internal_keys),
+        Value::Array(items) => Arc::make_mut(items)
+            .iter_mut()
+            .for_each(strip_internal_keys),
         _ => {}
     }
 }
@@ -211,7 +215,7 @@ fn bare_name(key: &str) -> &str {
 pub(super) fn no_facts() -> &'static Arc<crate::vars::ReadMap> {
     static EMPTY: std::sync::OnceLock<Arc<crate::vars::ReadMap>> = std::sync::OnceLock::new();
     EMPTY.get_or_init(|| {
-        Arc::new(Map::from_iter([("ansible_facts".to_string(), Value::Object(Map::new()))]).into())
+        Arc::new(Map::from_iter([("ansible_facts".to_string(), Value::from(Map::new()))]).into())
     })
 }
 
@@ -425,7 +429,7 @@ impl VarStore {
             .unwrap_or_default();
         gathered.extend(flat);
         namespace.extend(namespaced);
-        gathered.insert("ansible_facts".into(), Value::Object(namespace));
+        gathered.insert("ansible_facts".into(), Value::from(namespace));
         self.forget_host(host);
         let mut removed: Vec<String> = restricted
             .into_iter()

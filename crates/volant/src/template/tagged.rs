@@ -439,7 +439,7 @@ fn built(value: &crate::value::Value, tree: Option<&TagTree>) -> Value {
         return super::bigint::to_template(value);
     };
     match (value, tree) {
-        (Json::String(s), _) if s == crate::vars::omit_token() => super::omit::value(),
+        (Json::String(s), _) if s.as_str() == crate::vars::omit_token() => super::omit::value(),
         (Json::String(s), _)
             if crate::yaml::binary_text(s).is_none()
                 && crate::yaml::date_text(s).is_none()

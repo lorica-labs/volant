@@ -20,8 +20,8 @@ use super::files::{check_host_named, not_found, search_paths};
 use super::{Context, Plugin};
 use crate::executor::as_bool_value;
 use crate::template::{FileRender, Syntax, Vars};
+use crate::value::TaskResult;
 use crate::vars::HostVars;
-use volant_protocol::TaskResult;
 
 mod encoding;
 pub(crate) use encoding::{decode_escaping, encode_text, escaped_bytes};
@@ -85,7 +85,7 @@ fn missing_source(msg: &str) -> TaskResult {
     );
     failed.0.insert(
         crate::render::CHAIN_KEY.into(),
-        Value::Array(vec![crate::render::cause(msg, None, None)]),
+        Value::from(vec![crate::render::cause(msg, None, None)]),
     );
     failed
         .0
@@ -118,7 +118,7 @@ fn lookup_failure(text: &str, file: &Path) -> TaskResult {
         .insert(crate::executor::RAISED_KEY.into(), Value::Bool(true));
     failed
         .0
-        .insert(crate::render::CHAIN_KEY.into(), Value::Array(chain));
+        .insert(crate::render::CHAIN_KEY.into(), Value::from(chain));
     failed
 }
 
@@ -127,7 +127,7 @@ fn lookup_failure(text: &str, file: &Path) -> TaskResult {
 fn string_arg(args: &Map<String, Value>, name: &str) -> Option<String> {
     match args.get(name)? {
         Value::Null => None,
-        Value::String(s) => Some(s.clone()),
+        Value::String(s) => Some(s.to_string()),
         other => Some(other.to_string()),
     }
 }
@@ -151,7 +151,9 @@ fn syntax_of(args: &Map<String, Value>) -> Result<Syntax, String> {
             match args.get(name) {
                 None => continue,
                 Some(Value::Null) => None,
-                Some(Value::String(s)) => Some(s.clone()).filter(|s| !s.is_empty()),
+                Some(Value::String(s)) => Some(s.clone())
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.to_string()),
                 Some(Value::Bool(b)) => Some(if *b { "True" } else { "False" }.into()),
                 Some(v @ (Value::Array(_) | Value::Object(_))) => {
                     return Err(format!(
@@ -322,7 +324,7 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
     if args.get("mode").and_then(Value::as_str) == Some("preserve") {
-        args.insert("mode".into(), Value::String(local_mode(found)?));
+        args.insert("mode".into(), Value::from(local_mode(found)?));
     }
     Ok(CopyOf {
         payload: crate::action_plugins::files::Payload::Bytes(bytes),

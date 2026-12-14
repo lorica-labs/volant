@@ -125,12 +125,12 @@ fn a_task_fails_by_failed_when_result_when_it_has_one() {
 #[test]
 fn the_native_fields_are_absent_on_the_wire_when_empty_and_default_on_the_way_in() {
     let old = r#"{"type":"task_result","batch":1,"index":0,"result":{"changed":false}}"#;
-    let FromAgent::TaskResult { ran, .. } = serde_json::from_str(old).unwrap() else {
+    let FromAgent::TaskResult { ran, .. } = serde_json::from_str::<FromAgent>(old).unwrap() else {
         panic!("a task result")
     };
     assert_eq!(ran, None);
     let old = r#"{"type":"ready","protocol":5,"version":"0.0.0","arch":"x86_64"}"#;
-    let FromAgent::Ready { natives, .. } = serde_json::from_str(old).unwrap() else {
+    let FromAgent::Ready { natives, .. } = serde_json::from_str::<FromAgent>(old).unwrap() else {
         panic!("a ready")
     };
     assert!(natives.is_empty());
@@ -447,7 +447,7 @@ fn an_explicit_failed_false_rescues_a_non_zero_rc() {
 
 #[test]
 fn batch_outcome_carries_the_index() {
-    let text = serde_json::to_string(&FromAgent::BatchDone {
+    let text = serde_json::to_string::<FromAgent>(&FromAgent::BatchDone {
         batch: 1,
         outcome: BatchOutcome::Failed { at: 3 },
     })

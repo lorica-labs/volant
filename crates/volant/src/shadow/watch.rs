@@ -4,8 +4,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 
 use super::replay::Replay;
 use crate::playbook::{Origin, PlayTask};

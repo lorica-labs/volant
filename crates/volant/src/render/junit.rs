@@ -257,7 +257,7 @@ impl Junit {
             classname.truncate(at);
         }
         let dump = dumps_indented(
-            &Value::Object(host.body.clone()),
+            &Value::from(host.body.clone()),
             0,
             if host.pretty { 4 } else { 0 },
         );
@@ -348,7 +348,7 @@ fn truthy(value: &Value) -> bool {
 /// A value as Python's `str()` writes it.
 fn text(value: &Value) -> String {
     match value {
-        Value::String(s) => s.clone(),
+        Value::String(s) => s.to_string(),
         other => crate::playbook::python_repr(other),
     }
 }

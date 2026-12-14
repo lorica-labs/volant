@@ -9,10 +9,11 @@
 
 use std::collections::HashMap;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use tokio::sync::watch;
+use volant_protocol::Task;
 use volant_protocol::interpreter::CANDIDATES;
-use volant_protocol::{Task, TaskResult};
 
 use crate::playbook::python_repr;
 use crate::vars::{HostSettings, host_setting};
@@ -188,7 +189,7 @@ async fn probe<C: AgentChannel>(
     );
     let task = Task {
         module: "raw".into(),
-        args: Map::from_iter([("_raw_params".to_string(), json!(line))]),
+        args: crate::value::to_wire(&Map::from_iter([("_raw_params".to_string(), json!(line))])),
         ..Task::default()
     };
     let (mut results, _) = send_batch(

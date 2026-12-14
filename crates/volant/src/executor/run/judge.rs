@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use crate::value::{Map, Value, json};
+use crate::value::{TaskResult, failed_when_decides};
 use volant_protocol::modules::short_name;
-use volant_protocol::{TaskResult, failed_when_decides};
 
 use crate::executor::prepare::{Item, label_failed, label_raised_result};
 use crate::playbook::PlayTask;
@@ -77,7 +77,7 @@ pub(super) fn apply_conditions(
     templar: &Templar,
 ) -> TaskResult {
     // A skip an action plugin raised ends `_execute` before `failed` is filled in.
-    if result.0.remove(RAISED_SKIP).is_some() {
+    if result.0.swap_remove(RAISED_SKIP).is_some() {
         return result;
     }
     result.settle_failed();
@@ -115,7 +115,7 @@ pub(super) fn apply_conditions(
         // Measured on ansible-core 2.19.12: `command: "false"` under `failed_when: false`
         // registers `failed_when_suppressed_exception: "(traceback unavailable)"` and no
         // `exception`.
-        if !failed && let Some(exception) = result.0.remove("exception") {
+        if !failed && let Some(exception) = result.0.swap_remove("exception") {
             result
                 .0
                 .insert("failed_when_suppressed_exception".into(), exception);
@@ -164,7 +164,7 @@ pub(in crate::executor) fn break_after(
     lay_returned_facts(&mut vars, task, item, result, templar, false);
     if let Some(name) = &task.register {
         // What the host returned: data, never templated again.
-        vars.insert_from_host(name.clone(), Value::Object(result.0.clone()));
+        vars.insert_from_host(name.clone(), Value::from(result.0.clone()));
     }
     for condition in &task.break_when {
         crate::profile::count(crate::profile::Counter::RenderWhen, 1);
@@ -270,9 +270,9 @@ pub(super) fn condition_vars(
         return vars;
     }
     if let Some(reg) = &task.register {
-        vars.insert_from_host(reg.clone(), Value::Object(result.0.clone()));
+        vars.insert_from_host(reg.clone(), Value::from(result.0.clone()));
     }
-    vars.insert_from_host("result".into(), Value::Object(result.0.clone()));
+    vars.insert_from_host("result".into(), Value::from(result.0.clone()));
     vars
 }
 
@@ -318,8 +318,8 @@ fn lay_returned_facts(
 /// normalised as the module's error, and reads `Module failed` instead; a controller-side action
 /// (`fail`, `assert`) is the action's own error whatever it carries, measured too.
 pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
-    let cause = result.0.remove(CAUSE_KEY);
-    let raised_fail = result.0.remove(super::RAISED_FAIL).is_some();
+    let cause = result.0.swap_remove(CAUSE_KEY);
+    let raised_fail = result.0.swap_remove(super::RAISED_FAIL).is_some();
     if result.failed() {
         // `raw` is the reference's action plugin, whose failure is the action's own.
         let local = volant_protocol::modules::local(&task.module).is_some()
@@ -347,13 +347,13 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
         let raised = brief.as_ref().map(|brief| {
             crate::render::task_failed(&crate::render::concat_message(&by_failed, brief))
         });
-        result.0.entry("msg").or_insert_with(|| {
+        result.0.entry("msg".into()).or_insert_with(|| {
             json!(raised.unwrap_or_else(|| format!("Task failed: {by} failed: Unknown error.")))
         });
         // The block the reference prints over the failure's line: `Task failed: <by> failed: `
         // and the error's brief message, the module's summary when it sent one.
         let msg = match result.0.get("msg") {
-            Some(Value::String(s)) => s.clone(),
+            Some(Value::String(s)) => s.to_string(),
             Some(other) => crate::playbook::python_repr(other),
             None => String::new(),
         };
@@ -408,7 +408,7 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
         // A failure raised before the action ran already carries its block's message.
         result
             .0
-            .entry(crate::render::ERROR_KEY)
+            .entry(crate::render::ERROR_KEY.into())
             .or_insert_with(|| Value::from(message));
         if shown_traceback(result).is_none() {
             result

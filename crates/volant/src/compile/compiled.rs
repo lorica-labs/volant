@@ -247,7 +247,7 @@ pub(crate) fn batches(
                 vars
             };
             match templar.render_value(raw, vars) {
-                Ok(Value::String(s)) if s == omit => Value::Null,
+                Ok(Value::String(s)) if s.as_str() == omit => Value::Null,
                 Ok(v) => v,
                 Err(err) => {
                     return Err(Refusal::at(
@@ -260,7 +260,7 @@ pub(crate) fn batches(
     };
     let sizes: Vec<Value> = match rendered {
         Value::Null => Vec::new(),
-        Value::Array(values) => values,
+        Value::Array(values) => Arc::unwrap_or_clone(values),
         other => vec![other],
     };
     let total = hosts.len();

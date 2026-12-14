@@ -3,9 +3,9 @@
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
+use crate::value::TaskResult;
 use crate::value::json;
 use rstest::rstest;
-use volant_protocol::TaskResult;
 
 use super::{LOOP_RESULTS, StdoutCallback};
 use crate::render::{Dump, Renderer};

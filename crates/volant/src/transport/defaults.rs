@@ -201,16 +201,16 @@ pub const SU_PREMATURE_END: &str = "Premature end of stream waiting for become s
 /// stream` and `Duplicate become password prompt`: the reference raises them from its connection, so the result is `changed: false` and
 /// a `msg` that already says `Task failed: `. The other refusals keep their shape until they are
 /// measured too.
-pub fn refused_escalation(msg: String) -> volant_protocol::TaskResult {
+pub fn refused_escalation(msg: String) -> crate::value::TaskResult {
     if msg == INCORRECT_SU_PASSWORD
         || msg.starts_with("Premature end of stream")
         || msg.starts_with("Duplicate become password prompt")
     {
-        let mut shaped = volant_protocol::TaskResult::failed_with(crate::render::task_failed(&msg));
+        let mut shaped = crate::value::TaskResult::failed_with(crate::render::task_failed(&msg));
         shaped.0.insert("changed".into(), Value::Bool(false));
         shaped
     } else {
-        volant_protocol::TaskResult::failed_with(msg)
+        crate::value::TaskResult::failed_with(msg)
     }
 }
 

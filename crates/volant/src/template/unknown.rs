@@ -60,7 +60,7 @@ pub(super) fn through(
     let before = begin();
     let result = render();
     match end(before) {
-        Some(reason) => Ok(crate::value::Value::String(marker(&reason))),
+        Some(reason) => Ok(crate::value::Value::from(marker(&reason))),
         None => result,
     }
 }

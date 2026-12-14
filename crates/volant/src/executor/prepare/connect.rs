@@ -2,6 +2,7 @@
 //! Connection and delegation settings for one task.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::value::Value;
 
@@ -33,11 +34,11 @@ pub(super) fn connect_for(
             {
                 Value::String(text) => text,
                 // `port: "{{ ssh_port }}"` with a number behind it.
-                Value::Number(number) => number.to_string(),
+                Value::Number(number) => number.to_string().into(),
                 _ => return Err(TemplateError(format!("'{key}' must render to text: {raw}"))),
             }
         } else {
-            raw.clone()
+            Arc::new(raw.clone())
         };
         Ok(Some(text.trim().to_string()).filter(|text| !text.is_empty()))
     };
@@ -122,11 +123,11 @@ fn missing_plugin(
     vars: &HostVars,
     templar: &Templar,
     defaults: &crate::transport::ConnectionDefaults,
-) -> Option<(volant_protocol::TaskResult, Option<String>)> {
+) -> Option<(crate::value::TaskResult, Option<String>)> {
     let keywords = connect_for(task, vars, templar).ok()?;
     let err = Transport::for_task(host, vars, defaults, &keywords).err()?;
     let missing = err.downcast_ref::<crate::transport::ConnectionFailsTask>()?;
-    let mut result = volant_protocol::TaskResult::failed_with(format!("Task failed: {missing}"));
+    let mut result = crate::value::TaskResult::failed_with(format!("Task failed: {missing}"));
     if volant_protocol::modules::short_name(&task.module) != "debug" {
         result.0.insert("changed".into(), Value::Bool(false));
     }
@@ -146,7 +147,7 @@ pub(super) fn delegate_of_item(
     if let Ok(Some((name, _))) = &delegate {
         let mut own = vars.hostvars.get(name).map_or_else(
             || crate::value::json!({}),
-            |entry| Value::Object(settled(entry).into_owned()),
+            |entry| Value::from(settled(entry).into_owned()),
         );
         // Measured on ansible-core 2.19.12: a delegate with neither `ansible_host` nor
         // `ansible_ssh_host` of its own is reached at its inventory name, which its entry here
@@ -248,7 +249,7 @@ pub(super) fn item_transports(
 /// runs all of a task's items over one link, so such an item would run on the wrong host.
 pub(super) fn refuse_item_delegates(task: &PlayTask, items: &mut [super::Item]) {
     for item in items.iter_mut().filter(|item| item.delegate.is_some()) {
-        item.skipped = Some(volant_protocol::TaskResult::failed_with(format!(
+        item.skipped = Some(crate::value::TaskResult::failed_with(format!(
             "Task failed: a 'delegate_to' that changes per loop item is not supported yet for \
              '{}', which runs every item over one connection",
             task.module
@@ -266,7 +267,7 @@ fn delegate_named(
     };
     let (name, data) = if Templar::is_template(raw) {
         let (rendered, data) = templar
-            .render_value_tainted(&Value::String(raw.clone()), vars)
+            .render_value_tainted(&Value::from(raw.clone()), vars)
             .map_err(|err| TemplateError(format!("rendering 'delegate_to' {raw}: {}", err.0)))?;
         let name = rendered.as_str().map(str::to_string).ok_or_else(|| {
             TemplateError(format!("'delegate_to' must render to a host name: {raw}"))
@@ -300,15 +301,16 @@ pub(super) fn insert_search_path(vars: &mut HostVars, origin: &Origin, playbook_
     }
     let search = search
         .iter()
-        .map(|dir| Value::String(dir.display().to_string()))
-        .collect();
+        .map(|dir| Value::String(dir.display().to_string().into()))
+        .collect::<Vec<_>>()
+        .into();
     // `HostVars::insert`: the engine's own value beats a gathered fact of the same name, and it
     // is trusted whatever the name held before.
     vars.insert("ansible_search_path".into(), Value::Array(search));
     if let Some(role) = &origin.role_dir {
         vars.insert(
             "role_path".into(),
-            Value::String(role.display().to_string()),
+            Value::String(role.display().to_string().into()),
         );
     }
 }

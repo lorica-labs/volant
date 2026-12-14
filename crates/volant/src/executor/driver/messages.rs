@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What a host's driver tells the coordinator about a step besides its results.
 
+use crate::value::TaskResult;
 use crate::value::Value;
-use volant_protocol::TaskResult;
+use std::sync::Arc;
 use volant_protocol::modules::short_name;
 
 use crate::executor::coordinator::{Event, MetaEffect, Shade};
@@ -35,10 +36,10 @@ impl Driver<'_> {
 
     /// The `_volant_display` lines of one result, sent ahead of it.
     pub(super) async fn show_lines(&self, index: usize, result: &mut TaskResult) {
-        let Some(Value::Array(events)) = result.0.remove("_volant_display") else {
+        let Some(Value::Array(events)) = result.0.swap_remove("_volant_display") else {
             return;
         };
-        for event in events {
+        for event in Arc::unwrap_or_clone(events) {
             let Some((line, shade)) = crate::executor::run::display_line(&event) else {
                 continue;
             };
@@ -253,9 +254,9 @@ impl Driver<'_> {
         };
         self.meta_said(index, &why).await;
         let mut result = TaskResult::default();
-        result.0.insert("msg".into(), Value::String(msg));
+        result.0.insert("msg".into(), Value::from(msg));
         result.0.insert("skipped".into(), Value::Bool(true));
-        result.0.insert("skip_reason".into(), Value::String(why));
+        result.0.insert("skip_reason".into(), Value::from(why));
         let _ = self
             .tx
             .send(Event::Result {

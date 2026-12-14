@@ -227,11 +227,11 @@ pub(in crate::executor) async fn item_link<'a>(
     item: &crate::executor::prepare::Item,
     agents: &AgentSource,
     options: &RunOptions,
-) -> Result<&'a mut AgentLink, volant_protocol::TaskResult> {
+) -> Result<&'a mut AgentLink, crate::value::TaskResult> {
     let Some(own) = &item.escalation else {
-        return links.get_mut(key).ok_or_else(|| {
-            volant_protocol::TaskResult::failed_with("the batch lost its connection")
-        });
+        return links
+            .get_mut(key)
+            .ok_or_else(|| crate::value::TaskResult::failed_with("the batch lost its connection"));
     };
     let mut key = LinkKey {
         become_user: own.as_ref().map(|e| e.user.clone()),
@@ -243,12 +243,12 @@ pub(in crate::executor) async fn item_link<'a>(
         let transport = match &delegate.transport {
             Some(Ok(transport)) => transport.clone(),
             Some(Err(err)) => {
-                return Err(volant_protocol::TaskResult::failed_with(format!(
+                return Err(crate::value::TaskResult::failed_with(format!(
                     "Task failed: {err}"
                 )));
             }
             None => {
-                return Err(volant_protocol::TaskResult::failed_with(
+                return Err(crate::value::TaskResult::failed_with(
                     "the item lost its resolved connection",
                 ));
             }
@@ -261,7 +261,7 @@ pub(in crate::executor) async fn item_link<'a>(
         .await
         .map_err(|err| match err {
             ConnectError::Become(msg) => crate::transport::refused_escalation(msg),
-            other => volant_protocol::TaskResult::failed_with(format!("Task failed: {other}")),
+            other => crate::value::TaskResult::failed_with(format!("Task failed: {other}")),
         })
 }
 

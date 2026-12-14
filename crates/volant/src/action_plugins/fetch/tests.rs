@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use crate::testing::scratch;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use crate::value::json;
 use volant_protocol::encoding::b64_encode;
@@ -88,7 +89,7 @@ fn result(value: Value) -> TaskResult {
     let Value::Object(map) = value else {
         unreachable!()
     };
-    TaskResult(map)
+    TaskResult(Arc::unwrap_or_clone(map))
 }
 
 /// The plugin run to its end against a host holding `data` at `reported`, the path the host
@@ -98,7 +99,7 @@ fn drive(plugin: &mut dyn Plugin, data: &[u8], reported: &str) -> (Vec<Sub>, Val
     let mut last = None;
     loop {
         match plugin.next(last.take()) {
-            Step::Done(result) => return (subs, Value::Object(result.0)),
+            Step::Done(result) => return (subs, Value::from(result.0)),
             Step::Run(sub) => {
                 last = Some(result(match sub.module {
                     "stat" => json!({"changed": false, "stat": {"exists": true,
@@ -549,12 +550,12 @@ fn a_file_is_written_under_its_host_and_left_alone_once_there() {
     let (subs, result) = drive(plugin.as_mut(), data, "/tmp/v/d/one.txt");
     assert_eq!(modules(&subs), ["stat", "slurp"]);
     assert_eq!(
-        Value::Object(subs[0].args.clone()),
+        Value::from(subs[0].args.clone()),
         json!({"path": "/tmp/v/d/one.txt", "follow": true, "get_checksum": true,
                "get_mime": false, "get_attributes": false, "checksum_algorithm": "sha1"})
     );
     assert_eq!(
-        Value::Object(subs[1].args.clone()),
+        Value::from(subs[1].args.clone()),
         json!({"src": "/tmp/v/d/one.txt"})
     );
     assert_eq!(
@@ -685,7 +686,7 @@ fn a_missing_source_follows_fail_on_missing_and_a_directory_fails() {
         ))) else {
             panic!("not done")
         };
-        assert_eq!(Value::Object(done.0), want);
+        assert_eq!(Value::from(done.0), want);
     }
 
     // Under `become` it is `slurp` that says so, and any other failure of it fails in its own
@@ -781,7 +782,7 @@ fn two_hosts_fetching_to_one_path_do_not_mix_their_bytes() {
     let dir = dir_guard.path().to_path_buf();
     let target = dir.join("kubeconfig");
     for round in 0..20 {
-        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let barrier = Arc::new(std::sync::Barrier::new(2));
         let writers: Vec<_> = b"ab"
             .iter()
             .map(|&byte| {
@@ -804,7 +805,7 @@ fn two_hosts_fetching_to_one_path_do_not_mix_their_bytes() {
                     else {
                         panic!("not done")
                     };
-                    (sha1_hex(&data), Value::Object(done.0))
+                    (sha1_hex(&data), Value::from(done.0))
                 })
             })
             .collect();
@@ -935,7 +936,7 @@ fn drive_large(plugin: &mut dyn Plugin, data: &[u8], sum: &str) -> (Vec<&'static
     let mut last = None;
     loop {
         match plugin.next(last.take()) {
-            Step::Done(result) => return (steps, Value::Object(result.0)),
+            Step::Done(result) => return (steps, Value::from(result.0)),
             Step::Run(sub) => {
                 steps.push(sub.module);
                 last = Some(result(match sub.module {

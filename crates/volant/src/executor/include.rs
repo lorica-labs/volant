@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Resolving a dynamic `include_tasks`, `import_tasks` or `include_role` statement for one host.
 
+use std::sync::Arc;
 use std::sync::Mutex;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use tokio::sync::mpsc;
-use volant_protocol::TaskResult;
 
 use crate::compile::{Compiled, IncludeKind, IncludeParams, IncludeTarget, Step};
 use crate::playbook::PlayTask;
@@ -338,8 +339,8 @@ fn registered_entry(item: &super::prepare::Item, role: bool, is_loop: bool) -> T
     let written = if role {
         None
     } else {
-        let raw = args.remove("_raw_params");
-        args.remove("file").or(raw)
+        let raw = args.swap_remove("_raw_params");
+        args.swap_remove("file").or(raw)
     };
     let mut entry = Map::new();
     if !is_loop {
@@ -348,7 +349,7 @@ fn registered_entry(item: &super::prepare::Item, role: bool, is_loop: bool) -> T
     if let Some(written) = written {
         entry.insert("include".into(), written);
     }
-    entry.insert("include_args".into(), Value::Object(args));
+    entry.insert("include_args".into(), Value::from(args));
     TaskResult(entry)
 }
 
@@ -430,10 +431,10 @@ pub(super) async fn report_include(
             } else {
                 match registered_value(task, &results) {
                     Value::Object(mut m) => {
-                        if let Some(items) = m.remove("results") {
-                            m.insert(crate::render::LOOP_RESULTS.into(), items);
+                        if let Some(items) = Arc::make_mut(&mut m).swap_remove("results") {
+                            Arc::make_mut(&mut m).insert(crate::render::LOOP_RESULTS.into(), items);
                         }
-                        TaskResult(m)
+                        TaskResult(Arc::unwrap_or_clone(m))
                     }
                     _ => TaskResult::default(),
                 }

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What one item of an include statement asks for.
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
+use std::sync::Arc;
 
 use crate::compile::{Compiled, IncludeKind, IncludeParams, IncludeRequest, IncludeTarget, Step};
 use crate::playbook::PlayTask;
@@ -179,12 +180,12 @@ fn own_vars(
 /// `value` put in front of the list `name` holds in `vars`, the engine's own and so trusted.
 fn prepend(vars: &mut IncludeParams, name: &str, value: Value) {
     let mut list = match vars.values.remove(name) {
-        Some(Value::Array(list)) => list,
+        Some(Value::Array(list)) => Arc::unwrap_or_clone(list),
         _ => Vec::new(),
     };
     list.insert(0, value);
     vars.values
-        .insert(name.to_string(), Value::Array(list), None);
+        .insert(name.to_string(), Value::from(list), None);
 }
 
 /// What the loop binds for one item, handed down with the statement's variables and kept apart
@@ -193,7 +194,7 @@ fn prepend(vars: &mut IncludeParams, name: &str, value: Value) {
 fn bind_loop(task: &PlayTask, item: &Item, vars: &mut IncludeParams, own: &mut Map<String, Value>) {
     // The name `prepare` bound the item to, a templated `loop_var` rendered.
     let loop_var = match item.vars.get_whole("ansible_loop_var") {
-        Some(Value::String(name)) => name,
+        Some(Value::String(name)) => name.to_string(),
         _ => task.loop_var.clone(),
     };
     let bound = [Some(&loop_var), task.index_var.as_ref()]
@@ -208,12 +209,12 @@ fn bind_loop(task: &PlayTask, item: &Item, vars: &mut IncludeParams, own: &mut M
             own.insert(name.to_string(), value);
         }
     }
-    let var = Value::String(loop_var.clone());
+    let var = Value::from(loop_var.clone());
     vars.values
         .insert("ansible_loop_var".into(), var.clone(), None);
     own.insert("ansible_loop_var".into(), var);
     if let Some(index) = &task.index_var {
-        let index = Value::String(index.clone());
+        let index = Value::from(index.clone());
         vars.values
             .insert("ansible_index_var".into(), index.clone(), None);
         own.insert("ansible_index_var".into(), index);

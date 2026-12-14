@@ -5,6 +5,7 @@
 
 use std::borrow::Cow;
 use std::fmt::Write;
+use std::sync::Arc;
 
 use crate::value::Value;
 use anyhow::{Context, anyhow, bail};
@@ -364,10 +365,10 @@ pub(crate) fn unsafe_data(mut value: Value) -> Value {
     while let Some(node) = open.pop() {
         match node {
             Value::String(s) if crate::template::Templar::is_template(s) => {
-                *s = unsafe_string(s);
+                *s = Arc::new(unsafe_string(s));
             }
-            Value::Array(items) => open.extend(items.iter_mut()),
-            Value::Object(map) => open.extend(map.values_mut()),
+            Value::Array(items) => open.extend(Arc::make_mut(items).iter_mut()),
+            Value::Object(map) => open.extend(Arc::make_mut(map).values_mut()),
             _ => {}
         }
     }

@@ -35,8 +35,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 use volant_protocol::modules::{ACTION_PLUGINS, resolved_name, short_name};
 
 use crate::config::HostNamedPaths;
@@ -460,11 +460,11 @@ fn setup_failed(mut facts: TaskResult, action: &str) -> TaskResult {
         .and_then(Value::as_str)
         .unwrap_or("None")
         .to_string();
-    facts.0.remove("ansible_facts");
+    facts.0.swap_remove("ansible_facts");
     facts.0.insert("failed".into(), Value::Bool(true));
     facts.0.insert(
         "msg".into(),
-        Value::String(format!(
+        Value::from(format!(
             "Failed to fetch ansible_pkg_mgr to determine the {action} action backend: {msg}"
         )),
     );

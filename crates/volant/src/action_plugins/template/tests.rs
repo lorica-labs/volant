@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::path::Path;
+use std::sync::Arc;
 
+use crate::value::TaskResult;
 use crate::value::json;
-use volant_protocol::TaskResult;
 
 use super::*;
 use crate::action_plugins::{Step, Sub};
@@ -69,7 +70,7 @@ fn map(value: Value) -> Map<String, Value> {
     let Value::Object(map) = value else {
         unreachable!()
     };
-    map
+    Arc::unwrap_or_clone(map)
 }
 
 /// The plugin as the driver starts it, for a task written in the playbook in `dir`.
@@ -357,7 +358,7 @@ fn the_options_and_variables_are_the_reference_s() {
     ] {
         let mut args = map(json!({"src": "opts.j2", "dest": "/tmp/o"}));
         args.extend(map(extra.clone()));
-        let mut plugin = start_plain(&dir, Value::Object(args));
+        let mut plugin = start_plain(&dir, Value::from(args));
         assert_eq!(staged(&sent(plugin.as_mut())), want, "{extra}");
     }
 }
@@ -373,7 +374,7 @@ fn the_delimiters_and_the_encoding_reach_the_file() {
     let at = |extra: Value| {
         let mut args = map(json!({"src": "d.j2", "dest": "/tmp/d"}));
         args.extend(map(extra));
-        let mut plugin = start_plain(&dir, Value::Object(args));
+        let mut plugin = start_plain(&dir, Value::from(args));
         staged_bytes(&sent(plugin.as_mut()))
     };
     let vs = json!({"variable_start_string": "[[", "variable_end_string": "]]"});
@@ -386,20 +387,17 @@ fn the_delimiters_and_the_encoding_reach_the_file() {
         json!({"block_start_string": "<%", "block_end_string": "%>"}),
     ));
     assert_eq!(
-        at(Value::Object(both.clone())),
+        at(Value::from(both.clone())),
         "d.j2 {{ one }} bcaf\u{e9}\n".as_bytes()
     );
     both.insert("output_encoding".into(), json!("latin-1"));
-    assert_eq!(
-        at(Value::Object(both.clone())),
-        b"d.j2 {{ one }} bcaf\xe9\n"
-    );
+    assert_eq!(at(Value::from(both.clone())), b"d.j2 {{ one }} bcaf\xe9\n");
     both.insert("output_encoding".into(), json!("utf-16-le"));
     let utf16: Vec<u8> = "d.j2 {{ one }} bcaf\u{e9}\n"
         .encode_utf16()
         .flat_map(u16::to_le_bytes)
         .collect();
-    assert_eq!(at(Value::Object(both)), utf16);
+    assert_eq!(at(Value::from(both)), utf16);
     // A text with none of the start strings is written as it is, even with an encoding.
     assert_eq!(
         at(
@@ -507,7 +505,7 @@ fn what_cannot_be_rendered_is_refused_before_the_host_is_asked() {
             let mut args = map(json!({"src": "t.j2", "dest": "/x"}));
             args.insert(name.into(), value);
             cases.push((
-                Value::Object(args),
+                Value::from(args),
                 format!(
                     "TemplateOverrides.{name} must be <class 'str'> instead of <class 'NoneType'>"
                 ),
@@ -523,7 +521,7 @@ fn what_cannot_be_rendered_is_refused_before_the_host_is_asked() {
         let mut args = map(json!({"src": "t.j2", "dest": "/x"}));
         args.extend(map(extra));
         cases.push((
-            Value::Object(args),
+            Value::from(args),
             "Block, variable and comment start strings must be different.".into(),
         ));
     }

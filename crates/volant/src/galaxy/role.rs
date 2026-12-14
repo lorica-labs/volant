@@ -5,6 +5,7 @@
 //! top directory is dropped, and `meta/.galaxy_install_info` records the version.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::value::{Value, json};
 
@@ -188,8 +189,8 @@ fn dependencies(
         return Ok(());
     }
     let mut listed = match &meta["dependencies"] {
-        Value::Array(items) => items.clone(),
-        other if !is_true(other) => Vec::new(),
+        Value::Array(items) => Vec::clone(items),
+        other if !is_true(other) => Arc::unwrap_or_clone(Arc::new(Vec::new())),
         other => {
             return Err(Failure::error(format!(
                 "Expected role dependencies to be a list. Role {} has meta/main.yml with dependencies {}",
@@ -303,7 +304,7 @@ fn from_galaxy(role: &mut Role, api: &mut Server, dir: &Path) -> Result<Option<P
             return Err(Failure::error(format!(
                 "- the specified version ({v}) of {} was not found in the list of available versions ({}).",
                 role.name,
-                python_repr(&Value::Array(versions))
+                python_repr(&Value::from(versions))
             )));
         }
         Some(_) => {}
@@ -391,7 +392,7 @@ fn is_true(value: &Value) -> bool {
 
 fn text_of(value: &Value) -> String {
     match value {
-        Value::String(s) => s.clone(),
+        Value::String(s) => s.to_string(),
         Value::Null => String::new(),
         other => other.to_string(),
     }
@@ -400,7 +401,7 @@ fn text_of(value: &Value) -> String {
 /// Python's `str` of a value.
 pub(super) fn python_str(value: &Value) -> String {
     match value {
-        Value::String(s) => s.clone(),
+        Value::String(s) => s.to_string(),
         other => python_repr(other),
     }
 }

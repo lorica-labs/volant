@@ -115,7 +115,7 @@ pub(super) fn check_arguments(task: &PlayTask) -> anyhow::Result<()> {
             continue;
         };
         if let Some(refused) = guard
-            && volant_protocol::modules::arg_bool(value) != Some(refused)
+            && volant_protocol::modules::arg_bool(&serde_json::Value::from(value)) != Some(refused)
         {
             continue;
         }

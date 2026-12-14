@@ -7,9 +7,9 @@ use std::io::{BufRead, IsTerminal};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
 use tokio::sync::{OwnedSemaphorePermit, watch};
-use volant_protocol::TaskResult;
 
 use crate::playbook::{Debugger, PlayTask, is_meta};
 use crate::render::Renderer;
@@ -249,7 +249,7 @@ pub(super) fn with_edited(
     if let Ok(Prepared::Local(items, ..) | Prepared::Remote(items, ..)) = &mut prepared {
         for item in items {
             for key in &edits.removed {
-                item.args.remove(key);
+                item.args.swap_remove(key);
             }
             for (key, value) in &edits.set {
                 item.args.insert(key.clone(), value.clone());

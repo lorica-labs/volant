@@ -91,7 +91,7 @@ pub(super) fn action_statement<'a>(node: &Yaml<'a>) -> anyhow::Result<(String, Y
                     if let Value::String(value) = value {
                         into.insert(
                             Yaml::Value(Scalar::String(key.into())),
-                            Yaml::Value(Scalar::String(value.into())),
+                            Yaml::Value(Scalar::String(value.to_string().into())),
                         );
                     }
                 }

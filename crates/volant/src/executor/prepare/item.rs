@@ -2,9 +2,10 @@
 //! One task prepared for one host, and the keywords rendered along the way.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 
 use crate::action_plugins::Kind;
 use crate::playbook::{PlayTask, python_repr};
@@ -90,7 +91,7 @@ pub(super) fn false_condition(condition: &str) -> Value {
     if condition == "False" {
         Value::Bool(false)
     } else {
-        Value::String(condition.to_string())
+        Value::from(condition.to_string())
     }
 }
 
@@ -128,13 +129,12 @@ pub(in crate::executor) fn is_loop_lookup_failure(err: &TemplateError) -> bool {
 pub(in crate::executor) fn failed_result(err: &TemplateError) -> TaskResult {
     let mut result = TaskResult::failed_with(failure_text(err));
     if is_loop_lookup_failure(err) {
-        result.0.insert(
-            crate::render::ERROR_KEY.into(),
-            Value::String(err.0.clone()),
-        );
+        result
+            .0
+            .insert(crate::render::ERROR_KEY.into(), Value::from(err.0.clone()));
         result.0.insert(
             crate::render::UNKNOWN_KEY.into(),
-            Value::String("invoke_lookup()".into()),
+            Value::from("invoke_lookup()"),
         );
     }
     result
@@ -237,7 +237,7 @@ pub(super) fn item_failure(task: &PlayTask, err: &TemplateError) -> TaskResult {
         result.0.insert(crate::render::CHAIN_KEY.into(), causes);
     } else if let Some(Value::Array(mut causes)) = finalization_causes(task, &err.0) {
         // A head that already leads the block stays; a plain one becomes the lead.
-        if let Some(head) = causes.first_mut()
+        if let Some(head) = Arc::make_mut(&mut causes).first_mut()
             && head.get("lead").is_none()
             && let Some(text) = head.get("msg").and_then(Value::as_str)
         {
@@ -283,14 +283,14 @@ pub(super) fn environment_for(
         let rendered = match layer {
             Value::Object(map) => {
                 let mut kept = Map::new();
-                for (key, value) in map {
+                for (key, value) in map.iter() {
                     match templar.render_value(value, vars) {
                         Ok(value) => drop(kept.insert(key.clone(), value)),
                         Err(e) if e.is_undefined() && e.0.contains("ansible_env") => {}
                         Err(e) => return Err(keyword(e)),
                     }
                 }
-                Value::Object(kept)
+                Value::from(kept)
             }
             _ => templar.render_value(layer, vars).map_err(keyword)?,
         };
@@ -298,17 +298,17 @@ pub(super) fn environment_for(
         // ansible-core 2.19.12: an entry or a value that is `omit` is left out.
         let omit = crate::vars::omit_token();
         let maps: Option<Vec<Map<String, Value>>> = match rendered {
-            Value::Object(map) => Some(vec![map]),
+            Value::Object(map) => Some(vec![Arc::unwrap_or_clone(map)]),
             Value::Array(items)
                 if items
                     .iter()
                     .all(|item| item.is_object() || item.as_str() == Some(omit)) =>
             {
                 Some(
-                    items
+                    Arc::unwrap_or_clone(items)
                         .into_iter()
                         .filter_map(|item| match item {
-                            Value::Object(map) => Some(map),
+                            Value::Object(map) => Some(Arc::unwrap_or_clone(map)),
                             _ => None,
                         })
                         .collect(),
@@ -324,7 +324,7 @@ pub(super) fn environment_for(
             // reaches the line. Reporting the rendered value instead put it there.
             warnings.push(format!(
                 "could not parse environment value, skipping: {}",
-                python_repr(&Value::Array(task.environment.clone()))
+                python_repr(&Value::from(task.environment.clone()))
             ));
             continue;
         };
@@ -381,15 +381,15 @@ pub(super) fn notify_for(
                 .render(entry, vars)
                 .map_err(|e| keyword(undefined_name(entry, e.0)))?
         } else {
-            Value::String(entry.clone())
+            Value::from(entry.clone())
         };
         let list = match rendered {
-            Value::Array(list) => list,
+            Value::Array(list) => Arc::unwrap_or_clone(list),
             one => vec![one],
         };
         for name in list {
             names.push(match name {
-                Value::String(s) => s,
+                Value::String(s) => s.to_string(),
                 Value::Bool(_) | Value::Number(_) | Value::Null => display(&name),
                 other => {
                     return Err(keyword(format!(
@@ -400,7 +400,7 @@ pub(super) fn notify_for(
             });
         }
     }
-    Ok(names)
+    Ok(names.iter().map(ToString::to_string).collect())
 }
 
 /// One environment value as the process sees it, which is what `str()` makes of the Python
@@ -411,7 +411,7 @@ pub(super) fn notify_for(
 /// repr; nothing in ansible's documentation suggests writing one.
 pub(super) fn environment_value(value: &Value) -> String {
     match value {
-        Value::String(s) => s.clone(),
+        Value::String(s) => s.to_string(),
         Value::Bool(true) => "True".to_string(),
         Value::Bool(false) => "False".to_string(),
         Value::Null => "None".to_string(),

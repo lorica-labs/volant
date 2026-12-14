@@ -11,10 +11,11 @@
 //! reference, once the task is judged, through [`super::record::record_local_facts`].
 
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::Mutex;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 
 use crate::compile::Step;
 use crate::executor::prepare::Item;
@@ -50,7 +51,7 @@ pub(super) fn result_tags(result: &TaskResult) -> TagMap {
     let Some(entries) = result.0.get(TAGS_KEY) else {
         return TagMap::new();
     };
-    serde_json::from_value::<Vec<(String, TagTree)>>(entries.clone())
+    serde_json::from_value::<Vec<(String, TagTree)>>(serde_json::Value::from(entries.clone()))
         .unwrap_or_default()
         .into_iter()
         .filter(|(_, tree)| tree.is_known())
@@ -115,7 +116,7 @@ fn chained(text: &str, file: Option<String>) -> TaskResult {
 /// Python's `str()` of a value, as the reference formats a pattern it was handed.
 fn py_str(value: &Value) -> String {
     match value {
-        Value::String(text) => text.clone(),
+        Value::String(text) => text.to_string(),
         other => python_repr(other),
     }
 }
@@ -179,7 +180,7 @@ pub(super) fn run_include_vars(item: &Item, step: &Step, store: &Mutex<VarStore>
         (facts, Vec::new())
     };
     let mut r = Map::new();
-    r.insert("ansible_facts".into(), Value::Object(facts));
+    r.insert("ansible_facts".into(), Value::from(facts));
     r.insert("ansible_included_var_files".into(), json!(files));
     r.insert("changed".into(), json!(false));
     r.insert("failed".into(), json!(false));
@@ -229,10 +230,10 @@ fn wrap(name: Option<&Value>, facts: Map<String, Value>) -> Result<Map<String, V
         Value::Array(_) | Value::Object(_) => {
             return Err(raise(&format!("unhashable type: '{}'", tagged_type(name))));
         }
-        other => other.to_string(),
+        other => other.to_string().into(),
     };
     let mut scope = Map::new();
-    scope.insert(key, Value::Object(facts));
+    scope.insert(key.to_string(), Value::from(facts));
     Ok(scope)
 }
 
@@ -262,7 +263,7 @@ fn merged_over(
                         Some(tree) => _ = tags.insert(key.clone(), tree),
                         None => _ = tags.shift_remove(&key),
                     }
-                    Value::Object(crate::vars::merge_hash(old_map, fresh))
+                    Value::from(crate::vars::merge_hash(old_map, fresh))
                 }
                 _ => value,
             };
@@ -274,7 +275,7 @@ fn merged_over(
 
 fn failed(failure: Returned) -> TaskResult {
     let mut body = Map::new();
-    body.insert("ansible_facts".into(), Value::Object(failure.facts));
+    body.insert("ansible_facts".into(), Value::from(failure.facts));
     body.insert("ansible_included_var_files".into(), json!(failure.files));
     body.insert("changed".into(), json!(false));
     body.insert("message".into(), json!(failure.message));
@@ -340,7 +341,7 @@ fn read_file(item: &Item, step: &Step, store: &Mutex<VarStore>) -> Result<Read, 
         .map_err(|err| Done::Returned(Box::new(Returned::of(read_failure(&shown, &err)))))?;
     let facts = match document.value {
         Value::Object(map) => map,
-        Value::Null => Map::new(),
+        Value::Null => Arc::new(Map::new()),
         _ => {
             let mut failure = Returned::of(format!("{shown} must be stored as a dictionary/hash"));
             failure.encrypted = document.encrypted;
@@ -356,7 +357,12 @@ fn read_file(item: &Item, step: &Step, store: &Mutex<VarStore>) -> Result<Read, 
         }
     }
     let tags = crate::tags::top_level(document.tags);
-    Ok((facts, vec![shown], document.encrypted, tags))
+    Ok((
+        Arc::unwrap_or_clone(facts),
+        vec![shown],
+        document.encrypted,
+        tags,
+    ))
 }
 
 /// Every file of a directory: the options checked in the order the reference checks them, the
@@ -368,7 +374,7 @@ fn read_directory(dir: &Value, item: &Item, step: &Step) -> Result<Read, Done> {
         None => ["yaml", "yml", "json"].map(Value::from).to_vec(),
         // The reference turns a string into the list of its characters.
         Some(Value::String(text)) => text.chars().map(|c| Value::from(c.to_string())).collect(),
-        Some(Value::Array(list)) => list.clone(),
+        Some(Value::Array(list)) => Arc::unwrap_or_clone(list.clone()),
         Some(_) => {
             return Err(fail(
                 "Invalid type for \"extensions\" option, it must be a list",

@@ -1453,7 +1453,7 @@ fn two_ports_of_one_host_are_two_keys() {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
 
-    let key = |port| LinkKey {
+    let key = |port: u16| LinkKey {
         host: "node".to_string(),
         become_user: None,
         become_program: None,

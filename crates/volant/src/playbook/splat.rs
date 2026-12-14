@@ -3,6 +3,7 @@
 
 use crate::value::{Map, Value};
 use saphyr::{Scalar, Yaml};
+use std::sync::Arc;
 
 use crate::yaml::field;
 
@@ -31,7 +32,7 @@ pub(super) fn read_splats(task: &mut PlayTask, yaml: &Yaml<'_>, action: Option<&
         .filter(|raw| possibly_all_template(raw))
         .map(str::to_string)
     {
-        task.args.remove("_raw_params");
+        task.args.swap_remove("_raw_params");
         let at = task.value_origins.get("args._raw_params").cloned();
         task.splats.push((raw, at, true));
     }
@@ -44,9 +45,9 @@ pub(crate) fn with_module(task: &PlayTask, name: &str) -> anyhow::Result<PlayTas
     let raw = task.deferred.module.take().map(|(_, raw)| raw);
     let mut args = match raw {
         Some(Value::String(text)) => {
-            super::fields::module_args(name, &Yaml::Value(Scalar::String(text.into())))?
+            super::fields::module_args(name, &Yaml::Value(Scalar::String(text.to_string().into())))?
         }
-        Some(Value::Object(map)) => map,
+        Some(Value::Object(map)) => Arc::unwrap_or_clone(map),
         _ => Map::new(),
     };
     for (key, value) in &task.args {
@@ -80,7 +81,7 @@ pub(super) fn rendered_module(name: &mut String) -> Option<String> {
     }
     let templar = crate::template::Templar::new(std::path::PathBuf::from("."));
     match templar.render(name, &Map::new()) {
-        Ok(Value::String(rendered)) => Some(std::mem::replace(name, rendered)),
+        Ok(Value::String(rendered)) => Some(std::mem::replace(name, rendered.to_string())),
         _ => None,
     }
 }

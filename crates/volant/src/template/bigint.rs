@@ -153,7 +153,8 @@ fn number(n: &crate::value::Number) -> Value {
     if let Some(u) = n.as_u64() {
         return Value::from(u);
     }
-    let text = n.as_str();
+    let text = n.text();
+    let text: &str = &text;
     if !text.contains(['.', 'e', 'E'])
         && let Some(value) = integer(text)
     {
@@ -176,7 +177,7 @@ pub(crate) fn to_template(value: &crate::value::Value) -> Value {
         Json::Bool(b) => Value::from(*b),
         Json::Number(n) => number(n),
         // A `!!binary` value is held as base64 in a wrapper, and read as its bytes.
-        Json::String(s) if s == crate::vars::omit_token() => super::omit::value(),
+        Json::String(s) if s.as_str() == crate::vars::omit_token() => super::omit::value(),
         Json::String(s) => crate::yaml::binary_text(s)
             .and_then(|data| volant_protocol::encoding::b64_decode(&data).ok())
             .map_or_else(
@@ -245,10 +246,10 @@ pub(crate) fn to_json(value: &Value) -> Result<crate::value::Value, serde_json::
         return Ok(non_finite_json(text));
     }
     if let Some(kept) = super::clock::kept(value) {
-        return Ok(Json::String(kept));
+        return Ok(Json::from(kept));
     }
     if super::omit::is(value) {
-        return Ok(Json::String(crate::vars::omit_token().to_string()));
+        return Ok(Json::String(crate::vars::omit_token().to_string().into()));
     }
     // `omit` inside a list or a mapping takes its place out, at any depth, as the reference
     // finalizes a template's result.
@@ -260,7 +261,7 @@ pub(crate) fn to_json(value: &Value) -> Result<crate::value::Value, serde_json::
                     items.push(to_json(&item)?);
                 }
             }
-            Ok(Json::Array(items))
+            Ok(Json::from(items))
         }
         ValueKind::Map => {
             let mut map = crate::value::Map::new();
@@ -287,13 +288,13 @@ pub(crate) fn to_json(value: &Value) -> Result<crate::value::Value, serde_json::
                 }
             }
             crate::template::typed_keys::remember(&map, &typed);
-            Ok(Json::Object(map))
+            Ok(Json::from(map))
         }
         _ => {
             if value.is_safe() {
                 super::markup::note();
             }
-            serde_json::to_value(value)
+            crate::value::to_value(value)
         }
     }
 }
@@ -306,7 +307,7 @@ const NON_FINITE_PREFIX: &str = "\u{0}volant:float:";
 
 /// `text`, one of `NaN`, `Infinity` and `-Infinity`, as a `serde_json::Value` holds it.
 pub(crate) fn non_finite_json(text: &str) -> crate::value::Value {
-    crate::value::Value::String(format!("{NON_FINITE_PREFIX}{text}"))
+    crate::value::Value::from(format!("{NON_FINITE_PREFIX}{text}"))
 }
 
 /// `NaN`, `Infinity` or `-Infinity` when `value` holds one: see [`non_finite_json`].
@@ -340,12 +341,15 @@ pub(crate) fn json_text(value: &crate::value::Value) -> String {
 fn dates_as_text(value: &crate::value::Value) -> crate::value::Value {
     use crate::value::Value as Json;
     match value {
-        Json::String(s) => crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::String),
-        Json::Array(items) => Json::Array(items.iter().map(dates_as_text).collect()),
+        Json::String(s) => crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::from),
+        Json::Array(items) => {
+            Json::Array(items.iter().map(dates_as_text).collect::<Vec<_>>().into())
+        }
         Json::Object(map) => Json::Object(
             map.iter()
                 .map(|(k, v)| (k.clone(), dates_as_text(v)))
-                .collect(),
+                .collect::<crate::value::Map>()
+                .into(),
         ),
         other => other.clone(),
     }

@@ -342,7 +342,7 @@ impl VarStore {
         if self.is_implicit_localhost(host) {
             vars.insert(
                 "ansible_connection".into(),
-                Value::String("local".to_string()),
+                Value::String("local".to_string().into()),
                 None,
             );
             // The reference also sets the controller's own interpreter there
@@ -351,13 +351,13 @@ impl VarStore {
             if lazy {
                 vars.insert(
                     "ansible_python_interpreter".into(),
-                    Value::String(PENDING_PYTHON.to_string()),
+                    Value::from(PENDING_PYTHON.to_string()),
                     None,
                 );
             } else if let Some(python) = crate::runtime::resolve::controller_python() {
                 vars.insert(
                     "ansible_python_interpreter".into(),
-                    Value::String(python),
+                    Value::from(python),
                     None,
                 );
             }
@@ -422,8 +422,8 @@ impl VarStore {
         // `add_host` host's too. Not `omit`, which only a task's own variables hold, and not
         // `volant_version`, which the reference has no counterpart of to list.
         let mut magic = self.magic(host);
-        magic.remove("omit");
-        magic.remove("volant_version");
+        magic.swap_remove("omit");
+        magic.swap_remove("volant_version");
         base.extend_untagged(Arc::new(magic));
         let made = self.added.iter().any(|change| {
             matches!(change, Added::Host(name, _) | Added::Member(name, _) if name == host)

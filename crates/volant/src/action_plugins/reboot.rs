@@ -17,10 +17,11 @@
 //! and hands back what the probe read on it. This side keeps the clock (monotonic, from the
 //! moment the `shutdown` command returned) and decides when the answer means the host is back.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 
 use super::{Context, Plugin, Step, Sub, is_gone, lost};
 
@@ -355,7 +356,7 @@ fn raw(line: &str) -> Sub {
 
 fn object(value: Value) -> Map<String, Value> {
     match value {
-        Value::Object(map) => map,
+        Value::Object(map) => Arc::unwrap_or_clone(map),
         _ => Map::new(),
     }
 }
@@ -415,7 +416,7 @@ fn read_options(args: &Map<String, Value>) -> Result<Options, String> {
     let string = |name: &str| -> Result<Option<String>, String> {
         match args.get(name) {
             None | Some(Value::Null) => Ok(None),
-            Some(Value::String(s)) => Ok(Some(s.clone())),
+            Some(Value::String(s)) => Ok(Some(s.to_string())),
             Some(other) => Err(format!(
                 "Invalid value given for '{name}': '{other}' is not a string and conversion is not allowed."
             )),
@@ -426,7 +427,7 @@ fn read_options(args: &Map<String, Value>) -> Result<Options, String> {
             .iter()
             .map(ToString::to_string)
             .collect(),
-        Some(Value::String(s)) => vec![s.clone()],
+        Some(Value::String(s)) => vec![s.to_string()],
         Some(Value::Array(list)) if list.iter().all(Value::is_string) => list
             .iter()
             .filter_map(Value::as_str)
@@ -454,7 +455,7 @@ fn read_options(args: &Map<String, Value>) -> Result<Options, String> {
     };
     let text_or_json = |name: &str, default: &str| match args.get(name) {
         None => default.to_string(),
-        Some(Value::String(s)) => s.clone(),
+        Some(Value::String(s)) => s.to_string(),
         Some(other) => other.to_string(),
     };
     Ok(Options {

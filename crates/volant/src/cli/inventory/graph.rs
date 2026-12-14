@@ -74,14 +74,14 @@ fn shown(value: &Value) -> Result<String, String> {
             return crate::vault::reveal(&cipher)
                 .map_err(|reason| crate::vault::undecryptable(&cipher, &reason));
         }
-        return Ok(text.clone());
+        return Ok(text.to_string());
     }
     Ok(nested(value))
 }
 
 /// Python's `repr` of a value inside a container.
 fn nested(value: &Value) -> String {
-    let quoted = |text: &str| crate::playbook::python_repr(&Value::String(text.to_string()));
+    let quoted = |text: &str| crate::playbook::python_repr(&Value::from(text.to_string()));
     match value {
         Value::String(text) => {
             if let Some(cipher) = crate::yaml::vault_text(text) {

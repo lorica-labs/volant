@@ -341,7 +341,7 @@ fn literal(text: &str) -> Value {
 }
 
 fn python_literal(text: &str) -> Value {
-    super::pyliteral::literal_eval(text.trim()).unwrap_or_else(|| Value::String(text.to_string()))
+    super::pyliteral::literal_eval(text.trim()).unwrap_or_else(|| Value::from(text.to_string()))
 }
 
 /// A group name as `to_safe_group_name` makes it under `TRANSFORM_INVALID_GROUP_CHARS`: with

@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use tokio::sync::watch;
-use volant_protocol::{BatchOutcome, Task, TaskResult};
+use volant_protocol::{BatchOutcome, Task};
 
 use crate::executor::prepare::Item;
 use crate::playbook::PlayTask;
@@ -203,12 +204,12 @@ pub(in crate::executor) async fn poll_job(
     };
     let ask = |mode: &str| {
         let mut args = Map::new();
-        args.insert("jid".into(), Value::String(jid.clone()));
-        args.insert("mode".into(), Value::String(mode.into()));
-        args.insert("_async_dir".into(), Value::String(async_dir(&item.vars)));
+        args.insert("jid".into(), Value::from(jid.clone()));
+        args.insert("mode".into(), Value::from(mode));
+        args.insert("_async_dir".into(), Value::from(async_dir(&item.vars)));
         Task {
             module: "async_status".into(),
-            args,
+            args: crate::value::to_wire(&args),
             environment: item.environment.clone(),
             ..Task::default()
         }
@@ -267,11 +268,9 @@ pub(in crate::executor) async fn poll_job(
             // default the agent adds: measured, the reference's `async_result` has none.
             let mut status = last.map(|status| status.0).unwrap_or_default();
             if status.get("changed") == Some(&Value::Bool(false)) {
-                status.remove("changed");
+                status.swap_remove("changed");
             }
-            failed
-                .0
-                .insert("async_result".into(), Value::Object(status));
+            failed.0.insert("async_result".into(), Value::from(status));
             failed.0.insert("changed".into(), Value::Bool(false));
             failed
         }
@@ -307,7 +306,7 @@ fn python_repr(value: Option<&Value>) -> String {
         None | Some(Value::Null) => "None".into(),
         Some(Value::Bool(true)) => "True".into(),
         Some(Value::Bool(false)) => "False".into(),
-        Some(Value::String(text)) => text.clone(),
+        Some(Value::String(text)) => text.to_string(),
         Some(other) => other.to_string(),
     }
 }

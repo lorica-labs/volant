@@ -2,6 +2,7 @@
 //! Privilege escalation for one task on one host.
 
 use crate::value::Value;
+use std::sync::Arc;
 
 use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};
@@ -22,12 +23,12 @@ use crate::executor::as_bool_value;
 pub(super) fn remove_omit(value: &mut Value) {
     match value {
         Value::Object(map) => {
-            map.retain(|_, v| v.as_str() != Some(omit_token()));
-            map.values_mut().for_each(remove_omit);
+            Arc::make_mut(map).retain(|_, v| v.as_str() != Some(omit_token()));
+            Arc::make_mut(map).values_mut().for_each(remove_omit);
         }
         Value::Array(items) => {
-            items.retain(|v| v.as_str() != Some(omit_token()));
-            items.iter_mut().for_each(remove_omit);
+            Arc::make_mut(items).retain(|v| v.as_str() != Some(omit_token()));
+            Arc::make_mut(items).iter_mut().for_each(remove_omit);
         }
         _ => {}
     }
@@ -219,7 +220,7 @@ pub(super) fn become_for(
                 _ => return Err(TemplateError(format!("'{key}' must render to text: {raw}"))),
             }
         } else {
-            raw
+            Arc::new(raw)
         };
         shlex::split(&text).map(Some).ok_or_else(|| {
             TemplateError(format!(
@@ -317,7 +318,7 @@ pub(super) fn become_for(
         exe,
         flags,
         prompt_l10n,
-        chdir,
+        chdir: chdir.map(|s| s.to_string()),
         keep_preamble,
         success_timeout,
     }))

@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -292,8 +293,8 @@ impl Profile {
         }
         for record in &inner.tasks {
             // `ran`'s fields spread into the line, so `path` sits beside `module`.
-            let mut line = match serde_json::to_value(&record.ran)? {
-                Value::Object(ran) => ran,
+            let mut line = match crate::value::to_value(&record.ran)? {
+                Value::Object(ran) => Arc::unwrap_or_clone(ran),
                 _ => crate::value::Map::new(),
             };
             line.insert("host".into(), json!(record.host));
@@ -301,7 +302,7 @@ impl Profile {
             line.insert("task".into(), json!(record.task));
             line.insert("module".into(), json!(record.module));
             line.insert("prepare_micros".into(), json!(record.prepare_micros));
-            writeln!(out, "{}", Value::Object(line))?;
+            writeln!(out, "{}", Value::from(line))?;
         }
         let counted: crate::value::Map<String, Value> = counters()
             .into_iter()

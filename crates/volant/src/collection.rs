@@ -435,7 +435,7 @@ pub(crate) fn defaults_for(
         let Value::Object(layer) = layer else {
             continue;
         };
-        for (key, value) in layer {
+        for (key, value) in layer.iter() {
             let key = match key.strip_prefix("group/") {
                 Some(group) => format!("group/{}", group_fqcn(group)),
                 // A builtin a plugin of the run's own overrides keeps its defaults for the builtin:

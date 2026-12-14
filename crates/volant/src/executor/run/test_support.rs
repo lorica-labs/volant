@@ -8,6 +8,7 @@ use crate::agent::BlobMemory;
 use crate::executor::prepare::Item;
 use crate::python::{ModulePayload, Union};
 use crate::testing::vars;
+use crate::value::{FromAgent, TaskResult};
 use crate::value::{Map, Value, json};
 use crate::vars::HostVars;
 use std::collections::BTreeMap;
@@ -16,7 +17,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
-use volant_protocol::{BatchOutcome, FromAgent, Task, TaskResult, ToAgent};
+use volant_protocol::{BatchOutcome, Task, ToAgent};
 
 pub(super) fn local_item(args: Value) -> Item {
     Item {

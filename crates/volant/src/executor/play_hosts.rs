@@ -129,16 +129,16 @@ pub(crate) fn render_hosts<'a>(
                     ));
                 }
                 shown = Some(text.clone());
-                patterns.push(text);
+                patterns.push(text.to_string());
             }
             // A list is a list of patterns when `hosts` was one string. Inside a list written as
             // one it is an item that is not a string.
             Value::Array(items) if !play.host_list => {
                 let mut texts = Vec::new();
-                for item in &items {
+                for item in items.iter() {
                     texts.push(string_item(item).ok_or_else(|| not_a_string(&refuse, item))?);
                 }
-                shown = Some(crate::listing::patterns(&texts));
+                shown = Some(Arc::new(crate::listing::patterns(&texts)));
                 patterns.extend(texts);
             }
             // `none` is the pattern `None`, which matches nothing and is warned about. The
@@ -153,7 +153,9 @@ pub(crate) fn render_hosts<'a>(
     let mut play = play.clone();
     play.hosts = patterns.join(",");
     if unnamed {
-        play.name = shown.unwrap_or_else(|| play.hosts.clone());
+        play.name = shown
+            .unwrap_or_else(|| Arc::new(play.hosts.clone()))
+            .to_string();
         play.nameless = nameless;
     } else if let Some(name) = name {
         play.name = name;

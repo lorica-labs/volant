@@ -208,7 +208,7 @@ fn role_install(
         None => (
             names
                 .iter()
-                .map(|name| requirements::role(&crate::value::Value::String(name.trim().into())))
+                .map(|name| requirements::role(&crate::value::Value::from(name.trim())))
                 .collect::<Result<_, _>>()?,
             &[][..],
         ),

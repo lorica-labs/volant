@@ -423,11 +423,7 @@ pub const LOCALHOST_NAMES: [&str; 3] = ["localhost", "127.0.0.1", "::1"];
 
 fn implicit_localhost(name: &str) -> Host {
     let mut vars = crate::tags::Tagged::default();
-    vars.insert(
-        "ansible_connection".to_string(),
-        Value::String("local".into()),
-        None,
-    );
+    vars.insert("ansible_connection".to_string(), Value::from("local"), None);
     Host {
         name: name.to_string(),
         vars,

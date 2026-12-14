@@ -47,7 +47,7 @@ impl PyError {
     // A syntax error's position is where this parser stopped, which is not always the column
     // CPython reports.
     pub(super) fn line(&self, text: &str, evaluated: bool) -> String {
-        let s = |m: &str| python_repr(&Value::String(m.to_string()));
+        let s = |m: &str| python_repr(&Value::from(m.to_string()));
         let (kind, args) = match self {
             Self::Name(name) => ("NameError", s(&format!("name '{name}' is not defined"))),
             Self::Key(key) => ("KeyError", python_repr(key)),
@@ -142,7 +142,7 @@ fn tokens(text: &str) -> Result<Vec<(usize, Token)>, PyError> {
                 i += 1;
             }
             i += 1;
-            out.push((at, Token::Literal(Value::String(s))));
+            out.push((at, Token::Literal(Value::from(s))));
         } else if ".[](){},:=".contains(c) {
             out.push((at, Token::Punct(c)));
             i += 1;
@@ -312,7 +312,7 @@ pub(super) fn type_name(value: &Value) -> &'static str {
 pub(super) fn subscript(value: &Value, index: &Value) -> Result<Value, PyError> {
     match (value, index) {
         (Value::Object(map), Value::String(k)) => map
-            .get(k)
+            .get(k.as_str())
             .cloned()
             .ok_or_else(|| PyError::Key(index.clone())),
         (Value::Object(_), _) => Err(PyError::Key(index.clone())),
@@ -338,7 +338,7 @@ pub(super) fn subscript(value: &Value, index: &Value) -> Result<Value, PyError> 
                 usize::try_from(n).ok()
             };
             at.and_then(|i| chars.get(i))
-                .map(|c| Value::String(c.to_string()))
+                .map(|c| Value::from(c.to_string()))
                 .ok_or_else(|| PyError::Type("string index out of range".to_string()))
         }
         (other, _) => Err(PyError::Type(format!(
@@ -364,7 +364,7 @@ pub(super) fn repr(value: &Value, sorted: bool) -> String {
             entries(map, sorted)
                 .map(|(k, v)| format!(
                     "{}: {}",
-                    python_repr(&Value::String(k.clone())),
+                    python_repr(&Value::from(k.clone())),
                     repr(v, sorted)
                 ))
                 .collect::<Vec<_>>()
@@ -403,7 +403,7 @@ fn pformat_at(value: &Value, indent: usize, allowance: usize) -> String {
                 .iter()
                 .enumerate()
                 .map(|(i, (k, v))| {
-                    let key = python_repr(&Value::String((*k).clone()));
+                    let key = python_repr(&Value::from((*k).clone()));
                     let room = if i == last { allowance + 1 } else { 1 };
                     let inner = pformat_at(v, indent + 1 + key.chars().count() + 2, room);
                     format!("{key}: {inner}")

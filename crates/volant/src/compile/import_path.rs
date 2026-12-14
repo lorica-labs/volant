@@ -25,7 +25,7 @@ impl Builder<'_> {
         let mut vars = self.compile_vars();
         vars.extend(own);
         match templar.render(name, &vars) {
-            Ok(Value::String(path)) => Ok(path),
+            Ok(Value::String(path)) => Ok(path.to_string()),
             Ok(other) => Ok(other.to_string()),
             Err(err) => bail!(
                 "Error when evaluating variable in import path '{name}': {}",
@@ -51,7 +51,7 @@ impl Builder<'_> {
             }
             match templar.render(tag, &vars) {
                 Ok(Value::Array(items)) => out.extend(items.iter().map(|i| match i {
-                    Value::String(s) => s.clone(),
+                    Value::String(s) => s.to_string(),
                     other => other.to_string(),
                 })),
                 Ok(Value::String(text)) => out.extend(
@@ -103,7 +103,7 @@ impl Builder<'_> {
             vars.extend(&role.vars);
         }
         if let Some(dir) = &self.role_dir {
-            let dir = Value::String(dir.display().to_string());
+            let dir = Value::String(dir.display().to_string().into());
             vars.insert("role_path".into(), dir, None);
         }
         vars

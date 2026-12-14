@@ -5,9 +5,10 @@
 
 use std::fmt::Write as _;
 use std::io::Write;
+use std::sync::Arc;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
-use volant_protocol::TaskResult;
 
 use super::recap_json::{ansible_json, dumps_indented};
 use super::result::censored_body;
@@ -112,21 +113,24 @@ impl JsonDoc {
         match items {
             Some(Value::Array(items)) => {
                 let debug = self.action.rsplit('.').next() == Some("debug");
-                let items = items
+                let items = Arc::unwrap_or_clone(items)
                     .into_iter()
                     .map(|item| match item {
                         Value::Object(mut item) => {
                             let label = item.get("item").cloned().unwrap_or(Value::Null);
-                            item.insert("_ansible_item_label".into(), label);
-                            item.insert("_ansible_no_log".into(), Value::Bool(false));
+                            Arc::make_mut(&mut item).insert("_ansible_item_label".into(), label);
+                            Arc::make_mut(&mut item)
+                                .insert("_ansible_no_log".into(), Value::Bool(false));
                             if debug {
-                                item.insert("_ansible_verbose_always".into(), Value::Bool(true));
+                                Arc::make_mut(&mut item)
+                                    .insert("_ansible_verbose_always".into(), Value::Bool(true));
                             }
                             Value::Object(item)
                         }
                         other => other,
                     })
-                    .collect();
+                    .collect::<Vec<_>>()
+                    .into();
                 body.insert("results".into(), Value::Array(items));
             }
             _ => {
@@ -136,7 +140,7 @@ impl JsonDoc {
         match outcome {
             Outcome::Failed | Outcome::Rescued | Outcome::Ignored => {
                 body.insert("failed".into(), Value::Bool(true));
-                body.entry("exception")
+                body.entry("exception".into())
                     .or_insert_with(|| json!("(traceback unavailable)"));
             }
             Outcome::Skipped => {
@@ -145,7 +149,7 @@ impl JsonDoc {
             Outcome::Ok | Outcome::Changed => {}
         }
         body.insert("action".into(), json!(self.action));
-        Value::Object(body)
+        Value::from(body)
     }
 
     fn record(&mut self, host: &str, value: Value) {
@@ -185,7 +189,7 @@ impl JsonDoc {
                 let hosts = custom
                     .hosts()
                     .iter()
-                    .map(|(host, data)| (host.clone(), Value::Object(data.clone())))
+                    .map(|(host, data)| (host.clone(), Value::from(data.clone())))
                     .collect();
                 (hosts, custom.run().clone())
             },

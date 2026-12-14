@@ -2,6 +2,7 @@
 use crate::testing::scratch;
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::value::{Map, Value, json};
 
@@ -178,14 +179,14 @@ fn hello(extra: Value) -> (tempfile::TempDir, Map<String, Value>) {
         unreachable!()
     };
     if let Value::Object(extra) = extra {
-        args.extend(extra);
+        Arc::make_mut(&mut args).extend(Arc::unwrap_or_clone(extra));
     }
-    (tmp, args)
+    (tmp, Arc::unwrap_or_clone(args))
 }
 
 fn run(plugin: &mut dyn Plugin, last: Option<Value>) -> Sub {
     let last = last.map(|v| match v {
-        Value::Object(map) => TaskResult(map),
+        Value::Object(map) => TaskResult(Arc::unwrap_or_clone(map)),
         _ => unreachable!(),
     });
     match plugin.next(last) {
@@ -198,8 +199,8 @@ fn done(plugin: &mut dyn Plugin, last: Value) -> Value {
     let Value::Object(last) = last else {
         unreachable!()
     };
-    match plugin.next(Some(TaskResult(last))) {
-        Step::Done(result) => Value::Object(result.0),
+    match plugin.next(Some(TaskResult(Arc::unwrap_or_clone(last)))) {
+        Step::Done(result) => Value::from(result.0),
         other => panic!("another sub-task: {other:?}"),
     }
 }
@@ -230,7 +231,7 @@ fn the_stat_is_the_reference_s() {
     let sub = run(plugin.as_mut(), None);
     assert_eq!(sub.module, "stat");
     assert_eq!(
-        Value::Object(sub.args.clone()),
+        Value::from(sub.args.clone()),
         json!({"path": "/tmp/v/hello.txt", "follow": false, "get_checksum": true,
                "get_mime": false, "get_attributes": false, "checksum_algorithm": "sha1"})
     );
@@ -267,7 +268,7 @@ fn an_identical_file_is_not_sent() {
     assert_eq!(sub.module, "file");
     assert_eq!((then.module, &then.args), (sub.module, &sub.args));
     assert_eq!(
-        Value::Object(sub.args),
+        Value::from(sub.args),
         json!({"dest": "/tmp/v/hello.txt", "_original_basename": "hello.txt",
                "recurse": false, "state": "file", "mode": "0644"})
     );
@@ -292,10 +293,10 @@ fn assert_sent(sub: &Sub, extra: Value) {
                           "follow": false, "checksum": HELLO_SHA1,
                           "_ansible_module_name": "ansible.legacy.copy"});
     if let (Value::Object(want), Value::Object(extra)) = (&mut want, extra) {
-        want.extend(extra);
+        Arc::make_mut(want).extend(Arc::unwrap_or_clone(extra));
     }
     assert_eq!(
-        Value::Object(sub.args.clone()),
+        Value::from(sub.args.clone()),
         want,
         "no controller path in `src`"
     );
@@ -420,7 +421,7 @@ fn remote_src_runs_the_module_alone() {
     let mut plugin = start_copy(&args, &["src".to_string()].into());
     let sub = run(plugin.as_mut(), None);
     assert_eq!(sub.module, "copy");
-    assert_eq!(sub.args, args);
+    assert_eq!(sub.args, Arc::unwrap_or_clone(args));
     assert!(sub.files.is_empty());
     let result = done(
         plugin.as_mut(),
@@ -550,6 +551,6 @@ fn a_failed_sub_task_ends_the_task() {
     let Value::Object(mut want) = failed else {
         unreachable!()
     };
-    want.insert("diff".into(), json!([]));
+    Arc::make_mut(&mut want).insert("diff".into(), json!([]));
     assert_eq!(result, Value::Object(want));
 }

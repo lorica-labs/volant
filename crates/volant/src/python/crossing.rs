@@ -6,6 +6,7 @@
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 
 use crate::value::{Map, Value};
 
@@ -151,7 +152,7 @@ pub(crate) fn args_in(args: &mut Map<String, Value>) {
         && let Some(Value::String(src)) = args.get_mut("src")
         && is_windows_absolute(src)
     {
-        *src = linux_form(src);
+        *src = Arc::new(linux_form(src));
     }
 }
 
@@ -159,11 +160,11 @@ pub(crate) fn args_in(args: &mut Map<String, Value>) {
 fn linux_vars(vars: &mut Map<String, Value>) {
     for name in PATH_VARS {
         match vars.get_mut(name) {
-            Some(Value::String(path)) => *path = linux_form(path),
+            Some(Value::String(path)) => *path = Arc::new(linux_form(path)),
             Some(Value::Array(list)) => {
-                for entry in list {
+                for entry in Arc::make_mut(list).iter_mut() {
                     if let Value::String(path) = entry {
-                        *path = linux_form(path);
+                        *path = Arc::new(linux_form(path));
                     }
                 }
             }

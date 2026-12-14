@@ -6,7 +6,7 @@ use crate::value::Value;
 
 use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};
-use volant_protocol::TaskResult;
+use crate::value::TaskResult;
 
 /// What the reference puts before the sentence of a condition it cannot evaluate.
 pub(in crate::executor) const CONDITIONAL: &str = "Error while evaluating conditional: ";
@@ -108,7 +108,7 @@ fn when_causes(task: &PlayTask, message: &str) -> Option<Value> {
             None,
         )];
         chain.extend(behind);
-        return Some(Value::Array(chain));
+        return Some(Value::from(chain));
     }
     None
 }
@@ -281,7 +281,7 @@ pub(in crate::executor) fn finalization_causes(task: &PlayTask, message: &str) -
         let why = &rest[cut + " failed: ".len()..];
         let action = task.value_origins.get("action");
         let resolved = crate::render::cause(why, splat_at.as_ref(), None);
-        return Some(Value::Array(
+        return Some(Value::from(
             if task.origin.is_some() && task.origin.as_ref() == action {
                 vec![
                     crate::render::lead(&format!("Task failed: {head}")),
@@ -373,7 +373,7 @@ pub(in crate::executor) fn finalization_causes(task: &PlayTask, message: &str) -
     chain.extend(vaulted);
     chain.extend(inner);
     chain.extend(behind);
-    Some(Value::Array(chain))
+    Some(Value::from(chain))
 }
 
 /// The `repr` of the value the refusal to store `reason` was about, when it is that refusal.

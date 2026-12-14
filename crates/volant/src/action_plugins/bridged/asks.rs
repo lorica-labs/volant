@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What each ask of the helper becomes on the host, and what the host answers.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::value::TaskResult;
 use crate::value::{Value, json};
-use volant_protocol::TaskResult;
 use volant_protocol::modules::short_name;
 
 use super::super::wrapper::WRAPPER;
@@ -81,11 +82,11 @@ impl Bridged {
                 };
                 // The plugin runs the module, not the `async_status` action around it.
                 if *module == "async_status" {
-                    args.insert("_volant_module_only".into(), Value::Bool(true));
+                    Arc::make_mut(&mut args).insert("_volant_module_only".into(), Value::Bool(true));
                 }
                 let sub = Sub {
                     module,
-                    args,
+                    args: Arc::unwrap_or_clone(args),
                     files: Vec::new(),
                 };
                 // The ping of a host that is rebooting is the plugin's to retry: a link that
@@ -176,7 +177,7 @@ impl Bridged {
                 Value::Null,
                 |entry| {
                     json!({
-                        "vars": crate::vars::settled(entry).into_owned(),
+                        "vars": crate::vars::settled(entry),
                         "trusted": entry.all_templates_trusted(),
                     })
                 },
@@ -196,7 +197,7 @@ impl Bridged {
             }
             Pending::Module => {
                 self.stale = false;
-                Reply::Value(Value::Object(result.0))
+                Reply::Value(Value::from(result.0))
             }
             Pending::Command => command_reply(&result),
             Pending::PutFile => failure_or(&result, Value::Null),
@@ -213,7 +214,7 @@ impl Bridged {
                         ));
                     }
                     self.tmps.push(path.clone());
-                    Reply::Value(Value::String(path))
+                    Reply::Value(Value::from(path))
                 }
                 Reply::Value(value) => Reply::Error(format!(
                     "failed to create a remote temporary directory: {}",
@@ -274,10 +275,10 @@ impl Bridged {
                             .collect::<Vec<_>>()
                     })
                     .unwrap_or_default();
-                let mut result = TaskResult(map);
+                let mut result = TaskResult(Arc::unwrap_or_clone(map));
                 crate::executor::drop_internal_keys(&mut result);
                 if let Some(Value::Object(facts)) = result.0.get_mut("ansible_facts") {
-                    facts.extend(discovered);
+                    Arc::make_mut(facts).extend(discovered);
                 }
                 for key in raised {
                     result.0.insert(key.into(), Value::Bool(true));

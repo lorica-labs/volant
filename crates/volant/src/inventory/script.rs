@@ -3,6 +3,7 @@
 //! host when it gives no `_meta.hostvars`.
 
 use crate::value::{Map, Value};
+use std::sync::Arc;
 
 use super::{Inventory, InventoryPlugin, ParseCx, PluginError, Source, ini, verify};
 
@@ -50,13 +51,13 @@ impl InventoryPlugin for Script {
             for host in &hosts {
                 let vars = match all.shift_remove(host) {
                     None => Map::new(),
-                    Some(Value::Object(vars)) => vars,
+                    Some(Value::Object(vars)) => Arc::unwrap_or_clone(vars),
                     Some(other) => {
                         return Err(failure(format!(
                             "Invalid data from file, expected dictionary and got:\n\n{}",
                             match other {
                                 Value::String(text) => text,
-                                other => crate::playbook::python_repr(&other),
+                                other => Arc::new(crate::playbook::python_repr(&other)),
                             }
                         )));
                     }
@@ -134,7 +135,7 @@ fn failure(message: String) -> PluginError {
 /// `_meta`'s `hostvars`, which has to be a mapping.
 fn meta_hostvars(meta: &Value) -> Result<Map<String, Value>, PluginError> {
     match meta.get("hostvars") {
-        Some(Value::Object(hostvars)) => Ok(hostvars.clone()),
+        Some(Value::Object(hostvars)) => Ok(Arc::unwrap_or_clone(hostvars.clone())),
         other => Err(failure(format!(
             "Value contains '_meta.hostvars' which is '{}' instead of 'dict'.",
             type_name(other.unwrap_or(&Value::Null))
@@ -228,7 +229,7 @@ fn run(path: &str, args: &[&str]) -> Result<(Map<String, Value>, String), Plugin
             }
             match map.get("_meta").and_then(|m| m.get("profile")) {
                 None => {}
-                Some(Value::String(p)) if p == "inventory_legacy" => {}
+                Some(Value::String(p)) if p.as_str() == "inventory_legacy" => {}
                 Some(Value::String(p)) if p.starts_with("inventory_") => {
                     return Err(decoder(format!("Unknown profile name {}.", py_repr(p))));
                 }
@@ -255,8 +256,10 @@ fn run(path: &str, args: &[&str]) -> Result<(Map<String, Value>, String), Plugin
                 ));
             }
             let mut map = map;
-            map.values_mut().for_each(crate::yaml::escape_strings);
-            Ok((map, stderr.clone()))
+            Arc::make_mut(&mut map)
+                .values_mut()
+                .for_each(crate::yaml::escape_strings);
+            Ok((Arc::unwrap_or_clone(map), stderr.clone()))
         }
         Ok(other) => Err(decoder(format!(
             "Value is '{}' instead of 'dict'.",
@@ -277,8 +280,10 @@ fn host_variables(path: &str, host: &str) -> Result<Map<String, Value>, PluginEr
     }
     match serde_json::from_str::<Value>(&text) {
         Ok(Value::Object(mut vars)) => {
-            vars.values_mut().for_each(crate::yaml::escape_strings);
-            Ok(vars)
+            Arc::make_mut(&mut vars)
+                .values_mut()
+                .for_each(crate::yaml::escape_strings);
+            Ok(Arc::unwrap_or_clone(vars))
         }
         Err(e) => {
             let mut error = with_stderr(
@@ -366,10 +371,10 @@ fn group(
                     ),
                 ));
                 rewritten = true;
-                Map::from_iter([
+                Arc::new(Map::from_iter([
                     ("hosts".to_string(), Value::from(vec![name])),
                     ("vars".to_string(), Value::Object(map)),
-                ])
+                ]))
             }
         }
         other => {
@@ -381,19 +386,19 @@ fn group(
                     type_name(&other)
                 ),
             ));
-            Map::from_iter([("hosts".to_string(), other)])
+            Arc::new(Map::from_iter([("hosts".to_string(), other)]))
         }
     };
     if let Some(listed) = data.get("hosts") {
         let Value::Array(listed) = listed else {
             return Err(wrong("hosts", listed, "list"));
         };
-        for host in listed {
+        for host in listed.iter() {
             let Value::String(host) = host else {
                 return Err(wrong("hosts", host, "str"));
             };
             if !hosts.contains(host) {
-                hosts.push(host.clone());
+                hosts.push(host.to_string());
             }
             into.add_source_host(
                 host,
@@ -408,7 +413,7 @@ fn group(
         let Value::Object(vars) = vars else {
             return Err(wrong("vars", vars, "dict"));
         };
-        for (key, value) in vars {
+        for (key, value) in vars.iter() {
             if key == "ansible_group_priority" {
                 if let Some(p) = ini::priority(value).map_err(failure)? {
                     into.group_mut(name).priority = Some(p);
@@ -429,7 +434,7 @@ fn group(
         let Value::Array(children) = children else {
             return Err(wrong("children", children, "list"));
         };
-        for child in children {
+        for child in children.iter() {
             let Value::String(child) = child else {
                 return Err(wrong("children", child, "str"));
             };

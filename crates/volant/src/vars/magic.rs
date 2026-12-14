@@ -21,16 +21,16 @@ impl VarStore {
         group_names.sort();
         vars.insert(
             "inventory_hostname".to_string(),
-            Value::String(host.to_string()),
+            Value::from(host.to_string()),
         );
-        vars.insert("inventory_hostname_short".to_string(), Value::String(short));
+        vars.insert("inventory_hostname_short".to_string(), Value::from(short));
         vars.insert(
             "group_names".to_string(),
-            serde_json::to_value(group_names).unwrap_or_default(),
+            Value::from(serde_json::to_value(group_names).unwrap_or_default()),
         );
         vars.insert(
             "playbook_dir".to_string(),
-            Value::String(self.playbook_dir.display().to_string()),
+            Value::String(self.playbook_dir.display().to_string().into()),
         );
         // The file the host was read from, as the reference records it on the host.
         let own = self.dynamic.source_of(host);
@@ -39,13 +39,13 @@ impl VarStore {
         if let Some(dir) = dir {
             vars.insert(
                 "inventory_dir".to_string(),
-                Value::String(dir.display().to_string()),
+                Value::String(dir.display().to_string().into()),
             );
         }
         if let Some(file) = file {
             vars.insert(
                 "inventory_file".to_string(),
-                Value::String(file.display().to_string()),
+                Value::String(file.display().to_string().into()),
             );
         }
         if self.runtime_hosts.contains(host) {
@@ -62,7 +62,7 @@ impl VarStore {
         let mut vars = Map::new();
         vars.insert(
             "playbook_dir".to_string(),
-            Value::String(self.playbook_dir.display().to_string()),
+            Value::String(self.playbook_dir.display().to_string().into()),
         );
         self.options_magic(&mut vars);
         vars
@@ -77,7 +77,10 @@ impl VarStore {
     fn build_options_magic(&self) -> Map<String, Value> {
         let mut options = Map::new();
         let vars = &mut options;
-        vars.insert("omit".to_string(), Value::String(omit_token().to_string()));
+        vars.insert(
+            "omit".to_string(),
+            Value::String(omit_token().to_string().into()),
+        );
         vars.insert(
             "ansible_check_mode".to_string(),
             Value::Bool(self.check_mode),
@@ -91,7 +94,7 @@ impl VarStore {
         );
         vars.insert(
             "ansible_config_file".to_string(),
-            self.config_file.clone().map_or(Value::Null, Value::String),
+            self.config_file.clone().map_or(Value::Null, Value::from),
         );
         vars.insert(
             "ansible_run_tags".to_string(),
@@ -104,12 +107,12 @@ impl VarStore {
         // Measured on ansible-core 2.19.12: `--limit h1` makes it `h1`, and a run with no
         // `--limit` leaves it undefined.
         if let Some((pattern, _)) = &self.limit {
-            vars.insert("ansible_limit".to_string(), Value::String(pattern.clone()));
+            vars.insert("ansible_limit".to_string(), Value::from(pattern.clone()));
         }
         vars.insert("ansible_version".to_string(), ansible_version());
         vars.insert(
             "volant_version".to_string(),
-            Value::String(env!("CARGO_PKG_VERSION").to_string()),
+            Value::String(env!("CARGO_PKG_VERSION").to_string().into()),
         );
         options
     }

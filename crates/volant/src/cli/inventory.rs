@@ -298,7 +298,10 @@ fn host_text(
 ) -> anyhow::Result<String> {
     if args.yaml {
         Ok(inventory_yaml(&yaml_node(&Value::Object(
-            sorted_vars(vars_of(host)).into_iter().collect(),
+            sorted_vars(vars_of(host))
+                .into_iter()
+                .collect::<crate::value::Map>()
+                .into(),
         ))))
     } else {
         to_json(&loaded.host_dump(host, vars_of))
@@ -359,7 +362,11 @@ fn yaml_list(
         } else {
             BTreeMap::new()
         };
-        (!vars.is_empty()).then(|| yaml_node(&Value::Object(vars.into_iter().collect())))
+        (!vars.is_empty()).then(|| {
+            yaml_node(&Value::Object(
+                vars.into_iter().collect::<crate::value::Map>().into(),
+            ))
+        })
     };
     inventory.yaml_document(&mut host_vars, &mut groups)
 }

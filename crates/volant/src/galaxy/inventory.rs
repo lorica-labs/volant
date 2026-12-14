@@ -180,8 +180,9 @@ pub fn list(
     let output = Value::Object(
         by_path
             .into_iter()
-            .map(|(p, m)| (p, Value::Object(m)))
-            .collect(),
+            .map(|(p, m)| (p, Value::from(m)))
+            .collect::<Map>()
+            .into(),
     );
     match format {
         "json" => println!("{}", python_dumps(&output)),
@@ -225,7 +226,7 @@ fn python_dumps(value: &Value) -> String {
         Value::Object(map) => {
             let items: Vec<String> = map
                 .iter()
-                .map(|(k, v)| format!("{}: {}", Value::String(k.clone()), python_dumps(v)))
+                .map(|(k, v)| format!("{}: {}", Value::from(k.clone()), python_dumps(v)))
                 .collect();
             format!("{{{}}}", items.join(", "))
         }

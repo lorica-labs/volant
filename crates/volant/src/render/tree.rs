@@ -18,7 +18,7 @@ impl Renderer {
         let Some(dir) = self.tree.clone() else {
             return;
         };
-        let value = crate::value::Value::Object(body);
+        let value = crate::value::Value::from(body);
         let text = if pretty || self.verbosity > 2 {
             ansible_json_indented(&value, 0)
         } else {

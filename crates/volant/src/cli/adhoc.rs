@@ -5,8 +5,8 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
+use crate::value::TaskResult;
 use crate::value::{Map, Value};
-use volant_protocol::TaskResult;
 
 use super::adhoc_options::{deprecated_options, tree_dir};
 use super::adhoc_usage::refuse;
@@ -221,10 +221,10 @@ impl Adhoc {
     pub(super) fn task_origin(&self) -> Origin {
         let mut ds = Map::new();
         ds.insert("action".into(), self.module.clone().into());
-        ds.insert("args".into(), Value::Object(self.args.clone()));
+        ds.insert("args".into(), Value::from(self.args.clone()));
         ds.insert("timeout".into(), self.timeout.into());
         if self.console.is_some() {
-            return Origin::described("<unknown>", &playbook::python_repr(&Value::Object(ds)));
+            return Origin::described("<unknown>", &playbook::python_repr(&Value::from(ds)));
         }
         if !INCLUDES.contains(&self.module.as_str()) {
             ds.insert("async_val".into(), self.background.into());
@@ -232,7 +232,7 @@ impl Adhoc {
         }
         Origin::described(
             &format!("<adhoc {} task>", repr(&self.module)),
-            &playbook::python_repr(&Value::Object(ds)),
+            &playbook::python_repr(&Value::from(ds)),
         )
     }
 
@@ -282,7 +282,7 @@ impl Adhoc {
             "- name: Ansible Ad-Hoc\n  hosts: {}\n  gather_facts: false\n{play_keywords}  tasks:\n  - action: {}\n    args: {}\n{keywords}",
             json(self.pattern.clone().into()),
             json(action.into()),
-            json(Value::Object(args)),
+            json(Value::from(args)),
         );
         let source = match &self.dir {
             Some(_) => self.file().display().to_string(),
@@ -311,10 +311,12 @@ impl Adhoc {
         let mut args = self.args.clone();
         let mut result = Map::from_iter([("changed".to_string(), Value::Bool(false))]);
         if tasks {
-            let file = args.remove("_raw_params").or_else(|| args.remove("file"));
+            let file = args
+                .swap_remove("_raw_params")
+                .or_else(|| args.swap_remove("file"));
             result.insert("include".into(), file.unwrap_or(Value::Null));
         }
-        result.insert("include_args".into(), Value::Object(args));
+        result.insert("include_args".into(), Value::from(args));
         Some(result)
     }
 
@@ -395,7 +397,7 @@ fn module_args(module: &str, raw: &str) -> Result<Map<String, Value>, (i32, Stri
 
 /// Python's `repr` of a string.
 fn repr(text: &str) -> String {
-    playbook::python_repr(&Value::String(text.to_string()))
+    playbook::python_repr(&Value::from(text.to_string()))
 }
 
 mod settle;

@@ -75,8 +75,8 @@ pub(super) fn parse(text: &[u8], cut: bool) -> Result<Recording, String> {
             "the recording is format {format}, and this Volant reads format {FORMAT} at most"
         ));
     }
-    let header: Header =
-        serde_json::from_value(head).map_err(|e| format!("line 1 is not a header: {e}"))?;
+    let header: Header = serde_json::from_value(serde_json::Value::from(head))
+        .map_err(|e| format!("line 1 is not a header: {e}"))?;
     let events = lines
         .map(|(n, line)| {
             let event: Value = serde_json::from_str(line)

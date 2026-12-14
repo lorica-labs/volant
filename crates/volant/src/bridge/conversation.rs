@@ -2,6 +2,7 @@
 //! One request to a helper and its answer, read frame by frame.
 
 use std::fmt;
+use std::sync::Arc;
 use std::time::Instant;
 
 use crate::value::{Value, json};
@@ -148,7 +149,7 @@ fn outcome(mut reply: Value) -> Result<Value, BridgeError> {
     }
     // The deprecations a plugin raised while it ran, for the result of the task under way.
     if let Some(Value::Array(said)) = reply.get_mut("deprecations") {
-        crate::playbook::note_shown_deprecations(std::mem::take(said));
+        crate::playbook::note_shown_deprecations(std::mem::take(Arc::make_mut(said)));
     }
     match reply.get_mut("value") {
         Some(value) => Ok(value.take()),

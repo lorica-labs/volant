@@ -70,7 +70,7 @@ impl Ask {
         };
         let maybe_text = |key: &str| match ask.get(key) {
             None | Some(Value::Null) => Ok(None),
-            Some(Value::String(value)) => Ok(Some(value.clone())),
+            Some(Value::String(value)) => Ok(Some(value.to_string())),
             Some(_) => Err(format!("{key} is not text")),
         };
         Ok(match ask.get("op").and_then(Value::as_str) {
@@ -87,7 +87,7 @@ impl Ask {
                         .iter()
                         .map(|pair| match pair.as_array().map(Vec::as_slice) {
                             Some([Value::String(arg), Value::String(path)]) => {
-                                Ok((arg.clone(), PathBuf::from(path)))
+                                Ok((arg.to_string(), PathBuf::from(path.as_str())))
                             }
                             _ => Err("a staged file is not an argument and a path".to_string()),
                         })
@@ -145,7 +145,7 @@ impl Reply {
     pub(super) fn to_json(&self) -> Value {
         match self {
             // Not `json!`, which serializes `value` again and refuses a `NaN` in it.
-            Reply::Value(value) => Value::Object(crate::value::Map::from_iter([(
+            Reply::Value(value) => Value::from(crate::value::Map::from_iter([(
                 "value".to_string(),
                 value.clone(),
             )])),

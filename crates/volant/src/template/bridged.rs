@@ -242,8 +242,7 @@ fn hostvars(state: &State) -> Option<Map<String, crate::value::Value>> {
         hosts
             .iter()
             .map(|(host, entry)| {
-                let mut vars =
-                    crate::value::Value::Object(crate::vars::settled(entry).into_owned());
+                let mut vars = crate::value::Value::from(crate::vars::settled(entry).into_owned());
                 // `group_names` is a magic variable the entry does not carry: the groups that
                 // hold the host, `all` aside, sorted, as `hostvars[host]` answers it.
                 if let (crate::value::Value::Object(map), Some(groups)) = (&mut vars, groups)
@@ -260,7 +259,7 @@ fn hostvars(state: &State) -> Option<Map<String, crate::value::Value>> {
                         .map(|(name, _)| name)
                         .collect();
                     names.sort();
-                    map.insert("group_names".into(), crate::value::json!(names));
+                    Arc::make_mut(map).insert("group_names".into(), crate::value::json!(names));
                 }
                 (
                     host.clone(),
@@ -352,13 +351,13 @@ fn to_json(kind: PluginKind, name: &str, value: &Value) -> Result<crate::value::
                     to_json(kind, name, &value.get_item(&key)?)?,
                 );
             }
-            return Ok(crate::value::Value::Object(out));
+            return Ok(crate::value::Value::from(out));
         }
         return value
             .try_iter()?
             .map(|item| to_json(kind, name, &item))
-            .collect::<Result<_, _>>()
-            .map(crate::value::Value::Array);
+            .collect::<Result<Vec<_>, _>>()
+            .map(crate::value::Value::from);
     }
     super::bigint::to_json(value).map_err(|err| {
         raise(format!(

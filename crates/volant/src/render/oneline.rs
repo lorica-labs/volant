@@ -2,8 +2,9 @@
 //! The `-o` output: the `oneline` callback of ansible-core 2.19.12.
 
 use std::io::Write;
+use std::sync::Arc;
 
-use volant_protocol::TaskResult;
+use crate::value::TaskResult;
 
 use super::recap_json::{ansible_json_indented, dumps_indented};
 use super::result::{MODULE_NO_JSON, rc_text, verbose_always};
@@ -30,7 +31,7 @@ impl Renderer {
         // `indent=0` puts every key on a line of its own and the callback joins them again. A
         // result that asks for the pretty form, or `-vvv`, gets four spaces, which stay.
         let json = |body: crate::value::Map<String, crate::value::Value>| {
-            let value = crate::value::Value::Object(body);
+            let value = crate::value::Value::from(body);
             if verbose_always(result, censored) || self.verbosity > 2 {
                 ansible_json_indented(&value, 0).replace('\n', "")
             } else {
@@ -74,7 +75,7 @@ impl Renderer {
     fn exception_note(&self, exception: &crate::value::Value) -> String {
         let text = match exception {
             crate::value::Value::String(text) => text.clone(),
-            other => crate::playbook::python_repr(other),
+            other => Arc::new(crate::playbook::python_repr(other)),
         };
         if self.verbosity < 3 {
             let last = text.trim().rsplit('\n').next().unwrap_or_default();

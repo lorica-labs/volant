@@ -9,8 +9,8 @@
 
 use std::io;
 
+use crate::value::{FromAgent, TaskResult};
 use volant_protocol::shape::{self, Head};
-use volant_protocol::{FromAgent, TaskResult};
 
 /// The longest frame of a message that is not a task result.
 const MAX_MESSAGE_LEN: usize = 1024 * 1024;

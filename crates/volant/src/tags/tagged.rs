@@ -67,7 +67,7 @@ impl FromIterator<(String, Value)> for Tagged {
 
 impl<'a> IntoIterator for &'a Tagged {
     type Item = (&'a String, &'a Value);
-    type IntoIter = serde_json::map::Iter<'a>;
+    type IntoIter = indexmap::map::Iter<'a, String, Value>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.values.iter()
@@ -255,7 +255,7 @@ impl Tagged {
         let merged = match (crate::vars::hash_merge(), self.values.get(name), value) {
             (true, Some(old @ Value::Object(old_map)), Value::Object(fresh)) => {
                 let tree = super::merge(self.tags.get(name), tree, old, value);
-                Some((Value::Object(crate::vars::merge_hash(old_map, fresh)), tree))
+                Some((Value::from(crate::vars::merge_hash(old_map, fresh)), tree))
             }
             _ => None,
         };

@@ -401,7 +401,7 @@ pub(crate) fn resolved_from(asked: &str, value: &Value) -> anyhow::Result<Resolv
             Value::Null => None,
             Value::Array(pair) => match pair.as_slice() {
                 [Value::String(name), Value::String(version)] => {
-                    Some((name.clone(), version.clone()))
+                    Some((name.to_string(), version.to_string()))
                 }
                 _ => bail!(
                     "the python helper named the collection of '{asked}' as {pair:?}, not as a name and a version"

@@ -3,9 +3,9 @@
 //! `tests/scenarios`, and the module index's own consistency.
 
 use rstest::rstest;
-use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use volant::template::Templar;
+use volant::value::{Map, Value};
 use volant::yaml;
 
 #[path = "common/compare.rs"]
@@ -49,7 +49,7 @@ fn expected() -> Vec<Value> {
 fn same_key_order(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Array(x), Value::Array(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|(a, b)| same_key_order(a, b))
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| same_key_order(a, b))
         }
         (Value::Object(x), Value::Object(y)) => {
             x.len() == y.len()
@@ -120,7 +120,7 @@ fn every_golden_case_matches_the_reference() {
             if let Some(when) = case.get("when").and_then(Value::as_str) {
                 templar
                     .condition(when, vars)
-                    .map(|ok| ok.then(|| Value::String("ran".into())))
+                    .map(|ok| ok.then(|| Value::from("ran")))
                     .map_err(|e| e.to_string())
             } else {
                 let text = case["template"].as_str().expect("template is a string");
@@ -136,7 +136,7 @@ fn every_golden_case_matches_the_reference() {
             entry.get("result"),
         ) {
             (Err(_), Some(_), _, _) | (Ok(None), _, Some(_), _) => Ok(()),
-            (Ok(Some(v)), None, None, Some(want)) if same(v, want) => Ok(()),
+            (Ok(Some(v)), None, None, Some(want)) if same(&v.into(), &want.into()) => Ok(()),
             _ => Err(format!(
                 "{case}\n  reference: {}\n  ours: {ours:?}",
                 serde_json::to_string(&entry).unwrap()
@@ -176,7 +176,7 @@ fn our_yaml_loading_of_vars_matches_the_reference() {
         };
         let ours = yaml::to_json(vars).expect("vars convert to JSON");
         let want = entry["case"]["vars"].clone();
-        if !same(&ours, &want) {
+        if !same(&(&ours).into(), &(&want).into()) {
             failures.push(format!("{case:?}\n  reference: {want}\n  ours: {ours}"));
         } else if !same_key_order(&ours, &want) {
             failures.push(format!(
@@ -969,7 +969,7 @@ fn inventory_matches_the_reference() {
         // The fixture now sets them, so the comparison has something to fail on.
         for (k, v) in want.as_object().unwrap() {
             match got.get(k) {
-                Some(ours) if same(ours, v) => {}
+                Some(ours) if same(&ours.into(), &v.into()) => {}
                 other => failures.push(format!("{host}.{k}: reference {v}, ours {other:?}")),
             }
         }
@@ -977,7 +977,7 @@ fn inventory_matches_the_reference() {
     for (group, want) in expected["groups"].as_object().unwrap() {
         let mut got = inv.groups().get(group).cloned().unwrap_or_default();
         got.sort();
-        if serde_json::to_value(&got).unwrap() != *want {
+        if volant::value::to_value(&got).unwrap() != *want {
             failures.push(format!("group {group}: reference {want}, ours {got:?}"));
         }
     }
@@ -986,7 +986,7 @@ fn inventory_matches_the_reference() {
         // takes its name afresh: a fresh copy of the inventory for each.
         let res = inv.clone().resolve(pattern);
         let got: Vec<&str> = res.hosts.iter().map(|h| h.name.as_str()).collect();
-        if serde_json::to_value(&got).unwrap() != want["hosts"] {
+        if volant::value::to_value(&got).unwrap() != want["hosts"] {
             failures.push(format!(
                 "pattern {pattern}: reference {}, ours {got:?}",
                 want["hosts"]
@@ -1017,7 +1017,7 @@ fn inventory_matches_the_reference() {
     let homonym_inv = volant::inventory::Inventory::load(&homonym_path).unwrap();
     let homonym_res = homonym_inv.resolve("same");
     let homonym_got: Vec<&str> = homonym_res.hosts.iter().map(|h| h.name.as_str()).collect();
-    if serde_json::to_value(&homonym_got).unwrap() != expected["homonym"]["hosts"] {
+    if volant::value::to_value(&homonym_got).unwrap() != expected["homonym"]["hosts"] {
         failures.push(format!(
             "homonym pattern same: reference {}, ours {homonym_got:?}",
             expected["homonym"]["hosts"]

@@ -5,6 +5,7 @@
 //! raises on the first group it finds broken, so each adds at most one error.
 
 use crate::value::{Map, Value};
+use std::sync::Arc;
 
 use crate::executor::prepare::display;
 use crate::template::truthy;
@@ -32,7 +33,7 @@ fn count_terms(term: &Value, params: &Map<String, Value>) -> usize {
 /// The items `for x in term` walks: a list's items, a string's characters.
 fn items(term: &Value) -> Vec<Value> {
     match term {
-        Value::Array(items) => items.clone(),
+        Value::Array(items) => Arc::unwrap_or_clone(items.clone()),
         Value::String(s) => s.chars().map(|c| Value::from(c.to_string())).collect(),
         _ => Vec::new(),
     }
@@ -79,13 +80,15 @@ pub(super) fn required(
 ) -> Vec<String> {
     let groups = |key| match option.get(key) {
         Some(Value::Array(groups)) => groups.clone(),
-        _ => Vec::new(),
+        _ => Arc::new(Vec::new()),
     };
-    let together = groups("required_together").into_iter().find(|term| {
-        let counts: Vec<usize> = items(term).iter().map(|f| count_terms(f, params)).collect();
-        counts.iter().any(|&c| c > 0) && counts.contains(&0)
-    });
-    let one_of = groups("required_one_of")
+    let together = Arc::unwrap_or_clone(groups("required_together"))
+        .into_iter()
+        .find(|term| {
+            let counts: Vec<usize> = items(term).iter().map(|f| count_terms(f, params)).collect();
+            counts.iter().any(|&c| c > 0) && counts.contains(&0)
+        });
+    let one_of = Arc::unwrap_or_clone(groups("required_one_of"))
         .into_iter()
         .find(|term| count_terms(term, params) == 0);
     let found = [

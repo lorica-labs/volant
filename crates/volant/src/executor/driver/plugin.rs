@@ -4,9 +4,10 @@
 use std::path::Path;
 use std::time::Duration;
 
+use crate::value::TaskResult;
 use crate::value::Value;
 use tokio::sync::mpsc;
-use volant_protocol::{BatchOutcome, TaskResult};
+use volant_protocol::BatchOutcome;
 
 use super::super::RunOptions;
 use super::super::coordinator::Event;

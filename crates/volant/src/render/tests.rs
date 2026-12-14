@@ -2,10 +2,10 @@
 use super::excerpt::annotated_lines;
 use super::*;
 use crate::stats::{CustomStats, Outcome, Stats};
+use crate::value::TaskResult;
 use crate::value::json;
 use rstest::rstest;
 use std::sync::{Arc, Mutex};
-use volant_protocol::TaskResult;
 
 struct Shared(Arc<Mutex<Vec<u8>>>);
 impl Write for Shared {
@@ -526,7 +526,7 @@ fn the_banner_arguments_follow_the_task() {
 #[test]
 fn a_large_body_is_dumped_into_a_buffer_its_size() {
     let lines: Vec<crate::value::Value> = (0..100_000)
-        .map(|n| crate::value::Value::String(format!("line {n} of the output of a command")))
+        .map(|n| crate::value::Value::from(format!("line {n} of the output of a command")))
         .collect();
     let body = crate::value::json!({"stdout_lines": lines, "rc": 0, "changed": false});
     for text in [ansible_json(&body), ansible_json_indented(&body, 0)] {

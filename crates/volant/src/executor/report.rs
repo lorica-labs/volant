@@ -154,7 +154,7 @@ pub(super) async fn report_task(
         || (raised.is_some() && !task.ignores_errors());
     let any_failed = results.iter().any(|(_, r)| r.is_failed_among(decided));
     let aggregate = (is_loop && raised.is_none())
-        .then(|| aggregate(task, &results, labels, dump, any_failed, censored));
+        .then(|| aggregate(task, &results, dump, any_failed, censored));
     // The result the debugger judges: the task's own, or the loop's aggregate.
     let judged = match &aggregate {
         Some((aggregate, _)) => Some(classify_as(
@@ -397,7 +397,6 @@ pub(super) async fn report_task(
 fn aggregate(
     task: &PlayTask,
     results: &[(Option<Value>, TaskResult)],
-    labels: &[Option<String>],
     dump: Dump,
     any_failed: bool,
     censored: bool,
@@ -413,8 +412,6 @@ fn aggregate(
             if let Some(items) = m.swap_remove("results") {
                 m.insert(crate::render::LOOP_RESULTS.into(), items);
             }
-            // The label each item showed, which a rescue reads as `_ansible_item_label`.
-            m.insert(super::run::ITEM_LABELS.into(), crate::value::json!(labels));
             TaskResult(m)
         }
         _ => TaskResult::default(),
@@ -447,6 +444,14 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
 /// [`without_error`] in place.
 pub(super) fn strip_error(r: &mut TaskResult) {
     r.0.swap_remove(ERROR_KEY);
+    // A module's result is registered with `ansible_parsed` and shown without it: ansible-core
+    // 2.22 exports the key everywhere but to the callbacks.
+    if let Some(parsed) = r.0.swap_remove(crate::executor::run::PARSED_KEY) {
+        r.0.insert("ansible_parsed".into(), parsed);
+    }
+    // `changed` and `failed` are always exported to what is registered, a skip's included.
+    r.0.entry("changed".into()).or_insert(Value::Bool(false));
+    r.0.entry("failed".into()).or_insert(Value::Bool(false));
     r.0.retain(|k, _| {
         !k.starts_with("_ansible_")
             && (!k.starts_with("_volant_") || k == crate::template::unknown::CENSORED)
@@ -454,19 +459,7 @@ pub(super) fn strip_error(r: &mut TaskResult) {
     // `strip_internal_keys` goes all the way down: measured on ansible-core 2.19.12, a registered
     // `gather_facts` result holds no `_ansible_facts_gathered` in its `ansible_facts`.
     for value in r.0.values_mut() {
-        strip_internal(value);
-    }
-}
-
-/// The `_ansible_` keys of every mapping inside `value`, taken out.
-pub(super) fn strip_internal(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            Arc::make_mut(map).retain(|k, _| !k.starts_with("_ansible_"));
-            Arc::make_mut(map).values_mut().for_each(strip_internal);
-        }
-        Value::Array(items) => Arc::make_mut(items).iter_mut().for_each(strip_internal),
-        _ => {}
+        crate::vars::strip_internal_keys(value);
     }
 }
 

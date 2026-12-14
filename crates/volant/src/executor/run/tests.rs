@@ -2380,7 +2380,7 @@ async fn a_package_task_runs_the_module_its_manager_names() {
     // Measured: the task registers the module's result as it is.
     assert_eq!(
         Value::from(result.0),
-        json!({"cache_updated": false, "changed": false})
+        json!({"cache_updated": false, "changed": false, "_volant_parsed": true})
     );
 }
 
@@ -2536,7 +2536,7 @@ async fn a_yum_task_runs_the_dnf_module() {
         );
         assert_eq!(
             Value::from(ran.expect("the item finished").0),
-            json!({"changed": true, "msg": "installed", "rc": 0}),
+            json!({"changed": true, "msg": "installed", "rc": 0, "_volant_parsed": true}),
             "{spelling}"
         );
     }
@@ -2595,7 +2595,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             let result = ran.expect("the item finished");
             assert_eq!(
                 Value::from(result.0.clone()),
-                json!({"ansible_facts": {"pkg_mgr": answer}, "changed": false, "results": []}),
+                json!({"ansible_facts": {"pkg_mgr": answer}, "changed": false, "results": [], "_volant_parsed": true}),
                 "{answer}"
             );
             let mut store = one_host_store();
@@ -2644,7 +2644,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
         );
         assert_eq!(
             Value::from(ran.expect("the item finished").0),
-            json!({"ansible_facts": {"pkg_mgr": "dnf"}, "changed": true})
+            json!({"ansible_facts": {"pkg_mgr": "dnf"}, "changed": true, "_volant_parsed": true})
         );
 
         // Gathered facts that name a backend ask nothing, and the result carries nothing more
@@ -2681,7 +2681,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             );
             assert_eq!(
                 Value::from(ran.expect("the item finished").0),
-                json!({"changed": false})
+                json!({"changed": false, "_volant_parsed": true})
             );
         }
     }
@@ -4158,7 +4158,7 @@ fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
     let seen = store.for_host("h1", &crate::vars::Scope::default());
     assert_eq!(
         seen["s"],
-        json!({"changed": false, "stat": {"exists": true}})
+        json!({"changed": false, "failed": false, "stat": {"exists": true}})
     );
     let buf = Arc::new(Mutex::new(Vec::new()));
     let mut out = crate::render::Renderer::with_writer(Box::new(Sink(buf.clone())), false, 79, 3);
@@ -4200,7 +4200,7 @@ fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
 fn a_module_s_warnings_stay_on_its_registered_result() {
     let warned = || {
         TaskResult(vars(
-            json!({"changed": false, "msg": "done", "warnings": ["probe warning"]}),
+            json!({"changed": false, "failed": false, "msg": "done", "warnings": ["probe warning"]}),
         ))
     };
     let mut store = one_host_store();
@@ -4213,7 +4213,7 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
     record_registered(&mut store, &t, &["h1".to_string()], &results, &warnings);
     assert_eq!(
         seen(&mut store),
-        json!({"changed": false, "msg": "done", "warnings": ["probe warning"]})
+        json!({"changed": false, "failed": false, "msg": "done", "warnings": ["probe warning"]})
     );
     assert!(
         results[0].1.0.get("warnings").is_none(),

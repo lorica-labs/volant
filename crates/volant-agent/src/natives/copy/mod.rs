@@ -317,7 +317,7 @@ fn validate_src(request: &Request, validate: &str, clock: Clock) -> Result<(), S
             fail.insert("rc".into(), errno.into());
             fail.insert("stdout".into(), "".into());
             fail.insert("stderr".into(), "".into());
-            fail.insert("cmd".into(), argv.join(" ").into());
+            fail.insert("cmd".into(), serde_json::json!(argv));
             Err(Stop::Fail(fail))
         }
     }

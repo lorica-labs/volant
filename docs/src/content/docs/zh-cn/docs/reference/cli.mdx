@@ -184,7 +184,7 @@ volant --version
 </Option>
 
 <Option name="-v" id="verbose">
-  对成功的 task 也显示模块结果。可以重复使用，就像 Ansible 的 `-vvv`。结果中的 `invocation` 键（模块收到的参数）只有从 `-vvv` 起才会出现。在 `-vvvv` 下，运行还会打印它收到的每个选项、它加载的插件，以及它运行的 `ssh` 命令。
+  对成功的 task 也显示模块结果。可以重复使用，就像 Ansible 的 `-vvv`。结果在任何级别都不带 `invocation` 键（模块收到的参数）：ansible-core 2.22 默认不再添加它。在 `-vvvv` 下，运行还会打印它收到的每个选项、它加载的插件，以及它运行的 `ssh` 命令。
 </Option>
 
 <Option name="--no-color" config="[defaults] nocolor" env="ANSIBLE_NOCOLOR">

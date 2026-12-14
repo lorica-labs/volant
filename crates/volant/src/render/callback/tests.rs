@@ -203,7 +203,7 @@ fn the_json_callback_prints_one_document_at_the_recap() {
     let tasks = play["tasks"].as_array().unwrap();
     assert_eq!(
         tasks[0]["hosts"]["h1"],
-        json!({"msg": "héllo", "action": "debug", "_ansible_no_log": false})
+        json!({"msg": "héllo", "changed": false, "action": "debug"})
     );
     assert_eq!(
         tasks[1]["hosts"]["h1"],
@@ -213,7 +213,6 @@ fn the_json_callback_prints_one_document_at_the_recap() {
             "results": [{
                 "item": "a",
                 "_ansible_item_label": "a",
-                "_ansible_no_log": false,
                 "_ansible_verbose_always": true
             }]
         })
@@ -275,10 +274,10 @@ fn the_json_document_carries_outcomes_stats_and_custom_stats() {
         hosts["h1"],
         json!({
             "msg": "boom",
+            "changed": false,
             "failed": true,
             "exception": "(traceback unavailable)",
-            "action": "ansible.builtin.fail",
-            "_ansible_no_log": false
+            "action": "ansible.builtin.fail"
         })
     );
     assert_eq!(hosts["h2"]["skipped"], true);

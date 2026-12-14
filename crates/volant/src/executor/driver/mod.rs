@@ -277,7 +277,7 @@ pub(super) async fn drive_host(
                         failed_task_value(task, rendered::failed_view(step, &templar, &store));
                     let mut vars = store.lock().expect("vars lock");
                     vars.set_host_fact(&name, "ansible_failed_task", failed);
-                    let failed = failed_result_value(task, &result);
+                    let failed = failed_result_value(&result);
                     vars.set_host_fact(&name, "ansible_failed_result", failed);
                 }
                 let Some(next) = driver.enter_rescue(&c, index, id).await else {

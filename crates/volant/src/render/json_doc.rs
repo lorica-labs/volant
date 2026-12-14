@@ -99,8 +99,8 @@ impl JsonDoc {
 
     /// What one host's result adds: the result as the task handed it over, censored under
     /// `no_log`, its items back under `results`, `failed` or `skipped` set by how it ended, and
-    /// the action. A loop's aggregate carries no `_ansible_no_log` of its own; each item does,
-    /// with its label.
+    /// the action. A loop's aggregate carries no `_ansible_no_log` of its own, nor does an item
+    /// whose output is shown; each item carries its label, and neither `failed` nor `skipped`.
     fn host_result(&self, outcome: Outcome, result: &TaskResult, censored: bool) -> Value {
         let mut body = if censored {
             censored_body(result)
@@ -110,6 +110,7 @@ impl JsonDoc {
         let items = result.0.get(LOOP_RESULTS).filter(|_| !censored).cloned();
         // The reference's `TaskResult` drops both; the callback sets the one that is true.
         body.retain(|k, _| !k.starts_with("_volant_") && k != "failed" && k != "skipped");
+        body.entry("changed".into()).or_insert(Value::Bool(false));
         match items {
             Some(Value::Array(items)) => {
                 let debug = self.action.rsplit('.').next() == Some("debug");
@@ -118,9 +119,10 @@ impl JsonDoc {
                     .map(|item| match item {
                         Value::Object(mut item) => {
                             let label = item.get("item").cloned().unwrap_or(Value::Null);
-                            Arc::make_mut(&mut item).insert("_ansible_item_label".into(), label);
-                            Arc::make_mut(&mut item)
-                                .insert("_ansible_no_log".into(), Value::Bool(false));
+                            let inner = Arc::make_mut(&mut item);
+                            inner.swap_remove("failed");
+                            inner.swap_remove("skipped");
+                            inner.insert("_ansible_item_label".into(), label);
                             if debug {
                                 Arc::make_mut(&mut item)
                                     .insert("_ansible_verbose_always".into(), Value::Bool(true));
@@ -133,9 +135,11 @@ impl JsonDoc {
                     .into();
                 body.insert("results".into(), Value::Array(items));
             }
-            _ => {
-                body.insert("_ansible_no_log".into(), Value::Bool(censored));
+            // ansible-core 2.22 exports the key only when it is set.
+            _ if censored => {
+                body.insert("_ansible_no_log".into(), Value::Bool(true));
             }
+            _ => {}
         }
         match outcome {
             Outcome::Failed | Outcome::Rescued | Outcome::Ignored => {
@@ -278,4 +282,23 @@ impl Renderer {
         doc.finish(stats, custom);
         true
     }
+}
+
+/// A loop's items as a callback is handed them: ansible-core 2.22 drops `failed` and `skipped`
+/// from each, not only from the task's own result.
+pub(super) fn callback_items(items: &Value) -> Value {
+    let Value::Array(list) = items else {
+        return items.clone();
+    };
+    let shown = list.iter().map(|item| match item {
+        Value::Object(map) => {
+            let mut map = map.clone();
+            let inner = Arc::make_mut(&mut map);
+            inner.swap_remove("failed");
+            inner.swap_remove("skipped");
+            Value::Object(map)
+        }
+        other => other.clone(),
+    });
+    Value::Array(shown.collect::<Vec<_>>().into())
 }

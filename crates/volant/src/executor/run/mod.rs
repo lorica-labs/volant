@@ -9,6 +9,7 @@ mod channel;
 mod conditions;
 mod controller;
 mod deprecation;
+mod exported;
 mod failed;
 mod include_vars;
 mod interpreter;
@@ -33,7 +34,8 @@ pub(super) use batch::{first_batch_id, run_agent_batch};
 pub(super) use channel::Relinker;
 pub(crate) use controller::utc_timestamp;
 pub(super) use controller::{interrupted, pause_lines};
-pub(super) use failed::{FailedView, ITEM_LABELS, failed_result_value, failed_task_value};
+pub(crate) use exported::PARSED_KEY;
+pub(super) use failed::{FailedView, failed_result_value, failed_task_value};
 pub(super) use interpreter::{
     Asked, DISCOVERED_INTERPRETER, Fallback, Found, action_fqcn, asked_interpreter,
     discovers_interpreter, discovery_due, fallback, legacy_discovery, python_for,

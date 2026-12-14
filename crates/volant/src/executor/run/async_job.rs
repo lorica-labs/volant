@@ -264,14 +264,24 @@ pub(in crate::executor) async fn poll_job(
                 "async task did not complete within the requested time - {}s",
                 task.async_val
             ));
-            // The status as the action plugin answered it, before the executor's `changed`
-            // default the agent adds: measured, the reference's `async_result` has none.
+            // The status as ansible-core 2.22 hands it on, whole: its own fields set, and
+            // `ansible_parsed` taken off.
             let mut status = last.map(|status| status.0).unwrap_or_default();
-            if status.get("changed") == Some(&Value::Bool(false)) {
-                status.swap_remove("changed");
+            status.swap_remove(super::PARSED_KEY);
+            for (key, value) in [
+                ("changed", Value::Bool(false)),
+                ("failed", Value::Bool(false)),
+                ("deprecations", Value::Array(Vec::new().into())),
+                ("warnings", Value::Array(Vec::new().into())),
+            ] {
+                status.entry(key.into()).or_insert(value);
             }
             failed.0.insert("async_result".into(), Value::from(status));
             failed.0.insert("changed".into(), Value::Bool(false));
+            // The executor's own failure raised nothing: no error is shown for it.
+            failed
+                .0
+                .insert(crate::render::NO_BLOCK_KEY.into(), Value::Bool(true));
             failed
         }
     };

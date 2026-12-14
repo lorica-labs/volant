@@ -42,6 +42,7 @@ pub(in crate::executor) fn finish(
     if let Some(message) = &item.label_raised {
         r = label_raised_result(task, message);
     }
+    super::exported::drop_unset(&mut r);
     r
 }
 

@@ -184,7 +184,7 @@ Ces options lisent les playbooks puis s'arrêtent. Elles ne se connectent jamais
 </Option>
 
 <Option name="-v" id="verbose">
-  Affiche aussi les résultats de module pour les tâches réussies. Répétable, comme le `-vvv` d'Ansible. Un résultat ne porte sa clé `invocation`, les arguments que le module a reçus, qu'à partir de `-vvv`. À `-vvvv`, l'exécution affiche aussi chaque option qu'elle a reçue, les plugins qu'elle charge et les commandes `ssh` qu'elle lance.
+  Affiche aussi les résultats de module pour les tâches réussies. Répétable, comme le `-vvv` d'Ansible. Un résultat ne porte la clé `invocation`, les arguments que le module a reçus, à aucun niveau : ansible-core 2.22 ne l'ajoute plus par défaut. À `-vvvv`, l'exécution affiche aussi chaque option qu'elle a reçue, les plugins qu'elle charge et les commandes `ssh` qu'elle lance.
 </Option>
 
 <Option name="--no-color" config="[defaults] nocolor" env="ANSIBLE_NOCOLOR">

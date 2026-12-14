@@ -9,7 +9,7 @@ use volant_protocol::modules::{COMMAND, arg_bool};
 
 use super::{Context, Module, Run};
 #[cfg(unix)]
-use crate::natives::common::{clean_args, popen_error};
+use crate::natives::common::popen_error;
 
 pub const MODULE: Module = Module {
     spec: &COMMAND,
@@ -195,14 +195,14 @@ fn chdir_failure(cmd: Value, dir: &str, err: &std::io::Error) -> TaskResult {
 }
 
 /// A program that would not start, as the reference reports `Popen` raising: `rc` is the errno,
-/// `cmd` is the words after expansion, quoted and joined into one string, and the cause is in the
-/// `exception`. A shell line is the `executable -c line` that was started.
+/// `cmd` is the list of words after expansion (ansible-core 2.22 no longer joins them), and the
+/// cause is in the `exception`. A shell line is the `executable -c line` that was started.
 #[cfg(unix)]
 fn exec_failure(argv: &[String], err: &std::io::Error) -> TaskResult {
     let errno = err.raw_os_error().unwrap_or(libc::EIO);
     let words: Vec<&str> = argv.iter().map(String::as_str).collect();
     let mut result = Map::new();
-    result.insert("cmd".into(), json!(clean_args(&words)));
+    result.insert("cmd".into(), json!(words));
     result.insert("rc".into(), json!(errno));
     result.insert("msg".into(), json!("Error executing command."));
     for key in ["stdout", "stderr"] {

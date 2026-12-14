@@ -118,6 +118,10 @@ pub(super) async fn send_batch<C: AgentChannel>(
                 }
                 if let Some(slot) = received.get_mut(index) {
                     drop_internal_keys(&mut result);
+                    super::exported::mark_parsed(
+                        &mut result,
+                        modules.get(index).map_or("", String::as_str),
+                    );
                     add_output_lines(&mut result);
                     summarise_exception(&mut result);
                     super::deprecation::register_deprecations(&mut result);

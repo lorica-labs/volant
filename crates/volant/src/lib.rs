@@ -66,6 +66,7 @@ pub mod template;
 pub(crate) mod testing;
 pub mod transport;
 pub(crate) mod union_cache;
+pub mod value;
 pub(crate) mod vars;
 pub(crate) mod vault;
 pub mod wsl;

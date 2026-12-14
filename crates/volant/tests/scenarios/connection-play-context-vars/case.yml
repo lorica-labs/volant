@@ -1,0 +1,6 @@
+# The connection variables ansible-core adds to a task's variables when the inventory sets none:
+# from the play's and the task's `connection`, `-c`, `-T`, `-u` and the defaults, a delegate's
+# own for a delegated task, and kept out of `vars` and `hostvars`. No task connects.
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-i, inv.ini, -c, local, -T, "25", -u, bob, play.yml]

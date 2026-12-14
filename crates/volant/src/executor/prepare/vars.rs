@@ -205,7 +205,7 @@ pub(in crate::executor) fn merged_vars(
 
 /// Lists `name` under [`crate::template::NOT_IN_VARS`]: a variable the engine set that the
 /// reference's `vars` does not hold.
-fn apart_from_vars(vars: &mut HostVars, name: &str) {
+pub(super) fn apart_from_vars(vars: &mut HostVars, name: &str) {
     let mut names = match vars.get(crate::template::NOT_IN_VARS) {
         Some(Value::Array(names)) => names.clone(),
         _ => Vec::new(),

@@ -1,5 +1,5 @@
 ---
-sourceHash: 3921d38a548f
+sourceHash: 764762256aa7
 title: Rangfolge und Facts
 description: Welche Quelle gewinnt, wenn zwei dieselbe Variable definieren, die magischen Variablen und wie Facts gesammelt, benannt und zwischengespeichert werden.
 ---
@@ -58,7 +58,7 @@ Eine feste Menge magischer Variablen liegt über der Sicht jedes Hosts und gewin
 | `ansible_index_var` | In einer Schleife mit `index_var` der Name dieser Variablen. Das registrierte Ergebnis jedes Elements enthält beide. |
 | `playbook_dir`, `inventory_dir`, `inventory_file` | Pfade des aktuellen Laufs. |
 | `omit` | Der Platzhalter, der ein Modulargument weglässt. |
-| `vars` | Alle Variablen dieses Hosts, nach Namen gelesen. `vars['a']`, `vars[name]` und `vars.get('a')` rendern ein Template, das die Variable enthält, wie `{{ a }}`. `omit` gehört nicht dazu. Es enthält auch `environment`, die `environment`-Ebenen des Tasks wie geschrieben, die äußerste zuerst, und listet `ansible_playbook_python`. `ansible_host` und `ansible_search_path` gehören nicht dazu, wie in ansible-core, und die Liste seiner Schlüssel lässt `volant_version` aus. |
+| `vars` | Alle Variablen dieses Hosts, nach Namen gelesen. `vars['a']`, `vars[name]` und `vars.get('a')` rendern ein Template, das die Variable enthält, wie `{{ a }}`. `omit` gehört nicht dazu. Es enthält auch `environment`, die `environment`-Ebenen des Tasks wie geschrieben, die äußerste zuerst, und listet `ansible_playbook_python`. `ansible_host`, die anderen Verbindungsvariablen, die ein Task standardmäßig bekommt, und `ansible_search_path` gehören nicht dazu, wie in ansible-core, und die Liste seiner Schlüssel lässt `volant_version` aus. |
 | `ansible_playbook_python` | Der Python-Interpreter, der ansible-core für Volant ausführt. Wird gefunden, wenn ein Template ihn liest, und ist undefiniert, wenn keiner gefunden wird. |
 | `ansible_check_mode`, `ansible_diff_mode` | Ob der Lauf `--check` und `--diff` hat. Ein eigenes Keyword `check_mode` oder `diff` an einem Play oder Task ändert sie nicht. |
 | `ansible_run_tags`, `ansible_skip_tags` | Die Tags, die der Lauf auswählt und überspringt, siehe [Check-Modus, Diff und Auflistungen](/de/docs/playbooks/check-and-diff/#ansible_run_tags-und-ansible_skip_tags). |
@@ -67,6 +67,7 @@ Eine feste Menge magischer Variablen liegt über der Sicht jedes Hosts und gewin
 | `ansible_inventory_sources` | Jede Inventory-Quelle in der angegebenen Reihenfolge, Pfade absolut gemacht. |
 | `ansible_config_file` | Die `ansible.cfg`, die der Lauf gelesen hat, als absoluter Pfad, oder `None`, wenn er keine gelesen hat. |
 | `ansible_host` | In einem Task der Inventory-Name des Hosts, wenn nichts ihn setzt, sodass `lookup('vars', 'ansible_host')` antwortet. `hostvars` bekommt diesen Standardwert nicht. |
+| `ansible_connection`, `ansible_timeout` und die anderen Verbindungsvariablen | In einem Task die Verbindungseinstellungen, die das Inventory nicht setzt, so wie der Play-Kontext von ansible-core sie füllt: `ansible_connection` aus dem `connection` des Tasks oder des Plays, dann `-c`, dann `ansible.cfg`, sonst `ssh`; `ansible_timeout` und `ansible_ssh_timeout` aus `-T` oder `timeout`, sonst 10; `ansible_pipelining`, `ansible_shell_executable` (`/bin/sh`) und `ansible_module_compression` (`ZIP_DEFLATED`); `ansible_user` aus dem Schlüsselwort `remote_user` oder `-u`, wenn eines angegeben ist. Ein Host, der einen Namen eines Paars setzt, etwa `ansible_ssh_user`, bekommt auch den anderen. Ein delegierter Task bekommt die seines Delegierten. Wie `ansible_host` stehen sie weder in `hostvars` noch in `vars`. |
 | `ansible_version` | Das Release von ansible-core, das Volant nachbildet, siehe [Entscheidungsdokument 0003](/de/docs/decisions/0003-ansible-version-reports-the-reference-release/). |
 | `volant_version` | Die eigene Version von Volant. Prüfen Sie `volant_version is defined`, um die beiden Engines zu unterscheiden. |
 

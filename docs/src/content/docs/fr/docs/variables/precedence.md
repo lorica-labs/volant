@@ -1,5 +1,5 @@
 ---
-sourceHash: 3921d38a548f
+sourceHash: 764762256aa7
 title: Priorité et facts
 description: Quelle source l'emporte quand deux définissent la même variable, les variables magiques, et comment les facts sont collectés, nommés et mis en cache.
 ---
@@ -58,7 +58,7 @@ Un ensemble fixe de variables magiques se place au sommet de la vue de chaque h�
 | `ansible_index_var` | Dans une boucle avec `index_var`, le nom de cette variable. Le résultat enregistré de chaque élément contient les deux. |
 | `playbook_dir`, `inventory_dir`, `inventory_file` | Les chemins de l'exécution courante. |
 | `omit` | Le marqueur qui retire un argument de module. |
-| `vars` | Toutes les variables de cet hôte, lues par leur nom. `vars['a']`, `vars[name]` et `vars.get('a')` rendent le template que la variable contient, comme `{{ a }}`. `omit` n'en fait pas partie. Il contient aussi `environment`, les couches `environment` de la tâche telles qu'écrites, de la plus externe à la plus interne, et liste `ansible_playbook_python`. `ansible_host` et `ansible_search_path` n'en font pas partie, comme dans ansible-core, et la liste de ses clés omet `volant_version`. |
+| `vars` | Toutes les variables de cet hôte, lues par leur nom. `vars['a']`, `vars[name]` et `vars.get('a')` rendent le template que la variable contient, comme `{{ a }}`. `omit` n'en fait pas partie. Il contient aussi `environment`, les couches `environment` de la tâche telles qu'écrites, de la plus externe à la plus interne, et liste `ansible_playbook_python`. `ansible_host`, les autres variables de connexion qu'une tâche reçoit par défaut et `ansible_search_path` n'en font pas partie, comme dans ansible-core, et la liste de ses clés omet `volant_version`. |
 | `ansible_playbook_python` | L'interpréteur Python qui exécute ansible-core pour Volant. Trouvé quand un modèle le lit, et non défini quand on n'en trouve aucun. |
 | `ansible_check_mode`, `ansible_diff_mode` | Si l'exécution a `--check` et `--diff`. Le mot-clé `check_mode` ou `diff` propre à un play ou à une tâche ne les change pas. |
 | `ansible_run_tags`, `ansible_skip_tags` | Les tags que l'exécution sélectionne et saute, voir [Mode check, diff et listes](/fr/docs/playbooks/check-and-diff/#ansible_run_tags-et-ansible_skip_tags). |
@@ -67,6 +67,7 @@ Un ensemble fixe de variables magiques se place au sommet de la vue de chaque h�
 | `ansible_inventory_sources` | Toutes les sources d'inventaire, dans l'ordre donné, les chemins rendus absolus. |
 | `ansible_config_file` | Le `ansible.cfg` que le run a lu, en chemin absolu, ou `None` s'il n'en a lu aucun. |
 | `ansible_host` | Dans une tâche, le nom d'inventaire de l'hôte quand rien ne le définit, si bien que `lookup('vars', 'ansible_host')` répond. `hostvars` ne reçoit pas cette valeur par défaut. |
+| `ansible_connection`, `ansible_timeout` et les autres variables de connexion | Dans une tâche, les réglages de connexion que l'inventaire ne définit pas, tels que le contexte de play d'ansible-core les remplit : `ansible_connection` depuis le `connection` de la tâche ou du play, puis `-c`, puis `ansible.cfg`, sinon `ssh` ; `ansible_timeout` et `ansible_ssh_timeout` depuis `-T` ou `timeout`, sinon 10 ; `ansible_pipelining`, `ansible_shell_executable` (`/bin/sh`) et `ansible_module_compression` (`ZIP_DEFLATED`) ; `ansible_user` depuis le mot-clé `remote_user` ou `-u`, quand l'un est donné. Un hôte qui définit un nom d'une paire, comme `ansible_ssh_user`, reçoit aussi l'autre. Une tâche déléguée reçoit celles de son délégué. Comme `ansible_host`, elles ne sont ni dans `hostvars` ni dans `vars`. |
 | `ansible_version` | La version d'ansible-core que Volant reproduit, voir la [fiche de décision 0003](/fr/docs/decisions/0003-ansible-version-reports-the-reference-release/). |
 | `volant_version` | La version propre à Volant. Testez `volant_version is defined` pour distinguer les deux moteurs. |
 

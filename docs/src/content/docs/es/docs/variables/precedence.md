@@ -1,5 +1,5 @@
 ---
-sourceHash: 3921d38a548f
+sourceHash: 764762256aa7
 title: Precedencia y facts
 description: Qué fuente gana cuando dos definen la misma variable, las variables mágicas, y cómo se recopilan, nombran y guardan en caché los facts.
 ---
@@ -58,7 +58,7 @@ Un conjunto fijo de variables mágicas se sitúa encima de la vista de cada host
 | `ansible_index_var` | En un bucle con `index_var`, el nombre de esa variable. El resultado registrado de cada elemento contiene ambas. |
 | `playbook_dir`, `inventory_dir`, `inventory_file` | Rutas de la ejecución actual. |
 | `omit` | El marcador que descarta un argumento de módulo. |
-| `vars` | Todas las variables de este host, leídas por nombre. `vars['a']`, `vars[name]` y `vars.get('a')` renderizan la plantilla que contiene la variable, como `{{ a }}`. `omit` no forma parte de ellas. También contiene `environment`, las capas `environment` de la tarea tal como están escritas, de la más externa a la más interna, y lista `ansible_playbook_python`. `ansible_host` y `ansible_search_path` no forman parte de ellas, como en ansible-core, y la lista de sus claves omite `volant_version`. |
+| `vars` | Todas las variables de este host, leídas por nombre. `vars['a']`, `vars[name]` y `vars.get('a')` renderizan la plantilla que contiene la variable, como `{{ a }}`. `omit` no forma parte de ellas. También contiene `environment`, las capas `environment` de la tarea tal como están escritas, de la más externa a la más interna, y lista `ansible_playbook_python`. `ansible_host`, las demás variables de conexión que una tarea recibe por defecto y `ansible_search_path` no forman parte de ellas, como en ansible-core, y la lista de sus claves omite `volant_version`. |
 | `ansible_playbook_python` | El intérprete de Python que ejecuta ansible-core para Volant. Se busca cuando una plantilla lo lee, y queda sin definir cuando no se encuentra ninguno. |
 | `ansible_check_mode`, `ansible_diff_mode` | Si la ejecución lleva `--check` y `--diff`. La palabra clave `check_mode` o `diff` de un play o de una tarea no los cambia. |
 | `ansible_run_tags`, `ansible_skip_tags` | Las etiquetas que la ejecución selecciona y omite, consulta [Modo check, diff y listados](/es/docs/playbooks/check-and-diff/#ansible_run_tags-y-ansible_skip_tags). |
@@ -67,6 +67,7 @@ Un conjunto fijo de variables mágicas se sitúa encima de la vista de cada host
 | `ansible_inventory_sources` | Todas las fuentes de inventario, en el orden dado, con las rutas hechas absolutas. |
 | `ansible_config_file` | El `ansible.cfg` que leyó la ejecución, como ruta absoluta, o `None` si no leyó ninguno. |
 | `ansible_host` | En una tarea, el nombre de inventario del host cuando nada lo define, así que `lookup('vars', 'ansible_host')` responde. `hostvars` no recibe este valor por defecto. |
+| `ansible_connection`, `ansible_timeout` y las demás variables de conexión | En una tarea, los ajustes de conexión que el inventario no define, tal como los rellena el contexto de play de ansible-core: `ansible_connection` desde el `connection` de la tarea o del play, luego `-c`, luego `ansible.cfg`, si no `ssh`; `ansible_timeout` y `ansible_ssh_timeout` desde `-T` o `timeout`, si no 10; `ansible_pipelining`, `ansible_shell_executable` (`/bin/sh`) y `ansible_module_compression` (`ZIP_DEFLATED`); `ansible_user` desde la palabra clave `remote_user` o `-u`, cuando se da una. Un host que define un nombre de un par, como `ansible_ssh_user`, recibe también el otro. Una tarea delegada recibe las de su delegado. Como `ansible_host`, no están en `hostvars` ni en `vars`. |
 | `ansible_version` | La versión de ansible-core que Volant reproduce, consulta el [registro de decisión 0003](/es/docs/decisions/0003-ansible-version-reports-the-reference-release/). |
 | `volant_version` | La versión del propio Volant. Comprueba `volant_version is defined` para distinguir los dos motores. |
 

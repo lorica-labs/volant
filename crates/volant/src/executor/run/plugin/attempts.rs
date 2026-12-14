@@ -435,6 +435,11 @@ pub(crate) fn configured_pipelining(on: bool) {
     PIPELINING.store(on, Ordering::Relaxed);
 }
 
+/// The `pipelining` [`configured_pipelining`] set.
+pub(crate) fn pipelining_configured() -> bool {
+    PIPELINING.load(Ordering::Relaxed)
+}
+
 /// Whether the host pipelines: `ansible_ssh_pipelining`, then `ansible_pipelining`, then the
 /// configured setting, read as the reference reads a boolean. A templated value is left to the
 /// configured one.

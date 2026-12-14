@@ -574,9 +574,6 @@ pub(super) async fn drive_host(
                 // next.
                 let mut skipped_flush = false;
                 if explicit && !handlers_only && !masked_out {
-                    for warning in crate::collection::reached(task, &c.search) {
-                        driver.warn(pos, warning).await;
-                    }
                     if !task.when.is_empty() {
                         let live = driver.progress.borrow().clone();
                         let mut ignored = Vec::new();

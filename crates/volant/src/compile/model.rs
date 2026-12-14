@@ -306,8 +306,6 @@ pub(crate) struct Compiled {
     /// of a run and by the includes read while one runs. The run fills it before the first
     /// connection; a name an include brings in later is asked about when its task is prepared.
     pub resolved: Arc<crate::collection::Resolved>,
-    /// What compiling the play had to say, for the run to print before the first banner.
-    pub warnings: Vec<String>,
     /// `--start-at-task`: the step every host starts at, the steps in front of it being left out
     /// as the reference's iterator leaves them. The length of the list when the task is in a
     /// later play, so this one runs nothing. The `Gathering Facts` step still runs.

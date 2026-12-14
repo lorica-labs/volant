@@ -17,6 +17,7 @@ mod prepare;
 pub(crate) use prepare::command_line_modes;
 mod report;
 mod run;
+pub(crate) use run::splitlines;
 mod state;
 
 pub(crate) use run::{

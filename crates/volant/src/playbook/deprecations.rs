@@ -17,8 +17,7 @@ pub(crate) fn set_deprecation_warnings(on: bool) {
 pub(crate) fn print_deprecation(text: &str) {
     if print_deprecation_header() {
         let shown = format!("[DEPRECATION WARNING]: {text}\n\n");
-        crate::render::log::record(&shown);
-        eprint!("{shown}");
+        crate::render::log::say(&shown);
     }
 }
 
@@ -26,8 +25,7 @@ pub(crate) fn print_deprecation(text: &str) {
 pub(crate) fn print_deprecation_line(text: &str) {
     if print_deprecation_header() {
         let shown = format!("[DEPRECATION WARNING]: {text}\n");
-        crate::render::log::record(&shown);
-        eprint!("{shown}");
+        crate::render::log::say(&shown);
     }
 }
 
@@ -37,8 +35,7 @@ fn print_deprecation_header() -> bool {
         Some(header) => {
             if let Some(header) = header {
                 let shown = format!("{header}\n");
-                crate::render::log::record(&shown);
-                eprint!("{shown}");
+                crate::render::log::say(&shown);
             }
             true
         }

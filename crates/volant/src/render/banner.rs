@@ -97,7 +97,8 @@ impl Renderer {
     /// The line of a failed or unreachable host, on stderr under `display_failed_stderr`.
     pub(super) fn failure_line(&mut self, line: &str) {
         if self.on_failed_stderr() {
-            super::log::record(line);
+            let line = crate::secrets::mask(line);
+            super::log::record(&line);
             anstream::eprintln!("{line}");
         } else {
             self.write_line(line);

@@ -18,6 +18,9 @@ pub struct CallbackHelper {
     child: std::process::Child,
     #[cfg(unix)]
     channel: std::os::unix::net::UnixStream,
+    /// How many of the run's secrets the plugins' process has been told of.
+    #[cfg(unix)]
+    secrets_seen: usize,
 }
 
 #[cfg(unix)]
@@ -41,7 +44,11 @@ impl CallbackHelper {
             .envs(super::builder::helper_env())
             .stdin(Stdio::from(OwnedFd::from(theirs)))
             .spawn_alone()?;
-        Ok(CallbackHelper { child, channel })
+        Ok(CallbackHelper {
+            child,
+            channel,
+            secrets_seen: 0,
+        })
     }
 
     /// One request and its answer. A plugin that reads its play's variables while the request
@@ -56,8 +63,11 @@ impl CallbackHelper {
     ) -> Result<Value, String> {
         use volant_protocol::frame::{read_frame, write_frame};
 
-        write_frame(&mut self.channel, request.to_string().as_bytes())
-            .map_err(|err| err.to_string())?;
+        // The plugins mask with ansible-core's own registry, in their process: each request first
+        // tells it of the secrets registered since the last one.
+        let request = request.to_string();
+        let request = crate::secrets::told(request.as_bytes(), &mut self.secrets_seen);
+        write_frame(&mut self.channel, &request).map_err(|err| err.to_string())?;
         loop {
             let frame = read_frame(&mut self.channel)
                 .map_err(|err| err.to_string())?

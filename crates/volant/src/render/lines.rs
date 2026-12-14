@@ -11,7 +11,7 @@ impl Renderer {
     /// A line no callback owns: it reaches stdout though a Python plugin prints the results.
     fn shown(&mut self, line: &str) {
         if self.python_stdout {
-            let _ = writeln!(anstream::stdout(), "{line}");
+            let _ = writeln!(anstream::stdout(), "{}", crate::secrets::mask(line));
         } else {
             let _ = writeln!(self.out, "{line}");
         }
@@ -56,15 +56,16 @@ impl Renderer {
     /// A line that shows from `level` `-v`s up, in the colour the reference gives them.
     pub fn verbose(&mut self, level: u8, line: &str) {
         if self.verbosity >= level {
-            let painted = self.paint(VERBOSE, line);
             if verbose_to_stderr() {
-                log::record(line);
-                anstream::eprintln!("{painted}");
+                let line = crate::secrets::mask(line);
+                log::record(&line);
+                anstream::eprintln!("{}", self.paint(VERBOSE, &line));
             } else {
+                let painted = self.paint(VERBOSE, line);
                 self.shown(&painted);
             }
         } else if log::logs_level(level) {
-            log::record(line);
+            log::record(&crate::secrets::mask(line));
         }
     }
 
@@ -72,13 +73,12 @@ impl Renderer {
     pub fn plain(&mut self, level: u8, line: &str) {
         if self.verbosity >= level {
             if verbose_to_stderr() {
-                log::record(line);
-                anstream::eprintln!("{line}");
+                log::say(&format!("{line}\n"));
             } else {
                 self.shown(line);
             }
         } else if log::logs_level(level) {
-            log::record(line);
+            log::record(&crate::secrets::mask(line));
         }
     }
 }
@@ -96,6 +96,7 @@ pub(crate) fn verbose_to_stderr() -> bool {
 
 /// A line `-v` adds, printed without a renderer.
 pub(crate) fn print_verbose(line: &str) {
+    let line = crate::secrets::mask(line);
     if verbose_to_stderr() {
         anstream::eprintln!("{line}");
     } else {

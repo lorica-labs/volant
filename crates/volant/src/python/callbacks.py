@@ -274,6 +274,10 @@ EVENTS = {
 
 
 def answer(request):
+    if request.get("secrets"):
+        from ansible.module_utils.secrets import register_secrets
+
+        register_secrets(request["secrets"])
     if "load" in request:
         try:
             return {"loaded": load(request["load"])}

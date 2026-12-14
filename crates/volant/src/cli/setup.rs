@@ -66,8 +66,14 @@ pub(super) fn set_up(
     }) {
         Ok(secrets) => secrets,
         Err(err) => {
-            eprintln!("[WARNING]: {}", err.warning);
-            eprintln!("[ERROR]: {}", err.message);
+            eprintln!(
+                "{}",
+                crate::secrets::mask(&format!("[WARNING]: {}", err.warning))
+            );
+            eprintln!(
+                "{}",
+                crate::secrets::mask(&format!("[ERROR]: {}", err.message))
+            );
             return Ok(Err(1));
         }
     };
@@ -130,7 +136,7 @@ fn load_inventory(
         match note {
             Note::Verbose(level, text) => out.verbose(*level, text),
             Note::Warning(text) => out.warning(text, false),
-            Note::Error(text) => eprintln!("[ERROR]: {text}"),
+            Note::Error(text) => eprintln!("{}", crate::secrets::mask(&format!("[ERROR]: {text}"))),
             Note::Deprecation(text) => playbook::print_deprecation(text),
         }
     }
@@ -138,11 +144,17 @@ fn load_inventory(
         if fatal.code == 4 {
             return Err(Refusal::at(4, fatal.message));
         }
-        eprintln!("[ERROR]: {}", fatal.message);
+        eprintln!(
+            "{}",
+            crate::secrets::mask(&format!("[ERROR]: {}", fatal.message))
+        );
         return Ok(Err(fatal.code));
     }
     if let Some(unreadable) = unreadable {
-        eprintln!("[ERROR]: {}", unreadable.text());
+        eprintln!(
+            "{}",
+            crate::secrets::mask(&format!("[ERROR]: {}", unreadable.text()))
+        );
         return Ok(Err(unreadable.code));
     }
     let inventory = loaded.inventory;

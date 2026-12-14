@@ -109,6 +109,10 @@ pub fn reveal(ciphertext: &str) -> Result<String, String> {
         .and_then(|plain| {
             String::from_utf8(plain).map_err(|_| "the decrypted value is not valid UTF-8".into())
         });
+    // Masked in everything the run displays from here on: `VaultedValue._decrypt`.
+    if let Ok(plain) = &done {
+        crate::secrets::register(plain);
+    }
     REVEALED
         .lock()
         .expect("revealed lock")

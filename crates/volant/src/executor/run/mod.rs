@@ -16,6 +16,7 @@ mod links;
 mod local;
 mod marked;
 mod output;
+pub(crate) use output::splitlines;
 mod plugin;
 mod protomatter;
 mod record;

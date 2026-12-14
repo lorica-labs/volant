@@ -44,6 +44,8 @@ libmimalloc-sys = { version = "0.1", default-features = false, features = [
 ] }
 anstream = "1"
 aes = "0.8"
+# Secret masking: the matcher regex already brings in, used directly.
+aho-corasick = "1"
 anyhow = "1"
 blake3 = "1.8"
 clap = { version = "4", features = ["derive"] }

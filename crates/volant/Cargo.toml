@@ -31,6 +31,7 @@ mimalloc.workspace = true
 # compile rustls, ureq and this crate twice.
 once_cell.workspace = true
 libmimalloc-sys.workspace = true
+aho-corasick.workspace = true
 anstream.workspace = true
 anyhow.workspace = true
 blake3.workspace = true

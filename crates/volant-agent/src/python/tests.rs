@@ -512,6 +512,65 @@ fn a_package_outside_the_payload_is_imported_by_each_child_whoever_serves_it() {
     }
 }
 
+/// An import the server refuses while it imports ahead is never seen as a missing library by the
+/// payload code that asked for it: measured with community.general's `htpasswd`, `xml` and
+/// `pids`, a refusal recorded in a registry that stays loaded failed `pids` with `xml`'s error.
+#[test]
+fn a_refused_import_leaves_no_record_in_the_modules_that_stay() {
+    let blob = runpy_blob(&[
+        ("ansible/module_utils/registry.py", "FAILED = []\n"),
+        (
+            "ansible/module_utils/needs_third.py",
+            "from ansible.module_utils import registry\ntry:\n    import volant_third_party\nexcept Exception:\n    registry.FAILED.append(\"third\")\n",
+        ),
+        (
+            "ansible/modules/first.py",
+            "import json\nfrom ansible.module_utils import registry\nprint(json.dumps({}))\n",
+        ),
+        (
+            "ansible/modules/second.py",
+            "import json\nfrom ansible.module_utils import needs_third\nprint(json.dumps({}))\n",
+        ),
+        (
+            "ansible/modules/third.py",
+            "import json\nfrom ansible.module_utils import registry\nprint(json.dumps({\"failed\": registry.FAILED}))\n",
+        ),
+    ]);
+    let site = scratch();
+    std::fs::write(site.path().join("volant_third_party.py"), "VALUE = 1\n").unwrap();
+    let environment = BTreeMap::from([
+        (
+            "PYTHONPATH".to_string(),
+            site.path().to_str().unwrap().to_string(),
+        ),
+        ("PYTHONDONTWRITEBYTECODE".to_string(), "1".to_string()),
+    ]);
+    let mut server = Server::start_in(HOST_PYTHON, blob.path(), &environment, &|| false).unwrap();
+    for fqn in ["ansible.modules.first", "ansible.modules.second"] {
+        let ran = call(&mut server, fqn);
+        assert!(!ran.failed(), "{fqn}: {:?}", ran.0);
+    }
+    let third = call(&mut server, "ansible.modules.third");
+    assert_eq!(third.0["failed"], json!([]), "{:?}", third.0);
+}
+
+/// The refusal is raised only while the server imports ahead, with its finder on `sys.meta_path`:
+/// a module whose library is missing still takes its `except ImportError` fallback, the first run
+/// and every one after the import ahead.
+#[test]
+fn a_missing_library_still_takes_the_modules_fallback() {
+    let blob = runpy_blob(&[(
+        "ansible/modules/fallback.py",
+        "import json\ntry:\n    import volant_missing_library\n    HAS = True\nexcept ImportError:\n    HAS = False\nprint(json.dumps({\"has\": HAS}))\n",
+    )]);
+    let mut server =
+        Server::start_in(HOST_PYTHON, blob.path(), &BTreeMap::new(), &|| false).unwrap();
+    for _ in 0..3 {
+        let ran = call(&mut server, "ansible.modules.fallback");
+        assert_eq!(ran.0["has"], json!(false), "{:?}", ran.0);
+    }
+}
+
 /// The server imports ahead only what the module always imports, only once the result is sent,
 /// and only the payload and the standard library.
 #[test]

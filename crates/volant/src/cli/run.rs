@@ -665,8 +665,8 @@ async fn run_all(
     Ok(exit_code(&stats))
 }
 
-/// The recap, then what `set_stats` collected when the run asks to see it.
+/// The recap, then what `set_stats` collected, copied out: a callback plugin reads the variables.
 fn recap(out: &mut Renderer, stats: &Stats, state: &RunState, show_custom: bool) {
-    let vars = state.vars.lock().expect("vars lock");
-    out.recap(stats, show_custom.then(|| vars.custom_stats()));
+    let custom = show_custom.then(|| state.vars.lock().expect("vars lock").custom_stats().clone());
+    out.recap(stats, custom.as_ref());
 }

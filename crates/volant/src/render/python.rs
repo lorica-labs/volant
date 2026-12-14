@@ -30,7 +30,22 @@ pub struct PythonCallbacks {
     prompted: HashSet<String>,
     /// A flush point the compiler put in was passed: a handler next means it flushed.
     flush_passed: bool,
+    /// What answers a plugin that reads its play's variable manager.
+    vars: Option<PluginVars>,
+    /// The step each announced task stands for, which a read of a task's variables names.
+    steps: HashMap<String, usize>,
 }
+
+/// A read of the play's variable manager, as the helper asks it: the host and the step of the
+/// task the plugin names, if any, or `VariableManager.extra_vars` rather than `get_vars`.
+pub struct VarsQuery<'a> {
+    pub host: Option<&'a str>,
+    pub step: Option<usize>,
+    pub extra: bool,
+}
+
+/// The engine's answer to a [`VarsQuery`]: `get_vars`'s mapping, or the extra variables.
+pub type PluginVars = Box<dyn FnMut(&VarsQuery<'_>) -> Value + Send>;
 
 struct Current {
     uuid: String,
@@ -44,6 +59,8 @@ pub struct PythonTask {
     pub uuid: String,
     pub meta: bool,
     pub fields: Map<String, Value>,
+    /// The step it stands for in the play's list.
+    pub step: Option<usize>,
 }
 
 impl PythonCallbacks {
@@ -55,6 +72,8 @@ impl PythonCallbacks {
             started: HashMap::new(),
             prompted: HashSet::new(),
             flush_passed: false,
+            vars: None,
+            steps: HashMap::new(),
         }
     }
 
@@ -63,7 +82,9 @@ impl PythonCallbacks {
     /// # Errors
     /// The sentence the load ended with.
     pub fn load(&mut self, request: &Value) -> Result<u64, String> {
-        let answer = self.helper.ask(&json!({ "load": request }))?;
+        let answer = self
+            .helper
+            .ask(&json!({ "load": request }), &mut |_| Value::Null)?;
         Ok(answer.get("loaded").and_then(Value::as_u64).unwrap_or(0))
     }
 }
@@ -81,6 +102,13 @@ impl Renderer {
         }
     }
 
+    /// What answers a plugin's reads of its play's variables from here on.
+    pub fn set_plugin_vars(&mut self, vars: PluginVars) {
+        if let Some(python) = &mut self.python {
+            python.vars = Some(vars);
+        }
+    }
+
     /// Whether anything hears these events, to spare a caller building what it would send.
     pub fn hears_python(&self) -> bool {
         self.python.is_some()
@@ -92,7 +120,24 @@ impl Renderer {
         };
         // What the plugins print follows what is printed here, whichever writes it.
         let _ = self.out.flush();
-        if let Err(why) = python.helper.ask(&request) {
+        let PythonCallbacks {
+            helper,
+            vars,
+            steps,
+            ..
+        } = python;
+        let mut answer = |query: &Value| match vars {
+            Some(vars) => vars(&VarsQuery {
+                host: query.get("host").and_then(Value::as_str),
+                step: query
+                    .get("task")
+                    .and_then(Value::as_str)
+                    .and_then(|task| steps.get(task).copied()),
+                extra: query.get("extra") == Some(&Value::Bool(true)),
+            }),
+            None => Value::Object(Map::new()),
+        };
+        if let Err(why) = helper.ask(&request, &mut answer) {
             let _ = writeln!(anstream::stderr(), "[ERROR]: {why}");
             std::process::exit(CALLBACK_RAISED);
         }
@@ -107,6 +152,7 @@ impl Renderer {
     pub(super) fn hear_play(&mut self, play: &crate::playbook::Play) {
         if let Some(python) = &mut self.python {
             python.announced.clear();
+            python.steps.clear();
             let first = python.prompted.insert(play.name.clone());
             for entry in play.vars_prompt.iter().filter(|_| first) {
                 self.hear(json!({"event": "vars_prompt", "fields": prompt_fields(entry)}));
@@ -116,6 +162,7 @@ impl Renderer {
                 "hosts": play.host_patterns,
                 "strategy": play.strategy,
                 "gather_facts": play.gather_facts,
+                "blocks": block_sizes(play),
             });
             self.hear(json!({"event": "play", "fields": fields}));
         }
@@ -144,6 +191,9 @@ impl Renderer {
             return;
         }
         python.started.remove(&task.uuid);
+        if let Some(step) = task.step {
+            python.steps.insert(task.uuid.clone(), step);
+        }
         let mut fields = task.fields;
         fields.insert("uuid".into(), task.uuid.into());
         self.hear(json!({"event": "task", "fields": fields}));
@@ -364,6 +414,32 @@ impl Renderer {
 }
 
 /// The arguments of `v2_playbook_on_vars_prompt` for one entry of `vars_prompt`.
+/// What `Play.get_tasks` counts: one entry per block of the play's own task lists, a run of
+/// tasks outside any block making one, each holding as many entries as its three sections.
+fn block_sizes(play: &crate::playbook::Play) -> Vec<usize> {
+    use crate::playbook::TaskOrBlock;
+
+    let mut sizes = Vec::new();
+    for list in [&play.pre_tasks, &play.tasks, &play.post_tasks] {
+        let mut bare = 0;
+        for entry in list {
+            match entry {
+                TaskOrBlock::Task(_) => bare += 1,
+                TaskOrBlock::Block(block) => {
+                    if bare > 0 {
+                        sizes.push(std::mem::take(&mut bare));
+                    }
+                    sizes.push(block.body.len() + block.rescue.len() + block.always.len());
+                }
+            }
+        }
+        if bare > 0 {
+            sizes.push(bare);
+        }
+    }
+    sizes
+}
+
 fn prompt_fields(entry: &Map<String, Value>) -> Map<String, Value> {
     let get = |key: &str| entry.get(key).cloned().unwrap_or(Value::Null);
     let mut fields = Map::new();

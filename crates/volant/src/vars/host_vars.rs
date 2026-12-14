@@ -183,6 +183,21 @@ impl HostVars {
         }
     }
 
+    /// One host's variables as a plugin reads them: the layers in the order a read goes through
+    /// them, the host's own map last. Each other host's variables are asked for when a plugin
+    /// reads them, so `hostvars` is left out.
+    pub fn flat(&self) -> Map<String, Value> {
+        let mut flat: Map<String, Value> = Map::clone(&self.shared);
+        flat.extend(self.facts.iter().map(|(k, v)| (k.clone(), v.clone())));
+        flat.extend(
+            self.own_variables()
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone())),
+        );
+        flat.remove("hostvars");
+        flat
+    }
+
     /// Every variable of the host's own map, the shared base first and the map over it.
     pub fn own_variables(&self) -> std::borrow::Cow<'_, Map<String, Value>> {
         if self.base.is_empty() {

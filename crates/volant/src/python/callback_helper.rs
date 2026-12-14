@@ -44,22 +44,35 @@ impl CallbackHelper {
         Ok(CallbackHelper { child, channel })
     }
 
-    /// One request and its answer.
+    /// One request and its answer. A plugin that reads its play's variables while the request
+    /// runs asks for them first, and `variables` answers each of those questions.
     ///
     /// # Errors
     /// What the helper answered instead, or why it did not answer.
-    pub fn ask(&mut self, request: &Value) -> Result<Value, String> {
+    pub fn ask(
+        &mut self,
+        request: &Value,
+        variables: &mut dyn FnMut(&Value) -> Value,
+    ) -> Result<Value, String> {
         use volant_protocol::frame::{read_frame, write_frame};
 
         write_frame(&mut self.channel, request.to_string().as_bytes())
             .map_err(|err| err.to_string())?;
-        let frame = read_frame(&mut self.channel)
-            .map_err(|err| err.to_string())?
-            .ok_or("the Python callback helper exited")?;
-        let answer: Value = serde_json::from_slice(&frame).map_err(|err| err.to_string())?;
-        match answer.get("error").and_then(Value::as_str) {
-            Some(why) => Err(why.to_string()),
-            None => Ok(answer),
+        loop {
+            let frame = read_frame(&mut self.channel)
+                .map_err(|err| err.to_string())?
+                .ok_or("the Python callback helper exited")?;
+            let answer: Value = serde_json::from_slice(&frame).map_err(|err| err.to_string())?;
+            if let Some(query) = answer.get("ask") {
+                let reply = serde_json::json!({ "vars": variables(query) });
+                write_frame(&mut self.channel, reply.to_string().as_bytes())
+                    .map_err(|err| err.to_string())?;
+                continue;
+            }
+            return match answer.get("error").and_then(Value::as_str) {
+                Some(why) => Err(why.to_string()),
+                None => Ok(answer),
+            };
         }
     }
 }
@@ -95,7 +108,11 @@ impl CallbackHelper {
     ///
     /// # Errors
     /// Always.
-    pub fn ask(&mut self, _request: &Value) -> Result<Value, String> {
+    pub fn ask(
+        &mut self,
+        _request: &Value,
+        _variables: &mut dyn FnMut(&Value) -> Value,
+    ) -> Result<Value, String> {
         Err("Python callback plugins need a Unix controller".into())
     }
 }

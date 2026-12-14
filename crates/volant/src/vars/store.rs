@@ -457,6 +457,11 @@ impl VarStore {
         self.forget_hostvars();
     }
 
+    /// The run's extra variables: `VariableManager.extra_vars`.
+    pub fn extra(&self) -> &Tagged {
+        &self.extra
+    }
+
     pub fn playbook_dir(&self) -> &Path {
         &self.playbook_dir
     }

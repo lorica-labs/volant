@@ -117,6 +117,7 @@ pub(super) async fn run_batch(
 
     let (tx, mut rx) = mpsc::channel::<Event>(64);
     let (progress_tx, progress_rx) = watch::channel(Progress::default());
+    super::prepare::hear_vars(&plan, &progress_rx, &state.vars, &playbook_dir, out);
     let mut coordinator = Coordinator {
         tx: &progress_tx,
         batch_hosts: &play_hosts,
@@ -705,11 +706,10 @@ pub(super) async fn run_batch(
         blame.show(&host, out);
         prompt!(unreachable_ask(), &host, at);
     }
-    // The channel is bounded, so a host still owing a send would block forever if reading
-    // stopped here: the coordinator's own `worker.await` below would then wait on a task that
-    // is waiting on the coordinator. Every host owes at least its `Finished`, and a host whose
-    // driver panicked owes the watchdog's `Unreachable` too. Drain until every worker has
-    // dropped its sender.
+    // The channel is bounded, so a host still owing a send would block forever if reading stopped
+    // here: the coordinator's own `worker.await` below would then wait on a task that is waiting
+    // on the coordinator. Every host owes at least its `Finished`, and a host whose driver
+    // panicked owes the watchdog's `Unreachable` too. Drain until every sender is gone.
     while let Some(event) = rx.recv().await {
         match event {
             left @ Event::Unreachable { .. } => {

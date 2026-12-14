@@ -40,7 +40,7 @@ pub(crate) use error::{censor, source_context, warn_once};
 pub use junit::Junit;
 pub(crate) use lines::{print_verbose, verbose_to_stderr};
 pub(crate) use names::{marked, placed as placed_warning, warning as name_warning};
-pub use python::{PythonCallbacks, PythonTask};
+pub use python::{PluginVars, PythonCallbacks, PythonTask};
 pub(crate) use recap_json::{ansible_json, ansible_json_indented};
 pub use shorten::shorten;
 pub use shown::Shown;

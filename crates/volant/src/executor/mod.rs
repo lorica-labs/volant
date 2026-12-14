@@ -269,6 +269,19 @@ async fn play_batches(
             .lock()
             .expect("vars lock")
             .warn_reserved_names(&batch_hosts);
+        if out.hears_python() {
+            let scope = crate::vars::Scope {
+                play_vars: play.vars.clone(),
+                vars_files: vars_files.get(&live[0].name).cloned().unwrap_or_default(),
+                role_defaults: compiled.exported.defaults.clone(),
+                role_vars: compiled.exported.vars.clone(),
+                play_hosts: play_hosts.clone().into(),
+                batch_hosts: batch_hosts.clone().into(),
+                all_play_hosts: all.clone().into(),
+                ..crate::vars::Scope::default()
+            };
+            out.set_plugin_vars(prepare::before_batch(Arc::clone(&state.vars), scope));
+        }
         out.play_of(play);
         // A cache file the run could not read stops it here, after the banner: warning, error,
         // exit 1, no recap.

@@ -175,41 +175,6 @@ const DEVICE: &str = "needs a device: runs over ansible-core's persistent connec
 /// plugin, in the Python helper.
 const PYTHON_PLUGIN: &str = "through the Python helper; needs the plugin's Python libraries";
 
-/// The collection callbacks that load in the Python helper but read what its stand-ins for the
-/// run's play and tasks do not carry, with what they miss.
-const SHORT_CALLBACKS: &[(&str, Status, &str)] = &[
-    (
-        "ansible.posix.profile_roles",
-        Status::Partial,
-        "the helper's tasks carry no role, so every task times under none",
-    ),
-    (
-        "community.general.splunk",
-        Status::Partial,
-        "sends no role: the helper's tasks carry none",
-    ),
-    (
-        "community.general.sumologic",
-        Status::Partial,
-        "sends no role: the helper's tasks carry none",
-    ),
-    (
-        "community.general.counter_enabled",
-        Status::NotYet,
-        "reads the play's variable manager, which the helper's play does not have",
-    ),
-    (
-        "community.general.diy",
-        Status::NotYet,
-        "reads the play's variable manager, which the helper's play does not have",
-    ),
-    (
-        "community.general.loganalytics",
-        Status::NotYet,
-        "reads the play's variable manager, which the helper's play does not have",
-    ),
-];
-
 /// A collection's connection names, answered as the reference's loader answered them.
 struct Loaded(Value);
 
@@ -610,19 +575,17 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
         // `community.general.yaml` is gone from community.general 12.0.0 on, and
         // `result_format = yaml` is what its removal notice points to.
         for n in names(c, &["callback"]) {
-            let short = SHORT_CALLBACKS.iter().find(|(name, _, _)| *name == n);
-            let (s, note) = match (n.as_str(), c["unloadable"]["callback"][&n].as_str(), short) {
+            let (s, note) = match (n.as_str(), c["unloadable"]["callback"][&n].as_str()) {
                 (
                     "ansible.posix.json" | "ansible.posix.timer" | "ansible.posix.profile_tasks",
-                    ..,
+                    _,
                 ) => (Status::Runs, ""),
-                ("community.general.yaml", ..) => (
+                ("community.general.yaml", _) => (
                     Status::Later,
                     "removed in community.general 12.0.0; result_format = yaml replaces it",
                 ),
-                (_, Some(why), _) => (Status::NotYet, why),
-                (_, None, Some((_, s, why))) => (*s, *why),
-                (_, None, None) => (Status::Runs, PYTHON_PLUGIN),
+                (_, Some(why)) => (Status::NotYet, why),
+                (_, None) => (Status::Runs, PYTHON_PLUGIN),
             };
             push("callback", &n, s, note);
         }

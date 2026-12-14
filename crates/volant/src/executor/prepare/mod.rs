@@ -25,6 +25,7 @@ mod label;
 mod late;
 mod loops;
 mod plan;
+mod plugin_vars;
 pub(in crate::executor) mod undefined;
 mod vars;
 
@@ -40,6 +41,7 @@ pub(in crate::executor) use late::{
     hide_after_failure, item_ignores_unreachable, item_no_log, resolve, strategy_reads_as_true,
 };
 pub(in crate::executor) use plan::{Gate, Kept, PlayPlan, Strategy};
+pub(in crate::executor) use plugin_vars::{before_batch, hear_vars};
 pub(in crate::executor) use vars::host_vars;
 use vars::{Named, delegate_host_vars, merged_vars, resolved};
 

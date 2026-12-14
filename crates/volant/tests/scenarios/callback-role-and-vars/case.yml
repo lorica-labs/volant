@@ -1,0 +1,6 @@
+# A Python callback plugin reads a task's role and its play's variable manager: the role's name
+# and the variables of a host, a task and the run, with the playbook's templates trusted.
+needs: [ansible-core]
+env: {"ANSIBLE_CALLBACKS_ENABLED": "probe"}
+args: [-i, inv.ini, play.yml, -e, '{"n": 3}']
+forks: 1

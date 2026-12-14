@@ -173,7 +173,7 @@ jobs:
         # refs filled the 10 GB the repository gets and pushed out the ones main had saved.
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: cargo-deny,cargo-machete,typos,taplo,zizmor,just
       - run: cargo fmt --all --check
@@ -225,7 +225,7 @@ jobs:
           # Shared with refactor-guard, which runs on pull requests only and so never saves.
           cache-shared-key: test-${{ matrix.os }}
           components: llvm-tools-preview
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: nextest,cargo-llvm-cov,just
       # Debian 13 has Python 3.13: the helper needs 3.11 or newer.
@@ -251,7 +251,7 @@ jobs:
           version: 0.15.2
           use-cache: false
       - if: matrix.os == 'windows-latest'
-        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: cargo-zigbuild@0.23.4
       - if: matrix.os == 'windows-latest'
@@ -433,7 +433,7 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-shared-key: test-ubuntu-latest
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: nextest,just
       - name: No golden or snapshot changed
@@ -512,7 +512,7 @@ jobs:
           VOLANT_EMBED_AGENTS_DIR="$agents" cargo build -p volant --release --target x86_64-unknown-linux-musl
           cp target/x86_64-unknown-linux-musl/release/volant dist/
           cp -r tests/runtime-clean tests/command-names dist/
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: just
       - name: The controller and the agent are static
@@ -666,7 +666,7 @@ jobs:
         with:
           version: 0.15.2
           use-cache: false
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: cargo-zigbuild@0.23.4,just
       # Both architectures in one job, one after the other: the second reuses the zig toolchain and
@@ -707,7 +707,7 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           target: x86_64-unknown-linux-musl
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: nextest,just
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
@@ -741,7 +741,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: just
       - run: cargo build --locked --release -p volant-agent -p volant
@@ -774,7 +774,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: nextest,just
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -892,7 +892,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: nextest,just
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

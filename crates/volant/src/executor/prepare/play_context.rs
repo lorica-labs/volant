@@ -167,7 +167,7 @@ fn delegated_connection(
     let name_local = local(delegate);
     match chosen {
         _ if addr_local && name_local => Value::from("local"),
-        Some(Value::String(c)) if c == "local" => Value::from("ssh"),
+        Some(Value::String(c)) if c.as_str() == "local" => Value::from("ssh"),
         Some(other) => other,
         None => Value::from("ssh"),
     }

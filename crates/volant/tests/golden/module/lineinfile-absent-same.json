@@ -5,7 +5,6 @@
     "mode": "0600",
     "type": "file"
   },
-  "_ansible_no_log": false,
   "action": "lineinfile",
   "backup": "",
   "changed": false,
@@ -22,30 +21,5 @@
     }
   ],
   "found": 0,
-  "invocation": {
-    "module_args": {
-      "attributes": null,
-      "backrefs": false,
-      "backup": false,
-      "create": false,
-      "firstmatch": false,
-      "group": null,
-      "insertafter": null,
-      "insertbefore": null,
-      "line": null,
-      "mode": null,
-      "owner": null,
-      "path": "<golden-tmp>/l.conf",
-      "regexp": "^d=",
-      "search_string": null,
-      "selevel": null,
-      "serole": null,
-      "setype": null,
-      "seuser": null,
-      "state": "absent",
-      "unsafe_writes": false,
-      "validate": null
-    }
-  },
   "msg": ""
 }

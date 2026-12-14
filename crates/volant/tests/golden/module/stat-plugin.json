@@ -1,19 +1,8 @@
 {
-  "_ansible_no_log": false,
   "action": "stat",
   "changed": false,
-  "invocation": {
-    "module_args": {
-      "checksum_algorithm": "sha1",
-      "follow": false,
-      "get_attributes": true,
-      "get_checksum": true,
-      "get_mime": true,
-      "path": "<golden-tmp>/f.txt"
-    }
-  },
   "stat": {
-    "atime": 1790276656.3528695,
+    "atime": 1797286090.5111325,
     "attr_flags": "e",
     "attributes": [
       "extents"
@@ -22,14 +11,15 @@
     "blocks": 8,
     "charset": "us-ascii",
     "checksum": "f572d396fae9206628714fb2ce00f72e94f2258f",
-    "ctime": 1790276655.1102114,
+    "ctime": 1797286088.9421163,
     "dev": 64512,
     "device_type": 0,
+    "disk_usage_bytes": 4096,
     "executable": false,
     "exists": true,
     "gid": "<gid>",
     "gr_name": "<group>",
-    "inode": 2229260,
+    "inode": 266576,
     "isblk": false,
     "ischr": false,
     "isdir": false,
@@ -41,7 +31,7 @@
     "isuid": false,
     "mimetype": "text/plain",
     "mode": "0644",
-    "mtime": 1790276655.1102114,
+    "mtime": 1797286088.9421163,
     "nlink": 1,
     "path": "<golden-tmp>/f.txt",
     "pw_name": "<user>",
@@ -51,7 +41,7 @@
     "rusr": true,
     "size": 6,
     "uid": "<uid>",
-    "version": "682595527",
+    "version": "2359910278",
     "wgrp": false,
     "woth": false,
     "writeable": true,

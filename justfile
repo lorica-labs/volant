@@ -1781,7 +1781,7 @@ MOLECULE_ROLE_REPO := "https://github.com/geerlingguy/ansible-role-nginx"
 MOLECULE_ROLE_SHA := "5ff0b235006390a0d5666fd4cce7477410982cdf"
 MOLECULE_IMAGE := "geerlingguy/docker-rockylinux9-ansible"
 MOLECULE_IMAGE_DIGEST := "sha256:fe4403522f5e48aa0a77b86008a184c88b12e7ff9c7f90bcd26f2e9db4f502f1"
-MOLECULE_PACKAGES := "ansible-core==2.19.12 molecule==26.11.0 molecule-plugins[docker]==26.11.0 ansible-compat==26.11.0 docker==7.2.0 requests==2.34.2"
+MOLECULE_PACKAGES := "ansible-core==2.22.1 molecule==26.11.0 molecule-plugins[docker]==26.11.0 ansible-compat==26.11.0 docker==7.2.0 requests==2.34.2"
 MOLECULE_COLLECTIONS := "community.docker:4.8.5 ansible.posix:2.2.2"
 
 # Time `molecule test` on geerlingguy.nginx with the docker driver, under ansible-core and under

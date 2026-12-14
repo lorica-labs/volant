@@ -63,6 +63,17 @@ $ ansible-doc ping
 
 rc=0
 $ env ANSIBLE_FORKS=7 ansible-config dump --only-changed
+[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+[DEPRECATION WARNING]: oneline has been deprecated. Use another callback plugin, or vendor and/or move the oneline callback to a collection. This feature will be removed from ansible-core version 2.23.
+Origin: <unknown>
+
+oneline
+
+[DEPRECATION WARNING]: tree has been deprecated. Use another callback plugin, or vendor and/or move the tree callback to a collection. This feature will be removed from ansible-core version 2.23.
+Origin: <unknown>
+
+tree
+
 CONFIG_FILE() = None
 DEFAULT_FORKS(env: ANSIBLE_FORKS) = 7
 

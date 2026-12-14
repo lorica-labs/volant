@@ -1,7 +1,7 @@
 [
   {
     "code": 1,
-    "stderr": "[ERROR]: Collection n.c does not support Ansible version 2.19.12\nOrigin: <golden-tmp>/play.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - n.c.warny:\n        ^ column 7\n\n",
+    "stderr": "[ERROR]: Collection n.c does not support Ansible version 2.22.1\nOrigin: <golden-tmp>/play.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - n.c.warny:\n        ^ column 7\n\n",
     "stdout": ""
   }
 ]

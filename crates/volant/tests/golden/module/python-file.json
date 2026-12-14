@@ -1,5 +1,4 @@
 {
-  "_ansible_no_log": false,
   "action": "file",
   "changed": true,
   "dest": "/tmp/volant15-golden/golden-file",

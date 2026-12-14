@@ -17,7 +17,7 @@
   ],
   "requests": [],
   "setup": [],
-  "stderr": "[ERROR]: Failed to switch a cloned Git repo `file://<golden-tmp>/repo/.git` to the requested revision `nope`: Command '('git', 'checkout', 'nope')' returned non-zero exit status 1.\n\nFailed to switch a cloned Git repo `file://<golden-tmp>/repo/.git` to the requested revision `nope`.\n\n<<< caused by >>>\n\nCommand '('git', 'checkout', 'nope')' returned non-zero exit status 1.\n\n",
+  "stderr": "[ERROR]: Failed to switch a cloned Git repo `file://<golden-tmp>/repo/.git` to the requested revision `nope`: Command '('git', '-c', 'advice.detachedHead=false', 'checkout', 'nope')' returned non-zero exit status 1.\n\nFailed to switch a cloned Git repo `file://<golden-tmp>/repo/.git` to the requested revision `nope`.\n\n<<< caused by >>>\n\nCommand '('git', '-c', 'advice.detachedHead=false', 'checkout', 'nope')' returned non-zero exit status 1.\n\n",
   "stdout": "",
   "tree": {}
 }

@@ -15,13 +15,13 @@ h2 | CHANGED | rc=0 >>
 hi
 rc=0
 $ ansible all -i inventory.yml -a false -f 1
-[ERROR]: Task failed: Module failed: non-zero return code
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
 Origin: <adhoc 'command' task>
 
 {'action': 'command', 'args': {'_raw_params': 'false'}, 'timeout': 0, 'async_val': 0, 'poll': 15}
 
 h1 | FAILED | rc=1 >>
-non-zero return code
+The command exited with a non-zero return code.
 h2 | FAILED | rc=1 >>
-non-zero return code
+The command exited with a non-zero return code.
 rc=2

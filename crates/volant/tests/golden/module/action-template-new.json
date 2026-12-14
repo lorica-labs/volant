@@ -1,5 +1,4 @@
 {
-  "_ansible_no_log": false,
   "action": "template",
   "changed": true,
   "checksum": "b5b8f01a812e7fc9b8df837582a7105184dfe73c",

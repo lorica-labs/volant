@@ -1,25 +1,11 @@
 {
-  "_ansible_no_log": false,
   "action": "systemd_service",
   "changed": false,
   "enabled": true,
-  "invocation": {
-    "module_args": {
-      "daemon_reexec": false,
-      "daemon_reload": false,
-      "enabled": true,
-      "force": null,
-      "masked": null,
-      "name": "cron.service",
-      "no_block": false,
-      "scope": "system",
-      "state": null
-    }
-  },
   "name": "cron.service",
   "status": {
     "ActiveState": "active",
-    "After": "remote-fs.target systemd-journald.socket system.slice nss-user-lookup.target basic.target sysinit.target",
+    "After": "remote-fs.target systemd-journald.socket basic.target sysinit.target system.slice nss-user-lookup.target",
     "Before": "multi-user.target shutdown.target",
     "Conflicts": "shutdown.target",
     "Description": "Regular background program processing daemon",

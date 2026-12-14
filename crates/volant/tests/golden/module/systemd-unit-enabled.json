@@ -5,27 +5,13 @@
     "NeedDaemonReload": "no",
     "UnitFileState": "enabled"
   },
-  "_ansible_no_log": false,
   "action": "systemd",
   "changed": true,
   "enabled": true,
-  "invocation": {
-    "module_args": {
-      "daemon_reexec": false,
-      "daemon_reload": false,
-      "enabled": true,
-      "force": null,
-      "masked": null,
-      "name": "volant-golden",
-      "no_block": false,
-      "scope": "system",
-      "state": null
-    }
-  },
   "name": "volant-golden",
   "status": {
     "ActiveState": "inactive",
-    "After": "system.slice sysinit.target basic.target systemd-journald.socket",
+    "After": "sysinit.target system.slice systemd-journald.socket basic.target",
     "Before": "shutdown.target",
     "Conflicts": "shutdown.target",
     "Description": "Volant golden throwaway unit, edited",

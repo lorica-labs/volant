@@ -1,14 +1,10 @@
 $ ansible-pull -U <work>/repo -d <work>/dest
 rc=0
-[WARNING]: Could not match supplied host pattern, ignoring: <host>
 localhost | CHANGED => {
     "after": "<commit>",
     "before": null,
     "changed": true
 }
-[WARNING]: No inventory was parsed, only implicit localhost is available
-[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'
-[WARNING]: Could not match supplied host pattern, ignoring: <host>
 
 PLAY [localhost] ***************************************************************
 
@@ -21,9 +17,12 @@ PLAY RECAP *********************************************************************
 localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 
 --- stderr
+[WARNING]: Could not match supplied host pattern, ignoring: <host>
+[WARNING]: No inventory was parsed, only implicit localhost is available
+[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'
+[WARNING]: Could not match supplied host pattern, ignoring: <host>
 $ ansible-pull -U <work>/repo -d <work>/dest -o
 rc=0
-[WARNING]: Could not match supplied host pattern, ignoring: <host>
 localhost | SUCCESS => {
     "after": "<commit>",
     "before": "<commit>",
@@ -32,18 +31,15 @@ localhost | SUCCESS => {
 }
 Repository has not changed, quitting: b'localhost | SUCCESS => {\n    "after": "<commit>",\n    "before": "<commit>",\n    "changed": false,\n    "remote_url_changed": false\n}\n'
 --- stderr
+[WARNING]: Could not match supplied host pattern, ignoring: <host>
 $ ansible-pull -U <work>/repo -d <work>/dest -o
 rc=0
-[WARNING]: Could not match supplied host pattern, ignoring: <host>
 localhost | CHANGED => {
     "after": "<commit>",
     "before": "<commit>",
     "changed": true,
     "remote_url_changed": false
 }
-[WARNING]: No inventory was parsed, only implicit localhost is available
-[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'
-[WARNING]: Could not match supplied host pattern, ignoring: <host>
 
 PLAY [localhost] ***************************************************************
 
@@ -56,18 +52,18 @@ PLAY RECAP *********************************************************************
 localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 
 --- stderr
+[WARNING]: Could not match supplied host pattern, ignoring: <host>
+[WARNING]: No inventory was parsed, only implicit localhost is available
+[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'
+[WARNING]: Could not match supplied host pattern, ignoring: <host>
 $ ansible-pull -U <work>/repo -d <work>/dest --purge local.yml
 rc=0
-[WARNING]: Could not match supplied host pattern, ignoring: <host>
 localhost | SUCCESS => {
     "after": "<commit>",
     "before": "<commit>",
     "changed": false,
     "remote_url_changed": false
 }
-[WARNING]: No inventory was parsed, only implicit localhost is available
-[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'
-[WARNING]: Could not match supplied host pattern, ignoring: <host>
 
 PLAY [localhost] ***************************************************************
 
@@ -80,11 +76,14 @@ PLAY RECAP *********************************************************************
 localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 
 --- stderr
+[WARNING]: Could not match supplied host pattern, ignoring: <host>
+[WARNING]: No inventory was parsed, only implicit localhost is available
+[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'
+[WARNING]: Could not match supplied host pattern, ignoring: <host>
 $ test -e dest
 rc=1
 $ ansible-pull -U <work>/absent -d <work>/gone
 rc=2
-[WARNING]: Could not match supplied host pattern, ignoring: <host>
 [ERROR]: Task failed: Module failed: fatal: '<work>/absent' does not appear to be a git repository
 fatal: Could not read from remote repository.
 
@@ -96,7 +95,13 @@ Origin: <adhoc 'git' task>
 
 localhost | FAILED! => {
     "changed": false,
-    "cmd": "/usr/bin/git ls-remote file://<work>/absent -h refs/heads/HEAD",
+    "cmd": [
+        "/usr/bin/git",
+        "ls-remote",
+        "file://<work>/absent",
+        "-h",
+        "refs/heads/HEAD"
+    ],
     "msg": "fatal: '<work>/absent' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",
     "rc": 128,
     "stderr": "fatal: '<work>/absent' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n",
@@ -111,9 +116,9 @@ localhost | FAILED! => {
     "stdout_lines": []
 }
 --- stderr
+[WARNING]: Could not match supplied host pattern, ignoring: <host>
 $ ansible-pull -U <work>/absent -d <work>/gone -f
 rc=5
-[WARNING]: Could not match supplied host pattern, ignoring: <host>
 [ERROR]: Task failed: Module failed: fatal: '<work>/absent' does not appear to be a git repository
 fatal: Could not read from remote repository.
 
@@ -125,7 +130,13 @@ Origin: <adhoc 'git' task>
 
 localhost | FAILED! => {
     "changed": false,
-    "cmd": "/usr/bin/git ls-remote file://<work>/absent -h refs/heads/HEAD",
+    "cmd": [
+        "/usr/bin/git",
+        "ls-remote",
+        "file://<work>/absent",
+        "-h",
+        "refs/heads/HEAD"
+    ],
     "msg": "fatal: '<work>/absent' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",
     "rc": 128,
     "stderr": "fatal: '<work>/absent' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n",
@@ -140,6 +151,7 @@ localhost | FAILED! => {
     "stdout_lines": []
 }
 --- stderr
+[WARNING]: Could not match supplied host pattern, ignoring: <host>
 [WARNING]: Unable to update repository. Continuing with (forced) run of playbook.
 [WARNING]: <work>/gone/<host>.yml: File does not exist
 <work>/gone/<host>.yml: File does not exist

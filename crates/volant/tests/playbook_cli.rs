@@ -5789,7 +5789,7 @@ fn fake_python_answering(dir: &Path, answers: &[&[u8]]) -> std::path::PathBuf {
     // The helper starts with a frame naming its ansible-core. Its first answer is to the plugin
     // directories the controller hands it before anything else, which it takes with an empty frame.
     let mut frame = Vec::new();
-    let start: [&[u8]; 2] = [br#"{"core":"2.19.12"}"#, b"{}"];
+    let start: [&[u8]; 2] = [br#"{"core":"2.22.1"}"#, b"{}"];
     for answer in start.into_iter().chain(answers.iter().copied()) {
         frame.extend_from_slice(&u32::try_from(answer.len()).unwrap().to_be_bytes());
         frame.extend_from_slice(answer);

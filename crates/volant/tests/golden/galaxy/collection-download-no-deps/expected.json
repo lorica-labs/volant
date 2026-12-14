@@ -20,7 +20,7 @@
     "GET /api/v3/collections/demo/app/artifacts/demo-app-1.0.0.tar.gz"
   ],
   "setup": [],
-  "stderr": "",
+  "stderr": "[WARNING]: demo.app:1.0.0 does not have requires_ansible metadata.\n",
   "stdout": "Process download dependency map\nStarting collection download process to '<golden-tmp>/dl'\nDownloading collection 'demo.app:1.0.0' to '<golden-tmp>/dl'\nDownloading http://127.0.0.1:<golden-port>/api/v3/collections/demo/app/artifacts/demo-app-1.0.0.tar.gz to <golden-galaxy-tmp>/demo-app-1.0.0-<golden-random>\nCollection 'demo.app:1.0.0' was downloaded successfully\nWriting requirements.yml file of downloaded collections to '<golden-tmp>/dl/requirements.yml'\n",
   "tree": {
     "dl/demo-app-1.0.0.tar.gz": "3b331de907834f0692db82adfda04670b1622fddb9c86ed20decfa6be125bcec",

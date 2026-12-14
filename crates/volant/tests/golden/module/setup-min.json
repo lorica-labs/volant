@@ -1,5 +1,4 @@
 {
-  "_ansible_no_log": false,
   "_ansible_verbose_override": true,
   "action": "setup",
   "ansible_facts": {
@@ -8,6 +7,7 @@
     "ansible_cmdline": "<golden-machine-output>",
     "ansible_date_time": "<golden-machine-output>",
     "ansible_distribution": "<golden-machine-output>",
+    "ansible_distribution_cpe_name": "<golden-machine-output>",
     "ansible_distribution_file_parsed": "<golden-machine-output>",
     "ansible_distribution_file_path": "<golden-machine-output>",
     "ansible_distribution_file_variety": "<golden-machine-output>",
@@ -59,15 +59,5 @@
     "gather_subset": "<golden-machine-output>",
     "module_setup": "<golden-machine-output>"
   },
-  "changed": false,
-  "invocation": {
-    "module_args": {
-      "fact_path": "/etc/ansible/facts.d",
-      "filter": [],
-      "gather_subset": [
-        "min"
-      ],
-      "gather_timeout": 10
-    }
-  }
+  "changed": false
 }

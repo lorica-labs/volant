@@ -424,7 +424,7 @@ fn the_version_block_is_printed_for_version_and_vv() {
     let block = text(&version.stdout);
     let lines: Vec<&str> = block.lines().collect();
     assert_eq!(lines.len(), 5, "{block}");
-    assert_eq!(lines[0], "ansible [core 2.19.12]");
+    assert_eq!(lines[0], "ansible [core 2.22.1]");
     assert!(lines[1].starts_with("  config file = "), "{block}");
     assert!(
         lines[2].starts_with("  configured module search path = ['"),
@@ -459,7 +459,7 @@ fn version_comes_before_the_forks_check() {
         &[("VOLANT_PYTHON", "/nonexistent/python")],
     );
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
-    assert!(text(&out.stdout).starts_with("ansible [core 2.19.12]\n"));
+    assert!(text(&out.stdout).starts_with("ansible [core 2.22.1]\n"));
 }
 
 const SILENCE: &str = "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.\n";

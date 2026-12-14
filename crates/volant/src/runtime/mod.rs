@@ -22,6 +22,30 @@ use std::process::{Command, Stdio};
 pub(crate) const INSTEAD: &str =
     "set VOLANT_PYTHON to an interpreter that has ansible-core 2.19.12";
 
+/// The refusal of `python`, whose ansible-core is `found`, when that is outside the series of
+/// the ansible-core Volant pins; `None` within it. Later series rename what the helper calls, so
+/// it stops here, before the first task, instead of failing each one with a traceback.
+pub(crate) fn unsupported_core(python: &str, found: &str) -> Option<String> {
+    let pinned = crate::vars::ansible_version();
+    let series = format!("{}.{}", pinned["major"], pinned["minor"]);
+    if found
+        .strip_prefix(&series)
+        .is_some_and(|rest| rest.starts_with('.'))
+    {
+        return None;
+    }
+    let way = if std::env::var_os("VOLANT_PYTHON").is_some() {
+        "unset VOLANT_PYTHON and set VOLANT_RUNTIME=managed"
+    } else {
+        "set VOLANT_RUNTIME=managed"
+    };
+    Some(format!(
+        "{python} has ansible-core {found}, and Volant supports ansible-core {series} only: {way} \
+         to run under Volant's own runtime, which has ansible-core {}",
+        pinned["full"].as_str().unwrap_or_default()
+    ))
+}
+
 /// The directory the runtimes are installed in: `<data>/runtime`, under
 /// [`crate::dirs::data_root`]. Relative values are ignored, as for the cache.
 pub(crate) fn runtimes_dir() -> Result<PathBuf, String> {

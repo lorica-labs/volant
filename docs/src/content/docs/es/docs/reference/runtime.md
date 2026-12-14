@@ -35,6 +35,8 @@ El primero de estos que se aplique:
 
 Volant inicia el intérprete con `-P`, así que un archivo del directorio de trabajo, como `ansible.py` o `json.py`, nunca se importa en lugar del módulo real. `-P` necesita Python 3.11 o posterior, que es lo que necesita también ansible-core 2.19. Un intérprete propio conserva `PYTHONPATH` y su user site. [`volant doc`](/es/docs/reference/cli/doc/) también elige su intérprete con esta regla, y ejecuta en él el `ansible-doc` propio de ansible-core.
 
+Volant solo admite ansible-core 2.19. Las series posteriores cambian el nombre de lo que Volant llama dentro de ansible-core, así que un intérprete propio con otra serie, como 2.20, detiene la ejecución antes de su primera tarea. El mensaje indica la versión encontrada. Para usar el runtime gestionado en su lugar, quite `VOLANT_PYTHON` y defina `VOLANT_RUNTIME=managed`.
+
 En un controlador Windows cada candidato es un intérprete en WSL: `VOLANT_PYTHON` es una ruta Linux, o `wsl:<distro>:<path>`, y `python3` es el del `PATH` de la distribución. [Módulos de Python](/es/docs/start/windows/#módulos-de-python) lo describe.
 
 `volant runtime status` muestra la elección que haría la ejecución siguiente, con cada candidato y de dónde salió. El [ajuste `runtime`](/es/docs/reference/configuration/#volant) cambia este orden.

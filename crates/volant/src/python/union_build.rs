@@ -152,6 +152,8 @@ fn union_keeping(
     let mut names: Vec<String> = modules.iter().cloned().collect();
     let builder = match start() {
         Ok(builder) => keep.insert(builder),
+        // An ansible-core Volant does not support is said as it is, whatever the plays name.
+        Err(err) if err.is::<crate::stats::Refusal>() => return Err(err),
         // Nothing the plays name needs a payload, only names a role file for another platform
         // holds: the run went without ansible-core before those names were resolved at all.
         Err(_)

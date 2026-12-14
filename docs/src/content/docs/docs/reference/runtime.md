@@ -34,6 +34,8 @@ The first of these that applies:
 
 Volant starts the interpreter with `-P`, so a file in the working directory, such as `ansible.py` or `json.py`, is never imported in place of the real module. `-P` needs Python 3.11 or later, which ansible-core 2.19 needs too. An interpreter of your own keeps `PYTHONPATH` and its user site. [`volant doc`](/docs/reference/cli/doc/) chooses its interpreter by this rule too, and runs ansible-core's own `ansible-doc` in it.
 
+Volant supports ansible-core 2.19 only. Later series rename what Volant calls inside ansible-core, so an interpreter of your own with another series, such as 2.20, stops the run before its first task. The message names the version found. To use the managed runtime instead, unset `VOLANT_PYTHON` and set `VOLANT_RUNTIME=managed`.
+
 On a Windows controller every candidate is an interpreter in WSL: `VOLANT_PYTHON` is a Linux path, or `wsl:<distro>:<path>`, and `python3` is the one on the distribution's `PATH`. [Python modules](/docs/start/windows/#python-modules) describes it.
 
 `volant runtime status` shows the choice the next run would make, with every candidate and where it came from. The [`runtime` setting](/docs/reference/configuration/#volant) changes this order.

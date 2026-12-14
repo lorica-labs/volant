@@ -108,6 +108,19 @@ impl PythonBuilder {
                 "the python helper under {python} exited before it read its source ({status}): {err}"
             );
         }
+        // The helper's first frame names its ansible-core, `null` when it imports none.
+        let stdout = builder.stdout.as_mut().expect("stdout is open until drop");
+        let first = read_frame(stdout).ok().flatten();
+        let Some(first) = first.and_then(|frame| serde_json::from_slice::<Value>(&frame).ok())
+        else {
+            let status = builder.end();
+            bail!("the python helper under {python} exited before it started ({status})");
+        };
+        if let Some(found) = first["core"].as_str()
+            && let Some(refusal) = crate::runtime::unsupported_core(python, found)
+        {
+            return Err(crate::stats::Refusal::plain(4, refusal));
+        }
         Ok(builder)
     }
 

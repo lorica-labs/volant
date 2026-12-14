@@ -962,6 +962,8 @@ fn a_print_in_the_helper_never_reaches_the_frames() {
         return;
     };
     let mut stdout = Cursor::new(out.stdout);
+    let version = read_frame(&mut stdout).unwrap().expect("the version frame");
+    assert!(version.starts_with(br#"{"core": "#), "{version:?}");
     let frame = read_frame(&mut stdout)
         .expect("stdout starts with a frame")
         .expect("one frame");
@@ -1383,4 +1385,42 @@ fn a_server_is_needed_only_past_the_agents_natives() {
     assert!(union(&["copy", "uri"]).needs_server(&natives));
     assert!(union(&["copy"]).needs_server(&[]));
     assert!(union(&[]).needs_server(&natives));
+}
+
+/// An ansible-core of another series stops the helper at its start, with the version it found
+/// and the one supported, before a request can fail on what that series renamed; the pinned
+/// series starts. The `ansible` package here reports only its version, as ansible-core 2.22 does.
+#[cfg(unix)]
+#[rstest]
+#[case::later_series("2.22.1", true)]
+#[case::earlier_series("2.18.6", true)]
+#[case::longer_minor("2.190.1", true)]
+#[case::pinned_series("2.19.0", false)]
+fn an_ansible_core_outside_the_pinned_series_stops_the_helper(
+    #[case] version: &str,
+    #[case] refused: bool,
+) {
+    let root = scratch();
+    let package = root.path().join("ansible");
+    std::fs::create_dir_all(&package).unwrap();
+    std::fs::write(package.join("__init__.py"), "").unwrap();
+    std::fs::write(
+        package.join("release.py"),
+        format!("__version__ = '{version}'\n"),
+    )
+    .unwrap();
+    let path = root.path().display().to_string();
+    let started = PythonBuilder::under_with("python3", &[("PYTHONPATH", &path)]);
+    match started {
+        Err(err) if refused => {
+            let text = format!("{err:#}");
+            assert!(err.is::<crate::stats::Refusal>(), "{text}");
+            assert!(text.contains(&format!("ansible-core {version},")), "{text}");
+            assert!(text.contains("supports ansible-core 2.19 only"), "{text}");
+            assert!(text.contains("VOLANT_RUNTIME=managed"), "{text}");
+            assert!(!text.contains('\n'), "{text}");
+        }
+        Ok(_) if !refused => {}
+        other => panic!("{version}: {:?}", other.err()),
+    }
 }

@@ -208,7 +208,7 @@ Estas opciones leen los playbooks y terminan. Nunca se conectan a un host y nunc
 Volant lee las variables `ANSIBLE_*` nombradas arriba, además de algunas propias.
 
 <Option name="VOLANT_PYTHON" arg="PATH">
-  El intérprete de Python que usa el controlador para construir los payloads de módulos. Necesita `ansible-core`. Cuando está definida, Volant usa solo ese intérprete y no instala nada. [Qué intérprete usa una ejecución](/es/docs/reference/runtime/#qué-intérprete-usa-una-ejecución) da el orden completo.
+  El intérprete de Python que usa el controlador para construir los payloads de módulos. Necesita ansible-core 2.19: con otra serie, la ejecución se detiene antes de su primera tarea. Cuando está definida, Volant usa solo ese intérprete y no instala nada. [Qué intérprete usa una ejecución](/es/docs/reference/runtime/#qué-intérprete-usa-una-ejecución) da el orden completo.
 </Option>
 
 <Option name="VOLANT_RUNTIME" arg="auto|managed|system" config="[volant] runtime">

@@ -54,6 +54,11 @@ pub(crate) const DEPRECATION_TEXT: &str = "_volant_deprecation_text";
 /// and `ansible_discovered_interpreter_*` facts go too, without a word: the controller stamps the
 /// one it found after this.
 pub(crate) fn drop_internal_keys(result: &mut TaskResult) {
+    // The `no_log` values the module registered, masked in what the run displays from here on:
+    // `_from_result_dict` pops them before anything reads the result.
+    if let Some(Value::Array(new)) = result.0.get("_ansible_new_secrets") {
+        crate::secrets::register_all(new.iter().filter_map(Value::as_str));
+    }
     result.0.retain(|key, _| {
         !key.starts_with("_volant_") && (!key.starts_with("_ansible_") || key == "_ansible_parsed")
     });

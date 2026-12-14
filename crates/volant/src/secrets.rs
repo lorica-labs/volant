@@ -33,6 +33,8 @@ struct Registry {
     known: HashSet<String>,
     /// Every text the matcher looks for, its pattern number its index.
     patterns: Vec<String>,
+    /// The secret a JSON-escaped form stands for, for forms that differ from it.
+    json_forms: HashMap<String, String>,
     /// Built on the first search after a registration: they come in bursts.
     matcher: Option<AhoCorasick>,
 }
@@ -95,6 +97,9 @@ pub fn register_all<'a>(secrets: impl IntoIterator<Item = &'a str>) {
             forms.push(ascii);
         }
         for form in forms {
+            if form != secret {
+                registry.json_forms.insert(form.clone(), secret.to_string());
+            }
             if !registry.patterns.contains(&form) {
                 registry.patterns.push(form);
             }
@@ -188,6 +193,25 @@ pub fn mask_with<'a>(text: &'a str, placeholder: &str) -> Cow<'a, str> {
     }
     out.push_str(&text[at..]);
     Cow::Owned(out)
+}
+
+/// The registered secrets found in a JSON document, as the values they are rather than as the
+/// document escapes them: `secrets_in_json`, what a module is given to register before it runs.
+pub fn in_json(text: &str) -> Vec<String> {
+    if text.is_empty() || !any() {
+        return Vec::new();
+    }
+    let mut found: Vec<String> = search(text, |registry, start, end| {
+        let form = &text[start..end];
+        registry
+            .json_forms
+            .get(form)
+            .cloned()
+            .unwrap_or_else(|| form.to_string())
+    });
+    found.sort();
+    found.dedup();
+    found
 }
 
 /// Every occurrence of every pattern in `text`, overlaps included, through `each`.

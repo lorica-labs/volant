@@ -1,0 +1,15 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - ansible.builtin.command: "true"
+      register: port
+    - debug: {msg: x}
+      loop: [1, 2]
+      register: tags
+    - set_fact: {a: 1}
+      register: environment
+    - command: "false"
+      ignore_errors: true
+      register: q
+    - debug: {msg: again}
+      register: port

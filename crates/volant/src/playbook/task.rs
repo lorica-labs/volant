@@ -382,6 +382,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
         ("async_val", field(yaml, "async")),
         ("poll", field(yaml, "poll")),
         ("notify", field(yaml, "notify")),
+        ("register", field(yaml, "register")),
         ("check_mode", field(yaml, "check_mode")),
         ("diff", field(yaml, "diff")),
         ("ignore_errors", field(yaml, "ignore_errors")),

@@ -62,7 +62,9 @@ pub(super) fn edit(
         }
     }
     let mut lines = if exists {
-        readlines(&fs::read(path).map_err(|err| format!("reading {path}: {err}"))?)
+        let content = fs::read(path).map_err(|err| format!("reading {path}: {err}"))?;
+        as_text(request, &content)?;
+        readlines(&universal_newlines(&content))
     } else {
         Vec::new()
     };
@@ -149,6 +151,52 @@ pub(super) fn edit(
 }
 
 /// `f.readlines()` on a file opened `rb`: each line keeps its `\n`, the last may have none.
+/// Refuses a file whose lines Python reads otherwise as text than as bytes, which the native reads
+/// them as: ansible-core 2.22 reads the file in `encoding` (UTF-8 here). Text that is not UTF-8
+/// fails to decode; and with an expression in play, a character outside ASCII, or a control
+/// character `\s` takes in text (`\x1c` to `\x1f`), meets Unicode rules for `.`, `\w`, `\d`,
+/// `\s` and case. Its universal newlines are [`universal_newlines`].
+fn as_text(request: &Request, content: &[u8]) -> Result<(), Stop> {
+    if std::str::from_utf8(content).is_err() {
+        return Err("the file is not UTF-8".into());
+    }
+    let expression = request.regexp.is_some()
+        || (request.present
+            && (request
+                .insertafter
+                .is_some_and(|after| !matches!(after, "BOF" | "EOF"))
+                || request.insertbefore.is_some_and(|before| before != "BOF")));
+    let plain = |text: &[u8]| {
+        text.iter()
+            .all(|&byte| byte.is_ascii() && !(0x1c..=0x1f).contains(&byte))
+    };
+    let given = [
+        request.pattern.map(str::as_bytes),
+        request.insertafter.map(str::as_bytes),
+        request.insertbefore.map(str::as_bytes),
+        request.line.map(str::as_bytes),
+    ];
+    if expression && !(plain(content) && given.into_iter().flatten().all(plain)) {
+        return Err("an expression meets text outside ASCII".into());
+    }
+    Ok(())
+}
+
+/// Python's text read with universal newlines: `\r\n` and a lone `\r` both end a line as `\n`.
+fn universal_newlines(content: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(content.len());
+    let mut bytes = content.iter().peekable();
+    while let Some(&byte) = bytes.next() {
+        if byte == b'\r' {
+            bytes.next_if_eq(&&b'\n');
+            out.push(b'\n');
+        } else {
+            out.push(byte);
+        }
+    }
+    out
+}
+
 fn readlines(content: &[u8]) -> Vec<Vec<u8>> {
     content
         .split_inclusive(|&byte| byte == b'\n')

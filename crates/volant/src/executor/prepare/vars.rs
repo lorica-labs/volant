@@ -206,12 +206,17 @@ pub(in crate::executor) fn merged_vars(
 /// Lists `name` under [`crate::template::NOT_IN_VARS`]: a variable the engine set that the
 /// reference's `vars` does not hold.
 pub(super) fn apart_from_vars(vars: &mut HostVars, name: &str) {
-    let mut names = match vars.get(crate::template::NOT_IN_VARS) {
+    listed_under(vars, crate::template::NOT_IN_VARS, name);
+}
+
+/// Adds `name` to the list of names the task variable `list` holds.
+pub(super) fn listed_under(vars: &mut HostVars, list: &str, name: &str) {
+    let mut names = match vars.get(list) {
         Some(Value::Array(names)) => names.clone(),
         _ => Arc::new(Vec::new()),
     };
     Arc::make_mut(&mut names).push(Value::from(name.to_string()));
-    vars.insert(crate::template::NOT_IN_VARS.into(), Value::Array(names));
+    vars.insert(list.into(), Value::Array(names));
 }
 
 /// The play's role lists, which every task of the play reads, measured on 2.19.12:

@@ -68,7 +68,7 @@ pub(crate) use vm::{
 };
 use vm::{as_expression, as_template, convert_error, inline_conditional, jinja_syntax};
 
-pub(crate) use bridged::is_plugin_failure;
+pub(crate) use bridged::{UNRENDERED, is_plugin_failure};
 pub use bridged::{bridged_name, not_sent_reason};
 pub use file::{FileRender, Syntax};
 pub use lookups::supported as lookup_supported;

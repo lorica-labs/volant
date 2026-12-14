@@ -274,7 +274,7 @@ fn hostvars(state: &State) -> Option<Map<String, serde_json::Value>> {
 }
 
 /// What a variable the helper renders itself is sent as: `{UNRENDERED: template}`.
-const UNRENDERED: &str = "__volant_template__";
+pub(crate) const UNRENDERED: &str = "__volant_template__";
 
 /// The template a variable of the playbook holds, as written, when it is one: what a read that
 /// does not render leaves. A managed host's text is never one.

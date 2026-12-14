@@ -1,0 +1,10 @@
+[
+  {
+    "code": 0,
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [fresh] *******************************************************************\n--- before\n+++ after: <golden-ansible-tmp>/b.j2\n@@ -0,0 +1,2 @@\n+md5 host\n+map=md5\n\nchanged: [h1]\n\nTASK [converged] ***************************************************************\nok: [h1]\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [fresh] *******************************************************************\n--- before\n+++ after: <golden-ansible-tmp>/b.j2\n@@ -0,0 +1,2 @@\n+md5 host\n+map=md5\n\nchanged: [h1]\n\nTASK [converged] ***************************************************************\n--- before\n+++ after: <golden-ansible-tmp>/b.j2\n@@ -0,0 +1,2 @@\n+md5 host\n+map=md5\n\nchanged: [h1]\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  }
+]

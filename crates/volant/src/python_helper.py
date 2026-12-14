@@ -1665,6 +1665,20 @@ def shim():
     return SHIM
 
 
+def unmarked(value):
+    """`value` with each `{"__volant_template__": text}` the controller sent trusted as a template
+    again: a template of the playbook inside a list or a mapping, rendered when a plugin reads it."""
+    from ansible.template import trust_as_template
+
+    if isinstance(value, dict):
+        if set(value) == {"__volant_template__"}:
+            return trust_as_template(value["__volant_template__"])
+        return {k: unmarked(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [unmarked(item) for item in value]
+    return value
+
+
 def trusted_as_template(value):
     """`value` with each string trusted as a template, as the reference trusts what an inventory
     or a play wrote."""
@@ -2333,6 +2347,8 @@ def run_action(ident, request):
     task_vars = dict(request.get("task_vars") or {})
     search_path = task_vars.pop("_volant_search_path", None)
     ssh_options = task_vars.pop("_volant_ssh_options", None) or {}
+    for key in task_vars.pop("_volant_templated", None) or []:
+        task_vars[key] = unmarked(task_vars[key])
     # What the plugin says through `Display` is kept for its result, as `TaskExecutor._execute`
     # keeps it, rather than printed here.
     shown = displayed(events) if owned else contextlib.nullcontext()

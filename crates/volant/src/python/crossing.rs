@@ -96,6 +96,54 @@ pub(crate) fn vars_in(vars: &mut Map<String, Value>) {
     }
 }
 
+/// Marks in `vars`, the variables of `from` an action plugin reads, every template the playbook
+/// wrote that is still unrendered inside a list or a mapping: `{UNRENDERED: text}`, which the
+/// helper trusts as a template again. ansible-core renders such a value when the plugin reads it,
+/// so `template` under `--diff` renders `{{ c.m }}` of `ents: [{m: "{{ am }}"}]` as it does
+/// without. A managed host's text stays data. Answers the names that hold a mark.
+pub(crate) fn templates_in(
+    vars: &mut Map<String, Value>,
+    from: &crate::vars::HostVars,
+) -> Vec<String> {
+    let mut marked = Vec::new();
+    for (name, value) in vars.iter_mut() {
+        if let Some(tree) = from.tree(name)
+            && crate::template::holds_trusted_template(value, Some(tree))
+        {
+            mark(value, tree);
+            marked.push(name.clone());
+        }
+    }
+    marked
+}
+
+/// [`templates_in`] for one value and its tags.
+fn mark(value: &mut Value, tree: &crate::tags::TagTree) {
+    match value {
+        Value::String(_) => {
+            if crate::tags::is_trusted(tree.own()) && crate::template::holds_template(value) {
+                let text = value.take();
+                *value = serde_json::json!({ crate::template::UNRENDERED: text });
+            }
+        }
+        Value::Array(items) => {
+            for (i, item) in items.iter_mut().enumerate() {
+                if let Some(tree) = tree.index(i) {
+                    mark(item, tree);
+                }
+            }
+        }
+        Value::Object(map) => {
+            for (at, (key, item)) in map.iter_mut().enumerate() {
+                if let Some(tree) = tree.at_nth(at, key) {
+                    mark(item, tree);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 /// `args` of an action plugin as the helper reads them: its `src`, when it names a controller
 /// file by an absolute path.
 pub(crate) fn args_in(args: &mut Map<String, Value>) {

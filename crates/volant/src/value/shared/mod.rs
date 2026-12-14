@@ -169,7 +169,7 @@ impl Value {
             .map(|token| token.replace("~1", "/").replace("~0", "~"))
             .try_fold(self, |target, token| match target {
                 Self::Object(map) => map.get(&token),
-                Self::Array(items) => items.get(token.parse::<usize>().ok()?),
+                Self::Array(items) => items.get(list_index(&token)?),
                 _ => None,
             })
     }
@@ -297,4 +297,12 @@ impl fmt::Display for Value {
         };
         f.write_str(&text.map_err(|_| fmt::Error)?)
     }
+}
+
+/// A pointer's list index, which `serde_json` refuses signed or with a leading zero.
+fn list_index(token: &str) -> Option<usize> {
+    if token.starts_with('+') || (token.starts_with('0') && token.len() != 1) {
+        return None;
+    }
+    token.parse().ok()
 }

@@ -470,7 +470,7 @@ macro_rules! task_result {
         const FAILED_WHEN_RESULT: &str = "failed_when_result";
 
         /// Whether one of a task's results carries `failed_when_result`, which then decides for all of
-        /// them: see [`$result::is_failed_among`].
+        /// them: see `is_failed_among` on the result.
         pub fn failed_when_decides<'a>(results: impl IntoIterator<Item = &'a $result>) -> bool {
             results
                 .into_iter()

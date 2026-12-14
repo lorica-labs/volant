@@ -133,3 +133,22 @@ fn round_trips_every_recorded_document() {
     }
     assert!(checked > 100, "only {checked} documents found");
 }
+
+#[test]
+fn refuses_what_serde_json_refuses() {
+    for text in [
+        r#"{"$serde_json::private::Number": "x"}"#,
+        r#"{"$serde_json::private::Number": "01"}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<serde_json::Value>(text).is_err(),
+            "{text}"
+        );
+        assert!(serde_json::from_str::<Value>(text).is_err(), "{text}");
+    }
+    let list = super::json!([1, 2]);
+    for pointer in ["/+1", "/01"] {
+        assert_eq!(list.pointer(pointer), None, "{pointer}");
+    }
+    assert_eq!(list.pointer("/1"), Some(&super::json!(2)));
+}

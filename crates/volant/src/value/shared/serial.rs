@@ -94,7 +94,9 @@ impl<'de> Visitor<'de> for ValueVisitor {
         };
         if key == NUMBER {
             let text: String = entries.next_value()?;
-            return Ok(Value::Number(Number::from_json_text(&text)));
+            // Any document can spell the key, so the text is checked as `serde_json` checks it.
+            let number: serde_json::Number = text.parse().map_err(serde::de::Error::custom)?;
+            return Ok(Value::Number(number.into()));
         }
         loop {
             let value = entries.next_value()?;

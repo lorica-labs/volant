@@ -53,8 +53,8 @@ fn agents() -> AgentSource {
 }
 
 fn local_host() -> Host {
-    let mut vars = serde_json::Map::new();
-    vars.insert("ansible_connection".to_string(), json!("local"));
+    let mut vars = volant::value::Map::new();
+    vars.insert("ansible_connection".to_string(), "local".into());
     Host {
         name: "localhost".to_string(),
         vars: vars.into(),
@@ -218,7 +218,7 @@ async fn wait_until(condition: impl Fn() -> bool) -> bool {
 }
 
 /// One task in a batch of its own, and its result.
-async fn run_one(link: &mut AgentLink, id: u64, task: Task) -> volant_protocol::TaskResult {
+async fn run_one(link: &mut AgentLink, id: u64, task: Task) -> volant::value::TaskResult {
     link.send(&ToAgent::RunBatch {
         id,
         tasks: vec![task],

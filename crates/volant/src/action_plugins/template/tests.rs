@@ -186,7 +186,11 @@ fn a_host_value_reaches_the_rendered_file_as_text() {
         crate::tags::Tagged::default(),
     )
     .unwrap();
-    store.set_host_fact("h1", "motd", Value::String(payload.clone()));
+    store.set_host_fact(
+        "h1",
+        "motd",
+        Value::String(std::sync::Arc::new(payload.clone())),
+    );
     let scope = crate::vars::Scope::default();
     let layers = store.layered_for_host("h1", &scope);
     let vars = HostVars {
@@ -436,7 +440,7 @@ fn copy_gets_the_template_s_name_and_none_of_its_options() {
     let mut plugin = start_plain(&dir, args);
     let sub = sent(plugin.as_mut());
     assert_eq!(
-        Value::Object(sub.args),
+        Value::Object(std::sync::Arc::new(sub.args)),
         json!({"dest": "/tmp/o", "mode": "0640", "owner": "root", "follow": false,
                "_original_basename": "opts.j2",
                "checksum": volant_protocol::encoding::sha1_hex(b"x\n"),

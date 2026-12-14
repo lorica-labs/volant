@@ -4617,10 +4617,12 @@ async fn a_real_link_s_stop_batch_forward_reaches_the_agent() {
         tasks: vec![Task {
             only_if: None,
             module: "shell".into(),
-            args: json!({"_raw_params": format!("sleep {marker} & wait")})
-                .as_object()
-                .unwrap()
-                .clone(),
+            args: crate::value::to_wire(
+                &json!({"_raw_params": format!("sleep {marker} & wait")})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ),
             ignore_errors: false,
             timeout: None,
             environment: BTreeMap::default(),

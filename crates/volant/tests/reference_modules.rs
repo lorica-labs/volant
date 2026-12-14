@@ -880,7 +880,9 @@ fn the_bridge_runs_what_only_ansible_core_can(
         "test" => PluginKind::Test,
         _ => PluginKind::Lookup,
     };
-    let vars = serde_json::json!({"x": "{{ 1 + 1 }}", "y": "Y"});
+    use volant::value::{Map, Value};
+    let (args, kwargs) = (Value::from(args), Value::from(kwargs));
+    let vars = Value::from(serde_json::json!({"x": "{{ 1 + 1 }}", "y": "Y"}));
     let bridge = Bridge::under(python.clone(), Vec::new());
     let got = bridge.call(
         kind,
@@ -893,13 +895,13 @@ fn the_bridge_runs_what_only_ansible_core_can(
     let next = bridge.call(
         PluginKind::Filter,
         "b64encode",
-        &[serde_json::json!("a")],
+        &[Value::from("a")],
         &Map::new(),
         None,
     );
-    assert_eq!(next, Ok(serde_json::json!("YQ==")));
+    assert_eq!(next, Ok(Value::from("YQ==")));
     match (got, ends) {
-        (Ok(got), Ok(want)) => assert_eq!(got, want),
+        (Ok(got), Ok(want)) => assert_eq!(got, Value::from(want)),
         (Err(BridgeError::Plugin(text)), Err(("Plugin", part)))
         | (Err(BridgeError::NotFound(text)), Err(("NotFound", part))) => {
             assert!(text.contains(part), "{text}");
@@ -975,8 +977,8 @@ fn every_bridge_case_matches_the_reference() {
         {
             vars.insert(
                 name.clone(),
-                value.clone(),
-                volant::tags::uniform(value, origin, true),
+                value.clone().into(),
+                volant::tags::uniform(&value.clone().into(), origin, true),
             );
         }
         let vars = Vars::from(&vars);
@@ -990,7 +992,7 @@ fn every_bridge_case_matches_the_reference() {
                 let sentence = want[start..].split(" failed").next().unwrap_or_default();
                 text.contains(&format!("{sentence} failed"))
             }
-            (Ok(v), None, Some(want)) => same(v, want),
+            (Ok(v), None, Some(want)) => same(&v.into(), want),
             _ => false,
         };
         if !right {
@@ -1147,9 +1149,10 @@ fn the_bridge_runs_action_plugins(
     let deadline = std::time::Instant::now() + DEADLINE;
     let call = ActionCall {
         name,
-        task: &serde_json::json!({ "args": args }),
-        task_vars: &serde_json::json!({"a": {"b": 1}, "groups": {"all": ["h", "other"]}}),
-        play_context: &serde_json::json!({"connection": "ssh", "remote_addr": "h", "remote_user": "u"}),
+        task: &serde_json::json!({ "args": args }).into(),
+        task_vars: &serde_json::json!({"a": {"b": 1}, "groups": {"all": ["h", "other"]}}).into(),
+        play_context:
+            &serde_json::json!({"connection": "ssh", "remote_addr": "h", "remote_user": "u"}).into(),
         link: None,
     };
     let got = bridge.run_action(&call, deadline, &mut |ask| {
@@ -1164,14 +1167,14 @@ fn the_bridge_runs_action_plugins(
         if name == "unreachable" {
             return Reply::Error("the host is gone".into());
         }
-        Reply::Value(reply)
+        Reply::Value(reply.into())
     });
     let _ = std::fs::remove_dir_all(&work);
     assert_eq!(asked, want_asks);
     match (got, ends) {
         (Ok(got), Ok(want)) => {
             for (key, value) in want.as_object().unwrap() {
-                assert_eq!(got.get(key), Some(value), "{key} in {got}");
+                assert_eq!(got.get(key), Some(&value.clone().into()), "{key} in {got}");
             }
         }
         (Err(BridgeError::NotFound(text)), Err(want)) => assert_eq!(text, want),

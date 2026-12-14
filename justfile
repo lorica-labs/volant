@@ -96,7 +96,7 @@ compat-matrix:
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     cp -r crates/volant/tests/compat/. "$work"
-    for core in "ansible-core~=2.19.0" "ansible-core~=2.20.0" "ansible-core~=2.21.0" "ansible-core @ git+https://github.com/ansible/ansible@devel"; do
+    for core in "ansible-core~=2.19.0" "ansible-core~=2.20.0" "ansible-core~=2.21.0" "ansible-core~=2.22.0" "ansible-core @ git+https://github.com/ansible/ansible@devel"; do
         name="$(echo "$core" | tr -c 'a-z0-9.\n' _)"
         (cd "$work" && ANSIBLE_COLLECTIONS_PATH="$repo/collections" ANSIBLE_CALLBACKS_ENABLED=volant.compat.record \
             VOLANT_RECORD_PATH="$work/$name.jsonl" uvx --python 3.13 --from "$core" ansible-playbook -i hosts.ini -f 1 site.yml > "$work/$name.out")

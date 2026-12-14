@@ -1,0 +1,4 @@
+# A task's arguments reach a module and an action sorted by name, templated or written as they
+# are, as ansible-core's ChainTemplar hands them over: the keys of a nested mapping keep their order.
+args: [-i, inv.ini, play.yml]
+needs: [ansible-core]

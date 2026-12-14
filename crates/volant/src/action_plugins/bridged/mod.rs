@@ -114,22 +114,6 @@ fn play_context_of(ctx: &Context<'_>, running: &Map<String, Value>) -> Value {
     play_context
 }
 
-/// One host's variables as a plugin reads them: the layers in the order a read goes through
-/// them, the host's own map last. Each other host's variables are asked for when a plugin reads
-/// them, so `hostvars` is left out.
-fn flat_vars(vars: &crate::vars::HostVars) -> Map<String, Value> {
-    let mut flat: Map<String, Value> = Map::clone(&vars.shared);
-    flat.extend(vars.facts.iter().map(|(k, v)| (k.clone(), v.clone())));
-    flat.extend(
-        vars.own_variables()
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone())),
-    );
-    // Each other host's variables are asked for when a plugin reads them.
-    flat.remove("hostvars");
-    flat
-}
-
 /// The controller files the arguments of ansible-core's plugin `name` name, held to
 /// `host_named_paths` when a managed host named them.
 ///
@@ -289,9 +273,9 @@ pub(super) fn start(
     // What the link is opened with comes from the host the module runs on, the delegate when
     // there is one. What the plugin reads as `task_vars` is the task's own host, and the delegate's
     // variables are in `ansible_delegated_vars`, as the reference hands them over.
-    let running = flat_vars(ctx.running_vars);
+    let running = ctx.running_vars.flat();
     let mut task_vars = if ctx.delegated {
-        let mut own = flat_vars(ctx.item_vars);
+        let mut own = ctx.item_vars.flat();
         // Under the delegate's name, as `VariableManager._get_delegated_vars` files them.
         let delegate = ctx.link.delegate.clone().unwrap_or_default();
         own.insert(

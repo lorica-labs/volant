@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use tokio::sync::watch;
 
-use crate::compile::{Step, StepKind};
+use crate::compile::{IncludeKind, Step, StepKind};
 use crate::playbook::Play;
 use crate::render::Renderer;
 use crate::stats::{Outcome, Stats};
@@ -36,11 +36,8 @@ pub(super) fn header_for(
     };
     let live = progress_tx.borrow().clone();
     let spoken = names.get(&(host.clone(), index));
-    header(
-        step,
-        &task_name(step, host, plan, &live, state, spoken),
-        out,
-    );
+    let name = task_name(step, host, plan, &live, state, spoken);
+    header(step, index, &name, plan, out);
 }
 
 /// The banner of a step the batch reaches together, named against `host`, and the lines
@@ -66,7 +63,7 @@ pub(super) fn step_banner(
     let live = progress_tx.borrow().clone();
     let spoken = names.get(&(host.to_string(), index));
     let name = task_name(step, host, plan, &live, state, spoken);
-    header(step, &name, out);
+    header(step, index, &name, plan, out);
     if !out.says_host_starts()
         || matches!(step.kind, StepKind::Handler(_))
         || step.task.module.rsplit('.').next() == Some("meta")
@@ -113,12 +110,19 @@ pub(super) fn handler_started(
 
 /// The banner one step gets: a handler says so, measured - `RUNNING HANDLER [second handler]`
 /// where an ordinary task says `TASK [...]`.
-pub(super) fn header(step: &Step, name: &str, out: &mut Renderer) {
-    announce(step, name, false, out);
+pub(super) fn header(step: &Step, index: usize, name: &str, plan: &PlayPlan, out: &mut Renderer) {
+    announce(step, index, name, false, plan, out);
 }
 
 /// [`header`], with `once` for a banner that comes back as hosts take turns.
-fn announce(step: &Step, name: &str, once: bool, out: &mut Renderer) {
+fn announce(
+    step: &Step,
+    index: usize,
+    name: &str,
+    once: bool,
+    plan: &PlayPlan,
+    out: &mut Renderer,
+) {
     out.set_action(&step.task.module);
     out.task_started(name, &step.task.module, step.task.origin.as_ref());
     // `junit` names a task with its arguments as the task wrote them, `k=v` joined by `, `, and
@@ -154,7 +158,7 @@ fn announce(step: &Step, name: &str, once: bool, out: &mut Renderer) {
         action: &step.task.module,
     });
     if out.hears_python() {
-        out.hear_task(python_task(step, name), once);
+        out.hear_task(python_task(step, index, name, plan), once);
     }
 }
 
@@ -167,11 +171,33 @@ fn path_of(step: &Step) -> Option<String> {
     })
 }
 
-/// The step as a Python plugin reads it, its arguments hidden when the task is `no_log`.
-fn python_task(step: &Step, name: &str) -> crate::render::PythonTask {
+/// The step as a Python plugin reads it, its arguments hidden when the task is `no_log`. A task
+/// of a role carries the role, and its own name without the role's in front: `Task.get_name`
+/// puts it back.
+fn python_task(
+    step: &Step,
+    index: usize,
+    name: &str,
+    plan: &PlayPlan,
+) -> crate::render::PythonTask {
     let task = &step.task;
     let path = path_of(step);
     let mut fields = serde_json::Map::new();
+    let compiled = plan.steps();
+    let role = step.role.and_then(|i| compiled.roles.get(i));
+    let mut name = name;
+    if let Some(role) = role {
+        // `IncludeRole.get_name` never puts its role in front, and neither did the banner.
+        if !matches!(step.kind, StepKind::Include(IncludeKind::Role)) {
+            name = name
+                .strip_prefix(&format!("{} : ", role.name))
+                .unwrap_or(name);
+        }
+        let dir = &step.origin.role_dir;
+        let role =
+            serde_json::json!({"name": role.role_name, "collection": role.collection, "path": dir});
+        fields.insert("role".into(), role);
+    }
     fields.insert("name".into(), name.into());
     fields.insert("action".into(), task.module.clone().into());
     fields.insert("no_log".into(), task.censors().into());
@@ -192,6 +218,7 @@ fn python_task(step: &Step, name: &str) -> crate::render::PythonTask {
         uuid: path.unwrap_or_else(|| name.to_string()),
         meta: task.module.rsplit('.').next() == Some("meta"),
         fields,
+        step: Some(index),
     }
 }
 
@@ -260,7 +287,7 @@ pub(super) fn switch_header(
     let live = progress_tx.borrow().clone();
     let spoken = names.get(&(host.to_string(), index));
     let name = task_name(step, host, plan, &live, state, spoken);
-    announce(step, &name, true, out);
+    announce(step, index, &name, true, plan, out);
 }
 
 /// Files what the coordinator learns from a result when it reads it, and hands the event back: a

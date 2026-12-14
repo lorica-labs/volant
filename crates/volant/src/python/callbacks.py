@@ -16,6 +16,8 @@ TQM = []
 PLAYBOOK = []
 TASKS = {}
 HOSTS = {}
+ROLES = {}
+CHANNEL = []
 
 
 def read_frame(stream):
@@ -69,15 +71,80 @@ def host(name):
     return HOSTS.setdefault(name, Host(name))
 
 
+def trusted(value):
+    """`value` as the reference loads it from a playbook: its text trusted as templates."""
+    from ansible.template import trust_as_template
+
+    if isinstance(value, str):
+        return trust_as_template(value)
+    if isinstance(value, dict):
+        return {key: trusted(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [trusted(item) for item in value]
+    return value
+
+
+def ask(query):
+    """The variables the controller answers `query` with, asked while a plugin waits for them.
+    Only what came from the playbook or the inventory is trusted as templates."""
+    requests, frames = CHANNEL
+    write_frame(frames, {"ask": query})
+    answer = read_frame(requests)["vars"]
+    untrusted = set(answer["untrusted"])
+    return {name: value if name in untrusted else trusted(value) for name, value in answer["vars"].items()}
+
+
+class Variables:
+    """The play's variable manager as a plugin reads it: each read asks the controller, which
+    answers with the variables the engine holds for that host and task."""
+
+    @property
+    def extra_vars(self):
+        return ask({"extra": True})
+
+    def get_vars(self, play=None, host=None, task=None, **_):
+        variables = ask({"host": host.get_name() if host else None, "task": getattr(task, "_uuid", None)})
+        variables["vars"] = dict(variables)
+        return variables
+
+
+def role(fields):
+    """The role a task belongs to, one object per role as the reference shares it."""
+    from ansible.playbook.role import Role
+
+    key = (fields["name"], fields.get("collection"), fields["path"])
+    if key not in ROLES:
+        ROLES[key] = Role()
+        ROLES[key]._role_name, ROLES[key]._role_collection, ROLES[key]._role_path = key
+    return ROLES[key]
+
+
+def task_class(fields):
+    """The class the reference loads a task as: an include statement is not a plain task."""
+    from ansible import constants as C
+    from ansible.playbook.handler import Handler
+    from ansible.playbook.role_include import IncludeRole
+    from ansible.playbook.task import Task
+    from ansible.playbook.task_include import TaskInclude
+
+    if fields.pop("handler", False):
+        return Handler
+    if fields.get("action") in C._ACTION_INCLUDE_ROLE:
+        return IncludeRole
+    if fields.get("action") in C._ACTION_INCLUDE_TASKS:
+        return TaskInclude
+    return Task
+
+
 def make_task(fields):
     """A task as a callback reads it. The fields it has no value for keep their defaults."""
-    from ansible.playbook.handler import Handler
-    from ansible.playbook.task import Task
-
-    task = (Handler if fields.pop("handler", False) else Task)()
+    task = task_class(fields)()
     task._uuid = fields.pop("uuid")
     path = fields.pop("path", None) or ""
     task.get_path = lambda: path
+    owner = fields.pop("role", None)
+    if owner:
+        task._role = role(owner)
     for key, value in fields.items():
         setattr(task, key, value)
     TASKS[task._uuid] = task
@@ -130,6 +197,11 @@ def play_start(request):
     from ansible.playbook.play_context import PlayContext
 
     play = Play()
+    # `Play.get_tasks`: one list per block of the play's own task lists, which is all a plugin
+    # counts in it.
+    blocks = [[None] * size for size in request["fields"].pop("blocks", [])]
+    play.get_tasks = lambda: blocks
+    play._variable_manager = Variables()
     for key, value in request["fields"].items():
         setattr(play, key, value)
     if PLAYBOOK:
@@ -216,6 +288,7 @@ def main():
     channel = socket.socket(fileno=os.dup(0))
     requests = channel.makefile("rb")
     frames = channel.makefile("wb")
+    CHANNEL[:] = [requests, frames]
     null = os.open(os.devnull, os.O_RDONLY)
     os.dup2(null, 0)
     os.close(null)

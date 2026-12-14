@@ -36,7 +36,7 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | collection inventory | 50 | 0 | 0 | 0 |
 | collection lookup | 95 | 0 | 0 | 0 |
 | collection connection | 30 | 0 | 0 | 0 |
-| collection callback | 32 | 3 | 3 | 1 |
+| collection callback | 38 | 0 | 0 | 1 |
 | collection filter | 136 | 0 | 0 | 0 |
 | collection test | 29 | 0 | 0 | 0 |
 
@@ -740,19 +740,19 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | `ansible.posix.debug` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `ansible.posix.json` | <span class="kw kw-runs">runs</span> |  |
 | `ansible.posix.jsonl` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
-| `ansible.posix.profile_roles` | <span class="kw kw-partial">partial</span> | the helper's tasks carry no role, so every task times under none |
+| `ansible.posix.profile_roles` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `ansible.posix.profile_tasks` | <span class="kw kw-runs">runs</span> |  |
 | `ansible.posix.timer` | <span class="kw kw-runs">runs</span> |  |
 | `community.general.cgroup_memory_recap` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.context_demo` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
-| `community.general.counter_enabled` | <span class="kw kw-notyet">not yet</span> | reads the play's variable manager, which the helper's play does not have |
+| `community.general.counter_enabled` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.default_without_diff` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.dense` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
-| `community.general.diy` | <span class="kw kw-notyet">not yet</span> | reads the play's variable manager, which the helper's play does not have |
+| `community.general.diy` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.elastic` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.jabber` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.log_plays` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
-| `community.general.loganalytics` | <span class="kw kw-notyet">not yet</span> | reads the play's variable manager, which the helper's play does not have |
+| `community.general.loganalytics` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.logdna` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.logentries` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.logstash` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
@@ -764,8 +764,8 @@ Each row is a keyword, option or plugin that ansible-core 2.19.12 ships, or a mo
 | `community.general.say` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.selective` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.slack` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
-| `community.general.splunk` | <span class="kw kw-partial">partial</span> | sends no role: the helper's tasks carry none |
-| `community.general.sumologic` | <span class="kw kw-partial">partial</span> | sends no role: the helper's tasks carry none |
+| `community.general.splunk` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
+| `community.general.sumologic` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.syslog_json` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.tasks_only` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `community.general.timestamp` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |

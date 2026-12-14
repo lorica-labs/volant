@@ -1,0 +1,14 @@
+- name: probed
+  hosts: all
+  gather_facts: false
+  vars:
+    greeting: "hi {{ inventory_hostname }}"
+  roles:
+    - web
+  tasks:
+    - name: first
+      debug:
+        msg: one
+    - name: second
+      debug:
+        msg: two

@@ -1157,7 +1157,7 @@ def vars_plugins(dirs, basedir, inventory, calls):
                 if entity is None:
                     continue
                 try:
-                    found = staging.get_plugin_vars(loader, plugin, call["path"], [entity])
+                    found = plugin.get_vars(loader, call["path"], [entity])
                 except Exception as failure:
                     # What stops the reference: an `AnsibleError` says its message, anything
                     # else is an unexpected exception.
@@ -1470,7 +1470,7 @@ def shim():
     """
     if SHIM:
         return SHIM
-    from ansible._internal._errors import _captured
+    from ansible._internal._task import UnifiedTaskResult
     from ansible.module_utils._internal import _traceback
     from ansible.errors import AnsibleConnectionFailure, AnsibleError
     from ansible.module_utils.common.json import Direction, get_module_decoder
@@ -1619,8 +1619,7 @@ def shim():
         if summary is not None:
             result["exception"] = summary
         result = json.loads(json.dumps(result), cls=decoder)
-        _captured.AnsibleModuleCapturedError.normalize_result_exception(result)
-        return result
+        return UnifiedTaskResult.from_module_result_dict(result).as_result_dict(for_round_trip=True)
 
     def make_tmp_path(self, remote_user=None):
         path = answered(self._connection._ask("tmp", action="make", remote_user=remote_user))
@@ -2302,7 +2301,7 @@ def run_action(ident, request):
     in the value. A connection that keeps a process of its own starts it first
     ([`persistent`]), and its socket comes back as `_volant_socket`."""
     from ansible._internal import _display_utils
-    from ansible._internal._errors import _error_utils
+    from ansible._internal._task import UnifiedTaskResult
     from ansible.errors import AnsibleError, AnsibleTaskError
     from ansible.parsing.dataloader import DataLoader
     from ansible.playbook.block import Block
@@ -2452,10 +2451,7 @@ def run_action(ident, request):
                             # An error the action put on its result, which `TaskExecutor` words
                             # as the action's (`AnsibleActionCapturedError`) unless the module
                             # captured it.
-                            from ansible._internal._errors import _captured
-
-                            module = getattr(result["exception"], "error_type", None) is \
-                                _captured.AnsibleModuleCapturedError
+                            module = getattr(result["exception"], "is_module", False)
                             # Over a link the controller owns, only a module that raised needs
                             # it: its result has no `msg` of its own.
                             if owned or (module and "msg" not in result):
@@ -2480,7 +2476,9 @@ def run_action(ident, request):
             try:
                 raise AnsibleTaskError(obj=task.get_ds() if task is not None else None) from failure
             except AnsibleTaskError as wrapped:
-                result = _error_utils.result_dict_from_exception(wrapped, accept_result_contribution=True)
+                result = UnifiedTaskResult._create_from_exception(
+                    wrapped, accept_result_contribution=True, source_is_module=False
+                ).as_result_dict()
                 result.setdefault("changed", False)
                 # Raised, so the result never goes through the part of `_execute` that adds `failed`.
                 from ansible.errors import AnsibleActionFail, AnsibleActionSkip
@@ -2512,7 +2510,7 @@ def run_action(ident, request):
         try:
             raise AnsibleError("Task result omitted due to queue send failure.") from unsent
         except AnsibleError as wrapped:
-            result = _error_utils.result_dict_from_exception(wrapped)
+            result = UnifiedTaskResult._create_from_exception(wrapped, source_is_module=False).as_result_dict()
         summary = result.pop("exception", None)
         traceback = getattr(getattr(summary, "event", None), "formatted_traceback", None)
         if traceback:

@@ -80,6 +80,14 @@ pub fn record(message: &str) {
     let _ = file.write_all(line.as_bytes());
 }
 
+/// `text` with the run's secrets masked, on stderr and in the log: a message `Display.display`
+/// writes to stderr.
+pub fn say(text: &str) {
+    let text = crate::secrets::mask(text);
+    record(&text);
+    eprint!("{text}");
+}
+
 /// Writes text that holds several displayed messages, each opening with its `[WARNING]:`,
 /// `[DEPRECATION WARNING]:` or `[ERROR]:`, as one record each.
 pub fn record_each(text: &str) {
@@ -116,12 +124,13 @@ fn strip_ansi(text: &str) -> String {
     out
 }
 
-/// A writer that logs each message written to it whole: a `writeln!` is one record.
+/// A writer that masks the run's secrets in each message written to it and logs it whole: a
+/// `writeln!` is one message, masked once, as `Display.display` masks the text it is given.
 pub struct Tee(pub Box<dyn Write>);
 
 impl Write for Tee {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.write(buf)
+        self.write_all(buf).map(|()| buf.len())
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
@@ -130,11 +139,17 @@ impl Write for Tee {
 
     // The default loops on `write`, taking the stream's lock once for each partial write.
     fn write_all(&mut self, buf: &[u8]) -> std::io::Result<()> {
-        self.0.write_all(buf)
+        match std::str::from_utf8(buf) {
+            Ok(text) if crate::secrets::any() => {
+                self.0.write_all(crate::secrets::mask(text).as_bytes())
+            }
+            _ => self.0.write_all(buf),
+        }
     }
 
     fn write_fmt(&mut self, args: std::fmt::Arguments<'_>) -> std::io::Result<()> {
         let text = args.to_string();
+        let text = crate::secrets::mask(&text);
         // The newline a `writeln!` ends the line with is the screen's, not the message's.
         record(text.strip_suffix('\n').unwrap_or(&text));
         self.0.write_all(text.as_bytes())

@@ -426,16 +426,16 @@ impl Renderer {
     /// source (`['{{ secret }}']`) rather than a rendered value, so there is nothing in it to
     /// hide and the reference does not hide it either.
     ///
-    /// A line already written is not written again, for the whole run, whichever task or host
-    /// it came from: ansible-core 2.19.12's `Display._warning` keeps every `[WARNING]: <text>`
-    /// it has shown in `_warns` and drops a repeat (`_deduplicate`, keyed by that text alone). A
-    /// registered result still holds every copy, as the reference's does.
+    /// A line already written is not written again in the run, whichever task or host it came from:
+    /// ansible-core's `Display._warning` keeps each `[WARNING]: <text>` it showed in `_warns` and
+    /// drops a repeat (`_deduplicate`). A registered result still holds every copy.
     pub fn warning(&mut self, text: &str, censored: bool) {
         // Text written as it came, up to what is registered in its place after a NUL.
         if let Some(raw) = text.strip_prefix(RAW_WARNING) {
             let raw = raw.split('\0').next().unwrap_or(raw);
             if self.warned.insert(raw.to_string()) {
-                log::record_each(raw);
+                let raw = crate::secrets::mask(raw);
+                log::record_each(&raw);
                 let _ = write!(anstream::stderr(), "{raw}");
             }
             return;
@@ -452,6 +452,7 @@ impl Renderer {
         if !self.warned.insert(line.clone()) {
             return;
         }
+        let line = crate::secrets::mask(&line);
         log::record(&format!("{line}\n"));
         let _ = writeln!(anstream::stderr(), "{}", self.paint(WARNING, &line));
     }

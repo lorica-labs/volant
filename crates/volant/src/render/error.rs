@@ -270,8 +270,7 @@ pub(crate) fn warn_once(text: &str) {
     static SAID: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
         std::sync::LazyLock::new(Default::default);
     if SAID.lock().expect("said lock").insert(text.to_string()) {
-        super::log::record(text);
-        eprint!("{text}");
+        super::log::say(text);
     }
 }
 
@@ -298,6 +297,7 @@ impl Renderer {
             text.push('\n');
         }
         if block.on_stderr || self.on_failed_stderr() {
+            let text = crate::secrets::mask(&text);
             super::log::record(&text);
             let _ = writeln!(anstream::stderr(), "{}", self.paint(FAILED, &text));
         } else {

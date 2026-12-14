@@ -343,7 +343,8 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
         ..
     } = &event
     {
-        out.retrying(host, name, *left, result, *censored);
+        let shown = crate::secrets::mask_result(result);
+        out.retrying(host, name, *left, &shown, *censored);
         out.hear_retry(host, result, *censored);
         return;
     }
@@ -426,10 +427,11 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
     if counts {
         stats.tally(&host, outcome, result.changed());
     }
+    let shown = crate::secrets::mask_result(&result);
     out.result_heard(
         &host,
         outcome,
-        &result,
+        &shown,
         censored,
         error.as_deref(),
         label.is_some(),
@@ -451,7 +453,7 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
         out.result(
             &host,
             outcome,
-            &result,
+            &shown,
             label.as_deref(),
             dump,
             censored,

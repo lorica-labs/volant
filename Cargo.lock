@@ -1339,6 +1339,7 @@ name = "volant"
 version = "0.1.0-beta.3"
 dependencies = [
  "aes",
+ "aho-corasick",
  "anstream",
  "anyhow",
  "blake3",

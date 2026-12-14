@@ -376,8 +376,7 @@ pub fn exit_code(stats: &Stats) -> i32 {
 
 /// `text` on stderr, and in the log the run keeps.
 fn say(text: &str) {
-    crate::render::log::record(text);
-    eprint!("{text}");
+    crate::render::log::say(text);
 }
 
 #[cfg(test)]

@@ -392,6 +392,7 @@ pub(super) fn show_lost(
 ) {
     for (label, result) in items {
         let result = TaskResult(result.clone());
+        let result = crate::secrets::mask_result(&result);
         out.result(
             host,
             Outcome::Failed,

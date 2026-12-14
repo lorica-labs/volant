@@ -300,7 +300,7 @@ pub(super) fn python_falsy(value: &Value) -> bool {
 
 /// Python's `str.splitlines()`: every line boundary Python knows, `\r\n` counted as one, and no
 /// empty line after a final boundary. `None` once there are more than `limit` lines.
-fn splitlines(text: &str, limit: usize) -> Option<Vec<&str>> {
+pub(crate) fn splitlines(text: &str, limit: usize) -> Option<Vec<&str>> {
     let boundary = |c: char| {
         matches!(
             c,

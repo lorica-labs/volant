@@ -35,6 +35,8 @@ volant runtime install
 
 Volant 用 `-P` 启动解释器，所以工作目录中的文件（例如 `ansible.py` 或 `json.py`）永远不会取代真正的模块被导入。`-P` 需要 Python 3.11 或更高版本，ansible-core 2.19 同样需要。你自己的解释器会保留 `PYTHONPATH` 和它的用户 site。[`volant doc`](/zh-cn/docs/reference/cli/doc/) 也按这条规则选择解释器，并在其中运行 ansible-core 自己的 `ansible-doc`。
 
+Volant 只支持 ansible-core 2.19。之后的系列改了 Volant 在 ansible-core 中调用的名称，所以你自己的解释器如果是其他系列（例如 2.20），运行会在第一个任务之前停止，消息会给出找到的版本。要改用托管运行时，请取消 `VOLANT_PYTHON` 并设置 `VOLANT_RUNTIME=managed`。
+
 在 Windows 控制端上，每个候选项都是 WSL 中的解释器：`VOLANT_PYTHON` 是 Linux 路径或 `wsl:<distro>:<path>`，`python3` 是发行版 `PATH` 上的那个。[Python 模块](/zh-cn/docs/start/windows/#python-模块) 对此有说明。
 
 `volant runtime status` 会显示下一次运行将做出的选择，以及每个候选项和它的来源。[`runtime` 设置](/zh-cn/docs/reference/configuration/#volant)会改变这个顺序。

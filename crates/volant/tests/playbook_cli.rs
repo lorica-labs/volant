@@ -5786,10 +5786,11 @@ fn fake_python(dir: &Path) -> std::path::PathBuf {
 /// [`fake_python`], answering each request of the run in turn with the next of `answers`.
 fn fake_python_answering(dir: &Path, answers: &[&[u8]]) -> std::path::PathBuf {
     use std::os::unix::fs::PermissionsExt;
-    // The helper's first answer is to the plugin directories the controller hands it before
-    // anything else, which it takes with an empty frame.
+    // The helper starts with a frame naming its ansible-core. Its first answer is to the plugin
+    // directories the controller hands it before anything else, which it takes with an empty frame.
     let mut frame = Vec::new();
-    for answer in std::iter::once(&b"{}"[..]).chain(answers.iter().copied()) {
+    let start: [&[u8]; 2] = [br#"{"core":"2.19.12"}"#, b"{}"];
+    for answer in start.into_iter().chain(answers.iter().copied()) {
         frame.extend_from_slice(&u32::try_from(answer.len()).unwrap().to_be_bytes());
         frame.extend_from_slice(answer);
     }

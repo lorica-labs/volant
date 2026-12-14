@@ -207,7 +207,7 @@ These options read the playbooks and stop. They never connect to a host and neve
 Volant reads the `ANSIBLE_*` variables named above, plus a few of its own.
 
 <Option name="VOLANT_PYTHON" arg="PATH">
-  The Python interpreter the controller uses to build module payloads. It needs `ansible-core`. When set, Volant uses it alone and installs nothing. [Which interpreter a run uses](/docs/reference/runtime/#which-interpreter-a-run-uses) gives the full order.
+  The Python interpreter the controller uses to build module payloads. It needs ansible-core 2.19: with another series the run stops before its first task. When set, Volant uses it alone and installs nothing. [Which interpreter a run uses](/docs/reference/runtime/#which-interpreter-a-run-uses) gives the full order.
 </Option>
 
 <Option name="VOLANT_RUNTIME" arg="auto|managed|system" config="[volant] runtime">

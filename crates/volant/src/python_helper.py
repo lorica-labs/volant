@@ -2573,6 +2573,13 @@ def main():
     # with, and the working directory is no file a kept union should depend on.
     sys.path[:] = [entry for entry in sys.path if entry]
     PIPES.update(requests=requests, frames=frames)
+    # Read once, here: the controller refuses an ansible-core outside the series it follows
+    # before it asks anything else.
+    try:
+        from ansible.release import __version__ as core
+    except Exception:
+        core = None
+    write_frame(frames, {"core": core})
     while True:
         request = read_frame(requests)
         if request is None:

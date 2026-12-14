@@ -208,7 +208,7 @@ Diese Optionen lesen die Playbooks und halten an. Sie verbinden sich nie mit ein
 Volant liest die oben genannten `ANSIBLE_*`-Variablen sowie einige eigene.
 
 <Option name="VOLANT_PYTHON" arg="PATH">
-  Der Python-Interpreter, den der Controller zum Bau von Modul-Payloads verwendet. Er braucht `ansible-core`. Ist er gesetzt, verwendet Volant nur ihn und installiert nichts. [Welchen Interpreter ein Lauf verwendet](/de/docs/reference/runtime/#welchen-interpreter-ein-lauf-verwendet) nennt die vollständige Reihenfolge.
+  Der Python-Interpreter, den der Controller zum Bau von Modul-Payloads verwendet. Er braucht ansible-core 2.19: mit einer anderen Reihe hält der Lauf vor seinem ersten Task an. Ist er gesetzt, verwendet Volant nur ihn und installiert nichts. [Welchen Interpreter ein Lauf verwendet](/de/docs/reference/runtime/#welchen-interpreter-ein-lauf-verwendet) nennt die vollständige Reihenfolge.
 </Option>
 
 <Option name="VOLANT_RUNTIME" arg="auto|managed|system" config="[volant] runtime">

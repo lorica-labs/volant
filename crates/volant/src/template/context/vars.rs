@@ -36,9 +36,9 @@ impl Vars {
 impl Object for Vars {
     fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
         let name = key.as_str()?;
-        // Only the names the engine sets can be held apart: the others skip the lookup.
-        let apart = matches!(name, "ansible_host" | "ansible_search_path")
-            && self.apart().iter().any(|apart| apart == name);
+        // Only the names the engine sets can be held apart, all of them `ansible_` names: the
+        // others skip the lookup.
+        let apart = name.starts_with("ansible_") && self.apart().iter().any(|apart| apart == name);
         if internal(name) || apart {
             return None;
         }

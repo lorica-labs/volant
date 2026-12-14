@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The connection variables ansible-core 2.19.12 adds to a task's variables before it reads the
+//! task's `when` and arguments, from `PlayContext.update_vars`: `ansible_connection`,
+//! `ansible_timeout` and the others of `MAGIC_VARIABLE_MAPPING` that are not about `become`.
+//!
+//! Each setting takes the first of its names the variables set, or the delegate's variables for a
+//! delegated item, else what the command line, `ansible.cfg` and the task's keywords say. Each of
+//! its names the task's variables do not set then gets that value, unless it has none. The values
+//! stay out of `hostvars` and of `vars`, as there: measured, `'ansible_connection' in vars` is
+//! false while `lookup('vars', 'ansible_timeout')` answers.
+
+use crate::tags::TagTree;
+use crate::transport::{ConnectionDefaults, ConnectionKeywords};
+use crate::value::{Map, Value};
+use crate::vars::HostVars;
+
+/// The addresses ansible-core takes for the controller itself (`C.LOCALHOST`).
+const LOCALHOST: [&str; 3] = ["127.0.0.1", "localhost", "::1"];
+
+/// The settings in `MAGIC_VARIABLE_MAPPING`'s order, `become` and its kin left out.
+const SETTINGS: [(&str, &[&str]); 19] = [
+    ("connection", &["ansible_connection"]),
+    ("module_compression", &["ansible_module_compression"]),
+    ("shell", &["ansible_shell_type"]),
+    ("executable", &["ansible_shell_executable"]),
+    ("remote_addr", &["ansible_ssh_host", "ansible_host"]),
+    ("remote_user", &["ansible_ssh_user", "ansible_user"]),
+    ("password", &["ansible_ssh_pass", "ansible_password"]),
+    ("port", &["ansible_ssh_port", "ansible_port"]),
+    (
+        "pipelining",
+        &["ansible_ssh_pipelining", "ansible_pipelining"],
+    ),
+    ("timeout", &["ansible_ssh_timeout", "ansible_timeout"]),
+    (
+        "private_key_file",
+        &["ansible_ssh_private_key_file", "ansible_private_key_file"],
+    ),
+    ("network_os", &["ansible_network_os"]),
+    ("connection_user", &["ansible_connection_user"]),
+    ("ssh_executable", &["ansible_ssh_executable"]),
+    ("ssh_common_args", &["ansible_ssh_common_args"]),
+    ("sftp_extra_args", &["ansible_sftp_extra_args"]),
+    ("scp_extra_args", &["ansible_scp_extra_args"]),
+    ("ssh_extra_args", &["ansible_ssh_extra_args"]),
+    ("ssh_transfer_method", &["ansible_ssh_transfer_method"]),
+];
+
+/// A setting's names, its value with the value's tags, and whether a variable set it.
+type Chosen = (
+    &'static [&'static str],
+    Option<(Value, Option<TagTree>)>,
+    bool,
+);
+
+/// What the run says for the settings a task's variables leave out.
+pub(super) struct Fallbacks<'a> {
+    pub defaults: &'a ConnectionDefaults,
+    pub keywords: &'a ConnectionKeywords,
+    pub pipelining: bool,
+}
+
+/// Adds the connection variables to one item's `vars`. `delegate` names the host the item
+/// delegates to, whose inventory variables decide in place of the item's own.
+pub(super) fn update_vars(vars: &mut HostVars, delegate: Option<&str>, run: &Fallbacks<'_>) {
+    let delegated: Option<Map<String, Value>> = delegate.map(|name| {
+        vars.hostvars
+            .get(name)
+            .map(|entry| crate::vars::settled(entry).into_owned())
+            .unwrap_or_default()
+    });
+    let mut chosen: Vec<Chosen> = SETTINGS
+        .iter()
+        .map(|(setting, names)| {
+            let set = match &delegated {
+                Some(own) => names
+                    .iter()
+                    .find_map(|name| own.get(*name).map(|v| (v.clone(), None))),
+                None => names.iter().find_map(|name| {
+                    crate::vars::host_setting(vars, name)
+                        .map(|v| (v.clone(), vars.tree(name).cloned()))
+                }),
+            };
+            let found = set.is_some();
+            let set = set.or_else(|| fallback(setting, run, delegate).map(|v| (v, None)));
+            (*names, set, found)
+        })
+        .collect();
+    let value_of = |chosen: &[Chosen], at: usize| chosen[at].1.as_ref().map(|(v, _)| v.clone());
+    let (connection, remote_addr, remote_user, connection_user) = (0, 4, 5, 12);
+    if delegate.is_some() && !chosen[connection].2 {
+        let addr = value_of(&chosen, remote_addr);
+        let decided = delegated_connection(value_of(&chosen, connection), addr.as_ref(), delegate);
+        chosen[connection].1 = Some((decided, None));
+    }
+    if chosen[connection_user].1.is_none()
+        && value_of(&chosen, connection)
+            .as_ref()
+            .and_then(Value::as_str)
+            == Some("local")
+    {
+        chosen[connection_user].1 = value_of(&chosen, remote_user).map(|v| (v, None));
+    }
+    for (names, set, _) in chosen {
+        let Some((value, tree)) = set.filter(|(v, _)| !v.is_null()) else {
+            continue;
+        };
+        for name in names {
+            if vars.get(name).is_none() {
+                vars.insert_tagged((*name).to_string(), value.clone(), tree.clone());
+                super::vars::apart_from_vars(vars, name);
+            }
+        }
+    }
+}
+
+/// A setting's value when no variable sets it: the task's keyword, the command line,
+/// `ansible.cfg`, ansible-core's default. A delegate with no address of its own is reached at its
+/// name, and with no user of its own as the task's user.
+fn fallback(setting: &str, run: &Fallbacks<'_>, delegate: Option<&str>) -> Option<Value> {
+    let defaults = run.defaults;
+    match setting {
+        "connection" => Some(Value::from(
+            run.keywords
+                .connection
+                .as_deref()
+                .or(defaults.connection.as_deref())
+                .unwrap_or("ssh"),
+        )),
+        "module_compression" => Some(Value::from("ZIP_DEFLATED")),
+        "executable" => Some(Value::from(
+            defaults
+                .plugins
+                .chroot
+                .executable
+                .as_deref()
+                .unwrap_or("/bin/sh"),
+        )),
+        "remote_addr" => delegate.map(Value::from),
+        "remote_user" => run
+            .keywords
+            .user
+            .as_deref()
+            .or(defaults.remote_user.as_deref())
+            .map(Value::from),
+        "port" => defaults.plugins.paramiko.defaults_port.map(Value::from),
+        "pipelining" => Some(Value::Bool(run.pipelining)),
+        "timeout" => Some(Value::from(defaults.connect_timeout.as_secs())),
+        "private_key_file" => defaults
+            .private_key
+            .as_ref()
+            .map(|key| Value::from(key.display().to_string())),
+        _ => None,
+    }
+}
+
+/// The connection of a delegated item whose delegate names none: measured on ansible-core
+/// 2.19.12, a delegate that is the controller, by address and by name, connects locally, and a
+/// `local` connection does not carry over to a delegate that is not.
+fn delegated_connection(
+    chosen: Option<Value>,
+    remote_addr: Option<&Value>,
+    delegate: Option<&str>,
+) -> Value {
+    let local = |v: Option<&str>| v.is_some_and(|v| LOCALHOST.contains(&v));
+    let addr_local = local(remote_addr.and_then(Value::as_str));
+    let name_local = local(delegate);
+    match chosen {
+        _ if addr_local && name_local => Value::from("local"),
+        Some(Value::String(c)) if c == "local" => Value::from("ssh"),
+        Some(other) => other,
+        None => Value::from("ssh"),
+    }
+}

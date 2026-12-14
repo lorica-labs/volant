@@ -1,0 +1,28 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - name: defaults
+      debug:
+        msg: >-
+          {% set out = [] %}{% for n in ['ansible_connection', 'ansible_timeout', 'ansible_ssh_timeout',
+          'ansible_pipelining', 'ansible_ssh_pipelining', 'ansible_shell_executable',
+          'ansible_module_compression', 'ansible_host', 'ansible_ssh_host', 'ansible_user',
+          'ansible_ssh_user', 'ansible_port', 'ansible_connection_user', 'ansible_shell_type',
+          'ansible_private_key_file'] %}{% set _ = out.append(n ~ '=' ~ (lookup('vars', n, default='U') | string)) %}{% endfor %}{{ out | join(' ') }}
+    - name: kept apart
+      debug: {msg: "{{ 'ansible_connection' in vars }} {{ hostvars[inventory_hostname].ansible_connection | default('U') }}"}
+    - name: a condition reads them
+      debug: {msg: "{{ ansible_connection }}"}
+      when: ansible_connection in ['ssh', 'local']
+    - name: task keyword
+      debug: {msg: "{{ ansible_connection }}"}
+      connection: paramiko
+    - name: delegated to the controller
+      debug: {msg: "{{ ansible_connection }} {{ ansible_ssh_host }}"}
+      delegate_to: localhost
+- hosts: h1
+  gather_facts: false
+  connection: local
+  tasks:
+    - name: play keyword
+      debug: {msg: "{{ ansible_connection }} {{ ansible_connection_user | default('U') }}"}

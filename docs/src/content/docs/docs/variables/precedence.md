@@ -57,7 +57,7 @@ A fixed set of magic variables sits on top of every host's view and always wins:
 | `ansible_index_var` | In a loop with `index_var`, the name of that variable. Each item's registered result holds both. |
 | `playbook_dir`, `inventory_dir`, `inventory_file` | Paths of the current run. |
 | `omit` | The placeholder that drops a module argument. |
-| `vars` | Every variable of this host, read by name. `vars['a']`, `vars[name]` and `vars.get('a')` render a template the variable holds, as `{{ a }}` does. `omit` is not in it. It also holds `environment`, the task's `environment` layers as written, outermost first, and lists `ansible_playbook_python`. `ansible_host` and `ansible_search_path` are not in it, as in ansible-core, and listing its keys leaves out `volant_version`. |
+| `vars` | Every variable of this host, read by name. `vars['a']`, `vars[name]` and `vars.get('a')` render a template the variable holds, as `{{ a }}` does. `omit` is not in it. It also holds `environment`, the task's `environment` layers as written, outermost first, and lists `ansible_playbook_python`. `ansible_host`, the other connection variables a task gets by default and `ansible_search_path` are not in it, as in ansible-core, and listing its keys leaves out `volant_version`. |
 | `ansible_playbook_python` | The Python interpreter that runs ansible-core for Volant. Found when a template reads it, and undefined when none is found. |
 | `ansible_check_mode`, `ansible_diff_mode` | Whether the run has `--check` and `--diff`. A play's or a task's own `check_mode` or `diff` keyword does not change them. |
 | `ansible_run_tags`, `ansible_skip_tags` | The tags the run selects and skips, see [Check mode, diff and listings](/docs/playbooks/check-and-diff/#ansible_run_tags-and-ansible_skip_tags). |
@@ -66,6 +66,7 @@ A fixed set of magic variables sits on top of every host's view and always wins:
 | `ansible_inventory_sources` | Every inventory source, in the order given, with paths made absolute. |
 | `ansible_config_file` | The `ansible.cfg` the run read, as an absolute path, or `None` when it read none. |
 | `ansible_host` | In a task, the inventory name of the host when nothing sets it, so `lookup('vars', 'ansible_host')` answers. `hostvars` does not get this default. |
+| `ansible_connection`, `ansible_timeout` and the other connection variables | In a task, the connection settings the inventory leaves unset, as ansible-core's play context fills them: `ansible_connection` from the task's or the play's `connection`, then `-c`, then `ansible.cfg`, else `ssh`; `ansible_timeout` and `ansible_ssh_timeout` from `-T` or `timeout`, else 10; `ansible_pipelining`, `ansible_shell_executable` (`/bin/sh`) and `ansible_module_compression` (`ZIP_DEFLATED`); `ansible_user` from the `remote_user` keyword or `-u`, when one is given. A host that sets one name of a pair, such as `ansible_ssh_user`, gets the other one too. A delegated task gets its delegate's. Like `ansible_host`, they are not in `hostvars` or `vars`. |
 | `ansible_version` | The ansible-core release Volant reproduces, see [decision record 0003](/docs/decisions/0003-ansible-version-reports-the-reference-release/). |
 | `volant_version` | Volant's own version. Test `volant_version is defined` to tell the two engines apart. |
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 3921d38a548f
+sourceHash: 764762256aa7
 title: 优先级与 facts
 description: 两个来源定义同一个变量时哪个胜出、魔法变量，以及 facts 如何收集、命名和缓存。
 ---
@@ -58,7 +58,7 @@ vars 插件为 `all`、主机所在的每个组以及主机本身给出变量，
 | `ansible_index_var` | 在带 `index_var` 的循环中，为该变量的名称。每个元素注册的结果同时包含两者。 |
 | `playbook_dir`、`inventory_dir`、`inventory_file` | 当前运行的路径。 |
 | `omit` | 用来丢弃某个模块参数的占位符。 |
-| `vars` | 该主机的全部变量，按名称读取。`vars['a']`、`vars[name]` 和 `vars.get('a')` 会渲染变量中的模板，与 `{{ a }}` 相同。其中不包含 `omit`。它还包含 `environment`，即 task 按原样书写的 `environment` 层，从最外层开始，并列出 `ansible_playbook_python`。与 ansible-core 一样，`ansible_host` 和 `ansible_search_path` 不在其中，列出它的键时也不包含 `volant_version`。 |
+| `vars` | 该主机的全部变量，按名称读取。`vars['a']`、`vars[name]` 和 `vars.get('a')` 会渲染变量中的模板，与 `{{ a }}` 相同。其中不包含 `omit`。它还包含 `environment`，即 task 按原样书写的 `environment` 层，从最外层开始，并列出 `ansible_playbook_python`。与 ansible-core 一样，`ansible_host`、task 默认得到的其他连接变量和 `ansible_search_path` 不在其中，列出它的键时也不包含 `volant_version`。 |
 | `ansible_playbook_python` | 为 Volant 运行 ansible-core 的 Python 解释器。模板读取它时才去查找，找不到时为未定义。 |
 | `ansible_check_mode`、`ansible_diff_mode` | 运行是否带有 `--check` 和 `--diff`。play 或 task 自己的 `check_mode` 或 `diff` 关键字不会改变它们。 |
 | `ansible_run_tags`、`ansible_skip_tags` | 运行选择和跳过的 tag，见[检查模式、diff 与列表输出](/zh-cn/docs/playbooks/check-and-diff/#ansible_run_tags-与-ansible_skip_tags)。 |
@@ -67,6 +67,7 @@ vars 插件为 `all`、主机所在的每个组以及主机本身给出变量，
 | `ansible_inventory_sources` | 按给出顺序列出的所有 inventory 来源，路径为绝对路径。 |
 | `ansible_config_file` | 本次运行读取的 `ansible.cfg` 的绝对路径；没有读取时为 `None`。 |
 | `ansible_host` | 在 task 中，没有任何地方设置它时为主机的 inventory 名称，所以 `lookup('vars', 'ansible_host')` 有值。`hostvars` 不会得到这个默认值。 |
+| `ansible_connection`、`ansible_timeout` 和其他连接变量 | 在 task 中，inventory 没有设置的连接设置，按 ansible-core 的 play context 填充它们的方式取值：`ansible_connection` 依次取 task 或 play 的 `connection`、`-c`、`ansible.cfg`，否则为 `ssh`；`ansible_timeout` 和 `ansible_ssh_timeout` 取 `-T` 或 `timeout`，否则为 10；`ansible_pipelining`、`ansible_shell_executable`（`/bin/sh`）和 `ansible_module_compression`（`ZIP_DEFLATED`）；给出 `remote_user` 关键字或 `-u` 时还有 `ansible_user`。主机设置了一对名称中的一个（例如 `ansible_ssh_user`）时，也会得到另一个。委派的 task 得到其委派目标的值。与 `ansible_host` 一样，它们不在 `hostvars` 和 `vars` 中。 |
 | `ansible_version` | Volant 所复现的 ansible-core 版本，见[决策记录 0003](/zh-cn/docs/decisions/0003-ansible-version-reports-the-reference-release/)。 |
 | `volant_version` | Volant 自己的版本。用 `volant_version is defined` 可以区分这两个引擎。 |
 

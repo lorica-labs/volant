@@ -25,6 +25,7 @@ mod label;
 mod late;
 mod loops;
 mod plan;
+mod play_context;
 mod plugin_vars;
 pub(in crate::executor) mod undefined;
 mod vars;
@@ -200,6 +201,13 @@ pub(super) fn prepare(
     }
     let mut notify_failures = 0;
     let mut first_notify_error: Option<TemplateError> = None;
+    // A keyword that does not render fails the task further on, with its own message.
+    let keywords = connect_for(task, &base, templar).unwrap_or_default();
+    let fallbacks = play_context::Fallbacks {
+        defaults,
+        keywords: &keywords,
+        pipelining: crate::executor::run::pipelining_configured(),
+    };
     for (index, element) in elements.iter().cloned().enumerate() {
         let mut vars = carry
             .as_ref()
@@ -249,7 +257,14 @@ pub(super) fn prepare(
             crate::profile::count(crate::profile::Counter::RenderVars, 1);
             vars.map = templar.resolve_vars(&vars);
         }
-        delegates.push(delegate_of_item(task, &mut vars, templar));
+        let delegate = delegate_of_item(task, &mut vars, templar);
+        let delegate_name = delegate.as_ref().ok().and_then(Option::as_ref);
+        play_context::update_vars(
+            &mut vars,
+            delegate_name.map(|(n, _)| n.as_str()),
+            &fallbacks,
+        );
+        delegates.push(delegate);
         let (label, label_error, label_raised) =
             raises(label_for(task, element.as_ref(), &vars, templar))?;
         // A field of a loop item that fails to render fails that item alone, when the loop

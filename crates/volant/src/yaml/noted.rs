@@ -13,9 +13,7 @@ use super::{Origins, is_vault};
 /// A plain value that holds a template is recorded too, under its key, for a failure inside that
 /// template to be placed at it.
 pub(crate) fn note_value_origins(docs: &[Yaml<'_>], origins: &Origins, source: &str, text: &str) {
-    let path: std::sync::Arc<str> = crate::dirs::canonical(source.as_ref())
-        .map_or_else(|_| source.to_string(), |p| p.display().to_string())
-        .into();
+    let path: std::sync::Arc<str> = shown_path(source).into();
     // The parser marks a block scalar where its content starts; the tag is the first `!vault` on
     // the key's line after the key.
     let tag_at = |(line, col): (usize, usize)| {
@@ -65,5 +63,17 @@ pub(crate) fn note_value_origins(docs: &[Yaml<'_>], origins: &Origins, source: &
             Yaml::Tagged(_, inner) => open.push(inner),
             _ => {}
         }
+    }
+}
+
+/// The path an `Origin:` line names for the file `source`: made absolute with its links kept, as
+/// ansible-core 2.19.12 names a file it read through a linked directory. A source that is no file
+/// is named as it is.
+pub(super) fn shown_path(source: &str) -> String {
+    let path = std::path::Path::new(source);
+    if path.exists() {
+        crate::vault::normalize(path).display().to_string()
+    } else {
+        source.to_string()
     }
 }

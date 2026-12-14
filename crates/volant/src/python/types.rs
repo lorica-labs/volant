@@ -272,6 +272,7 @@ impl ModulePayload {
             profile: self.facts.profile.clone(),
             rlimit_nofile: self.facts.rlimit_nofile,
             extensions: crate::value::to_wire(&self.facts.extensions.clone()),
+            secrets: Vec::new(),
             interpreter: interpreter.to_string(),
         }
     }

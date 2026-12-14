@@ -349,6 +349,10 @@ pub struct PythonPayload {
     /// The wrapper's `extensions`; `{}` on 2.19.12.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub extensions: Map<String, Value>,
+    /// The run's secrets the module's arguments hold (`secrets_in_json`): the module registers
+    /// them before it runs, through `run_module(secrets=)`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secrets: Vec<String>,
     /// Absolute path of the interpreter the agent must run this under.
     pub interpreter: String,
 }

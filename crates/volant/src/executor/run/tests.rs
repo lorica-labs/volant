@@ -4088,6 +4088,7 @@ fn payload(blob: &str, interpreter: &str) -> volant_protocol::PythonPayload {
         profile: "legacy".into(),
         rlimit_nofile: 0,
         extensions: serde_json::Map::new(),
+        secrets: Vec::new(),
         interpreter: interpreter.into(),
     }
 }

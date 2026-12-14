@@ -1168,6 +1168,7 @@ fn an_uncached_or_unstartable_payload_is_refused_naming_it() {
                     profile: "legacy".into(),
                     rlimit_nofile: 0,
                     extensions: Map::new(),
+                    secrets: Vec::new(),
                     interpreter: HOST_PYTHON.into(),
                 },
                 &args(json!({})),
@@ -1195,6 +1196,7 @@ fn an_uncached_or_unstartable_payload_is_refused_naming_it() {
             profile: "legacy".into(),
             rlimit_nofile: 0,
             extensions: Map::new(),
+            secrets: Vec::new(),
             interpreter: HOST_PYTHON.into(),
         };
         batch_started();
@@ -1759,6 +1761,7 @@ fn payload(fqn: &str) -> PythonPayload {
         profile: "legacy".into(),
         rlimit_nofile: 0,
         extensions: Map::new(),
+        secrets: Vec::new(),
         interpreter: HOST_PYTHON.into(),
     }
 }
@@ -1785,7 +1788,7 @@ fn stub_blob(body: &str) -> tempfile::TempDir {
     std::fs::write(
         package.join("_loader.py"),
         format!(
-            "import json, sys\n\n\ndef run_module(json_params, profile, module_fqn, modlib_path, extensions):\n    args = json.loads(json_params)[\"ANSIBLE_MODULE_ARGS\"]{body}"
+            "import json, sys\n\n\ndef run_module(json_params, profile, module_fqn, modlib_path, extensions, secrets):\n    args = json.loads(json_params)[\"ANSIBLE_MODULE_ARGS\"]{body}"
         ),
     )
     .unwrap();
@@ -1818,7 +1821,7 @@ fn cached_payload(remote_tmp: &Path, body: &str) -> PythonPayload {
     const BUILD: &str = r##"
 import base64, io, sys, zipfile
 
-loader = 'import json, sys\n\n\ndef run_module(json_params, profile, module_fqn, modlib_path, extensions):\n    args = json.loads(json_params)["ANSIBLE_MODULE_ARGS"]' + sys.argv[1]
+loader = 'import json, sys\n\n\ndef run_module(json_params, profile, module_fqn, modlib_path, extensions, secrets):\n    args = json.loads(json_params)["ANSIBLE_MODULE_ARGS"]' + sys.argv[1]
 buf = io.BytesIO()
 archive = zipfile.ZipFile(buf, "w")
 for name in [
@@ -1852,6 +1855,7 @@ sys.stdout.write(base64.b64encode(buf.getvalue()).decode())
         profile: "legacy".into(),
         rlimit_nofile: 0,
         extensions: Map::new(),
+        secrets: Vec::new(),
         interpreter: HOST_PYTHON.into(),
     }
 }

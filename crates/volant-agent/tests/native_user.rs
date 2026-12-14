@@ -204,6 +204,7 @@ fn task() -> Task {
             profile: "legacy".into(),
             rlimit_nofile: 0,
             extensions: Map::new(),
+            secrets: Vec::new(),
             interpreter: "/usr/bin/python3".into(),
         }),
         ..Task::default()

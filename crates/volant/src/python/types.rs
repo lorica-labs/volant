@@ -28,6 +28,9 @@ pub struct ModuleFacts {
     /// matches; this is the second barrier, for whatever a wrapper names a module next. A helper
     /// that says nothing is read as `false`, which sends the payload.
     pub core: bool,
+    /// The deprecations ansible-core raises as it finds and builds the module, a deprecated
+    /// module's routing among them, which a run that finds the module in the cache prints.
+    pub deprecations: Vec<String>,
 }
 
 /// Where `setup` gets its facts: `--facts`.

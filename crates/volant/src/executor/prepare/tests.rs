@@ -99,6 +99,7 @@ fn a_task_is_prepared_with_the_payload_built_for_its_module() {
             rlimit_nofile: 0,
             extensions: Map::new(),
             core: true,
+            deprecations: Vec::new(),
         },
     );
     // A collection's module beside one of the same short name: each task gets its own.
@@ -117,6 +118,7 @@ fn a_task_is_prepared_with_the_payload_built_for_its_module() {
                 rlimit_nofile: 0,
                 extensions: Map::new(),
                 core: true,
+                deprecations: Vec::new(),
             },
         );
     }
@@ -203,6 +205,7 @@ fn a_task_is_sent_to_python_where_a_native_must_not_answer() {
         rlimit_nofile: 0,
         extensions: Map::new(),
         core,
+        deprecations: Vec::new(),
     };
     let modules = BTreeMap::from([
         ("stat".to_string(), facts("stat", true)),

@@ -233,6 +233,7 @@ fn collection_modules_are_set_aside_and_the_controllers_answers_refused() {
             rlimit_nofile: 0,
             extensions: crate::value::Map::new(),
             core: false,
+            deprecations: Vec::new(),
         };
         let union = crate::python::Union {
             hash: "ab".into(),
@@ -315,6 +316,7 @@ fn collection_modules_are_set_aside_and_the_controllers_answers_refused() {
                         rlimit_nofile: 0,
                         extensions: crate::value::Map::new(),
                         core: true,
+                        deprecations: Vec::new(),
                     },
                 )
             })

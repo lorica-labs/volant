@@ -91,6 +91,13 @@ pub(crate) fn warn_if_reserved(name: &str, origin: Option<&Origin>) {
     }
 }
 
+/// The warning for a `register:` that names a reserved variable, as the line a task's result
+/// carries, or `None`. Measured on ansible-core 2.19.12: it comes as the result is registered,
+/// after the task's own warnings and before its line, at the name, once per place for the run.
+pub(crate) fn register_warning(name: &str, origin: Option<&Origin>) -> Option<String> {
+    is_reserved(name).then(|| format!("{}{}", crate::render::RAW_WARNING, message(name, origin)))
+}
+
 fn message(name: &str, origin: Option<&Origin>) -> String {
     let place = origin
         .map(|o| format!("{}\n\n", crate::render::source_context(o)))

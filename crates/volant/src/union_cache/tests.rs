@@ -34,6 +34,7 @@ fn entry(root: &Path, bytes: &[u8]) -> Entry {
             rlimit_nofile: 0,
             extensions: Map::new(),
             core: false,
+            deprecations: vec!["ns.c.m has been deprecated.".into()],
         },
     )]);
     let resolved = BTreeMap::from([
@@ -401,12 +402,12 @@ fn an_entry_that_cannot_be_trusted_is_a_miss() {
         let text = fs::read_to_string(&manifest).unwrap();
         let value: Value = serde_json::from_str(&text).unwrap();
         let hash = format!("\"deflated\":\"{}\",", value["deflated"].as_str().unwrap());
-        let (three, two) = ("\"format\":3", "\"format\":2");
-        assert!(text.contains(three) && text.contains(&hash), "{text}");
+        let (now, two) = (format!("\"format\":{FORMAT}"), "\"format\":2");
+        assert!(text.contains(&now) && text.contains(&hash), "{text}");
         for (why, old) in [
-            ("format 2 with a hash", text.replace(three, two)),
-            ("format 2", text.replace(three, two).replace(&hash, "")),
-            ("format 3 without a hash", text.replace(&hash, "")),
+            ("format 2 with a hash", text.replace(&now, two)),
+            ("format 2", text.replace(&now, two).replace(&hash, "")),
+            ("this format without a hash", text.replace(&hash, "")),
         ] {
             fs::write(&manifest, old).unwrap();
             assert_eq!(load(&dir, &key), None, "{why}");

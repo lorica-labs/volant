@@ -229,8 +229,13 @@ def always_run(body):
             yield node
 
 
-class Refused(ImportError):
-    """Raised during a preimport for a module outside the payload and the standard library."""
+class Refused(BaseException):
+    """Raised during a preimport for a module outside the payload and the standard library.
+
+    Not an `ImportError`, nor any `Exception`: payload code that catches a failed import records a
+    missing library, and community.general's `_deps.declare` records it in a registry every module
+    shares. A refusal is not a missing library, so no handler of that kind may see it, or a module
+    that stays loaded keeps the record and a later module fails on it."""
 
 
 class Outside:
@@ -285,7 +290,7 @@ class Outside:
         if spec is not None and locations and all(self.allowed(location) for location in locations):
             return None
         self.refused = True
-        raise Refused("not imported ahead: %s" % name, name=name)
+        raise Refused("not imported ahead: %s" % name)
 
 
 def process_state():

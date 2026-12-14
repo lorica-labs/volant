@@ -47,7 +47,10 @@ pub(crate) use sweep::write_new;
 ///
 /// 3: an entry keeps the zip's deflated form beside it, `<key>.deflate`, named by its blake3 in
 /// the manifest. A format 2 entry has none.
-const FORMAT: u64 = 3;
+///
+/// 4: a module's facts keep the deprecations ansible-core raised as it built the module, which
+/// every run prints. A format 3 entry has none.
+const FORMAT: u64 = 4;
 
 /// An entry no run has read or written for this long is removed by the next store: a module set a
 /// playbook no longer names would otherwise stay on disk for good.

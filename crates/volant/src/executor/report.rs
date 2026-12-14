@@ -199,6 +199,21 @@ pub(super) async fn report_task(
     if !is_loop {
         say_saved().await;
     }
+    let reserved = task.register.as_deref().and_then(|name| {
+        crate::vars::reserved::register_warning(name, task.value_origins.get("register"))
+    });
+    let say_reserved = || async {
+        if let Some(message) = &reserved {
+            let _ = tx
+                .send(Event::Warning {
+                    host: host.to_string(),
+                    index,
+                    message: message.clone(),
+                    censored: false,
+                })
+                .await;
+        }
+    };
     let mut first_failure: Option<TaskResult> = None;
     // A loop's items go into its aggregate once their lines are out. Each line carries a copy,
     // which the coordinator drops once printed: the aggregate built first would hold every
@@ -235,7 +250,7 @@ pub(super) async fn report_task(
             let origin = task.origin.as_ref().filter(|_| !task.implicit);
             let mut block = ErrorBlock::of(&r, origin, censored);
             if task.origin.is_none() && !censored {
-                block.unknown = generated_source(task);
+                block.unknown = generated::generated_source(task);
             }
             block
         });
@@ -269,6 +284,9 @@ pub(super) async fn report_task(
         if asked {
             shown.0.insert(DIFF_KEY.into(), Value::Bool(true));
         }
+        if !is_loop {
+            say_reserved().await;
+        }
         let _ = tx
             .send(Event::Result {
                 host: host.to_string(),
@@ -293,6 +311,9 @@ pub(super) async fn report_task(
         say_saved().await;
     }
     let mut failure = first_failure.map(|r| without_error(&r));
+    if is_loop {
+        say_reserved().await;
+    }
     if let Some(r) = raised {
         let outcome = classify(&r, task.ignores_errors(), rescuable);
         failure = Some(without_error(&r));
@@ -449,35 +470,6 @@ pub(super) fn strip_internal(value: &mut Value) {
     }
 }
 
-/// What the reference quotes under `Origin: <unknown>` for the argument check it puts in front of
-/// a role: the task it built (`Role._create_validation_task`), as Python prints a dict, shortened
-/// to 120 characters. Measured on ansible-core 2.19.12. `None` for any other task.
-fn generated_source(task: &PlayTask) -> Option<String> {
-    if volant_protocol::modules::short_name(&task.module) != "validate_argument_spec" {
-        return None;
-    }
-    let context = task.args.get("validate_args_context")?;
-    let ds = crate::value::json!({
-        "action": "ansible.builtin.validate_argument_spec",
-        "args": {
-            "argument_spec": task.args.get("argument_spec")?,
-            "provided_arguments": task.args.get("provided_arguments")?,
-            "validate_args_context": {
-                "type": context.get("type")?,
-                "name": context.get("name")?,
-                "argument_spec_name": context.get("argument_spec_name")?,
-                "path": context.get("path")?,
-            },
-        },
-        "name": task.name,
-        "tags": ["always"],
-    });
-    Some(crate::render::shorten(
-        &crate::playbook::python_repr(&ds),
-        120,
-    ))
-}
-
 /// The keys the reference adds to a loop item's result: the item under the loop's variable name,
 /// and that name under `ansible_loop_var`.
 pub(super) fn item_keys(
@@ -496,5 +488,6 @@ pub(super) fn item_keys(
     }
 }
 
+mod generated;
 #[cfg(test)]
 mod tests;

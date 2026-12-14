@@ -1,0 +1,4 @@
+# A register: that names a reserved variable is warned about as the result is registered, at
+# the name, before the result's line, or after a loop's items.
+stderr: true
+args: [-i, inv.ini, play.yml]

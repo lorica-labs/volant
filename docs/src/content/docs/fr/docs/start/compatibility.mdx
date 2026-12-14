@@ -1,5 +1,5 @@
 ---
-sourceHash: 670131456ddf
+sourceHash: dff9e18f524a
 title: Mon playbook va-t-il s'exécuter ?
 description: Vérifiez en quelques secondes un projet Ansible existant par rapport à cette version, sans toucher à un hôte.
 ---
@@ -108,6 +108,7 @@ Ces cas diffèrent d'`ansible-playbook` sans message avant l'exécution, ou avec
 | Quoi | Ce qui se passe |
 |---|---|
 | Une tâche avec `no_log: true` qui échoue | Volontaire. Volant affiche `[ERROR]: Task failed: Action failed: <error censored due to no log>` et rien d'autre sur la cause. ansible-core 2.19.12 affiche la cause : `[ERROR]: Task failed: Action failed: <the msg of fail or assert>`, l'erreur du module, et les blocs `<<< caused by >>>`. Ce texte peut contenir un secret, comme le `msg` d'un `fail` qui nomme un mot de passe. La [politique de sécurité](https://github.com/lorica-labs/volant/blob/main/SECURITY.md) compte comme une vulnérabilité un secret qui atteint un journal ou un terminal là où `no_log` le cache dans ansible-core : Volant le cache donc. La ligne `fatal:`, le résultat enregistré et le récapitulatif sont identiques dans les deux. Pour lire la cause, exécutez la tâche sans `no_log`. |
+| Un avertissement d'une tâche avec `no_log: true` | Volontaire. Volant affiche `[WARNING]: the output has been hidden due to the fact that 'no_log: true' was specified for this result` à la place d'un avertissement renvoyé par le module ou l'action. ansible-core 2.19.12 affiche l'avertissement tel quel, et un module peut citer une valeur dans son avertissement, comme un mot de passe qu'il a reçu. Les avertissements sur l'exécution elle-même, que Volant écrit, sont affichés en entier. Pour lire l'avertissement, exécutez la tâche sans `no_log`. |
 | SIGTERM | Volontaire. Volant s'arrête proprement : il annule les tâches en cours, supprime le répertoire qui contient le mot de passe de connexion, affiche le récapitulatif et se termine avec le code 99, comme pour Ctrl-C. `ansible-playbook` n'intercepte pas SIGTERM. Il meurt aussitôt avec le code 143 et n'affiche aucun récapitulatif. Mesuré avec `kill -TERM` pendant un `command: sleep` : 99 sous Volant, 143 sous ansible-core 2.19.12. |
 | `_ansible_ansiballz_pydevd_config` | Volontaire. Ignoré. ansible-core réserve ce réglage à son propre usage : il attache un débogueur au wrapper des modules. Volant exécute les modules Python avec son propre lanceur, et ses modules natifs sans Python. |
 | Un gros résultat enregistré, comme un `find` sur des milliers de fichiers | Un peu plus de mémoire sur le contrôleur. Volant garde une copie du résultat, et une tâche qui le lit en construit une seconde pour le moteur de templates, là où Python lit l'objet lui-même. Mesuré : un `find` de 6 000 fichiers, 3,2 Mo de JSON, monte à 86 Mo, y compris quand une tâche suivante le lit par `hostvars`, contre 71 Mo pour ansible-core 2.19.12. |

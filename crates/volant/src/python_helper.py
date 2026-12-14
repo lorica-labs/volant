@@ -293,6 +293,28 @@ def build(name):
     return base64.b64decode(zip_data, validate=True), found
 
 
+@contextlib.contextmanager
+def deprecations_kept():
+    """The deprecations `Display` would print while a module is found and built,
+    such as a deprecated module's routing, kept in a list: a run that finds the module in the
+    cache prints them again, as the reference does on every run."""
+    import ansible.utils.display as shown
+    from ansible.utils.display import Display
+
+    said = []
+    original = Display._deprecated
+
+    def deprecated(self, warning):
+        tracing = shown._traceback.is_traceback_enabled(shown._traceback.TracebackEvent.DEPRECATED)
+        said.append(shown._display_utils.format_message(warning, tracing))
+
+    Display._deprecated = deprecated
+    try:
+        yield said
+    finally:
+        Display._deprecated = original
+
+
 def union(modules):
     """The union blob, the per-module facts, and the files they came from, for every module
     named."""
@@ -303,7 +325,9 @@ def union(modules):
     facts_by_module = {}
     for name in modules:
         try:
-            raw, found = build(name)
+            with deprecations_kept() as said:
+                raw, found = build(name)
+            found["deprecations"] = said
         except ShippedAsItself:
             raise RuntimeError(
                 "module %r at %s is a script ansible-core copies to the host as it is, which "

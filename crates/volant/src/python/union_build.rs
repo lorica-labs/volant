@@ -88,6 +88,30 @@ pub(crate) fn union_for_run(
     built
 }
 
+/// A cache entry's answers for the tasks of this run. The tasks are checked against the answers
+/// kept, as they would have been against fresh ones: the key holds the module set, not which of
+/// them a task names. The deprecations the helper printed as it resolved those names when it built
+/// the entry, a deprecated module's routing among them, are printed again in the same order and
+/// once each: the reference prints them on every run.
+fn kept(entry: &crate::union_cache::Entry, named: &[(String, String)]) -> anyhow::Result<()> {
+    note_action_plugins(&entry.resolved);
+    for (task, module) in named {
+        if let Some(answer) = entry.resolved.get(module) {
+            crate::preflight::check_resolved(task, module, answer)?;
+        }
+    }
+    let mut said = std::collections::HashSet::new();
+    let facts = named
+        .iter()
+        .filter_map(|(_, module)| entry.union.modules.get(super::payload_key(module)));
+    for text in facts.flat_map(|facts| &facts.deprecations) {
+        if said.insert(text) {
+            crate::playbook::print_deprecation_line(text.trim_end());
+        }
+    }
+    Ok(())
+}
+
 /// The names only the controller's ansible-core can answer to, which the helper resolves first.
 fn collection_names(modules: &std::collections::BTreeSet<String>) -> Vec<String> {
     modules
@@ -129,15 +153,7 @@ fn union_keeping(
     if let Some(place) = cache {
         match crate::union_cache::open(&place.dir, &place.key, &place.interpreter) {
             Ok(Some(entry)) => {
-                // The tasks of this run are checked against the answers kept, as they would have
-                // been against fresh ones: the key holds the module set, not which of them a
-                // task names.
-                note_action_plugins(&entry.resolved);
-                for (task, module) in named {
-                    if let Some(answer) = entry.resolved.get(module) {
-                        crate::preflight::check_resolved(task, module, answer)?;
-                    }
-                }
+                kept(&entry, named)?;
                 return Ok(Some(entry.union));
             }
             Ok(None) => {}

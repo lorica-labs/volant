@@ -692,6 +692,7 @@ fn a_union_carries_the_blob_and_one_set_of_facts_per_module() {
             rlimit_nofile: 0,
             extensions: Map::new(),
             core: false,
+            deprecations: Vec::new(),
         }
     );
 }
@@ -1370,6 +1371,7 @@ fn a_server_is_needed_only_past_the_agents_natives() {
                     rlimit_nofile: 0,
                     extensions: Map::new(),
                     core: true,
+                    deprecations: Vec::new(),
                 };
                 ((*name).to_string(), facts)
             })

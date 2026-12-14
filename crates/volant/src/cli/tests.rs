@@ -202,7 +202,7 @@ fn counters_of(hosts: &[&str], playbook: &str, forks: &str) -> crate::value::Val
     let text = std::fs::read_to_string(&json).unwrap();
     let mut last: crate::value::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
     for timed in ["bridge_nanos", "wire_out_bytes", "wire_in_bytes"] {
-        last["counters"].as_object_mut().unwrap().remove(timed);
+        last["counters"].as_object_mut().unwrap().swap_remove(timed);
     }
     last
 }

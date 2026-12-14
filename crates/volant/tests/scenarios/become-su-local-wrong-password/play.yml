@@ -4,6 +4,6 @@
   become_method: su
   become_user: root
   vars:
-    ansible_become_password: wrong
+    ansible_become_password: not-the-root-password
   tasks:
     - ping:

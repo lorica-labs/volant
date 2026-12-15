@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `setup`, answered in the agent on Debian and Ubuntu: the 17 collectors ansible-core 2.19.12
+//! `setup`, answered in the agent on Debian and Ubuntu: the 17 collectors ansible-core 2.22.1
 //! runs for `min`, each reading what the reference reads, in the reference's words, and the
 //! processor, memory and address facts of its `hardware` and `network` collectors.
 //!
@@ -136,6 +136,7 @@ const COLLECTORS: &[(&str, &[&str], &[&str])] = &[
     (
         "distribution",
         &[
+            "distribution_cpe_name",
             "distribution_major_version",
             "distribution_release",
             "distribution_version",

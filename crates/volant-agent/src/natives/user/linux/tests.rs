@@ -85,7 +85,7 @@ fn useradd_usermod_and_userdel_follow_the_module() {
             Value::Object(same),
             json!({"name": "root", "state": "present", "changed": false, "append": false,
                "move_home": false, "uid": 0, "group": 0, "comment": "root",
-               "home": "/root", "shell": shell})
+               "home": "/root", "shell": shell, "groups": ""})
         );
 
         let changed = ask(
@@ -114,7 +114,8 @@ fn useradd_usermod_and_userdel_follow_the_module() {
             ]
         );
         assert_eq!(changed["changed"], true);
-        assert_eq!(changed["groups"], "root");
+        // The groups it is in, not the ones asked for: the fake `usermod` changed nothing.
+        assert_eq!(changed["groups"], "");
 
         ask(
             &args(
@@ -151,6 +152,7 @@ fn useradd_usermod_and_userdel_follow_the_module() {
                 "groups {groups}, append {append}"
             );
             assert_eq!(answer["changed"], argv.is_some());
+            assert_eq!(answer["groups"], "daemon", "the primary group is left out");
         }
     }
     {

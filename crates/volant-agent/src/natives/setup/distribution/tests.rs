@@ -34,6 +34,17 @@ fn a_system_distro_other_than_1_9_hands_back() {
     );
 }
 
+#[test]
+fn the_cpe_name_is_the_one_os_release_gives() {
+    let fake = FakeRoot::new("cpe");
+    let cpe = "cpe:/o:canonical:ubuntu_linux:24.04";
+    fake.write(
+        "/etc/os-release",
+        &format!("{UBUNTU_OS_RELEASE}CPE_NAME=\"{cpe}\"\n"),
+    );
+    assert_eq!(distribution(&fake).unwrap()["distribution_cpe_name"], cpe);
+}
+
 /// Ubuntu is read like the reference, another distribution hands back, os-release splits like shlex.
 #[test]
 fn distributions_are_read_like_the_reference() {
@@ -53,6 +64,7 @@ fn distributions_are_read_like_the_reference() {
                 "distribution_file_parsed": true,
                 "distribution": "Ubuntu",
                 "os_family": "Debian",
+                "distribution_cpe_name": null,
             })
         );
     }
@@ -155,6 +167,7 @@ fn debian_is_read_like_the_reference() {
             "distribution": "Debian",
             "distribution_minor_version": "7",
             "os_family": "Debian",
+            "distribution_cpe_name": null,
         })
     );
 }

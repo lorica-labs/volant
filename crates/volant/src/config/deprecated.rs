@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The settings ansible-core 2.19.12 deprecates, and the deprecation each one set prints when a
+//! The settings ansible-core 2.22.1 deprecates, and the deprecation each one set prints when a
 //! run starts.
 
 /// Why a setting or one of its sources is deprecated, and the version that removes it.
@@ -21,8 +21,6 @@ struct Entry {
 
 const NO_USE: &str = "This option is no longer used in the Ansible Core code base.";
 const NO_ALTERNATIVE: &str = "There is no alternative at the moment. A different mechanism would have to be implemented in the current code base.";
-const MOVED: &str = "This option was moved to the plugin itself";
-const PLUGIN_OPTION: &str = "Use the option from the plugin itself.";
 const TESTING: Why = Why {
     why: "for testing",
     alternatives: "nothing",
@@ -40,10 +38,14 @@ const fn why(why: &'static str, alternatives: &'static str, version: &'static st
 /// In `base.yml` order, which is the order the reference warns in.
 const ENTRIES: &[Entry] = &[
     Entry {
-        name: "ANSIBLE_CONNECTION_PATH",
-        env: &[("ANSIBLE_CONNECTION_PATH", None)],
-        ini: &[("persistent_connection", "ansible_connection_path", None)],
-        deprecated: why("This setting has no effect.", "none", "2.22"),
+        name: "AGNOSTIC_BECOME_PROMPT",
+        env: &[("ANSIBLE_AGNOSTIC_BECOME_PROMPT", None)],
+        ini: &[("privilege_escalation", "agnostic_become_prompt", None)],
+        deprecated: why(
+            "All external tools should have been migrated to the method agnostic version of the prompt by now.",
+            "None, there should be no need for one.",
+            "2.26",
+        ),
     },
     Entry {
         name: "DEFAULT_ALLOW_UNSAFE_LOOKUPS",
@@ -76,12 +78,6 @@ const ENTRIES: &[Entry] = &[
         ),
     },
     Entry {
-        name: "DEFAULT_LIBVIRT_LXC_NOSECLABEL",
-        env: &[("ANSIBLE_LIBVIRT_LXC_NOSECLABEL", None)],
-        ini: &[("selinux", "libvirt_lxc_noseclabel", None)],
-        deprecated: why(MOVED, PLUGIN_OPTION, "2.22"),
-    },
-    Entry {
         name: "DEFAULT_MANAGED_STR",
         env: &[],
         ini: &[("defaults", "ansible_managed", None)],
@@ -102,18 +98,6 @@ const ENTRIES: &[Entry] = &[
         env: &[("ANSIBLE_ERROR_ON_UNDEFINED_VARS", None)],
         ini: &[("defaults", "error_on_undefined_vars", None)],
         deprecated: why(NO_USE, NO_ALTERNATIVE, "2.23"),
-    },
-    Entry {
-        name: "PARAMIKO_HOST_KEY_AUTO_ADD",
-        env: &[("ANSIBLE_PARAMIKO_HOST_KEY_AUTO_ADD", None)],
-        ini: &[("paramiko_connection", "host_key_auto_add", None)],
-        deprecated: why(MOVED, PLUGIN_OPTION, "2.20"),
-    },
-    Entry {
-        name: "PARAMIKO_LOOK_FOR_KEYS",
-        env: &[("ANSIBLE_PARAMIKO_LOOK_FOR_KEYS", None)],
-        ini: &[("paramiko_connection", "look_for_keys", None)],
-        deprecated: why(MOVED, PLUGIN_OPTION, "2.20"),
     },
     Entry {
         name: "STRING_TYPE_FILTERS",

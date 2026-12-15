@@ -42,6 +42,9 @@ pub struct Run {
     pub retry_path: Option<PathBuf>,
     /// `[inventory] inventory_unparsed_warning`: warn when no source parsed.
     pub unparsed_warning: bool,
+    /// Where `stdout_callback` was set, as a deprecation's `Origin:` names it, and the text it
+    /// quotes below: `<Config env: ANSIBLE_STDOUT_CALLBACK>` and the value, or the file and key.
+    pub stdout_origin: Option<(String, Option<String>)>,
     /// `[defaults] collections_on_ansible_version_mismatch` is `error`: a collection whose
     /// `requires_ansible` excludes this release hides its roles. The Python helper reads the
     /// setting itself for modules.
@@ -63,6 +66,7 @@ impl Default for Run {
             retry_files: false,
             retry_path: None,
             unparsed_warning: true,
+            stdout_origin: None,
             collections_mismatch_error: false,
             ini_keys: BTreeSet::new(),
             deprecated: Vec::new(),
@@ -123,6 +127,10 @@ impl Run {
                 self.retry_files = boolean("RETRY_FILES_ENABLED", origin, value)?;
             }
             ("defaults", "retry_files_save_path") => self.set_path(value, base),
+            ("defaults", "stdout_callback") => {
+                let origin = format!("{origin} (section 'defaults' option 'stdout_callback')");
+                self.stdout_origin = Some((origin, None));
+            }
             ("defaults", "collections_on_ansible_version_mismatch") => {
                 self.collections_mismatch_error = value.trim() == "error";
             }
@@ -191,6 +199,10 @@ impl Run {
         }
         if let Some((value, _)) = var("ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH") {
             self.collections_mismatch_error = value.trim() == "error";
+        }
+        if let Ok(value) = std::env::var("ANSIBLE_STDOUT_CALLBACK") {
+            let origin = "<Config env: ANSIBLE_STDOUT_CALLBACK>".to_string();
+            self.stdout_origin = Some((origin, Some(value)));
         }
         if let Some((value, origin)) = var("ANSIBLE_HOST_PATTERN_MISMATCH") {
             self.host_pattern_mismatch = mismatch(&value, &origin)?;

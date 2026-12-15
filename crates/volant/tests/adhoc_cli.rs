@@ -174,13 +174,13 @@ fn an_unreachable_host_exits_4(#[case] args: &[&str]) {
     &["h1", "-i", "inv.ini", "-a", "true"],
     &[("ANSIBLE_CALLBACK_RESULT_FORMAT", "xml")],
     5,
-    "[ERROR]: Invalid value 'xml' for config 'result_format' for 'minimal' callback plugin. Valid values are: json, yaml\n"
+    "[ERROR]: Config 'result_format' for 'minimal' callback plugin from 'env: ANSIBLE_CALLBACK_RESULT_FORMAT' has an invalid value 'xml'. Valid values are: json, yaml.\n"
 )]
 #[case::empty_result_format(
     &["h1", "-i", "inv.ini", "-a", "true"],
     &[("ANSIBLE_CALLBACK_RESULT_FORMAT", "")],
     5,
-    "[ERROR]: Invalid value '' for config 'result_format' for 'minimal' callback plugin. Valid values are: json, yaml\n"
+    "[ERROR]: Config 'result_format' for 'minimal' callback plugin from 'env: ANSIBLE_CALLBACK_RESULT_FORMAT' has an invalid value ''. Valid values are: json, yaml.\n"
 )]
 #[case::unbalanced_quote(
     &["h1", "-i", "inv.ini", "-m", "debug", "-a", "x=\"a"],
@@ -485,13 +485,17 @@ fn deprecations(options: &[&str], between: &str) -> String {
     out += between;
     for (shown, callback) in [(oneline, "oneline"), (tree, "tree")] {
         if shown {
-            let _ = writeln!(
-                out,
-                "[DEPRECATION WARNING]: The {callback} callback plugin is deprecated. This feature will be removed from ansible-core version 2.23."
-            );
+            out += &callback_notice(callback);
         }
     }
     out
+}
+
+/// The notice of a deprecated callback an option asked for, which has no place to name.
+fn callback_notice(callback: &str) -> String {
+    format!(
+        "[DEPRECATION WARNING]: {callback} has been deprecated. Use another callback plugin, or vendor and/or move the {callback} callback to a collection. This feature will be removed from ansible-core version 2.23.\nOrigin: <unknown>\n\n{callback}\n\n"
+    )
 }
 
 /// `-o`, with the reference's lines on stdout and its notices on stderr.
@@ -560,8 +564,7 @@ fn the_callback_notices_wait_for_the_run(
     assert_eq!(out.status.code(), Some(code), "{args:?}");
     let mut expected = deprecations(&["-o"], between);
     if !loaded {
-        let plugin = "[DEPRECATION WARNING]: The oneline callback plugin is deprecated. This feature will be removed from ansible-core version 2.23.\n";
-        expected = expected.replace(plugin, "");
+        expected = expected.replace(&callback_notice("oneline"), "");
     }
     assert_eq!(text(&out.stderr), expected, "{args:?}");
 }

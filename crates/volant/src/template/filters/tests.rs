@@ -190,13 +190,9 @@ fn the_filters_print_what_the_reference_printed() {
             text("{{ 'a.b[c]^$*+' | regex_escape('posix_basic') }}"),
             r"a\.b\[c\]\^\$\*+"
         );
-        assert!(
-            render(
-                "{{ 'x' | regex_escape('posix_extended') }}",
-                crate::value::json!({})
-            )
-            .unwrap_err()
-            .contains("Regex type (posix_extended) not yet implemented")
+        assert_eq!(
+            text("{{ 'a.b[c]^$*+?|(x){1}-' | regex_escape('posix_extended') }}"),
+            r"a\.b\[c\]\^\$\*\+\?\|\(x\)\{1\}-"
         );
     }
     {

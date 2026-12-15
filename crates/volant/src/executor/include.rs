@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 
 use crate::compile::{Compiled, IncludeKind, IncludeParams, IncludeTarget, Step};
 use crate::playbook::PlayTask;
-use crate::render::Dump;
+use crate::render::{Dump, UNREAD};
 use crate::stats::Outcome;
 use crate::template::Templar;
 use crate::transport::ConnectionDefaults;
@@ -96,7 +96,7 @@ pub(super) fn resolve_include(
         // ordinary task's is: this arm is reached with the batch empty, so there is nothing to
         // send out first.
         Err(err) => {
-            let mut result = super::prepare::failed_result(&err);
+            let mut result = super::prepare::failed_result(&step.task, &err);
             // Measured: a condition's failure is an unchanged one with no traceback, and carries
             // the chain a task's own does.
             if let Some(causes) = super::prepare::undefined::conditional_causes(&step.task, &err.0)
@@ -174,6 +174,9 @@ pub(super) fn resolve_include(
         if let Some(skipped) = &item.skipped {
             let mut result = skipped.clone();
             shown::loop_keys(&step.task, &item, &mut result);
+            if super::prepare::item_no_log(&step.task, &item, templar) == Some(true) {
+                result.0.insert(UNREAD.into(), json!(false));
+            }
             broke = break_after(&step.task, &item, &mut result, templar);
             registered.push((item.element.clone(), result.clone()));
             let failed = result.failed();
@@ -243,7 +246,7 @@ pub(super) fn resolve_include(
                         unique: matches!(&request.target, IncludeTarget::Role(e) if e.unique),
                         role_id: request.role_id,
                         what: request.what,
-                        label: request.label,
+                        label: shown::included_label(&step.task, request.label),
                         params: request.vars,
                         expanded: Box::new(expanded),
                     });
@@ -384,7 +387,7 @@ pub(super) async fn report_include(
                 // `[ERROR]` block and no line, and the host fails all the same.
                 show: !(item.load_failed && is_loop),
                 counts: !is_loop || item.load_failed,
-                censored,
+                censored: censored || item.result.0.contains_key(UNREAD),
                 delegate: None,
                 error: item_error(item, task, censored).map(Box::new),
                 task_origin: task.origin.clone(),
@@ -444,7 +447,7 @@ pub(super) async fn report_include(
                     dump: Dump::No,
                     show: skipped,
                     counts: !unloaded,
-                    censored,
+                    censored: super::report::hides_whole(task),
                     delegate: None,
                     error: None,
                     task_origin: None,

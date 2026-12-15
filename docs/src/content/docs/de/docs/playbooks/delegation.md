@@ -1,5 +1,5 @@
 ---
-sourceHash: 8c9217026099
+sourceHash: ab59ad027ea5
 title: Delegation, Meta-Tasks und Umgebungsvariablen
 description: Einen Task einmal pro Batch oder auf einem anderen Host ausführen, was jede meta-Action tut und wie environment und no_log einen Task prägen.
 ---
@@ -115,7 +115,7 @@ Werte werden zu dem, was `str()` von Python aus ihnen macht: `42` wird zu `"42"`
 
 Der Block `[ERROR]:`, der über einem Fehler steht, behält sein Präfix, etwa `Task failed: Action failed:`, und zeigt anstelle der Meldung `<error censored due to no log>`. Hier weicht Volant von `ansible-playbook` 2.19.12 ab, das nur den Grund eines nicht erreichbaren Hosts zensiert und die Meldung eines fehlgeschlagenen Tasks vollständig ausgibt, sodass ein Geheimnis in einer `fail`-Meldung das Terminal erreicht.
 
-`no_log` kann ein Template sein. Jeder Host rendert es, wenn der Task läuft. In einer Schleife rendert es auch jedes Element, und jedes Element wird nach seinem eigenen Wert verborgen, wie in ansible-core.
+`no_log` kann ein Template sein. Jeder Host rendert es, wenn der Task läuft. In einer Schleife rendert es auch jedes Element, und jedes Element wird nach seinem eigenen Wert verborgen, wie in ansible-core. Ein Template verbirgt auch die Ergebnisse, für die ansible-core es nie rendert, selbst wenn es dort false wäre: einen Task oder ein Schleifenelement, das sein `when` auslässt oder an dem es scheitert, und die Labels der Elemente in den `included:`-Zeilen eines Includes in einer Schleife. Schreiben Sie `no_log: false`, um sie zu sehen.
 
 Das Banner des Tasks und der Name des Tasks werden nicht verborgen. Die registrierte Variable und der Recap behalten das echte Ergebnis, sodass ein späterer Task es noch lesen kann.
 

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::playbook::{Flag, PlayTask};
-use crate::render::{DIFF_KEY, Dump, ERROR_KEY, ErrorBlock};
+use crate::render::{DIFF_KEY, Dump, ERROR_KEY, ErrorBlock, UNREAD};
 
 use super::coordinator::Event;
 use super::debugger::{self, Answer, Hold, Kind};
@@ -129,6 +129,7 @@ pub(super) async fn report_task(
     let delegate = delegate.filter(|to| *to != host);
     let is_loop = loops(task, results.first().map(|(element, _)| element));
     let censored = task.censors();
+    let whole_hidden = hides_whole(task);
     let ignores = |i: usize| {
         ignored
             .get(i)
@@ -145,7 +146,7 @@ pub(super) async fn report_task(
         .enumerate()
         .any(|(i, (_, r))| r.is_failed_among(decided) && !ignores(i));
     let any_failed = results.iter().any(|(_, r)| r.is_failed_among(decided));
-    let aggregate = is_loop.then(|| aggregate(task, &results, dump, any_failed, censored));
+    let aggregate = is_loop.then(|| aggregate(task, &results, dump, any_failed, whole_hidden));
     // The result the debugger judges: the task's own, or the loop's aggregate.
     let judged = match &aggregate {
         Some((aggregate, _)) => Some(classify_as(
@@ -248,7 +249,7 @@ pub(super) async fn report_task(
         // A loop item's line shows the loop's own keys, as its registered result holds them:
         // measured on ansible-core 2.19.12 for a failed item and an `assert`'s, on the agent path
         // and the controller side alike. The `_ansible_` keys stay for the renderer to read.
-        let hidden = censored || asks_to_be_hidden(&r);
+        let hidden = censored || asks_to_be_hidden(&r) || r.0.contains_key(UNREAD);
         let to = match r.0.get(DELEGATE_KEY) {
             Some(to) => to.as_str().filter(|to| *to != host).map(str::to_string),
             None => delegate.map(str::to_string),
@@ -261,6 +262,9 @@ pub(super) async fn report_task(
             r
         };
         shown.0.swap_remove(ERROR_KEY);
+        if censored {
+            shown.0.swap_remove(UNREAD);
+        }
         if is_loop && let Some(element) = &element {
             item_keys(task, &mut shown.0, element);
         }
@@ -331,7 +335,7 @@ pub(super) async fn report_task(
                 dump,
                 show,
                 counts: true,
-                censored,
+                censored: whole_hidden,
                 delegate: delegate.map(str::to_string),
                 error: None,
                 task_origin: None,
@@ -356,6 +360,13 @@ pub(super) async fn report_task(
     } else {
         None
     }
+}
+
+/// Whether the result of a whole loop is hidden. Measured on ansible-core 2.22.1: each item renders
+/// its own `no_log` and the loop never does, so a template hides the loop's result whatever its
+/// items rendered it to.
+pub(super) fn hides_whole(task: &PlayTask) -> bool {
+    task.censors() || task.deferred.no_log.is_some()
 }
 
 /// A loop's aggregate result and whether it shows a line of its own. A loop over an empty list

@@ -7725,7 +7725,14 @@ fn a_templated_no_log_hides_a_task_that_failed_before_it_ran(
             assert!(shown.contains("the output has been hidden"), "{what}");
         } else {
             assert!(shown.contains("SECRETVALUE"), "{what}");
-            assert!(!shown.contains("the output has been hidden"), "{what}");
+            // ansible-core 2.22.1 fails on these before it renders `no_log`: the error block
+            // shows, and the template hides the result whatever its value.
+            let unread = ["when", "loop", "delegate"].contains(&kind);
+            assert_eq!(
+                shown.contains("the output has been hidden"),
+                unread,
+                "{what}"
+            );
         }
     }
 }

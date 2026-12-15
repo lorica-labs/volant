@@ -305,7 +305,7 @@ Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, 
 </Option>
 
 <Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
-  Ce qui se passe quand le `requires_ansible` d'une collection exclut l'ansible-core avec lequel Volant tourne : `warning`, `ignore` ou `error`. Avec `error`, un play qui nomme l'un de ses modules se termine avec le code 1 avant de démarrer, et un fichier inclus qui en nomme un fait échouer l'inclusion. Ses rôles sont introuvables, comme dans Ansible. Avec `warning`, un rôle d'une telle collection s'exécute sans l'avertissement qu'ansible-core affiche pour lui.
+  Ce qui se passe quand le `requires_ansible` d'une collection exclut l'ansible-core avec lequel Volant tourne : `warning`, `ignore` ou `error`. Avec `error`, un play qui nomme l'un de ses modules se termine avec le code 1 avant de démarrer, et un fichier inclus qui en nomme un fait échouer l'inclusion. Ses rôles sont introuvables, comme dans Ansible. Avec `warning`, un rôle d'une telle collection s'exécute sans l'avertissement qu'ansible-core affiche pour lui. Sauf avec `ignore`, `volant galaxy collection install` et `download` écartent une version dont le `requires_ansible` exclut l'ansible-core utilisé, comme ansible-galaxy 2.22.
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">

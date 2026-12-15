@@ -32,6 +32,7 @@ pub fn collections(
         &resolve::Options {
             pre: options.pre,
             no_deps: options.no_deps,
+            requires_ansible: !crate::config::run().collections_mismatch_ignore,
             ..resolve::Options::default()
         },
     )?;

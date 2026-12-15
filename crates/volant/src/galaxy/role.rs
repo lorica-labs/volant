@@ -91,16 +91,18 @@ impl Role {
     }
 }
 
-/// Installs `wanted` under `roles_path`, the first roles path, and returns the exit code. With a
+/// Installs `wanted` under the first of `roles_paths` and returns the exit code. With a
 /// requirements file, `only` keeps the roles it names.
 pub fn install(
     wanted: &[Wanted],
     only: &[String],
-    roles_path: &Path,
+    roles_paths: &[PathBuf],
     servers: &mut Servers,
     options: Options,
 ) -> Result<i32, Failure> {
     println!("Starting galaxy role install process");
+    let roles_path = roles_paths.first().cloned().unwrap_or_default();
+    let roles_path = roles_path.as_path();
     let force = options.force || options.force_with_deps;
     let mut queue: Vec<Role> = wanted.iter().map(|w| Role::new(w, roles_path)).collect();
     let mut index = 0;
@@ -115,6 +117,15 @@ pub fn install(
         }
         if options.verbose >= 3 {
             println!("Processing role {} ", role.name);
+        }
+        if !roles_paths.iter().any(|p| inside(&p.join(&role.name), p)) {
+            eprintln!(
+                "[WARNING]: The role name '{}' resolves to a path outside of the configured role directory",
+                role.name
+            );
+            exit_without_ignore(options)?;
+            println!("- skipping role {}", role.name);
+            continue;
         }
         if let Some(info) = role.install_info() {
             let installed = &info["version"];
@@ -162,6 +173,29 @@ pub fn install(
         }
     }
     Ok(0)
+}
+
+/// Whether `child` lies in `parent` or is it, both with their links followed as far as they exist:
+/// `is_subpath(child, parent, real=True)`, which ansible-galaxy 2.22.1 checks a role name with.
+fn inside(child: &Path, parent: &Path) -> bool {
+    fn real(path: &Path) -> PathBuf {
+        let path = crate::vault::normalize(path);
+        let mut rest = Vec::new();
+        let mut at = path.as_path();
+        loop {
+            if let Ok(found) = std::fs::canonicalize(at) {
+                return rest.iter().rev().fold(found, |p, leaf| p.join(leaf));
+            }
+            match (at.parent(), at.file_name()) {
+                (Some(up), Some(leaf)) => {
+                    rest.push(leaf.to_os_string());
+                    at = up;
+                }
+                _ => return path.clone(),
+            }
+        }
+    }
+    real(child).starts_with(real(parent))
 }
 
 fn exit_without_ignore(options: Options) -> Result<(), Failure> {

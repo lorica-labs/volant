@@ -305,7 +305,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
-  当某个集合的 `requires_ansible` 不包含 Volant 所用的 ansible-core 版本时的处理方式：`warning`、`ignore` 或 `error`。设为 `error` 时，引用该集合模块的 play 会在开始前以退出码 1 结束，引用该模块的被包含文件会使 include 失败。与 Ansible 一样，该集合的角色会被视为找不到。设为 `warning` 时，该集合的角色会运行，但不会输出 ansible-core 为其打印的警告。
+  当某个集合的 `requires_ansible` 不包含 Volant 所用的 ansible-core 版本时的处理方式：`warning`、`ignore` 或 `error`。设为 `error` 时，引用该集合模块的 play 会在开始前以退出码 1 结束，引用该模块的被包含文件会使 include 失败。与 Ansible 一样，该集合的角色会被视为找不到。设为 `warning` 时，该集合的角色会运行，但不会输出 ansible-core 为其打印的警告。除非设为 `ignore`，`volant galaxy collection install` 和 `download` 会跳过 `requires_ansible` 不包含当前 ansible-core 的版本，与 ansible-galaxy 2.22 一致。
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">

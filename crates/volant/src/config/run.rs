@@ -46,6 +46,9 @@ pub struct Run {
     /// `requires_ansible` excludes this release hides its roles. The Python helper reads the
     /// setting itself for modules.
     pub collections_mismatch_error: bool,
+    /// The same setting is `ignore`: ansible-galaxy installs a collection whatever its
+    /// `requires_ansible` says.
+    pub collections_mismatch_ignore: bool,
     /// The `ansible.cfg` keys the file sets, by section.
     ini_keys: BTreeSet<(String, String)>,
     /// The deprecations of the settings the file or the environment sets.
@@ -64,6 +67,7 @@ impl Default for Run {
             retry_path: None,
             unparsed_warning: true,
             collections_mismatch_error: false,
+            collections_mismatch_ignore: false,
             ini_keys: BTreeSet::new(),
             deprecated: Vec::new(),
         }
@@ -125,6 +129,7 @@ impl Run {
             ("defaults", "retry_files_save_path") => self.set_path(value, base),
             ("defaults", "collections_on_ansible_version_mismatch") => {
                 self.collections_mismatch_error = value.trim() == "error";
+                self.collections_mismatch_ignore = value.trim() == "ignore";
             }
             ("inventory", "inventory_unparsed_warning") => {
                 self.unparsed_warning = boolean("INVENTORY_UNPARSED_WARNING", origin, value)?;
@@ -191,6 +196,7 @@ impl Run {
         }
         if let Some((value, _)) = var("ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH") {
             self.collections_mismatch_error = value.trim() == "error";
+            self.collections_mismatch_ignore = value.trim() == "ignore";
         }
         if let Some((value, origin)) = var("ANSIBLE_HOST_PATTERN_MISMATCH") {
             self.host_pattern_mismatch = mismatch(&value, &origin)?;

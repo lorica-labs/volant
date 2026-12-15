@@ -1,0 +1,16 @@
+{
+  "args": [
+    "collection",
+    "install",
+    "src",
+    "-p",
+    "<golden-tmp>/cols"
+  ],
+  "rc": 1,
+  "repos": [],
+  "requests": [],
+  "setup": [],
+  "stderr": "[WARNING]: The specified collections path '<golden-tmp>/cols' is not part of the configured Ansible collections paths '<golden-tmp>/home/.ansible/collections:/usr/share/ansible/collections'. The installed collection will not be picked up in an Ansible run, unless within a playbook-adjacent collections directory.\n[ERROR]: Failed to resolve the requested dependencies map. Could not satisfy the following requirements:\n* acme.demo:1.0.0 (direct request) requires ansible-core >=99.0\nHint: To disregard whether the collection supports the current version of ansible-core, configure COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH as \"ignore\".\nHint: Pre-releases hosted on Galaxy or Automation Hub are not installed by default unless a specific version is requested. To enable pre-releases globally, use --pre.\n\n",
+  "stdout": "Starting galaxy collection install process\nProcess install dependency map\nansible-galaxy is looking at multiple versions of acme.demo to determine which version is compatible with other requirements. This could take a while.\n",
+  "tree": {}
+}

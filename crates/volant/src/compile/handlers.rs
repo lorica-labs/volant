@@ -66,13 +66,7 @@ impl Builder<'_> {
                 .find(|path| path.is_file());
             let Some(path) = path else {
                 let p = playbook.unwrap_or(dir).join(name);
-                return Err(Refusal::at(
-                    1,
-                    format!(
-                        "Unable to retrieve file contents.\nCould not find or access '{p}' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '{p}'",
-                        p = p.display()
-                    ),
-                ));
+                return Err(Refusal::at(1, crate::playbook::unreadable_line(&p)));
             };
             self.announced.push(super::builder::announced(&path));
             self.depth += 1;

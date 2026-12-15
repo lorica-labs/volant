@@ -219,21 +219,31 @@ pub fn failure_origin(message: &str) -> Option<Origin> {
         .cloned()
 }
 
-/// A text file, decrypted first when it is vaulted: every file the reference reads through its
-/// loader.
+/// A YAML file, decrypted first when it is vaulted: every file the reference reads through its
+/// loader. Every value of a vaulted one is registered as a secret, as the loader does with
+/// `sensitive_source_data`; a text that does not parse is left to the caller to report.
 pub fn read_to_string(path: &Path) -> std::io::Result<String> {
     let bytes = std::fs::read(path)?;
-    let bytes = if is_encrypted(&bytes) {
+    let encrypted = is_encrypted(&bytes);
+    let bytes = if encrypted {
         decrypt(&bytes, &run_secrets()).map_err(|e| std::io::Error::other(sentence(&e.0)))?
     } else {
         bytes
     };
-    String::from_utf8(bytes).map_err(|_| {
+    let text = String::from_utf8(bytes).map_err(|_| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             "stream did not contain valid UTF-8",
         )
-    })
+    })?;
+    if encrypted && let Ok(docs) = crate::yaml::load(&text, &path.display().to_string()) {
+        for doc in &docs {
+            if let Ok(value) = crate::yaml::to_json(doc) {
+                crate::secrets::register_scalars(&value);
+            }
+        }
+    }
+    Ok(text)
 }
 
 /// Whether `data` starts like vault data.

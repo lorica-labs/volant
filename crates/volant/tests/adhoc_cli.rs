@@ -51,7 +51,8 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-const FALSE_BLOCK: &str = "[ERROR]: Task failed: Module failed: non-zero return code
+const FALSE_BLOCK: &str =
+    "[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
 Origin: <adhoc 'command' task>
 
 {'action': 'command', 'args': {'_raw_params': 'false'}, 'timeout': 0, 'async_val': 0, 'poll': 15}
@@ -94,20 +95,20 @@ Origin: <adhoc 'command' task>
     &["h1", "-i", "inv.ini", "-m", "command", "-a", "false"],
     &[],
     2,
-    "[ERROR]: Task failed: Module failed: non-zero return code
+    "[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
 Origin: <adhoc 'command' task>
 
 {'action': 'command', 'args': {'_raw_params': 'false'}, 'timeout': 0, 'async_val': 0, 'poll': 15}
 
 h1 | FAILED | rc=1 >>
-non-zero return code
+The command exited with a non-zero return code.
 "
 )]
 #[case::one_block_for_hosts_failing_alike(
     &["web", "-i", "inv.ini", "-a", "false", "-f", "1"],
     &[],
     2,
-    "BLOCKh1 | FAILED | rc=1 >>\nnon-zero return code\nh2 | FAILED | rc=1 >>\nnon-zero return code\n"
+    "BLOCKh1 | FAILED | rc=1 >>\nThe command exited with a non-zero return code.\nh2 | FAILED | rc=1 >>\nThe command exited with a non-zero return code.\n"
 )]
 #[case::failed_json_form(
     &["h1", "-i", "inv.ini", "-m", "fail", "-a", "msg=boom"],
@@ -526,7 +527,9 @@ fn a_failed_or_unreachable_host_prints_its_line_and_no_block() {
     assert_eq!(command, "h1 | FAILED | rc=1 | (stdout) ");
     assert!(
         json.starts_with("h1 | FAILED! => {\"changed\": true,\"cmd\": [\"false\"],\"delta\": \"0:")
-            && json.contains("\"msg\": \"non-zero return code\",\"rc\": 1,")
+            && json.contains(
+                "\"msg\": \"The command exited with a non-zero return code.\",\"rc\": 1,"
+            )
             && json.ends_with("\"stdout\": \"\",\"stdout_lines\": []}\n"),
         "{json}"
     );

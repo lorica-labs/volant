@@ -14,10 +14,15 @@ pub const MODULE: Module = Module {
 };
 
 fn run_raw(args: &Map<String, Value>, ctx: &Context, cancelled: &dyn Fn() -> bool) -> Run {
-    // The reference's `raw` action skips in check mode without reaching the host.
+    // The reference's `raw` action skips in check mode without reaching the host, and says so
+    // since ansible-core 2.22.
     if ctx.check_mode {
         let mut skipped = Map::new();
         skipped.insert("changed".into(), json!(false));
+        skipped.insert(
+            "msg".into(),
+            json!("Task `raw` did not execute due to check_mode"),
+        );
         skipped.insert("skipped".into(), json!(true));
         return Run::Done(TaskResult(skipped));
     }

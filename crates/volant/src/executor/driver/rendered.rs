@@ -219,7 +219,13 @@ pub(super) fn failed_view(
         })
         .collect();
     for (key, raw) in templates {
-        if let Ok(value) = templar.render(raw, &vars) {
+        if let Ok(mut value) = templar.render(raw, &vars) {
+            // Measured on ansible-core 2.22.1: these two read an invalid value as false.
+            if matches!(key, "ignore_errors" | "ignore_unreachable")
+                && crate::executor::play_checks::as_bool_value(&value).is_none()
+            {
+                value = Value::Bool(false);
+            }
             view.keywords.insert(key.to_string(), value);
         }
     }

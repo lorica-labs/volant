@@ -241,6 +241,8 @@ fn gather(
             Source::AskPass => prompt_secret(&label, true, new)?,
             Source::File(path) => file_secret(&label, &path)?,
         };
+        // Masked in everything the run displays, as the reference masks every vault password.
+        crate::secrets::register(&String::from_utf8_lossy(&secret));
         secrets.push((label, secret));
     }
     Ok(secrets)

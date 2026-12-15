@@ -33,6 +33,8 @@ struct Registry {
     known: HashSet<String>,
     /// Every text the matcher looks for, its pattern number its index.
     patterns: Vec<String>,
+    /// The secret a JSON-escaped form stands for, for forms that differ from it.
+    json_forms: HashMap<String, String>,
     /// Built on the first search after a registration: they come in bursts.
     matcher: Option<AhoCorasick>,
 }
@@ -95,6 +97,9 @@ pub fn register_all<'a>(secrets: impl IntoIterator<Item = &'a str>) {
             forms.push(ascii);
         }
         for form in forms {
+            if form != secret {
+                registry.json_forms.insert(form.clone(), secret.to_string());
+            }
             if !registry.patterns.contains(&form) {
                 registry.patterns.push(form);
             }
@@ -104,6 +109,31 @@ pub fn register_all<'a>(secrets: impl IntoIterator<Item = &'a str>) {
     count().store(registry.secrets.len(), Ordering::Release);
 }
 
+/// Registers every text and number `value` holds as a mapping's value or a list's item, at any
+/// depth, but no key and no boolean: what ansible-core's loader registers of a document read from
+/// a vaulted file (`sensitive_source_data`).
+pub fn register_scalars(value: &Value) {
+    fn walk<'a>(value: &'a Value, out: &mut Vec<Cow<'a, str>>) {
+        let items: Box<dyn Iterator<Item = &Value>> = match value {
+            Value::Object(map) => Box::new(map.values()),
+            Value::Array(items) => Box::new(items.iter()),
+            _ => return,
+        };
+        for item in items {
+            match item {
+                Value::String(text) => out.push(text.as_str().into()),
+                Value::Number(number) => out.push(number.to_string().into()),
+                _ => walk(item, out),
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(value, &mut found);
+    if !found.is_empty() {
+        register_all(found.iter().map(AsRef::as_ref));
+    }
+}
+
 /// Whether any secret is registered.
 pub fn any() -> bool {
     count().load(Ordering::Acquire) > 0
@@ -111,7 +141,6 @@ pub fn any() -> bool {
 
 /// The secrets registered after the first `seen`, and how many there are now: what a helper
 /// process that has heard of `seen` of them is told next.
-#[cfg_attr(not(unix), allow(dead_code))]
 pub fn since(seen: usize) -> (usize, Vec<String>) {
     if count().load(Ordering::Acquire) <= seen {
         return (seen, Vec::new());
@@ -126,7 +155,6 @@ pub fn since(seen: usize) -> (usize, Vec<String>) {
 /// `request`, a JSON object for a Python helper, with the secrets registered since that helper
 /// last heard of them in front: it registers them before it reads the rest, so what it masks is
 /// what the run masks. `seen` is how many it has heard of.
-#[cfg_attr(not(unix), allow(dead_code))]
 pub fn told<'a>(request: &'a [u8], seen: &mut usize) -> Cow<'a, [u8]> {
     let (now, new) = since(*seen);
     *seen = now;
@@ -165,6 +193,25 @@ pub fn mask_with<'a>(text: &'a str, placeholder: &str) -> Cow<'a, str> {
     }
     out.push_str(&text[at..]);
     Cow::Owned(out)
+}
+
+/// The registered secrets found in a JSON document, as the values they are rather than as the
+/// document escapes them: `secrets_in_json`, what a module is given to register before it runs.
+pub fn in_json(text: &str) -> Vec<String> {
+    if text.is_empty() || !any() {
+        return Vec::new();
+    }
+    let mut found: Vec<String> = search(text, |registry, start, end| {
+        let form = &text[start..end];
+        registry
+            .json_forms
+            .get(form)
+            .cloned()
+            .unwrap_or_else(|| form.to_string())
+    });
+    found.sort();
+    found.dedup();
+    found
 }
 
 /// Every occurrence of every pattern in `text`, overlaps included, through `each`.

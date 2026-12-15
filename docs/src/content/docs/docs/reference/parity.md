@@ -437,7 +437,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 | `lower` | <span class="kw kw-runs">runs</span> |  |
 | `mandatory` | <span class="kw kw-runs">runs</span> |  |
 | `map` | <span class="kw kw-runs">runs</span> |  |
-| `mask_secrets` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
+| `mask_secrets` | <span class="kw kw-runs">runs</span> |  |
 | `max` | <span class="kw kw-runs">runs</span> |  |
 | `md5` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
 | `min` | <span class="kw kw-runs">runs</span> |  |
@@ -455,7 +455,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 | `regex_findall` | <span class="kw kw-runs">runs</span> |  |
 | `regex_replace` | <span class="kw kw-runs">runs</span> |  |
 | `regex_search` | <span class="kw kw-runs">runs</span> |  |
-| `register_secret` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |
+| `register_secret` | <span class="kw kw-runs">runs</span> |  |
 | `reject` | <span class="kw kw-runs">runs</span> |  |
 | `rejectattr` | <span class="kw kw-runs">runs</span> |  |
 | `rekey_on_member` | <span class="kw kw-runs">runs</span> | through the Python helper; needs the plugin's Python libraries |

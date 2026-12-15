@@ -45,6 +45,7 @@ fn json_escaped_forms_are_masked() {
     assert_eq!(mask(r#"{"pw": "p\"\u00e9"}"#), r#"{"pw": "$REDACTED$"}"#);
     register("q\"é");
     assert_eq!(mask(r#"{"pw": "q\"é"}"#), r#"{"pw": "$REDACTED$"}"#);
+    assert_eq!(in_json(r#"{"a": "q\"\u00e9", "b": "q\"é"}"#), ["q\"é"]);
 }
 
 #[test]

@@ -324,12 +324,9 @@ fn a_pause_on_a_terminal_reads_its_answer() {
     run.send(b"s3cret\n");
     let text = run.finish();
     assert!(text.contains("EXIT=0"), "{text}");
-    assert!(text.contains("alice s3cret False"), "{text}");
-    assert_eq!(
-        text.matches("s3cret").count(),
-        1,
-        "the answer was echoed: {text}"
-    );
+    // The hidden answer is a secret of the run: what prints it masks it.
+    assert!(text.contains("alice $REDACTED$ False"), "{text}");
+    assert!(!text.contains("s3cret"), "the answer was echoed: {text}");
     let flags = text.split("EXIT=0").nth(1).unwrap();
     assert!(
         flags.split_whitespace().any(|flag| flag == "echo"),
@@ -2733,7 +2730,7 @@ hidden
 {stderr}"
     );
     assert!(stdout.contains("Enter a [dflt]: Enter b: "), "{stdout}");
-    assert!(stdout.contains("[dflt|second|hidden|cli]"), "{stdout}");
+    assert!(stdout.contains("[dflt|second|$REDACTED$|cli]"), "{stdout}");
     assert!(stderr.contains("Enter c: "), "{stderr}");
     assert!(!stderr.contains("Not prompting"), "{stderr}");
     assert!(!stderr.contains("Enter d"), "-e is never asked: {stderr}");
@@ -2934,7 +2931,9 @@ fn an_until_that_cannot_be_evaluated_stops_the_attempts() {
     let failing = section(&text, "the condition cannot be evaluated");
     assert!(
         failing.contains("fatal: [localhost]: FAILED!")
-            && failing.contains("Task failed: Error while evaluating conditional:")
+            && failing.contains(
+                "Task failed: An 'until' expression failed: Error while evaluating conditional:"
+            )
             && failing.contains("...ignoring"),
         "{failing}"
     );
@@ -3968,7 +3967,7 @@ ok: [localhost] => (item=one) => {
 ",
         &[],
         0,
-        "[dflt]",
+        "[$REDACTED$]",
     ),
     runs(
         "play",
@@ -5163,13 +5162,16 @@ fn an_import_tasks_naming_a_missing_file_stops_the_run() {
         err.contains("Could not find or access '") && err.contains("nosuchfile.yml'"),
         "{err}"
     );
-    assert!(err.contains("on the Ansible Controller."), "{err}");
+    assert!(
+        err.contains("' on the Ansible Controller: [Errno 2]"),
+        "{err}"
+    );
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 
-/// An included file that imports a missing one names it in front of the loader's own sentences.
+/// An included file that imports a missing one fails the host with the loader's sentence.
 #[test]
-fn an_import_missing_from_an_included_file_is_named_first() {
+fn an_import_missing_from_an_included_file_fails_the_host() {
     let dir = tempfile::tempdir().expect("a scratch directory");
     std::fs::write(
         dir.path().join("site.yml"),
@@ -5191,7 +5193,8 @@ fn an_import_missing_from_an_included_file_is_named_first() {
     let text = String::from_utf8(out.stderr).unwrap() + &String::from_utf8(out.stdout).unwrap();
     assert_eq!(out.status.code(), Some(2), "{text}");
     assert!(
-        text.contains("nosuch.yml' on the Ansible Controller: Unable to retrieve file contents."),
+        text.contains(": \"Unable to retrieve file contents. Could not find or access '")
+            && text.contains("nosuch.yml' on the Ansible Controller: [Errno 2]"),
         "{text}"
     );
 }

@@ -24,6 +24,10 @@ use super::spawn::{CANCEL_POLL, collect, collect_output, drain, exit_code, kill_
 use super::{bool_arg, chdir_failure, lines, not_run, spawn_failure};
 use crate::clock;
 use crate::modules::{Context, Run, glob};
+
+/// The `msg` of a command that exited non-zero, since ansible-core 2.22.
+const NON_ZERO: &str = "The command exited with a non-zero return code.";
+
 /// Runs one command. `uses_shell` selects `shell` semantics (`sh -c`) over `command`.
 #[expect(clippy::too_many_lines)]
 pub(crate) fn execute(
@@ -487,10 +491,7 @@ pub(crate) fn execute(
     result.insert("end".into(), json!(clock::now(tz)));
     result.insert("delta".into(), json!(delta));
     result.insert("changed".into(), json!(true));
-    result.insert(
-        "msg".into(),
-        json!(if rc == 0 { "" } else { "non-zero return code" }),
-    );
+    result.insert("msg".into(), json!(if rc == 0 { "" } else { NON_ZERO }));
     if rc != 0 {
         result.insert("failed".into(), json!(true));
     }

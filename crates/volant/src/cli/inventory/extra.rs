@@ -43,14 +43,11 @@ pub(in crate::cli) fn unreadable(items: &[String], base: &Path) -> Option<Unread
             let path = base.join(file);
             shown = format!("@{}", path.display());
             let Ok(text) = std::fs::read_to_string(&path) else {
-                let p = path.display();
                 return Some(Unreadable {
-                    message: format!(
-                        "Unable to retrieve file contents.\nCould not find or access '{p}' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '{p}'"
-                    ),
+                    message: crate::playbook::unreadable_line(&path),
                     origin: None,
                     code: 1,
-                    spaced: true,
+                    spaced: false,
                 });
             };
             loaded(&text, &path.display().to_string(), true)?

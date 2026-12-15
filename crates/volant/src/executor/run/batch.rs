@@ -57,6 +57,16 @@ pub(super) async fn send_batch<C: AgentChannel>(
     stop_broken: &mut bool,
     logs: &mut Vec<String>,
 ) -> (Vec<Option<TaskResult>>, Result<BatchOutcome, String>) {
+    // A Python module registers the run's secrets its arguments hold before it runs, through
+    // `run_module(secrets=)`, as `module_common` finds them in the arguments' JSON.
+    if crate::secrets::any() {
+        for task in &mut tasks {
+            if let Some(payload) = &mut task.payload {
+                let args = serde_json::to_string(&task.args).unwrap_or_default();
+                payload.secrets = crate::secrets::in_json(&args);
+            }
+        }
+    }
     // Asked for only when a task wants a terminal: working the line out can cost an `ssh -G`.
     let wants =
         |t: &Task| t.args.get(TTY_KEY) == Some(&serde_json::Value::from(&Value::Bool(true)));

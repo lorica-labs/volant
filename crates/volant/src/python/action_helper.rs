@@ -26,6 +26,11 @@ pub(crate) enum Silence {
 }
 
 impl ActionHelper {
+    /// How many of the run's secrets it has been told of.
+    pub(crate) fn secrets_seen(&mut self) -> &mut usize {
+        &mut self.helper.secrets_seen
+    }
+
     pub(crate) fn new(mut helper: PythonBuilder) -> ActionHelper {
         let mut stdout = helper
             .stdout

@@ -15,6 +15,7 @@ mod json;
 mod ordering;
 mod python;
 mod regex;
+mod secrets;
 pub(super) mod surrogates;
 mod text;
 
@@ -55,76 +56,7 @@ pub fn register(
         super::lookups::taint(state);
         Ok::<_, Error>(vaulted(state, plain, &ciphertext))
     });
-    add_filter(
-        env,
-        "vault",
-        |state: &State, data: Value, secret: String, kwargs: Kwargs| {
-            // Measured on ansible-core 2.19.12: only a string is vaulted, `1 | vault('pw')` fails.
-            let Some(data) = data.as_str().map(str::to_owned) else {
-                let class = match super::pymethods::type_of(&data) {
-                    "list" => {
-                        "ansible._internal._templating._lazy_containers._AnsibleLazyTemplateList"
-                    }
-                    "dict" => {
-                        "ansible._internal._templating._lazy_containers._AnsibleLazyTemplateDict"
-                    }
-                    other => other,
-                };
-                return Err(invalid(format!(
-                    "Can only vault strings, instead we got <class '{class}'>."
-                )));
-            };
-            let id: Option<String> = kwargs.get("vault_id")?;
-            let id = id.unwrap_or_else(|| "filter_default".into());
-            // A salt is read as its text, as Python's `to_bytes` reads it: `salt=7` salts with
-            // `b'7'`.
-            let salt = kwargs
-                .get::<Option<Value>>("salt")?
-                .filter(|v| !v.is_none())
-                .map(|v| v.to_string());
-            if salt.as_deref() == Some("") {
-                return Err(invalid("Empty or invalid salt passed"));
-            }
-            let wrap = truthy_value(kwargs.get::<Option<Value>>("wrap_object")?);
-            kwargs.assert_all_used()?;
-            let ciphertext = match salt {
-                Some(salt) => crate::vault::encrypt_with_salt(
-                    data.as_bytes(),
-                    secret.as_bytes(),
-                    Some(&id),
-                    salt.as_bytes(),
-                ),
-                None => crate::vault::encrypt(data.as_bytes(), secret.as_bytes(), Some(&id))
-                    .map_err(|_| invalid("Unable to encrypt."))?,
-            };
-            // `wrap_object=True` returns the vaulted value, plain text otherwise.
-            Ok(if wrap {
-                vaulted(state, ciphertext.clone(), &ciphertext)
-            } else {
-                Value::from(ciphertext)
-            })
-        },
-    );
-    add_filter(
-        env,
-        "unvault",
-        |state: &State, value: Value, secret: String, kwargs: Kwargs| {
-            let id: Option<String> = kwargs.get("vault_id")?;
-            kwargs.assert_all_used()?;
-            // A `!vault` the run cannot open is opened here with this secret, as the reference
-            // opens an `EncryptedString`.
-            let taken = super::context::take_vault(&value);
-            let vault = taken.clone().unwrap_or_else(|| value.to_string());
-            if !crate::vault::is_encrypted(vault.as_bytes()) {
-                return Ok(vault);
-            }
-            let id = id.unwrap_or_else(|| "filter_default".into());
-            let secrets = crate::vault::Secrets::labelled(vec![(id, secret.into_bytes())]);
-            crate::vault::decrypt(vault.as_bytes(), &secrets)
-                .map_err(|e| undecrypted(state, &value, taken.as_deref(), &e.0))
-                .map(|plain| String::from_utf8_lossy(&plain).into_owned())
-        },
-    );
+    secrets::register(env);
     add_test(env, "vault_encrypted", |state: &State, value: Value| {
         super::context::take_vault(&value).is_some()
             || crate::tags::get(super::tagged::tags_of(state, &value))

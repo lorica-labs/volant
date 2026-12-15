@@ -232,6 +232,9 @@ pub fn read_vars_document(path: &Path) -> anyhow::Result<VarsDocument> {
         Some(doc) => {
             let value =
                 yaml::to_tagged_json(doc).with_context(|| format!("in {}", path.display()))?;
+            if encrypted {
+                crate::secrets::register_scalars(&value);
+            }
             let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
             let absolute = absolute.display().to_string();
             let tags = yaml::tags_of(doc, &origins, Some(&absolute), true);

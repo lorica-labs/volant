@@ -39,7 +39,11 @@ fn raw_failure_is_carried_by_rc_alone() {
     };
     assert_eq!(
         Value::Object(r.0),
-        json!({"changed": false, "skipped": true}),
+        json!({
+            "changed": false,
+            "msg": "Task `raw` did not execute due to check_mode",
+            "skipped": true
+        }),
         "check mode skips raw"
     );
     let args: Map<String, Value> = json!({"_raw_params": "exit 3"})

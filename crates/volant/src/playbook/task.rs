@@ -393,6 +393,14 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
             "when",
             field(yaml, "when").filter(|n| !matches!(n, Yaml::Sequence(_))),
         ),
+        (
+            "changed_when",
+            field(yaml, "changed_when").filter(|n| !matches!(n, Yaml::Sequence(_))),
+        ),
+        (
+            "failed_when",
+            field(yaml, "failed_when").filter(|n| !matches!(n, Yaml::Sequence(_))),
+        ),
     ] {
         if let Some(origin) = node.and_then(value_origin) {
             value_origins.insert(key.to_string(), origin);

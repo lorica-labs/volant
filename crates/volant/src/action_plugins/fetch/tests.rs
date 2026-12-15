@@ -561,7 +561,7 @@ fn a_file_is_written_under_its_host_and_left_alone_once_there() {
     assert_eq!(
         result,
         json!({"changed": true, "checksum": sum, "dest": file.display().to_string(),
-               "md5sum": md5, "remote_checksum": sum, "remote_md5sum": null})
+               "file": "/tmp/v/d/one.txt", "md5sum": md5, "remote_checksum": sum, "remote_md5sum": null})
     );
     assert_eq!(std::fs::read(&file).unwrap(), data);
     assert_eq!(temps(file.parent().unwrap()), Vec::<PathBuf>::new());

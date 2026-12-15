@@ -190,12 +190,14 @@ impl Adhoc {
     /// The notices of the callbacks `-o` and `-t` load, which the reference prints when the run
     /// starts: after the warnings of the pattern, and for no run that ends before it.
     fn deprecate_callbacks(&self, out: &Renderer) {
-        for (shown, name) in [(out.is_oneline(), "oneline"), (self.tree.is_some(), "tree")] {
-            if shown {
-                playbook::print_deprecation_line(&format!(
-                    "The {name} callback plugin is deprecated. This feature will be removed from ansible-core version 2.23."
-                ));
-            }
+        let configured = (!self.one_line)
+            .then(|| crate::config::run().stdout_origin)
+            .flatten();
+        if out.is_oneline() {
+            super::announce::deprecated_callback("oneline", configured);
+        }
+        if self.tree.is_some() {
+            super::announce::deprecated_callback("tree", None);
         }
     }
 

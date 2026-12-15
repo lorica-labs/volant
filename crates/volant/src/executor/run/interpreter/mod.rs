@@ -125,7 +125,7 @@ fn interpreter_setting<V: crate::vars::HostSettings + ?Sized>(vars: &V) -> Optio
 pub(in crate::executor) const DISCOVERED_INTERPRETER: &str = "discovered_interpreter_python";
 
 /// What the warning on screen ends with; the copy a task registers stops before it.
-pub(in crate::executor) const DISCOVERY_HELP: &str = "See https://docs.ansible.com/ansible-core/2.19/reference_appendices/interpreter_discovery.html for more information.";
+pub(in crate::executor) const DISCOVERY_HELP: &str = "See https://docs.ansible.com/ansible-core/2.22/reference_appendices/interpreter_discovery.html for more information.";
 
 /// Whether the reference discovers the interpreter this task's module runs under, once nobody
 /// named one. Measured on ansible-core 2.19.12: every module sent to a host does, but not `raw`

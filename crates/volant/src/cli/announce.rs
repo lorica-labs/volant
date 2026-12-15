@@ -70,8 +70,13 @@ fn result_format(config: &Config, stdout: StdoutCallback, out: &mut Renderer) ->
         None | Some("json") => false,
         Some("yaml") => true,
         Some(other) => {
+            let origin = if std::env::var_os("ANSIBLE_CALLBACK_RESULT_FORMAT").is_some() {
+                "env: ANSIBLE_CALLBACK_RESULT_FORMAT".to_string()
+            } else {
+                config_path().unwrap_or_default().display().to_string()
+            };
             eprintln!(
-                "[ERROR]: Invalid value '{other}' for config 'result_format' for '{}' callback plugin. Valid values are: json, yaml",
+                "[ERROR]: Config 'result_format' for '{}' callback plugin from '{origin}' has an invalid value '{other}'. Valid values are: json, yaml.",
                 stdout.name()
             );
             return Err(5);
@@ -157,6 +162,16 @@ fn enabled_callbacks(config: &Config, out: &mut Renderer) -> Result<Vec<String>,
     Ok(python)
 }
 
+/// The notice of the deprecated stdout callback `name`, as ansible-core 2.22.1 words it, with
+/// where the setting that chose it was read; `None` for a command-line option.
+pub(super) fn deprecated_callback(name: &str, origin: Option<(String, Option<String>)>) {
+    let (origin, quoted) = origin.unwrap_or_else(|| ("<unknown>".into(), Some(name.into())));
+    let quoted = quoted.map_or_else(String::new, |q| format!("\n\n{q}"));
+    playbook::print_deprecation(&format!(
+        "{name} has been deprecated. Use another callback plugin, or vendor and/or move the {name} callback to a collection. This feature will be removed from ansible-core version 2.23.\nOrigin: {origin}{quoted}"
+    ));
+}
+
 /// Loads the run's callbacks, before the first playbook: the stdout one from `stdout_callback`,
 /// the enabled ones from `callbacks_enabled`, as ansible-core 2.19.12's `load_callbacks` does.
 /// `Err(code)` ends the run: a stdout callback this engine does not have, or a `result_format`
@@ -235,13 +250,8 @@ pub(super) fn load_callbacks(
         out.set_json_indent(indent);
     }
     // The ad hoc command prints the notice once its pattern is resolved.
-    if adhoc.is_none()
-        && let Some(release) = stdout.removed_in()
-    {
-        playbook::print_deprecation_line(&format!(
-            "The {} callback plugin is deprecated. This feature will be removed from ansible-core version {release}.",
-            stdout.name()
-        ));
+    if adhoc.is_none() && stdout.removed_in().is_some() {
+        deprecated_callback(stdout.name(), crate::config::run().stdout_origin);
     }
     let kind = if stdout == StdoutCallback::Tree {
         "aggregate"

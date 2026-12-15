@@ -2,6 +2,7 @@
 //! Playbook loading: plays and tasks, with the keywords this release supports.
 
 mod action;
+mod argspec;
 mod connect;
 mod deferred;
 mod deprecations;
@@ -16,6 +17,8 @@ mod splat;
 pub(crate) use splat::with_module;
 mod task;
 
+pub use argspec::AskedSpec;
+pub(crate) use argspec::PlaySpec;
 pub use deferred::{BOOLEAN_KEYWORDS, Deferred};
 pub(crate) use deprecations::{
     deprecate_arg_reads, deprecate_conditional_template, deprecate_ignore_string,

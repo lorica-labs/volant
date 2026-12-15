@@ -240,7 +240,7 @@ pub(super) async fn report_task(
         let error = (r.failed() && !r.0.contains_key(crate::render::NO_BLOCK_KEY)).then(|| {
             let origin = task.origin.as_ref().filter(|_| !task.implicit);
             let mut block = ErrorBlock::of(&r, origin, censored);
-            if task.origin.is_none() && !censored {
+            if origin.is_none() && !censored {
                 block.unknown = generated::generated_source(task);
             }
             block

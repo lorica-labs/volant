@@ -1,0 +1,25 @@
+# The play keyword `validate_argspec`, ansible-core 2.20: the check in front of the tasks, its
+# failures, the values it refuses, and the options that choose tasks.
+stderr: true
+runs:
+  - args: [-i, inv.ini, ok.yml]
+  - args: [-i, inv.ini, named.yml]
+  - args: [-i, inv.ini, tmpl.yml]
+  - args: [-i, inv.ini, off.yml]
+  - args: [-i, inv.ini, nometa.yml]
+  - args: [-i, inv.ini, nospec.yml]
+  - args: [-i, inv.ini, noopt.yml]
+  - args: [-i, inv.ini, nokey.yml]
+  - args: [-i, inv.ini, num.yml]
+  - args: [-i, inv.ini, list.yml]
+  - args: [-i, inv.ini, undef.yml]
+  - args: [-i, inv.ini, noname.yml]
+  - args: [-i, inv.ini, ok.yml, --tags, y]
+  - args: [-i, inv.ini, tags.yml, --tags, y]
+  - args: [-i, inv.ini, tags.yml, --tags, x]
+  - args: [-i, inv.ini, ok.yml, --list-tasks]
+  - args: [-i, inv.ini, nometa.yml, --list-tasks]
+  - args: [-i, inv.ini, nometa.yml, --syntax-check]
+  - args: [-i, inv.ini, ok.yml, --start-at-task, debug]
+  - args: [-i, inv.ini, named.yml, -vv]
+  - args: [-i, inv.ini, ok.yml, -C]

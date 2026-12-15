@@ -63,6 +63,7 @@ pub struct Play {
     /// and everything a play reads from disk - its `vars_files`, its `group_vars/`, its roles -
     /// is looked for beside the file it came from.
     pub dir: PathBuf,
+    pub validate_argspec: Option<super::AskedSpec>,
     /// Where the play was written, which `task path:` names for the `Gathering Facts` task.
     pub origin: Option<Origin>,
     /// `become`, unset when the play says nothing: a task and the host variables both get to
@@ -189,8 +190,7 @@ pub struct PlayTask {
     /// task of a role lists as `role : name` while an unnamed one lists as its module alone,
     /// with no role prefix - and the banner prefixes both.
     pub named: bool,
-    /// The play's own `Gathering Facts`: its error block shows no origin, as the reference's task
-    /// built from no source line shows none, while `-vv` still prints the play's `task path:`.
+    /// A `Gathering Facts` or an argument check of the play: its error block shows no origin.
     pub implicit: bool,
     pub module: String,
     pub args: Map<String, Value>,

@@ -132,18 +132,13 @@ pub(super) fn act(
             outcome.extend(failure(&cmd, out, err, rc));
         }
     }
-    // `mark_installed_manually`, whatever the install did; its failure is the task's.
+    // `mark_installed`, whatever the install did; its failure is the task's.
     let apt_mark = bin_path(task_env, "apt-mark").ok_or("apt-mark is not on PATH")?;
-    let mut cmd = format!("{} manual {}", apt_mark.display(), act.names.join(" "));
-    let (mut rc, mut out, mut err) = run_line(&cmd, &private, &env, clock)?;
-    if err.contains("Invalid operation")
-        || err.contains("Usage: apt-mark [options] {markauto|unmarkauto} packages")
-    {
-        cmd = format!("{} unmarkauto {}", apt_mark.display(), act.names.join(" "));
-        (rc, out, err) = run_line(&cmd, &private, &env, clock)?;
-    }
+    let cmd = format!("{} manual {}", apt_mark.display(), act.names.join(" "));
+    let (rc, out, err) = run_line(&cmd, &private, &env, clock)?;
     if rc != 0 {
         result.extend(failure(&cmd, out, err, rc));
+        result.insert("msg".into(), format!("Command '{cmd}' failed.").into());
         return Ok(result);
     }
     result.extend(outcome);

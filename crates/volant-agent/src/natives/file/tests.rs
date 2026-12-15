@@ -221,6 +221,22 @@ fn file_hands_back_before_changing_anything() {
     }
 }
 
+/// A path the account may not read goes to the module, which warns and takes it as absent.
+#[test]
+fn a_path_out_of_reach_is_handed_back() {
+    // SAFETY: reads the process's own identity.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    let scratch = Scratch::new("file-reach");
+    let closed = scratch.path("closed");
+    mkdir(&closed, 0o000);
+    let args = json!({"path": format!("{closed}/f"), "state": "absent"});
+    let answer = run(args.as_object().unwrap(), &Context::default(), &|| false);
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(matches!(answer, NativeRun::Fallback(_)));
+}
+
 /// A tree the agent cannot empty is handed back whole, and a link out of it is removed, not followed.
 #[test]
 fn a_tree_is_removed_whole_or_handed_back_whole() {

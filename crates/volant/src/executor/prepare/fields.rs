@@ -85,6 +85,9 @@ pub(super) fn render_fields(
         if read.injected_fact() {
             crate::playbook::deprecate_injected_fact(task.value_origins.get("when"));
         }
+        if read.vars() {
+            crate::playbook::deprecate_vars(task.value_origins.get("when"));
+        }
         // Measured on ansible-core 2.19.12: a condition that is one template is rendered first,
         // and deprecated when it renders to anything but an expression.
         if held.is_ok()

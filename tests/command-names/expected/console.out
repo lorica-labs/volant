@@ -26,4 +26,3 @@ Usage: forks <number>
 u@web (2)[f:2]# 
 Ansible-console was exited.
 --- stderr
-[WARNING]: Collection at '/home/hookwood/c222-found/venv/lib/python3.13/site-packages/ansible/_internal/ansible_collections/ansible/_protomatter' does not have a MANIFEST.json file, nor has it galaxy.yml: cannot detect version.

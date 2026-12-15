@@ -483,14 +483,15 @@ fn normalise(stdout: &str, unordered: &[regex::Regex]) -> String {
     // A controller temp file named in a diff header, drawn anew by every run: the recording
     // already reads `<golden-ansible-tmp>` there. Volant's decrypted vaulted source sits in
     // a private directory of its own.
-    let stdout = regex::Regex::new(r"\S*/\.ansible/tmp/ansible-local-\w+/tmp\w+|\S*/\.tmp\w+/\S+")
-        .expect("the pattern compiles")
-        .replace_all(&stdout, "<golden-ansible-tmp>")
-        .into_owned();
+    let stdout =
+        regex::Regex::new(r"\S*/\.ansible/tmp/ansible-local-[\w$]+/tmp[\w$]+|\S*/\.tmp[\w$]+/\S+")
+            .expect("the pattern compiles")
+            .replace_all(&stdout, "<golden-ansible-tmp>")
+            .into_owned();
     // `bridge-shim-gaps` writes under a directory named after its copy of the scenario, so two
-    // test processes on one machine never share it: the recording holds the bare name.
+    // test processes on one machine never share it: the recording holds the scenario's own name.
     let stdout = regex::Regex::new(
-        r"/tmp/volant-shim-gaps-volant-scenario-[0-9]+-bridge-shim-gaps(-[0-9]+)?",
+        r"/tmp/volant-shim-gaps-(volant-scenario-[0-9]+-)?bridge-shim-gaps(-[0-9]+)?",
     )
     .expect("the pattern compiles")
     .replace_all(&stdout, "/tmp/volant-shim-gaps")

@@ -13,7 +13,7 @@ use super::status::{
     bin_path, cache_mtime, from_timestamp, is_installed, is_missing, read, stanzas,
     system_python_has_apt, utc_offset,
 };
-use super::{EXTENDED_STATES, STATUS, UPDATES};
+use super::{EXTENDED_STATES, LISTS, STATUS, UPDATES};
 
 /// What the module would do: answer from what the host has, or run commands first.
 pub(super) enum Plan {
@@ -33,6 +33,9 @@ pub(super) fn plan(
         return Err("the task sets TZ, which moves the module's local time".into());
     }
     let request = request(args)?;
+    if !root.path(LISTS).is_dir() {
+        return Err("the apt lists directory is missing, and the module would recreate it".into());
+    }
     let status = read(root, STATUS)?.ok_or("the dpkg status file is missing")?;
     let status = stanzas(&status);
     if !is_installed(&status, "python3-apt", None) || !system_python_has_apt(root) {

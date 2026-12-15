@@ -403,12 +403,17 @@ pub(in crate::executor) fn finalization_causes(task: &PlayTask, message: &str) -
         _ => (resolving.to_string(), None),
     };
     // A failure inside the template of a variable the value read is a third link, at that
-    // template: the argument's own link ends at its key.
+    // template: the argument's own link ends at its key. So is one of a template inside a list or
+    // a mapping, at that template, unless a plugin failed there.
     let said = format!("{}'{key}': ", crate::template::RESOLVING);
-    let (resolving, inner) = match resolving
-        .strip_prefix(&said)
-        .and_then(|reason| Some((reason, crate::template::inner_origin(reason)?)))
-    {
+    let (resolving, inner) = match resolving.strip_prefix(&said).and_then(|reason| {
+        let at = crate::template::inner_origin(reason).or_else(|| {
+            let path = crate::template::nested_path(reason)?;
+            let at = origin(&format!("args.{key}{path}"))?;
+            (!crate::template::is_plugin_failure(reason)).then(|| Some(at.clone()))
+        })?;
+        Some((reason, at))
+    }) {
         Some((reason, at)) => (
             format!("{}'{key}'.", crate::template::RESOLVING),
             Some(crate::render::cause(reason, at.as_ref(), None)),

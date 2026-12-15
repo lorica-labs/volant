@@ -464,7 +464,7 @@ fn prompt_fields(entry: &Map<String, Value>) -> Map<String, Value> {
 fn plugin_data(result: &TaskResult, label: Option<&str>, censored: bool) -> Map<String, Value> {
     let mut data = result.0.clone();
     if let Some(items) = data.swap_remove(LOOP_RESULTS) {
-        data.insert("results".into(), items);
+        data.insert("results".into(), super::json_doc::callback_items(&items));
     }
     data.retain(|key, _| !key.starts_with("_volant_"));
     if censored {

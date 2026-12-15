@@ -107,11 +107,11 @@ impl JsonDoc {
         } else {
             result.0.clone()
         };
-        let items = result.0.get(LOOP_RESULTS).filter(|_| !censored).cloned();
+        let items = result.0.get(LOOP_RESULTS).filter(|_| !censored);
         // The reference's `TaskResult` drops both; the callback sets the one that is true.
         body.retain(|k, _| !k.starts_with("_volant_") && k != "failed" && k != "skipped");
         body.entry("changed".into()).or_insert(Value::Bool(false));
-        match items {
+        match items.map(callback_items) {
             Some(Value::Array(items)) => {
                 let debug = self.action.rsplit('.').next() == Some("debug");
                 let items = Arc::unwrap_or_clone(items)
@@ -120,8 +120,6 @@ impl JsonDoc {
                         Value::Object(mut item) => {
                             let label = item.get("item").cloned().unwrap_or(Value::Null);
                             let inner = Arc::make_mut(&mut item);
-                            inner.swap_remove("failed");
-                            inner.swap_remove("skipped");
                             inner.insert("_ansible_item_label".into(), label);
                             if debug {
                                 Arc::make_mut(&mut item)
@@ -284,8 +282,8 @@ impl Renderer {
     }
 }
 
-/// A loop's items as a callback is handed them: ansible-core 2.22 drops `failed` and `skipped`
-/// from each, not only from the task's own result.
+/// A loop's items as a callback is handed them: ansible-core 2.22 drops `failed`, `skipped` and
+/// `ansible_parsed` from each, as from the task's own result.
 pub(super) fn callback_items(items: &Value) -> Value {
     let Value::Array(list) = items else {
         return items.clone();
@@ -294,8 +292,9 @@ pub(super) fn callback_items(items: &Value) -> Value {
         Value::Object(map) => {
             let mut map = map.clone();
             let inner = Arc::make_mut(&mut map);
-            inner.swap_remove("failed");
-            inner.swap_remove("skipped");
+            for key in ["failed", "skipped", "ansible_parsed"] {
+                inner.swap_remove(key);
+            }
             Value::Object(map)
         }
         other => other.clone(),

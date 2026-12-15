@@ -60,7 +60,7 @@ pub(super) fn graph(
             std::fs::write(path, text.trim_end_matches('\n'))
                 .map_err(|err| write_failure(path, &err))?;
         }
-        None => print!("{text}"),
+        None => print!("{}", crate::secrets::mask(&text)),
     }
     Ok(0)
 }

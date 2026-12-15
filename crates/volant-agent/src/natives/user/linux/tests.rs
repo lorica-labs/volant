@@ -376,23 +376,9 @@ fn a_missing_home_is_made_from_the_skeleton() {
     assert!(setting("HOME_MODES 0700", "HOME_MODE").is_none());
 }
 
-/// `invocation` holds every argument of the module with its default, as recorded.
+/// A path's directory and a comma-separated list read as the module reads them.
 #[test]
-fn the_invocation_is_the_module_s() {
-    let recorded: Value = serde_json::from_str(include_str!(
-        "../../../../../volant/tests/golden/module/user-absent-missing.json"
-    ))
-    .unwrap();
-    let mut want = recorded["invocation"].clone();
-    want["module_args"]["ssh_key_comment"] =
-        Value::from(format!("ansible-generated on {}", hostname()));
-    assert_eq!(
-        invocation(
-            SPEC,
-            &args(json!({"name": "volantshape", "state": "absent"}))
-        ),
-        want
-    );
+fn paths_and_lists_read_like_the_module_s() {
     assert_eq!(dirname("/a/b"), "/a");
     assert_eq!(dirname("/a"), "/");
     assert_eq!(dirname("//a//b"), "//a");

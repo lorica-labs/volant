@@ -1018,7 +1018,7 @@ fn ssh_delegate_to_another_inventory_name() {
 /// half, probed the way the agent actually resolves an interpreter rather than by hoping it
 /// picks `/usr/bin/python3`: over the ssh session's own `PATH`, not the controller's, and every
 /// name the reference's fallback list tries before it, not that one path alone. The agent tries
-/// `python3.13` down to `python3.8` first and leaves the host's `site-packages` on `sys.path`
+/// `python3.15` down to `python3.9` first and leaves the host's `site-packages` on `sys.path`
 /// behind the blob, so an ansible-core reachable under any earlier name - a venv's `bin` on the
 /// ssh session's `PATH`, the ordinary place to put `VOLANT_PYTHON` - would let a blob missing a
 /// `module_utils` entry still import it, and this guard would have missed exactly that.

@@ -22,9 +22,9 @@ sha256 = "a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2"
 
 [[platform.x86_64-unknown-linux-gnu.wheel]]
 name = "cryptography"
-version = "51.0.1"
-url = "https://files.pythonhosted.org/packages/58/f5/f32332f6ed7c4938c234a69c8a67bb6392fc9923374a7ebc05a405f96d4b/cryptography-51.0.1-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
-sha256 = "aed7bd2c5880af4e8dca50e56433c2f796a024fd6320f6eec904e228fccecae9"
+version = "50.0.2"
+url = "https://files.pythonhosted.org/packages/21/69/64cef1f702bf6657e0cc186ed1a2891d50d29fb41586b254e1c07adea261/cryptography-50.0.2-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+sha256 = "630ebfea3bf689d075f82316324ff7433dc447fe6bc1bfc76524b74b4a9567d2"
 
 [[platform.x86_64-unknown-linux-gnu.wheel]]
 name = "Jinja2"
@@ -182,9 +182,9 @@ sha256 = "f16c709686a78c727bbbf059f92b0bf41c6fc60deec706d2dc19f529175a6125"
 
 [[platform.aarch64-unknown-linux-gnu.wheel]]
 name = "cryptography"
-version = "51.0.1"
-url = "https://files.pythonhosted.org/packages/a7/73/6be5b6f06254e4fbd438a809033da3b59d32211dad3a59b2f7745e7b9fe3/cryptography-51.0.1-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
-sha256 = "51cc4746ce08b4c6eb6d923e2951e020f4caf4f42a9859a9e24a6fa9ca448536"
+version = "50.0.2"
+url = "https://files.pythonhosted.org/packages/d9/69/c9bd862c3bf43d6399c433caf002df16e2dffd4be49bdf515cda38038711/cryptography-50.0.2-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+sha256 = "79def8d059362e7831389ed3be0ecdf58a89386e1271e35dd9f5af84e81bffd0"
 
 [[platform.aarch64-unknown-linux-gnu.wheel]]
 name = "Jinja2"
@@ -342,9 +342,9 @@ sha256 = "e0bcb7e0f677f543555d2adff3bf19c05f66cdb4796e5ff602442ab2fe3c4ef7"
 
 [[platform.x86_64-unknown-linux-musl.wheel]]
 name = "cryptography"
-version = "51.0.1"
-url = "https://files.pythonhosted.org/packages/6b/c5/63bf655223cb217d1d2c7f19b522a40a08d4b0a9a1f5654d1e6b731b47d3/cryptography-51.0.1-cp311-abi3-musllinux_1_2_x86_64.whl"
-sha256 = "cd58d026106a02004e3ddb0e4c117ae6dcd84efb2db406d5732e6410580d5dc9"
+version = "50.0.2"
+url = "https://files.pythonhosted.org/packages/68/e3/f2298d3bb55e0c4a91841ec4d01b3f020ba8c5fbf15ccdcc6dcf03f97025/cryptography-50.0.2-cp311-abi3-musllinux_1_2_x86_64.whl"
+sha256 = "85d0d9a31b9098e98534226d5686b47264b95e62ce459dc2e62fdfc809f9fe93"
 
 [[platform.x86_64-unknown-linux-musl.wheel]]
 name = "Jinja2"
@@ -496,9 +496,9 @@ sha256 = "a2d7755bef5a12ed488f4ef1f1b69ee9191d7396083b755a5d2295f6edb4768b"
 
 [[platform.aarch64-unknown-linux-musl.wheel]]
 name = "cryptography"
-version = "51.0.1"
-url = "https://files.pythonhosted.org/packages/9e/2d/fc2581202f5305be75713418bde7cc7eb571688536d75e6d28113fa80c9c/cryptography-51.0.1-cp311-abi3-musllinux_1_2_aarch64.whl"
-sha256 = "4378e87a8501905bbc787de83e54bc6e443e414733a761d121f565d6627d75ac"
+version = "50.0.2"
+url = "https://files.pythonhosted.org/packages/6c/5d/906970b83bbfc1f5bbfb677a143c181f2801f23b6a7204a3b47c42c97e65/cryptography-50.0.2-cp311-abi3-musllinux_1_2_aarch64.whl"
+sha256 = "25784ce8b9621c90c643efb9e1e2162ab3b0224cae446ad5e70e7fcb1ce18b51"
 
 [[platform.aarch64-unknown-linux-musl.wheel]]
 name = "Jinja2"
@@ -810,9 +810,9 @@ sha256 = "19ee6127ee34de7d83ce3d371ebc5ed91addbdcc39f9ab15ce4eb35a4e534971"
 
 [[platform.aarch64-apple-darwin.wheel]]
 name = "cryptography"
-version = "51.0.1"
-url = "https://files.pythonhosted.org/packages/49/7f/8e4e67c45d820ac683a7c99e0542f2f2a30cc7431f1233bda41669edbd29/cryptography-51.0.1-cp311-abi3-macosx_11_0_arm64.whl"
-sha256 = "bd30acaa76c9f3a0037cb2a9250558bf207b98b9fc97dc1322654986f8a789c2"
+version = "50.0.2"
+url = "https://files.pythonhosted.org/packages/e5/56/d194340cc4a57535e82e1bee9e89667ac4b7c13b5d3f59686deae3094dd5/cryptography-50.0.2-cp311-abi3-macosx_11_0_arm64.whl"
+sha256 = "fa8f5efb344d6908a1ce62f4a24e2e5780f825d6f53f5f50ec5ffacac72936cb"
 
 [[platform.aarch64-apple-darwin.wheel]]
 name = "Jinja2"

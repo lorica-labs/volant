@@ -35,6 +35,10 @@ PLATFORMS = {
 }
 
 
+# ansible-core imports the DSA classes that cryptography 51 deprecates, so with that version each
+# program of the runtime starts with a CryptographyDeprecationWarning.
+CONSTRAINTS = ["cryptography<51"]
+
 # The optional sets a runtime can add, each the packages it installs on top of ansible-core:
 # `volant runtime install --extras NAME`.
 EXTRAS = {
@@ -92,7 +96,7 @@ def resolve(python, tags, extra=()):
              "--disable-pip-version-check", "--no-input", "--report", "-", "--target", target,
              "--only-binary", ":all:", "--python-version", PYTHON.rsplit(".", 1)[0],
              "--implementation", "cp", "--abi", "cp" + "".join(PYTHON.split(".")[:2]),
-             "--abi", "abi3", "--abi", "none", *platform_args, f"ansible-core=={ANSIBLE_CORE}", *extra],
+             "--abi", "abi3", "--abi", "none", *platform_args, f"ansible-core=={ANSIBLE_CORE}", *CONSTRAINTS, *extra],
             check=True, capture_output=True, text=True, env=env,
         ).stdout
     wheels = []

@@ -1,0 +1,12 @@
+# Options ansible-core 2.20 and 2.21 gave the default callback: `display_included_hosts`,
+# `result_indentation`, `result_yaml_line_width`, and `ansible_display_skipped_hosts`, which is read
+# in the extra variables and nowhere else.
+needs: [ansible-core]
+env:
+  ANSIBLE_DISPLAY_INCLUDED_HOSTS: "false"
+  ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+  ANSIBLE_CALLBACK_RESULT_INDENTATION: "3"
+  ANSIBLE_CALLBACK_YAML_LINE_WIDTH: no-break
+runs:
+  - args: [-i, "localhost,", play.yml]
+  - args: [-i, "localhost,", -e, ansible_display_skipped_hosts=false, play.yml]

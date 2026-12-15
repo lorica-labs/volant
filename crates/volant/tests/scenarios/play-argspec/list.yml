@@ -1,0 +1,9 @@
+- name: my play
+  hosts: h1
+  gather_facts: false
+  validate_argspec: [a]
+  vars: {n: 3, pick: bad}
+  pre_tasks:
+    - debug: msg=pre
+  tasks:
+    - debug: msg=task

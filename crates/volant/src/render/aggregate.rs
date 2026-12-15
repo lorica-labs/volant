@@ -180,7 +180,7 @@ impl Renderer {
         let error = error.map(|block| block.message.as_str());
         let mut body = self.shown_body(result, super::Dump::No, censored);
         if let Some(items) = result.0.get(super::LOOP_RESULTS).filter(|_| !censored) {
-            body.insert("results".into(), items.clone());
+            body.insert("results".into(), super::json_doc::callback_items(items));
         }
         let pretty = super::result::verbose_always(result, censored);
         self.junit(|junit| junit.result(host, outcome, body.clone(), pretty, error));

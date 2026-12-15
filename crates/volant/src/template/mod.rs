@@ -20,6 +20,7 @@ pub(crate) use clock::{local_now, local_now_zoned, utc_now};
 pub(crate) use file_vars::{file_vars, node_name};
 pub(crate) use filters::python_json;
 pub(crate) use include::{asked_in, is_not_found, widened};
+pub(crate) use lookups::InAction;
 mod globals;
 mod include;
 mod keys;
@@ -49,7 +50,7 @@ mod version;
 mod vm;
 mod written;
 pub(crate) use tagged::take_deprecated_reads;
-pub(crate) use written::{inner_origin, note as note_written, written_at};
+pub(crate) use written::{inner_origin, nested_path, note as note_written, written_at};
 mod yaml_dump;
 pub(crate) use pymethods::format::float::repr as python_float_repr;
 pub(crate) use yaml_dump::{

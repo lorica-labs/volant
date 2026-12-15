@@ -1,5 +1,5 @@
 ---
-sourceHash: 657d829c6e43
+sourceHash: 9e7949268c03
 title: Action-Plugins
 description: Wie Volant die Module ausführt, die ansible-core über ein Action-Plugin auf dem Controller ausführt, in Rust oder auf der Python-Bridge.
 ---
@@ -122,12 +122,13 @@ Ein Lauf, der `package` und `service` nennt, trägt jedes Backend von beiden in 
 
 Ein Archiv, das auf dem Controller gelesen wird oder schon auf dem Host liegt, entpackt vom Modul `unarchive`.
 
-`copy:` geht in `remote_src` auf (die eigene Umkehrung von ansible-core), und beide zusammen werden abgelehnt: `parameters are mutually exclusive: ('copy', 'remote_src')`. Ein `creates:`, das auf dem Host schon existiert, überspringt den Task, geprüft mit einem `stat`, bevor `dest` überhaupt angesehen wird: `{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`; ein `stat`, das fehlschlägt, wird als „nicht da“ gelesen, so wie ein Shell-Existenztest einen Befehl läse, den er nicht ausführen konnte, und nicht als Task-Fehler. Das Ziel muss existieren und ein Verzeichnis sein, sonst schlägt der Task fehl mit `dest '<dest>' must be an existing dir`. Erst dann wird die Quelle gesucht, abgelehnt, wenn ein Host sie benannt hat, bereitgestellt und gesendet, außer `remote_src` benennt eine Datei, die schon dort liegt.
+`copy:` geht in `remote_src` auf (die eigene Umkehrung von ansible-core), und beide zusammen werden abgelehnt: `parameters are mutually exclusive: ('copy', 'remote_src')`. Ein `creates:`, das auf dem Host schon existiert, überspringt den Task, geprüft mit einem `stat`, bevor `dest` überhaupt angesehen wird: `{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`; ein `stat`, das fehlschlägt, wird als „nicht da“ gelesen, so wie ein Shell-Existenztest einen Befehl läse, den er nicht ausführen konnte, und nicht als Task-Fehler. Danach wird die Quelle gesucht und abgelehnt, wenn ein Host sie benannt hat, außer `remote_src` benennt eine Datei, die schon dort liegt. Das Ziel muss dann existieren und ein Verzeichnis sein, sonst schlägt der Task fehl mit `dest '<dest>' must be an existing dir`. Erst dann wird die Quelle bereitgestellt und gesendet.
 
-Abgelehnt, bevor der Host etwas gefragt wird:
+Weitere Ablehnungen:
 
 - `src (or content) and dest are required`
 - `a '~' path is not supported yet on 'unarchive'`, für `dest` oder `creates`. Der Task läuft dann auf der Bridge.
+- Ein `src`, das eine URL ist, ohne `remote_src`: `Unsupported option, an URI src (<url>) is only supported when remote_src is True`. Benutzer und Passwort in der URL erscheinen als `****`.
 - Ein `src`, das auf dem Controller nichts benennt: `Task failed: Could not find or access '<src>' ...\nIf you are using a module and expect the file to exist on the remote, see the remote_src option`
 - `src is a directory, not an archive: <src>`, für ein `src`, das auf dem Controller als Verzeichnis gefunden wird.
 

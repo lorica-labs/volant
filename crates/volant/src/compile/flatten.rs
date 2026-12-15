@@ -68,6 +68,33 @@ pub(super) fn validation(
     }
 }
 
+/// The argument check of a play, with the tags and the `when` of its `Gathering Facts`. Without a
+/// spec it checks nothing, under the name `--start-at-task` shows in the reference.
+fn play_validation(gather: &PlayTask, spec: Option<&crate::playbook::PlaySpec>) -> PlayTask {
+    let name = spec.map_or("None", |spec| &spec.name);
+    PlayTask {
+        name: format!("Validating arguments against arg spec {name}"),
+        module: "ansible.builtin.validate_argument_spec".to_string(),
+        args: spec
+            .map(|spec| {
+                Map::from_iter([
+                    ("argument_spec".into(), Value::from(spec.options.clone())),
+                    (
+                        "validate_args_context".into(),
+                        crate::value::json!({
+                            "argument_spec_name": name,
+                            "name": name,
+                            "path": spec.path,
+                            "type": "play",
+                        }),
+                    ),
+                ])
+            })
+            .unwrap_or_default(),
+        ..gather.clone()
+    }
+}
+
 /// Refuses an argument the statement does not take, and one it takes but this release cannot
 /// honour.
 ///
@@ -98,12 +125,35 @@ pub(super) fn unknown_options(
     Ok(())
 }
 
+/// An import's refusal of an argument it does not take, placed at its task.
+pub(super) fn import_options(
+    task: &PlayTask,
+    statement: &str,
+    args: &Map<String, Value>,
+    known: &[&str],
+) -> anyhow::Result<()> {
+    unknown_options(statement, args, known, &[]).map_err(|err| match &task.origin {
+        Some(origin) => anyhow::Error::new(crate::playbook::Located {
+            help: None,
+            message: err.to_string(),
+            origin: origin.clone(),
+        }),
+        None => err,
+    })
+}
+
 /// The role one `import_role` task names, read out of its arguments.
 pub(super) fn import_role_entry(task: &PlayTask) -> anyhow::Result<RoleEntry> {
-    // Measured: the reference takes these nine and refuses anything else, `apply` among them.
-    unknown_options(
+    // Measured: the reference takes these nine and refuses anything else, `apply` among them. It
+    // looks for a `rescuable` by its value, so a false one passes.
+    let mut args = task.args.clone();
+    if args.get("rescuable").and_then(Value::as_bool) == Some(false) {
+        args.swap_remove("rescuable");
+    }
+    import_options(
+        task,
         "import_role",
-        &task.args,
+        &args,
         &[
             "name",
             "role",
@@ -115,7 +165,6 @@ pub(super) fn import_role_entry(task: &PlayTask) -> anyhow::Result<RoleEntry> {
             "allow_duplicates",
             "rolespec_validate",
         ],
-        &[],
     )?;
     let text = |key: &str| task.args.get(key).and_then(Value::as_str);
     let name = text("name")
@@ -313,27 +362,28 @@ pub(crate) fn compile_with(
         origin: play.origin.clone(),
         ..empty.clone()
     };
-    // A play with `gather_facts: false` still has this step in the reference once
-    // `--start-at-task` names a task: kept aside, and laid out by `start_at_task` alone.
-    let mut idle_gather = None;
+    let spec = builder.play_spec(play)?;
+    let check = play_validation(&gather, spec.as_ref());
     let selected = selection.selects(&gather.tags);
     let gathers = play.gather_facts && selected;
+    let validates = spec.is_some() && selected;
+    let mut setup = Vec::new();
     if selected {
-        let origin = builder.origin();
-        let step = Step {
-            kind: StepKind::Task,
-            task: gather,
-            block: None,
-            section: Section::Body,
-            role: None,
-            origin,
-            include_params: None,
-            hosts: None,
-        };
-        if gathers {
-            builder.steps.push(step);
-        } else if !play.gather_facts {
-            idle_gather = Some(Box::new(step));
+        for (task, runs) in [(gather, gathers), (check, validates)] {
+            let step = Step {
+                kind: StepKind::Task,
+                task,
+                block: None,
+                section: Section::Body,
+                role: None,
+                origin: builder.origin(),
+                include_params: None,
+                hosts: None,
+            };
+            if runs {
+                builder.steps.push(step.clone());
+            }
+            setup.push(step);
         }
     }
     // A flush point closes each of the three sections. Measured on ansible-core 2.19.12: the
@@ -421,7 +471,8 @@ pub(crate) fn compile_with(
         search: search.clone(),
         selection: selection.clone(),
         gathers,
-        idle_gather,
+        validates,
+        setup,
         crosses: Vec::new(),
         resolved: Arc::default(),
         start_at: None,

@@ -169,8 +169,38 @@ fn the_result_format_and_pretty_results_shape_a_result(
     };
     let dump = if debug { Dump::Debug } else { Dump::No };
     let text = printed(None, 1, |out| {
-        out.set_result_format(yaml, pretty);
+        out.set_result_format(crate::render::ResultFormat {
+            yaml,
+            pretty,
+            ..crate::render::ResultFormat::default()
+        });
         out.result("h1", Outcome::Ok, &body, None, dump, false, None);
+    });
+    assert_eq!(text, want);
+}
+
+/// `result_indentation` is the step of indented JSON; YAML nests by it from two to nine, by two
+/// otherwise, and starts at that margin, four for none.
+#[rstest]
+#[case::json(false, 2, "ok: [h1] => {\n  \"msg\": {\n    \"a\": 1\n  }\n}\n")]
+#[case::json_none(false, 0, "ok: [h1] => {\n\"msg\": {\n\"a\": 1\n}\n}\n")]
+#[case::yaml(true, 3, "ok: [h1] => \n   msg:\n      a: 1\n")]
+#[case::yaml_none(true, 0, "ok: [h1] => \n    msg:\n      a: 1\n")]
+#[case::yaml_one(true, 1, "ok: [h1] => \n msg:\n   a: 1\n")]
+#[case::yaml_wide(true, 12, "ok: [h1] => \n            msg:\n              a: 1\n")]
+fn the_indentation_of_a_result_is_a_setting(
+    #[case] yaml: bool,
+    #[case] indentation: usize,
+    #[case] want: &str,
+) {
+    let body = result(json!({"msg": {"a": 1}, crate::render::VERBOSE_ALWAYS: true}));
+    let text = printed(None, 0, |out| {
+        out.set_result_format(crate::render::ResultFormat {
+            yaml,
+            indentation,
+            ..crate::render::ResultFormat::default()
+        });
+        out.result("h1", Outcome::Ok, &body, None, Dump::Debug, false, None);
     });
     assert_eq!(text, want);
 }

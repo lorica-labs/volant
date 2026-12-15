@@ -12,7 +12,7 @@ changed: [other] => (item=a)
 changed: [other] => (item=b)
 
 TASK [until] *******************************************************************
-FAILED - RETRYING: [local]: until (2 retries left).
+FAILED - RETRYING: [local]: until (1 retries left).
 changed: [local]
 changed: [other]
 

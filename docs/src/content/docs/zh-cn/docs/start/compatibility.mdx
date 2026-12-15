@@ -97,7 +97,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 | 这个版本不带的内置模块 | `module 'x' is not available in this release` | 4 |
 | 无法解析的模块或 collection，写作任务的键（写在 `action:` 或 `local_action:` 里时，任务在运行时才失败，报 `Cannot resolve 'x' to an action or module.`） | `couldn't resolve module/action 'x' ...`，缺少 collection 时还会附上安装命令 | 4 |
 | `become_method` 不是 `sudo`、`su` 和 `runas` | `become_method 'x' is not supported yet` | 2 |
-| `roles:` 或 `import_role` 中没有人能找到的 role | `the role 'x' was not found in ...` | 1 |
+| `roles:` 或 `import_role` 中没有人能找到的 role | `The role 'x' was not found in: ...` | 1 |
 
 `pause` 的拒绝只适用于总会运行的步骤。如果它外面包着 `when`、`loop` 或 `rescue`，检查会推迟到执行到该 `pause` 的时候。被预检停止的运行以退出码 4 结束，这是 Ansible 在无法加载 playbook 时使用的退出码。[退出码](/zh-cn/docs/reference/exit-codes/)列出了所有退出码。
 

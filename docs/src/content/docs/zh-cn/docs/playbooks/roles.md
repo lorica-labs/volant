@@ -1,5 +1,5 @@
 ---
-sourceHash: a03538f3cd66
+sourceHash: e76f5c31ee24
 title: Role、include 与 import
 description: Volant 在哪里查找 role，依赖、参数规范和 role 变量如何工作，以及 import 和 include 如何把其他文件带入 play。
 ---
@@ -51,6 +51,8 @@ roles:
 这个 task 在破折号之后带有 role 的 `short_description`，所以 `--list-tasks` 显示 `Validating arguments against arg spec 'main' - The spec role`。它带有 `always` tag，所以任何 `--tags` 选择都不会丢掉它。
 
 检查按 Ansible 的顺序进行，并使用它的消息：缺少必需参数、类型（`bytes`、`bits`、`json` 等）、超出 `choices` 的值，然后是任意深度的子选项，每一层都有自己的 `required`、`aliases`、`mutually_exclusive` 和 `required_*` 规则。规范中没有出现的参数放在最后，合成一条消息。为 `dict` 选项提供的字符串按 JSON 或 `key=value` 解析；Volant 不会像 Ansible 那样把它当作 Python 字面量求值。
+
+play 用 `validate_argspec` 检查自己的变量，这是 ansible-core 2.20 加入的技术预览功能。`true` 使用与 play 同名的规范条目，字符串则指定条目名。条目写在 playbook 旁边文件的 `argument_specs` 下，`site.yml` 对应 `site.meta.yml`。检查在 `Gathering Facts` 之后、`pre_tasks` 之前运行，`--list-tasks` 不显示它。缺少文件或条目时，运行在第一个 play 之前以退出码 4 停止。
 
 ## Role 变量
 

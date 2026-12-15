@@ -1,0 +1,4 @@
+# `register_host_variables`, which ansible-core 2.21 gave action plugins: each layer, the facts
+# that replace the result's own, a loop, and a task that fails and gives nothing.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

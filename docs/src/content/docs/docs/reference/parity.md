@@ -11,9 +11,9 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 
 | Category | runs | partial | not yet | later |
 |---|---|---|---|---|
-| keyword (play) | 41 | 1 | 0 | 0 |
+| keyword (play) | 42 | 0 | 0 | 0 |
 | keyword (block) | 31 | 0 | 0 | 0 |
-| keyword (task) | 66 | 0 | 0 | 0 |
+| keyword (task) | 65 | 1 | 0 | 0 |
 | keyword (loop_control) | 7 | 0 | 0 | 0 |
 | meta action | 10 | 0 | 0 | 0 |
 | ansible-playbook option | 38 | 0 | 0 | 0 |
@@ -82,7 +82,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 | `tasks` | <span class="kw kw-runs">runs</span> |  |
 | `throttle` | <span class="kw kw-runs">runs</span> |  |
 | `timeout` | <span class="kw kw-runs">runs</span> |  |
-| `validate_argspec` | <span class="kw kw-partial">partial</span> | Only a false value runs. A play that asks for the validation is refused when the playbook is read, before any host is contacted |
+| `validate_argspec` | <span class="kw kw-runs">runs</span> |  |
 | `vars` | <span class="kw kw-runs">runs</span> |  |
 | `vars_files` | <span class="kw kw-runs">runs</span> |  |
 | `vars_prompt` | <span class="kw kw-runs">runs</span> |  |
@@ -158,7 +158,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 | `notify` | <span class="kw kw-runs">runs</span> |  |
 | `poll` | <span class="kw kw-runs">runs</span> |  |
 | `port` | <span class="kw kw-runs">runs</span> |  |
-| `register` | <span class="kw kw-runs">runs</span> |  |
+| `register` | <span class="kw kw-partial">partial</span> | Takes one name. The mapping of ansible-core 2.21, which registers an expression of `_task.result` under each name, is refused when the playbook is read, and `_task` has no value in a condition |
 | `remote_user` | <span class="kw kw-runs">runs</span> |  |
 | `retries` | <span class="kw kw-runs">runs</span> |  |
 | `run_once` | <span class="kw kw-runs">runs</span> | A template is read for each host of the batch, and the first host it is true for runs the task. A template that is true for some hosts and false for others ends the run, where ansible-core also runs the hosts in front of the first. Under `free` and `host_pinned` a template is ignored without the warning a literal gets |

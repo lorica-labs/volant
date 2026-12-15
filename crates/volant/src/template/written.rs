@@ -51,3 +51,33 @@ pub(crate) fn inner_origin(message: &str) -> Option<Option<Origin>> {
             .map(|(_, origin)| origin.clone())
     })
 }
+
+thread_local! {
+    /// The last failure of a template inside a list or a mapping, and the way to it from the value
+    /// that holds it.
+    static NESTED: RefCell<Option<(String, String)>> = const { RefCell::new(None) };
+}
+
+pub(super) fn forget_path() {
+    NESTED.with(|n| *n.borrow_mut() = None);
+}
+
+/// Notes that the failure `message` came from under `step`, an index or a key, as it goes up.
+pub(super) fn failed_under(message: &str, step: &str) {
+    NESTED.with(|n| {
+        let mut nested = n.borrow_mut();
+        let below = nested.take().filter(|(said, _)| said == message);
+        let below = below.map_or_else(String::new, |(_, path)| path);
+        *nested = Some((message.to_string(), format!("[{step}]{below}")));
+    });
+}
+
+/// The way to the template that failed with `message` from the argument that holds it, `[1][b]`,
+/// when the last value rendered on this thread failed there.
+pub(crate) fn nested_path(message: &str) -> Option<String> {
+    NESTED.with(|n| {
+        let nested = n.borrow();
+        let (_, path) = nested.as_ref().filter(|(said, _)| said == message)?;
+        Some(path.clone())
+    })
+}

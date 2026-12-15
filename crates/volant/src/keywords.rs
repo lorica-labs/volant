@@ -86,8 +86,8 @@ const fn partial_kw(name: &'static str, missing: &'static str) -> Keyword {
     }
 }
 
-/// The gap of the `validate_argspec` row.
-pub const VALIDATE_ARGSPEC_GAP: &str = "Only a false value runs. A play that asks for the validation is refused when the playbook is read, before any host is contacted";
+/// The gap of the `register` row.
+pub const REGISTER_GAP: &str = "Takes one name. The mapping of ansible-core 2.21, which registers an expression of `_task.result` under each name, is refused when the playbook is read, and `_task` has no value in a condition";
 
 /// The limit of the `debugger` rows.
 pub const DEBUGGER_NOTE: &str = "`p` and a line that is not a command evaluate a subset of Python: names, literals, indexing, attributes, assignments and the calls the prompt needs. `task_vars` edited at the prompt reach a redo through `u` only";
@@ -169,7 +169,7 @@ pub const TASK_KEYWORDS: &[Keyword] = &[
     kw("notify", Runs),
     kw("poll", Runs),
     kw("port", Runs),
-    kw("register", Runs),
+    partial_kw("register", REGISTER_GAP),
     kw("remote_user", Runs),
     kw("retries", Runs),
     run_once_kw(),
@@ -279,7 +279,7 @@ pub const PLAY_KEYWORDS: &[Keyword] = &[
     kw("tasks", Runs),
     kw("throttle", Runs),
     kw("timeout", Runs),
-    partial_kw("validate_argspec", VALIDATE_ARGSPEC_GAP),
+    kw("validate_argspec", Runs),
     kw("vars", Runs),
     kw("vars_files", Runs),
     kw("vars_prompt", Runs),

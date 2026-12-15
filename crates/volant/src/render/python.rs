@@ -8,7 +8,7 @@ use std::io::Write;
 use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 
-use super::{DIFF_KEY, LOOP_RESULTS, Renderer};
+use super::{DIFF_KEY, LOOP_RESULTS, Renderer, UNLOADED_KEY};
 use crate::python::CallbackHelper;
 use crate::stats::{CustomStats, Outcome, Stats};
 
@@ -261,7 +261,7 @@ impl Renderer {
         }
         let data = plugin_data(result, label, censored);
         // An include that could not load: the reference heard the include itself succeed first.
-        if outcome != Outcome::Skipped && label.is_none() && result.0.contains_key("reason") {
+        if outcome != Outcome::Skipped && label.is_none() && result.0.contains_key(UNLOADED_KEY) {
             self.hear_result("v2_runner_on_ok", host, Map::new(), json!({}));
         }
         let asked = result.0.get(DIFF_KEY) == Some(&Value::Bool(true));
@@ -464,7 +464,7 @@ fn prompt_fields(entry: &Map<String, Value>) -> Map<String, Value> {
 fn plugin_data(result: &TaskResult, label: Option<&str>, censored: bool) -> Map<String, Value> {
     let mut data = result.0.clone();
     if let Some(items) = data.swap_remove(LOOP_RESULTS) {
-        data.insert("results".into(), items);
+        data.insert("results".into(), super::json_doc::callback_items(&items));
     }
     data.retain(|key, _| !key.starts_with("_volant_"));
     if censored {

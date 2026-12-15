@@ -108,7 +108,7 @@ fn a_missing_role_names_every_path_and_exits_1() {
     let err = search.locate_in("nosuchrole", None, &[]).unwrap_err();
     let text = format!("{err:#}");
     assert!(
-        text.contains("the role 'nosuchrole' was not found in "),
+        text.contains("The role 'nosuchrole' was not found in: "),
         "{text}"
     );
     assert!(
@@ -148,7 +148,7 @@ fn a_dependency_is_found_beside_its_owner() {
         &dir.join("roles").join("apps").display().to_string(),
         &dir.display().to_string(),
     ]);
-    let listed = crate::testing::path_list(&["in acme.demo", "ansible.legacy", ""]);
+    let listed = crate::testing::path_list(&["in: acme.demo", "ansible.legacy", ""]);
     assert!(text.contains(&listed), "{text}");
     assert!(text.ends_with(&tail), "{text}");
 }
@@ -183,7 +183,7 @@ fn a_collection_role_is_found_under_ansible_collections() {
     let demo = ["acme.demo".to_string()];
     assert_eq!(search.locate_in("hello", None, &demo).unwrap(), role);
     let err = search.locate_in("nosuch", None, &demo).unwrap_err();
-    let listed = crate::testing::path_list(&["not found in acme.demo", "ansible.legacy", ""]);
+    let listed = crate::testing::path_list(&["not found in: acme.demo", "ansible.legacy", ""]);
     assert!(format!("{err:#}").contains(&listed), "{err:#}");
 }
 

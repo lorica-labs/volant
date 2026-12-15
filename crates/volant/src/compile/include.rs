@@ -196,7 +196,8 @@ pub(crate) fn expand_include(
         // An expansion is spliced into a play that has already gathered, so it never carries a
         // gather step of its own.
         gathers: false,
-        idle_gather: None,
+        validates: false,
+        setup: Vec::new(),
         crosses: Vec::new(),
         resolved: Arc::clone(&base.resolved),
         start_at: None,
@@ -326,6 +327,8 @@ fn publish_roles(base: &mut Compiled, brought: &mut [RoleVars]) {
 /// rendered for them.
 pub(crate) fn include_role_entry(args: &Map<String, Value>) -> anyhow::Result<RoleEntry> {
     include_role_options(args)?;
+    // Read for its refusal alone: it matters once the role cannot be loaded.
+    role_flag(args, "rescuable", true)?;
     let text = |key: &str| args.get(key).and_then(Value::as_str);
     let name = text("name")
         .or_else(|| text("role"))
@@ -376,7 +379,7 @@ pub(crate) fn role_identity(entry: &RoleEntry, vars: &Map<String, Value>) -> Str
 ///
 /// Read as the reference reads a boolean keyword, so `"no"` is false and `maybe` is refused in
 /// its words.
-pub(super) fn role_flag(
+pub(crate) fn role_flag(
     args: &Map<String, Value>,
     key: &str,
     default: bool,
@@ -400,10 +403,10 @@ pub(super) fn role_flag(
     })
 }
 
-/// The arguments `include_role` takes. All four options the reference documents beside the file
+/// The arguments `include_role` takes. All five options the reference documents beside the file
 /// selectors are honoured: `apply` is read with the statement, `public` and `allow_duplicates` by
-/// the coordinator that splices the role in, and `rolespec_validate` by the compilation of the
-/// role.
+/// the coordinator that splices the role in, `rescuable` where the role cannot be loaded, and
+/// `rolespec_validate` by the compilation of the role.
 pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<()> {
     unknown_options(
         "include_role",
@@ -418,6 +421,7 @@ pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<
             "public",
             "allow_duplicates",
             "rolespec_validate",
+            "rescuable",
             "apply",
         ],
         &[],

@@ -365,13 +365,13 @@ fn ctrl_c_at_a_pause_prompt_ends_the_run() {
 }
 
 /// `--start-at-task` leaves out the tasks in front of the first match, a first-task match still gathers
-/// facts first, and a name nothing matches prints an empty recap, the error, and exit code 0.
+/// facts and runs an empty argument check first, as ansible-core 2.22.1 does, and a name nothing matches prints an empty recap, the error, and exit code 0.
 #[rstest]
 #[case::exact("controller/step.yml", "second task", &["second task", "third task", "tail task"])]
 #[case::glob("controller/step.yml", "tai*", &["tail task"])]
-#[case::first("controller/step.yml", "first task", &["Gathering Facts", "first task", "second task", "third task", "tail task"])]
+#[case::first("controller/step.yml", "first task", &["Gathering Facts", "Validating arguments against arg spec None", "first task", "second task", "third task", "tail task"])]
 #[case::none("controller/step.yml", "nomatch", &[])]
-#[case::second_play("controller/step-two-plays.yml", "beta*", &["Gathering Facts", "beta one", "beta two"])]
+#[case::second_play("controller/step-two-plays.yml", "beta*", &["Gathering Facts", "Gathering Facts", "Validating arguments against arg spec None", "beta one", "beta two"])]
 fn start_at_task_begins_at_the_first_match(
     #[case] book: &str,
     #[case] name: &str,
@@ -698,7 +698,7 @@ fn retries_are_rendered_per_item() {
                 text.contains(&format!(r#""msg": "{task} 1,2,-,-""#)),
                 "{text}"
             );
-            for (left, count) in [(2, 1), (1, 2)] {
+            for (left, count) in [(1, 1), (0, 2)] {
                 assert_eq!(
                     text.matches(&format!("[localhost]: {task} ({left} retries left)."))
                         .count(),
@@ -757,7 +757,7 @@ fn retries_and_delay_are_converted_as_the_reference_does() {
     assert_eq!(out.status.code(), Some(0), "{text}");
     for task in ["remote", "local"] {
         assert_eq!(
-            text.matches(&format!("[localhost]: {task} (1 retries left)."))
+            text.matches(&format!("[localhost]: {task} (0 retries left)."))
                 .count(),
             3,
             "{text}"
@@ -2645,6 +2645,9 @@ fn run_probe_env(
 #[case::default(&[], 3)]
 #[case::set_to_the_default(&[("ANSIBLE_INJECT_FACT_VARS", "true")], 0)]
 fn a_fact_read_at_the_top_level_is_deprecated(#[case] envs: &[(&str, &str)], #[case] said: usize) {
+    let Some(python) = python::reference_python().map(|p| p.display().to_string()) else {
+        return;
+    };
     let dir = probe_dir(&format!("injected-facts-{said}"));
     let body = "- hosts: localhost
   connection: local
@@ -2657,12 +2660,38 @@ fn a_fact_read_at_the_top_level_is_deprecated(#[case] envs: &[(&str, &str)], #[c
     - debug: msg=\"{{ ansible_facts.system }}\"
       when: ansible_system is defined
 ";
-    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, envs);
+    let envs = [envs, &[("VOLANT_PYTHON", python.as_str())]].concat();
+    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, &envs);
     assert_eq!(code, 0, "{text}");
     let notice = "INJECT_FACTS_AS_VARS default to `True` is deprecated";
     assert_eq!(text.matches(notice).count(), said, "{text}");
     for place in ["site.yml:6:14", "site.yml:8:14", "site.yml:10:13"] {
         assert_eq!(text.contains(place), said > 0, "{place}: {text}");
+    }
+    std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
+}
+
+/// The `vars` dictionary is deprecated where it is read; the lookup of that name is not.
+#[test]
+fn the_vars_dictionary_is_deprecated() {
+    let dir = probe_dir("vars-dictionary");
+    let body = "- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - debug: msg=\"{{ vars.inventory_hostname }}\"
+      loop: [1, 2]
+    - debug: var=vars.inventory_hostname
+    - debug: msg=\"{{ lookup('vars', 'inventory_hostname') }}\"
+    - debug: msg=seen
+      when: vars is mapping
+";
+    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, &[]);
+    assert_eq!(code, 0, "{text}");
+    let notice = "The internal \"vars\" dictionary is deprecated";
+    assert_eq!(text.matches(notice).count(), 3, "{text}");
+    for place in ["site.yml:5:14", "site.yml:7:14", "site.yml:10:13"] {
+        assert!(text.contains(place), "{place}: {text}");
     }
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
@@ -4142,6 +4171,14 @@ ok: [localhost] => (item=one) => {
         0,
         "\"msg\": \"file-value\"",
     ),
+    runs(
+        "play",
+        "validate_argspec",
+        "- hosts: localhost\n  gather_facts: false\n  validate_argspec: probe\n  tasks: []\n",
+        &[],
+        4,
+        "A playbook meta file is required. Considered:",
+    ),
     // A block has a grammar of its own, so it carries its own rows. Every one of these bodies
     // is written so that dropping the block's handling changes the run: the inherited keyword
     // stops reaching the task under it, or the section stops running at all.
@@ -4378,7 +4415,7 @@ ok: [localhost] => (item=one) => {
         "- hosts: localhost\n  gather_facts: false\n  tasks:\n    - name: Probe task\n      command: \"true\"\n      until: false\n      retries: 2\n      delay: 0\n",
         &[],
         2,
-        "FAILED - RETRYING: [localhost]: Probe task (1 retries left).",
+        "FAILED - RETRYING: [localhost]: Probe task (0 retries left).",
     ),
     runs(
         "task",
@@ -4386,7 +4423,7 @@ ok: [localhost] => (item=one) => {
         "- hosts: localhost\n  gather_facts: false\n  tasks:\n    - name: Probe task\n      command: \"true\"\n      until: false\n      retries: 5\n      delay: 0\n      ignore_errors: true\n",
         &[],
         0,
-        "(5 retries left).",
+        "(4 retries left).",
     ),
     runs(
         "task",
@@ -4920,7 +4957,7 @@ fn a_missing_role_names_every_directory_searched_and_exits_1() {
     let err = String::from_utf8(out.stderr).unwrap();
     assert_eq!(out.status.code(), Some(1), "{err}");
     assert!(
-        err.contains("[ERROR]: the role 'nosuchrole' was not found in "),
+        err.contains("[ERROR]: The role 'nosuchrole' was not found in: "),
         "{err}"
     );
     assert!(
@@ -7038,7 +7075,7 @@ fn a_task_an_action_plugin_backs_retries_through_the_driver() {
         "{text}"
     );
     let failing = section(&text, "copy into a missing directory");
-    for left in [2, 1] {
+    for left in [1, 0] {
         assert!(
             failing.contains(&format!(
                 "FAILED - RETRYING: [localhost]: copy into a missing directory ({left} retries left)."
@@ -7599,7 +7636,6 @@ fn a_templated_no_log_hides_a_task_that_failed_before_it_ran(
         "arguments",
         "when",
         "loop",
-        "label",
         "delegate",
         "vars",
         "environment",
@@ -7616,9 +7652,6 @@ fn a_templated_no_log_hides_a_task_that_failed_before_it_ran(
         "arguments" => format!("debug: {{msg: \"{fails}\"}}"),
         "when" => format!("debug: {{msg: x}}\nwhen: \"{fails}\""),
         "loop" => format!("debug: {{msg: x}}\nloop: \"{fails}\""),
-        "label" => {
-            format!("debug: {{msg: x}}\nloop: [1]\nloop_control: {{label: \"{fails}\"}}")
-        }
         "delegate" => format!("debug: {{msg: x}}\ndelegate_to: \"{fails}\""),
         "vars" => format!("debug: {{msg: \"{{{{ v }}}}\"}}\nvars: {{v: \"{fails}\"}}"),
         "environment" => format!("command: \"true\"\nenvironment: {{X: \"{fails}\"}}"),
@@ -7700,7 +7733,14 @@ fn a_templated_no_log_hides_a_task_that_failed_before_it_ran(
             assert!(shown.contains("the output has been hidden"), "{what}");
         } else {
             assert!(shown.contains("SECRETVALUE"), "{what}");
-            assert!(!shown.contains("the output has been hidden"), "{what}");
+            // ansible-core 2.22.1 fails on these before it renders `no_log`: the error block
+            // shows, and the template hides the result whatever its value.
+            let unread = ["when", "loop", "delegate"].contains(&kind);
+            assert_eq!(
+                shown.contains("the output has been hidden"),
+                unread,
+                "{what}"
+            );
         }
     }
 }

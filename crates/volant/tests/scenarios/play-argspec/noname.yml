@@ -1,0 +1,8 @@
+- hosts: h1
+  gather_facts: false
+  validate_argspec: true
+  vars: {n: 3, pick: bad}
+  pre_tasks:
+    - debug: msg=pre
+  tasks:
+    - debug: msg=task

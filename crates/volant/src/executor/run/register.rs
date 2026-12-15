@@ -45,9 +45,6 @@ pub(in crate::executor) fn registered_tree(
         let tree = serde_json::from_value::<TagTree>(serde_json::Value::from(kept.clone())).ok()?;
         tree.is_known().then(|| (task.loop_var.clone(), tree))
     };
-    if crate::executor::prepare::raised_by_label(results).is_some() {
-        return None;
-    }
     if !loops(task, results.first().map(|(element, _)| element)) {
         let r = &results.first()?.1;
         let children = facts(r)
@@ -99,14 +96,11 @@ pub(in crate::executor) fn registered_item(
     if let Some(el) = element {
         crate::executor::report::item_keys(task, &mut r.0, el);
     }
+    super::export_order(&mut r.0, Some(task));
     Value::from(r.0)
 }
 
 fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: bool) -> Value {
-    // A label that raised fails the whole task: its failure is what is registered.
-    if let Some(r) = crate::executor::prepare::raised_by_label(results) {
-        return Value::from(crate::executor::report::without_error(r).0);
-    }
     if !loops(task, results.first().map(|(element, _)| element)) {
         return results.first().map_or(Value::Null, |(_, r)| {
             Value::from(crate::executor::report::without_error(r).0)
@@ -131,12 +125,13 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
     );
     // Measured on ansible-core 2.19.12: a loop with a failed item registers `One or more items
     // failed`, `ignore_errors` or not, and one whose every item was skipped `All items skipped`.
+    // Measured on ansible-core 2.22.1: `failed` is always there, `skipped` only when it is true.
     let failed = results.iter().any(|(_, r)| r.failed());
-    if failed {
-        agg.insert("failed".into(), json!(true));
-    }
+    agg.insert("failed".into(), json!(failed));
     let skipped = results.iter().all(|(_, r)| r.skipped());
-    agg.insert("skipped".into(), json!(skipped));
+    if skipped {
+        agg.insert("skipped".into(), json!(true));
+    }
     let msg = if skipped {
         "All items skipped"
     } else if failed {
@@ -145,6 +140,16 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
         "All items completed"
     };
     agg.insert("msg".into(), json!(msg));
+    let deprecations: Vec<Value> = results
+        .iter()
+        .filter_map(|(_, r)| r.0.get("deprecations")?.as_array())
+        .flatten()
+        .cloned()
+        .collect();
+    if !deprecations.is_empty() {
+        agg.insert("deprecations".into(), Value::from(deprecations));
+    }
+    super::export_order(&mut agg, None);
     Value::from(agg)
 }
 
@@ -255,7 +260,12 @@ pub(in crate::executor) fn take_warnings(
     let mut out = Vec::new();
     for (_, result) in results.iter_mut() {
         if let Some(Value::Array(list)) = result.0.swap_remove("warnings") {
-            out.extend(list.iter().map(warning_text));
+            let said: Vec<String> = list.iter().map(warning_text).collect();
+            let kept = registered_warnings(&said);
+            if !kept.is_empty() {
+                result.0.insert(super::WARNINGS_KEY.into(), json!(kept));
+            }
+            out.extend(said);
         }
         // A bridged plugin's deprecation, after its warnings: measured on ansible-core 2.19.12.
         // A module's own are drawn from its result, one line each, unless deprecations are off.
@@ -267,6 +277,18 @@ pub(in crate::executor) fn take_warnings(
         }
     }
     out
+}
+
+/// What the shown `warnings` are registered as. A deprecation's text is only shown: the result
+/// keeps it in `deprecations`. A shown text with a NUL in it registers what follows the NUL.
+pub(super) fn registered_warnings(warnings: &[String]) -> Vec<&str> {
+    warnings
+        .iter()
+        .filter_map(|w| match w.strip_prefix(crate::render::RAW_WARNING) {
+            Some(raw) => raw.split_once('\0').map(|(_, kept)| kept),
+            None => Some(w.as_str()),
+        })
+        .collect()
 }
 
 /// A warning as the reference registers and shows it. A string is kept as it is. A module of

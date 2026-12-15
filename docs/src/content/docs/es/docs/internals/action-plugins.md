@@ -1,5 +1,5 @@
 ---
-sourceHash: 657d829c6e43
+sourceHash: 9e7949268c03
 title: Plugins de acción
 description: Cómo Volant ejecuta los módulos que ansible-core ejecuta mediante un plugin de acción en el controlador, en Rust o en el bridge de Python.
 ---
@@ -122,12 +122,13 @@ Una ejecución que nombra tanto `package` como `service` lleva todos los backend
 
 Un archivo comprimido leído en el controlador, o que ya está en el host, extraído por el módulo `unarchive`.
 
-`copy:` se pliega en `remote_src` (la inversión del propio ansible-core), y los dos juntos se rechazan: `parameters are mutually exclusive: ('copy', 'remote_src')`. Un `creates:` que ya existe en el host omite la tarea, comprobado con un `stat` antes incluso de mirar `dest`: `{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`; un `stat` que falla se lee como "no está", igual que una prueba de existencia en el shell leería un comando que no pudo ejecutar, y no como un fallo de la tarea. El destino debe existir y ser un directorio, o la tarea falla con `dest '<dest>' must be an existing dir`. Solo entonces se busca el origen, se rechaza si lo nombró un host, se prepara y se envía, salvo que `remote_src` nombre un archivo que ya está allí.
+`copy:` se pliega en `remote_src` (la inversión del propio ansible-core), y los dos juntos se rechazan: `parameters are mutually exclusive: ('copy', 'remote_src')`. Un `creates:` que ya existe en el host omite la tarea, comprobado con un `stat` antes incluso de mirar `dest`: `{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`; un `stat` que falla se lee como "no está", igual que una prueba de existencia en el shell leería un comando que no pudo ejecutar, y no como un fallo de la tarea. Después se busca el origen, y se rechaza si lo nombró un host, salvo que `remote_src` nombre un archivo que ya está allí. El destino debe entonces existir y ser un directorio, o la tarea falla con `dest '<dest>' must be an existing dir`. Solo entonces se prepara y se envía el origen.
 
-Se rechaza antes de preguntarle nada al host:
+Otros rechazos:
 
 - `src (or content) and dest are required`
 - `a '~' path is not supported yet on 'unarchive'`, para `dest` o `creates`. La tarea se ejecuta entonces en el bridge.
+- Un `src` que es una URL, sin `remote_src`: `Unsupported option, an URI src (<url>) is only supported when remote_src is True`. El usuario y la contraseña de la URL se muestran como `****`.
 - Un `src` que no nombra nada en el controlador: `Task failed: Could not find or access '<src>' ...\nIf you are using a module and expect the file to exist on the remote, see the remote_src option`
 - `src is a directory, not an archive: <src>`, para un `src` que se encuentra como directorio en el controlador.
 

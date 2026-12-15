@@ -126,8 +126,9 @@ pub(in crate::executor) fn is_loop_lookup_failure(err: &TemplateError) -> bool {
 }
 
 /// The result of a task that dies before it runs, worded as [`failure_text`] words it.
-pub(in crate::executor) fn failed_result(err: &TemplateError) -> TaskResult {
+pub(in crate::executor) fn failed_result(task: &PlayTask, err: &TemplateError) -> TaskResult {
     let mut result = TaskResult::failed_with(failure_text(err));
+    super::mark_unread(task, Some(err), &mut result);
     if is_loop_lookup_failure(err) {
         result
             .0
@@ -183,12 +184,9 @@ pub(in crate::executor) struct Item {
     /// The handler names the task's `notify` rendered to for this item, empty for an item a `when`
     /// left out.
     pub(in crate::executor) notify: Vec<String>,
-    /// The message of a `loop_control.label` that failed to render, for an item that runs: the
-    /// reference renders the label after the item ran, and fails the item with it then.
+    /// The warning of a `loop_control.label` that failed to render: the reference renders the
+    /// label after the item ran, and the item's result carries the warning.
     pub(in crate::executor) label_error: Option<String>,
-    /// The message of a `loop_control.label` that raised on anything but an undefined name. The
-    /// item runs, then the task fails with this error, and no item behind it runs.
-    pub(in crate::executor) label_raised: Option<String>,
     /// Set until the loop reaches an item whose arguments and keywords wait for it: see
     /// [`super::render_deferred`].
     pub(in crate::executor) deferred: bool,
@@ -226,6 +224,7 @@ pub(super) fn item_failure(task: &PlayTask, err: &TemplateError) -> TaskResult {
         format!("Task failed: {}", err.0)
     };
     let mut result = TaskResult::failed_with(message);
+    super::mark_unread(task, Some(err), &mut result);
     result.0.insert("changed".into(), Value::Bool(false));
     result
         .0

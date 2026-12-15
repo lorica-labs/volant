@@ -78,7 +78,10 @@ pub(super) fn include_request(
                 let mut body = Map::new();
                 body.insert("changed".into(), json!(false));
                 body.insert("msg".into(), json!(crate::playbook::unreadable_file(&path)));
-                body.insert(super::shown::MISSING_FILE.into(), json!(true));
+                body.insert(
+                    crate::render::UNLOADED_KEY.into(),
+                    crate::playbook::REMOTE_SRC_HELP.into(),
+                );
                 return Err(TaskResult(body));
             }
             // Shown the way the reference shows it: absolute, with `.` and `..` folded out.
@@ -88,9 +91,9 @@ pub(super) fn include_request(
         IncludeKind::Role => {
             let entry = crate::compile::include_role_entry(&item.args)
                 .map_err(|err| refused_statement(task, &err))?;
-            // Measured on ansible-core 2.19.12: a role an `include_role` cannot find is an
-            // ordinary task failure, `fatal: [h1]: FAILED! => {"changed": false, "reason": "the
-            // role 'nosuchrole' was not found in <paths>"}`, exit 2 and a recap - and not the
+            // Measured on ansible-core 2.22.1: a role an `include_role` cannot find is an
+            // ordinary task failure, `fatal: [h1]: FAILED! => {"changed": false, "msg": "The
+            // role 'nosuchrole' was not found in: <paths>"}`, exit 2 and a recap - and not the
             // exit 1 before the first banner a `roles:` entry gets, because by then the play is
             // already running.
             let collections = task.collections.as_deref().unwrap_or_default();
@@ -245,7 +248,8 @@ fn missing_role(task: &PlayTask, err: &anyhow::Error) -> TaskResult {
     let reason = format!("{err:#}");
     let mut body = Map::new();
     body.insert("changed".into(), json!(false));
-    body.insert("reason".into(), json!(reason));
+    body.insert("msg".into(), json!(reason));
+    body.insert(crate::render::UNLOADED_KEY.into(), "".into());
     if let Some(at) = task.value_origins.get("args.name") {
         body.insert(crate::render::ERROR_KEY.into(), json!(reason));
         let at = crate::render::cause(&reason, Some(at), None);

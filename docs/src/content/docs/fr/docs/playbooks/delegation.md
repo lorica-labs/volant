@@ -1,5 +1,5 @@
 ---
-sourceHash: 8c9217026099
+sourceHash: ab59ad027ea5
 title: Délégation, tâches meta et environment
 description: Exécuter une tâche une seule fois pour un lot ou sur un autre hôte, ce que fait chaque action meta, et comment environment et no_log façonnent une tâche.
 ---
@@ -115,7 +115,7 @@ Les valeurs deviennent ce que le `str()` de Python en fait : `42` devient `"42"
 
 Le bloc `[ERROR]:` affiché au-dessus d'un échec garde son préfixe, comme `Task failed: Action failed:`, et affiche `<error censored due to no log>` à la place du message. Ici Volant diffère d'`ansible-playbook` 2.19.12, qui ne censure que la raison d'un hôte injoignable et affiche en entier le message d'une tâche en échec : un secret dans un message de `fail` atteint donc le terminal.
 
-`no_log` peut être un modèle. Chaque hôte le rend quand la tâche s'exécute. Dans une boucle, chaque élément le rend aussi et est masqué selon sa propre valeur, comme dans ansible-core.
+`no_log` peut être un modèle. Chaque hôte le rend quand la tâche s'exécute. Dans une boucle, chaque élément le rend aussi et est masqué selon sa propre valeur, comme dans ansible-core. Un modèle masque aussi les résultats pour lesquels ansible-core ne le rend jamais, même s'il y vaudrait false : une tâche ou un élément de boucle que son `when` écarte ou sur lequel il échoue, et les libellés des éléments dans les lignes `included:` d'un include en boucle. Écrivez `no_log: false` pour les voir.
 
 La bannière de la tâche et le nom de la tâche ne sont pas masqués. La variable enregistrée et le récapitulatif gardent le vrai résultat : une tâche suivante peut donc encore le lire.
 

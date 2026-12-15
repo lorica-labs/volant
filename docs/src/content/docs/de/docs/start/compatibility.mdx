@@ -97,7 +97,7 @@ Die Vorabprüfung bricht den Lauf vor der ersten Verbindung ab, vor jedem Banner
 | Ein eingebautes Modul, das dieses Release nicht mitbringt | `module 'x' is not available in this release` | 4 |
 | Ein Modul oder eine Collection, die sich nicht auflösen lässt, als Schlüssel der Task geschrieben (in `action:` oder `local_action:` genannt, scheitert die Task erst beim Ausführen, mit `Cannot resolve 'x' to an action or module.`) | `couldn't resolve module/action 'x' ...`, mit dem Installationsbefehl für eine fehlende Collection | 4 |
 | Eine `become_method` außer `sudo`, `su` und `runas` | `become_method 'x' is not supported yet` | 2 |
-| Eine Rolle in `roles:` oder `import_role`, die niemand findet | `the role 'x' was not found in ...` | 1 |
+| Eine Rolle in `roles:` oder `import_role`, die niemand findet | `The role 'x' was not found in: ...` | 1 |
 
 Die Ablehnung bei `pause` gilt nur für einen Schritt, der immer läuft. Ein `when`, ein `loop` oder ein `rescue` darum herum verschiebt die Prüfung auf den Moment, in dem das `pause` erreicht wird. Ein Lauf, den die Prüfung abbricht, endet mit Exit-Code 4, dem Code, den Ansible für ein Playbook verwendet, das es nicht laden kann. [Exit-Codes](/de/docs/reference/exit-codes/) listet jeden Code auf.
 

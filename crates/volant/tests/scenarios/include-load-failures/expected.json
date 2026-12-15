@@ -1,0 +1,27 @@
+[
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [include_tasks] ***********************************************************\n[ERROR]: included task files must contain a list of tasks\nOrigin: <golden-tmp>/map.yml:1:1\n\n1 a: 1\n  ^ column 1\n\nfatal: [localhost]: FAILED! => {\"changed\": false, \"msg\": \"included task files must contain a list of tasks\"}\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"rescued\"\n}\n\nTASK [include_tasks] ***********************************************************\n[ERROR]: Unable to retrieve file contents. Could not find or access '<golden-tmp>/nosuch.yml' on the Ansible Controller: [Errno 2] No such file or directory: '<golden-tmp>/nosuch.yml' If you are using a module and expect the file to exist on the remote, see the remote_src option.\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"rescued\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=2    changed=0    unreachable=0    failed=3    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [include_role : r] ********************************************************\nincluded: r for localhost\n\nTASK [r : debug] ***************************************************************\nok: [localhost] => {\n    \"msg\": \"role\"\n}\n\nTASK [r : debug] ***************************************************************\nok: [localhost] => {\n    \"msg\": \"role\"\n}\n\nTASK [include_role : nope] *****************************************************\n[ERROR]: The role 'nope' was not found in: <golden-tmp>/roles:<golden-tmp>/roles:<golden-tmp>\nOrigin: <golden-tmp>/roles.yml:8:32\n\n6     - import_role: {name: r, rescuable: false}\n7     - block:\n8         - include_role: {name: nope, rescuable: true}\n                                 ^ column 32\n\nfatal: [localhost]: FAILED! => {\"changed\": false, \"msg\": \"The role 'nope' was not found in: <golden-tmp>/roles:<golden-tmp>/roles:<golden-tmp>\"}\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"rescued\"\n}\n\nTASK [include_role : r] ********************************************************\n[ERROR]: Could not find specified file in role: tasks/nope\nfatal: [localhost]: FAILED! => {\"changed\": false, \"msg\": \"Could not find specified file in role: tasks/nope\"}\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"rescued\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=5    changed=0    unreachable=0    failed=2    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Could not include role: The role 'nope' was not found in: <golden-tmp>/roles:<golden-tmp>/roles:<golden-tmp>\n\nCould not include role.\n\n<<< caused by >>>\n\nThe role 'nope' was not found in: <golden-tmp>/roles:<golden-tmp>/roles:<golden-tmp>\nOrigin: <golden-tmp>/missing-role.yml:6:32\n\n4   tasks:\n5     - block:\n6         - include_role: {name: nope, rescuable: false}\n                                 ^ column 32\n\n",
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [include_role : nope] *****************************************************\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Could not find specified file in role: tasks/nope\n",
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [include_role : r] ********************************************************\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Invalid options for import_role: rescuable\nOrigin: <golden-tmp>/import-true.yml:5:7\n\n3   gather_facts: false\n4   tasks:\n5     - import_role: {name: r, rescuable: true}\n        ^ column 7\n\n",
+    "stdout": ""
+  }
+]

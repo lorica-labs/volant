@@ -387,6 +387,9 @@ fn local_result(
                 if read.injected_fact() {
                     crate::playbook::deprecate_injected_fact(task.value_origins.get("var"));
                 }
+                if read.vars() {
+                    crate::playbook::deprecate_vars(task.value_origins.get("var"));
+                }
                 let render = |text: &str| templar.render(text, &item.vars);
                 let evaluated = evaluated.and_then(|(v, tree)| match crate::vault::unread(&v) {
                     Some(failed) => Err(crate::template::TemplateError(failed)),

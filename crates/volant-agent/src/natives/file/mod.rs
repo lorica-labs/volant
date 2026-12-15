@@ -254,8 +254,13 @@ fn answer(
 /// `get_state`: `absent`, `link`, `directory`, `hard` (a file with more than one name) or
 /// `file`.
 fn get_state(path: &str) -> Result<&'static str, String> {
-    let Ok(lstat) = fs::symlink_metadata(path) else {
-        return Ok("absent");
+    let lstat = match fs::symlink_metadata(path) {
+        Ok(lstat) => lstat,
+        // The module takes it as absent too, with a warning.
+        Err(err) if err.raw_os_error() == Some(libc::EACCES) => {
+            return Err(format!("no permission to read {path}"));
+        }
+        Err(_) => return Ok("absent"),
     };
     if lstat.file_type().is_symlink() {
         return Ok("link");

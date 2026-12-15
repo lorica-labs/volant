@@ -21,7 +21,8 @@ run() {
 check() {
   if [ -n "${RECORD:-}" ]; then
     mkdir -p "$here/expected"
-    cp "$out" "$here/expected/$name.out"
+    # ansible-core 2.22 warns about its own internal collection, by its path on this machine.
+    sed "/_protomatter' does not have a MANIFEST.json/d" "$out" > "$here/expected/$name.out"
   else
     diff -u "$here/expected/$name.out" "$out"
   fi

@@ -301,11 +301,6 @@ fn failed(failure: Returned) -> TaskResult {
     body.insert("ansible_included_var_files".into(), json!(failure.files));
     body.insert("changed".into(), json!(false));
     body.insert("message".into(), json!(failure.message));
-    // The sentence of a task that died rather than failed, as the reference words it.
-    body.insert(
-        "msg".into(),
-        json!("Task failed: Action failed: Unknown error."),
-    );
     body.insert("failed".into(), json!(true));
     if !failure.warnings.is_empty() {
         body.insert("warnings".into(), json!(failure.warnings));

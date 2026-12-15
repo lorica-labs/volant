@@ -150,6 +150,9 @@ impl Unarchive {
                     )]),
                 );
                 failed
+                    .0
+                    .insert(crate::executor::RAISED_KEY.into(), Value::Bool(true));
+                failed
             })
     }
 

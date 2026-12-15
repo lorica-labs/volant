@@ -21,6 +21,7 @@ mod output;
 pub(crate) use output::splitlines;
 mod plugin;
 mod protomatter;
+mod raise;
 mod record;
 mod register;
 pub(super) mod replayed;

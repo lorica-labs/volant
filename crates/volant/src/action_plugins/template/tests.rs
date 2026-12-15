@@ -527,7 +527,7 @@ fn what_cannot_be_rendered_is_refused_before_the_host_is_asked() {
     }
     cases.push((
         json!({"src": "t.j2", "dest": "/x", "variable_start_string": "@".repeat(65)}),
-        "could not render t.j2: Syntax error in template: variable_start_string must not be longer than 64 characters".into(),
+        "Task failed: Syntax error in template: variable_start_string must not be longer than 64 characters".into(),
     ));
     cases.push((
         json!({"src": "t.j2", "dest": "/x", "variable_start_string": ["a"]}),

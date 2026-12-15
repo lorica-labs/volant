@@ -176,18 +176,27 @@ fn pause_duration(module: &str, item: &Item) -> Result<Option<(i64, &'static str
     };
     let asked = match (item.args.get("minutes"), item.args.get("seconds")) {
         (Some(_), Some(_)) => {
-            return Err(TaskResult::failed_with(
+            return Err(unchanged_failure(
                 "parameters are mutually exclusive: minutes|seconds",
             ));
         }
-        (Some(v), None) => whole(v).map(|m| (m.saturating_mul(60), "minutes")).ok_or(v),
-        (None, Some(v)) => whole(v).map(|s| (s, "seconds")).ok_or(v),
-        (None, None) => Err(&Value::Null),
+        (Some(v), None) => {
+            (whole(v).map(|m| (m.saturating_mul(60), "minutes"))).ok_or(("minutes", v))
+        }
+        (None, Some(v)) => (whole(v).map(|s| (s, "seconds"))).ok_or(("seconds", v)),
+        (None, None) => Err(("", &Value::Null)),
     };
     let asked = match asked {
         Ok(asked) => Some(asked),
-        Err(Value::Null) => None,
-        Err(v) => {
+        Err((_, Value::Null)) => None,
+        Err((name, Value::String(text))) => {
+            return Err(unchanged_failure(format!(
+                "argument '{name}' is of type str and we were unable to convert to int: invalid \
+                 literal for int() with base 10: {}",
+                crate::playbook::python_repr(&Value::String(text.clone()))
+            )));
+        }
+        Err((_, v)) => {
             return Err(TaskResult::failed_with(format!(
                 "non-integer value given for prompt duration: {v}"
             )));

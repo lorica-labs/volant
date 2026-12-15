@@ -106,7 +106,6 @@ impl Fetch {
             let _ = std::fs::remove_file(tmp);
             out.insert("failed".into(), Value::Bool(true));
             out.insert("msg".into(), Value::from("checksum mismatch"));
-            out.insert("file".into(), Value::from(self.source.clone()));
         } else if let Err(err) = std::fs::rename(tmp, path) {
             let _ = std::fs::remove_file(tmp);
             return TaskResult::failed_with(format!("Failed to fetch the file: {err}"));
@@ -115,6 +114,7 @@ impl Fetch {
         }
         out.insert("checksum".into(), Value::from(new));
         out.insert("dest".into(), dest);
+        out.insert("file".into(), Value::from(self.source.clone()));
         out.insert("md5sum".into(), md5);
         out.insert("remote_checksum".into(), Value::from(remote.to_string()));
         out.insert("remote_md5sum".into(), Value::Null);

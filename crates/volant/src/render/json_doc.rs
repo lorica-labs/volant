@@ -32,7 +32,7 @@ pub(super) struct JsonDoc {
 
 /// The first four groups of every uuid this run makes, drawn once, as the reference draws its
 /// own.
-pub(crate) fn uuid_prefix() -> &'static str {
+fn uuid_prefix() -> &'static str {
     static PREFIX: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     PREFIX.get_or_init(|| {
         let seed = std::time::SystemTime::now()

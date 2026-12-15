@@ -437,10 +437,15 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
         label.is_some(),
     );
     // `minimal` and `oneline` print every result the task hands over, a loop's aggregate too.
-    if show || (label.is_none() && out.shows_every_result()) {
-        if let Some(error) = &error {
-            out.error(error);
-        }
+    let line = show || (label.is_none() && out.shows_every_result());
+    if line {
+        out.show_include(&host);
+    }
+    // A failure with no line of its own can still have its block.
+    if let Some(error) = &error {
+        out.error(error);
+    }
+    if line {
         // A loop item has its own `failed:` line and the reference gives it no path.
         if label.is_none()
             && matches!(
@@ -460,12 +465,7 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
             delegate.as_deref(),
         );
     } else {
-        // A failure with no line of its own can still have its block.
-        if let Some(error) = &error {
-            out.error(error);
-        }
-        // A loop's aggregate prints no line of its own, but the failure it swallowed still has
-        // to say so.
+        // A loop's aggregate prints no line of its own, but says the failure it swallowed.
         if outcome == Outcome::Ignored {
             out.ignoring();
         }

@@ -265,12 +265,6 @@ impl Adhoc {
             .then(|| self.args.get("_raw_params").and_then(Value::as_str))
             .flatten()
             .filter(|_| self.args.len() == 1);
-        // Measured on ansible-core 2.19.12: an ad hoc `end_play` dies in the reference's own
-        // code, exit 250, behind a traceback this engine leaves out.
-        if meta == Some("end_play") {
-            let message = "Unexpected Exception, this is probably a bug: 0".to_string();
-            return Err(Refusal::plain(250, message));
-        }
         let (action, args) = match meta {
             Some(action) => (format!("{} {action}", self.module), Map::new()),
             None => (self.module.clone(), self.args.clone()),

@@ -800,7 +800,6 @@ fn a_native_answer_is_held_to_the_path_its_index_names() {
         "echo-fallback": {
             "changed": false,
             "echo": {"x": 1, "fallback": "asked"},
-            "invocation": {"module_args": {"x": 1, "fallback": "asked"}},
         },
     });
     let judge = |index: &Value| {

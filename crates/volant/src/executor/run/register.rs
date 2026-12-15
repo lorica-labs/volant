@@ -96,6 +96,7 @@ pub(in crate::executor) fn registered_item(
     if let Some(el) = element {
         crate::executor::report::item_keys(task, &mut r.0, el);
     }
+    super::export_order(&mut r.0, Some(task));
     Value::from(r.0)
 }
 
@@ -139,6 +140,16 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
         "All items completed"
     };
     agg.insert("msg".into(), json!(msg));
+    let deprecations: Vec<Value> = results
+        .iter()
+        .filter_map(|(_, r)| r.0.get("deprecations")?.as_array())
+        .flatten()
+        .cloned()
+        .collect();
+    if !deprecations.is_empty() {
+        agg.insert("deprecations".into(), Value::from(deprecations));
+    }
+    super::export_order(&mut agg, None);
     Value::from(agg)
 }
 
@@ -249,7 +260,12 @@ pub(in crate::executor) fn take_warnings(
     let mut out = Vec::new();
     for (_, result) in results.iter_mut() {
         if let Some(Value::Array(list)) = result.0.swap_remove("warnings") {
-            out.extend(list.iter().map(warning_text));
+            let said: Vec<String> = list.iter().map(warning_text).collect();
+            let kept = registered_warnings(&said);
+            if !kept.is_empty() {
+                result.0.insert(super::WARNINGS_KEY.into(), json!(kept));
+            }
+            out.extend(said);
         }
         // A bridged plugin's deprecation, after its warnings: measured on ansible-core 2.19.12.
         // A module's own are drawn from its result, one line each, unless deprecations are off.
@@ -261,6 +277,18 @@ pub(in crate::executor) fn take_warnings(
         }
     }
     out
+}
+
+/// What the shown `warnings` are registered as. A deprecation's text is only shown: the result
+/// keeps it in `deprecations`. A shown text with a NUL in it registers what follows the NUL.
+pub(super) fn registered_warnings(warnings: &[String]) -> Vec<&str> {
+    warnings
+        .iter()
+        .filter_map(|w| match w.strip_prefix(crate::render::RAW_WARNING) {
+            Some(raw) => raw.split_once('\0').map(|(_, kept)| kept),
+            None => Some(w.as_str()),
+        })
+        .collect()
 }
 
 /// A warning as the reference registers and shows it. A string is kept as it is. A module of

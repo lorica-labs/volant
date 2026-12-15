@@ -405,6 +405,7 @@ fn aggregate(
 pub(super) fn without_error(r: &TaskResult) -> TaskResult {
     let mut r = r.clone();
     strip_error(&mut r);
+    crate::executor::run::export_order(&mut r.0, None);
     r
 }
 
@@ -415,6 +416,9 @@ pub(super) fn strip_error(r: &mut TaskResult) {
     // 2.22 exports the key everywhere but to the callbacks.
     if let Some(parsed) = r.0.swap_remove(crate::executor::run::PARSED_KEY) {
         r.0.insert("ansible_parsed".into(), parsed);
+    }
+    if let Some(warnings) = r.0.swap_remove(crate::executor::run::WARNINGS_KEY) {
+        r.0.insert("warnings".into(), warnings);
     }
     // `changed` and `failed` are always exported to what is registered, a skip's included.
     r.0.entry("changed".into()).or_insert(Value::Bool(false));

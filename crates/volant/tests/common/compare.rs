@@ -553,6 +553,8 @@ pub fn native_result(
     if map.get("failed") == Some(&Value::Bool(false)) {
         map.remove("failed");
     }
+    // Likewise: ansible-core 2.22 registers it and shows it on no line.
+    map.remove("ansible_parsed");
     if let Some(invocation) = shown.and_then(|shown| shown.get("invocation")) {
         map.insert("invocation".into(), invocation.clone());
     }
@@ -819,5 +821,7 @@ pub fn shape_result(case: &str, results: &Map<String, Value>) -> Result<Value, S
     if map.get("failed") == Some(&Value::Bool(false)) {
         map.remove("failed");
     }
+    // Likewise: ansible-core 2.22 registers it and shows it on no line.
+    map.remove("ansible_parsed");
     Ok(registered)
 }

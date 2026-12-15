@@ -1,0 +1,4 @@
+# `unarchive` refuses a URL without `remote_src`, its login hidden, and looks for its source only once `creates` is known to be absent.
+stderr: true
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

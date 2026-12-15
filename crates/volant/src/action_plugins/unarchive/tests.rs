@@ -519,3 +519,19 @@ fn a_missing_source_names_where_it_looked() {
         format!("Task failed: {}", not_found("nope.tar.gz", &searched))
     );
 }
+
+/// A URL is refused without its user and password, as ansible-core 2.22.1 prints it.
+#[rstest::rstest]
+#[case("http://u:sesame@h.example/a.tgz", "http://****:****@h.example/a.tgz")]
+#[case("http://:sesame@h.example/a.tgz", "http://****:****@h.example/a.tgz")]
+#[case("http://u@h.example/a.tgz", "http://****@h.example/a.tgz")]
+#[case(
+    "HTTP://U:p@H.example:80/a;x?q=1#f",
+    "http://****:****@H.example:80/a;x?q=1#f"
+)]
+#[case("http://u:p@ss@h.example", "http://****:****@h.example")]
+#[case("https://h.example/a@b.tgz", "https://h.example/a@b.tgz")]
+#[case("file:///a.tgz", "file:///a.tgz")]
+fn a_url_is_shown_without_its_login(#[case] url: &str, #[case] shown: &str) {
+    assert_eq!(mask_url(url), shown);
+}

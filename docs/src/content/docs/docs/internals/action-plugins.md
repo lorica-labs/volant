@@ -121,12 +121,13 @@ A run naming both `package` and `service` carries every backend of both in the u
 
 An archive read on the controller, or already on the host, extracted by the `unarchive` module.
 
-`copy:` folds into `remote_src` (ansible-core's own inversion), and the two together are rejected: `parameters are mutually exclusive: ('copy', 'remote_src')`. A `creates:` that already exists on the host skips the task, checked with a `stat` before `dest` is even looked at: `{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`; a `stat` that fails is read as "not there", the way a shell existence test would read a command it could not run, not as a task failure. The destination must exist and be a directory, or the task fails with `dest '<dest>' must be an existing dir`. Only then is the source searched, rejected if a host named it, staged and sent, unless `remote_src` names a file already there.
+`copy:` folds into `remote_src` (ansible-core's own inversion), and the two together are rejected: `parameters are mutually exclusive: ('copy', 'remote_src')`. A `creates:` that already exists on the host skips the task, checked with a `stat` before `dest` is even looked at: `{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`; a `stat` that fails is read as "not there", the way a shell existence test would read a command it could not run, not as a task failure. The source is searched next, and rejected if a host named it, unless `remote_src` names a file already there. The destination must then exist and be a directory, or the task fails with `dest '<dest>' must be an existing dir`. Only then is the source staged and sent.
 
-Rejected before the host is asked anything:
+Other refusals:
 
 - `src (or content) and dest are required`
 - `a '~' path is not supported yet on 'unarchive'`, for `dest` or `creates`. The task then runs on the bridge.
+- A `src` that is a URL, without `remote_src`: `Unsupported option, an URI src (<url>) is only supported when remote_src is True`. A user and a password in the URL are shown as `****`.
 - A `src` that names nothing on the controller: `Task failed: Could not find or access '<src>' ...\nIf you are using a module and expect the file to exist on the remote, see the remote_src option`
 - `src is a directory, not an archive: <src>`, for a `src` found as a directory on the controller.
 

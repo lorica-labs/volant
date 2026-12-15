@@ -11,7 +11,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 
 | Category | runs | partial | not yet | later |
 |---|---|---|---|---|
-| keyword (play) | 41 | 1 | 0 | 0 |
+| keyword (play) | 42 | 0 | 0 | 0 |
 | keyword (block) | 31 | 0 | 0 | 0 |
 | keyword (task) | 65 | 1 | 0 | 0 |
 | keyword (loop_control) | 7 | 0 | 0 | 0 |
@@ -82,7 +82,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 | `tasks` | <span class="kw kw-runs">runs</span> |  |
 | `throttle` | <span class="kw kw-runs">runs</span> |  |
 | `timeout` | <span class="kw kw-runs">runs</span> |  |
-| `validate_argspec` | <span class="kw kw-partial">partial</span> | Only a false value runs. A play that asks for the validation is refused when the playbook is read, before any host is contacted |
+| `validate_argspec` | <span class="kw kw-runs">runs</span> |  |
 | `vars` | <span class="kw kw-runs">runs</span> |  |
 | `vars_files` | <span class="kw kw-runs">runs</span> |  |
 | `vars_prompt` | <span class="kw kw-runs">runs</span> |  |

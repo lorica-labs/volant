@@ -86,9 +86,6 @@ const fn partial_kw(name: &'static str, missing: &'static str) -> Keyword {
     }
 }
 
-/// The gap of the `validate_argspec` row.
-pub const VALIDATE_ARGSPEC_GAP: &str = "Only a false value runs. A play that asks for the validation is refused when the playbook is read, before any host is contacted";
-
 /// The gap of the `register` row.
 pub const REGISTER_GAP: &str = "Takes one name. The mapping of ansible-core 2.21, which registers an expression of `_task.result` under each name, is refused when the playbook is read, and `_task` has no value in a condition";
 
@@ -282,7 +279,7 @@ pub const PLAY_KEYWORDS: &[Keyword] = &[
     kw("tasks", Runs),
     kw("throttle", Runs),
     kw("timeout", Runs),
-    partial_kw("validate_argspec", VALIDATE_ARGSPEC_GAP),
+    kw("validate_argspec", Runs),
     kw("vars", Runs),
     kw("vars_files", Runs),
     kw("vars_prompt", Runs),

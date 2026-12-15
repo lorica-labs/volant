@@ -59,8 +59,8 @@ fn seek(c: &Compiled, from: usize, entered: &[usize]) -> usize {
 pub(crate) fn listed(c: &Compiled, index: usize) -> bool {
     // The implicit `Gathering Facts` step is run and reported like any other task and listed like
     // none of them: measured, the reference shows no such line in `--list-tasks` and no `always`
-    // in `TASK TAGS`, for a play whose `gather_facts` is on by default.
-    if c.gathers && index == 0 {
+    // in `TASK TAGS`, for a play whose `gather_facts` is on by default. Nor the argument check.
+    if index < setup_len(c) {
         return false;
     }
     match c.steps[index].kind {
@@ -74,7 +74,7 @@ pub(crate) fn listed(c: &Compiled, index: usize) -> bool {
 /// lays that rescue out at index 0, and nothing has failed yet.
 pub(crate) fn first(c: &Compiled) -> usize {
     match c.start_at {
-        Some(at) if c.gathers && at < c.steps.len() => 0,
+        Some(at) if setup_len(c) > 0 && at < c.steps.len() => 0,
         Some(at) => seek(c, at, &[]),
         None => seek(c, 0, &[]),
     }
@@ -84,40 +84,48 @@ pub(crate) fn first(c: &Compiled) -> usize {
 /// an include) whose name matches the pattern, the implicit `Gathering Facts` included and
 /// handlers apart.
 pub(crate) fn find_task(c: &Compiled, pattern: &str) -> Option<usize> {
-    (0..c.steps.len()).find(|&i| {
-        matches!(c.steps[i].kind, StepKind::Task | StepKind::Include(_))
-            && crate::inventory::glob_match(pattern, &c.steps[i].task.name)
-    })
+    (0..c.steps.len())
+        .find(|&i| is_task(c, i) && crate::inventory::glob_match(pattern, &c.steps[i].task.name))
+}
+
+fn is_task(c: &Compiled, index: usize) -> bool {
+    matches!(c.steps[index].kind, StepKind::Task | StepKind::Include(_))
+}
+
+/// How many of the first steps the play's own keywords put there: `Gathering Facts` and the
+/// argument check.
+fn setup_len(c: &Compiled) -> usize {
+    usize::from(c.gathers) + usize::from(c.validates)
 }
 
 /// Applies `--start-at-task` to one play and says whether the play holds the task.
 ///
-/// Measured on ansible-core 2.19.12: the `Gathering Facts` step runs first and the step found
-/// follows it, so a pattern that matches `Gathering Facts` itself runs it twice. A play with
-/// `gather_facts: false` runs it once in front of its first task when the pattern finds that
-/// one, and never matches it. Both are laid out here as steps, before anything reads the list.
-/// With `--force-handlers` the reference gathers there only for a pattern like `*`; this
-/// release leaves it out for every pattern.
+/// Measured on ansible-core 2.22.1: the play's own first steps run, then the step found. When that
+/// step is one of them, or the first task of a play without `validate_argspec`, both
+/// `Gathering Facts` and the argument check run in front of it whatever the play says, so a play
+/// that gathers does it twice. They are laid out here as steps, before anything reads the list.
+/// With `--force-handlers` the reference adds them only for a pattern like `*`; this release
+/// leaves them out unless the pattern names one of them.
 pub(crate) fn start_at_task(c: &mut Compiled, pattern: &str, force_handlers: bool) -> bool {
     let Some(at) = find_task(c, pattern) else {
         c.start_at = Some(c.steps.len());
         return false;
     };
-    c.start_at = Some(if at == 0 && c.gathers {
-        let again = super::model::Step::clone(&c.steps[0]);
-        c.splice(1, vec![again]);
-        1
-    } else if let Some(step) = c
-        .idle_gather
-        .take()
-        .filter(|_| !c.gathers && !force_handlers && find_task(c, "*") == Some(at))
-    {
-        c.splice(0, vec![*step]);
-        c.gathers = true;
-        at + 1
+    let lead = setup_len(c);
+    let first = (lead..c.steps.len()).find(|&i| is_task(c, i));
+    let again = at < lead || (first == Some(at) && !c.validates && !force_handlers);
+    let setup = std::mem::take(&mut c.setup);
+    if again && !setup.is_empty() {
+        c.splice(lead, setup);
+        if lead == 0 {
+            (c.gathers, c.validates) = (true, true);
+            c.start_at = Some(at + 2);
+        } else {
+            c.start_at = Some(lead);
+        }
     } else {
-        at
-    });
+        c.start_at = Some(at);
+    }
     true
 }
 
@@ -126,10 +134,9 @@ pub(crate) fn start_at_task(c: &mut Compiled, pattern: &str, force_handlers: boo
 /// block whose `block:` list is empty is entered *on* its rescue, so entry needs the same care
 /// as exit.
 pub(crate) fn after(c: &Compiled, pos: usize) -> usize {
-    // The `Gathering Facts` step is followed by the step `--start-at-task` named.
+    // The play's own first steps are followed by the step `--start-at-task` named.
     if let Some(at) = c.start_at
-        && c.gathers
-        && pos == 0
+        && pos + 1 == setup_len(c)
         && at < c.steps.len()
     {
         return seek(c, at, &[]);

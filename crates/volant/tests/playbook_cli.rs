@@ -365,13 +365,13 @@ fn ctrl_c_at_a_pause_prompt_ends_the_run() {
 }
 
 /// `--start-at-task` leaves out the tasks in front of the first match, a first-task match still gathers
-/// facts first, and a name nothing matches prints an empty recap, the error, and exit code 0.
+/// facts and runs an empty argument check first, as ansible-core 2.22.1 does, and a name nothing matches prints an empty recap, the error, and exit code 0.
 #[rstest]
 #[case::exact("controller/step.yml", "second task", &["second task", "third task", "tail task"])]
 #[case::glob("controller/step.yml", "tai*", &["tail task"])]
-#[case::first("controller/step.yml", "first task", &["Gathering Facts", "first task", "second task", "third task", "tail task"])]
+#[case::first("controller/step.yml", "first task", &["Gathering Facts", "Validating arguments against arg spec None", "first task", "second task", "third task", "tail task"])]
 #[case::none("controller/step.yml", "nomatch", &[])]
-#[case::second_play("controller/step-two-plays.yml", "beta*", &["Gathering Facts", "beta one", "beta two"])]
+#[case::second_play("controller/step-two-plays.yml", "beta*", &["Gathering Facts", "Gathering Facts", "Validating arguments against arg spec None", "beta one", "beta two"])]
 fn start_at_task_begins_at_the_first_match(
     #[case] book: &str,
     #[case] name: &str,
@@ -4170,6 +4170,14 @@ ok: [localhost] => (item=one) => {
         &[],
         0,
         "\"msg\": \"file-value\"",
+    ),
+    runs(
+        "play",
+        "validate_argspec",
+        "- hosts: localhost\n  gather_facts: false\n  validate_argspec: probe\n  tasks: []\n",
+        &[],
+        4,
+        "A playbook meta file is required. Considered:",
     ),
     // A block has a grammar of its own, so it carries its own rows. Every one of these bodies
     // is written so that dropping the block's handling changes the run: the inherited keyword

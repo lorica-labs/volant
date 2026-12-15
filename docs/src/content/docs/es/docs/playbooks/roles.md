@@ -1,5 +1,5 @@
 ---
-sourceHash: a03538f3cd66
+sourceHash: e76f5c31ee24
 title: Roles, includes e imports
 description: Dónde busca Volant los roles, cómo funcionan las dependencias, las especificaciones de argumentos y las variables de un rol, y cómo los imports y los includes traen otros archivos a un play.
 ---
@@ -51,6 +51,8 @@ roles:
 La tarea lleva la `short_description` del rol tras un guion, así que `--list-tasks` muestra `Validating arguments against arg spec 'main' - The spec role`. Está etiquetada `always`, así que ninguna selección con `--tags` la descarta.
 
 Las comprobaciones siguen el orden de Ansible y usan sus mensajes: un argumento obligatorio ausente, un tipo (`bytes`, `bits`, `json` y los demás), un valor fuera de `choices` y después las subopciones a cualquier profundidad, cada una con sus propias reglas `required`, `aliases`, `mutually_exclusive` y `required_*`. Los argumentos que la especificación no nombra van al final, en un solo mensaje. Una cadena dada para una opción `dict` se lee como JSON o `key=value`; Volant no la evalúa como un literal de Python, como hace Ansible.
+
+Un play comprueba sus propias variables con `validate_argspec`, una vista previa tecnológica añadida en ansible-core 2.20. `true` toma la entrada de la especificación que lleva el nombre del play, y una cadena nombra la entrada. Las entradas están bajo `argument_specs` en un archivo junto al playbook, `site.meta.yml` para `site.yml`. La comprobación se ejecuta después de `Gathering Facts` y antes de `pre_tasks`, y `--list-tasks` no la muestra. Si falta el archivo o la entrada, la ejecución se detiene con el código de salida 4 antes del primer play.
 
 ## Variables de rol
 

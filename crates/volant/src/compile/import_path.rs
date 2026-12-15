@@ -90,6 +90,26 @@ impl Builder<'_> {
         task
     }
 
+    /// The argument spec the play's `validate_argspec` names, its template rendered against the
+    /// same variables as an import's path.
+    pub(super) fn play_spec(
+        &self,
+        play: &crate::playbook::Play,
+    ) -> anyhow::Result<Option<crate::playbook::PlaySpec>> {
+        let Some(asked) = &play.validate_argspec else {
+            return Ok(None);
+        };
+        match &asked.value {
+            Value::String(text) if Templar::is_template(text) => {
+                let value = Templar::new(self.file_dir.clone())
+                    .render(text, &self.compile_vars())
+                    .map_err(|err| asked.refused(&err.0))?;
+                asked.resolve(&value)
+            }
+            value => asked.resolve(value),
+        }
+    }
+
     /// What a template renders against while the play compiles, before any host: the roles'
     /// `defaults`, the play's `vars:`, the extra variables and `playbook_dir`, the roles' `vars`,
     /// and `role_path`.

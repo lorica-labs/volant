@@ -1,5 +1,5 @@
 ---
-sourceHash: b93319c175fb
+sourceHash: 4a226e9a160f
 title: Templating
 description: Jinja2 auf dem Controller, der strikte Modus, Bedingungen, die Filter, Tests und Lookups von Volant und wie Template-Dateien gerendert werden.
 ---
@@ -55,7 +55,7 @@ Eine Bedingung in `{{ }}`, die zu einem String rendert, wird wie in ansible-core
     checked_on: inventory_hostname
 ```
 
-Ein Ausdruck steht ohne Klammern und liest den Task aus `_task`. `_task.result` ist das Ergebnis, in einer Schleife das des letzten Elements, und `_task.loop_result` ist das Ergebnis der ganzen Schleife mit ihrer Liste `results`. Die Bedingungen des Tasks lesen die Namen und `_task`, etwa `failed_when: free_kb < 1024`. In einer Schleife können nur `register` und `loop_control.break_when` `_task.loop_result` lesen.
+Ein Ausdruck steht ohne Klammern und liest den Task aus `_task`. `_task.result` ist das Ergebnis, in einer Schleife das des letzten Elements, und `_task.loop_result` ist das Ergebnis der ganzen Schleife mit ihrer Liste `results`. Die Bedingungen des Tasks lesen die Namen und `_task`, etwa `failed_when: free_kb < 1024`. In einer Schleife lesen das `when` und die Argumente eines Elements, was das Element davor registriert hat.
 
 Ein Ausdruck, der sich nicht auswerten lässt, lässt den Task fehlschlagen. Sein Name ist dann undefiniert, und die anderen Namen werden trotzdem registriert.
 

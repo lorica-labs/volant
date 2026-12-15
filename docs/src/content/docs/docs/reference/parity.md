@@ -158,7 +158,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 | `notify` | <span class="kw kw-runs">runs</span> |  |
 | `poll` | <span class="kw kw-runs">runs</span> |  |
 | `port` | <span class="kw kw-runs">runs</span> |  |
-| `register` | <span class="kw kw-runs">runs</span> | In a loop, `_task.loop_result` is there for `register` and `break_when`. A `changed_when`, a `failed_when` or an `until` that reads it fails |
+| `register` | <span class="kw kw-runs">runs</span> |  |
 | `remote_user` | <span class="kw kw-runs">runs</span> |  |
 | `retries` | <span class="kw kw-runs">runs</span> |  |
 | `run_once` | <span class="kw kw-runs">runs</span> | A template is read for each host of the batch, and the first host it is true for runs the task. A template that is true for some hosts and false for others ends the run, where ansible-core also runs the hosts in front of the first. Under `free` and `host_pinned` a template is ignored without the warning a literal gets |

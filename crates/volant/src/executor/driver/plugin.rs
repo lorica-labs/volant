@@ -11,7 +11,7 @@ use volant_protocol::BatchOutcome;
 
 use super::super::RunOptions;
 use super::super::coordinator::Event;
-use super::super::prepare::Item;
+use super::super::prepare::{Item, lay_received};
 use super::super::run::{
     Asked, ItemRetry, PluginStart, Relinker, Replayed, RetryLine, broke_before, finish, refusal,
     run_plugin_attempts, run_plugin_group, running_host_vars,
@@ -126,6 +126,7 @@ pub(super) async fn run_plugin_items(
             broken_at = at;
             break;
         }
+        lay_received(look.task, look.items, ii, received, look.templar);
         let item = driver
             .reach_item(look.index, look.task, look.items, ii, look.templar)
             .await;

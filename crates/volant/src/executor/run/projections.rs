@@ -13,7 +13,7 @@ use crate::executor::prepare::Item;
 use crate::playbook::{PlayTask, Projection, python_repr};
 use crate::render::{ErrorBlock, WHOLE_KEY, block_text, cause, lead};
 use crate::tags::{TagSet, TagTree, intern, origin_at};
-use crate::template::{TASK_KEY, TASK_UNAVAILABLE, Templar};
+use crate::template::{TASK_BEFORE, TASK_KEY, TASK_UNAVAILABLE, Templar};
 use crate::vars::{HostVars, Scope, VarStore};
 
 use super::judge::{empty_loop_result, loops};
@@ -180,10 +180,13 @@ pub(in crate::executor) fn lay_registered(
     result: &TaskResult,
     before: Option<&[(Option<Value>, TaskResult)]>,
 ) {
-    bind(vars, task, judging(task, element, result, before));
+    let kept = before.is_none().then(|| kept_results(vars)).flatten();
+    let held = judging(task, element, result, before.or(kept.as_deref()));
+    bind(vars, task, held);
     if let Some(name) = task.register.name() {
         // What the host returned: data, never templated again.
-        vars.insert_from_host(name.to_string(), Value::from(result.0.clone()));
+        let held = registered_item(task, element, result.clone());
+        vars.insert_from_host(name.to_string(), held);
     }
 }
 
@@ -203,7 +206,7 @@ fn judging(
         all.push((Some(element.clone()), result.clone()));
         held.insert("loop_result".into(), registered_value(task, &all));
     } else if element.is_some() {
-        let why = "Volant has it in `register` and `break_when` only.";
+        let why = "Volant has it in `register` and the conditions of the task only.";
         held.insert(TASK_UNAVAILABLE.into(), why.into());
     }
     Value::from(held)
@@ -223,12 +226,49 @@ pub(super) fn results_before(
     if task.break_when.is_empty() || !reads_loop(task) {
         return Vec::new();
     }
-    items
-        .iter()
-        .zip(received)
-        .filter_map(|(item, r)| {
-            let result = item.skipped.as_ref().or(r.as_ref())?;
-            Some((item.element.clone(), result.clone()))
+    crate::executor::prepare::results_of(items, received)
+}
+
+/// Lays over `vars` what an item of a loop reads of the items before it: each registered name,
+/// and `_task`, with the results of them all when `whole`.
+pub(in crate::executor) fn lay_previous(
+    vars: &mut HostVars,
+    task: &PlayTask,
+    before: &[(Option<Value>, TaskResult)],
+    whole: bool,
+) {
+    let mut held = Map::new();
+    let last = before
+        .last()
+        .map(|(element, last)| registered_item(task, element.as_ref(), last.clone()));
+    if let Some(last) = &last {
+        held.insert("result".into(), last.clone());
+        held.insert("polymorphic_result".into(), last.clone());
+    }
+    if whole {
+        held.insert("loop_result".into(), registered_value(task, before));
+        let kept = before
+            .iter()
+            .map(|(element, r)| json!([element.clone(), Value::from(r.0.clone())]));
+        held.insert(TASK_BEFORE.into(), kept.collect::<Vec<_>>().into());
+    }
+    if let Some(last) = last {
+        bind(vars, task, held.into());
+        if let Some(name) = task.register.name() {
+            vars.insert_from_host(name.to_string(), last);
+        }
+    } else if whole {
+        vars.insert_from_host(TASK_KEY.into(), held.into());
+    }
+}
+
+/// The results [`lay_previous`] kept for the conditions of the item.
+fn kept_results(vars: &HostVars) -> Option<Vec<(Option<Value>, TaskResult)>> {
+    let kept = vars.get(TASK_KEY)?.get(TASK_BEFORE)?.as_array()?;
+    kept.iter()
+        .map(|one| {
+            let result = one.get(1)?.as_object()?.clone();
+            Some((one.get(0).cloned(), TaskResult(result)))
         })
         .collect()
 }

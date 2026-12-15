@@ -37,7 +37,7 @@ impl CurrentTask {
 
 impl Object for CurrentTask {
     fn get_value(self: &Arc<Self>, key: &minijinja::Value) -> Option<minijinja::Value> {
-        let key = key.as_str().filter(|key| *key != TASK_UNAVAILABLE)?;
+        let key = key.as_str().filter(|key| !key.starts_with("__volant_"))?;
         let held = self.0.as_ref()?.get(key)?;
         Some(super::super::bigint::to_template(held))
     }

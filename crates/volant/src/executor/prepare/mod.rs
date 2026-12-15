@@ -27,6 +27,7 @@ mod loops;
 mod plan;
 mod play_context;
 mod plugin_vars;
+mod previous;
 pub(in crate::executor) mod undefined;
 mod vars;
 
@@ -44,6 +45,7 @@ pub(in crate::executor) use late::{
 };
 pub(in crate::executor) use plan::{Gate, Kept, PlayPlan, Strategy};
 pub(in crate::executor) use plugin_vars::{before_batch, hear_vars};
+pub(in crate::executor) use previous::{Previous, lay_before, lay_received, results_of};
 pub(in crate::executor) use vars::host_vars;
 use vars::{Named, delegate_host_vars, merged_vars, resolved};
 
@@ -88,35 +90,21 @@ pub(super) fn prepare(
     let carries = task.loop_items.is_some()
         && short_name(&task.module) == "set_fact"
         && !(task.delegate_to.is_some() && task.delegates_facts());
-    let (mut base, mut carry) = if carries {
-        let merged = merged_vars(
-            host,
-            Named::ByTheRun,
-            plan,
-            &task.vars,
-            step.role,
-            step.include_params.as_deref(),
-            live,
-            store,
-            &step.origin,
-            &playbook_dir,
-        );
-        (resolved(merged.clone(), templar), Some(Carry::new(merged)))
-    } else {
-        let base = host_vars(
-            host,
-            plan,
-            &task.vars,
-            step.role,
-            step.include_params.as_deref(),
-            live,
-            templar,
-            store,
-            &step.origin,
-            &playbook_dir,
-        );
-        (base, None)
-    };
+    let merged = merged_vars(
+        host,
+        Named::ByTheRun,
+        plan,
+        &task.vars,
+        step.role,
+        step.include_params.as_deref(),
+        live,
+        store,
+        &step.origin,
+        &playbook_dir,
+    );
+    let previous = Previous::of(task, &merged, templar);
+    let mut carry = carries.then(|| Carry::new(merged.clone()));
+    let mut base = resolved(merged, templar);
     // Measured on ansible-core 2.19.12: `environment` reads the task's layers as written,
     // outermost first, whatever a variable of that name holds, and renders their templates.
     let environment = Value::from(task.environment.clone());
@@ -260,7 +248,11 @@ pub(super) fn prepare(
             // Variables naming the loop variable could not resolve before it was bound. One of
             // them may be built from the item, so this pass widens the set the same way.
             crate::profile::count(crate::profile::Counter::RenderVars, 1);
-            vars.map = templar.resolve_vars(&vars);
+            if let (0, Some(previous)) = (index, &previous) {
+                previous.lay(task, &mut vars, &[], templar);
+            } else {
+                vars.map = templar.resolve_vars(&vars);
+            }
         }
         let delegate = delegate_of_item(task, &mut vars, templar);
         let delegate_name = delegate.as_ref().ok().and_then(Option::as_ref);
@@ -275,26 +267,31 @@ pub(super) fn prepare(
         // reaches it. Measured on ansible-core 2.19.12: `failed: [h] (item=2)` between two items
         // that ran, then `One or more items failed`; an item behind a `break_when` that ended
         // the loop shows nothing. A task with no item fails as a whole.
-        let fields = match render_fields(
-            task,
-            plan,
-            templar,
-            &vars,
-            &fields::Noting {
-                prepare: crate::profile::next_prepare(),
-                host,
-                later_item: index > 0,
-                item: index,
-                loop_names: [
-                    options.loop_var.as_str(),
-                    task.index_var.as_deref().unwrap_or_default(),
-                    "ansible_loop",
-                ],
-                defer: index > 0 && defers(task, &options, carry.as_ref()),
-            },
-            &mut loop_error,
-            warnings,
-        ) {
+        let rendered = if index > 0 && previous.is_some() {
+            Ok(previous::waiting())
+        } else {
+            render_fields(
+                task,
+                plan,
+                templar,
+                &vars,
+                &fields::Noting {
+                    prepare: crate::profile::next_prepare(),
+                    host,
+                    later_item: index > 0,
+                    item: index,
+                    loop_names: [
+                        options.loop_var.as_str(),
+                        task.index_var.as_deref().unwrap_or_default(),
+                        "ansible_loop",
+                    ],
+                    defer: index > 0 && defers(task, &options, carry.as_ref()),
+                },
+                &mut loop_error,
+                warnings,
+            )
+        };
+        let fields = match rendered {
             Ok(fields) => fields,
             Err(err) if element.is_some() => failed_fields(task, &err),
             Err(err) => return Err(err),
@@ -335,6 +332,7 @@ pub(super) fn prepare(
             notify,
             label_error,
             deferred: fields.deferred,
+            previous: previous.clone(),
             escalation: None,
             delegate: None,
         };

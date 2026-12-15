@@ -79,6 +79,14 @@ pub(in crate::executor) struct Carry {
 }
 
 impl Carry {
+    /// The variables of `merged` built from one of `names`, as they were written.
+    pub(super) fn built_from(names: &[&str], merged: &HostVars) -> crate::tags::Tagged {
+        let mut carry = Self::new(merged.clone());
+        carry.reach.extend(names.iter().map(ToString::to_string));
+        carry.follow();
+        carry.rebuilt
+    }
+
     pub(super) fn new(merged: HostVars) -> Self {
         Self {
             merged,
@@ -204,7 +212,7 @@ fn mentions(value: &Value, name: &str) -> bool {
     }
 }
 
-fn spells(text: &str, name: &str) -> bool {
+pub(super) fn spells(text: &str, name: &str) -> bool {
     let word = |c: char| c == '_' || c.is_ascii_alphanumeric();
     text.match_indices(name).any(|(at, _)| {
         let before = text[..at].chars().next_back();
@@ -325,6 +333,7 @@ mod tests {
         crate::executor::prepare::Item {
             deferred: false,
             escalation: None,
+            previous: None,
             delegate: None,
             element: Some(json!(0)),
             label: None,

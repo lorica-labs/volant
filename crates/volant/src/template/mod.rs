@@ -97,6 +97,9 @@ pub(crate) const TASK_KEY: &str = "_task";
 /// The key of the value under [`TASK_KEY`] that says why it holds no `loop_result`, for a loop.
 pub(crate) const TASK_UNAVAILABLE: &str = "__volant_unavailable";
 
+/// The key of the value under [`TASK_KEY`] that keeps the results of the items before.
+pub(crate) const TASK_BEFORE: &str = "__volant_before";
+
 /// The reference's refusal of an expression that came from untrusted data, and the help its error
 /// block gives under it.
 pub const UNTRUSTED: &str = "Encountered untrusted template or expression.";

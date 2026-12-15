@@ -25,7 +25,8 @@ use super::coordinator::{Event, MetaEffect, Progress, escalated_links, render_na
 use super::debugger::{self, Hold};
 use super::include::{NO_FAILED_VARS, report_include, resolve_include};
 use super::prepare::{
-    Item, PlayPlan, Prepared, carry_on, failed_result, label_after, pause_of, prepare, retry_name,
+    Item, PlayPlan, Prepared, carry_on, failed_result, label_after, lay_before, lay_received,
+    pause_of, prepare, retry_name,
 };
 use super::report::{hides_whole, report_task};
 use super::run::{
@@ -1139,6 +1140,7 @@ pub(super) async fn drive_host(
                             break 'run;
                         }
                         carry_on(carry.as_deref_mut(), &mut items, ii, &templar);
+                        lay_before(task, &mut items, ii, &results, &templar);
                         let item = driver.reach_item(pos, task, &mut items, ii, &templar).await;
                         names.push(retry_name(task, &item.vars, &templar));
                         let mut mine = Vec::new();
@@ -1915,6 +1917,7 @@ pub(super) async fn drive_host(
                         broken_at = at;
                         break 'items;
                     }
+                    lay_received(task, items, ii, &received[0], &templar);
                     let item = driver.reach_item(*index, task, items, ii, &templar).await;
                     let link =
                         match item_link((&mut links, &mut checked), &key, item, &agents, &options)

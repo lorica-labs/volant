@@ -1,0 +1,36 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - give:
+        REGISTER_VARS: {x: registered, given: [1, {a: b}]}
+        ansible_facts: {from_result: kept}
+      register: r
+    - debug: {msg: ["{{ x }}", "{{ given }}", "{{ ansible_facts.from_result }}", "{{ r }}"]}
+    - give:
+        CACHEABLE_FACT: {cached: 1, order: cacheable}
+        INCLUDE_VARS: {included: 2, order: include, x: lower}
+        EPHEMERAL_FACT: {ephemeral: 3, order: ephemeral}
+        ansible_facts: {from_result: replaced, lost: 1}
+    - debug:
+        msg:
+          - "{{ cached }} {{ ansible_facts.cached }} {{ included }} {{ ephemeral }}"
+          - "{{ order }} {{ ansible_facts.order }} {{ x }}"
+          - "{{ ansible_facts.from_result }} {{ ansible_facts.lost is defined }}"
+    - give:
+        REGISTER_VARS: "{{ {'item_' ~ item: item} }}"
+      loop: [1, 2]
+    - debug: {msg: "{{ item_1 }} {{ item_2 }}"}
+    - give:
+        REGISTER_VARS: {never: 1}
+        fail: true
+      ignore_errors: true
+    - debug: {msg: "{{ never is defined }}"}
+    - give:
+        REGISTER_VARS: {mine: 1}
+        EPHEMERAL_FACT: {theirs: 1}
+      delegate_to: h2
+      delegate_facts: true
+    - debug:
+        msg:
+          - "{{ mine is defined }} {{ theirs is defined }}"
+          - "{{ hostvars.h2.mine is defined }} {{ hostvars.h2.theirs is defined }}"

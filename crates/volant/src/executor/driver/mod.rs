@@ -34,10 +34,10 @@ use super::run::{
     discovers_interpreter, discovery_due, fact_targets, failed_result_value, failed_task_value,
     fallback, finish, interrupted, item_by_item, item_link, judge_attempt, legacy_discovery,
     link_for, local_timed_out, notified_handlers, pause_lines, poll_job, polls, python_for,
-    record_facts, record_inventory_results, record_local_facts, record_registered, refusal,
-    release_at_barrier, replayed, retry_plans, run_agent_batch, run_local, running_host_vars,
-    shown, silent_discovery, stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
-    warn_raw_environment,
+    record_facts, record_host_variables, record_inventory_results, record_local_facts,
+    record_registered, refusal, release_at_barrier, replayed, retry_plans, run_agent_batch,
+    run_local, running_host_vars, shown, silent_discovery, stamp_discovery, step_task, step_tasks,
+    take_warnings, task_fails, warn_raw_environment,
 };
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
@@ -2265,6 +2265,7 @@ pub(super) async fn drive_host(
                     // One lock for both: a reader between them would see a host that had
                     // registered a result without holding the facts that came in it.
                     let mut vars = store.lock().expect("vars lock");
+                    record_host_variables(&mut vars, &targets, fact_hosts, &results);
                     record_registered(&mut vars, task, &targets, &results, &warnings);
                     // Only here, and never on the `run_local` path above: this is where a
                     // managed host's own words arrive, and `set_fact` writes its own facts with

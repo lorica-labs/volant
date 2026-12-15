@@ -313,17 +313,10 @@ impl Refusal {
         }
     }
 
-    /// Prints this refusal on stderr the way the reference does: `[ERROR]: message`, behind its
-    /// warning for a module no collection holds.
+    /// Prints this refusal on stderr the way the reference does: `[ERROR]: message`.
     pub fn show(&self) {
         match &self.unresolved {
-            Some(u) => {
-                let (warning, error) = u.report();
-                if let Some(warning) = warning {
-                    say(&format!("[WARNING]: {warning}\n"));
-                }
-                say(&format!("[ERROR]: {error}\n"));
-            }
+            Some(u) => say(&format!("[ERROR]: {}\n", u.report())),
             // A stop the run already said on standard output, the debugger's `quit`.
             None if self.message.is_empty() => {}
             None => say(&format!("[ERROR]: {}\n", self.message)),

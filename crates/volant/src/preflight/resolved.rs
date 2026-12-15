@@ -35,17 +35,6 @@ pub(super) fn rejected(task: &PlayTask) -> anyhow::Error {
     )
 }
 
-/// The warning the reference gives a name whose collection nobody installed, under the full name
-/// the loader looked for.
-pub(crate) fn load_warning(module: &str, collection: &str) -> String {
-    let full = if module.contains('.') {
-        module.to_string()
-    } else {
-        format!("{collection}.{module}")
-    };
-    crate::transport::plugin_load_warning(&full, collection)
-}
-
 /// Whether the task names its module in an `action:` or `local_action:` statement, which the
 /// reference resolves only when the task runs: measured on ansible-core 2.19.12, such a task a
 /// `when` skips needs nothing, and one that runs fails with `Cannot resolve`.
@@ -189,23 +178,13 @@ impl Unresolved {
         self.module == module && self.collection.is_none() && self.said.is_none()
     }
 
-    /// The warning, when the name points at a collection, and the error block. The install hint
-    /// goes last, on its own line, so the first line stays the reference's.
-    pub fn report(&self) -> (Option<String>, String) {
+    /// The error block. The install hint goes last, on its own line, so the first line stays
+    /// the reference's.
+    pub fn report(&self) -> String {
         if let Some(said) = &self.said {
             let place = self.origin.as_ref().map(crate::render::source_context);
-            let error = place.map_or_else(|| said.clone(), |p| format!("{said}\n{p}\n"));
-            return (None, error);
+            return place.map_or_else(|| said.clone(), |p| format!("{said}\n{p}\n"));
         }
-        let warning = match &self.collection {
-            Some(collection) => Some(load_warning(&self.module, collection)),
-            // `ns.name` is not a collection reference, which the reference says before it fails.
-            None if self.module.matches('.').count() == 1 => Some(format!(
-                "Error loading plugin '{0}': {0} is not a valid collection reference",
-                self.module
-            )),
-            None => None,
-        };
         let mut error = unresolved_tail(&self.module);
         if let Some(origin) = &self.origin {
             error.push('\n');
@@ -220,7 +199,7 @@ impl Unresolved {
                 "{error}\nThe collection '{collection}' is not installed on the controller: install it with volant runtime install --collections {collection}"
             );
         }
-        (warning, error)
+        error
     }
 }
 
@@ -310,7 +289,7 @@ pub(crate) fn check_built(
                 // Measured on ansible-core 2.19.12: an included file naming a module nothing
                 // answers to ends the run at exit 4, at the include, as a playbook's is refused.
                 Some(collection) => {
-                    let (_, error) = Unresolved {
+                    let error = Unresolved {
                         task: name.clone(),
                         module: module.clone(),
                         collection,

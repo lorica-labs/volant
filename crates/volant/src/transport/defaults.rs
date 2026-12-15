@@ -345,61 +345,12 @@ impl std::fmt::Display for ConnectionFailsTask {
 
 impl std::error::Error for ConnectionFailsTask {}
 
-/// The collection ansible-core 2.19.12 routes a connection name to, for the names a collection
-/// took over from the core.
-const ROUTED_CONNECTIONS: &[(&str, &str)] = &[
-    ("buildah", "containers.podman.buildah"),
-    ("podman", "containers.podman.podman"),
-    ("aws_ssm", "community.aws.aws_ssm"),
-    ("chroot", "community.general.chroot"),
-    ("docker", "community.docker.docker"),
-    ("funcd", "community.general.funcd"),
-    ("iocage", "community.general.iocage"),
-    ("jail", "community.general.jail"),
-    ("kubectl", "kubernetes.core.kubectl"),
-    ("libvirt_lxc", "community.libvirt.libvirt_lxc"),
-    ("lxc", "community.general.lxc"),
-    ("lxd", "community.general.lxd"),
-    ("oc", "community.okd.oc"),
-    ("qubes", "community.general.qubes"),
-    ("saltstack", "community.general.saltstack"),
-    ("zone", "community.general.zone"),
-    ("vmware_tools", "community.vmware.vmware_tools"),
-    ("httpapi", "ansible.netcommon.httpapi"),
-    ("napalm", "ansible.netcommon.napalm"),
-    ("netconf", "ansible.netcommon.netconf"),
-    ("network_cli", "ansible.netcommon.network_cli"),
-    ("persistent", "ansible.netcommon.persistent"),
-];
-
-/// The warning the reference prints, once, before it fails a task whose connection a missing
-/// collection would have supplied: the routed name, and the first package Python cannot import.
-pub fn plugin_load_warning(plugin: &str, collection: &str) -> String {
-    // `ansible_collections.ansible` exists with the core's own `ansible.builtin`.
-    let mut parts = collection.split('.');
-    let missing = match (parts.next(), parts.next()) {
-        (Some("ansible"), Some(name)) => format!("ansible.{name}"),
-        (Some(namespace), _) => namespace.to_string(),
-        _ => String::new(),
-    };
-    format!("Error loading plugin '{plugin}': No module named 'ansible_collections.{missing}'")
-}
-
 impl ConnectionFailsTask {
-    /// A name no plugin answers to. The warning that goes with it, for a name a collection took
-    /// over, is the one the controller's loader gave, else the one the reference gives with no
-    /// collection installed.
+    /// A name no plugin answers to, with the warning the controller's loader gave, if any.
     pub fn not_found(name: &str, loader_warning: Option<String>) -> ConnectionFailsTask {
-        let routed = || {
-            let (_, routed) = ROUTED_CONNECTIONS
-                .iter()
-                .find(|(known, _)| *known == name)?;
-            let collection = routed.rsplit_once('.')?.0;
-            Some(plugin_load_warning(routed, collection))
-        };
         ConnectionFailsTask {
             message: format!("the connection plugin '{name}' was not found"),
-            warning: loader_warning.or_else(routed),
+            warning: loader_warning,
         }
     }
 

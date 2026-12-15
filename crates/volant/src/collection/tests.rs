@@ -93,33 +93,27 @@ fn installed() -> (tempfile::TempDir, RoleSearch) {
 }
 
 #[rstest]
-#[case::first_listed_wins(&["my.col", "my.col2"], "hello", "my.col.hello", 0)]
-#[case::order_decides(&["my.col2", "my.col"], "hello", "my.col2.hello", 0)]
-#[case::a_later_collection_is_searched(&["my.col", "my.col2"], "only2", "my.col2.only2", 0)]
-#[case::a_routed_module_is_found(&["my.col", "my.col2"], "routed", "my.col2.routed", 0)]
-#[case::a_routed_action_is_found(&["my.col", "my.col2"], "acted", "my.col2.acted", 0)]
-#[case::a_builtin_name_stays(&["my.col"], "debug", "debug", 0)]
-#[case::a_full_name_stays(&["my.col2"], "my.col.hello", "my.col.hello", 0)]
-#[case::a_missing_collection_warns_and_is_skipped(&["no.such", "my.col"], "hello", "my.col.hello", 1)]
-#[case::a_name_nobody_has_warns_for_each_missing(&["no.such", "other.thing"], "debug", "debug", 2)]
-#[case::a_name_that_is_a_path_is_never_looked_up(&["my.col"], "../hello", "../hello", 0)]
+#[case::first_listed_wins(&["my.col", "my.col2"], "hello", "my.col.hello")]
+#[case::order_decides(&["my.col2", "my.col"], "hello", "my.col2.hello")]
+#[case::a_later_collection_is_searched(&["my.col", "my.col2"], "only2", "my.col2.only2")]
+#[case::a_routed_module_is_found(&["my.col", "my.col2"], "routed", "my.col2.routed")]
+#[case::a_routed_action_is_found(&["my.col", "my.col2"], "acted", "my.col2.acted")]
+#[case::a_builtin_name_stays(&["my.col"], "debug", "debug")]
+#[case::a_full_name_stays(&["my.col2"], "my.col.hello", "my.col.hello")]
+#[case::a_missing_collection_is_skipped(&["no.such", "my.col"], "hello", "my.col.hello")]
+#[case::a_name_nobody_has_stays(&["no.such", "other.thing"], "debug", "debug")]
+#[case::a_name_that_is_a_path_is_never_looked_up(&["my.col"], "../hello", "../hello")]
 fn a_short_name_goes_to_the_first_listed_collection_that_has_it(
     #[case] listed: &[&str],
     #[case] module: &str,
     #[case] want: &str,
-    #[case] warnings: usize,
 ) {
     let (_dir, search) = installed();
     let mut task = PlayTask::empty();
     task.module = module.to_string();
     task.collections = Some(listed.iter().map(ToString::to_string).collect());
-    let mut said = Vec::new();
-    resolve(&mut task, &search, &mut said);
-    assert_eq!(
-        (task.module.as_str(), said.len()),
-        (want, warnings),
-        "{said:?}"
-    );
+    resolve(&mut task, &search);
+    assert_eq!(task.module, want);
 }
 
 #[test]

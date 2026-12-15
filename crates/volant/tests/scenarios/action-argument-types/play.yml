@@ -1,0 +1,38 @@
+- hosts: h1
+  gather_facts: false
+  ignore_errors: true
+  tasks:
+    - pause: {seconds: "{{ item }}"}
+      loop: ["1.5", [1], {a: 1}, ""]
+    - pause: {minutes: x, nope: 1}
+    - pause: {seconds: x, minutes: x}
+    - pause: {seconds: true}
+      register: paused
+    - debug: {msg: "{{ paused.stdout_lines | length }} {{ paused.stderr_lines }}"}
+    - debug: {msg: a, verbosity: "{{ item }}"}
+      loop: ["1", 1.0, true, -1, "0", 1.5]
+    - debug: {msg: a, verbosity: [1]}
+    - debug: {msg: a, verbosity: }
+    - debug: {msg: a, verbosity: x, nope: 1}
+    - debug: {var: [a], verbosity: x}
+    - debug: {msg: a, verbosity: 2}
+      register: quiet
+    - debug: {msg: "{{ quiet.msg }}"}
+    - assert: {that: ['1 == 2'], fail_msg: "{{ item }}"}
+      loop: [false, 5, [a, 1], {a: 1}, null, [a, b]]
+    - assert: {that: ['1 == 1'], success_msg: 1.5}
+    - assert: {that: ['1 == 2'], success_msg: 1, fail_msg: a, msg: 2, nope: 1}
+    - assert: {fail_msg: 2, nope: 1}
+    - template: {src: t.j2}
+    - template: {src: t.j2, dest: /nope/x, state: file}
+    - fetch: {src: /etc/hosts}
+    - fetch: {src: [1], dest: /nope/}
+    - fetch: {src: /etc/hosts, dest: [1]}
+    - package: {name: a, use: nope}
+    - group_by: {}
+    - set_stats: {data: 5}
+    - fail: {msg: a}
+      loop: [null, 0]
+      loop_control: {loop_var: each}
+      register: r
+    - debug: {var: r.results}

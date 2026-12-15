@@ -698,7 +698,7 @@ fn retries_are_rendered_per_item() {
                 text.contains(&format!(r#""msg": "{task} 1,2,-,-""#)),
                 "{text}"
             );
-            for (left, count) in [(2, 1), (1, 2)] {
+            for (left, count) in [(1, 1), (0, 2)] {
                 assert_eq!(
                     text.matches(&format!("[localhost]: {task} ({left} retries left)."))
                         .count(),
@@ -757,7 +757,7 @@ fn retries_and_delay_are_converted_as_the_reference_does() {
     assert_eq!(out.status.code(), Some(0), "{text}");
     for task in ["remote", "local"] {
         assert_eq!(
-            text.matches(&format!("[localhost]: {task} (1 retries left)."))
+            text.matches(&format!("[localhost]: {task} (0 retries left)."))
                 .count(),
             3,
             "{text}"
@@ -2667,6 +2667,31 @@ fn a_fact_read_at_the_top_level_is_deprecated(#[case] envs: &[(&str, &str)], #[c
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 
+/// The `vars` dictionary is deprecated where it is read; the lookup of that name is not.
+#[test]
+fn the_vars_dictionary_is_deprecated() {
+    let dir = probe_dir("vars-dictionary");
+    let body = "- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - debug: msg=\"{{ vars.inventory_hostname }}\"
+      loop: [1, 2]
+    - debug: var=vars.inventory_hostname
+    - debug: msg=\"{{ lookup('vars', 'inventory_hostname') }}\"
+    - debug: msg=seen
+      when: vars is mapping
+";
+    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, &[]);
+    assert_eq!(code, 0, "{text}");
+    let notice = "The internal \"vars\" dictionary is deprecated";
+    assert_eq!(text.matches(notice).count(), 3, "{text}");
+    for place in ["site.yml:5:14", "site.yml:7:14", "site.yml:10:13"] {
+        assert!(text.contains(place), "{place}: {text}");
+    }
+    std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
+}
+
 /// On a terminal `vars_prompt` asks (default, visible, hidden) and `-e` is never asked; the
 /// answers are typed ahead into a pty and the run dies at the deadline if it waits for more.
 #[test]
@@ -4378,7 +4403,7 @@ ok: [localhost] => (item=one) => {
         "- hosts: localhost\n  gather_facts: false\n  tasks:\n    - name: Probe task\n      command: \"true\"\n      until: false\n      retries: 2\n      delay: 0\n",
         &[],
         2,
-        "FAILED - RETRYING: [localhost]: Probe task (1 retries left).",
+        "FAILED - RETRYING: [localhost]: Probe task (0 retries left).",
     ),
     runs(
         "task",
@@ -4386,7 +4411,7 @@ ok: [localhost] => (item=one) => {
         "- hosts: localhost\n  gather_facts: false\n  tasks:\n    - name: Probe task\n      command: \"true\"\n      until: false\n      retries: 5\n      delay: 0\n      ignore_errors: true\n",
         &[],
         0,
-        "(5 retries left).",
+        "(4 retries left).",
     ),
     runs(
         "task",
@@ -7038,7 +7063,7 @@ fn a_task_an_action_plugin_backs_retries_through_the_driver() {
         "{text}"
     );
     let failing = section(&text, "copy into a missing directory");
-    for left in [2, 1] {
+    for left in [1, 0] {
         assert!(
             failing.contains(&format!(
                 "FAILED - RETRYING: [localhost]: copy into a missing directory ({left} retries left)."
@@ -7599,7 +7624,6 @@ fn a_templated_no_log_hides_a_task_that_failed_before_it_ran(
         "arguments",
         "when",
         "loop",
-        "label",
         "delegate",
         "vars",
         "environment",
@@ -7616,9 +7640,6 @@ fn a_templated_no_log_hides_a_task_that_failed_before_it_ran(
         "arguments" => format!("debug: {{msg: \"{fails}\"}}"),
         "when" => format!("debug: {{msg: x}}\nwhen: \"{fails}\""),
         "loop" => format!("debug: {{msg: x}}\nloop: \"{fails}\""),
-        "label" => {
-            format!("debug: {{msg: x}}\nloop: [1]\nloop_control: {{label: \"{fails}\"}}")
-        }
         "delegate" => format!("debug: {{msg: x}}\ndelegate_to: \"{fails}\""),
         "vars" => format!("debug: {{msg: \"{{{{ v }}}}\"}}\nvars: {{v: \"{fails}\"}}"),
         "environment" => format!("command: \"true\"\nenvironment: {{X: \"{fails}\"}}"),

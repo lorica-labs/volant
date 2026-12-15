@@ -183,12 +183,9 @@ pub(in crate::executor) struct Item {
     /// The handler names the task's `notify` rendered to for this item, empty for an item a `when`
     /// left out.
     pub(in crate::executor) notify: Vec<String>,
-    /// The message of a `loop_control.label` that failed to render, for an item that runs: the
-    /// reference renders the label after the item ran, and fails the item with it then.
+    /// The warning of a `loop_control.label` that failed to render: the reference renders the
+    /// label after the item ran, and the item's result carries the warning.
     pub(in crate::executor) label_error: Option<String>,
-    /// The message of a `loop_control.label` that raised on anything but an undefined name. The
-    /// item runs, then the task fails with this error, and no item behind it runs.
-    pub(in crate::executor) label_raised: Option<String>,
     /// Set until the loop reaches an item whose arguments and keywords wait for it: see
     /// [`super::render_deferred`].
     pub(in crate::executor) deferred: bool,

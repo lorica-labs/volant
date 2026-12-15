@@ -17,7 +17,7 @@ use super::judge::{all_hold, apply_conditions, condition_vars, settle_failure, t
 /// The rule is ansible-core 2.19.12's `TaskExecutor._execute` (`task_executor.py`, the attempt
 /// loop): `retries: R` is **R + 1 runs**, the first plus R retries, and `until` with no `retries`
 /// is R = 3. A retry line and the `delay` follow each of the first R failed runs, never the last;
-/// the line after run `i` says `(R + 1 - i retries left)`, so the last line says `(1 retries left)`
+/// the line after run `i` says `(R - i retries left)` (ansible-core 2.22), so the last says `(0 retries left)`
 /// and is followed by one more run. A run out of attempts reports `attempts: R`, not R + 1.
 /// Measured there on the dev machine: `retries: 2` on a failing `shell` that appends a line to a
 /// file prints both retry lines, reports `"attempts": 2`, and leaves **three** lines in the file.
@@ -309,15 +309,16 @@ pub(in crate::executor) fn judge_attempt(
         Attempt::Done(mut r) => {
             r.0.swap_remove(crate::shadow::replay::FINAL);
             if let Some(message) = &item.label_error {
-                crate::executor::prepare::label_failed(message, &mut r);
-            }
-            if let Some(message) = &item.label_raised {
-                r = crate::executor::prepare::label_raised_result(task, message);
+                crate::executor::prepare::label_warned(task, message, &mut r);
             }
             Attempt::Done(r)
         }
         Attempt::Again(left, mut r) => {
             r.0.swap_remove(crate::shadow::replay::FINAL);
+            // ansible-core 2.22 shows a loop item's attempt with the item's keys.
+            if let Some(element) = &item.element {
+                crate::executor::report::item_keys(task, &mut r.0, element);
+            }
             Attempt::Again(left, r)
         }
     }
@@ -359,13 +360,25 @@ fn attempt_verdict(
     }
     if attempt > retry.retries {
         r.0.insert("attempts".into(), json!(retry.retries));
-        r.0.insert("failed".into(), json!(true));
-        settle_failure(&mut r, task);
+        // Out of attempts the result fails, unless a `failed_when` decided it: ansible-core 2.22
+        // reads `failed` off `failed_when_result` when there is one.
+        let decided = r.0.get("failed_when_result").and_then(Value::as_bool);
+        let own = r.failed();
+        r.0.insert("failed".into(), json!(decided.unwrap_or(true)));
+        // A result that only ran out of attempts raised nothing: no error is shown for it.
+        if own || decided.is_some() {
+            settle_failure(&mut r, task);
+        } else {
+            r.0.insert(crate::render::NO_BLOCK_KEY.into(), Value::Bool(true));
+        }
         return Attempt::Done(r);
     }
-    // `retries` is the reference's count of runs, R + 1, measured in its `Result was:`.
+    // `retries` is the reference's count of runs, R + 1, measured in its `Result was:`, and
+    // `attempts` there the attempt about to start since ansible-core 2.22.
     r.0.insert("retries".into(), json!(retry.retries + 1));
-    Attempt::Again(retry.retries + 1 - attempt, r)
+    r.0.insert("attempts".into(), json!(attempt + 1));
+    // ansible-core 2.22 counts the attempt about to start as made: `(R - i retries left)`.
+    Attempt::Again(retry.retries - attempt, r)
 }
 
 /// What an `until` that cannot be evaluated reports.

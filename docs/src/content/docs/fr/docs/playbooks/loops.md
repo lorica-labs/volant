@@ -47,7 +47,7 @@ Une boucle rend les arguments, le `when`, les mots-clés et le libellé d'un él
 - Un élément qui ne parvient pas à être rendu échoue seul, sous la forme `failed: [h] (item=2)`. Les éléments suivants s'exécutent quand même, et la tâche se termine par `One or more items failed`.
 - Un `break_when` qui termine la boucle en premier masque les erreurs de rendu des éléments qui le suivent.
 - Une boucle `debug` ou `set_fact` avec un `loop_control.pause` rend chaque élément après la pause, donc `now()` lit l'heure à laquelle l'élément s'exécute, et un `set_fact` en boucle transmet toujours ce qu'il a défini aux éléments suivants.
-- Un `loop_control.label` qui lit une variable non définie fait échouer son élément après l'exécution du module.
+- Un `loop_control.label` dont le rendu échoue affiche un avertissement, et la ligne montre l'élément à la place.
 
 ## `with_first_found` et `with_fileglob`
 
@@ -105,4 +105,3 @@ Une tâche en boucle réessaie chaque élément séparément et termine les tent
 ## Différences avec Ansible
 
 - Une expression `until` qui ne peut pas être évaluée est signalée avec le préfixe d'ansible-core et le message propre à Volant, de la même façon qu'un `when` en échec.
-- Un `loop_control.label` qui échoue pour une raison autre qu'une variable non définie, comme un lookup qui lève une erreur, fait échouer la tâche avant l'exécution de tout élément. ansible-core termine la tâche après l'exécution de cet élément.

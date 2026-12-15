@@ -261,15 +261,15 @@ fn is_barrier_reads_both_the_name_and_the_flag() {
     assert!(!is_barrier("not_a_real_keyword"));
 }
 
-/// The legend and the gap section name `partial` only when some keyword has it, and then list
-/// each gap.
+/// The legend and the gap section describe `partial` only when some keyword has it, and then list
+/// each gap. The grid is drawn from the tables, so the legend is recognised by its sentence.
 #[test]
 fn the_page_describes_partial_only_when_a_keyword_is_partial() {
     let without = page::render(&[]);
-    assert!(!without.contains("kw-partial"));
+    assert!(!without.contains("The gap is listed below the grid"));
     assert!(!without.contains("## What partial leaves out"));
     let with = page::render(&[("loop_control", "no `extended_allitems`")]);
-    assert!(with.contains("kw-partial"));
+    assert!(with.contains("The gap is listed below the grid"));
     assert!(with.contains("## What partial leaves out"));
     assert!(with.contains("| `loop_control` | no `extended_allitems` |"));
     assert!(!with.contains("kw-notyet"));

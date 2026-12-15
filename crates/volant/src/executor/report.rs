@@ -93,8 +93,9 @@ pub(super) fn loop_keys(
 /// with a loop whose first item passed and whose second needed two attempts.
 ///
 /// `ignored` is parallel to `results` too: each item's `ignore_errors` as `prepare` rendered it,
-/// where the task wrote a template, and the task's own keyword for an item it is missing. A
-/// failure is ignored item by item, and the task fails when one failed item was not.
+/// where the task wrote a template, and the task's own keyword for an item it is missing.
+/// Measured on ansible-core 2.22.1: a loop ignores its failures as soon as one of its items,
+/// failed or not, has a true `ignore_errors`.
 ///
 /// `names` is parallel to `results` as well: each item's task name, already templated. The
 /// `FAILED - RETRYING` line shows it rather than the raw `task.name` - measured, a templated name
@@ -129,14 +130,16 @@ pub(super) async fn report_task(
     let delegate = delegate.filter(|to| *to != host);
     let is_loop = loops(task, results.first().map(|(element, _)| element));
     let censored = task.censors();
-    let ignores = |i: usize| {
+    let own = |i: usize| {
         ignored
             .get(i)
             .copied()
             .flatten()
             .unwrap_or_else(|| task.ignores_errors())
     };
-    // Whether a failed item stands: one that its own `ignore_errors` did not cover. An item fails
+    let any_ignored = (0..results.len()).any(own);
+    let ignores = |i: usize| if is_loop { any_ignored } else { own(i) };
+    // Whether a failed item stands: one that `ignore_errors` did not cover. An item fails
     // the task by its `failed_when_result` when one of the items has it: a result whose retries
     // ran out says `failed: true` and passes under `failed_when: false`.
     let decided = failed_when_decides(results.iter().map(|(_, r)| r));

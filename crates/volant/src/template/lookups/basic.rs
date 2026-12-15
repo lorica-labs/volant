@@ -50,7 +50,8 @@ pub(super) fn varnames(state: &State, terms: &[Value]) -> Result<Vec<Value>, Err
         .into_iter()
         .flatten()
         .map(|n| text_of(&n))
-        .filter(|n| !n.starts_with("__volant_") && n != "volant_version")
+        .filter(|n| !n.starts_with("__volant_") && n != "volant_version" && n != "vars")
+        .chain(["vars".to_string()])
         .collect();
     let mut found = Vec::new();
     for term in terms {

@@ -44,7 +44,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 
 | Name | Status | Note |
 |---|---|---|
-| `any_errors_fatal` | <span class="kw kw-runs">runs</span> | A template counts as true whatever it renders to, as ansible-core 2.19 reads it, and the task then fails on a value that is not a boolean |
+| `any_errors_fatal` | <span class="kw kw-runs">runs</span> | When it is a template, its value on the first host of the batch decides for every host, as in ansible-core 2.22, and the task fails on a value that is not a boolean |
 | `become` | <span class="kw kw-runs">runs</span> |  |
 | `become_exe` | <span class="kw kw-runs">runs</span> |  |
 | `become_flags` | <span class="kw kw-runs">runs</span> |  |
@@ -92,7 +92,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 | Name | Status | Note |
 |---|---|---|
 | `always` | <span class="kw kw-runs">runs</span> |  |
-| `any_errors_fatal` | <span class="kw kw-runs">runs</span> | A template counts as true whatever it renders to, as ansible-core 2.19 reads it, and the task then fails on a value that is not a boolean |
+| `any_errors_fatal` | <span class="kw kw-runs">runs</span> | When it is a template, its value on the first host of the batch decides for every host, as in ansible-core 2.22, and the task fails on a value that is not a boolean |
 | `become` | <span class="kw kw-runs">runs</span> |  |
 | `become_exe` | <span class="kw kw-runs">runs</span> |  |
 | `become_flags` | <span class="kw kw-runs">runs</span> |  |
@@ -128,7 +128,7 @@ Each row is a keyword, option or plugin that ansible-core 2.22.1 ships, or a mod
 | Name | Status | Note |
 |---|---|---|
 | `action` | <span class="kw kw-runs">runs</span> |  |
-| `any_errors_fatal` | <span class="kw kw-runs">runs</span> | A template counts as true whatever it renders to, as ansible-core 2.19 reads it, and the task then fails on a value that is not a boolean |
+| `any_errors_fatal` | <span class="kw kw-runs">runs</span> | When it is a template, its value on the first host of the batch decides for every host, as in ansible-core 2.22, and the task fails on a value that is not a boolean |
 | `args` | <span class="kw kw-runs">runs</span> |  |
 | `async` | <span class="kw kw-runs">runs</span> |  |
 | `become` | <span class="kw kw-runs">runs</span> |  |

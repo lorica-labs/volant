@@ -58,7 +58,7 @@ Unter beiden Strategien werden `max_fail_percentage`, `any_errors_fatal` und `ru
 Das `timeout` eines Plays ist das Standard-`timeout` seiner Tasks. `timeout`, `async`, `poll` und die Booleans `become`, `no_log`, `run_once`, `any_errors_fatal`, `ignore_unreachable` und `delegate_facts` dürfen Templates sein. Jeder Host rendert sie, wenn sein Task läuft, wie bei `throttle`. Zwei davon werden anders gelesen:
 
 - Ein `run_once`-Template wird nacheinander für jeden Host des Batches gerendert. Der erste Host, für den es wahr ist, führt den Task aus. Ein Template, das im Batch unterschiedlich antwortet, beendet den Lauf mit Exit 4. Unter `free` und `host_pinned` wird das Template ignoriert, ohne die Warnung, die ein literales `run_once` auslöst.
-- Ein `any_errors_fatal`-Template zählt als wahr, was immer es ergibt, wie in ansible-core.
+- Ein `any_errors_fatal`-Template wird für den ersten Host des Batches gelesen, und sein Wert gilt für alle Hosts. Ergibt es für einen anderen Host etwas anderes, erscheint eine Warnung. Ein Text wie `'no'` zählt als wahr, und ein Template, das sich nicht rendern lässt, beendet den Lauf mit Exit-Code 1. All das ist wie in ansible-core 2.22.
 
 Siehe die [Keyword-Referenz](/de/docs/reference/keywords/).
 

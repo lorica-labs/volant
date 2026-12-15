@@ -176,3 +176,13 @@ pub(crate) fn deprecate_once(text: &str) {
         }
     }
 }
+
+/// The deprecation of an `include_vars` `ignore_files` written as one string, at the value.
+pub(crate) fn deprecate_ignore_string(at: Option<&super::Origin>) {
+    let place = at
+        .map(|at| format!("\n{}", crate::render::source_context(at)))
+        .unwrap_or_default();
+    deprecate_once(&format!(
+        "Specifying 'ignore_files' as a string is deprecated. This feature will be removed from action plugin 'include_vars' in ansible-core version 2.24.{place}\n\nUse a list of strings instead."
+    ));
+}

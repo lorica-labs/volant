@@ -78,6 +78,7 @@ impl Templar {
             let mut any = false;
             let tagging = origin_of.map(|of| Tagging { origin: of(key) });
             super::markup::take();
+            super::written::forget_path();
             let (rendered, tree) = self
                 .render_value_in(value, &ctx, &tainted, &mut any, tagging)
                 .map_err(|err| {
@@ -150,7 +151,9 @@ impl Templar {
                 let mut out = Vec::with_capacity(items.len());
                 let mut kids = Vec::new();
                 for (i, v) in items.iter().enumerate() {
-                    let (item, tree) = self.render_value_in(v, ctx, tainted, any, tagging)?;
+                    let (item, tree) = self
+                        .render_value_in(v, ctx, tainted, any, tagging)
+                        .inspect_err(|err| super::written::failed_under(&err.0, &i.to_string()))?;
                     out.push(item);
                     kids.extend(tree.map(|t| (i, t)));
                 }
@@ -163,7 +166,9 @@ impl Templar {
                 let mut out = Map::new();
                 let mut kids = Vec::new();
                 for (k, v) in map.iter() {
-                    let (item, tree) = self.render_value_in(v, ctx, tainted, any, tagging)?;
+                    let (item, tree) = self
+                        .render_value_in(v, ctx, tainted, any, tagging)
+                        .inspect_err(|err| super::written::failed_under(&err.0, k))?;
                     out.insert(k.clone(), item);
                     kids.extend(tree.map(|t| (k.clone(), t)));
                 }

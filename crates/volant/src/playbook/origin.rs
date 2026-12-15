@@ -104,6 +104,9 @@ pub(super) fn entry_origins(
         {
             out.insert(format!("args.{k}:key"), origin);
         }
+        if prefix == "args" {
+            nested_origins(v, &format!("args.{k}"), out);
+        }
         if let ("that" | "ignore_files", Yaml::Sequence(items)) = (k, v) {
             for (i, item) in items.iter().enumerate() {
                 if let Some(origin) = value_origin(item) {
@@ -111,6 +114,42 @@ pub(super) fn entry_origins(
                 }
             }
         }
+    }
+}
+
+/// Where each template inside the list or mapping `node` was written, under the path of
+/// [`crate::template::nested_path`] after `path`.
+fn nested_origins(
+    node: &Yaml<'_>,
+    path: &str,
+    out: &mut std::collections::BTreeMap<String, Origin>,
+) {
+    let mut entry = |step: String, child: &Yaml<'_>| {
+        let path = format!("{path}[{step}]");
+        if let Some(text) = child.as_str() {
+            if crate::template::Templar::is_template(text)
+                && let Some(origin) = value_origin(child)
+            {
+                out.insert(path, origin);
+            }
+        } else {
+            nested_origins(child, &path, out);
+        }
+    };
+    match node {
+        Yaml::Sequence(items) => {
+            for (i, item) in items.iter().enumerate() {
+                entry(i.to_string(), item);
+            }
+        }
+        Yaml::Mapping(map) => {
+            for (k, v) in map {
+                if let Some(k) = k.as_str() {
+                    entry(k.to_string(), v);
+                }
+            }
+        }
+        _ => {}
     }
 }
 

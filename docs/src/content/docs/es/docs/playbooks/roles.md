@@ -27,7 +27,7 @@ Un rol que nadie encuentra detiene la ejecución con el código de salida 1, y e
 
 `defaults/` y `vars/` se leen primero como archivo y después como directorio: `vars/main.yml` si existe, y si no todos los archivos de `vars/main/`, por orden de nombre. `tasks/`, `handlers/` y `meta/` aceptan un solo archivo y nunca un directorio. En la entrada de un rol, `tasks_from`, `vars_from`, `defaults_from` y `handlers_from` eligen un archivo distinto de `main`.
 
-El nombre es una ruta dentro del directorio correspondiente, con o sin extensión (`install`, `install.yml`, `sub/install`). Un nombre que sale de ese directorio, como `../../../x` o una ruta absoluta fuera de él, detiene la ejecución con `Failed loading '...' for role (name) as it is not inside the expected role path`. Volant sigue un enlace simbólico dentro del directorio adonde apunte, como hace ansible-core.
+El nombre es una ruta dentro del directorio correspondiente, con o sin extensión (`install`, `install.yml`, `sub/install`). Un nombre que sale de ese directorio, como `../../../x` o una ruta absoluta fuera de él, detiene la ejecución con `Failed loading ''...'' for role (name) as it is not inside the expected role path`. Volant sigue un enlace simbólico dentro del directorio adonde apunte, como hace ansible-core.
 
 El directorio `handlers/` de un rol se lee junto con sus tareas. En un flush, los handlers del rol se ejecutan antes que los del propio play.
 

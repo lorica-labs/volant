@@ -274,8 +274,8 @@ pub(super) async fn drive_host(
                 if !std::mem::take(&mut peer_failure) && !result.0.contains_key(NO_FAILED_VARS) {
                     let live = driver.progress.borrow().clone();
                     let step = (&*c.steps[index], name.as_str(), &*plan, &live);
-                    let failed =
-                        failed_task_value(task, rendered::failed_view(step, &templar, &store));
+                    let view = rendered::failed_view(step, &options.defaults, &templar, &store);
+                    let failed = failed_task_value(task, view);
                     let mut vars = store.lock().expect("vars lock");
                     vars.set_host_fact(&name, "ansible_failed_task", failed);
                     let failed = failed_result_value(&result);

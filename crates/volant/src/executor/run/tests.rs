@@ -827,7 +827,7 @@ fn the_failed_task_carries_the_reference_s_own_keys() {
     task.connect.port = Some("22".to_string());
     let value = failed_task_value(&task, super::FailedView::default());
     let object = value.as_object().expect("an object");
-    assert_eq!(object.len(), 46, "{value}");
+    assert_eq!(object.len(), 43, "{value}");
     for key in [
         "action",
         "args",
@@ -857,7 +857,7 @@ fn the_failed_task_carries_the_reference_s_own_keys() {
     assert_eq!(object["port"], json!(22));
     assert_eq!(
         object["connection"],
-        json!("ssh"),
+        json!("ansible.builtin.ssh"),
         "a keyword nobody wrote reads the reference's default"
     );
     assert_eq!(object["delay"], json!(5.0));

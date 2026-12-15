@@ -301,11 +301,6 @@ fn failed(failure: Returned) -> TaskResult {
     body.insert("ansible_included_var_files".into(), json!(failure.files));
     body.insert("changed".into(), json!(false));
     body.insert("message".into(), json!(failure.message));
-    // The sentence of a task that died rather than failed, as the reference words it.
-    body.insert(
-        "msg".into(),
-        json!("Task failed: Action failed: Unknown error."),
-    );
     body.insert("failed".into(), json!(true));
     if !failure.warnings.is_empty() {
         body.insert("warnings".into(), json!(failure.warnings));
@@ -327,9 +322,7 @@ fn read_file(item: &Item, step: &Step, store: &Mutex<VarStore>) -> Result<Read, 
         .map(|text| text.trim_end_matches('\n'))
         .filter(|text| !text.is_empty());
     let Some(name) = named else {
-        let mut failure = Returned::of(
-            "Could not find file on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option",
-        );
+        let mut failure = Returned::of("Could not find file on the Ansible Controller.");
         failure.warnings = vec!["Invalid request to find a file that matches a \"null\" value"];
         return Err(Done::Returned(Box::new(failure)));
     };
@@ -350,7 +343,7 @@ fn read_file(item: &Item, step: &Step, store: &Mutex<VarStore>) -> Result<Read, 
         // tab-indented line, and `msg` carries the sentence a task that died rather than failed
         // gets.
         return Err(Done::Returned(Box::new(Returned::of(format!(
-            "Could not find or access '{name}'\nSearched in:\n{} on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option",
+            "Could not find or access '{name}'\nSearched in:\n{} on the Ansible Controller.",
             searched
                 .iter()
                 .map(|p| format!("\t{}", p.display()))

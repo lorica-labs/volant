@@ -1,0 +1,3 @@
+# A refused `become` fails each item of a loop on its own: `ignore_errors` covers it, an item a `when` left out is skipped, and the conditions of the task do not judge it.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

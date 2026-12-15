@@ -208,6 +208,8 @@ pub fn refused_escalation(msg: String) -> crate::value::TaskResult {
     {
         let mut shaped = crate::value::TaskResult::failed_with(crate::render::task_failed(&msg));
         shaped.0.insert("changed".into(), Value::Bool(false));
+        let traceback = "(traceback unavailable)";
+        shaped.0.insert("exception".into(), traceback.into());
         shaped
     } else {
         crate::value::TaskResult::failed_with(msg)

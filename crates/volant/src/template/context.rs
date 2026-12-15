@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use crate::value::{Map, Value};
 use minijinja::value::{Enumerator, Object};
 
+mod current;
 mod held;
 mod hostvars;
 mod lazy;
@@ -81,6 +82,7 @@ impl Object for LoopView {
     }
 }
 
+pub(super) use current::CurrentTask;
 pub(super) use held::{PLUGIN_FAILED, capture, start_capturing, take as take_vault, take_error};
 pub(super) use hostvars::Hostvars;
 pub(super) use lazy::{materialized, pass as pass_lazy, passing as passing_lazy};

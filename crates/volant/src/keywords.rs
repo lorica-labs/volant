@@ -75,19 +75,8 @@ const fn noted_kw(name: &'static str, note: &'static str) -> Keyword {
     }
 }
 
-/// A keyword this release answers without doing the whole of what the reference does with it.
-const fn partial_kw(name: &'static str, missing: &'static str) -> Keyword {
-    Keyword {
-        name,
-        support: Partial,
-        missing: Some(missing),
-        note: None,
-        barrier: false,
-    }
-}
-
-/// The gap of the `register` row.
-pub const REGISTER_GAP: &str = "Takes one name. The mapping of ansible-core 2.21, which registers an expression of `_task.result` under each name, is refused when the playbook is read, and `_task` has no value in a condition";
+/// The limit of the `register` row.
+pub const REGISTER_NOTE: &str = "In a loop, `_task.loop_result` is there for `register` and `break_when`. A `changed_when`, a `failed_when` or an `until` that reads it fails";
 
 /// The limit of the `debugger` rows.
 pub const DEBUGGER_NOTE: &str = "`p` and a line that is not a command evaluate a subset of Python: names, literals, indexing, attributes, assignments and the calls the prompt needs. `task_vars` edited at the prompt reach a redo through `u` only";
@@ -169,7 +158,7 @@ pub const TASK_KEYWORDS: &[Keyword] = &[
     kw("notify", Runs),
     kw("poll", Runs),
     kw("port", Runs),
-    partial_kw("register", REGISTER_GAP),
+    noted_kw("register", REGISTER_NOTE),
     kw("remote_user", Runs),
     kw("retries", Runs),
     run_once_kw(),

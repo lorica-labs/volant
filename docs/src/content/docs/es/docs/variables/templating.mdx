@@ -1,5 +1,5 @@
 ---
-sourceHash: a92164d7f01d
+sourceHash: b93319c175fb
 title: Plantillas
 description: Jinja2 en el controlador, el modo estricto, las condiciones, los filtros, tests y lookups que ofrece Volant, y cómo se renderizan los archivos de plantilla.
 ---
@@ -41,6 +41,21 @@ Una variable o un atributo sin definir se expresa y se encadena como lo hace ans
 ```
 
 Una condición envuelta en `{{ }}` que se renderiza como cadena se evalúa una vez más como condición, como hace ansible-core 2.19. Con `healthy: "true"` en las `vars` del play, `when: "{{ healthy }}"` ejecuta la tarea. Esta segunda evaluación nunca ocurre cuando el primer renderizado leyó un valor de un host administrado: la tarea falla en su lugar con `Encountered untrusted template or expression.` Consulta [Los valores de los hosts nunca se renderizan](#los-valores-de-los-hosts-nunca-se-renderizan).
+
+## Registrar partes de un resultado
+
+`register` acepta un nombre para el resultado entero, o un mapa que da una expresión a cada nombre:
+
+```yaml
+- command: df --output=avail /srv
+  register:
+    free_kb: _task.result.stdout_lines[1] | int
+    checked_on: inventory_hostname
+```
+
+Una expresión se escribe sin llaves y lee la tarea en `_task`. `_task.result` es el resultado, el del último elemento en un bucle, y `_task.loop_result` es el resultado del bucle entero, con su lista `results`. Las condiciones de la tarea leen los nombres y `_task`, como en `failed_when: free_kb < 1024`. En un bucle, solo `register` y `loop_control.break_when` pueden leer `_task.loop_result`.
+
+Una expresión que no se puede evaluar hace fallar la tarea. Su nombre queda entonces sin definir, y los demás nombres se registran igualmente.
 
 ## Variables que contienen plantillas
 

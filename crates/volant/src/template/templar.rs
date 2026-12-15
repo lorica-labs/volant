@@ -301,6 +301,25 @@ impl Templar {
         self.evaluate_in(expr, &context_of(self, vars.into()).0)
     }
 
+    /// [`Templar::evaluate`] for an expression a keyword holds with no delimiters around it: its
+    /// syntax errors are an expression's.
+    pub fn expression<'a>(
+        &self,
+        expr: &str,
+        vars: impl Into<Vars<'a>>,
+    ) -> Result<Value, TemplateError> {
+        self.evaluate(expr, vars).map_err(|err| {
+            let err = as_expression(err);
+            match err.0.strip_prefix("Syntax error in template: ") {
+                Some(why) if Templar::is_template(expr) => TemplateError(format!(
+                    "Syntax error in expression. Template delimiters are not supported in expressions: {why}"
+                )),
+                Some(why) => TemplateError(format!("Syntax error in expression: {why}")),
+                None => err,
+            }
+        })
+    }
+
     /// `evaluate`, and whether the value is data: a lookup read a file, a command or the
     /// environment, or the expression read a name that came from a managed host.
     pub fn evaluate_tainted<'a>(

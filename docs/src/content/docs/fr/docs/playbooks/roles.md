@@ -27,7 +27,7 @@ Un rôle que personne ne trouve arrête l'exécution avec le code de sortie 1, e
 
 `defaults/` et `vars/` sont lus fichier d'abord, puis répertoire : `vars/main.yml` s'il existe, sinon tous les fichiers de `vars/main/`, dans l'ordre des noms. `tasks/`, `handlers/` et `meta/` prennent un seul fichier et jamais un répertoire. Sur une entrée de rôle, `tasks_from`, `vars_from`, `defaults_from` et `handlers_from` choisissent un autre fichier que `main`.
 
-Le nom est un chemin sous le répertoire correspondant, avec ou sans son extension (`install`, `install.yml`, `sub/install`). Un nom qui sort de ce répertoire, comme `../../../x` ou un chemin absolu hors de lui, arrête l'exécution avec `Failed loading '...' for role (name) as it is not inside the expected role path`. Volant suit un lien symbolique situé dans le répertoire, où qu'il pointe, comme le fait ansible-core.
+Le nom est un chemin sous le répertoire correspondant, avec ou sans son extension (`install`, `install.yml`, `sub/install`). Un nom qui sort de ce répertoire, comme `../../../x` ou un chemin absolu hors de lui, arrête l'exécution avec `Failed loading ''...'' for role (name) as it is not inside the expected role path`. Volant suit un lien symbolique situé dans le répertoire, où qu'il pointe, comme le fait ansible-core.
 
 Le répertoire `handlers/` d'un rôle est lu avec ses tâches. Lors d'un flush, les handlers du rôle s'exécutent avant ceux du play.
 

@@ -15,9 +15,10 @@ use std::sync::Arc;
 
 use crate::tags::Tagged;
 use crate::value::{Map, Value};
-use anyhow::{Context, bail};
+use anyhow::Context;
 
 use crate::playbook::{HandlerTask, PlayTask, TaskOrBlock};
+use crate::stats::Refusal;
 
 mod instance;
 mod privacy;
@@ -225,25 +226,30 @@ fn files(look: &Lookup) -> anyhow::Result<Option<Vec<PathBuf>>> {
     }
     if found.is_empty() {
         if look.required {
-            // Exit 4 comes from the blanket the compiler wraps its failures in, which is the
-            // code the reference gives this, measured.
-            bail!(
-                "Could not find specified file in role: {}/{}",
-                look.sub,
-                look.from
-            );
+            // Exit 1, measured on ansible-core 2.22.1, as for a name that leaves the directory.
+            return Err(Refusal::plain(
+                1,
+                format!(
+                    "Could not find specified file in role: {}/{}",
+                    look.sub, look.from
+                ),
+            ));
         }
         return Ok(None);
     }
     let inside = folded(&base);
     for (shown, real) in &found {
         if !real.starts_with(&inside) {
-            bail!(
-                "Failed loading '{}' for role ({}) as it is not inside the expected role path: '{}'",
-                absolute(shown).display(),
-                look.name,
-                absolute(&base).display()
-            );
+            // The doubled quotes are the reference's.
+            return Err(Refusal::plain(
+                1,
+                format!(
+                    "Failed loading ''{}'' for role ({}) as it is not inside the expected role path: '{}'",
+                    absolute(shown).display(),
+                    look.name,
+                    absolute(&base).display()
+                ),
+            ));
         }
     }
     Ok(Some(found.into_iter().map(|(_, real)| real).collect()))

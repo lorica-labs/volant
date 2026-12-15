@@ -283,63 +283,63 @@ fn escape_tree() -> tempfile::TempDir {
     "tasks",
     "../../../outside_tasks",
     Err(
-        "Failed loading '{root}/roles/rr/tasks/../../../outside_tasks.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
+        "Failed loading ''{root}/roles/rr/tasks/../../../outside_tasks.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
     )
 )]
 #[case(
     "tasks",
     "../../../outside_tasks.yml",
     Err(
-        "Failed loading '{root}/roles/rr/tasks/../../../outside_tasks.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
+        "Failed loading ''{root}/roles/rr/tasks/../../../outside_tasks.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
     )
 )]
 #[case(
     "tasks",
     "{root}/outside_tasks",
     Err(
-        "Failed loading '{root}/outside_tasks.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
+        "Failed loading ''{root}/outside_tasks.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
     )
 )]
 #[case(
     "tasks",
     "../vars/main",
     Err(
-        "Failed loading '{root}/roles/rr/tasks/../vars/main.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
+        "Failed loading ''{root}/roles/rr/tasks/../vars/main.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
     )
 )]
 #[case(
     "vars",
     "../../../outside_vars",
     Err(
-        "Failed loading '{root}/roles/rr/vars/../../../outside_vars.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
+        "Failed loading ''{root}/roles/rr/vars/../../../outside_vars.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
     )
 )]
 #[case(
     "vars",
     "{root}/outside_vars",
     Err(
-        "Failed loading '{root}/outside_vars.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
+        "Failed loading ''{root}/outside_vars.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
     )
 )]
 #[case(
     "vars",
     "../tasks/main",
     Err(
-        "Failed loading '{root}/roles/rr/vars/../tasks/main.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
+        "Failed loading ''{root}/roles/rr/vars/../tasks/main.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
     )
 )]
 #[case(
     "defaults",
     "../../../outside_vars",
     Err(
-        "Failed loading '{root}/roles/rr/defaults/../../../outside_vars.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/defaults'"
+        "Failed loading ''{root}/roles/rr/defaults/../../../outside_vars.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/defaults'"
     )
 )]
 #[case(
     "handlers",
     "../../../outside_tasks",
     Err(
-        "Failed loading '{root}/roles/rr/handlers/../../../outside_tasks.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/handlers'"
+        "Failed loading ''{root}/roles/rr/handlers/../../../outside_tasks.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/handlers'"
     )
 )]
 // Variables: a name, a name with its extension, a directory read whole, and a name that comes back

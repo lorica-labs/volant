@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `lookup('first_found')`: the first of a list of files that exists, with Ansible's search rules.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
 use minijinja::value::{Kwargs, ValueKind};
@@ -10,9 +11,9 @@ use super::{invalid, search_path, text_of};
 
 /// `lookup('first_found', ...)`, `plugins/lookup/first_found.py`: every term, a name, a list of
 /// names or a `{files, paths}` mapping, becomes a list of candidates, and each candidate is
-/// tried against each entry of `ansible_search_path` as it is written. Measured on ansible-core
-/// 2.19.12 in a role holding `files/second.txt`: `second.txt` is not found and
-/// `files/second.txt` is, so nothing adds `files/` or `templates/` of its own accord.
+/// tried in each entry of `ansible_search_path`, under the directory [`InAction`] chose, then in
+/// the entry itself. Measured on ansible-core 2.22.1: `lookup('first_found')` searches that
+/// directory as `with_first_found` does.
 pub(super) fn first_found(
     state: &State,
     terms: &[Value],
@@ -33,11 +34,9 @@ pub(super) fn first_found(
         candidates_of(term, &mut candidates, &mut options)?;
     }
     let search = search_path(state, base_dir);
-    let subdir = state
-        .lookup(WITH_SUBDIR)
-        .and_then(|v| v.as_str().map(str::to_string));
+    let subdir = SUBDIR.get();
     for name in &candidates {
-        if let Some(found) = relative_stack(&search, subdir.as_deref(), name)
+        if let Some(found) = relative_stack(&search, Some(subdir), name)
             .into_iter()
             .find(|p| p.exists())
         {
@@ -50,14 +49,37 @@ pub(super) fn first_found(
     Err(invalid("No file was found when using first_found."))
 }
 
-/// The directory `with_first_found` searches in each entry before the entry itself, which the
-/// task executor sets when it runs the lookup for a `with_first_found` loop and nothing else
-/// does: a plain `lookup('first_found')` searches no subdirectory. Two colons cannot appear in a
-/// Jinja identifier, so no template can read or write it. `executor/prepare.rs` writes the same
-/// literal.
-pub(super) const WITH_SUBDIR: &str = "volant::first_found_subdir";
+thread_local! {
+    /// The directory `first_found` searches in each entry before the entry itself, which the
+    /// action of the task being prepared chooses.
+    static SUBDIR: Cell<&'static str> = const { Cell::new(FILES) };
+}
 
-/// `DataLoader.path_dwim_relative_stack` for one name, as ansible-core 2.19.12's `first_found`
+const FILES: &str = "files";
+
+/// Makes `first_found` search as it does in a task of `action` until dropped, which puts back
+/// what was there before: `templates/` when the action's name as written holds `template`,
+/// `vars/` when it holds `var`, else `files/`, which is also the directory outside of a task.
+#[must_use]
+pub(crate) struct InAction(&'static str);
+
+impl InAction {
+    pub(crate) fn enter(action: &str) -> Self {
+        let subdir = [("template", "templates"), ("var", "vars")]
+            .into_iter()
+            .find(|(word, _)| action.contains(word))
+            .map_or(FILES, |(_, subdir)| subdir);
+        InAction(SUBDIR.replace(subdir))
+    }
+}
+
+impl Drop for InAction {
+    fn drop(&mut self) {
+        SUBDIR.set(self.0);
+    }
+}
+
+/// `DataLoader.path_dwim_relative_stack` for one name, as ansible-core's `first_found`
 /// calls it (`first_found.py`, `find_file_in_search_path(variables, subdir, fn)`): each search
 /// entry's `<subdir>/<name>`, unless the name already starts with that directory, before the
 /// entry's own `<name>`. An absolute name is itself whatever it is joined to.

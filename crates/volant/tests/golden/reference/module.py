@@ -976,6 +976,8 @@ def _record(only):
                 raise Failed(f"still on this machine after the {play['name']} cases: {', '.join(left)}; remove by hand")
         found.update(outcomes(json_report(result, f"the {play['name']} cases")))
 
+    with open(os.path.join(DESTINATION, "index.json"), encoding="utf-8") as f:
+        recorded = json.load(f)
     results = {}
     wrong = []
     for name, spec in index.items():
@@ -999,7 +1001,11 @@ def _record(only):
             status = result.get("status")
             if isinstance(status, dict) and status:
                 # From the full `status`, before it is cut down: the live comparison meets every key.
-                spec["volatile"] += [f"status.{key}" for key in sorted(status) if LIVE_STATUS.search(key)]
+                # The keys an earlier record found stay: an older systemd has fewer of them, and a unit
+                # that never stopped has no time for it.
+                kept = [path for path in recorded.get(name, {}).get("volatile", ()) if path.startswith("status.")]
+                live = [f"status.{key}" for key in status if LIVE_STATUS.search(key)]
+                spec["volatile"] += sorted({*kept, *live})
                 spec["unordered"] = [f"status.{key}" for key in sorted(status) if SET_STATUS.search(key)]
                 spec["patterns"].update(
                     {
@@ -1050,8 +1056,6 @@ def _record(only):
     if asked:
         # The entries of the cases kept as they are, with what an earlier record derived from their
         # results (the volatile and unordered paths of a `status`).
-        with open(os.path.join(DESTINATION, "index.json"), encoding="utf-8") as f:
-            recorded = json.load(f)
         for name in index.keys() - cases:
             if name not in recorded:
                 raise Failed(f"{name} has no recording to keep: record the whole kind first")

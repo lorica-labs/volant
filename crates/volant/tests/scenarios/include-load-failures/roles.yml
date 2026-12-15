@@ -1,0 +1,14 @@
+- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - include_role: {name: r, rescuable: false}
+    - import_role: {name: r, rescuable: false}
+    - block:
+        - include_role: {name: nope, rescuable: true}
+      rescue:
+        - debug: msg=rescued
+    - block:
+        - include_role: {name: r, tasks_from: nope}
+      rescue:
+        - debug: msg=rescued

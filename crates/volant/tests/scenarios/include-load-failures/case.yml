@@ -1,0 +1,10 @@
+# What an include that cannot be loaded prints and how the run goes on, and the `rescuable` option
+# ansible-core 2.21 gave `include_role`: false ends the run, true is the default.
+needs: [ansible-core]
+stderr: true
+runs:
+  - args: [-i, "localhost,", files.yml]
+  - args: [-i, "localhost,", roles.yml]
+  - args: [-i, "localhost,", missing-role.yml]
+  - args: [-i, "localhost,", missing-file.yml]
+  - args: [-i, "localhost,", import-true.yml]

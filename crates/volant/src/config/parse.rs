@@ -197,7 +197,8 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             super::docker::chroot_ini(&mut config.plugins.chroot, key.trim(), value, origin)?;
         }
         if section == "paramiko_connection" {
-            super::paramiko::ini(&mut config.plugins.paramiko, key.trim(), value, origin)?;
+            // ansible-core 2.21 removed the section, so an invalid value in it stops nothing.
+            let _ = super::paramiko::ini(&mut config.plugins.paramiko, key.trim(), value, origin);
         }
         if section == "ssh_connection" && key.trim() == "timeout" {
             config.plugins.paramiko.ssh_timeout = Some(super::paramiko::seconds(origin, value)?);
@@ -312,6 +313,8 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             | "callback_plugins"
             | "bin_ansible_callbacks"
             | "callback_format_pretty"
+            | "callback_result_indentation"
+            | "callback_result_yaml_line_width"
             | "json_indent" => {
                 super::callbacks::ini(&mut config.callbacks, key.trim(), value, origin, base)?;
             }

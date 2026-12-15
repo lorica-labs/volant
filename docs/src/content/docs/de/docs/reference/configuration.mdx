@@ -117,11 +117,15 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 </Option>
 
 <Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
-  Gibt die `skipping:`-Zeilen aus. Mit `False` fehlen sie, und ebenso das Banner eines Tasks, den jeder Host übersprungen hat: Ein Banner wartet auf die erste Zeile seines Tasks, die angezeigt wird. Die Zusammenfassung zählt die übersprungenen Tasks weiterhin. Wie in Ansible gelten `y`, `yes`, `on`, `true`, `t` und `1` in jeder Schreibweise als wahr und jedes andere Wort als falsch.
+  Gibt die `skipping:`-Zeilen aus. Mit `False` fehlen sie, und ebenso das Banner eines Tasks, den jeder Host übersprungen hat: Ein Banner wartet auf die erste Zeile seines Tasks, die angezeigt wird. Die Zusammenfassung zählt die übersprungenen Tasks weiterhin. Wie in Ansible gelten `y`, `yes`, `on`, `true`, `t` und `1` in jeder Schreibweise als wahr und jedes andere Wort als falsch. Die Extra-Variable `ansible_display_skipped_hosts` (`-e`) hat Vorrang vor beiden; an anderer Stelle gesetzt, bewirkt sie nichts.
 </Option>
 
 <Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
   Gibt die `ok:`-Zeilen aus. Mit `False` fehlen sie, und ebenso das Banner eines Tasks, dessen Hosts alle `ok` meldeten. Die Zeilen `changed:`, `failed:` und `included:` bleiben. Wird wie `display_skipped_hosts` gelesen.
+</Option>
+
+<Option name="display_included_hosts" id="defaults-display-included-hosts" default="true" env="ANSIBLE_DISPLAY_INCLUDED_HOSTS">
+  Gibt die `included:`-Zeilen aus. Mit `False` fehlen sie, das Banner des Includes bleibt. Wird wie `display_skipped_hosts` gelesen.
 </Option>
 
 <Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
@@ -242,6 +246,14 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 
 <Option name="callback_format_pretty" id="defaults-callback-format-pretty" env="ANSIBLE_CALLBACK_FORMAT_PRETTY">
   Das `pretty_results` von `default` und `minimal`. Nicht gesetzt, wird ein JSON-Ergebnis nur bei `debug`, `assert` und ab `-vvv` eingerückt, und ein YAML-Ergebnis ist hübsch. Eingeschaltet, wird jedes Ergebnis um vier Leerzeichen eingerückt. Ausgeschaltet, keines, auch kein `debug`. Hübsches YAML schreibt `stdout_lines` und `stderr_lines` als `<omitted>` neben ihren Text, verschachtelt um vier Leerzeichen und entfernt die Leerzeichen und Tabs am Ende eines Textblocks, damit er ein Block bleibt; nicht hübsches YAML lässt jeden Wert, wie er ist, und verschachtelt um zwei. Ein Wort, das kein Boolean ist, gilt als ausgeschaltet.
+</Option>
+
+<Option name="callback_result_indentation" id="defaults-callback-result-indentation" default="4" env="ANSIBLE_CALLBACK_RESULT_INDENTATION">
+  Die Leerzeichen einer Ebene in einem eingerückten Ergebnis von `default`, für JSON und YAML. YAML verschachtelt von 2 bis 9 um diese Zahl, sonst um zwei. `minimal` nutzt für JSON und YAML immer vier. Ein Wert, der keine ganze Zahl ist, beendet den Lauf vor dem ersten Play mit Exit-Code 5.
+</Option>
+
+<Option name="callback_result_yaml_line_width" id="defaults-callback-result-yaml-line-width" default="default" env="ANSIBLE_CALLBACK_YAML_LINE_WIDTH">
+  Wo `default` und `minimal` eine lange YAML-Zeile umbrechen: `default` bei 80 Spalten, `no-break` nirgends, `terminal-width` bei der Breite der Banner. Jeder andere Wert beendet den Lauf vor dem ersten Play mit Exit-Code 5.
 </Option>
 
 <Option name="json_indent" id="defaults-json-indent" default="4" env="ANSIBLE_JSON_INDENT">
@@ -434,7 +446,7 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 
 Diese Einstellungen von ansible-core ändern hier nichts.
 
-- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` und `[jinja2] dont_type_filters` sind veraltet und bewirken nichts. Volant warnt wie ansible-core, sobald sie gesetzt sind, ebenso bei den anderen Einstellungen, die ansible-core als veraltet markiert: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed`, `[persistent_connection] ansible_connection_path`, `[selinux] libvirt_lxc_noseclabel`, `[paramiko_connection] host_key_auto_add`, `[paramiko_connection] look_for_keys` und ihren Umgebungsvariablen.
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` und `[jinja2] dont_type_filters` sind veraltet und bewirken nichts. Volant warnt wie ansible-core, sobald sie gesetzt sind, ebenso bei den anderen Einstellungen, die ansible-core als veraltet markiert: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed` und ihren Umgebungsvariablen.
 - `action_warnings` und `system_warnings`: ansible-core 2.19.12 gab auch mit abgeschalteten Einstellungen dieselben Modul- und Inventarwarnungen aus.
 - `allow_embedded_templates`, `invalid_task_attribute_failed` und `playbook_vars_root`: ansible-core 2.19.12 lieferte mit geänderten Werten dasselbe Ergebnis, bei einem Template in einer Zeichenkette, einem unbekannten Play-Schlüsselwort und einem importierten Playbook.
 - `agnostic_become_prompt` ändert den Text der `sudo`-Eingabeaufforderung, und Volant setzt seinen eigenen.

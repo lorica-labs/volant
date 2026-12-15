@@ -101,13 +101,13 @@ fn lines(text: &str) -> Value {
 /// `start`, `end` and `delta` null because nothing ran.
 fn not_run(cmd: Value, msg: String, stdout: String) -> TaskResult {
     let mut result = Map::new();
+    result.insert("stdout".into(), json!(stdout));
+    result.insert("stderr".into(), json!(""));
+    result.insert("rc".into(), json!(0));
     result.insert("cmd".into(), cmd);
     for key in ["start", "end", "delta"] {
         result.insert(key.into(), Value::Null);
     }
-    result.insert("rc".into(), json!(0));
-    result.insert("stdout".into(), json!(stdout));
-    result.insert("stderr".into(), json!(""));
     result.insert("stdout_lines".into(), lines(&stdout));
     result.insert("stderr_lines".into(), json!([]));
     result.insert("changed".into(), json!(false));

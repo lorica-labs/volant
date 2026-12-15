@@ -117,7 +117,9 @@ pub(super) fn render_fields(
                 "false_condition".into(),
                 super::item::false_condition(condition),
             );
-            skipped = Some(TaskResult(r));
+            let mut r = TaskResult(r);
+            super::mark_unread(task, None, &mut r);
+            skipped = Some(r);
             break;
         }
     }

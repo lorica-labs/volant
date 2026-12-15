@@ -13,6 +13,7 @@ use super::super::{Kind, Step, Sub, is_gone};
 use super::helpers::{command_reply, failure_or, plain_path, raw};
 use super::{Bridged, Pending};
 use crate::bridge::{Ask, BridgeError, Reply, TmpOp};
+use crate::executor::PARSED_KEY;
 
 /// `step` as the connection user, as the reference's connection does what a plugin asks of it.
 fn plain(step: Step) -> Step {
@@ -197,7 +198,13 @@ impl Bridged {
             }
             Pending::Module => {
                 self.stale = false;
-                Reply::Value(Value::from(result.0))
+                let mut result = result.0;
+                // The plugin reads the key as `_execute_module` names it, and may keep the
+                // module's result inside its own.
+                if let Some(parsed) = result.shift_remove(PARSED_KEY) {
+                    result.insert("ansible_parsed".into(), parsed);
+                }
+                Reply::Value(Value::from(result))
             }
             Pending::Command => command_reply(&result),
             Pending::PutFile => failure_or(&result, Value::Null),
@@ -257,9 +264,17 @@ impl Bridged {
                 .into_iter()
                 .filter(|key| map.get(*key).is_some_and(|v| v != &Value::Bool(false)))
                 .collect();
-                let deprecation = map.get(crate::executor::DEPRECATION_TEXT).cloned();
-                // The error that gathers others, which the error block frames: see `settle_failure`.
-                let cause = map.get("_volant_cause").cloned();
+                // The helper's own keys: the text the driver shows after the task's warnings, the
+                // error that gathers others, which the error block frames (see `settle_failure`),
+                // and the variables the plugin gave its host.
+                let kept: Vec<(String, Value)> = [
+                    crate::executor::DEPRECATION_TEXT,
+                    "_volant_cause",
+                    crate::executor::HOST_VARIABLES_KEY,
+                ]
+                .into_iter()
+                .filter_map(|key| Some((key.to_string(), map.get(key)?.clone())))
+                .collect();
                 // What `Display` said over a link the helper owns, which the driver shows.
                 let display = map.get("_volant_display").cloned();
                 // Over a link the helper owns, ansible-core discovered the interpreter itself and
@@ -277,21 +292,16 @@ impl Bridged {
                     .unwrap_or_default();
                 let mut result = TaskResult(Arc::unwrap_or_clone(map));
                 crate::executor::drop_internal_keys(&mut result);
+                if let Some(parsed) = result.0.shift_remove("ansible_parsed") {
+                    result.0.insert(PARSED_KEY.into(), parsed);
+                }
                 if let Some(Value::Object(facts)) = result.0.get_mut("ansible_facts") {
                     Arc::make_mut(facts).extend(discovered);
                 }
                 for key in raised {
                     result.0.insert(key.into(), Value::Bool(true));
                 }
-                // The helper's own key, which the driver shows after the task's warnings.
-                if let Some(text) = deprecation {
-                    result
-                        .0
-                        .insert(crate::executor::DEPRECATION_TEXT.into(), text);
-                }
-                if let Some(cause) = cause {
-                    result.0.insert("_volant_cause".into(), cause);
-                }
+                result.0.extend(kept);
                 if let Some(display) = display {
                     result.0.insert("_volant_display".into(), display);
                 }

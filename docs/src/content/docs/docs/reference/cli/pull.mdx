@@ -16,11 +16,11 @@ volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-
 
 1. `-U` names the repository and `-d` the directory it is checked out to. The default directory is `~/.ansible/pull/<fqdn>` (`$ANSIBLE_HOME/pull/<fqdn>`), where `<fqdn>` is the machine's fully qualified name. A relative `-d` is made absolute.
 2. The command prints `Starting Ansible Pull at <date and time>`, then its own command line.
-3. The checkout clones the repository, or fetches it and updates the working tree, as the `git` module does with `depth=1`. The clone is shallow unless `--full` is given, and ends on the branch, tag or commit that `-C` names. The result is printed as `ansible -m git` prints it: `localhost | CHANGED => {...}` with `before` and `after`, or `SUCCESS` when nothing changed. A failure prints the `[ERROR]` block and `FAILED!`, and the command exits 2. Local changes to tracked files make the checkout fail unless `--clean` is given.
+3. The checkout clones the repository, or fetches it and updates the working tree, as the `git` module does with `depth=1`. The clone is shallow unless `--full` is given, and ends on the branch, tag or commit that `-C` names. The result is printed as `ansible -m git` prints it: `localhost | CHANGED => {...}` with `before` and `after`, or `SUCCESS` when nothing changed. A failure prints the `[ERROR]` block and `FAILED!`, and the command exits 2. Local changes to tracked files make the checkout fail unless `--clean` is given. So do local commits when `-C` names a branch whose remote does not have them.
 4. The playbook is chosen. Each playbook named on the command line is looked up in the checkout. With none named, the first of `<fqdn>.yml`, `<hostname>.yml` and `local.yml` that exists is used. When nothing is found, the command warns about each missing file and exits 5 with `Could not find a playbook to run.`
 5. The playbook runs from the checkout as `ansible-playbook -c local`. It is limited to `localhost`, the machine's names and `127.0.0.1`, or to `-l` when given. Each `-i` source that exists in the checkout, or that holds a comma, is passed on. The exit code is the playbook's.
 
-Both steps write to standard output, warnings and errors included, because `ansible-pull` copies them there. The command's own warnings, for `-f` and for a missing playbook, go to standard error.
+The results and the error blocks go to standard output. The warnings of both steps go to standard error, with the command's own for `-f` and for a missing playbook.
 
 ## Options
 
@@ -48,5 +48,4 @@ Both steps write to standard output, warnings and errors included, because `ansi
 - The checkout runs once, on `localhost`. When an `-i` file exists before the checkout and lists this machine under its own name, `ansible-pull` also runs the checkout on that host.
 - With `-i`, the reference's checkout result also holds `ansible_facts.discovered_interpreter_python`, with a warning about the interpreter it found. The native checkout starts no Python, so neither is printed.
 - The fully qualified name comes from resolving the machine's name, then its address. When the canonical name has no dot and one of its aliases does, Python's `socket.getfqdn()` takes the alias and Volant does not.
-- With `-v`, the line about the configuration file comes before the checkout's warnings. On a pipe, the reference's order depends on timing.
 - `--purge` reports a directory it cannot remove with the operating system's wording of the error.

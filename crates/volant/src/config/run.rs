@@ -30,6 +30,8 @@ pub struct Run {
     pub task_timeout: u64,
     /// `[defaults] inject_facts_as_vars`: whether gathered facts also answer as `ansible_<name>`.
     pub inject_facts: bool,
+    /// Whether `inject_facts` is the default, which no file or variable set.
+    pub inject_facts_default: bool,
     /// `[defaults] any_errors_fatal`: the default of the play keyword.
     pub any_errors_fatal: bool,
     /// `[defaults] error_on_missing_handler`: whether a `notify` naming no handler fails the task.
@@ -57,6 +59,7 @@ impl Default for Run {
         Self {
             task_timeout: 0,
             inject_facts: true,
+            inject_facts_default: true,
             any_errors_fatal: false,
             error_on_missing_handler: true,
             host_pattern_mismatch: Mismatch::Warning,
@@ -109,6 +112,7 @@ impl Run {
             ("defaults", "task_timeout") => self.set_timeout(value, origin)?,
             ("defaults", "inject_facts_as_vars") => {
                 self.inject_facts = boolean("INJECT_FACTS_AS_VARS", origin, value)?;
+                self.inject_facts_default = false;
             }
             ("defaults", "any_errors_fatal") => {
                 self.any_errors_fatal = boolean("ANY_ERRORS_FATAL", origin, value)?;
@@ -189,6 +193,9 @@ impl Run {
                 *flag = boolean(setting, &origin, &value)?;
             }
         }
+        if var("ANSIBLE_INJECT_FACT_VARS").is_some() {
+            self.inject_facts_default = false;
+        }
         if let Some((value, _)) = var("ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH") {
             self.collections_mismatch_error = value.trim() == "error";
         }
@@ -198,6 +205,7 @@ impl Run {
         if let Ok(value) = std::env::var("ANSIBLE_RETRY_FILES_SAVE_PATH") {
             self.set_path(&value, &std::env::current_dir().unwrap_or_default());
         }
+        crate::template::set_facts_deprecated(self.inject_facts && self.inject_facts_default);
         *CURRENT.write().expect("run settings lock") = Some(self.clone());
         Ok(())
     }

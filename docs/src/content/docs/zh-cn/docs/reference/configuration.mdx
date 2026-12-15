@@ -193,7 +193,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
-  关闭后，收集到的事实只在 `ansible_facts` 下。`ansible_os_family` 这种形式不再是变量；`ansible_local` 仍是变量，`set_fact` 也仍会写入给定的名字。
+  关闭后，收集到的事实只在 `ansible_facts` 下。`ansible_os_family` 这种形式不再是变量；`ansible_local` 仍是变量，`set_fact` 也仍会写入给定的名字。保持默认值时，按顶层名字读取事实的模板会在该值所在位置打印 ansible-core 2.22 的弃用警告；显式设置该选项（任一值）即可消除。
 </Option>
 
 <Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">

@@ -193,7 +193,7 @@ Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, 
 </Option>
 
 <Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
-  Désactivé, les faits collectés ne se trouvent que sous `ansible_facts`. La forme `ansible_os_family` n'est plus une variable ; `ansible_local` en reste une, et `set_fact` écrit toujours les noms qu'on lui donne.
+  Désactivé, les faits collectés ne se trouvent que sous `ansible_facts`. La forme `ansible_os_family` n'est plus une variable ; `ansible_local` en reste une, et `set_fact` écrit toujours les noms qu'on lui donne. Laissé à sa valeur par défaut, un modèle qui lit un fait sous son nom de premier niveau affiche l'avertissement d'obsolescence d'ansible-core 2.22 là où la valeur est écrite ; fixer l'option, à l'une ou l'autre valeur, le fait taire.
 </Option>
 
 <Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">

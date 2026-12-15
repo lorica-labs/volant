@@ -192,7 +192,7 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
-  With it off, gathered facts are only under `ansible_facts`. The `ansible_os_family` form is no longer a variable; `ansible_local` still is, and `set_fact` still writes the names it is given.
+  With it off, gathered facts are only under `ansible_facts`. The `ansible_os_family` form is no longer a variable; `ansible_local` still is, and `set_fact` still writes the names it is given. Left at its default, a template that reads a fact under its top-level name prints the deprecation warning of ansible-core 2.22 where the value is written; setting the option, to either value, silences it.
 </Option>
 
 <Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">

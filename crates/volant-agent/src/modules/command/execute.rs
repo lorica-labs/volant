@@ -476,20 +476,21 @@ pub(crate) fn execute(
         stderr.push_str("\r\n");
     }
 
+    // In the module's order, which a play iterating over the result sees.
     let mut result = Map::new();
-    result.insert("cmd".into(), display);
-    result.insert("rc".into(), json!(rc));
     let (stdout_lines, stderr_lines) = (lines(&stdout), lines(&stderr));
     // Moved in: `json!` would copy each output.
     result.insert("stdout".into(), Value::String(stdout));
     result.insert("stderr".into(), Value::String(stderr));
-    result.insert("stdout_lines".into(), stdout_lines);
-    result.insert("stderr_lines".into(), stderr_lines);
+    result.insert("rc".into(), json!(rc));
+    result.insert("cmd".into(), display);
     result.insert("start".into(), json!(start));
     // Read before `end`, which may start a process to learn the task's zone.
     let delta = clock::delta(started.elapsed());
     result.insert("end".into(), json!(clock::now(tz)));
     result.insert("delta".into(), json!(delta));
+    result.insert("stdout_lines".into(), stdout_lines);
+    result.insert("stderr_lines".into(), stderr_lines);
     result.insert("changed".into(), json!(true));
     result.insert("msg".into(), json!(if rc == 0 { "" } else { NON_ZERO }));
     if rc != 0 {

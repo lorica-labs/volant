@@ -33,10 +33,9 @@ use super::register::registered_value;
 /// each caller: a caller that forgets it writes nothing instead of writing under an empty name.
 ///
 /// `warnings` are the ones [`super::register::take_warnings`] took off the results. Measured on ansible-core
-/// 2.19.12 with a module calling `module.warn`: the registered result keeps them in `warnings`,
-/// and a loop's keeps every item's there, in item order, with none left on the items
-/// (`TaskExecutor._run_loop` gathers them, `_execute` puts back what its warning context
-/// captured). A `pause` with no terminal to ask at registers its warning too.
+/// 2.22.1 with a module calling `module.warn`: the registered result keeps them in `warnings`,
+/// and a loop's keeps every item's there, in item order, beside those each item keeps. A `pause`
+/// with no terminal to ask at registers its warning too.
 pub(in crate::executor) fn record_registered(
     vars: &mut VarStore,
     task: &PlayTask,
@@ -53,18 +52,12 @@ pub(in crate::executor) fn record_registered(
     // deletes the top-level key, and only that one: a loop's items keep theirs), so a playbook
     // reading `r.invocation` fails there. `-vvv` still shows it, from the result itself.
     if let Value::Object(map) = &mut value {
-        Arc::make_mut(map).swap_remove("invocation");
-        // A deprecation's text is only shown: the result keeps it in `deprecations`. A shown
-        // text with a NUL in it registers what follows the NUL.
-        let warnings: Vec<&str> = warnings
-            .iter()
-            .filter_map(|w| match w.strip_prefix(crate::render::RAW_WARNING) {
-                Some(raw) => raw.split_once('\0').map(|(_, kept)| kept),
-                None => Some(w.as_str()),
-            })
-            .collect();
+        Arc::make_mut(map).shift_remove("invocation");
+        let warnings = super::register::registered_warnings(warnings);
         if !warnings.is_empty() {
-            Arc::make_mut(map).insert("warnings".into(), json!(warnings));
+            let map = Arc::make_mut(map);
+            map.insert("warnings".into(), json!(warnings));
+            super::export_order(map, None);
         }
     }
     let tree = super::register::with_masks(&value, tree);

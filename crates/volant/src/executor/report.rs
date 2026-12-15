@@ -405,6 +405,7 @@ fn aggregate(
 pub(super) fn without_error(r: &TaskResult) -> TaskResult {
     let mut r = r.clone();
     strip_error(&mut r);
+    crate::executor::run::export_order(&mut r.0, None);
     r
 }
 
@@ -416,6 +417,9 @@ pub(super) fn strip_error(r: &mut TaskResult) {
     if let Some(parsed) = r.0.swap_remove(crate::executor::run::PARSED_KEY) {
         r.0.insert("ansible_parsed".into(), parsed);
     }
+    if let Some(warnings) = r.0.swap_remove(crate::executor::run::WARNINGS_KEY) {
+        r.0.insert("warnings".into(), warnings);
+    }
     // `changed` and `failed` are always exported to what is registered, a skip's included.
     r.0.entry("changed".into()).or_insert(Value::Bool(false));
     r.0.entry("failed".into()).or_insert(Value::Bool(false));
@@ -423,11 +427,6 @@ pub(super) fn strip_error(r: &mut TaskResult) {
         !k.starts_with("_ansible_")
             && (!k.starts_with("_volant_") || k == crate::template::unknown::CENSORED)
     });
-    // `strip_internal_keys` goes all the way down: measured on ansible-core 2.19.12, a registered
-    // `gather_facts` result holds no `_ansible_facts_gathered` in its `ansible_facts`.
-    for value in r.0.values_mut() {
-        crate::vars::strip_internal_keys(value);
-    }
 }
 
 /// The keys the reference adds to a loop item's result: the item under the loop's variable name,

@@ -13,6 +13,7 @@ use super::super::{Kind, Step, Sub, is_gone};
 use super::helpers::{command_reply, failure_or, plain_path, raw};
 use super::{Bridged, Pending};
 use crate::bridge::{Ask, BridgeError, Reply, TmpOp};
+use crate::executor::PARSED_KEY;
 
 /// `step` as the connection user, as the reference's connection does what a plugin asks of it.
 fn plain(step: Step) -> Step {
@@ -197,7 +198,13 @@ impl Bridged {
             }
             Pending::Module => {
                 self.stale = false;
-                Reply::Value(Value::from(result.0))
+                let mut result = result.0;
+                // The plugin reads the key as `_execute_module` names it, and may keep the
+                // module's result inside its own.
+                if let Some(parsed) = result.shift_remove(PARSED_KEY) {
+                    result.insert("ansible_parsed".into(), parsed);
+                }
+                Reply::Value(Value::from(result))
             }
             Pending::Command => command_reply(&result),
             Pending::PutFile => failure_or(&result, Value::Null),
@@ -285,6 +292,9 @@ impl Bridged {
                     .unwrap_or_default();
                 let mut result = TaskResult(Arc::unwrap_or_clone(map));
                 crate::executor::drop_internal_keys(&mut result);
+                if let Some(parsed) = result.0.shift_remove("ansible_parsed") {
+                    result.0.insert(PARSED_KEY.into(), parsed);
+                }
                 if let Some(Value::Object(facts)) = result.0.get_mut("ansible_facts") {
                     Arc::make_mut(facts).extend(discovered);
                 }

@@ -2645,6 +2645,9 @@ fn run_probe_env(
 #[case::default(&[], 3)]
 #[case::set_to_the_default(&[("ANSIBLE_INJECT_FACT_VARS", "true")], 0)]
 fn a_fact_read_at_the_top_level_is_deprecated(#[case] envs: &[(&str, &str)], #[case] said: usize) {
+    let Some(python) = python::reference_python().map(|p| p.display().to_string()) else {
+        return;
+    };
     let dir = probe_dir(&format!("injected-facts-{said}"));
     let body = "- hosts: localhost
   connection: local
@@ -2657,7 +2660,8 @@ fn a_fact_read_at_the_top_level_is_deprecated(#[case] envs: &[(&str, &str)], #[c
     - debug: msg=\"{{ ansible_facts.system }}\"
       when: ansible_system is defined
 ";
-    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, envs);
+    let envs = [envs, &[("VOLANT_PYTHON", python.as_str())]].concat();
+    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, &envs);
     assert_eq!(code, 0, "{text}");
     let notice = "INJECT_FACTS_AS_VARS default to `True` is deprecated";
     assert_eq!(text.matches(notice).count(), said, "{text}");

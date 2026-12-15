@@ -1,5 +1,5 @@
 ---
-sourceHash: dff9e18f524a
+sourceHash: 603fc714c6f4
 title: 我的 playbook 能运行吗？
 description: 几秒钟内对照当前版本检查现有的 Ansible 项目，不接触任何主机。
 ---
@@ -109,6 +109,9 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 |---|---|
 | 失败的带 `no_log: true` 的 task | 这是有意为之。Volant 打印 `[ERROR]: Task failed: Action failed: <error censored due to no log>`，不打印失败原因的其他内容。ansible-core 2.19.12 会打印原因：`[ERROR]: Task failed: Action failed: <the msg of fail or assert>`、模块的错误，以及 `<<< caused by >>>` 块。这些文字可能包含机密，例如点出密码的 `fail` 的 `msg`。[安全策略](https://github.com/lorica-labs/volant/blob/main/SECURITY.md)把在 ansible-core 里被 `no_log` 隐藏、却进入日志或终端的机密算作漏洞，所以 Volant 把它隐藏起来。`fatal:` 行、已注册的结果和汇总在两者中相同。要读到原因，请去掉 `no_log` 再运行这个 task。 |
 | 带 `no_log: true` 的 task 发出的警告 | 这是有意为之。模块或 action 返回的警告，Volant 打印为 `[WARNING]: the output has been hidden due to the fact that 'no_log: true' was specified for this result`。ansible-core 2.19.12 原样打印这条警告，而模块可能在警告里引用某个值，例如它收到的密码。Volant 自己写的、关于这次运行本身的警告会完整打印。要读到警告，请去掉 `no_log` 再运行这个 task。 |
+| 模块创建了 `/root/.ansible/tmp` 的警告 | 在新主机上，ansible-core 2.19.12 会在第一个以 root 运行且需要临时目录的模块处打印 `[WARNING]: Module remote_tmp /root/.ansible/tmp did not exist and was created with a mode of 0700...`。在测量过的 play 里，Volant 在同一个 task 处打印它，但并非每个 role 都如此：`become` 下的 geerlingguy.apache 会在 `Configure Apache.` 处从 ansible-core 得到它，而 Volant 从不打印。 |
+| `become` task 启动的进程里的 `SUDO_COMMAND` | Volant 通过 `sudo` 启动它的 agent，所以这个变量里是 agent 的整行启动命令。ansible-core 2.19.12 里是 `/bin/sh -c echo BECOME-SUCCESS-<id> ; /usr/bin/python3`。`ansible.posix.at` 在 `become` 下排入的作业会把这个变量保存在 spool 文件里，Volant 下该文件约 3.9 KB，ansible-core 下为 670 字节。 |
+| `--check` 下尚不存在的 `become_user` | 两者中该 task 都以退出码 2 失败。Volant 报 `sudo: unknown user <name>`。ansible-core 2.19.12 报 `Module result deserialization failed: No start of json char found`，例如在新主机上运行 geerlingguy.postgresql 的 `Ensure PostgreSQL database is initialized` 时。 |
 | SIGTERM | 这是有意为之。Volant 会干净地停止：取消正在运行的 task，删除存放连接密码的目录，打印汇总，并以退出码 99 退出，与 Ctrl-C 的处理相同。`ansible-playbook` 不捕获 SIGTERM，它会立刻以退出码 143 终止，并且不打印汇总。在 `command: sleep` 运行期间用 `kill -TERM` 测得：Volant 下是 99，ansible-core 2.19.12 下是 143。 |
 | `_ansible_ansiballz_pydevd_config` | 这是有意为之。会被忽略。ansible-core 把这个设置留给自己使用：它把调试器附加到模块包装器上。Volant 用自己的运行器执行 Python 模块，其原生模块不需要 Python。 |
 | 很大的已注册结果，例如对数千个文件执行的 `find` | 在控制节点上占用略多的内存。Volant 保存一份结果，读取它的 task 会为模板引擎再构建一份，而 Python 直接读取对象本身。实测：对 6,000 个文件执行 `find`，3.2 MB 的 JSON，峰值 86 MB，之后的 task 通过 `hostvars` 读取时也是如此；ansible-core 2.19.12 为 71 MB。 |

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The variables a render read that the reference deprecates where they are read: `play_hosts`
-//! and, while `inject_facts_as_vars` keeps its default, a fact injected at the top level.
+//! The variables a render read that the reference deprecates where they are read: `play_hosts`,
+//! the `vars` dictionary and, while `inject_facts_as_vars` keeps its default, a fact injected at the top level.
 
 use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(super) const PLAY_HOSTS: u8 = 1;
 pub(super) const INJECTED_FACT: u8 = 2;
+pub(super) const VARS: u8 = 4;
 
 static FACTS_DEPRECATED: AtomicBool = AtomicBool::new(false);
 
@@ -39,6 +40,10 @@ impl Reads {
 
     pub fn injected_fact(self) -> bool {
         self.0 & INJECTED_FACT != 0
+    }
+
+    pub fn vars(self) -> bool {
+        self.0 & VARS != 0
     }
 }
 

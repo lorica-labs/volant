@@ -596,9 +596,13 @@ async fn a_pause_of_zero_seconds_waits_one() {
             .is_some_and(|s| s.starts_with("Paused for 1.") && s.ends_with(" seconds")),
         "{stdout}"
     );
+    assert_eq!(r.0.swap_remove("stdout_lines"), Some(json!([stdout])));
     assert_eq!(
         Value::from(r.0),
-        json!({"changed": false, "delta": 1, "echo": true, "rc": 0, "stderr": "", "user_input": ""})
+        json!({
+            "changed": false, "delta": 1, "echo": true, "rc": 0, "stderr": "", "stderr_lines": [],
+            "user_input": ""
+        })
     );
 }
 

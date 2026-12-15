@@ -447,8 +447,11 @@ pub(super) fn item_keys(
     result: &mut crate::value::Map<String, Value>,
     element: &Value,
 ) {
-    // An item a loop kept as bytes shows as its text, as the result of a template does.
-    result.insert(task.loop_var.clone(), crate::template::kept_text(element));
+    // An item a loop kept as bytes shows as its text, as the result of a template does. Measured on
+    // ansible-core 2.22.1: an item that is null has no key.
+    if !element.is_null() {
+        result.insert(task.loop_var.clone(), crate::template::kept_text(element));
+    }
     result.insert(
         "ansible_loop_var".into(),
         Value::from(task.loop_var.clone()),

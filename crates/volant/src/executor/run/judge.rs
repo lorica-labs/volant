@@ -321,9 +321,9 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
     {
         condition_failure(result, task, &condition);
     } else if result.failed() {
-        // `raw` is the reference's action plugin, whose failure is the action's own.
+        // These are the reference's action plugins, whose failure is the action's own.
         let local = volant_protocol::modules::local(&task.module).is_some()
-            || short_name(&task.module) == "raw";
+            || ["raw", "add_host", "group_by", "set_stats"].contains(&short_name(&task.module));
         // An error that gathers others is the action's own, measured with `gather_facts`.
         let grouped = cause
             .as_ref()

@@ -49,7 +49,7 @@ impl<'a> Package<'a> {
             .copied()
             .find(|m| *m != "setup" && *m == short_name(name))
         else {
-            return Step::Done(TaskResult::failed_with(format!(
+            return Step::Done(super::unarchive::raised(format!(
                 "Could not find a matching action for the \"{name}\" package manager."
             )));
         };

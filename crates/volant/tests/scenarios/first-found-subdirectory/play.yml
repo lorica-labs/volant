@@ -1,0 +1,18 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    found: "{{ lookup('first_found', ['nope.yml', 'one.yml']) }}"
+    short: "{{ found.split('/')[-2:] | join('/') }}"
+    out: "{{ playbook_dir }}/out"
+  tasks:
+    - debug: {var: short}
+    - debug: {msg: "{{ lookup('first_found', ['two.yml']) | basename }}"}
+    - include_vars: "{{ lookup('first_found', ['one.yml']) }}"
+    - debug: {var: who}
+    - include_vars: "{{ found }}"
+    - debug: {var: who}
+    - template: {src: "{{ found }}", dest: "{{ out }}"}
+    - debug: {msg: "{{ lookup('file', out) }}"}
+    - copy: {src: "{{ found }}", dest: "{{ out }}"}
+    - debug: {msg: "{{ lookup('file', out) }}"}
+    - include_role: {name: r}

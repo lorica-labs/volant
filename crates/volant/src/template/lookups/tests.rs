@@ -430,10 +430,10 @@ fn fileglob_answers_under_its_ansible_builtin_alias_too() {
     );
 }
 
-/// The five `first_found` lines measured on ansible-core 2.19.12 in a role holding
-/// `files/second.txt` and `templates/snip.j2`.
+/// The `first_found` lines measured on ansible-core 2.22.1 in a role holding `files/second.txt`
+/// and `templates/snip.j2`: a name is searched under the directory of the task's action first.
 #[test]
-fn first_found_tries_each_name_against_the_search_path_only() {
+fn first_found_searches_the_directory_of_the_action() {
     let role = Role::new();
     role.write("role/files/second.txt", "2")
         .write("role/templates/snip.j2", "x");
@@ -453,7 +453,8 @@ fn first_found_tries_each_name_against_the_search_path_only() {
             "{text}: {err}"
         );
     };
-    not_found("{{ lookup('first_found', ['nope.txt', 'second.txt']) }}");
+    let second = "{{ lookup('first_found', ['nope.txt', 'second.txt']) }}";
+    assert_eq!(r(second).unwrap(), json!(found));
     // A name with a directory is joined as written.
     let written = role.role().join("files/second.txt").display().to_string();
     assert_eq!(
@@ -465,7 +466,15 @@ fn first_found_tries_each_name_against_the_search_path_only() {
             .unwrap(),
         json!(found)
     );
-    not_found("{{ lookup('first_found', ['nope.j2', 'snip.j2']) }}");
+    let snip = "{{ lookup('first_found', ['nope.j2', 'snip.j2']) }}";
+    not_found(snip);
+    {
+        let _searching = crate::template::InAction::enter("ansible.builtin.template");
+        let template = role.role().join("templates").join("snip.j2");
+        assert_eq!(r(snip).unwrap(), json!(template.display().to_string()));
+        not_found(second);
+    }
+    not_found(snip);
     // `skip: true` turns the failure into an empty list, in the mapping or as a keyword.
     assert_eq!(
         r("{{ lookup('first_found', {'files': ['nope.txt'], 'skip': true}) }}").unwrap(),

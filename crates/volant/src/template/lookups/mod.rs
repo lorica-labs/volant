@@ -15,6 +15,7 @@ mod template;
 
 use basic::{inventory_hostnames, varnames};
 use fileglob::fileglob;
+pub(crate) use first_found::InAction;
 use first_found::{first_found, relative_stack};
 use template::{find_template, options as template_options, render_template};
 

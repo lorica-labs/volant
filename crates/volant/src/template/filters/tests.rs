@@ -655,15 +655,33 @@ fn subelements_gives_tuples_and_the_references_errors() {
         .unwrap(),
         crate::value::json!(true)
     );
-    let err = t
-        .render("{{ d | subelements(['g', 'k']) }}", map)
-        .unwrap_err();
-    assert!(
-        err.0
-            .contains("the key k should point to a dictionary, got '['x', 'y']'"),
-        "{}",
-        err.0
-    );
+    for (path, want) in [
+        (
+            "['g', 'k']",
+            "the key 'k' should point to a dictionary, got ['x', 'y']: list indices must be \
+             integers or slices, not str",
+        ),
+        (
+            "'n.k'",
+            "the key 'k' should point to a dictionary, got 'a': string indices must be integers, \
+             not 'str'",
+        ),
+        (
+            "3",
+            "subelements must be a list or a string, got <class 'int'>",
+        ),
+        (
+            "[]",
+            "Subelements in the object must be a list, got <class \
+             'ansible._internal._templating._lazy_containers._AnsibleLazyTemplateDict'>. A list \
+             cannot be extracted, because subelements is empty.",
+        ),
+    ] {
+        let err = t
+            .render(&format!("{{{{ d | subelements({path}) }}}}"), map)
+            .unwrap_err();
+        assert!(err.0.contains(want), "{}", err.0);
+    }
 }
 
 /// The fixture of ansible-core's own `filter_encryption` target: a salt makes the text fixed.

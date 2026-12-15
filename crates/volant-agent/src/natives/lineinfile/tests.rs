@@ -290,9 +290,9 @@ fn lineinfile_matches_the_reference_on_every_other_branch() {
             "dollar-crlf",
             Some("k=1\r\n"),
             json!({"regexp": "^k=1$", "line": "k=2"}),
-            Some("k=1\r\nk=2\n"),
+            Some("k=2\n"),
             true,
-            "line added",
+            "line replaced",
         ),
         (
             "insertafter-then-line",

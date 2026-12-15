@@ -341,7 +341,7 @@ remote +recipe:
 # once and runs the archive on other runners, with `just --no-deps` so the agents are not built
 # again either.
 test_archive := env("VOLANT_TEST_ARCHIVE", "")
-nextest := if test_archive == "" { "cargo nextest run --workspace" } else { "cargo-nextest nextest run --archive-file " + test_archive + " --workspace-remap . --extract-to . --extract-overwrite" }
+nextest := if test_archive == "" { "cargo nextest run --workspace --no-fail-fast" } else { "cargo-nextest nextest run --archive-file " + test_archive + " --workspace-remap . --extract-to . --extract-overwrite --no-fail-fast" }
 
 # The tests of the workspace in tests.tar.zst, and the three agents the ssh and container recipes
 # use under target/: what CI's archive jobs need, built once.

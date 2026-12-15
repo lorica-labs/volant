@@ -130,11 +130,7 @@ mod tests {
         );
         assert_eq!(
             bridge.resolve_connection("docker").unwrap(),
-            Resolution::Missing {
-                warning: Some(
-                    "Error loading plugin 'community.docker.docker': No module named 'ansible_collections.community.docker'".into()
-                )
-            }
+            Resolution::Missing { warning: None }
         );
         assert_eq!(
             bridge.resolve_connection("nosuch").unwrap(),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Every play and task keyword ansible-core 2.19 knows, with what this release does about it.
+//! Every play and task keyword ansible-core 2.22 knows, with what this release does about it.
 //!
 //! The loader accepts everything listed here and refuses anything else, the way the reference
 //! does. A keyword is `Runs` here **only when something in this release honours it today**: one
@@ -10,7 +10,7 @@
 //! generated page prints about what is left out.
 //!
 //! The two lists are the reference's own, read out of `Task.fattributes` and
-//! `Play.fattributes` on ansible-core 2.19.12, plus the spellings the reference resolves
+//! `Play.fattributes` on ansible-core 2.22.1, plus the spellings the reference resolves
 //! before it builds those dictionaries: `action` and `local_action`, and one `with_*` name per
 //! lookup plugin `ansible.builtin` ships. Any other `with_*` name is a loop when the controller's
 //! ansible-core has a lookup of that name. The internal `async_val` and `loop_with` entries are
@@ -74,6 +74,20 @@ const fn noted_kw(name: &'static str, note: &'static str) -> Keyword {
         barrier: false,
     }
 }
+
+/// A keyword this release answers without doing the whole of what the reference does with it.
+const fn partial_kw(name: &'static str, missing: &'static str) -> Keyword {
+    Keyword {
+        name,
+        support: Partial,
+        missing: Some(missing),
+        note: None,
+        barrier: false,
+    }
+}
+
+/// The gap of the `validate_argspec` row.
+pub const VALIDATE_ARGSPEC_GAP: &str = "Only a false value runs. A play that asks for the validation is refused when the playbook is read, before any host is contacted";
 
 /// The limit of the `debugger` rows.
 pub const DEBUGGER_NOTE: &str = "`p` and a line that is not a command evaluate a subset of Python: names, literals, indexing, attributes, assignments and the calls the prompt needs. `task_vars` edited at the prompt reach a redo through `u` only";
@@ -265,6 +279,7 @@ pub const PLAY_KEYWORDS: &[Keyword] = &[
     kw("tasks", Runs),
     kw("throttle", Runs),
     kw("timeout", Runs),
+    partial_kw("validate_argspec", VALIDATE_ARGSPEC_GAP),
     kw("vars", Runs),
     kw("vars_files", Runs),
     kw("vars_prompt", Runs),

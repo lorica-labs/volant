@@ -144,6 +144,7 @@ fn the_tables_are_the_reference_s_own_attribute_lists() {
         "tasks",
         "throttle",
         "timeout",
+        "validate_argspec",
         "vars",
         "vars_files",
         "vars_prompt",

@@ -312,6 +312,8 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             | "callback_plugins"
             | "bin_ansible_callbacks"
             | "callback_format_pretty"
+            | "callback_result_indentation"
+            | "callback_result_yaml_line_width"
             | "json_indent" => {
                 super::callbacks::ini(&mut config.callbacks, key.trim(), value, origin, base)?;
             }

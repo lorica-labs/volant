@@ -117,11 +117,15 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
-  Imprime las líneas `skipping:`. Con `False` desaparecen, igual que el banner de una tarea que todos los hosts omitieron: un banner espera a la primera línea de su tarea que se muestra. El resumen sigue contando las tareas omitidas. Como en Ansible, `y`, `yes`, `on`, `true`, `t` y `1` valen verdadero en cualquier caso, y cualquier otra palabra falso.
+  Imprime las líneas `skipping:`. Con `False` desaparecen, igual que el banner de una tarea que todos los hosts omitieron: un banner espera a la primera línea de su tarea que se muestra. El resumen sigue contando las tareas omitidas. Como en Ansible, `y`, `yes`, `on`, `true`, `t` y `1` valen verdadero en cualquier caso, y cualquier otra palabra falso. La variable extra `ansible_display_skipped_hosts` (`-e`) tiene prioridad sobre ambos; definida en cualquier otro sitio, no hace nada.
 </Option>
 
 <Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
   Imprime las líneas `ok:`. Con `False` desaparecen, igual que el banner de una tarea cuyos hosts respondieron todos `ok`. Las líneas `changed:`, `failed:` e `included:` se quedan. Se lee igual que `display_skipped_hosts`.
+</Option>
+
+<Option name="display_included_hosts" id="defaults-display-included-hosts" default="true" env="ANSIBLE_DISPLAY_INCLUDED_HOSTS">
+  Imprime las líneas `included:`. Con `False` desaparecen, y el banner del include se queda. Se lee igual que `display_skipped_hosts`.
 </Option>
 
 <Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
@@ -242,6 +246,14 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 
 <Option name="callback_format_pretty" id="defaults-callback-format-pretty" env="ANSIBLE_CALLBACK_FORMAT_PRETTY">
   El `pretty_results` de `default` y `minimal`. Sin definir, un resultado JSON solo se sangra para un `debug`, un `assert` y desde `-vvv`, y un resultado YAML es legible. Activado, cada resultado se sangra cuatro espacios. Desactivado, ninguno, ni siquiera un `debug`. El YAML legible escribe `stdout_lines` y `stderr_lines` como `<omitted>` junto a su texto, anida con cuatro espacios y quita los espacios y tabuladores finales de un bloque de texto para que siga siendo un bloque; el YAML no legible deja cada valor tal cual y anida con dos. Una palabra que no es booleana cuenta como desactivado.
+</Option>
+
+<Option name="callback_result_indentation" id="defaults-callback-result-indentation" default="4" env="ANSIBLE_CALLBACK_RESULT_INDENTATION">
+  Los espacios de un nivel en un resultado sangrado de `default`, para JSON y YAML. YAML anida con este número de 2 a 9 y con dos en los demás casos. `minimal` usa siempre cuatro para JSON y YAML. Un valor que no es un entero detiene la ejecución antes del primer play con el código de salida 5.
+</Option>
+
+<Option name="callback_result_yaml_line_width" id="defaults-callback-result-yaml-line-width" default="default" env="ANSIBLE_CALLBACK_YAML_LINE_WIDTH">
+  Dónde cortan `default` y `minimal` una línea larga de YAML: `default` a las 80 columnas, `no-break` en ningún sitio, `terminal-width` al ancho de los banners. Cualquier otro valor detiene la ejecución antes del primer play con el código de salida 5.
 </Option>
 
 <Option name="json_indent" id="defaults-json-indent" default="4" env="ANSIBLE_JSON_INDENT">

@@ -11,6 +11,7 @@ use style::{CHANGED, DEBUG, FAILED, INCLUDED, OK, SKIPPED, Style, UNREACHABLE, W
 mod aggregate;
 mod banner;
 mod callback;
+mod dump;
 mod error;
 mod excerpt;
 mod json_doc;
@@ -32,6 +33,7 @@ mod tree;
 
 pub use aggregate::{Aggregate, Begun, Profile};
 pub use callback::{LOOP_RESULTS, StdoutCallback};
+pub use dump::{ResultFormat, YamlWidth};
 pub use error::{
     AT_KEY, CHAIN_KEY, Cause, ERROR_KEY, ErrorBlock, NO_BLOCK_KEY, SHOWN_KEY, UNKNOWN_KEY,
     block_text, cause, concat_message, lead, task_failed,
@@ -87,10 +89,7 @@ pub struct Renderer {
     /// place of `included:`: the statement's own result, once per host, and the hosts shown it.
     minimal_include: Option<crate::value::Map<String, crate::value::Value>>,
     include_shown: std::collections::HashSet<String>,
-    /// `result_format = yaml`: a result is dumped as YAML rather than JSON.
-    yaml: bool,
-    /// `pretty_results`, `None` when it is not set.
-    pretty: Option<bool>,
+    format: ResultFormat,
     /// The `json` callback's document, when it is the stdout callback.
     json: Option<Box<json_doc::JsonDoc>>,
     /// `-o`: the `oneline` callback prints the results, not `minimal`.
@@ -181,8 +180,7 @@ impl Renderer {
             minimal: None,
             minimal_include: None,
             include_shown: std::collections::HashSet::new(),
-            yaml: false,
-            pretty: None,
+            format: ResultFormat::default(),
             json: None,
             aggregates: Vec::new(),
             oneline: false,
@@ -226,8 +224,7 @@ impl Renderer {
             minimal: None,
             minimal_include: None,
             include_shown: std::collections::HashSet::new(),
-            yaml: false,
-            pretty: None,
+            format: ResultFormat::default(),
             json: None,
             aggregates: Vec::new(),
             oneline: false,
@@ -274,13 +271,6 @@ impl Renderer {
     /// (warnings and deprecations a module raised) nor the `[ERROR]` block of a failure.
     pub fn is_oneline(&self) -> bool {
         self.oneline
-    }
-
-    /// The `result_format` and `pretty_results` options of `default` and `minimal`: results
-    /// dumped as YAML rather than JSON, and pretty or not whatever the verbosity.
-    pub fn set_result_format(&mut self, yaml: bool, pretty: Option<bool>) {
-        self.yaml = yaml;
-        self.pretty = pretty;
     }
 
     /// Serves the diffs of the results this renderer prints.
@@ -374,9 +364,13 @@ impl Renderer {
             }
             return;
         }
+        // The banner comes with the statement's own `ok`, which shows nothing else.
+        self.flush_banner();
+        if !self.shows_included() {
+            return;
+        }
         let item = label.map(|l| format!(" => (item={l})")).unwrap_or_default();
         let line = format!("included: {what} for {}{item}", hosts.join(", "));
-        self.flush_banner();
         let _ = writeln!(self.out, "{}", self.paint(INCLUDED, &line));
     }
 

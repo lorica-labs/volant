@@ -1,0 +1,9 @@
+- hosts: localhost
+  connection: local
+  gather_facts: false
+  vars: {ansible_display_skipped_hosts: false}
+  tasks:
+    - debug: {msg: {a: {b: ["{{ 'word ' * 25 }}", 1]}, m: "{{ 'one\ntwo ' ~ 'long ' * 20 }}"}}
+    - debug: {msg: never}
+      when: false
+    - include_tasks: inc.yml

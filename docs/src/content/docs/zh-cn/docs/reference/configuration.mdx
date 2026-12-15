@@ -117,11 +117,15 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
-  打印 `skipping:` 行。设为 `False` 时这些行消失，所有主机都跳过的 task 的横幅也一并消失：横幅会等到该 task 的第一行可见输出才打印。汇总仍会统计被跳过的 task。与 Ansible 一样，`y`、`yes`、`on`、`true`、`t` 和 `1` 在任何大小写下都为真，其他任何词为假。
+  打印 `skipping:` 行。设为 `False` 时这些行消失，所有主机都跳过的 task 的横幅也一并消失：横幅会等到该 task 的第一行可见输出才打印。汇总仍会统计被跳过的 task。与 Ansible 一样，`y`、`yes`、`on`、`true`、`t` 和 `1` 在任何大小写下都为真，其他任何词为假。额外变量 `ansible_display_skipped_hosts`（`-e`）优先于两者；在其他位置设置则不起作用。
 </Option>
 
 <Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
   打印 `ok:` 行。设为 `False` 时这些行消失，所有主机都返回 `ok` 的 task 的横幅也一并消失。`changed:`、`failed:` 和 `included:` 行保留。读取方式与 `display_skipped_hosts` 相同。
+</Option>
+
+<Option name="display_included_hosts" id="defaults-display-included-hosts" default="true" env="ANSIBLE_DISPLAY_INCLUDED_HOSTS">
+  打印 `included:` 行。设为 `False` 时这些行消失，include 的横幅保留。读取方式与 `display_skipped_hosts` 相同。
 </Option>
 
 <Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
@@ -242,6 +246,14 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="callback_format_pretty" id="defaults-callback-format-pretty" env="ANSIBLE_CALLBACK_FORMAT_PRETTY">
   `default` 和 `minimal` 的 `pretty_results`。未设置时，JSON 结果只在 `debug`、`assert` 以及 `-vvv` 起缩进，YAML 结果是美化的。打开时，每个结果都缩进四个空格。关闭时，都不缩进，`debug` 也一样。美化的 YAML 在已有文本时把 `stdout_lines` 和 `stderr_lines` 写成 `<omitted>`，嵌套缩进四个空格，并去掉文本块行尾的空格和制表符，使它保持块形式；不美化的 YAML 保留每个值原样，嵌套缩进两个空格。不是布尔值的词按关闭处理。
+</Option>
+
+<Option name="callback_result_indentation" id="defaults-callback-result-indentation" default="4" env="ANSIBLE_CALLBACK_RESULT_INDENTATION">
+  `default` 的缩进结果中每一级的空格数，适用于 JSON 和 YAML。YAML 在 2 到 9 之间按此数嵌套，否则按两个空格嵌套。`minimal` 对 JSON 和 YAML 始终使用四个空格。不是整数的值会在第一个 play 之前停止运行，退出码为 5。
+</Option>
+
+<Option name="callback_result_yaml_line_width" id="defaults-callback-result-yaml-line-width" default="default" env="ANSIBLE_CALLBACK_YAML_LINE_WIDTH">
+  `default` 和 `minimal` 在何处折断较长的 YAML 行：`default` 在 80 列处，`no-break` 不折断，`terminal-width` 按横幅的宽度折断。其他任何值都会在第一个 play 之前停止运行，退出码为 5。
 </Option>
 
 <Option name="json_indent" id="defaults-json-indent" default="4" env="ANSIBLE_JSON_INDENT">

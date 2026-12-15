@@ -40,6 +40,8 @@ Eine undefinierte Variable oder ein undefiniertes Attribut wird so formuliert un
     - "'already up to date' not in migrate.stderr"
 ```
 
+Ein Fehler, den die Action auslöst, bevor sie ein Ergebnis hat, beendet den Task, ohne dass `changed_when`, `failed_when` oder `until` gelesen werden, wie in ansible-core 2.22. Ein `copy`, dessen Quelle fehlt, schlägt auch mit `failed_when: false` fehl. Verwenden Sie für einen solchen Task `ignore_errors` oder ein `rescue`.
+
 Eine Bedingung in `{{ }}`, die zu einem String rendert, wird wie in ansible-core 2.19 noch einmal als Bedingung ausgewertet. Mit `healthy: "true"` in den `vars` des Plays lässt `when: "{{ healthy }}"` den Task laufen. Diese zweite Auswertung findet nie statt, wenn das erste Rendern einen Wert von einem verwalteten Host gelesen hat: Der Task schlägt stattdessen mit `Encountered untrusted template or expression.` fehl. Siehe [Werte von Hosts werden nie als Template gerendert](#werte-von-hosts-werden-nie-als-template-gerendert).
 
 ## Teile eines Ergebnisses registrieren

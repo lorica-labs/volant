@@ -11,6 +11,7 @@ use crate::template::{Templar, TemplateError};
 use crate::vars::HostVars;
 
 use super::judge::{all_hold, apply_conditions, condition_vars, settle_failure, timed_out};
+use super::raise::{settled_raise, was_raised};
 
 /// What `until`, `retries` and `delay` ask of one task, rendered against its own variables.
 ///
@@ -335,6 +336,9 @@ fn attempt_verdict(
     // Out of the whole loop, as the reference's timeout exception is: see `finish`.
     if timed_out(&raw) {
         return Attempt::Done(raw);
+    }
+    if was_raised(&raw) {
+        return Attempt::Done(settled_raise(raw, task));
     }
     // Before the conditions, which may read it, and again after them, since a condition that
     // could not be evaluated hands back a result of its own.

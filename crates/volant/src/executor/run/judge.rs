@@ -17,6 +17,7 @@ use super::output::{
     shown_traceback,
 };
 use super::projections::{lay_registered, reads_loop, results_before};
+use super::raise::{settled_raise, was_raised};
 
 /// One module result, ready to report: `changed_when` and `failed_when` decide its outcome
 /// wherever the module ran, controller side as well as on the agent.
@@ -32,6 +33,8 @@ pub(in crate::executor) fn finish(
     // argument is raised before the handler runs, and stands the same way.
     let mut r = if timed_out(&result) || refusal(task).is_some() {
         result
+    } else if was_raised(&result) {
+        settled_raise(result, task)
     } else {
         let mut r = apply_conditions(task, item, result, templar);
         settle_failure(&mut r, task);
@@ -113,8 +116,10 @@ pub(super) fn apply_conditions(
     }
     if !task.failed_when.is_empty() {
         // ansible-core 2.22 sets the module's `exception` aside whatever the condition says, and
-        // a condition that holds raises one of its own.
-        if let Some(exception) = result.0.swap_remove("exception") {
+        // a condition that holds raises one of its own. An action that returned a failure has one
+        // too.
+        let returned = result.failed().then(|| json!("(traceback unavailable)"));
+        if let Some(exception) = result.0.swap_remove("exception").or(returned) {
             result
                 .0
                 .insert("failed_when_suppressed_exception".into(), exception);
@@ -418,7 +423,7 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
 }
 
 /// What the reference's `copy` puts before an error it did not expect.
-const UNEXPECTED_ACTION_FAIL: &str = "Unexpected AnsibleActionFail error: ";
+pub(super) const UNEXPECTED_ACTION_FAIL: &str = "Unexpected AnsibleActionFail error: ";
 
 /// `copy`'s `AnsibleFileNotFound` behind its `Unexpected AnsibleActionFail error.`, measured on
 /// ansible-core 2.22.1: the sentence and its help as the link behind the action's.

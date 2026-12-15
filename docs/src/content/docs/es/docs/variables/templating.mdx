@@ -40,6 +40,8 @@ Una variable o un atributo sin definir se expresa y se encadena como lo hace ans
     - "'already up to date' not in migrate.stderr"
 ```
 
+Un error que la acción lanza antes de tener un resultado termina la tarea sin leer `changed_when`, `failed_when` ni `until`, como en ansible-core 2.22. Un `copy` cuyo origen no existe falla incluso con `failed_when: false`. Para una tarea así, use `ignore_errors` o un `rescue`.
+
 Una condición envuelta en `{{ }}` que se renderiza como cadena se evalúa una vez más como condición, como hace ansible-core 2.19. Con `healthy: "true"` en las `vars` del play, `when: "{{ healthy }}"` ejecuta la tarea. Esta segunda evaluación nunca ocurre cuando el primer renderizado leyó un valor de un host administrado: la tarea falla en su lugar con `Encountered untrusted template or expression.` Consulta [Los valores de los hosts nunca se renderizan](#los-valores-de-los-hosts-nunca-se-renderizan).
 
 ## Registrar partes de un resultado

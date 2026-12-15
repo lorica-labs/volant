@@ -257,9 +257,17 @@ impl Bridged {
                 .into_iter()
                 .filter(|key| map.get(*key).is_some_and(|v| v != &Value::Bool(false)))
                 .collect();
-                let deprecation = map.get(crate::executor::DEPRECATION_TEXT).cloned();
-                // The error that gathers others, which the error block frames: see `settle_failure`.
-                let cause = map.get("_volant_cause").cloned();
+                // The helper's own keys: the text the driver shows after the task's warnings, the
+                // error that gathers others, which the error block frames (see `settle_failure`),
+                // and the variables the plugin gave its host.
+                let kept: Vec<(String, Value)> = [
+                    crate::executor::DEPRECATION_TEXT,
+                    "_volant_cause",
+                    crate::executor::HOST_VARIABLES_KEY,
+                ]
+                .into_iter()
+                .filter_map(|key| Some((key.to_string(), map.get(key)?.clone())))
+                .collect();
                 // What `Display` said over a link the helper owns, which the driver shows.
                 let display = map.get("_volant_display").cloned();
                 // Over a link the helper owns, ansible-core discovered the interpreter itself and
@@ -283,15 +291,7 @@ impl Bridged {
                 for key in raised {
                     result.0.insert(key.into(), Value::Bool(true));
                 }
-                // The helper's own key, which the driver shows after the task's warnings.
-                if let Some(text) = deprecation {
-                    result
-                        .0
-                        .insert(crate::executor::DEPRECATION_TEXT.into(), text);
-                }
-                if let Some(cause) = cause {
-                    result.0.insert("_volant_cause".into(), cause);
-                }
+                result.0.extend(kept);
                 if let Some(display) = display {
                     result.0.insert("_volant_display".into(), display);
                 }

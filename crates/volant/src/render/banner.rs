@@ -15,6 +15,7 @@ use crate::stats::Outcome;
 pub(super) struct Shows {
     skipped: bool,
     ok: bool,
+    included: bool,
     args: bool,
     /// The arguments of the task about to start, `None` for a `no_log` task.
     task_args: Option<String>,
@@ -34,6 +35,7 @@ impl Default for Shows {
         Self {
             skipped: true,
             ok: true,
+            included: true,
             args: false,
             task_args: None,
             failed_stderr: false,
@@ -51,11 +53,27 @@ impl Renderer {
     pub fn set_display(&mut self, settings: &crate::config::Display, check: bool) {
         self.shows.skipped = settings.skipped_hosts;
         self.shows.ok = settings.ok_hosts;
+        self.shows.included = settings.included_hosts;
         self.shows.args = settings.args_to_stdout;
         self.shows.failed_stderr = settings.failed_stderr;
         self.shows.check_markers = settings.check_markers;
         self.shows.per_host_start = settings.per_host_start;
         self.shows.check = check;
+    }
+
+    /// The one display setting a variable gives, `ansible_display_skipped_hosts`: ansible-core
+    /// reads it in the extra variables alone, over the environment and the file.
+    pub fn read_extra(&mut self, extra: &crate::value::Map<String, crate::value::Value>) {
+        if let Some(shown) = extra.get("ansible_display_skipped_hosts") {
+            let word = shown
+                .as_str()
+                .map_or_else(|| shown.to_string(), str::to_string);
+            self.shows.skipped = crate::config::callback_flag(&word);
+        }
+    }
+
+    pub(super) fn shows_included(&self) -> bool {
+        self.shows.included
     }
 
     /// The `check_mode` of the task whose banner comes next.

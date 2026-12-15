@@ -24,7 +24,7 @@ Most of what this release cannot run is named before Volant connects to anything
 | `couldn't resolve module/action 'NAME'` | Check the spelling. If the module comes from a collection, install it with `volant runtime install --collections NAMESPACE.COLLECTION`. |
 | `strategy 'NAME' is not supported yet` | Use `linear`, `free`, `host_pinned` or `debug`. A strategy plugin runs only when it subclasses one of them and adds nothing. |
 | `become_method 'NAME' is not supported yet` | Use `sudo` or `su`, or `runas` on a Windows host. This one exits with 2. |
-| `the role 'NAME' was not found in ...` | The message lists the directories it searched. Add the role's directory to `roles_path`. This one exits with 1. |
+| `The role 'NAME' was not found in: ...` | The message lists the directories it searched. Add the role's directory to `roles_path`. This one exits with 1. |
 
 [Will my playbook run?](/docs/start/compatibility/#what-it-refuses-today) lists these refusals and shows how to check a whole project without running it. [The pre-flight check](/docs/internals/preflight/) explains how the check works.
 

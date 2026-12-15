@@ -75,6 +75,7 @@ pub(super) fn prepare(
     warnings: &mut Vec<String>,
 ) -> Result<Prepared, TemplateError> {
     let task = &step.task;
+    let _searching = crate::template::InAction::enter(&task.module);
     let playbook_dir = store
         .lock()
         .expect("vars lock")
@@ -152,7 +153,7 @@ pub(super) fn prepare(
     let listed = match &task.loop_items {
         None => None,
         Some(raw) if let Some(lookup) = &task.loop_with => {
-            Some(with_lookup_items(templar, lookup, &task.module, raw, &base))
+            Some(with_lookup_items(templar, lookup, raw, &base))
         }
         Some(raw) => Some(loop_list(templar, task, raw, &base)),
     };

@@ -1912,11 +1912,12 @@ class ResultInventory:
 
 def task_context(task, task_vars):
     """The `TaskContext` ansible-core 2.22's `TaskExecutor` runs an action plugin in."""
-    from ansible._internal._task import TaskContext
+    from ansible._internal._task import PendingChanges, TaskContext
 
     context = TaskContext.create(task, task_vars, task_vars.get("inventory_hostname"))
     # A `functools.cached_property`, so set ahead of its first read.
     context.inventory_rpc_client = ResultInventory()
+    context.pending_changes = PendingChanges()
     return context
 
 
@@ -2472,13 +2473,19 @@ def run_action(ident, request):
                 if action is None:
                     raise AnsibleError("the handler '%s' was not found" % name)
                 try:
-                    with task_context(task, task_vars):
+                    with task_context(task, task_vars) as running:
                         result = action.run(task_vars=task_vars)
+                        registered = running.pending_changes.register_host_variables
                     if isinstance(result, dict):
                         # What `TaskExecutor._execute` fills in on a result that came back, and a
                         # key only this helper may set, which the plugin's own data cannot carry.
                         for key in [key for key in result if str(key).startswith("_volant_")]:
                             del result[key]
+                        if registered:
+                            # What the plugin gave `register_host_variables`, by layer.
+                            result["_volant_host_variables"] = {
+                                layer.name: variables for layer, variables in registered.items()
+                            }
                         result.setdefault("changed", False)
                         result_compat(result, warning_ctx)
                         if result.get("unreachable") is True and not result.get("failed"):

@@ -201,7 +201,6 @@ fn with_their_tags(items: Vec<Value>, tree: Option<&TagTree>) -> LoopItems {
 pub(super) fn with_lookup_items(
     templar: &Templar,
     lookup: &str,
-    module: &str,
     raw: &Value,
     vars: &HostVars,
 ) -> Result<(LoopItems, bool), TemplateError> {
@@ -228,20 +227,6 @@ pub(super) fn with_lookup_items(
     const TERMS: &str = "__volant_with_terms";
     let mut scope = vars.clone();
     scope.insert(TERMS.into(), Value::from(terms));
-    // What `first_found.py` does when it runs for a `with_` loop: it searches a subdirectory of
-    // each entry first, chosen by the task's action as written - `templates` when the name holds
-    // `template`, `vars` when it holds `var`, `files` otherwise - and a plain `lookup()` never does.
-    // `template/lookups.rs` reads the same name.
-    if lookup == "first_found" {
-        let subdir = ["template", "var", "file"]
-            .into_iter()
-            .find(|word| module.contains(word))
-            .unwrap_or("file");
-        scope.insert(
-            "volant::first_found_subdir".into(),
-            Value::from(format!("{subdir}s")),
-        );
-    }
     let (found, from_lookup) = templar.evaluate_tainted(
         &format!("lookup({lookup:?}, *{TERMS}, wantlist=True)"),
         &scope,

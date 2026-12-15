@@ -1,0 +1,3 @@
+- debug: {var: short}
+- include_vars: "{{ lookup('first_found', ['one.yml']) }}"
+- debug: {var: who}

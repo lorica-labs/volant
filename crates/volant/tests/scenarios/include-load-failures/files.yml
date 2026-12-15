@@ -1,0 +1,13 @@
+- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - block:
+        - include_tasks: map.yml
+      rescue:
+        - debug: msg=rescued
+    - block:
+        - include_tasks: "{{ item }}"
+          loop: [map.yml, nosuch.yml]
+      rescue:
+        - debug: msg=rescued

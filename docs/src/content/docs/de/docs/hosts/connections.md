@@ -1,5 +1,5 @@
 ---
-sourceHash: a51543c549ad
+sourceHash: 6480acb5fb78
 title: Verbindungen und become
 description: Wie Volant einen Host erreicht, welche Hostvariablen und ansible.cfg-Einstellungen es liest und wie become über sudo und su funktioniert.
 ---
@@ -23,7 +23,7 @@ Volant erreicht einen verwalteten Host, legt dort einen kleinen statischen Agent
 | `lxd` | Startet den Agent über `lxc exec` in einer LXD-Instanz, wie `community.general.lxd`; `community.general.incus` tut dasselbe für Incus. Siehe [LXD- und Incus-Instanzen](#lxd--und-incus-instanzen). |
 | `kubectl` | Startet den Agent über `kubectl exec` in einem Container eines Kubernetes-Pods, wie `kubernetes.core.kubectl`. Siehe [Kubernetes-Pods](#kubernetes-pods). |
 | `aws_ssm` | Startet den Agent über eine AWS-Systems-Manager-Sitzung auf einer EC2-Instanz, wie `amazon.aws.aws_ssm`. Siehe [AWS-Systems-Manager-Sitzungen](#aws-systems-manager-sitzungen). |
-| `paramiko_ssh` | Startet den OpenSSH-Client anstelle der veralteten paramiko-Verbindung von ansible-core; `paramiko` ist dasselbe. Siehe [Paramiko](#paramiko). |
+| `paramiko_ssh` | In ansible-core 2.21 entfernt. Siehe [Paramiko](#paramiko). |
 
 Jeder andere Name wird vom ansible-core des Controllers aufgelöst, so wie `ansible-playbook` ihn auflöst, einmal pro Name und Lauf. `ansible.builtin.ssh` und `ansible.builtin.local` lösen sich zu den beiden Plugins oben auf und laufen. Ein kurzer Name, den eine Collection von ansible-core übernommen hat, wird zu dieser Collection geleitet, wenn sie installiert ist:
 
@@ -160,45 +160,13 @@ Befehle laufen als Benutzer der Sitzung, `ssm-user` unter Amazon Linux. `become`
 
 ## Paramiko
 
-`ansible_connection: paramiko_ssh` ist die Verbindung von ansible-core über die Python-Bibliothek paramiko. ansible-core 2.19.12 markiert sie als veraltet und entfernt sie in 2.21. Volant erreicht diese Hosts stattdessen mit dem Programm `ssh`, paramiko muss also nicht installiert sein. Jede Option des Plugins wird zur nächstliegenden `ssh`-Option, und der erste Host, der sich verbindet, gibt einmal pro Lauf die Warnung von ansible-core aus:
+ansible-core 2.21 hat seine Verbindung über die Python-Bibliothek paramiko entfernt. Ein Task auf einem Host mit `ansible_connection: paramiko_ssh` schlägt fehl wie mit `ansible-playbook`, ebenso bei `paramiko`, `_paramiko_ssh` und `ansible.builtin.paramiko_ssh`:
 
 ```text
-[DEPRECATION WARNING]: The paramiko connection plugin is deprecated. This feature will be removed from ansible-core version 2.21.
+[ERROR]: Task failed: the connection plugin 'paramiko_ssh' was not found
 ```
 
-`deprecation_warnings = False` schaltet sie ab. `paramiko`, `_paramiko_ssh` und `ansible.builtin.paramiko_ssh` sind dasselbe Plugin.
-
-| Variable | Wirkung |
-|---|---|
-| `ansible_paramiko_host` | Die Adresse. Sie schlägt `ansible_ssh_host`, das `ansible_host` schlägt, danach den Inventarnamen. |
-| `ansible_paramiko_port` | `ssh -p`. Schlägt `ansible_ssh_port` und `ansible_port`, danach das Schlüsselwort `port`, `ANSIBLE_REMOTE_PARAMIKO_PORT`, `ANSIBLE_REMOTE_PORT`, `[paramiko_connection] remote_port` und `[defaults] remote_port`. |
-| `ansible_paramiko_user` | `ssh -l`. Schlägt `ansible_ssh_user` und `ansible_user`, danach das Schlüsselwort `remote_user`, `ANSIBLE_PARAMIKO_REMOTE_USER`, `[paramiko_connection] remote_user` und die üblichen Einstellungen für den entfernten Benutzer. |
-| `ansible_paramiko_private_key_file` | `ssh -i`. Schlägt `ansible_ssh_private_key_file` und `ansible_private_key_file`, danach `ANSIBLE_PARAMIKO_PRIVATE_KEY_FILE`, `[paramiko_connection] private_key_file` und die üblichen Schlüsseleinstellungen. |
-| `ansible_paramiko_password`, `ansible_paramiko_pass` | Das Passwort, das `ssh` wie bei einem `ssh`-Host bekommt. Sie schlagen `ansible_ssh_password`, `ansible_ssh_pass` und `ansible_password`. |
-| `ansible_paramiko_timeout` | `ConnectTimeout`. Schlägt `ansible_ssh_timeout`, danach `ANSIBLE_PARAMIKO_TIMEOUT`, `ANSIBLE_SSH_TIMEOUT`, `[paramiko_connection] timeout`, `[ssh_connection] timeout` und das Verbindungs-Timeout. `ansible_timeout` wird nicht gelesen, wie beim Plugin. |
-| `ansible_paramiko_host_key_checking`, `ansible_ssh_host_key_checking`, `ansible_host_key_checking` | Ob der Host-Schlüssel geprüft wird, in dieser Reihenfolge, danach `ANSIBLE_PARAMIKO_HOST_KEY_CHECKING`, `ANSIBLE_SSH_HOST_KEY_CHECKING`, `ANSIBLE_HOST_KEY_CHECKING`, `[paramiko_connection] host_key_checking` und `[defaults] host_key_checking`. Ausgeschaltet bekommt `ssh` `StrictHostKeyChecking=no` und `UserKnownHostsFile=/dev/null`. |
-| `ansible_paramiko_use_rsa_sha2_algorithms` | Ausgeschaltet bekommt `ssh` `HostKeyAlgorithms=+ssh-rsa` und `PubkeyAcceptedAlgorithms=+ssh-rsa`, für einen Server, der RSA-Schlüssel nur als `ssh-rsa` kennt. Bietet ein Server SHA-2-Signaturen an, nimmt `ssh` weiterhin diese. Auch `ANSIBLE_PARAMIKO_USE_RSA_SHA2_ALGORITHMS` und `[paramiko_connection] use_rsa_sha2_algorithms`. |
-| `ansible_paramiko_proxy_command` | `ProxyCommand`; `ssh` ersetzt `%h`, `%p` und `%r` wie paramiko. Auch `ANSIBLE_PARAMIKO_PROXY_COMMAND` und `[paramiko_connection] proxy_command`. |
-
-Die Optionen ohne Variable kommen aus `ANSIBLE_PARAMIKO_<NAME>` oder `[paramiko_connection]`:
-
-| Option | Was `ssh` bekommt |
-|---|---|
-| `host_key_auto_add` | Eingeschaltet, bei eingeschalteter Schlüsselprüfung: `StrictHostKeyChecking=accept-new`. Der Schlüssel eines neuen Hosts wird angenommen, ein geänderter weiterhin abgelehnt. |
-| `record_host_keys` | Ausgeschaltet, bei eingeschalteter Schlüsselprüfung: `UserKnownHostsFile=/dev/null ~/.ssh/known_hosts ~/.ssh/known_hosts2`. `ssh` prüft gegen die üblichen Dateien und schreibt einen neuen Schlüssel in die erste, die nichts behält. |
-| `look_for_keys` | Ausgeschaltet, mit einer angegebenen Schlüsseldatei: `IdentitiesOnly=yes`, nur dieser Schlüssel wird probiert. Ohne Schlüsseldatei ändert es nichts. |
-| `pty` | Ausgeschaltet: kein Terminal, wie `ansible_ssh_use_tty: false` bei `ssh`. |
-| `banner_timeout` | Wird gelesen und geprüft, ohne Wirkung: `ssh` kennt keine solche Einstellung. |
-
-Was sich vom Plugin unterscheidet:
-
-- `~/.ssh/config` und `/etc/ssh/ssh_config` werden nicht gelesen, wie bei paramiko: jedes `ssh` bekommt `-F /dev/null`. Auch `ansible_ssh_common_args`, `ansible_ssh_extra_args` und `ansible_ssh_executable` werden nicht gelesen.
-- Ein unbekannter Host-Schlüssel macht den Host bei eingeschalteter Prüfung und ausgeschaltetem `host_key_auto_add` mit der Meldung von `ssh` unerreichbar. Das Plugin fragt auf dem Terminal.
-- Die Fehlermeldungen sind die von `ssh`, für einen unbekannten Host-Schlüssel wie für eine abgelehnte Anmeldung, und der Host ist in beiden Fällen unerreichbar, wie beim Plugin.
-- Bei ausgeschaltetem `look_for_keys` und angegebener Schlüsseldatei werden die Schlüssel von `ssh-agent` auch nicht angeboten. paramiko bietet sie weiterhin an.
-- Die Verbindung zu einem Host wird zwischen den Tasks geteilt, wie bei `ssh`.
-
-Mit `-vvvv` lautet die erste Zeile `ESTABLISH PARAMIKO SSH CONNECTION FOR USER: <user> on PORT <port> TO <address>`, danach folgen die `SSH: EXEC`-Zeilen eines `ssh`-Hosts.
+Verwenden Sie `ssh`: Entfernen Sie `ansible_connection` und benennen Sie jede Variable `ansible_paramiko_<Name>` in `ansible_ssh_<Name>` um. `ansible_ssh_common_args` nimmt einen Proxy-Befehl an, etwa `-o ProxyCommand="ssh -W %h:%p jump"`. Der Abschnitt `[paramiko_connection]` der `ansible.cfg` und die Variablen `ANSIBLE_PARAMIKO_*` haben keine Wirkung.
 
 ## Verbindungen, die nur ansible-core hat
 

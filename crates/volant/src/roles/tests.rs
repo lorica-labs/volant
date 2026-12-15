@@ -403,9 +403,8 @@ fn as_shown(text: &str) -> String {
         return text.to_string();
     }
     text.split('\'')
-        .enumerate()
-        .map(|(index, part)| match std::path::absolute(part) {
-            Ok(path) if index % 2 == 1 => path.display().to_string(),
+        .map(|part| match std::path::absolute(part) {
+            Ok(path) if Path::new(part).is_absolute() => path.display().to_string(),
             _ => part.to_string(),
         })
         .collect::<Vec<_>>()

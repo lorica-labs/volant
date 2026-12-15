@@ -1088,7 +1088,15 @@ fn a_condition_that_cannot_be_evaluated_keeps_the_result() {
     let r = finish(&t, &item, ran(), &templar);
     assert!(r.failed(), "{:?}", r.0);
     assert_eq!(r.0["rc"], json!(0), "{:?}", r.0);
-    assert_eq!(r.0["msg"], json!(""), "{:?}", r.0);
+    // ansible-core 2.22 fills an empty `msg` with the condition's error.
+    assert_eq!(
+        r.0["msg"],
+        json!(
+            "Task failed: Action failed: A 'failed_when' expression failed: Error while evaluating conditional: 'nosuch' is undefined"
+        ),
+        "{:?}",
+        r.0
+    );
     assert_eq!(r.0["exception"], json!("(traceback unavailable)"));
     let why = r.0["failed_when_result"].as_str().unwrap_or_default();
     assert!(
@@ -1120,14 +1128,16 @@ fn a_condition_that_cannot_be_evaluated_keeps_the_result() {
     assert_eq!(r.0["ping"], json!("pong"), "{:?}", r.0);
     assert_eq!(
         r.0["msg"],
-        json!("Task failed: Action failed: Unknown error.")
+        json!(
+            "Task failed: Action failed: A 'failed_when' expression failed: Syntax error in template: unexpected `*` (in <expression>:1)"
+        )
     );
     let why = r.0["failed_when_result"].as_str().unwrap_or_default();
     assert!(why.starts_with("Syntax error in template: "), "{why}");
 }
 
-/// A `failed_when` failure whose result has no `msg` gets the reference's unknown-error `msg`
-/// and an `exception`; an existing `msg` stays.
+/// A `failed_when` that holds fails with the reference's sentence for it, put in a `msg` the
+/// result has none in (an empty one included), and an `exception`; a `msg` with text stays.
 #[test]
 fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     let templar = templar();
@@ -1142,11 +1152,11 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     );
     assert_eq!(
         r.0[crate::render::ERROR_KEY],
-        json!("Task failed: Action failed: Unknown error.")
+        json!("Task failed: Action failed: A 'failed_when' expression evaluated to 'True'.")
     );
     assert_eq!(
         super::super::report::without_error(&r).0,
-        json!({"ansible_facts": {"a": 1}, "changed": false, "exception": "(traceback unavailable)", "failed": true, "failed_when_result": true, "msg": "Task failed: Action failed: Unknown error."})
+        json!({"ansible_facts": {"a": 1}, "changed": false, "exception": "(traceback unavailable)", "failed": true, "failed_when_result": true, "msg": "Task failed: Action failed: A 'failed_when' expression evaluated to 'True'."})
             .as_object()
             .unwrap()
             .clone()
@@ -1157,7 +1167,12 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
         result(json!({"changed": true, "msg": "", "rc": 0})),
         &templar,
     );
-    assert_eq!(r.0["msg"], json!(""), "{:?}", r.0);
+    assert_eq!(
+        r.0["msg"],
+        json!("Task failed: Action failed: A 'failed_when' expression evaluated to 'True'."),
+        "{:?}",
+        r.0
+    );
     // A module result that carried a truthy `exception` of its own reads `Module failed`; a
     // controller-side action's never does.
     let mut module = task("ping");
@@ -1170,7 +1185,7 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     );
     assert_eq!(
         r.0["msg"],
-        json!("Task failed: Module failed: Unknown error."),
+        json!("Task failed: Module failed: A 'failed_when' expression evaluated to 'True'."),
         "{:?}",
         r.0
     );
@@ -1209,7 +1224,7 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     };
     assert_eq!(
         r.0["msg"],
-        json!("Task failed: Action failed: Unknown error.")
+        json!("Task failed: Action failed: A 'failed_when' expression evaluated to 'True'.")
     );
     assert_eq!(r.0["exception"], json!("(traceback unavailable)"));
 }
@@ -3796,7 +3811,7 @@ fn changed_when_reads_the_attempt_it_judges() {
     assert!(why.contains("has no attribute 'nosuchkey'"), "{r:?}");
     assert_eq!(
         msg(&r),
-        "Task failed: Action failed: Unknown error.",
+        "Task failed: Action failed: A 'changed_when' expression failed: Error while evaluating conditional: object of type 'dict' has no attribute 'nosuchkey'",
         "{r:?}"
     );
     assert_eq!(r.0["attempts"], json!(1), "{r:?}");

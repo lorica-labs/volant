@@ -98,8 +98,35 @@ pub(super) fn chain_unsupported(err: &anyhow::Error, body: &mut Map<String, Valu
     }
 }
 
-/// The `[ERROR]` block of a file an include could not load: its reason, and no place.
+/// The key the result of an include whose file is not there carries: a `_volant_` key, taken off
+/// before anything shows the result.
+pub(in crate::executor) const MISSING_FILE: &str = "_volant_missing_file";
+
+/// Whether resolving an include failed to load its file: a file that is not there is one too.
+pub(super) fn not_loaded(result: &TaskResult) -> bool {
+    result.0.contains_key(MISSING_FILE) || result.0.contains_key("reason")
+}
+
+/// The `[ERROR]` block of a file an include could not load: its reason, and no place. A file that
+/// is not there is the loader's sentence and its help, on the run's own output, measured on
+/// ansible-core 2.22.1.
 fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
+    if result.0.contains_key(MISSING_FILE) {
+        let msg = result
+            .0
+            .get("msg")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        return crate::render::ErrorBlock {
+            message: format!("{msg} {}", crate::playbook::REMOTE_SRC_HELP),
+            origin: None,
+            unknown: None,
+            causes: Vec::new(),
+            lead: None,
+            help: None,
+            on_stderr: false,
+        };
+    }
     if [crate::render::CHAIN_KEY, crate::render::AT_KEY]
         .iter()
         .any(|key| result.0.contains_key(*key))

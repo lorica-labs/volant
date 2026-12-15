@@ -6,6 +6,7 @@ mod async_job;
 mod batch;
 mod blob;
 mod channel;
+mod conditions;
 mod controller;
 mod deprecation;
 mod failed;

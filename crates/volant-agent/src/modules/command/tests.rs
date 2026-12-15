@@ -129,7 +129,8 @@ fn a_guard_decides_whether_the_command_runs(
 /// where it has them, before any guard is read when the `chdir` is the problem.
 #[rstest]
 #[case::non_zero_rc(
-    json!({"_raw_params": "false"}), Some(json!(1)), Some("non-zero return code")
+    json!({"_raw_params": "false"}), Some(json!(1)),
+    Some("The command exited with a non-zero return code.")
 )]
 #[case::missing_program(
     json!({"_raw_params": "volant-no-such-program"}), Some(json!(2)),

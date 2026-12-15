@@ -289,8 +289,7 @@ pub(super) fn resolve_include(
                 }
             },
             Err(result) => {
-                // A file that is not there is a file that could not be loaded.
-                load_failed = result.0.contains_key("reason");
+                load_failed = shown::not_loaded(&result);
                 registered.push((
                     item.element.clone(),
                     if load_failed { entry } else { result.clone() },

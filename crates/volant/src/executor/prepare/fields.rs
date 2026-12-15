@@ -476,13 +476,13 @@ fn splat_failure(task: &PlayTask, why: &str) -> TemplateError {
 /// What an item whose fields failed to render runs with: nothing, and its failure.
 pub(super) fn failed_fields(task: &PlayTask, err: &TemplateError) -> Fields {
     let mut failed = Fields::failed(item_failure(task, err));
-    // Measured on ansible-core 2.19.12: an item whose `ignore_errors` failed to render counts
-    // as ignored, so the loop prints `...ignoring` unless another item failed for good.
+    // Measured on ansible-core 2.22.1: an item whose `ignore_errors` failed to render does not
+    // ignore its failure (an invalid value is false since 2.21).
     if err
         .0
         .starts_with("Error processing keyword 'ignore_errors'")
     {
-        failed.ignore_errors = Some(true);
+        failed.ignore_errors = Some(false);
     }
     failed
 }

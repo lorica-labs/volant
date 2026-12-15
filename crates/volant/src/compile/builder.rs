@@ -368,16 +368,8 @@ impl Builder<'_> {
         let path = beside_or_in_role(&self.file_dir, self.role_dir.as_deref(), name);
         self.announced.push(announced(&path));
         if !path.is_file() {
-            // Exit 1, measured, with the reference's three sentences and the blank line that
-            // ends a block of several lines. The errno tail is Python's, kept as the include
-            // result keeps it.
-            return Err(Refusal::plain(
-                1,
-                format!(
-                    "Unable to retrieve file contents.\nCould not find or access '{p}' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '{p}'\n",
-                    p = path.display()
-                ),
-            ));
+            // Exit 1, measured, with the reference's one line.
+            return Err(Refusal::plain(1, crate::playbook::unreadable_line(&path)));
         }
         // A file that imports itself, directly or around a ring of files, otherwise reads and
         // recurses until the stack is gone: no recap, no exit code, nothing to read. Refused

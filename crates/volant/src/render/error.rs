@@ -350,8 +350,15 @@ pub fn block_text(block: &ErrorBlock) -> String {
                 segment.push('\n');
                 segment.push_str(&source_context(origin));
             }
+            // `_get_message_lines`: a one-line message with no place takes its one-line help on
+            // the same line.
             if let Some(help) = &cause.help {
-                segment.push_str("\n\n");
+                let one_line = cause.origin.is_none() && !cause.msg.contains('\n');
+                segment.push_str(if one_line && !help.contains('\n') {
+                    " "
+                } else {
+                    "\n\n"
+                });
                 segment.push_str(help);
             }
             segments.push(segment);

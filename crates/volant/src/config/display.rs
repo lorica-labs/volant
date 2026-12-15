@@ -4,7 +4,7 @@
 
 use super::settings::{callback_flag, integer};
 
-/// `display_skipped_hosts`, `display_ok_hosts`, `display_args_to_stdout`,
+/// `display_skipped_hosts`, `display_ok_hosts`, `display_included_hosts`, `display_args_to_stdout`,
 /// `display_failed_stderr`, `check_mode_markers`, `show_per_host_start`, `verbosity`,
 /// `[diff] always` and `[colors]`, each from the file and from its `ANSIBLE_*` variable.
 ///
@@ -17,6 +17,8 @@ pub struct Display {
     pub skipped_hosts: bool,
     /// Show the `ok:` lines, and the banner of a task whose hosts all said `ok`.
     pub ok_hosts: bool,
+    /// Show the `included:` lines.
+    pub included_hosts: bool,
     /// Show the task's arguments in its banner: `TASK [debug msg=ok1]`.
     pub args_to_stdout: bool,
     /// Write the lines of a failed or unreachable host, and its `[ERROR]` block, to stderr.
@@ -38,6 +40,7 @@ impl Default for Display {
         Self {
             skipped_hosts: true,
             ok_hosts: true,
+            included_hosts: true,
             args_to_stdout: false,
             failed_stderr: false,
             check_markers: false,
@@ -106,6 +109,7 @@ impl Display {
         match (section, key) {
             ("defaults", "display_skipped_hosts") => self.skipped_hosts = callback_flag(value),
             ("defaults", "display_ok_hosts") => self.ok_hosts = callback_flag(value),
+            ("defaults", "display_included_hosts") => self.included_hosts = callback_flag(value),
             ("defaults", "display_args_to_stdout") => self.args_to_stdout = callback_flag(value),
             ("defaults", "display_failed_stderr") => self.failed_stderr = callback_flag(value),
             ("defaults", "check_mode_markers") => self.check_markers = callback_flag(value),
@@ -131,6 +135,7 @@ impl Display {
         let flag = |name: &str| std::env::var(name).ok().map(|word| callback_flag(&word));
         self.skipped_hosts = flag("ANSIBLE_DISPLAY_SKIPPED_HOSTS").unwrap_or(self.skipped_hosts);
         self.ok_hosts = flag("ANSIBLE_DISPLAY_OK_HOSTS").unwrap_or(self.ok_hosts);
+        self.included_hosts = flag("ANSIBLE_DISPLAY_INCLUDED_HOSTS").unwrap_or(self.included_hosts);
         self.args_to_stdout = flag("ANSIBLE_DISPLAY_ARGS_TO_STDOUT").unwrap_or(self.args_to_stdout);
         self.failed_stderr = flag("ANSIBLE_DISPLAY_FAILED_STDERR").unwrap_or(self.failed_stderr);
         self.check_markers = flag("ANSIBLE_CHECK_MODE_MARKERS").unwrap_or(self.check_markers);

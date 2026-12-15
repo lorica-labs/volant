@@ -23,17 +23,18 @@ use emitter::{dump, emit};
 
 /// A task result as the callbacks dump it with `result_format = yaml` (`_dump_results`): block
 /// style, keys sorted, a string with a line break as a literal block. `indent` is PyYAML's, two
-/// when none is given; `lossy` is `pretty_results` on, which cleans such a string to keep the
+/// when none is given, and `width` the column its lines break after, 80 when none is given; `lossy` is `pretty_results` on, which cleans such a string to keep the
 /// block form.
 pub(crate) fn callback_yaml(
     value: &crate::value::Value,
     indent: Option<usize>,
+    width: Option<usize>,
     lossy: bool,
 ) -> String {
     emit(
         &super::bigint::to_template(value),
         indent.unwrap_or(2),
-        None,
+        width,
         Some(false),
         true,
         Some(lossy),

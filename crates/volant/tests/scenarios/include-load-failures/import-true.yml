@@ -1,0 +1,5 @@
+- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - import_role: {name: r, rescuable: true}

@@ -193,6 +193,7 @@ pub(super) fn resolve_include(
         }
         let entry = registered_entry();
         let load_failed;
+        let mut no_role = true;
         let result = match include_request(compiled, step, kind, &item, templar) {
             // The file is there and cannot be used: it holds a mapping rather than a list of
             // tasks, its YAML does not parse, or something inside it names a module, an option
@@ -272,18 +273,8 @@ pub(super) fn resolve_include(
                 Err(err) => {
                     registered.push((item.element.clone(), entry.clone()));
                     load_failed = true;
-                    let mut body = Map::new();
-                    body.insert("changed".into(), json!(false));
-                    // As the statement wrote it, not the path the file was found at.
-                    let written = entry.0.get("include").cloned();
-                    body.insert("include".into(), written.unwrap_or(json!(request.what)));
-                    let reason = match err.downcast_ref::<crate::stats::Refusal>() {
-                        Some(refused) => load_reason(&refused.message),
-                        None => load_reason(&format!("{err:#}")),
-                    };
-                    body.insert("reason".into(), json!(reason));
-                    shown::chain_unsupported(&err, &mut body);
-                    TaskResult(body)
+                    no_role = false;
+                    shown::unloaded(err)
                 }
             },
             Err(result) => {
@@ -295,6 +286,10 @@ pub(super) fn resolve_include(
                 result
             }
         };
+        if load_failed && shown::stops_the_run(kind, &item.args) {
+            abort.raise_plain_with(4, shown::fatal_text(&result, no_role));
+            return (Vec::new(), Vec::new(), std::time::Duration::ZERO, copy);
+        }
         shown.push(Shown {
             element: item.element,
             label: item.label,
@@ -461,22 +456,5 @@ pub(super) async fn report_include(
         failure.or_else(|| Some(TaskResult::default()))
     } else {
         None
-    }
-}
-
-/// Why a file an include brings in could not be loaded. A file it imports that is not there is
-/// named once more in front, as the reference's loader wraps it: measured on ansible-core 2.19.12,
-/// `Could not find or access '<path>' on the Ansible Controller: Unable to retrieve file
-/// contents.` and the rest.
-fn load_reason(text: &str) -> String {
-    let text = text.trim_end();
-    let missing = text
-        .strip_prefix("Unable to retrieve file contents.\nCould not find or access '")
-        .and_then(|rest| rest.split_once("' on the Ansible Controller."));
-    match missing {
-        Some((path, _)) => {
-            format!("Could not find or access '{path}' on the Ansible Controller: {text}")
-        }
-        None => text.to_string(),
     }
 }

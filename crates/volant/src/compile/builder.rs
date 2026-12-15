@@ -13,7 +13,7 @@ use crate::roles::{RoleEntry, RoleKind, RoleSearch, RoleVars};
 use crate::stats::Refusal;
 
 use super::compiled::{FLUSH_HANDLERS, beside_or_in_role, meta_action};
-use super::flatten::{import_role_entry, unknown_options};
+use super::flatten::{import_options, import_role_entry};
 use super::include::{include_options, include_role_options};
 use super::inherit::merge;
 use super::model::{
@@ -349,7 +349,7 @@ impl Builder<'_> {
                 "You cannot use loops on 'import_tasks' statements. You should use 'include_tasks' instead."
             );
         }
-        unknown_options("import_tasks", &task.args, &["file", "_raw_params"], &[])?;
+        import_options(task, "import_tasks", &task.args, &["file", "_raw_params"])?;
         let name = task
             .args
             .get("file")

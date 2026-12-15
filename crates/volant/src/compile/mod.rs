@@ -33,7 +33,7 @@ pub(crate) use compiled::{
 pub(crate) use flatten::compile;
 pub(crate) use flatten::compile_with;
 pub(crate) use include::{
-    Grafted, IncludeRequest, IncludeTarget, expand_include, graft, include_role_entry,
+    Grafted, IncludeRequest, IncludeTarget, expand_include, graft, include_role_entry, role_flag,
     role_identity,
 };
 pub(crate) use model::{

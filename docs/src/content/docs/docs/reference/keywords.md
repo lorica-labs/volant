@@ -69,7 +69,7 @@ This page is generated from the tables the loader and the pre-flight read, so it
 <tr><td><code>port</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>post_tasks</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
 <tr><td><code>pre_tasks</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
-<tr><td><code>register</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-runs">runs</span></td></tr>
+<tr><td><code>register</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-partial">partial</span></td></tr>
 <tr><td><code>remote_user</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>rescue</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
 <tr><td><code>retries</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-runs">runs</span></td></tr>
@@ -122,6 +122,7 @@ Each keyword below behaves the same way in every place the grid marks it `partia
 
 | Keyword | What is missing |
 |---|---|
+| `register` | Takes one name. The mapping of ansible-core 2.21, which registers an expression of `_task.result` under each name, is refused when the playbook is read, and `_task` has no value in a condition |
 | `validate_argspec` | Only a false value runs. A play that asks for the validation is refused when the playbook is read, before any host is contacted |
 
 ## Limits of what runs

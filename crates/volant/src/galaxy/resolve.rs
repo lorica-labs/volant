@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The dependency resolver of `collection install`: one version per collection, each meeting
-//! every range asked of it, the highest first, backtracking on a conflict. ansible-galaxy 2.19.12
-//! runs `resolvelib` over `CollectionDependencyProvider` (`dependency_resolution/providers.py`,
-//! `reporters.py`); this follows its choices on the cases measured, not its internals.
+//! every range asked of it and, since ansible-galaxy 2.21, the `requires_ansible` of its
+//! metadata, the highest first, backtracking on a conflict. ansible-galaxy runs `resolvelib` over
+//! `CollectionDependencyProvider` (`dependency_resolution/providers.py`, `reporters.py`); this
+//! follows its choices on the cases measured, not its internals.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::Failure;
 use super::version::{Version, is_pin, is_pre_release, meets};
@@ -16,6 +17,10 @@ pub trait Index {
     /// What a version depends on: `namespace.name` and a range.
     fn dependencies(&mut self, fqcn: &str, version: &str)
     -> Result<Vec<(String, String)>, Failure>;
+    /// The `requires_ansible` of a version's metadata, `None` when it has none.
+    fn requires_ansible(&mut self, _fqcn: &str, _version: &str) -> Result<Option<String>, Failure> {
+        Ok(None)
+    }
 }
 
 /// A range asked of a collection, by the command line or by a pinned collection.
@@ -56,6 +61,10 @@ pub struct Options {
     pub no_deps: bool,
     /// Installed collections, `namespace.name` and version, taken first when they fit.
     pub preferred: Vec<(String, String)>,
+    /// Whether a version must support this release (`COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH`
+    /// other than `ignore`): one whose `requires_ansible` excludes it is rejected, and one with
+    /// none is taken with a warning.
+    pub requires_ansible: bool,
 }
 
 /// The pins, in the order the collections were first asked for.
@@ -86,8 +95,12 @@ struct Resolver<'a> {
     index: &'a mut dyn Index,
     options: &'a Options,
     rejections: HashMap<String, usize>,
-    /// The requests of the last collection that could not be met.
-    conflict: Vec<Request>,
+    /// The lines naming the requests of the last collection that could not be met.
+    conflict: Vec<String>,
+    /// Whether that conflict is a `requires_ansible` this release does not meet.
+    unsupported: bool,
+    /// The versions already warned about for having no `requires_ansible`.
+    warned: HashSet<String>,
 }
 
 /// Resolves `requests`, printing what ansible-galaxy prints while it backtracks.
@@ -102,6 +115,8 @@ pub fn resolve(
         options,
         rejections: HashMap::new(),
         conflict: Vec::new(),
+        unsupported: false,
+        warned: HashSet::new(),
     };
     // Each request asks the index again, as `resolvelib` calls `find_matches` for each: the
     // servers see the same requests.
@@ -110,7 +125,7 @@ pub fn resolve(
         let asked = state.criteria[&request.fqcn].clone();
         let found = resolver.matches(&request.fqcn, &asked)?;
         if found.is_empty() {
-            return Err(impossible(&asked));
+            return Err(impossible(&lines(&asked), false));
         }
         state.candidates.insert(request.fqcn.clone(), found);
     }
@@ -120,7 +135,7 @@ pub fn resolve(
             .iter()
             .map(|fqcn| (fqcn.clone(), done.pins[fqcn].clone()))
             .collect()),
-        None => Err(impossible(&resolver.conflict)),
+        None => Err(impossible(&resolver.conflict, resolver.unsupported)),
     }
 }
 
@@ -143,6 +158,10 @@ impl Resolver<'_> {
             } else {
                 self.index.dependencies(&fqcn, &version)?
             };
+            if self.options.requires_ansible && !self.supported(&next, &fqcn, &version)? {
+                self.reject(&fqcn);
+                continue;
+            }
             let mut conflicted = None;
             for (dependency, range) in dependencies {
                 next.ask(Request {
@@ -164,7 +183,8 @@ impl Resolver<'_> {
                 }
             }
             if let Some(asked) = conflicted {
-                self.conflict = asked;
+                self.conflict = lines(&asked);
+                self.unsupported = false;
                 self.reject(&fqcn);
                 continue;
             }
@@ -173,6 +193,37 @@ impl Resolver<'_> {
             }
         }
         Ok(None)
+    }
+
+    /// Whether the pinned `fqcn` `version` supports this release (`AnsibleRequirement`). One
+    /// without `requires_ansible` does, with a warning, once.
+    fn supported(&mut self, state: &State, fqcn: &str, version: &str) -> Result<bool, Failure> {
+        let shown = format!("{fqcn}:{version}");
+        let Some(spec) = self.index.requires_ansible(fqcn, version)? else {
+            if self.warned.insert(shown.clone()) {
+                eprintln!("[WARNING]: {shown} does not have requires_ansible metadata.");
+            }
+            return Ok(true);
+        };
+        let compact = spec.replace(' ', "");
+        let release = crate::vars::ansible_version();
+        let release = release["full"].as_str().unwrap_or_default();
+        if compact.is_empty() || compact.contains('~') || meets(release, &compact) {
+            return Ok(true);
+        }
+        let parents: Vec<String> = state.criteria[fqcn]
+            .iter()
+            .filter_map(|r| r.parent.as_ref())
+            .map(|(f, v)| format!("{f}:{v}"))
+            .collect();
+        let origin = if parents.is_empty() {
+            "direct request".to_string()
+        } else {
+            format!("dependency of {}", parents.join(", "))
+        };
+        self.conflict = vec![format!("* {shown} ({origin}) requires ansible-core {spec}")];
+        self.unsupported = true;
+        Ok(false)
     }
 
     /// The versions of `fqcn` that meet every request, highest first: an installed one alone
@@ -242,12 +293,20 @@ impl Resolver<'_> {
     }
 }
 
+fn lines(asked: &[Request]) -> Vec<String> {
+    asked.iter().map(Request::line).collect()
+}
+
 /// The reference's error when no resolution exists. Its message ends with a dump of Python
-/// objects after the hint, which is not reproduced.
-fn impossible(asked: &[Request]) -> Failure {
-    let lines: Vec<String> = asked.iter().map(Request::line).collect();
+/// objects after the hint, which is not reproduced; a `requires_ansible` conflict has none.
+fn impossible(lines: &[String], unsupported: bool) -> Failure {
+    let hint = if unsupported {
+        "\nHint: To disregard whether the collection supports the current version of ansible-core, configure COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH as \"ignore\"."
+    } else {
+        ""
+    };
     Failure::error(format!(
-        "Failed to resolve the requested dependencies map. Could not satisfy the following requirements:\n{}\nHint: Pre-releases hosted on Galaxy or Automation Hub are not installed by default unless a specific version is requested. To enable pre-releases globally, use --pre.",
+        "Failed to resolve the requested dependencies map. Could not satisfy the following requirements:\n{}{hint}\nHint: Pre-releases hosted on Galaxy or Automation Hub are not installed by default unless a specific version is requested. To enable pre-releases globally, use --pre.",
         lines.join("\n")
     ))
 }

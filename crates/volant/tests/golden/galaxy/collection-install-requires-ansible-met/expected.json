@@ -1,0 +1,21 @@
+{
+  "args": [
+    "collection",
+    "install",
+    "src",
+    "-p",
+    "<golden-tmp>/cols"
+  ],
+  "rc": 0,
+  "repos": [],
+  "requests": [],
+  "setup": [],
+  "stderr": "[WARNING]: The specified collections path '<golden-tmp>/cols' is not part of the configured Ansible collections paths '<golden-tmp>/home/.ansible/collections:/usr/share/ansible/collections'. The installed collection will not be picked up in an Ansible run, unless within a playbook-adjacent collections directory.\n",
+  "stdout": "Starting galaxy collection install process\nProcess install dependency map\nStarting collection install process\nInstalling 'acme.demo:1.0.0' to '<golden-tmp>/cols/ansible_collections/acme/demo'\nCreated collection for acme.demo:1.0.0 at <golden-tmp>/cols/ansible_collections/acme/demo\nacme.demo:1.0.0 was installed successfully\n",
+  "tree": {
+    "cols/ansible_collections/acme/demo/FILES.json": "cbe5a76251eeaee31bd40d2507abd24292f83287d6829f5826b6cc811e7d104e",
+    "cols/ansible_collections/acme/demo/MANIFEST.json": "cf9de5a01b130aced98cfceb1eb6928d58a079f184f17fb93913807d6a02ce8d",
+    "cols/ansible_collections/acme/demo/README.md": "40a8cd43565863d2cc0ed14ff5bb6e7bf99b9bbe828778a9d3bc41fcb902c434",
+    "cols/ansible_collections/acme/demo/meta/runtime.yml": "436408464e2f3d0e6936e368b080602a1a9f42109fc281b3302a855f153ef911"
+  }
+}

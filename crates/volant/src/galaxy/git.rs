@@ -91,7 +91,11 @@ pub fn checkout(source: &str, version: &str, ignore_certs: bool) -> Result<Check
             exit_text(&argv, status, &url, &shown, false),
         )
     })?;
-    let switch = vec![git_text, "checkout".to_string(), version.clone()];
+    let mut switch = vec![git_text];
+    if version != "HEAD" {
+        switch.extend(["-c".to_string(), "advice.detachedHead=false".to_string()]);
+    }
+    switch.extend(["checkout".to_string(), version.clone()]);
     run(&switch, Some(clone.path())).map_err(|status| {
         Failure::caused(
             format!(

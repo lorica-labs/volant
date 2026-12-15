@@ -57,6 +57,39 @@ pub(crate) fn deprecation_header() -> Option<Option<&'static str>> {
     )
 }
 
+/// The deprecation ansible-core 2.22 prints where a value that reads a fact injected at the top
+/// level was written, once per place for the whole run.
+pub(crate) fn deprecate_injected_fact(origin: Option<&super::Origin>) {
+    let place = origin
+        .map(|origin| format!("{}\n\n", crate::render::source_context(origin)))
+        .unwrap_or_default();
+    deprecate_once(&format!(
+        "INJECT_FACTS_AS_VARS default to `True` is deprecated, top-level facts will not be auto injected after the change. This feature will be removed from ansible-core version 2.24.\n{place}Use `ansible_facts[\"fact_name\"]` (no `ansible_` prefix) instead."
+    ));
+}
+
+/// The deprecations of what rendering a task's arguments read, placed at each argument that
+/// names it: one read through another variable is not placed.
+pub(crate) fn deprecate_arg_reads(
+    task: &super::PlayTask,
+    args: &crate::value::Map<String, Value>,
+    read: crate::template::Reads,
+) {
+    for (key, value) in args {
+        let Some(text) = value.as_str() else {
+            continue;
+        };
+        let at = || task.value_origins.get(&format!("args.{key}"));
+        if read.play_hosts() && text.contains("play_hosts") {
+            deprecate_play_hosts(at());
+        }
+        // A fact is named by its `ansible_` prefix in nearly every template that reads one.
+        if read.injected_fact() && text.contains("ansible_") && text.contains("{{") {
+            deprecate_injected_fact(at());
+        }
+    }
+}
+
 /// The deprecation the reference prints where a value that reads `play_hosts` was written, once
 /// per place for the whole run: its display keeps every deprecation it printed.
 pub(crate) fn deprecate_play_hosts(origin: Option<&super::Origin>) {

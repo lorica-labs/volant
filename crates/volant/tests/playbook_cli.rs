@@ -2661,6 +2661,34 @@ fn run_probe_env(
     (out.status.code().unwrap_or(-1), text)
 }
 
+/// A fact read under its top-level name is deprecated where the template is written, once per
+/// place, while `inject_facts_as_vars` keeps its default. `ansible_facts` never is.
+#[rstest]
+#[case::default(&[], 3)]
+#[case::set_to_the_default(&[("ANSIBLE_INJECT_FACT_VARS", "true")], 0)]
+fn a_fact_read_at_the_top_level_is_deprecated(#[case] envs: &[(&str, &str)], #[case] said: usize) {
+    let dir = probe_dir(&format!("injected-facts-{said}"));
+    let body = "- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - setup: {gather_subset: ['!all']}
+    - debug: msg=\"{{ ansible_system }}\"
+      loop: [1, 2]
+    - debug: var=ansible_system
+    - debug: msg=\"{{ ansible_facts.system }}\"
+      when: ansible_system is defined
+";
+    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, envs);
+    assert_eq!(code, 0, "{text}");
+    let notice = "INJECT_FACTS_AS_VARS default to `True` is deprecated";
+    assert_eq!(text.matches(notice).count(), said, "{text}");
+    for place in ["site.yml:6:14", "site.yml:8:14", "site.yml:10:13"] {
+        assert_eq!(text.contains(place), said > 0, "{place}: {text}");
+    }
+    std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
+}
+
 /// On a terminal `vars_prompt` asks (default, visible, hidden) and `-e` is never asked; the
 /// answers are typed ahead into a pty and the run dies at the deadline if it waits for more.
 #[test]

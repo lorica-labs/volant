@@ -72,12 +72,18 @@ pub(super) fn render_fields(
         // A conditional that cannot be evaluated yields to a kept loop error, as there.
         let (held, read) = if condition.starts_with(crate::playbook::NOT_A_CONDITION) {
             let sentence = crate::playbook::MUST_BE_STRINGS;
-            (Err(TemplateError(sentence.into())), false)
+            (
+                Err(TemplateError(sentence.into())),
+                crate::template::Reads::default(),
+            )
         } else {
-            crate::template::watch_play_hosts(|| templar.condition(condition, vars))
+            crate::template::watch_reads(|| templar.condition(condition, vars))
         };
-        if read && condition.contains("play_hosts") {
+        if read.play_hosts() && condition.contains("play_hosts") {
             crate::playbook::deprecate_play_hosts(task.value_origins.get("when"));
+        }
+        if read.injected_fact() {
+            crate::playbook::deprecate_injected_fact(task.value_origins.get("when"));
         }
         // Measured on ansible-core 2.19.12: a condition that is one template is rendered first,
         // and deprecated when it renders to anything but an expression.
@@ -333,20 +339,8 @@ fn render_args(
     };
     let finalizing = |err| finalizing(task, err);
     let (rendered, read) =
-        crate::template::watch_play_hosts(|| render_written(task, templar, &raw, vars));
-    // Placed at each argument that names it: one read through another variable is not placed.
-    if read {
-        for (key, value) in raw.iter() {
-            if value
-                .as_str()
-                .is_some_and(|text| text.contains("play_hosts"))
-            {
-                crate::playbook::deprecate_play_hosts(
-                    task.value_origins.get(&format!("args.{key}")),
-                );
-            }
-        }
-    }
+        crate::template::watch_reads(|| render_written(task, templar, &raw, vars));
+    crate::playbook::deprecate_arg_reads(task, &raw, read);
     warn_embedded(task, &raw);
     let (mut map, mut untrusted, mut tags) = rendered.map_err(finalizing)?;
     // The splats lie under the arguments written as such, each over the one before it.

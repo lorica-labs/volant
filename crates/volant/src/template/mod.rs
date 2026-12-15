@@ -36,6 +36,7 @@ mod protomatter;
 mod sayings;
 pub(crate) use markup::{MARKUP_STORED, take as take_markup, take_keys as take_markup_keys};
 mod pymethods;
+mod reads;
 pub(crate) use pymethods::bytes::{keeping as keeping_bytes, kept_repr, kept_text, unstored};
 mod register;
 mod render_map;
@@ -55,12 +56,13 @@ pub(crate) use yaml_dump::{
     callback_yaml, inventory_yaml, mapping as yaml_mapping, node as yaml_node,
 };
 
-pub use context::{ALLITEMS_KEY, Vars, complete_loop, watch_play_hosts, with_allitems};
+pub use context::{ALLITEMS_KEY, Vars, complete_loop, with_allitems};
 use context::{Context, context_of, take_failure};
 pub(crate) use env::{
     add_filter, add_test, add_text_filter, holds_undefined, truthy, type_name, undefined_through,
 };
 use env::{any_undefined, environment};
+pub use reads::{Reads, set_facts_deprecated, watch_reads};
 pub use render_map::RenderedArgs;
 pub use templar::Templar;
 pub(crate) use vm::{

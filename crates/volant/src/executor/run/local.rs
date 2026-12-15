@@ -379,10 +379,13 @@ fn local_result(
                 crate::vault::begin_failures();
                 crate::template::take_markup();
                 let (evaluated, read) =
-                    crate::template::watch_play_hosts(|| templar.evaluate_tagged(var, &item.vars));
+                    crate::template::watch_reads(|| templar.evaluate_tagged(var, &item.vars));
                 let markup = crate::template::take_markup();
-                if read {
+                if read.play_hosts() {
                     crate::playbook::deprecate_play_hosts(task.value_origins.get("var"));
+                }
+                if read.injected_fact() {
+                    crate::playbook::deprecate_injected_fact(task.value_origins.get("var"));
                 }
                 let render = |text: &str| templar.render(text, &item.vars);
                 let evaluated = evaluated.and_then(|(v, tree)| match crate::vault::unread(&v) {

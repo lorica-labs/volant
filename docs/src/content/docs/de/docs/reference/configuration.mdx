@@ -193,7 +193,7 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 </Option>
 
 <Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
-  Ausgeschaltet liegen die gesammelten Fakten nur unter `ansible_facts`. Die Form `ansible_os_family` ist dann keine Variable mehr; `ansible_local` bleibt eine, und `set_fact` schreibt weiterhin die Namen, die man ihm gibt.
+  Ausgeschaltet liegen die gesammelten Fakten nur unter `ansible_facts`. Die Form `ansible_os_family` ist dann keine Variable mehr; `ansible_local` bleibt eine, und `set_fact` schreibt weiterhin die Namen, die man ihm gibt. Bleibt die Voreinstellung, gibt eine Vorlage, die einen Fakt unter seinem Namen auf oberster Ebene liest, dort, wo der Wert steht, die Deprecation-Warnung von ansible-core 2.22 aus; wer die Option setzt, egal auf welchen Wert, bringt sie zum Schweigen.
 </Option>
 
 <Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">

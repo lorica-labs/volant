@@ -258,6 +258,14 @@ impl Context {
         value
     }
 
+    /// Whether `key` is answered by a fact injected at the top level: `ansible_facts` and
+    /// `ansible_local` are not, and an inventory-wide value of the name answers first.
+    pub(super) fn injected_fact(&self, key: &str) -> bool {
+        !matches!(key, "ansible_facts" | "ansible_local")
+            && self.facts.as_ref().is_some_and(|f| f.get(key).is_some())
+            && self.shared.as_ref().is_none_or(|s| s.get(key).is_none())
+    }
+
     pub(super) fn read(self: &Arc<Self>, key: &str) -> Option<(minijinja::Value, bool)> {
         // A map that carries a `hostvars` key of its own - a fixture, a recorded scope -
         // keeps being read from the map when no view came with it, so the two sources never

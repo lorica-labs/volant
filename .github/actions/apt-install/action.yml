@@ -1,0 +1,22 @@
+name: Install Ubuntu packages
+description: Install packages on the runner from Ubuntu's own repositories.
+
+inputs:
+  packages:
+    description: The packages, separated by spaces.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        set -euo pipefail
+        # The runner image also lists packages.microsoft.com, and a 403 from any source fails
+        # `apt-get update`. Nothing installed here comes from it.
+        sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete
+        read -ra packages <<<"$PACKAGES"
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends "${packages[@]}"

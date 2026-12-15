@@ -224,7 +224,7 @@ lint: clippy ratchet
     cargo machete
     typos
     actionlint .github/workflows/*.yml
-    zizmor .github/workflows
+    zizmor .github/workflows .github/actions
 
 test:
     cargo nextest run --workspace --no-fail-fast

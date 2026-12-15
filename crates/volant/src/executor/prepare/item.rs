@@ -190,6 +190,8 @@ pub(in crate::executor) struct Item {
     /// Set until the loop reaches an item whose arguments and keywords wait for it: see
     /// [`super::render_deferred`].
     pub(in crate::executor) deferred: bool,
+    /// Set when the item reads the items before it.
+    pub(in crate::executor) previous: Option<Arc<super::Previous>>,
     /// How this item escalates, when it differs from the task's: measured on ansible-core
     /// 2.19.12, `become: "{{ item }}"` over `[true, false]` runs the first item as root and the
     /// second as the connecting user, so the item runs over a link of its own.

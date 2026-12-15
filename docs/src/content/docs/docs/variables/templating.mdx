@@ -52,7 +52,7 @@ A condition wrapped in `{{ }}` that renders to a string is evaluated once more a
     checked_on: inventory_hostname
 ```
 
-An expression has no braces and reads the task from `_task`. `_task.result` is the result, the last item's in a loop, and `_task.loop_result` is the result of the whole loop, with its `results` list. Conditions on the task read both the names and `_task`, as in `failed_when: free_kb < 1024`. In a loop, only `register` and `loop_control.break_when` can read `_task.loop_result`.
+An expression has no braces and reads the task from `_task`. `_task.result` is the result, the last item's in a loop, and `_task.loop_result` is the result of the whole loop, with its `results` list. Conditions on the task read both the names and `_task`, as in `failed_when: free_kb < 1024`. In a loop, the `when` and the arguments of an item read what the item before it registered.
 
 An expression that cannot be evaluated fails the task. Its name is then undefined, and the other names are still registered.
 

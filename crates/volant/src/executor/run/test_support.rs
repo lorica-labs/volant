@@ -23,6 +23,7 @@ pub(super) fn local_item(args: Value) -> Item {
     Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         element: None,
         label: None,
@@ -349,6 +350,7 @@ pub(super) fn bare_item() -> Item {
     Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         element: None,
         label: None,

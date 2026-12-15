@@ -1,5 +1,5 @@
 ---
-sourceHash: b93319c175fb
+sourceHash: 4a226e9a160f
 title: 模板
 description: 控制节点上的 Jinja2、严格模式、条件、Volant 提供的过滤器、测试器和 lookup，以及模板文件如何渲染。
 ---
@@ -53,7 +53,7 @@ import { Aside } from '@astrojs/starlight/components';
     checked_on: inventory_hostname
 ```
 
-表达式不加花括号，并从 `_task` 读取任务。`_task.result` 是任务的结果，在循环中是最后一项的结果；`_task.loop_result` 是整个循环的结果，包含 `results` 列表。任务的条件可以读取这些名称和 `_task`，例如 `failed_when: free_kb < 1024`。在循环中，只有 `register` 和 `loop_control.break_when` 能读取 `_task.loop_result`。
+表达式不加花括号，并从 `_task` 读取任务。`_task.result` 是任务的结果，在循环中是最后一项的结果；`_task.loop_result` 是整个循环的结果，包含 `results` 列表。任务的条件可以读取这些名称和 `_task`，例如 `failed_when: free_kb < 1024`。在循环中，每一项的 `when` 和参数可以读取前一项注册的内容。
 
 无法求值的表达式会使任务失败。此时它的名称未定义，其他名称仍会被注册。
 

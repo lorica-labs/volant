@@ -1,0 +1,67 @@
+- hosts: h1
+  gather_facts: false
+  ignore_errors: true
+  vars: {via: "{{ p.msg | default('none') }}", far: "[{{ via }}]"}
+  tasks:
+    - debug: {msg: "{{ item }} {{ p.msg | default('-') }} {{ p.item | default('-') }}"}
+      loop: [a, b]
+      register: p
+    - debug: {msg: "{{ item }} {{ p.results is defined }}"}
+      loop: [a, b]
+      register: p
+    - debug: {msg: "{{ item }} {{ far }}"}
+      loop: [a, b, c]
+      register: p
+    - command: "echo {{ item }} {{ ran.stdout | default('none') }}"
+      loop: [a, b, c]
+      register: ran
+    - debug: {msg: "{{ ran.results | map(attribute='stdout') | list }}"}
+    - command: "echo {{ item }}"
+      loop: [a, b, c]
+      when: w is not defined or w.stdout == 'a'
+      register: w
+    - debug: {msg: "{{ item }}"}
+      loop: [a, b, c]
+      when: s is defined and s is skipped
+      register: s
+    - fail: {msg: "{{ item }} {{ u.failed | default('-') }} {{ u.msg | default('-') }}"}
+      loop: [a, b]
+      register: u
+    - command: "sh -c 'echo {{ item }} {{ v.rc | default('-') }}; exit 3'"
+      loop: [a, b]
+      register: v
+      failed_when: false
+    - debug: {msg: "{{ v.results | map(attribute='stdout') | list }}"}
+    - stat: {path: "/{{ item }}"}
+      loop: [etc, nope, tmp]
+      when: x is not defined or x.stat.exists
+      register: x
+    - copy: {content: "{{ y.changed | default('first') }}", dest: "/nope{{ item }}"}
+      loop: [a, b]
+      check_mode: true
+      diff: true
+      register: y
+    - set_fact: {acc: "{{ acc | default([]) + [item, z.ansible_facts.acc | default('-') | length] }}"}
+      loop: [a, b, c]
+      register: z
+    - debug: {var: acc}
+    - include_tasks: inc.yml
+      loop: [a, b]
+      when: i is not defined or i.include is defined
+      register: i
+    - debug: {msg: "{{ item }} {{ gone.nope }}"}
+      loop: [a, b]
+      register: gone
+    - shell: "echo $PREV {{ item }}"
+      environment: {PREV: "{{ f.stdout | default('none') }}"}
+      loop: [a, b]
+      register: f
+    - debug: {msg: "{{ f.results | map(attribute='stdout') | list }}"}
+    - command: "echo {{ item }}"
+      loop: [a, b, c]
+      changed_when: c.item == 'b' and c.ansible_loop_var == 'item'
+      register: c
+    - debug: {msg: "{{ item }} {{ d.changed | default('-') }}"}
+      loop: [a, b, c]
+      changed_when: item == 'b'
+      register: d

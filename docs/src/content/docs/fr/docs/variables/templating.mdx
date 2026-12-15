@@ -1,5 +1,5 @@
 ---
-sourceHash: b93319c175fb
+sourceHash: 4a226e9a160f
 title: Templating
 description: Jinja2 sur le contrôleur, mode strict, conditions, filtres, tests et lookups fournis par Volant, et rendu des fichiers modèles.
 ---
@@ -53,7 +53,7 @@ Une condition entourée de `{{ }}` qui est rendue en chaîne est évaluée une f
     checked_on: inventory_hostname
 ```
 
-Une expression s'écrit sans accolades et lit la tâche dans `_task`. `_task.result` est le résultat, celui du dernier élément dans une boucle, et `_task.loop_result` est le résultat de la boucle entière, avec sa liste `results`. Les conditions de la tâche lisent les noms et `_task`, comme dans `failed_when: free_kb < 1024`. Dans une boucle, seuls `register` et `loop_control.break_when` peuvent lire `_task.loop_result`.
+Une expression s'écrit sans accolades et lit la tâche dans `_task`. `_task.result` est le résultat, celui du dernier élément dans une boucle, et `_task.loop_result` est le résultat de la boucle entière, avec sa liste `results`. Les conditions de la tâche lisent les noms et `_task`, comme dans `failed_when: free_kb < 1024`. Dans une boucle, le `when` et les arguments d'un élément lisent ce que l'élément précédent a enregistré.
 
 Une expression qui ne peut pas être évaluée fait échouer la tâche. Son nom est alors indéfini, et les autres noms sont quand même enregistrés.
 

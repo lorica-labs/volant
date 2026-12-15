@@ -1,0 +1,6 @@
+# An item of a loop reads what the items before it registered: in its `when`, its arguments, its environment and the variables built from them, and through `_task`.
+needs: [ansible-core]
+stderr: true
+runs:
+  - args: [-i, inv.ini, name.yml]
+  - args: [-i, inv.ini, task.yml]

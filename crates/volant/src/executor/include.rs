@@ -169,6 +169,9 @@ pub(super) fn resolve_include(
     let mut groups = Vec::new();
     let mut shown = Vec::new();
     for (ii, mut item) in items.into_iter().enumerate() {
+        if let Some(previous) = item.previous.clone() {
+            previous.lay(&step.task, &mut item.vars, &registered, templar);
+        }
         warnings.extend(render_deferred(
             &step.task, plan, templar, host, &mut item, ii,
         ));

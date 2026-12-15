@@ -1,5 +1,5 @@
 ---
-sourceHash: b93319c175fb
+sourceHash: 4a226e9a160f
 title: Plantillas
 description: Jinja2 en el controlador, el modo estricto, las condiciones, los filtros, tests y lookups que ofrece Volant, y cómo se renderizan los archivos de plantilla.
 ---
@@ -53,7 +53,7 @@ Una condición envuelta en `{{ }}` que se renderiza como cadena se evalúa una v
     checked_on: inventory_hostname
 ```
 
-Una expresión se escribe sin llaves y lee la tarea en `_task`. `_task.result` es el resultado, el del último elemento en un bucle, y `_task.loop_result` es el resultado del bucle entero, con su lista `results`. Las condiciones de la tarea leen los nombres y `_task`, como en `failed_when: free_kb < 1024`. En un bucle, solo `register` y `loop_control.break_when` pueden leer `_task.loop_result`.
+Una expresión se escribe sin llaves y lee la tarea en `_task`. `_task.result` es el resultado, el del último elemento en un bucle, y `_task.loop_result` es el resultado del bucle entero, con su lista `results`. Las condiciones de la tarea leen los nombres y `_task`, como en `failed_when: free_kb < 1024`. En un bucle, el `when` y los argumentos de un elemento leen lo que registró el elemento anterior.
 
 Una expresión que no se puede evaluar hace fallar la tarea. Su nombre queda entonces sin definir, y los demás nombres se registran igualmente.
 

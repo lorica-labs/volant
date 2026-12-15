@@ -1,0 +1,26 @@
+- hosts: h1
+  gather_facts: false
+  ignore_errors: true
+  tasks:
+    - debug: {msg: "{{ item }} {{ m | default('none') }} {{ l | default('none') }}"}
+      loop: [a, b, c]
+      register: {m: _task.result.msg, l: _task.loop_result.results | length}
+    - debug: {msg: "{{ m }} {{ l }}"}
+    - debug: {msg: "{{ item }} {{ o | default('none') }}"}
+      loop: [a, b]
+      register: {o: _task.result.nope}
+    - debug: {msg: "{{ item }} {{ _task.result is defined }} {{ _task.loop_result is defined }}"}
+      loop: [a, b]
+    - debug: {msg: "{{ item }}"}
+      loop: [a, b]
+      when: _task.loop_result.results | length == 0
+    - command: "echo {{ item }}"
+      loop: [a, b, c]
+      changed_when: _task.loop_result.results | length == 2
+    - debug: {msg: "{{ item }}"}
+      loop: [a, b, c]
+      failed_when: _task.loop_result.results | map(attribute='msg') | list == ['a', 'b']
+    - debug: {msg: "{{ item }}"}
+      loop: [a, b]
+      until: _task.loop_result.results[-1].msg == item
+      retries: 1

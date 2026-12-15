@@ -2,7 +2,6 @@
 //! The coordinator's published state, and the connections a batch hands back.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::watch;
@@ -14,12 +13,14 @@ use crate::vars::VarStore;
 
 mod frontier;
 pub(super) use frontier::Frontier;
+mod settle;
+pub(super) use settle::Rendering;
 
 use super::arrivals::Completion;
 use super::types::Progress;
 use super::types::shared;
-use crate::executor::prepare::{PlayPlan, host_vars, strategy_reads_as_true};
-use crate::executor::{Abort, LinkKey, LocalPool, RunOptions, RunState};
+use crate::executor::prepare::{PlayPlan, host_vars};
+use crate::executor::{LinkKey, LocalPool, RunState};
 /// The coordinator's published state: everything a publish reads, held in one place because it
 /// is read under one serialised view and nowhere else.
 pub(super) struct Coordinator<'a> {
@@ -163,31 +164,32 @@ impl Coordinator<'_> {
         // first live host the step's mask includes, because one outside it runs nothing and
         // nobody would run the step. Never an overwrite; see `Progress::elected`.
         let at = completed_through.map_or(0, |c| c + 1);
-        // A `run_once` written as a template is read here, where the hosts have met in front of
-        // its step and the runner is elected, and published into the step list so that nobody
-        // reads the template again. The host it names is the runner.
+        // A `run_once` or an `any_errors_fatal` written as a template is read here, where the
+        // hosts have met in front of its step and the runner is elected, and published into the
+        // step list so that nobody reads the template again. The host it names is the runner.
         let settled = match (&self.rendering, steps.get(at)) {
-            (Some(rendering), Some(step)) if step.task.deferred.run_once.is_some() => rendering
-                .settle(
-                    at,
-                    &Progress {
-                        completed_through,
-                        live_hosts: live_hosts.clone(),
-                        play_hosts_left: play_hosts_left.clone(),
-                        spliced_through: self.spliced_through,
-                        run_once: self.run_once.clone(),
-                        elected: self.elected.clone(),
-                        fatal: self.fatal.clone(),
-                        aborted: self.aborted,
-                        ending: self.ending.clone(),
-                        ..Progress::default()
-                    },
-                ),
+            (Some(rendering), Some(step))
+                if step.task.deferred.run_once.is_some()
+                    || step.task.deferred.any_errors_fatal.is_some() =>
+            {
+                let live = Progress {
+                    completed_through,
+                    live_hosts: live_hosts.clone(),
+                    play_hosts_left: play_hosts_left.clone(),
+                    spliced_through: self.spliced_through,
+                    run_once: self.run_once.clone(),
+                    elected: self.elected.clone(),
+                    fatal: self.fatal.clone(),
+                    aborted: self.aborted,
+                    ending: self.ending.clone(),
+                    ..Progress::default()
+                };
+                let settled = rendering.settle(at, &live);
+                rendering.settle_fatal(at, &live);
+                settled
+            }
             _ => None,
         };
-        if let Some((_, Some(runner))) = &settled {
-            self.elected.entry(at).or_insert_with(|| runner.clone());
-        }
         let step = settled
             .as_ref()
             .map(|(step, _)| step)
@@ -363,120 +365,4 @@ pub(in crate::executor) fn render_name(
     );
     let (shown, errors) = crate::render::marked(&task.name, &|text| templar.render(text, &vars));
     (shown, crate::render::name_warning(&task.name, &errors))
-}
-
-/// What the coordinator needs to render a template for a host: the same pieces a driver renders
-/// with, and the list of steps to publish again once the answer is known.
-pub(super) struct Rendering<'a> {
-    plan: Arc<PlayPlan>,
-    steps: &'a watch::Sender<Arc<Compiled>>,
-    templar: Arc<Templar>,
-    store: Arc<Mutex<VarStore>>,
-    playbook_dir: PathBuf,
-    abort: Arc<Abort>,
-}
-
-impl<'a> Rendering<'a> {
-    pub(super) fn new(
-        plan: &Arc<PlayPlan>,
-        steps: &'a watch::Sender<Arc<Compiled>>,
-        state: &RunState,
-        options: &RunOptions,
-    ) -> Self {
-        let playbook_dir = state
-            .vars
-            .lock()
-            .expect("vars lock")
-            .playbook_dir()
-            .to_path_buf();
-        Self {
-            plan: Arc::clone(plan),
-            steps,
-            templar: Arc::clone(&state.templar),
-            store: Arc::clone(&state.vars),
-            playbook_dir,
-            abort: Arc::clone(&options.abort),
-        }
-    }
-
-    /// Reads the `run_once` template of step `at` and publishes the step list again with the
-    /// answer written into that step, so every driver and every reader of the list sees one
-    /// settled value and the index of no step moves. Returns the step as it now stands, and the
-    /// host that runs it when the answer is yes.
-    ///
-    /// Measured on ansible-core 2.19.12: the linear strategy renders the keyword for each host in
-    /// turn and stops at the first host for which it is true, which then runs the task for the
-    /// batch. A text that is not a boolean is true there, since only Python's truthiness reads
-    /// it; the host that runs the task is the one that fails on it. A template that does not
-    /// render answers no here, and fails the task on each host that renders it again.
-    ///
-    /// The hosts in front of the one that answers yes run the task themselves in the reference,
-    /// which this release cannot do: a template that answers differently for the hosts of a batch
-    /// ends the run, rather than run the task for hosts the reference runs it for in another way.
-    pub(super) fn settle(&self, at: usize, live: &Progress) -> Option<(Step, Option<String>)> {
-        // The list as it stands now, which another publish may have settled since `step` was read.
-        let step = self.steps.borrow().steps.get(at)?.clone();
-        let template = step.task.deferred.run_once.as_deref()?;
-        if step.task.run_once.is_some() {
-            return None;
-        }
-        let rendered: Result<Vec<(&String, bool)>, _> = live
-            .live_hosts
-            .iter()
-            .filter(|host| {
-                step.hosts
-                    .as_ref()
-                    .is_none_or(|only| only.iter().any(|m| m == *host))
-            })
-            .map(|host| {
-                let vars = host_vars(
-                    host,
-                    &self.plan,
-                    &step.task.vars,
-                    step.role,
-                    step.include_params.as_deref(),
-                    live,
-                    &self.templar,
-                    &self.store,
-                    &step.origin,
-                    &self.playbook_dir,
-                );
-                let value = self.templar.render(template, &vars)?;
-                Ok((host, strategy_reads_as_true(&value)))
-            })
-            .collect();
-        // Measured on ansible-core 2.19.12: a template that does not render ends the whole run
-        // with exit 1 and the error at the value, before the task runs for any host.
-        let answers = match rendered {
-            Ok(answers) => answers,
-            Err(crate::template::TemplateError(why)) => {
-                let at = step.task.deferred.origins.get("run_once");
-                let place = at.map(crate::render::source_context).unwrap_or_default();
-                self.abort.raise_plain_with(1, format!("{why}\n{place}\n"));
-                return None;
-            }
-        };
-        if let Some((host, yes)) = answers
-            .iter()
-            .find(|(_, yes)| Some(*yes) != answers.first().map(|(_, first)| *first))
-        {
-            self.abort.raise_with(
-                4,
-                format!(
-                    "'run_once' renders to {} on {} and to {} on {}: a value that differs between the hosts of a batch is not supported yet",
-                    !yes, answers[0].0, yes, host
-                ),
-            );
-        }
-        let runner = answers
-            .iter()
-            .find(|(_, yes)| *yes)
-            .map(|(host, _)| (*host).clone());
-        let mut list = (**self.steps.borrow()).clone();
-        let settled = Arc::make_mut(list.steps.get_mut(at)?);
-        settled.task.run_once = Some(runner.is_some());
-        let settled = settled.clone();
-        self.steps.send_replace(Arc::new(list));
-        Some((settled, runner))
-    }
 }

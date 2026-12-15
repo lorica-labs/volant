@@ -58,7 +58,7 @@ Con ambas estrategias, como en ansible-core, `max_fail_percentage`, `any_errors_
 El `timeout` de un play es el `timeout` por defecto de sus tareas. `timeout`, `async`, `poll` y los booleanos `become`, `no_log`, `run_once`, `any_errors_fatal`, `ignore_unreachable` y `delegate_facts` pueden ser plantillas. Cada host las renderiza cuando se ejecuta su tarea, igual que con `throttle`. Dos de ellas se leen de forma distinta:
 
 - Una plantilla de `run_once` se renderiza por turnos para cada host del lote. El primer host para el que resulta verdadera ejecuta la tarea. Una plantilla que responde de forma distinta dentro del lote termina la ejecución con el código 4. Con `free` y `host_pinned` la plantilla se ignora, sin el aviso que recibe un `run_once` literal.
-- Una plantilla de `any_errors_fatal` cuenta como verdadera sea cual sea su resultado, como en ansible-core.
+- Una plantilla de `any_errors_fatal` se lee para el primer host del lote, y su valor decide para todos los hosts. Si da otro resultado en otro host, se muestra una advertencia. Un texto como `'no'` cuenta como verdadero, y una plantilla que no se puede renderizar termina la ejecución con el código 1. Todo esto es como en ansible-core 2.22.
 
 Consulta la [referencia de palabras clave](/es/docs/reference/keywords/).
 

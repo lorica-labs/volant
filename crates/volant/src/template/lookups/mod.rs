@@ -323,7 +323,10 @@ fn lookup(
                     bytes
                 };
                 taint();
-                Value::from(String::from_utf8_lossy(&bytes).into_owned())
+                let text = String::from_utf8_lossy(&bytes).into_owned();
+                // Masked in everything the run displays from here on.
+                crate::secrets::register(&text);
+                Value::from(text)
             }
             "vars" | "ansible.builtin.vars" if term.as_str().is_none() && !term.is_undefined() => {
                 let class = basic::python_type(term);

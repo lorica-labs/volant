@@ -308,6 +308,18 @@ impl Renderer {
 
 /// The text of a block, `[ERROR]: ` first, without the blank line that ends one of several lines.
 pub fn block_text(block: &ErrorBlock) -> String {
+    // An error raised with `show_content=False` anywhere in the chain hides every excerpt of it:
+    // `register_secret` raises its own so, the secret being in the source.
+    let redacted = std::iter::once(&block.message)
+        .chain(block.causes.iter().map(|c| &c.msg))
+        .any(|m| m.contains("plugin 'ansible.builtin.register_secret' failed"));
+    let source_context = |origin: &crate::playbook::Origin| {
+        if redacted {
+            super::excerpt::redacted_context(origin)
+        } else {
+            source_context(origin)
+        }
+    };
     let mut text = format!("[ERROR]: {}", block.message);
     if block.causes.is_empty() {
         if let Some(origin) = &block.origin {

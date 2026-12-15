@@ -1,5 +1,5 @@
 ---
-sourceHash: c182b4c15921
+sourceHash: 4d16aa978581
 title: Vault
 description: Volant 如何读取 Ansible Vault 数据，从哪里获取密码，以及为什么密码永远不会离开控制节点进程。
 ---
@@ -36,6 +36,21 @@ vault 密码以内存形式存在于控制节点进程中。它永远不会被�
 在 Python 中运行的过滤器、测试器和 lookup 永远看不到 vault 密码。vault 相关的那些正是出于这个原因在控制节点进程中运行。见[需要 Python 的过滤器、测试器和 lookup](/zh-cn/docs/variables/templating/#需要-python-的过滤器测试器和-lookup)。
 
 从受管主机返回的值永远不会用这次运行的机密解密，也永远不会再次作为模板渲染。见[来自主机的值绝不会被当作模板](/zh-cn/docs/variables/templating/#来自主机的值绝不会被当作模板)。
+
+## 输出中的机密会被遮蔽
+
+与 ansible-core 2.22 一样，Volant 会把它知道的每个机密在运行输出的所有内容中替换为 `$REDACTED$`：任务行、警告、错误、`-v` 行、`log_path` 文件，以及回调插件收到的结果。机密无论出现在哪里都会被遮蔽，包括出现在一个较长的词中间，与长度无关。变量保留真实的值：注册的结果、`when` 或 `assert` 看到的都是原值。
+
+以下值是机密：
+
+- `!vault` 值解密后的文本，以及加密文件（变量文件、`include_vars`、任务文件）中的每个字符串和数字；
+- vault 密码、连接和提权密码（`-k`、`-K`、`ansible_password`、`ansible_become_password`），私有 `vars_prompt` 的回答，以及 `echo: false` 的 `pause` 的回答；
+- 传给 `register_secret` 过滤器的值，`vault` 和 `unvault` 过滤器的密码和文本，以及 `unvault` 和 `password` 查找返回的内容；
+- 标记为 `no_log` 的模块选项的值，在模块运行之后。结果保留这个值。
+
+`mask_secrets` 过滤器遮蔽手工拼出的文本中的机密：`{{ message | mask_secrets }}`，或用 `mask_secrets(mask_placeholder='***')` 换一个占位符。
+
+一个值从成为机密的那一刻起才被遮蔽：在模块运行之前就显示 `no_log` 选项的任务名会把它打印出来。由机密派生的值，例如它的 base64 形式、哈希或其中一部分，不会被遮蔽。短的或常见的机密会遮蔽它出现的每一处：加密的 `yes` 会把输出中的每个 `yes` 变成 `$REDACTED$`。
 
 ## 加密和查看文件
 

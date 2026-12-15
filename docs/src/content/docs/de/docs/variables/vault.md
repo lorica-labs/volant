@@ -1,5 +1,5 @@
 ---
-sourceHash: c182b4c15921
+sourceHash: 4d16aa978581
 title: Vault
 description: Wie Volant Ansible-Vault-Daten liest, woher es die Passwörter bekommt und warum sie den Controller-Prozess nie verlassen.
 ---
@@ -36,6 +36,21 @@ Ein Vault-Passwort liegt im Speicher des Controller-Prozesses. Es wird nie in ei
 Filter, Tests und Lookups, die in Python laufen, sehen das Vault-Passwort nie. Die Vault-Varianten laufen aus diesem Grund im Controller-Prozess. Siehe [Filter, Tests und Lookups, die Python brauchen](/de/docs/variables/templating/#filter-tests-und-lookups-die-python-brauchen).
 
 Ein Wert, der von einem verwalteten Host zurückkam, wird nie mit den Geheimnissen des Laufs entschlüsselt und nie erneut als Template gerendert. Siehe [Werte von Hosts werden nie als Template gerendert](/de/docs/variables/templating/#werte-von-hosts-werden-nie-als-template-gerendert).
+
+## Geheimnisse werden in der Ausgabe maskiert
+
+Wie ansible-core 2.22 ersetzt Volant jedes Geheimnis, das es kennt, durch `$REDACTED$` in allem, was der Lauf ausgibt: Taskzeilen, Warnungen, Fehler, `-v`-Zeilen, die `log_path`-Datei und die Ergebnisse, die Callback-Plugins erhalten. Ein Geheimnis wird überall maskiert, wo es vorkommt, auch mitten in einem Wort und unabhängig von seiner Länge. Variablen behalten den echten Wert: ein registriertes Ergebnis, ein `when` oder ein `assert` sieht ihn unverändert.
+
+Diese Werte sind Geheimnisse:
+
+- der Text eines `!vault`-Werts, sobald er entschlüsselt ist, und jeder String und jede Zahl einer verschlüsselten Datei (Variablendateien, `include_vars`, Taskdateien);
+- die Vault-Passwörter, die Verbindungs- und Eskalationspasswörter (`-k`, `-K`, `ansible_password`, `ansible_become_password`), die Antwort auf einen privaten `vars_prompt` und auf ein `pause` mit `echo: false`;
+- der Wert, den der Filter `register_secret` erhält, das Geheimnis und der Text der Filter `vault` und `unvault`, und was die Lookups `unvault` und `password` zurückgeben;
+- der Wert einer Moduloption mit `no_log`, sobald das Modul gelaufen ist. Das Ergebnis behält diesen Wert.
+
+Der Filter `mask_secrets` maskiert die Geheimnisse in einem selbst gebauten Text: `{{ message | mask_secrets }}`, oder `mask_secrets(mask_placeholder='***')` für einen anderen Platzhalter.
+
+Ein Wert wird ab dem Moment maskiert, in dem er zum Geheimnis wird: ein Taskname, der eine `no_log`-Option zeigt, bevor ihr Modul läuft, gibt sie aus. Ein von einem Geheimnis abgeleiteter Wert, etwa seine Base64-Form, ein Hash oder ein Teil davon, wird nicht maskiert. Ein kurzes oder häufiges Geheimnis maskiert jede Stelle, an der es vorkommt: ein verschlüsseltes `yes` macht jedes `yes` der Ausgabe zu `$REDACTED$`.
 
 ## Dateien verschlüsseln und anzeigen
 

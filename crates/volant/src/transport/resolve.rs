@@ -96,6 +96,22 @@ impl ConnectionNames {
         Ok(Some(resolution))
     }
 
+    /// The full name of the plugin `name` stands for, from what the run already asked: a short
+    /// name nothing was asked about is one of ansible-core's own.
+    pub(crate) fn full_name(&self, name: &str) -> String {
+        if name.contains('.') {
+            return name.to_string();
+        }
+        let known = self.0.as_ref().and_then(|names| {
+            let known = names.known.lock().unwrap_or_else(PoisonError::into_inner);
+            match known.get(name) {
+                Some(Resolution::Found { fqcn, .. }) => Some(fqcn.clone()),
+                _ => None,
+            }
+        });
+        known.unwrap_or_else(|| format!("ansible.builtin.{name}"))
+    }
+
     /// The redirect lines resolving a name for `host` left, for its driver to print under the
     /// task that resolved it; each pair of host and name gives them once a run.
     pub fn take_lines(&self, host: &str) -> Vec<String> {

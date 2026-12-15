@@ -104,16 +104,12 @@ async fn a_loop_whose_every_item_is_skipped_shows_the_task_s_own_line() {
     );
 }
 
-/// A failure is ignored item by item: an item whose own `ignore_errors` rendered true shows
-/// `...ignoring`, the other fails, and the task fails because one failure stands.
+/// A loop's failures are ignored together, as soon as one item's `ignore_errors` rendered true.
 #[tokio::test]
-async fn a_failure_is_ignored_item_by_item() {
+async fn one_item_s_ignore_errors_covers_the_loop() {
     assert_eq!(
         two_failed_items(&[Some(true), Some(false)]).await,
-        (
-            true,
-            vec![Outcome::Ignored, Outcome::Failed, Outcome::Failed]
-        )
+        (false, vec![Outcome::Ignored; 3])
     );
     assert_eq!(
         two_failed_items(&[Some(true), Some(true)]).await,

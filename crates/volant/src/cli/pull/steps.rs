@@ -16,7 +16,7 @@ use crate::cli::adhoc::Adhoc;
 use crate::render::{ErrorBlock, ansible_json_indented, block_text};
 
 /// The checkout with the native `git`, printed as `ansible -m git` prints it under `ansible-pull`:
-/// plain, warnings and the error block first, all on standard output. Returns the exit code and
+/// plain, its warnings on standard error, the error block before the result. Returns the exit code and
 /// what went to the step's standard output, which `-o` reads.
 pub(super) fn native_checkout(
     args: &PullArgs,
@@ -35,7 +35,7 @@ pub(super) fn native_checkout(
     }
     let localhost = ["localhost", "127.0.0.1", "::1"];
     for name in limit.split(',').filter(|n| !localhost.contains(n)) {
-        println!("[WARNING]: Could not match supplied host pattern, ignoring: {name}");
+        eprintln!("[WARNING]: Could not match supplied host pattern, ignoring: {name}");
     }
     let answer = checkout(&Repo {
         url,
@@ -49,7 +49,7 @@ pub(super) fn native_checkout(
         key_file: args.connect.private_key.as_deref(),
     });
     for warning in &answer.warnings {
-        println!("[WARNING]: {warning}");
+        eprintln!("[WARNING]: {warning}");
     }
     let state = match (answer.failed, answer.result.get("changed")) {
         (true, _) => "FAILED!",
@@ -163,7 +163,7 @@ pub(super) fn module_checkout(
         command.args(["-e", vars]);
     }
     command.stdout(Stdio::piped());
-    errors_to_stdout(&mut command);
+    plain(&mut command);
     let Ok(mut child) = command.spawn() else {
         return (1, String::new());
     };
@@ -185,7 +185,7 @@ pub(super) fn module_checkout(
 }
 
 /// The playbook step: `ansible-playbook -c local` in `dest`, with the options `ansible-pull`
-/// hands on, its standard error on standard output. Returns its exit code.
+/// hands on, on this process's own outputs. Returns its exit code.
 pub(super) fn run_playbook(
     args: &PullArgs,
     dest: &Path,
@@ -257,7 +257,7 @@ pub(super) fn run_playbook(
         }
     }
     command.current_dir(dest);
-    errors_to_stdout(&mut command);
+    let _ = std::io::stdout().flush();
     command
         .status()
         .ok()
@@ -266,7 +266,7 @@ pub(super) fn run_playbook(
 }
 
 /// This program, started as the ansible-core program `name`: the subcommand `sub` with its
-/// usage errors in that program's name. Its output is plain, as a child on a pipe prints it.
+/// usage errors in that program's name.
 fn volant_as(name: &str, sub: &str) -> Command {
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("volant"));
     let mut command = Command::new(exe);
@@ -281,28 +281,18 @@ fn volant_as(name: &str, sub: &str) -> Command {
         let _ = name;
         command.arg(sub);
     }
+    command
+}
+
+/// Output without color, as a child whose standard output is a pipe prints it.
+fn plain(command: &mut Command) {
     if std::env::var_os("ANSIBLE_FORCE_COLOR").is_none() {
         command.env("ANSIBLE_NOCOLOR", "1");
     }
-    command
 }
 
 fn verbosity(command: &mut Command, level: u8) {
     if level > 0 {
         command.arg(format!("-{}", "v".repeat(level.into())));
     }
-}
-
-/// The child's standard error on this process's standard output, as `run_cmd` copies both.
-fn errors_to_stdout(command: &mut Command) {
-    let _ = std::io::stdout().flush();
-    #[cfg(unix)]
-    {
-        use std::os::fd::AsFd as _;
-        if let Ok(fd) = std::io::stdout().as_fd().try_clone_to_owned() {
-            command.stderr(Stdio::from(fd));
-        }
-    }
-    #[cfg(not(unix))]
-    let _ = command;
 }

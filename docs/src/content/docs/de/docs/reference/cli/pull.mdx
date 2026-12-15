@@ -17,11 +17,11 @@ volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-
 
 1. `-U` nennt das Repository und `-d` das Verzeichnis, in das es ausgecheckt wird. Das Standardverzeichnis ist `~/.ansible/pull/<fqdn>` (`$ANSIBLE_HOME/pull/<fqdn>`), wobei `<fqdn>` der vollständige Name der Maschine ist. Ein relatives `-d` wird absolut gemacht.
 2. Der Befehl gibt `Starting Ansible Pull at <Datum und Uhrzeit>` aus, dann seine eigene Befehlszeile.
-3. Der Checkout klont das Repository, oder holt es und aktualisiert den Arbeitsbaum, so wie das Modul `git` es mit `depth=1` tut. Der Klon ist flach, außer mit `--full`, und endet auf dem Branch, dem Tag oder dem Commit, den `-C` nennt. Das Ergebnis wird ausgegeben, wie `ansible -m git` es ausgibt: `localhost | CHANGED => {...}` mit `before` und `after`, oder `SUCCESS`, wenn sich nichts geändert hat. Ein Fehlschlag gibt den `[ERROR]`-Block und `FAILED!` aus, und der Befehl endet mit 2. Lokale Änderungen an verfolgten Dateien lassen den Checkout fehlschlagen, außer mit `--clean`.
+3. Der Checkout klont das Repository, oder holt es und aktualisiert den Arbeitsbaum, so wie das Modul `git` es mit `depth=1` tut. Der Klon ist flach, außer mit `--full`, und endet auf dem Branch, dem Tag oder dem Commit, den `-C` nennt. Das Ergebnis wird ausgegeben, wie `ansible -m git` es ausgibt: `localhost | CHANGED => {...}` mit `before` und `after`, oder `SUCCESS`, wenn sich nichts geändert hat. Ein Fehlschlag gibt den `[ERROR]`-Block und `FAILED!` aus, und der Befehl endet mit 2. Lokale Änderungen an verfolgten Dateien lassen den Checkout fehlschlagen, außer mit `--clean`. Dasselbe gilt für lokale Commits, wenn `-C` einen Branch nennt, dessen Remote sie nicht hat.
 4. Das Playbook wird gewählt. Jedes auf der Befehlszeile genannte Playbook wird im Checkout gesucht. Ohne Namen wird das erste vorhandene aus `<fqdn>.yml`, `<hostname>.yml` und `local.yml` genommen. Wird nichts gefunden, warnt der Befehl für jede fehlende Datei und endet mit 5 und `Could not find a playbook to run.`
 5. Das Playbook läuft aus dem Checkout als `ansible-playbook -c local`. Es ist auf `localhost`, die Namen der Maschine und `127.0.0.1` begrenzt, oder auf `-l`, wenn es angegeben ist. Jede `-i`-Quelle, die im Checkout existiert oder ein Komma enthält, wird weitergegeben. Der Exit-Code ist der des Playbooks.
 
-Beide Schritte schreiben auf die Standardausgabe, Warnungen und Fehler eingeschlossen, weil `ansible-pull` sie dorthin kopiert. Die Warnungen des Befehls selbst, für `-f` und für ein fehlendes Playbook, gehen auf die Standardfehlerausgabe.
+Die Ergebnisse und die Fehlerblöcke gehen auf die Standardausgabe. Die Warnungen beider Schritte gehen auf die Standardfehlerausgabe, ebenso die des Befehls selbst für `-f` und für ein fehlendes Playbook.
 
 ## Optionen
 
@@ -49,5 +49,4 @@ Beide Schritte schreiben auf die Standardausgabe, Warnungen und Fehler eingeschl
 - Der Checkout läuft einmal, auf `localhost`. Wenn eine `-i`-Datei vor dem Checkout existiert und diese Maschine unter ihrem eigenen Namen führt, macht `ansible-pull` den Checkout auch auf diesem Host.
 - Mit `-i` enthält das Ergebnis des Checkouts der Referenz auch `ansible_facts.discovered_interpreter_python`, mit einer Warnung über den gefundenen Interpreter. Der native Checkout startet kein Python, also wird keines von beiden ausgegeben.
 - Der vollständige Name ergibt sich aus der Auflösung des Maschinennamens und dann seiner Adresse. Wenn der kanonische Name keinen Punkt hat und einer seiner Aliasse schon, nimmt Pythons `socket.getfqdn()` den Alias und Volant nicht.
-- Mit `-v` steht die Zeile zur Konfigurationsdatei vor den Warnungen des Checkouts. Auf einer Pipe hängt die Reihenfolge der Referenz vom Zeitpunkt ab.
 - `--purge` meldet ein Verzeichnis, das es nicht entfernen kann, mit dem Wortlaut des Fehlers des Betriebssystems.

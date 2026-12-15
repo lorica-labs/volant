@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use super::{Failure, Git, REMOTE, failure};
+use crate::transport::trace::shell_quote;
 
 impl Git {
     /// `verify_commit_sign`: `verify-tag` for an annotated tag, `verify-commit` otherwise.
@@ -50,14 +51,11 @@ impl Git {
         Ok(())
     }
 
-    pub(super) fn submodule_hashes(
-        &self,
-        dest: &Path,
-        version: &str,
-    ) -> Result<Vec<(String, String)>, Failure> {
+    /// `get_submodule_versions`: each submodule and the commit it is on.
+    fn submodule_hashes(&self, dest: &Path) -> Result<Vec<(String, String)>, Failure> {
         let git = self.path.display().to_string();
         let ran = self.run(
-            &["submodule", "foreach", &git, "rev-parse", version],
+            &["submodule", "foreach", &git, "rev-parse", "HEAD"],
             Some(dest),
         );
         if ran.rc != 0 {
@@ -91,6 +89,55 @@ impl Git {
         Ok(hashes)
     }
 
+    /// `get_submodule_branch`: the branch `.gitmodules` names, else the one the submodule's
+    /// remote `HEAD` names, else `HEAD`.
+    fn submodule_branch(&self, dest: &Path, submodule: &str) -> String {
+        let key = format!("submodule.{submodule}.branch");
+        let named = self.run(&["config", "-f", ".gitmodules", &key], Some(dest));
+        let branch = named.out.trim();
+        if named.rc == 0 && !branch.is_empty() {
+            return branch.to_string();
+        }
+        let head = self.run(
+            &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+            Some(&dest.join(submodule)),
+        );
+        let branch = head.out.trim();
+        if head.rc == 0 && !branch.is_empty() {
+            return branch.split_once('/').map_or(branch, |(_, b)| b).into();
+        }
+        "HEAD".into()
+    }
+
+    /// The commit of each submodule's remote branch, which `track_submodules` follows.
+    fn tracked_hashes(
+        &self,
+        dest: &Path,
+        submodules: &[(String, String)],
+    ) -> Result<Vec<(String, String)>, Failure> {
+        let mut hashes = Vec::new();
+        for (name, _) in submodules {
+            let branch = self.submodule_branch(dest, name);
+            let version = if branch == "HEAD" {
+                branch
+            } else {
+                shell_quote(&format!("{REMOTE}/{branch}"))
+            };
+            let ran = self.run(&["rev-parse", &version], Some(&dest.join(name)));
+            if ran.rc != 0 {
+                let msg = format!("Unable to determine hash of submodule {name} at {version}");
+                return Err(failure(&[
+                    ("msg", msg.into()),
+                    ("rc", ran.rc.into()),
+                    ("stderr", ran.err.into()),
+                    ("stdout", ran.out.into()),
+                ]));
+            }
+            hashes.push((name.clone(), ran.out.trim().to_string()));
+        }
+        Ok(hashes)
+    }
+
     /// `submodules_fetch`: whether a submodule is new or behind.
     pub(super) fn submodules_fetch(&self, dest: &Path, track: bool) -> Result<bool, Failure> {
         let Ok(text) = std::fs::read_to_string(dest.join(".gitmodules")) else {
@@ -105,12 +152,11 @@ impl Git {
         if added {
             return Ok(true);
         }
-        let begin = self.submodule_hashes(dest, "HEAD")?;
+        let begin = self.submodule_hashes(dest)?;
         let git = self.path.display().to_string();
         self.check(&["submodule", "foreach", &git, "fetch"], Some(dest))?;
         if track {
-            let after = self.submodule_hashes(dest, &format!("{REMOTE}/master"))?;
-            return Ok(begin != after);
+            return Ok(begin != self.tracked_hashes(dest, &begin)?);
         }
         let status = self.check(&["submodule", "status"], Some(dest))?;
         Ok(status.out.lines().any(|l| !l.starts_with(' ')))

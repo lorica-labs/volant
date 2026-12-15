@@ -1,5 +1,5 @@
 collection.yml      unknown  collection.yml:4  module 'community.general.nosuch_module': --runtime-less starts no ansible-core to resolve it
-invalid.yml         refused  (invalid)  invalid.yml:4  the role 'nosuchrole' was not found in <fixture>/roles:/nonexistent:<fixture>
+invalid.yml         refused  (invalid)  invalid.yml:4  The role 'nosuchrole' was not found in: <fixture>/roles:/nonexistent:<fixture>
 playbooks/all.yml   ready
 site.yml            ready
 static-include.yml  refused  tasks/bad.yml:1  task 'Retry an include inside an include': keyword 'retries' is not supported yet on 'include_tasks'

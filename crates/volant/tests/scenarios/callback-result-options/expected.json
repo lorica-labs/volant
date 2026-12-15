@@ -1,0 +1,10 @@
+[
+  {
+    "code": 0,
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [debug] *******************************************************************\nok: [localhost] => \n   msg:\n      a:\n         b:\n         - 'word word word word word word word word word word word word word word word word word word word word word word word word word '\n         - 1\n      m: |-\n         one\n         two long long long long long long long long long long long long long long long long long long long long\n\nTASK [debug] *******************************************************************\nskipping: [localhost]\n\nTASK [include_tasks] ***********************************************************\n\nTASK [debug] *******************************************************************\nok: [localhost] => \n   msg: in\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=3    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [debug] *******************************************************************\nok: [localhost] => \n   msg:\n      a:\n         b:\n         - 'word word word word word word word word word word word word word word word word word word word word word word word word word '\n         - 1\n      m: |-\n         one\n         two long long long long long long long long long long long long long long long long long long long long\n\nTASK [include_tasks] ***********************************************************\n\nTASK [debug] *******************************************************************\nok: [localhost] => \n   msg: in\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=3    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   \n\n"
+  }
+]

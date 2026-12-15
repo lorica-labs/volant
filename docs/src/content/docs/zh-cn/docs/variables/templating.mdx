@@ -78,7 +78,7 @@ tasks:
 
 这个列表中的每个过滤器、测试器和 lookup，也都能以它的 `ansible.builtin.*` 名称应答，所以 `{{ data | ansible.builtin.to_json }}` 可以工作。不在这个列表里的过滤器、测试器或 lookup，会用 ansible-core 自己的代码在 Python 中运行，见[需要 Python 的过滤器、测试器和 lookup](#需要-python-的过滤器测试器和-lookup)。这也包括其他 collection 的插件。
 
-`first_found`、`fileglob` 和 `template` 沿着 `ansible_search_path` 查找文件。在 role 的 task 中，这条路径依次是 role 的目录、task 所在文件的目录，然后是 playbook 的目录。在 role 之外，则是 playbook 的目录。`role_path` 在 role 的 task 中设置，在 role 之外未定义。`fileglob` 先在每个条目的 `files/` 下尝试相对模式，然后在条目本身里尝试，第一个有匹配的条目胜出。它只返回文件，结果已排序，只有一个匹配时以字符串返回。
+`first_found`、`fileglob` 和 `template` 沿着 `ansible_search_path` 查找文件。在 role 的 task 中，这条路径依次是 role 的目录、task 所在文件的目录，然后是 playbook 的目录。在 role 之外，则是 playbook 的目录。`role_path` 在 role 的 task 中设置，在 role 之外未定义。`first_found` 先在每个条目的子目录中尝试每个名称，然后在条目本身里尝试。这个子目录在 `include_vars` task 中是 `vars/`，在 `template` task 中是 `templates/`，在其他情况下是 `files/`。`fileglob` 先在每个条目的 `files/` 下尝试相对模式，然后在条目本身里尝试，第一个有匹配的条目胜出。它只返回文件，结果已排序，只有一个匹配时以字符串返回。
 
 `now()` 给出的是控制节点上的日期和时间，绝不是受管主机上的，`lipsum()` 给出随机的填充文本。它们的参数和结果见[模板语言参考](/zh-cn/docs/reference/templates/#日期与占位文本)。
 

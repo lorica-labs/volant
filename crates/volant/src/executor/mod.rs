@@ -21,8 +21,8 @@ pub(crate) use run::splitlines;
 mod state;
 
 pub(crate) use run::{
-    DEPRECATION_TEXT, PARSED_KEY, RAISED_FAIL, RAISED_KEY, RAISED_SKIP, configured_pipelining,
-    drop_internal_keys, utc_timestamp,
+    DEPRECATION_TEXT, HOST_VARIABLES_KEY, PARSED_KEY, RAISED_FAIL, RAISED_KEY, RAISED_SKIP,
+    configured_pipelining, drop_internal_keys, utc_timestamp,
 };
 
 use std::collections::HashMap;

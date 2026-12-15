@@ -326,7 +326,7 @@ pub(super) fn extract(
 }
 
 /// `subelements(obj, subelements, skip_missing=False)`, ported from
-/// `ansible/plugins/filter/core.py` (2.19.12): each element of `obj` paired with each value the
+/// `ansible/plugins/filter/core.py` (2.22.1): each element of `obj` paired with each value the
 /// dotted path, or the list of keys, reaches in it, as a tuple, with the reference's errors.
 pub(super) fn subelements(value: Value, path: Value, kwargs: Kwargs) -> Result<Value, Error> {
     use crate::playbook::python_repr;
@@ -345,7 +345,12 @@ pub(super) fn subelements(value: Value, path: Value, kwargs: Kwargs) -> Result<V
     let keys = match data(&path)? {
         Json::Array(keys) => keys,
         Json::String(text) => text.split('.').map(Json::from).collect::<Vec<_>>().into(),
-        _ => return Err(invalid("subelements must be a list or a string")),
+        other => {
+            return Err(invalid(format!(
+                "subelements must be a list or a string, got <class '{}'>",
+                crate::template::type_name(&other)
+            )));
+        }
     };
     let mut out = Vec::new();
     for element in Arc::unwrap_or_clone(elements) {
@@ -373,20 +378,42 @@ pub(super) fn subelements(value: Value, path: Value, kwargs: Kwargs) -> Result<V
                     )));
                 }
                 Err(false) => {
-                    let key = key.as_str().map_or_else(|| key.to_string(), str::to_string);
                     return Err(invalid(format!(
-                        "the key {key} should point to a dictionary, got '{}'",
-                        python_repr(&values)
+                        "the key {} should point to a dictionary, got {}: {}",
+                        python_repr(key),
+                        python_repr(&values),
+                        match &values {
+                            Json::Array(_) =>
+                                "list indices must be integers or slices, not str".to_string(),
+                            Json::String(_) =>
+                                "string indices must be integers, not 'str'".to_string(),
+                            other => format!(
+                                "'{}' object is not subscriptable",
+                                crate::template::type_name(other)
+                            ),
+                        }
                     )));
                 }
             };
         }
         let Json::Array(found) = values else {
-            return Err(invalid(format!(
-                "the key {} should point to a list, got {}",
-                python_repr(keys.last().unwrap_or(&Json::Null)),
-                python_repr(&values)
-            )));
+            return Err(invalid(match keys.last() {
+                Some(key) => format!(
+                    "the key {} should point to a list, got {}",
+                    python_repr(key),
+                    python_repr(&values)
+                ),
+                None => format!(
+                    "Subelements in the object must be a list, got <class '{}'>. A list cannot be \
+                     extracted, because subelements is empty.",
+                    // The class a template holds a mapping in, as the reference prints it.
+                    match &values {
+                        Json::Object(_) =>
+                            "ansible._internal._templating._lazy_containers._AnsibleLazyTemplateDict",
+                        other => crate::template::type_name(other),
+                    }
+                ),
+            }));
         };
         for one in Arc::unwrap_or_clone(found) {
             let pair = vec![from_json_value(element.clone()), from_json_value(one)];

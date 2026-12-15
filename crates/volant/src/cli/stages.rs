@@ -151,7 +151,7 @@ mod tests {
         let (code, message) = refusal(&err);
         assert_eq!(code, 1);
         assert!(
-            message.contains("the role 'nosuchrole' was not found"),
+            message.contains("The role 'nosuchrole' was not found"),
             "{message}"
         );
     }

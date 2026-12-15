@@ -116,11 +116,15 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
-  Print the `skipping:` lines. With `False`, they are gone, and so is the banner of a task that every host skipped: a banner waits for the first line of its task that shows. The recap still counts the skipped tasks. As in Ansible, `y`, `yes`, `on`, `true`, `t` and `1` read as true in any case, and any other word as false.
+  Print the `skipping:` lines. With `False`, they are gone, and so is the banner of a task that every host skipped: a banner waits for the first line of its task that shows. The recap still counts the skipped tasks. As in Ansible, `y`, `yes`, `on`, `true`, `t` and `1` read as true in any case, and any other word as false. The extra variable `ansible_display_skipped_hosts` (`-e`) wins over both; set anywhere else, it does nothing.
 </Option>
 
 <Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
   Print the `ok:` lines. With `False`, they are gone, and so is the banner of a task whose hosts all said `ok`. The `changed:`, `failed:` and `included:` lines stay. Read the same way as `display_skipped_hosts`.
+</Option>
+
+<Option name="display_included_hosts" id="defaults-display-included-hosts" default="true" env="ANSIBLE_DISPLAY_INCLUDED_HOSTS">
+  Print the `included:` lines. With `False`, they are gone, and the banner of the include stays. Read the same way as `display_skipped_hosts`.
 </Option>
 
 <Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
@@ -241,6 +245,14 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 
 <Option name="callback_format_pretty" id="defaults-callback-format-pretty" env="ANSIBLE_CALLBACK_FORMAT_PRETTY">
   The `pretty_results` of `default` and `minimal`. Unset, a JSON result is indented only for a `debug`, an `assert` and from `-vvv` on, and a YAML result is pretty. On, every result is indented four spaces. Off, none is, a `debug` included. Pretty YAML writes `stdout_lines` and `stderr_lines` as `<omitted>` beside their text, nests by four spaces, and drops the trailing spaces and tabs of a block of text so it stays a block; YAML that is not pretty keeps every value as it is and nests by two. A word that is not a boolean reads as off.
+</Option>
+
+<Option name="callback_result_indentation" id="defaults-callback-result-indentation" default="4" env="ANSIBLE_CALLBACK_RESULT_INDENTATION">
+  The spaces of one level in an indented result of `default`, for JSON and YAML. YAML nests by this number from 2 to 9 and by two otherwise. `minimal` always uses four for JSON and YAML. A value that is not an integer stops the run before the first play with exit code 5.
+</Option>
+
+<Option name="callback_result_yaml_line_width" id="defaults-callback-result-yaml-line-width" default="default" env="ANSIBLE_CALLBACK_YAML_LINE_WIDTH">
+  Where `default` and `minimal` break a long line of YAML: `default` at 80 columns, `no-break` nowhere, `terminal-width` at the width of the banners. Any other value stops the run before the first play with exit code 5.
 </Option>
 
 <Option name="json_indent" id="defaults-json-indent" default="4" env="ANSIBLE_JSON_INDENT">

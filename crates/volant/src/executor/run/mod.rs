@@ -11,6 +11,7 @@ mod controller;
 mod deprecation;
 mod exported;
 mod failed;
+mod host_variables;
 mod include_vars;
 mod interpreter;
 mod judge;
@@ -37,6 +38,8 @@ pub(super) use controller::{interrupted, pause_lines};
 pub(in crate::executor) use exported::export_order;
 pub(crate) use exported::{PARSED_KEY, WARNINGS_KEY};
 pub(super) use failed::{FailedView, failed_result_value, failed_task_value};
+pub(crate) use host_variables::HOST_VARIABLES_KEY;
+pub(super) use host_variables::record_host_variables;
 pub(super) use interpreter::{
     Asked, DISCOVERED_INTERPRETER, Fallback, Found, action_fqcn, asked_interpreter,
     discovers_interpreter, discovery_due, fallback, legacy_discovery, python_for,

@@ -183,6 +183,18 @@ fn an_unreachable_host_exits_4(#[case] args: &[&str]) {
     5,
     "[ERROR]: Config 'result_format' for 'minimal' callback plugin from 'env: ANSIBLE_CALLBACK_RESULT_FORMAT' has an invalid value ''. Valid values are: json, yaml.\n"
 )]
+#[case::indentation_not_a_number(
+    &["h1", "-i", "inv.ini", "-a", "true"],
+    &[("ANSIBLE_CALLBACK_RESULT_INDENTATION", "abc")],
+    5,
+    "[ERROR]: Config 'result_indentation' for 'minimal' callback plugin from 'env: ANSIBLE_CALLBACK_RESULT_INDENTATION' has an invalid value: Invalid value provided for 'int': 'abc'. Value must be of type 'int'.\n"
+)]
+#[case::unknown_yaml_line_width(
+    &["h1", "-i", "inv.ini", "-a", "true"],
+    &[("ANSIBLE_CALLBACK_YAML_LINE_WIDTH", "bogus")],
+    5,
+    "[ERROR]: Config 'result_yaml_line_width' for 'minimal' callback plugin from 'env: ANSIBLE_CALLBACK_YAML_LINE_WIDTH' has an invalid value 'bogus'. Valid values are: default, no-break, terminal-width.\n"
+)]
 #[case::unbalanced_quote(
     &["h1", "-i", "inv.ini", "-m", "debug", "-a", "x=\"a"],
     &[],

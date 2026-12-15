@@ -122,7 +122,7 @@ pub(in crate::executor) fn record_facts(
         return removed;
     }
     for (_, result) in results {
-        let Some(facts) = result.0.get("ansible_facts").and_then(Value::as_object) else {
+        let Some(facts) = super::host_variables::facts_of(result) else {
             continue;
         };
         let own = fact_host(result);

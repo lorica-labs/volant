@@ -436,13 +436,11 @@ fn masked(out: &Output, dest: &Path) -> Vec<String> {
 /// `volant pull` against the reference `ansible-pull` of the same interpreter and repository.
 #[test]
 fn a_pull_prints_what_the_reference_pull_prints() {
-    // Compared: the exit codes, the two header lines of the pull itself (times and the program
-    // path masked; on a pipe the reference prints them after its children's output, Volant
-    // first, as both do on a terminal), the playbook run from its `PLAY [` line on, and the line
-    // of a second pull with `-o`. Not compared: the checkout's warnings and result. `ansible-pull` copies its children's standard output and error 10
-    // bytes at a time, so where both hold data at once they cut each other mid-line, and when
-    // that happens depends on timing. No `-i`: with one, the reference discovers an interpreter
-    // for the checkout and prints it in the result, where the native checkout starts none.
+    // Compared: the exit codes and every line of both outputs, with the times and the program path
+    // masked. On a pipe the reference prints its two header lines after its children's output,
+    // Volant first, as both do on a terminal: they are compared apart. No `-i`: with one, the
+    // reference discovers an interpreter for the checkout and prints it in the result, where the
+    // native checkout starts none.
     let Some(python) = python::reference_python() else {
         return;
     };
@@ -473,54 +471,59 @@ main()",
         env_of(&mut command, dir, &python);
         run(&mut command, None)
     };
-    let (mine_dir, theirs_dir) = (work.path().join("mine"), work.path().join("theirs"));
+    // Names of one length: an error block cuts the arguments it quotes at a width.
+    let (mine_dir, theirs_dir) = (work.path().join("mine"), work.path().join("them"));
     std::fs::create_dir(&mine_dir).unwrap();
     std::fs::create_dir(&theirs_dir).unwrap();
-    for (extra, label) in [(&[][..], "first"), (&["-o"][..], "second")] {
-        let mut args = vec!["-U", url.as_str(), "-d", "dest"];
-        args.extend_from_slice(extra);
-        args.push("site.yml");
+    let repo = work.path().join("repo");
+    git(&repo, &["checkout", "-q", "-b", "side"]);
+    let side = |msg: &str| commit_site(&repo, msg);
+    let local_commit = || {
+        for dir in [&mine_dir, &theirs_dir] {
+            std::fs::write(dir.join("dest").join("local"), "x").unwrap();
+            git(&dir.join("dest"), &["add", "."]);
+            git(&dir.join("dest"), &["commit", "-qm", "local"]);
+        }
+    };
+    let absent = format!("file://{}", work.path().join("absent").display());
+    let steps: [(&str, &str, &[&str]); 8] = [
+        ("a clone", &url, &[]),
+        ("nothing new", &url, &["-o"]),
+        ("another branch", &url, &["--full", "-C", "side"]),
+        ("a newer branch", &url, &["--full", "-C", "side"]),
+        ("a local commit", &url, &["--full", "-C", "side"]),
+        (
+            "a dropped commit",
+            &url,
+            &["--full", "-C", "side", "--clean"],
+        ),
+        ("a newer branch, shallow", &url, &["-C", "side"]),
+        ("no repository", &absent, &[]),
+    ];
+    for (label, url, extra) in steps {
+        match label {
+            "a newer branch" | "a newer branch, shallow" => side(label),
+            "a local commit" => local_commit(),
+            _ => {}
+        }
+        let args = [&["-U", url, "-d", "dest"], extra, &["site.yml"]].concat();
         let mine = pull(&python, &mine_dir, &args);
         let theirs = reference(&theirs_dir, &args);
-        assert_eq!(mine.status.code(), theirs.status.code(), "{label}");
-        let (mine, theirs) = (
-            masked(&mine, &mine_dir.join("dest")),
-            masked(&theirs, &theirs_dir.join("dest")),
-        );
-        let header = |lines: &[String]| -> Vec<String> {
-            lines
-                .iter()
-                .filter(|l| l.starts_with("Starting Ansible Pull") || l.starts_with("<argv0>"))
-                .cloned()
-                .collect()
+        let shown = |out: &Output, dir: &Path| {
+            let (header, rest): (Vec<_>, Vec<_>) = masked(out, &dir.join("dest"))
+                .into_iter()
+                .partition(|l| l.starts_with("Starting Ansible Pull") || l.starts_with("<argv0>"));
+            let warned: Vec<String> = String::from_utf8_lossy(&out.stderr)
+                .lines()
+                .filter(|l| !l.contains("_protomatter' does not have a MANIFEST.json"))
+                .map(str::to_owned)
+                .collect();
+            (out.status.code(), header, rest, warned)
         };
-        assert_eq!(header(&mine), header(&theirs), "{label}");
-        assert_eq!(header(&mine).len(), 2, "{label}");
-        if extra.is_empty() {
-            let from = |lines: &[String]| {
-                let start = lines
-                    .iter()
-                    .position(|l| l.starts_with("PLAY ["))
-                    .expect("a play");
-                let header = |l: &&String| {
-                    l.starts_with("Starting Ansible Pull") || l.starts_with("<argv0>")
-                };
-                lines[start..]
-                    .iter()
-                    .filter(|l| !header(l))
-                    .cloned()
-                    .collect::<Vec<_>>()
-            };
-            assert_eq!(from(&mine), from(&theirs));
-        } else {
-            let once = |lines: &[String]| {
-                lines
-                    .iter()
-                    .find(|l| l.starts_with("Repository has not changed"))
-                    .cloned()
-                    .expect("the repository did not change")
-            };
-            assert_eq!(once(&mine), once(&theirs));
-        }
+        assert_eq!(
+            shown(&mine, &mine_dir),
+            shown(&theirs, &theirs_dir),
+            "{label}"
+        );
     }
 }

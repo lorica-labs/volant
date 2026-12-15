@@ -4,7 +4,7 @@ use crate::value::{Map, Value, json};
 use crate::value::{TaskResult, failed_when_decides};
 use volant_protocol::modules::short_name;
 
-use crate::executor::prepare::{Item, label_failed, label_raised_result};
+use crate::executor::prepare::{Item, label_warned};
 use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};
 use crate::vars::HostVars;
@@ -37,10 +37,7 @@ pub(in crate::executor) fn finish(
         r
     };
     if let Some(message) = &item.label_error {
-        label_failed(message, &mut r);
-    }
-    if let Some(message) = &item.label_raised {
-        r = label_raised_result(task, message);
+        label_warned(task, message, &mut r);
     }
     super::exported::drop_unset(&mut r);
     r

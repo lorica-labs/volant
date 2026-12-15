@@ -29,9 +29,8 @@ pub(super) fn paced(task: &crate::playbook::PlayTask, options: &super::LoopOptio
 
 /// Whether the items after the first render as the loop reaches them rather than all at once: a
 /// paced loop's, a `break_when` loop's, and a looped `set_fact`'s, whose items then each hold
-/// their copy of the facts they read only while they run (see [`Carry::shed`]). A
-/// `loop_control.label` is rendered after its item ran, from the facts it set, which only the
-/// items rendered at once have in hand.
+/// their copy of the facts they read only while they run (see [`Carry::shed`]). A loop with a
+/// `loop_control.label` renders its items at once.
 pub(super) fn defers(
     task: &crate::playbook::PlayTask,
     options: &super::LoopOptions,
@@ -343,7 +342,6 @@ mod tests {
             skipped: None,
             set_fact_names: std::sync::OnceLock::new(),
             label_error: None,
-            label_raised: None,
             notify: Vec::new(),
         }
     }

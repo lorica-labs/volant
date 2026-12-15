@@ -310,6 +310,10 @@ pub(super) async fn pause(
     r.insert("stderr".into(), json!(""));
     r.insert("stdout".into(), json!(format!("Paused for {shown} {unit}")));
     r.insert("stop".into(), json!(utc_timestamp(' ')));
+    // An answer typed unseen is masked from here on, as the `pause` action registers it.
+    if !echo {
+        crate::secrets::register(&user_input);
+    }
     r.insert("user_input".into(), json!(user_input));
     Some(TaskResult(r))
 }

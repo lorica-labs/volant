@@ -195,11 +195,14 @@ pub(crate) fn first_set<'a, V: HostSettings + ?Sized>(
 }
 
 /// A password as text. A number is its own digits, which is how an inventory line
-/// `ansible_password=1234` reaches here; any other shape is no password.
+/// `ansible_password=1234` reaches here; any other shape is no password. It is masked in
+/// everything the run displays from here on, as a plugin option marked `secret` is once resolved.
 pub(crate) fn secret_text(value: &Value) -> Option<String> {
-    match value {
-        Value::String(text) => Some(text.to_string()),
-        Value::Number(number) => Some(number.to_string()),
-        _ => None,
-    }
+    let text = match value {
+        Value::String(text) => text.to_string(),
+        Value::Number(number) => number.to_string(),
+        _ => return None,
+    };
+    crate::secrets::register(&text);
+    Some(text)
 }

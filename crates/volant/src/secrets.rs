@@ -104,6 +104,31 @@ pub fn register_all<'a>(secrets: impl IntoIterator<Item = &'a str>) {
     count().store(registry.secrets.len(), Ordering::Release);
 }
 
+/// Registers every text and number `value` holds as a mapping's value or a list's item, at any
+/// depth, but no key and no boolean: what ansible-core's loader registers of a document read from
+/// a vaulted file (`sensitive_source_data`).
+pub fn register_scalars(value: &Value) {
+    fn walk<'a>(value: &'a Value, out: &mut Vec<Cow<'a, str>>) {
+        let items: Box<dyn Iterator<Item = &Value>> = match value {
+            Value::Object(map) => Box::new(map.values()),
+            Value::Array(items) => Box::new(items.iter()),
+            _ => return,
+        };
+        for item in items {
+            match item {
+                Value::String(text) => out.push(text.as_str().into()),
+                Value::Number(number) => out.push(number.to_string().into()),
+                _ => walk(item, out),
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(value, &mut found);
+    if !found.is_empty() {
+        register_all(found.iter().map(AsRef::as_ref));
+    }
+}
+
 /// Whether any secret is registered.
 pub fn any() -> bool {
     count().load(Ordering::Acquire) > 0

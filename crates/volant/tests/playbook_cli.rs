@@ -324,12 +324,9 @@ fn a_pause_on_a_terminal_reads_its_answer() {
     run.send(b"s3cret\n");
     let text = run.finish();
     assert!(text.contains("EXIT=0"), "{text}");
-    assert!(text.contains("alice s3cret False"), "{text}");
-    assert_eq!(
-        text.matches("s3cret").count(),
-        1,
-        "the answer was echoed: {text}"
-    );
+    // The hidden answer is a secret of the run: what prints it masks it.
+    assert!(text.contains("alice $REDACTED$ False"), "{text}");
+    assert!(!text.contains("s3cret"), "the answer was echoed: {text}");
     let flags = text.split("EXIT=0").nth(1).unwrap();
     assert!(
         flags.split_whitespace().any(|flag| flag == "echo"),
@@ -2733,7 +2730,7 @@ hidden
 {stderr}"
     );
     assert!(stdout.contains("Enter a [dflt]: Enter b: "), "{stdout}");
-    assert!(stdout.contains("[dflt|second|hidden|cli]"), "{stdout}");
+    assert!(stdout.contains("[dflt|second|$REDACTED$|cli]"), "{stdout}");
     assert!(stderr.contains("Enter c: "), "{stderr}");
     assert!(!stderr.contains("Not prompting"), "{stderr}");
     assert!(!stderr.contains("Enter d"), "-e is never asked: {stderr}");
@@ -3968,7 +3965,7 @@ ok: [localhost] => (item=one) => {
 ",
         &[],
         0,
-        "[dflt]",
+        "[$REDACTED$]",
     ),
     runs(
         "play",

@@ -382,10 +382,9 @@ impl Object for Context {
         // The magic `vars`, unless the host holds a variable of that name.
         if key == "vars" && !self.vars.contains_key(key) {
             super::reads::note(super::reads::VARS);
-            return Some(minijinja::Value::from_object(vars::Vars(
-                Arc::clone(self),
-                true,
-            )));
+            return Some(minijinja::Value::from_object(vars::Vars::new(Arc::clone(
+                self,
+            ))));
         }
         // Before the memo, never after: a second read of the same name is answered from the
         // cache and would otherwise leave the render looking clean.

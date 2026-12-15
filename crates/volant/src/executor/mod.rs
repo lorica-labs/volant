@@ -21,7 +21,7 @@ pub(crate) use run::splitlines;
 mod state;
 
 pub(crate) use run::{
-    DEPRECATION_TEXT, RAISED_FAIL, RAISED_KEY, RAISED_SKIP, configured_pipelining,
+    DEPRECATION_TEXT, PARSED_KEY, RAISED_FAIL, RAISED_KEY, RAISED_SKIP, configured_pipelining,
     drop_internal_keys, utc_timestamp,
 };
 

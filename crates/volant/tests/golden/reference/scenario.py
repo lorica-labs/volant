@@ -34,8 +34,9 @@ NEEDS = {"ansible-core", "sudo", "systemd", "unix-controller"}
 # The two things the reference prints out of a Python set, in an order that changes between
 # processes: a play line's tags (`','.join(set(play.tags))`) and the host list of `--list-hosts`.
 # A controller temp file a diff header names (`copy` and `template` of a rendered source), drawn anew
-# by every run and under the recording user's home.
-ANSIBLE_TMP = re.compile(r"\S*/\.ansible/tmp/ansible-local-\w+/tmp\w+")
+# by every run and under the recording user's home. A registered secret as short as one digit is
+# masked inside the name too, so the name may hold `$REDACTED$`.
+ANSIBLE_TMP = re.compile(r"\S*/\.ansible/tmp/ansible-local-[\w$]+/tmp[\w$]+")
 # `-vvvv` names the callback plugin's file, which the engine has no counterpart of.
 CALLBACK_PATH = re.compile(r"^(Loading callback plugin (?:default|minimal) of type stdout, v2\.0 from ).*$", re.M)
 # The status file of an async job, under the home of whoever runs it.

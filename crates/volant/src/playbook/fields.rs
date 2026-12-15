@@ -396,31 +396,6 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
     Ok(args)
 }
 
-/// `register`: the name a task's result is stored under. Measured on ansible-core 2.19.12, exit 4
-/// before the first play: a value that cannot name a variable is refused at the value, with the
-/// rule for variable names under its cause.
-pub(super) fn register(yaml: &Yaml<'_>, label: &str) -> anyhow::Result<Option<String>> {
-    let Some(node) = field(yaml, "register") else {
-        return Ok(None);
-    };
-    let value = to_json(node).unwrap_or_default();
-    let Some(cause) = invalid_variable_name(&value) else {
-        return Ok(value.as_str().map(str::to_string));
-    };
-    match value_origin(node) {
-        Some(origin) => Err(super::origin::chained_refusal(
-            &format!("Invalid 'register' specified: {cause}"),
-            "Invalid 'register' specified.",
-            &cause,
-            Some(
-                "Variable names must be strings starting with a letter or underscore character, and contain only letters, numbers and underscores.",
-            ),
-            origin,
-        )),
-        None => bail!("task '{label}': Invalid 'register' specified: {cause}"),
-    }
-}
-
 /// ansible-core's `validate_variable_name`: why this value cannot name a variable, or `None`.
 pub(crate) fn invalid_variable_name(name: &Value) -> Option<String> {
     let valid = |s: &str| {

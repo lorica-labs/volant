@@ -1,0 +1,47 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: {msg: a}
+      register: {good: _task.result.msg, bad: _task.result.nope, loop: _task.loop_result}
+      ignore_errors: true
+    - debug: {var: good}
+    - debug: {msg: "{{ bad }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ bad is defined }}"}
+    - fail: {msg: own}
+      register: {bad: _task.result.nope}
+      ignore_errors: true
+    - debug: {msg: "{{ item }}"}
+      loop: [1, 2]
+      register: {bad: _task.result.nope}
+      ignore_errors: true
+    - command: "true"
+      loop: [1, 2]
+      loop_control: {label: "{{ item }}"}
+      register: {bad: _task.result.nope}
+      ignore_errors: true
+    - debug: {msg: a}
+      when: false
+      register: {bad: _task.result.nope}
+      ignore_errors: true
+    - debug: {msg: a}
+      register: {braces: "{{ _task.result }}"}
+      ignore_errors: true
+    - block:
+        - debug: {msg: a}
+          changed_when: true
+          notify: h
+          register: {syntax: 1 +}
+      rescue:
+        - debug: {var: ansible_failed_result}
+        - debug: {var: ansible_failed_task.register}
+        - debug: {var: syntax}
+    - block:
+        - debug: {msg: a}
+          register: name
+          failed_when: true
+      rescue:
+        - debug: {var: ansible_failed_task.register}
+  handlers:
+    - name: h
+      debug: {msg: never}

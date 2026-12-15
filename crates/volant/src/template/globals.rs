@@ -182,6 +182,11 @@ pub(super) fn unstorable(value: &Value) -> Option<(&'static str, String)> {
         Some((class, value.to_string()))
     } else if let Some(range) = value.downcast_object_ref::<super::env::Range>() {
         Some(("range", range.to_string()))
+    } else if value
+        .downcast_object_ref::<super::context::CurrentTask>()
+        .is_some()
+    {
+        Some(("CurrentTask", "CurrentTask()".to_string()))
     } else if super::env::RANGE_MADE.load(Ordering::Relaxed) {
         match value.kind() {
             ValueKind::Seq => value.try_iter().ok()?.find_map(|item| unstorable(&item)),

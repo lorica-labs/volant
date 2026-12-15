@@ -210,8 +210,8 @@ fn python_task(
     if let Some(connection) = &task.connect.connection {
         fields.insert("connection".into(), connection.clone().into());
     }
-    if let Some(register) = &task.register {
-        fields.insert("register".into(), register.clone().into());
+    if task.register.is_some() {
+        fields.insert("register".into(), task.register.to_value());
     }
     crate::render::PythonTask {
         uuid: path.unwrap_or_else(|| name.to_string()),

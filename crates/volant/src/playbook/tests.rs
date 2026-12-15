@@ -508,7 +508,7 @@ fn play_and_task_keywords_are_read_raw() {
     );
     let t = tasks(play);
     assert_eq!(t[0].when, ["port > 1"]);
-    assert_eq!(t[0].register.as_deref(), Some("out"));
+    assert_eq!(t[0].register.name(), Some("out"));
     assert_eq!(t[0].vars["local"], crate::value::json!(1));
     assert_eq!(t[0].timeout, Some(5));
     assert_eq!(

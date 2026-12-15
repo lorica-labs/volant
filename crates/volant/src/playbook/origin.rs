@@ -235,26 +235,26 @@ pub(super) fn keyword_refusal(yaml: &Yaml<'_>, err: anyhow::Error) -> anyhow::Er
         return err;
     };
     let lead = format!("Error processing keyword '{key}'.");
-    chained_refusal(&message, &lead, why, None, origin)
+    chained_refusal(&message, &lead, why, None, origin.clone(), origin)
 }
 
-/// A load error the reference raises from another one, both about the value written at
-/// `origin`: exit 4, `[ERROR]: message`, then `lead` and `cause` each at that place, `help`
-/// under the cause.
+/// A load error the reference raises from another one, about the value written at `origin`: exit
+/// 4, `[ERROR]: message`, then `lead` there and `cause` at `at`, `help` under the cause.
 pub(super) fn chained_refusal(
     message: &str,
     lead: &str,
     cause: &str,
     help: Option<&str>,
     origin: Origin,
+    at: Origin,
 ) -> anyhow::Error {
     let block = crate::render::ErrorBlock {
         message: message.to_string(),
-        origin: Some(origin.clone()),
+        origin: Some(origin),
         unknown: None,
         causes: vec![crate::render::Cause {
             msg: cause.to_string(),
-            origin: Some(origin),
+            origin: Some(at),
             help: help.map(str::to_string),
         }],
         lead: Some(lead.to_string()),

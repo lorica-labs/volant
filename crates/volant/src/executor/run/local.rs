@@ -478,8 +478,7 @@ fn local_result(
             }
             // The reference's callback strips the `_ansible_` keys at every depth of what it shows,
             // and `register` does too: a `var` naming `ansible_failed_result` shows none.
-            r.values_mut()
-                .for_each(crate::executor::report::strip_internal);
+            r.values_mut().for_each(crate::vars::strip_internal_keys);
             // The callback never prints these for a `debug`, but `register` stores them, so a
             // later `when: reg.changed` or `when: not reg.failed` has something to read. The
             // renderer drops them again on the way out.

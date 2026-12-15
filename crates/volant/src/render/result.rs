@@ -15,14 +15,12 @@ use crate::stats::Outcome;
 use super::recap_json::{ansible_json, ansible_json_indented};
 
 /// What the reference's callback shows of a `no_log` result: [`CENSORED`] and the keys its
-/// `_PRESERVE` keeps (`attempts`, `changed`, `retries`), `changed` present unless a skipped result had none.
+/// `_PRESERVE` keeps (`attempts`, `changed`, `retries`): ansible-core 2.22 exports `changed` on
+/// every result, a skipped `meta` included.
 pub(super) fn censored_body(result: &TaskResult) -> crate::value::Map<String, crate::value::Value> {
     let mut body = crate::value::Map::new();
     body.insert("censored".into(), crate::value::json!(CENSORED));
-    // A skipped `meta` carries no `changed` and the reference shows none for it.
-    if result.0.contains_key("changed") || !result.skipped() {
-        body.insert("changed".into(), crate::value::json!(result.changed()));
-    }
+    body.insert("changed".into(), crate::value::json!(result.changed()));
     for key in ["attempts", "retries"] {
         if let Some(value) = result.0.get(key) {
             body.insert(key.into(), value.clone());
@@ -57,7 +55,7 @@ impl Renderer {
             .filter(|_| self.minimal.is_some());
         body.retain(|k, _| !k.starts_with("_ansible_") && !k.starts_with("_volant_"));
         if let Some(items) = items.filter(|_| !censored) {
-            body.insert("results".into(), items.clone());
+            body.insert("results".into(), super::json_doc::callback_items(items));
         }
         // The reference's callback never shows `failed` or `skipped`: its `TaskResult` drops both
         // (`_IGNORE` in `executor/task_result.py`, 2.19.12) from every result it hands over, a loop
@@ -65,6 +63,9 @@ impl Renderer {
         // validate and a failed `lineinfile`, which also show no `invocation` and no `diff`: its
         // `_dump_results` keeps those two from `-vvv` on, read off the source and not measured.
         if !censored {
+            // ansible-core 2.22 exports `changed` on every result, false when nothing set it.
+            body.entry("changed".into())
+                .or_insert(crate::value::Value::Bool(false));
             body.swap_remove("failed");
             body.swap_remove("skipped");
             if self.verbosity < 3 {

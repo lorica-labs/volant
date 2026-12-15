@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use super::Exit;
-use crate::natives::common::{clean_args, popen_error};
+use crate::natives::common::popen_error;
 use crate::natives::runtime::{self, Clock, Root, Stop};
 
 /// The module's `systemctl`, and what bounds each run of it.
@@ -55,7 +55,7 @@ impl Host<'_> {
                 failure.insert("rc".into(), Value::from(errno));
                 failure.insert("stdout".into(), Value::from(""));
                 failure.insert("stderr".into(), Value::from(""));
-                failure.insert("cmd".into(), Value::from(clean_args(&words)));
+                failure.insert("cmd".into(), serde_json::json!(words));
                 failure.insert("exception".into(), popen_error(errno, &program));
                 Err(Exit::Failed(failure))
             }

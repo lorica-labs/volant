@@ -1,0 +1,5 @@
+# Which registered results hold `ansible_parsed`: those a module answered, failed ones, a loop's
+# items and an async job included. An action that runs no module, `raw`, a skipped task and the
+# result of a whole loop hold none.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

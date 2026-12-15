@@ -161,7 +161,7 @@ pub(super) fn restricted_fact(key: &str) -> bool {
 
 /// ansible-core's `strip_internal_keys()`: every `_ansible_*` key, at any depth, goes without a
 /// word.
-fn strip_internal_keys(value: &mut Value) {
+pub(crate) fn strip_internal_keys(value: &mut Value) {
     match value {
         Value::Object(map) => {
             Arc::make_mut(map).retain(|key, _| !key.starts_with("_ansible_"));

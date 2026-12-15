@@ -19,9 +19,7 @@ use serde_json::{Map, Value};
 
 use crate::modules::Context;
 use crate::natives::Native;
-use crate::natives::common::{
-    clean_args, clock, convert_bools, invocation, native_run, shlex_quote,
-};
+use crate::natives::common::{clock, convert_bools, invocation, native_run, shlex_quote};
 use crate::natives::runtime::{self, Clock, Root, Stop, py_space, py_strip};
 
 mod host;
@@ -195,7 +193,8 @@ fn answer(
                         let msg = err.trim_end_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']);
                         let mut failure = reply.fail(msg.to_string());
                         let systemctl = host.systemctl.to_string_lossy();
-                        failure.insert("cmd".into(), Value::from(clean_args(&[&systemctl])));
+                        // `cmd` is the words `run_command` ran, a list since ansible-core 2.22.
+                        failure.insert("cmd".into(), serde_json::json!([systemctl]));
                         failure.insert("rc".into(), Value::from(rc));
                         failure.insert("stdout".into(), Value::from(out));
                         failure.insert("stderr".into(), Value::from(err));

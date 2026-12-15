@@ -305,21 +305,15 @@ impl Adhoc {
         Ok(parsed)
     }
 
-    /// The result an ad hoc include shows first: measured on ansible-core 2.19.12, `{"changed":
-    /// false, "include_args": {"name": "r"}}` for `include_role -a name=r`, and `include` naming
-    /// the file beside the other arguments for `include_tasks`.
+    /// The result an ad hoc include shows first: measured on ansible-core 2.22.1, `{"changed":
+    /// false}` for `include_role -a name=r` and `include_tasks` alike, which no longer report the
+    /// file and the arguments.
     pub(super) fn include_result(&self) -> Option<Map<String, Value>> {
-        let tasks = volant_protocol::modules::include_module(&self.module)?;
-        let mut args = self.args.clone();
-        let mut result = Map::from_iter([("changed".to_string(), Value::Bool(false))]);
-        if tasks {
-            let file = args
-                .swap_remove("_raw_params")
-                .or_else(|| args.swap_remove("file"));
-            result.insert("include".into(), file.unwrap_or(Value::Null));
-        }
-        result.insert("include_args".into(), Value::from(args));
-        Some(result)
+        volant_protocol::modules::include_module(&self.module)?;
+        Some(Map::from_iter([(
+            "changed".to_string(),
+            Value::Bool(false),
+        )]))
     }
 
     /// Whether `err` is the run's refusal of this task's module, a name nothing answers to.

@@ -31,10 +31,8 @@ pub use args::{
 #[cfg(all(test, target_os = "linux"))]
 pub use backup::backup_copy;
 pub use backup::{BackupError, backup_local, chown_if_permitted};
-#[cfg(test)]
-use exec::heuristic_log_sanitize;
 pub use exec::{
-    bin_path, bytes_repr, clean_args, os_error_summary, popen_error, shlex_quote, strerror,
+    bin_path, bytes_repr, os_error_summary, popen_error, shlex_quote, strerror,
     validate_runs_as_python,
 };
 pub use fsattrs::{

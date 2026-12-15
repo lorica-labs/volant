@@ -192,7 +192,7 @@ pub(super) fn resolve_include(
             passed += 1;
             continue;
         }
-        let entry = registered_entry(&item, matches!(kind, IncludeKind::Role), is_loop);
+        let entry = registered_entry();
         let load_failed;
         let result = match include_request(compiled, step, kind, &item, templar) {
             // The file is there and cannot be used: it holds a mapping rather than a list of
@@ -330,26 +330,11 @@ pub(super) fn resolve_include(
     (groups, shown, pause.unwrap_or_default() * owed, copy)
 }
 
-/// One item's entry in what `register` holds. Measured on ansible-core 2.19.12: `include` names
-/// the file as written (a role has none), `include_args` holds the statement's other arguments,
-/// and a statement with no loop adds `changed: false`.
-fn registered_entry(item: &super::prepare::Item, role: bool, is_loop: bool) -> TaskResult {
-    let mut args = item.args.clone();
-    let written = if role {
-        None
-    } else {
-        let raw = args.swap_remove("_raw_params");
-        args.swap_remove("file").or(raw)
-    };
-    let mut entry = Map::new();
-    if !is_loop {
-        entry.insert("changed".into(), json!(false));
-    }
-    if let Some(written) = written {
-        entry.insert("include".into(), written);
-    }
-    entry.insert("include_args".into(), Value::from(args));
-    TaskResult(entry)
+/// One item's entry in what `register` holds. Measured on ansible-core 2.22.1: `changed: false`
+/// alone (and `failed`, which every registered result carries), a loop's item as well; the
+/// `include` and `include_args` of 2.19 are gone.
+fn registered_entry() -> TaskResult {
+    TaskResult(Map::from_iter([("changed".to_string(), json!(false))]))
 }
 
 /// Sends the lines an include step shows and its `TaskDone`, and answers with the result a rescue

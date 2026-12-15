@@ -302,8 +302,9 @@ pub(super) fn warning_text(warning: &Value) -> String {
 }
 
 /// `tree` with the masks of the objects ansible-core keeps in a registered result: each item of
-/// `warnings` is a `WarningSummary` and each of `deprecations` a `DeprecationSummary` with a
-/// `PluginInfo` as its `deprecator`, which a template reads as a string and as mappings.
+/// `deprecations` is a `DeprecationSummary` with a `PluginInfo` as its `deprecator`, which a
+/// template reads as mappings. Measured on ansible-core 2.22.1: each item of `warnings` is a plain
+/// string, which `ansible._protomatter.unmask(['WarningSummary'])` leaves a string.
 pub(in crate::executor) fn with_masks(value: &Value, tree: Option<TagTree>) -> Option<TagTree> {
     let mask = |class| {
         crate::tags::intern(TagSet {
@@ -313,13 +314,6 @@ pub(in crate::executor) fn with_masks(value: &Value, tree: Option<TagTree>) -> O
     };
     let list = |key| value.get(key).and_then(Value::as_array);
     let mut masks = Vec::new();
-    if let Some(warnings) = list("warnings") {
-        let items = (0..warnings.len())
-            .filter(|i| warnings[*i].is_string())
-            .map(|i| (i, TagTree::Leaf(mask("WarningSummary"))))
-            .collect();
-        masks.extend(TagTree::node(TagSetId::NONE, Children::Seq(items)).map(|t| ("warnings", t)));
-    }
     if let Some(deprecations) = list("deprecations") {
         let items = deprecations
             .iter()

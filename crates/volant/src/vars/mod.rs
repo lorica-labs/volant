@@ -3,6 +3,7 @@
 //! magic variables Ansible defines for every host.
 
 mod facts;
+pub(crate) use facts::strip_internal_keys;
 mod host_vars;
 mod hostvars_map;
 mod include_dir;

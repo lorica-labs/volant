@@ -278,11 +278,11 @@ fn banners_recap_and_status_lines() {
 #[case::skipped(0, Outcome::Skipped, json!({"skipped": true}), None, Dump::No, false, "skipping: [h]\n")]
 #[case::failed(
     0, Outcome::Failed, json!({"failed": true, "rc": 1, "msg": "non-zero return code"}), None, Dump::No, false,
-    "fatal: [h]: FAILED! => {\"msg\": \"non-zero return code\", \"rc\": 1}\n"
+    "fatal: [h]: FAILED! => {\"changed\": false, \"msg\": \"non-zero return code\", \"rc\": 1}\n"
 )]
 #[case::ignored(
     0, Outcome::Ignored, json!({"failed": true, "rc": 1}), None, Dump::No, false,
-    "fatal: [h]: FAILED! => {\"rc\": 1}\n...ignoring\n"
+    "fatal: [h]: FAILED! => {\"changed\": false, \"rc\": 1}\n...ignoring\n"
 )]
 #[case::exception_stays_off_the_line(
     0, Outcome::Failed,
@@ -324,7 +324,7 @@ fn banners_recap_and_status_lines() {
 )]
 #[case::failed_item(
     0, Outcome::Failed, json!({"failed": true, "rc": 1}), Some("three"), Dump::No, false,
-    "failed: [h] (item=three) => {\"rc\": 1}\n"
+    "failed: [h] (item=three) => {\"changed\": false, \"rc\": 1}\n"
 )]
 #[case::forced_dump(0, Outcome::Ok, json!({"_ansible_verbose_always": true, "msg": "shown"}), None, Dump::Debug, false, "ok: [h] => {\n    \"msg\": \"shown\"\n}\n")]
 #[case::debug_var_keeps_its_item(

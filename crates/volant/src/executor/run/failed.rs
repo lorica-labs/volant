@@ -196,61 +196,25 @@ pub(in crate::executor) struct FailedView {
     pub(in crate::executor) keywords: Map<String, Value>,
 }
 
-/// The key a loop's aggregate keeps the label of each item under, as its line showed it, or
-/// `null` for an item with no label.
-pub(in crate::executor) const ITEM_LABELS: &str = "_volant_item_labels";
-
-/// `ansible_failed_result`: the failed result as the reference's strategy holds it, which keeps
-/// the `_ansible_` keys a registered result loses. Measured on ansible-core 2.19.12: every result
-/// carries `_ansible_no_log`, a module's `_ansible_parsed`, a `debug`'s `_ansible_verbose_always`,
-/// and a loop's items theirs and the item keys: `_ansible_item_result`,
-/// `_ansible_ignore_unreachable` and `_ansible_item_label`. A module's result is told by its
-/// `invocation`. An item's label is the one its line showed, rendered.
-pub(in crate::executor) fn failed_result_value(task: &PlayTask, result: &TaskResult) -> Value {
+/// `ansible_failed_result`: the failed result as the reference's strategy holds it. Measured on
+/// ansible-core 2.22.1: the keys a registered result holds, a module's `ansible_parsed` included,
+/// and none of the `_ansible_` keys 2.19 kept there, on a loop's items as well.
+pub(in crate::executor) fn failed_result_value(result: &TaskResult) -> Value {
     let items = result.0.get(crate::render::LOOP_RESULTS).cloned();
-    let labels = result
-        .0
-        .get(ITEM_LABELS)
-        .and_then(Value::as_array)
-        .filter(|_| task.loop_label.is_some());
     let mut out = crate::executor::report::without_error(result).0;
-    match items {
-        Some(Value::Array(items)) => {
-            let items = Arc::unwrap_or_clone(items)
-                .into_iter()
-                .enumerate()
-                .map(|(i, mut item)| {
-                    if let Value::Object(item) = &mut item {
-                        engine_keys(task, Arc::make_mut(item));
-                        let label = match labels.and_then(|l| l.get(i)) {
-                            Some(Value::String(label)) => json!(label.as_str()),
-                            _ => item.get(&task.loop_var).cloned().unwrap_or(Value::Null),
-                        };
-                        Arc::make_mut(item).insert("_ansible_item_label".into(), label);
-                        Arc::make_mut(item).insert("_ansible_item_result".into(), json!(true));
-                        Arc::make_mut(item).insert(
-                            "_ansible_ignore_unreachable".into(),
-                            json!(task.ignores_unreachable()),
-                        );
-                    }
-                    item
-                })
-                .collect::<Vec<_>>()
-                .into();
-            out.insert("results".into(), Value::Array(items));
-        }
-        _ => engine_keys(task, &mut out),
+    if let Some(Value::Array(items)) = items {
+        let items = Arc::unwrap_or_clone(items)
+            .into_iter()
+            .map(|item| match item {
+                Value::Object(map) => {
+                    let item = TaskResult(Arc::unwrap_or_clone(map));
+                    Value::from(crate::executor::report::without_error(&item).0)
+                }
+                other => other,
+            })
+            .collect::<Vec<_>>()
+            .into();
+        out.insert("results".into(), Value::Array(items));
     }
     Value::from(out)
-}
-
-/// The `_ansible_` keys every result of `task` carries, an item's as well.
-fn engine_keys(task: &PlayTask, result: &mut Map<String, Value>) {
-    result.insert("_ansible_no_log".into(), json!(task.censors()));
-    if result.contains_key("invocation") {
-        result.insert("_ansible_parsed".into(), json!(true));
-    }
-    if short_name(&task.module) == "debug" {
-        result.insert("_ansible_verbose_always".into(), json!(true));
-    }
 }

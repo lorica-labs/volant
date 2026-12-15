@@ -381,9 +381,8 @@ impl Renderer {
     }
 
     /// The ad hoc include's own result, before the first line of `host`. Measured on ansible-core
-    /// 2.19.12: `ansible h1 -m include_role -a name=r` prints `h1 | SUCCESS => {"changed": false,
-    /// "include_args": {"name": "r"}}` first, and still does in front of the `FAILED!` of a role
-    /// nobody has.
+    /// 2.22.1: `ansible h1 -m include_role -a name=r` prints `h1 | SUCCESS => {"changed": false}`
+    /// first, and still does in front of the `FAILED!` of a role nobody has.
     pub(super) fn show_include(&mut self, host: &str) {
         let Some(result) = self.minimal_include.clone() else {
             return;

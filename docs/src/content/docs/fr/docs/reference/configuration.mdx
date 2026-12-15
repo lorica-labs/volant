@@ -434,7 +434,7 @@ Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, 
 
 Ces paramètres d'ansible-core ne changent rien ici.
 
-- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` et `[jinja2] dont_type_filters` sont dépréciés et ne font rien. Volant affiche le même avertissement qu'ansible-core quand ils sont définis, comme pour les autres réglages qu'ansible-core déprécie : `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed`, `[persistent_connection] ansible_connection_path`, `[selinux] libvirt_lxc_noseclabel`, `[paramiko_connection] host_key_auto_add`, `[paramiko_connection] look_for_keys`, et leurs variables d'environnement.
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` et `[jinja2] dont_type_filters` sont dépréciés et ne font rien. Volant affiche le même avertissement qu'ansible-core quand ils sont définis, comme pour les autres réglages qu'ansible-core déprécie : `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed` et leurs variables d'environnement.
 - `action_warnings` et `system_warnings` : ansible-core 2.19.12 affichait les mêmes avertissements de modules et d'inventaire avec ces paramètres désactivés.
 - `allow_embedded_templates`, `invalid_task_attribute_failed` et `playbook_vars_root` : ansible-core 2.19.12 donnait le même résultat une fois ces paramètres modifiés, pour un template dans une chaîne, un mot-clé de play inconnu et un playbook importé.
 - `agnostic_become_prompt` change le texte de l'invite de `sudo`, et Volant définit la sienne.

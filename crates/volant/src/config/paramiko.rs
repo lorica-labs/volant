@@ -44,7 +44,8 @@ pub(super) fn ini(
 }
 
 /// The environment, which wins over the file. Where ansible-core lists more than one variable,
-/// the later one wins, so they are read in that order.
+/// the later one wins, so they are read in that order. A variable only the plugin read never stops
+/// a run, see [`unread`].
 pub(super) fn env(paramiko: &mut ParamikoSettings) -> anyhow::Result<()> {
     let read = |name: &str| {
         std::env::var(name)
@@ -55,8 +56,10 @@ pub(super) fn env(paramiko: &mut ParamikoSettings) -> anyhow::Result<()> {
         paramiko.remote_user = Some(user);
     }
     for name in ["ANSIBLE_REMOTE_PORT", "ANSIBLE_REMOTE_PARAMIKO_PORT"] {
-        if let Some((origin, value)) = read(name) {
-            paramiko.port = Some(port(&origin, &value)?);
+        if let Some((origin, value)) = read(name)
+            && let Some(value) = unread(name, port(&origin, &value))?
+        {
+            paramiko.port = Some(value);
         }
     }
     if let Some((_, key)) = read("ANSIBLE_PARAMIKO_PRIVATE_KEY_FILE") {
@@ -68,7 +71,10 @@ pub(super) fn env(paramiko: &mut ParamikoSettings) -> anyhow::Result<()> {
         "ANSIBLE_PARAMIKO_HOST_KEY_CHECKING",
     ] {
         if let Some((origin, value)) = read(name) {
-            paramiko.host_key_checking = Some(boolean("HOST_KEY_CHECKING", &origin, value.trim())?);
+            let flag = boolean("HOST_KEY_CHECKING", &origin, value.trim());
+            if let Some(flag) = unread(name, flag)? {
+                paramiko.host_key_checking = Some(flag);
+            }
         }
     }
     for (name, setting) in [
@@ -91,21 +97,29 @@ pub(super) fn env(paramiko: &mut ParamikoSettings) -> anyhow::Result<()> {
         ("ANSIBLE_PARAMIKO_PTY", &mut paramiko.pty),
     ] {
         if let Some((origin, value)) = read(name) {
-            *setting = Some(boolean(name, &origin, value.trim())?);
+            *setting = boolean(name, &origin, value.trim()).ok();
         }
     }
     if let Some((_, command)) = read("ANSIBLE_PARAMIKO_PROXY_COMMAND") {
         paramiko.proxy_command = Some(command);
     }
     for name in ["ANSIBLE_SSH_TIMEOUT", "ANSIBLE_PARAMIKO_TIMEOUT"] {
-        if let Some((origin, value)) = read(name) {
-            paramiko.timeout = Some(seconds(&origin, &value)?);
+        if let Some((origin, value)) = read(name)
+            && let Some(value) = unread(name, seconds(&origin, &value))?
+        {
+            paramiko.timeout = Some(value);
         }
     }
-    if let Some((origin, value)) = read("ANSIBLE_PARAMIKO_BANNER_TIMEOUT") {
-        ini(paramiko, "banner_timeout", &value, &origin)?;
-    }
     Ok(())
+}
+
+/// `None` for an invalid value of a variable only the paramiko plugin read: ansible-core 2.21
+/// removed the plugin with its settings, so it runs whatever they hold.
+fn unread<T>(name: &str, value: anyhow::Result<T>) -> anyhow::Result<Option<T>> {
+    match value {
+        Err(_) if name.contains("PARAMIKO") => Ok(None),
+        value => value.map(Some),
+    }
 }
 
 /// A port, a whole number from 0 to 65535.

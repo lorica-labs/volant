@@ -434,7 +434,7 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 
 Diese Einstellungen von ansible-core ändern hier nichts.
 
-- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` und `[jinja2] dont_type_filters` sind veraltet und bewirken nichts. Volant warnt wie ansible-core, sobald sie gesetzt sind, ebenso bei den anderen Einstellungen, die ansible-core als veraltet markiert: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed`, `[persistent_connection] ansible_connection_path`, `[selinux] libvirt_lxc_noseclabel`, `[paramiko_connection] host_key_auto_add`, `[paramiko_connection] look_for_keys` und ihren Umgebungsvariablen.
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` und `[jinja2] dont_type_filters` sind veraltet und bewirken nichts. Volant warnt wie ansible-core, sobald sie gesetzt sind, ebenso bei den anderen Einstellungen, die ansible-core als veraltet markiert: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed` und ihren Umgebungsvariablen.
 - `action_warnings` und `system_warnings`: ansible-core 2.19.12 gab auch mit abgeschalteten Einstellungen dieselben Modul- und Inventarwarnungen aus.
 - `allow_embedded_templates`, `invalid_task_attribute_failed` und `playbook_vars_root`: ansible-core 2.19.12 lieferte mit geänderten Werten dasselbe Ergebnis, bei einem Template in einer Zeichenkette, einem unbekannten Play-Schlüsselwort und einem importierten Playbook.
 - `agnostic_become_prompt` ändert den Text der `sudo`-Eingabeaufforderung, und Volant setzt seinen eigenen.

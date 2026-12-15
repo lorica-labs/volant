@@ -1,0 +1,21 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    value: "tok\"en-42"
+  tasks:
+    - debug:
+        msg: "before {{ value }}"
+    - takes_token:
+        token: "{{ value }}"
+      register: answer
+    - debug:
+        msg: "{{ answer.echoed }}"
+    - debug:
+        msg: "after {{ value }}"
+    - takes_token:
+        plain: "x {{ value }} y"
+      register: second
+    - debug:
+        msg: "{{ second.inside }}"
+    - debug:
+        msg: "{{ second.inside | length }}"

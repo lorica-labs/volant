@@ -1,0 +1,4 @@
+# The value of a module's `no_log` option is a secret of the run once the module returns: later
+# output masks it, and so does a module that is handed it as an ordinary argument.
+args: [-i, inv.ini, play.yml]
+needs: [ansible-core]

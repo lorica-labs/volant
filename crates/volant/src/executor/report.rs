@@ -93,9 +93,8 @@ pub(super) fn loop_keys(
 /// with a loop whose first item passed and whose second needed two attempts.
 ///
 /// `ignored` is parallel to `results` too: each item's `ignore_errors` as `prepare` rendered it,
-/// where the task wrote a template, and the task's own keyword for an item it is missing.
-/// Measured on ansible-core 2.22.1: a loop ignores its failures as soon as one of its items,
-/// failed or not, has a true `ignore_errors`.
+/// where the task wrote a template, and the task's own keyword for an item it is missing. On
+/// ansible-core 2.22.1 one true item, failed or not, covers the whole loop.
 ///
 /// `names` is parallel to `results` as well: each item's task name, already templated. The
 /// `FAILED - RETRYING` line shows it rather than the raw `task.name` - measured, a templated name

@@ -40,6 +40,8 @@ import { Aside } from '@astrojs/starlight/components';
     - "'already up to date' not in migrate.stderr"
 ```
 
+如果 action 在得到结果之前抛出错误，task 会直接结束，不再读取 `changed_when`、`failed_when` 或 `until`，与 ansible-core 2.22 一致。源文件不存在的 `copy` 即使写了 `failed_when: false` 也会失败。这类 task 请使用 `ignore_errors` 或 `rescue`。
+
 包在 `{{ }}` 里、渲染结果为字符串的条件，会像 ansible-core 2.19 那样再作为条件求值一次。当 play 的 `vars` 中有 `healthy: "true"` 时，`when: "{{ healthy }}"` 会运行 task。如果第一次渲染读取了来自受管主机的值，这第二次求值就不会发生：task 会失败，并给出 `Encountered untrusted template or expression.`。见[来自主机的值绝不会被当作模板](#来自主机的值绝不会被当作模板)。
 
 ## 注册结果的一部分

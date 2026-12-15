@@ -39,6 +39,8 @@ An undefined variable or attribute is worded and chained as ansible-core words i
     - "'already up to date' not in migrate.stderr"
 ```
 
+An error the action raises before it has a result ends the task without reading `changed_when`, `failed_when` or `until`, as in ansible-core 2.22. A `copy` whose source is not there fails even with `failed_when: false`. Use `ignore_errors` or a `rescue` for such a task.
+
 A condition wrapped in `{{ }}` that renders to a string is evaluated once more as a condition, as ansible-core 2.19 does. With `healthy: "true"` in the play's `vars`, `when: "{{ healthy }}"` runs the task. This second evaluation never happens when the first render read a value from a managed host: the task fails with `Encountered untrusted template or expression.` instead. See [Values from hosts are never templated](#values-from-hosts-are-never-templated).
 
 ## Registering parts of a result

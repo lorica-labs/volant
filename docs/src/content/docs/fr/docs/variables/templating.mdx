@@ -40,6 +40,8 @@ Une variable ou un attribut non défini est formulé et chaîné comme le fait a
     - "'already up to date' not in migrate.stderr"
 ```
 
+Une erreur que l'action lève avant d'avoir un résultat termine la tâche sans lire `changed_when`, `failed_when` ni `until`, comme dans ansible-core 2.22. Un `copy` dont la source n'existe pas échoue même avec `failed_when: false`. Pour une telle tâche, utilisez `ignore_errors` ou un `rescue`.
+
 Une condition entourée de `{{ }}` qui est rendue en chaîne est évaluée une fois de plus comme condition, ainsi que le fait ansible-core 2.19. Avec `healthy: "true"` dans les `vars` du play, `when: "{{ healthy }}"` exécute la tâche. Cette seconde évaluation n'a jamais lieu quand le premier rendu a lu une valeur venue d'un hôte géré : la tâche échoue alors avec `Encountered untrusted template or expression.` Voir [Les valeurs venues des hôtes ne sont jamais rendues comme modèles](#les-valeurs-venues-des-hôtes-ne-sont-jamais-rendues-comme-modèles).
 
 ## Enregistrer des parties d'un résultat

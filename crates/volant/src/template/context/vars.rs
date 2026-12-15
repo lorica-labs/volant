@@ -11,8 +11,15 @@ use super::Context;
 /// The magic `vars` of ansible-core 2.19.12: `vars['a']`, `vars[key]`, `'a' in vars`,
 /// `vars | length` and `vars.get('a')` each read the variable as `{{ a }}` would, a template in it
 /// rendered. `omit` is no variable, so `'omit' in vars` is false.
+///
+/// Measured on ansible-core 2.22.1: `vars` lists itself last, and `vars.vars` holds every other
+/// variable and no `vars` of its own.
 #[derive(Debug)]
-pub(super) struct Vars(pub(super) Arc<Context>);
+pub(super) struct Vars {
+    context: Arc<Context>,
+    /// `vars.vars`.
+    nested: bool,
+}
 
 /// Names the render binds for its own use, which a template never reads through `vars`, and
 /// `omit`, which the reference holds apart from the variables.
@@ -21,9 +28,16 @@ fn internal(key: &str) -> bool {
 }
 
 impl Vars {
+    pub(super) fn new(context: Arc<Context>) -> Self {
+        Self {
+            context,
+            nested: false,
+        }
+    }
+
     /// The names this render's task holds apart from `vars`: see [`crate::template::NOT_IN_VARS`].
     fn apart(&self) -> Vec<String> {
-        self.0
+        self.context
             .get_value(&Value::from(crate::template::NOT_IN_VARS))
             .and_then(|list| list.try_iter().ok())
             .into_iter()
@@ -42,27 +56,39 @@ impl Object for Vars {
         if internal(name) || apart {
             return None;
         }
-        self.0.get_value(key)
+        if name == "vars" {
+            return (!self.nested).then(|| {
+                Value::from_object(Self {
+                    context: Arc::clone(&self.context),
+                    nested: true,
+                })
+            });
+        }
+        self.context.get_value(key)
     }
 
     /// Measured on ansible-core 2.19.12: `vars` lists `ansible_playbook_python` beside the
     /// variables, which this engine answers only when a template reads it. `volant_version` is
     /// read and not listed, so that a listing matches the reference's.
     fn enumerate(self: &Arc<Self>) -> Enumerator {
-        match self.0.enumerate() {
+        match self.context.enumerate() {
             Enumerator::Values(keys) => {
                 let apart = self.apart();
                 let mut keys: Vec<Value> = keys
                     .into_iter()
                     .filter(|k| {
                         k.as_str().is_some_and(|k| {
-                            !internal(k) && k != "volant_version" && !apart.iter().any(|a| a == k)
+                            let unlisted = ["volant_version", "vars"].contains(&k);
+                            !internal(k) && !unlisted && !apart.iter().any(|a| a == k)
                         })
                     })
                     .collect();
                 let python = Value::from(super::read::PLAYBOOK_PYTHON);
-                if !keys.contains(&python) && self.0.get_value(&python).is_some() {
+                if !keys.contains(&python) && self.context.get_value(&python).is_some() {
                     keys.push(python);
+                }
+                if !self.nested {
+                    keys.push(Value::from("vars"));
                 }
                 Enumerator::Values(keys)
             }

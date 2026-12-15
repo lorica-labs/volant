@@ -68,6 +68,17 @@ pub(crate) fn deprecate_injected_fact(origin: Option<&super::Origin>) {
     ));
 }
 
+/// The deprecation ansible-core 2.22 prints where a value that reads the `vars` dictionary was
+/// written, once per place for the whole run.
+pub(crate) fn deprecate_vars(origin: Option<&super::Origin>) {
+    let place = origin
+        .map(|origin| format!("{}\n\n", crate::render::source_context(origin)))
+        .unwrap_or_default();
+    deprecate_once(&format!(
+        "The internal \"vars\" dictionary is deprecated. This feature will be removed from ansible-core version 2.24.\n{place}Use the `vars` and `varnames` lookups instead."
+    ));
+}
+
 /// The deprecations of what rendering a task's arguments read, placed at each argument that
 /// names it: one read through another variable is not placed.
 pub(crate) fn deprecate_arg_reads(
@@ -86,6 +97,9 @@ pub(crate) fn deprecate_arg_reads(
         // A fact is named by its `ansible_` prefix in nearly every template that reads one.
         if read.injected_fact() && text.contains("ansible_") && text.contains("{{") {
             deprecate_injected_fact(at());
+        }
+        if read.vars() && text.contains("vars") && text.contains("{{") {
+            deprecate_vars(at());
         }
     }
 }

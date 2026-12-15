@@ -2667,6 +2667,31 @@ fn a_fact_read_at_the_top_level_is_deprecated(#[case] envs: &[(&str, &str)], #[c
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 
+/// The `vars` dictionary is deprecated where it is read; the lookup of that name is not.
+#[test]
+fn the_vars_dictionary_is_deprecated() {
+    let dir = probe_dir("vars-dictionary");
+    let body = "- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - debug: msg=\"{{ vars.inventory_hostname }}\"
+      loop: [1, 2]
+    - debug: var=vars.inventory_hostname
+    - debug: msg=\"{{ lookup('vars', 'inventory_hostname') }}\"
+    - debug: msg=seen
+      when: vars is mapping
+";
+    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, &[]);
+    assert_eq!(code, 0, "{text}");
+    let notice = "The internal \"vars\" dictionary is deprecated";
+    assert_eq!(text.matches(notice).count(), 3, "{text}");
+    for place in ["site.yml:5:14", "site.yml:7:14", "site.yml:10:13"] {
+        assert!(text.contains(place), "{place}: {text}");
+    }
+    std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
+}
+
 /// On a terminal `vars_prompt` asks (default, visible, hidden) and `-e` is never asked; the
 /// answers are typed ahead into a pty and the run dies at the deadline if it waits for more.
 #[test]

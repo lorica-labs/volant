@@ -174,9 +174,10 @@ impl<'a> Tree<'_, 'a> {
     }
 
     /// PyYAML's `flatten_mapping` followed by the construction of the dict. Every merge key goes.
-    /// The pairs it names come first, then the explicit ones. A key that comes twice keeps its
-    /// first place and its last value. The pairs of the later of two merge keys come later, and
-    /// so win, and of a list the earlier mapping wins, since the list is merged back to front.
+    /// The pairs it names come first, in the order the merge keys and their lists name them, a
+    /// pair whose key is already merged left out (see [`merge_identity`]); then the explicit
+    /// ones. A key that comes twice after that keeps its first place and its last value. This is
+    /// PyYAML 6.0.4, which ansible-core 2.22.1 runs on.
     fn flatten(
         &self,
         head: &Head<'a>,
@@ -195,15 +196,11 @@ impl<'a> Tree<'_, 'a> {
             match self.resolve(&value) {
                 source @ Item::Map(..) => self.take_pairs(source, &mut merged),
                 Item::Seq(_, sources, _) => {
-                    let mut maps = Vec::new();
                     for source in sources {
                         let source = self.resolve(source);
                         if !matches!(source, Item::Map(..)) {
                             return Err(self.refusal(head, "expected a mapping", source));
                         }
-                        maps.push(source);
-                    }
-                    for source in maps.into_iter().rev() {
                         self.take_pairs(source, &mut merged);
                     }
                 }
@@ -220,15 +217,26 @@ impl<'a> Tree<'_, 'a> {
         Ok(unique(merged))
     }
 
-    /// Copies the entries of the mapping `source` onto `out`. The values of a mapping marked
-    /// `!unsafe` stay data: ansible-core builds the shared nodes once, as data, so the mapping
-    /// that merges them holds data too.
+    /// Copies the entries of the mapping `source` onto `out`, but for a key already merged. The
+    /// values of a mapping marked `!unsafe` stay data: ansible-core builds the shared nodes once,
+    /// as data, so the mapping that merges them holds data too.
     fn take_pairs(&self, source: &Item<'a>, out: &mut Vec<(Item<'a>, Item<'a>)>) {
         let Item::Map(head, pairs, _) = source else {
             return;
         };
         let unsafe_source = head.tag.as_deref().is_some_and(is_unsafe);
-        out.extend(pairs.iter().map(|(key, value)| {
+        let mut taken: Vec<MergeId> = out
+            .iter()
+            .map(|(key, _)| merge_identity(self.resolve(key)))
+            .collect();
+        let fresh = pairs.iter().filter(|(key, _)| {
+            let id = merge_identity(self.resolve(key));
+            let new = !taken.contains(&id);
+            taken.push(id);
+            new
+        });
+        let fresh: Vec<_> = fresh.collect();
+        out.extend(fresh.into_iter().map(|(key, value)| {
             let value = if unsafe_source {
                 self.as_data(value.clone())
             } else {
@@ -325,6 +333,30 @@ fn is_merge_key(key: &Item<'_>) -> bool {
         },
         _ => false,
     }
+}
+
+/// What PyYAML 6.0.4's `flatten_mapping` tells merged keys apart by: the identity of the Python
+/// string that holds the key's text. A key node merged twice (one anchor named twice) is one
+/// string; so is a text of at most one character below U+0100, of which CPython keeps a single
+/// copy. Any other two keys differ, even with the same text, and both reach the dict.
+#[derive(PartialEq)]
+enum MergeId {
+    Text(String),
+    Node(usize),
+}
+
+fn merge_identity(key: &Item<'_>) -> MergeId {
+    match key {
+        Item::Leaf(Event::Scalar(text, ..), _) if cached(text) => MergeId::Text(text.to_string()),
+        _ => MergeId::Node(key.span().start.index()),
+    }
+}
+
+/// Whether CPython keeps a single copy of the string `text`: empty, or one character below
+/// U+0100.
+pub(super) fn cached(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars.next().is_none_or(|c| (c as u32) < 0x100) && chars.next().is_none()
 }
 
 fn is_unsafe(tag: &Tag) -> bool {

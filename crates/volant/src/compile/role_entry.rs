@@ -96,16 +96,15 @@ impl Builder<'_> {
             ),
         };
         found.map_err(|err| {
-            // Measured on ansible-core 2.19.12: `[ERROR]:` and the sentence, at the entry.
+            // Measured on ansible-core 2.22.1: `[ERROR]:` and the sentence, at the entry.
             match &entry.keywords.origin {
-                Some(origin) => Refusal::plain(
+                Some(origin) => Refusal::located(
                     1,
                     crate::playbook::Located {
                         help: None,
                         message: format!("{err:#}"),
                         origin: origin.clone(),
-                    }
-                    .text(),
+                    },
                 ),
                 None => err,
             }

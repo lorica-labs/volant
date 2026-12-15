@@ -15,10 +15,10 @@ pub(in crate::executor) struct Shown {
     pub(super) result: TaskResult,
     /// Whether this is a failure rather than a skip. Carried here rather than read off the
     /// result's own `failed` key, because the reference's `fatal:` line for an include is
-    /// `{"changed": false, "include": "nosuch.yml", "reason": "..."}` - measured, with no
-    /// `failed` in it - and a key put there to be classified by would be a key on the line.
+    /// `{"changed": false, "msg": "..."}` - measured, with no `failed` in it - and a key put there
+    /// to be classified by would be a key on the line.
     pub(super) failed: bool,
-    /// A file that could not be loaded: the reference prints its reason in an `[ERROR]` block,
+    /// A file that could not be loaded: the reference prints its sentence in an `[ERROR]` block,
     /// and in a loop prints no line of its own for the item.
     pub(super) load_failed: bool,
     /// The statement's `ignore_errors` as `prepare` rendered it for this item, when it is a
@@ -71,7 +71,7 @@ pub(super) fn item_error(
     censored: bool,
 ) -> Option<crate::render::ErrorBlock> {
     if item.load_failed {
-        return Some(load_error(&item.result));
+        return Some(crate::render::ErrorBlock::of(&item.result, None, false));
     }
     let placed = [crate::render::CHAIN_KEY, crate::render::ERROR_KEY]
         .iter()
@@ -84,70 +84,59 @@ pub(super) fn item_error(
 /// no `ansible_failed_task`.
 pub(in crate::executor) const NO_FAILED_VARS: &str = "_volant_no_failed_vars";
 
-/// Measured on ansible-core 2.19.12: a module of a collection that does not support this release
-/// fails the include with the sentence, then a chain that repeats it and ends at the module's
-/// place in the file.
-pub(super) fn chain_unsupported(err: &anyhow::Error, body: &mut Map<String, Value>) {
-    if let Some(u) = err.downcast_ref::<crate::preflight::Unsupported>() {
-        body.insert(crate::render::ERROR_KEY.into(), u.why.clone().into());
-        let causes = vec![
-            crate::render::lead(&u.why),
-            crate::render::cause(&u.why, u.origin.as_ref(), None),
-        ];
-        body.insert(crate::render::CHAIN_KEY.into(), causes.into());
-    }
-}
-
-/// The key the result of an include whose file is not there carries: a `_volant_` key, taken off
+/// The key the result of an include that could not be loaded carries: a `_volant_` key, taken off
 /// before anything shows the result.
-pub(in crate::executor) const MISSING_FILE: &str = "_volant_missing_file";
+pub(crate) const NOT_LOADED: &str = "_volant_not_loaded";
 
-/// Whether resolving an include failed to load its file: a file that is not there is one too.
+/// Whether resolving an include failed to load what it names.
 pub(super) fn not_loaded(result: &TaskResult) -> bool {
-    result.0.contains_key(MISSING_FILE) || result.0.contains_key("reason")
+    result.0.contains_key(NOT_LOADED)
 }
 
-/// The `[ERROR]` block of a file an include could not load: its reason, and no place. A file that
-/// is not there is the loader's sentence and its help, on the run's own output, measured on
-/// ansible-core 2.22.1.
-fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
-    if result.0.contains_key(MISSING_FILE) {
-        let msg = result
-            .0
-            .get("msg")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        return crate::render::ErrorBlock {
-            message: format!("{msg} {}", crate::playbook::REMOTE_SRC_HELP),
-            origin: None,
-            unknown: None,
-            causes: Vec::new(),
-            lead: None,
-            help: None,
-            on_stderr: false,
-        };
+/// The result of an include that could not be loaded. Measured on ansible-core 2.22.1: the
+/// sentence as the `msg`, and an `[ERROR]` block on the run's own output in front of the `fatal:`
+/// line, at the place in the file when the loader knows one and with the help behind a file that
+/// is not there.
+pub(super) fn load_failure(
+    msg: &str,
+    origin: Option<&crate::playbook::Origin>,
+    help: Option<&str>,
+) -> TaskResult {
+    let mut body = Map::new();
+    body.insert("changed".into(), json!(false));
+    body.insert("msg".into(), json!(msg));
+    let sentence = help.map_or_else(|| msg.to_string(), |help| format!("{msg} {help}"));
+    body.insert(crate::render::ERROR_KEY.into(), json!(sentence));
+    if let Some(at) = origin {
+        let at = crate::render::cause(msg, Some(at), None);
+        body.insert(crate::render::AT_KEY.into(), at);
     }
-    if [crate::render::CHAIN_KEY, crate::render::AT_KEY]
-        .iter()
-        .any(|key| result.0.contains_key(*key))
-    {
-        return crate::render::ErrorBlock {
-            on_stderr: true,
-            ..crate::render::ErrorBlock::of(result, None, false)
-        };
+    body.insert(NOT_LOADED.into(), json!(true));
+    TaskResult(body)
+}
+
+/// [`load_failure`] for the error reading an include's file or role ended with.
+pub(super) fn refused_load(err: &anyhow::Error) -> TaskResult {
+    use crate::playbook::{Located, NotATaskList, REMOTE_SRC_HELP};
+    if let Some(u) = err.downcast_ref::<crate::preflight::Unsupported>() {
+        return load_failure(&u.why, u.origin.as_ref(), None);
     }
-    crate::render::ErrorBlock {
-        message: result
-            .0
-            .get("reason")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
-        origin: None,
-        unknown: None,
-        causes: Vec::new(),
-        lead: None,
-        help: None,
-        on_stderr: true,
+    let refusal = err.downcast_ref::<crate::stats::Refusal>();
+    let located = refusal.and_then(|r| r.located.as_ref());
+    if let Some(l) = located.or_else(|| err.downcast_ref::<Located>()) {
+        return load_failure(&l.message, Some(&l.origin), l.help);
+    }
+    if let Some(file) = err.downcast_ref::<NotATaskList>() {
+        let l = file.located();
+        return load_failure(&l.message, Some(&l.origin), None);
+    }
+    let text = match refusal {
+        Some(refused) => refused.message.clone(),
+        None => format!("{err:#}"),
+    };
+    let text = text.trim_end();
+    match text.strip_suffix(REMOTE_SRC_HELP) {
+        Some(msg) => load_failure(msg.trim_end(), None, Some(REMOTE_SRC_HELP)),
+        None => load_failure(text, None, None),
     }
 }

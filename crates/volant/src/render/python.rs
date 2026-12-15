@@ -261,7 +261,7 @@ impl Renderer {
         }
         let data = plugin_data(result, label, censored);
         // An include that could not load: the reference heard the include itself succeed first.
-        if outcome != Outcome::Skipped && label.is_none() && result.0.contains_key("reason") {
+        if label.is_none() && result.0.contains_key(crate::executor::NOT_LOADED) {
             self.hear_result("v2_runner_on_ok", host, Map::new(), json!({}));
         }
         let asked = result.0.get(DIFF_KEY) == Some(&Value::Bool(true));

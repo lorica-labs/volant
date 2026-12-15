@@ -167,10 +167,11 @@ pub(super) fn ends_batch(
 /// What `ansible_failed_task` shows of the task at `step` that the reference renders for `host`
 /// first, as its validated copy of a task with no loop holds it: each `environment` layer, and
 /// each boolean keyword written as a template, by name (measured, `run_once: "{{ 'may' ~ 'be'
-/// }}"` reads `maybe`). What does not render stays as written. Nothing for a loop, which hands
-/// over the task as written.
+/// }}"` reads `maybe`). What does not render stays as written. A loop hands over the task as
+/// written. Both hold the full name of the connection plugin, measured on ansible-core 2.22.1.
 pub(super) fn failed_view(
     (step, host, plan, live): (&Step, &str, &PlayPlan, &Progress),
+    defaults: &crate::transport::ConnectionDefaults,
     templar: &Templar,
     store: &Mutex<VarStore>,
 ) -> crate::executor::run::FailedView {
@@ -189,9 +190,6 @@ pub(super) fn failed_view(
             _ => None,
         }))
         .collect();
-    if (task.environment.is_empty() && templates.is_empty()) || task.loop_items.is_some() {
-        return view;
-    }
     let playbook_dir = store
         .lock()
         .expect("vars lock")
@@ -209,6 +207,18 @@ pub(super) fn failed_view(
         &step.origin,
         &playbook_dir,
     );
+    let connection = crate::vars::host_setting(&vars, "ansible_connection")
+        .and_then(Value::as_str)
+        .or(task.connect.connection.as_deref())
+        .or(defaults.connection.as_deref())
+        .unwrap_or("ssh");
+    view.keywords.insert(
+        "connection".into(),
+        defaults.names.full_name(connection).into(),
+    );
+    if task.loop_items.is_some() {
+        return view;
+    }
     view.environment = task
         .environment
         .iter()

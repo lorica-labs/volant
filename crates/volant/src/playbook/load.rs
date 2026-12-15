@@ -17,6 +17,7 @@ use super::import::Import;
 use super::model::{HandlerTask, Playbook, TaskOrBlock};
 use super::origin::OriginScope;
 use super::play::parse_play;
+use super::refused::{NotATaskList, TaskFileRefused};
 use super::task::{parse_block, parse_task};
 /// Reads and parses one playbook. A file that is not there stops the run with exit 1; a file
 /// that is there and does not make sense stops it with exit 4. Both codes are the reference's
@@ -360,54 +361,6 @@ pub(crate) fn parse_tasks_file(path: &Path) -> anyhow::Result<Vec<TaskOrBlock>> 
             anyhow::Error::new(TaskFileRefused(format!("{err:#}"), false))
         }
     })
-}
-
-/// A task file the reference refuses while it loads it: a YAML error, a task it cannot parse.
-/// Raised from a dynamic include it ends the run at exit 4 with the statement's banner and no
-/// recap; measured on ansible-core 2.19.12, unlike [`NotATaskList`], which fails the host. The
-/// flag says the text is an `[ERROR]` block's, printed without `ERROR!`.
-#[derive(Debug)]
-pub(crate) struct TaskFileRefused(pub String, pub bool);
-
-impl std::fmt::Display for TaskFileRefused {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for TaskFileRefused {}
-
-/// A task file whose document is not a list.
-#[derive(Debug)]
-pub(crate) struct NotATaskList(String);
-
-impl std::fmt::Display for NotATaskList {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}: included task files must contain a list of tasks",
-            self.0
-        )
-    }
-}
-
-impl std::error::Error for NotATaskList {}
-
-/// `err` as an `import_tasks` refuses it while the play loads: a file whose document is not a
-/// list is placed at its start, measured on ansible-core 2.19.12, with the line it holds.
-pub(crate) fn imported_refusal(err: anyhow::Error) -> anyhow::Error {
-    match err.downcast::<NotATaskList>() {
-        Ok(NotATaskList(path)) => anyhow::Error::new(super::Located {
-            help: None,
-            message: "included task files must contain a list of tasks".into(),
-            origin: super::Origin {
-                path: path.into(),
-                line: 1,
-                col: 1,
-            },
-        }),
-        Err(err) => err,
-    }
 }
 
 fn parse_tasks_text(path: &Path) -> anyhow::Result<Vec<TaskOrBlock>> {

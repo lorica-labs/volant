@@ -73,13 +73,11 @@ pub(super) fn include_request(
                 name,
             );
             if !path.is_file() {
-                // Measured on ansible-core 2.22.1: the loader's sentence as the `msg`, and an
-                // `[ERROR]` line in front of the `fatal:` one with the help behind it.
-                let mut body = Map::new();
-                body.insert("changed".into(), json!(false));
-                body.insert("msg".into(), json!(crate::playbook::unreadable_file(&path)));
-                body.insert(super::shown::MISSING_FILE.into(), json!(true));
-                return Err(TaskResult(body));
+                return Err(super::shown::load_failure(
+                    &crate::playbook::unreadable_file(&path),
+                    None,
+                    Some(crate::playbook::REMOTE_SRC_HELP),
+                ));
             }
             // Shown the way the reference shows it: absolute, with `.` and `..` folded out.
             let what = crate::roles::folded(&path).display().to_string();
@@ -88,11 +86,11 @@ pub(super) fn include_request(
         IncludeKind::Role => {
             let entry = crate::compile::include_role_entry(&item.args)
                 .map_err(|err| refused_statement(task, &err))?;
-            // Measured on ansible-core 2.19.12: a role an `include_role` cannot find is an
-            // ordinary task failure, `fatal: [h1]: FAILED! => {"changed": false, "reason": "the
-            // role 'nosuchrole' was not found in <paths>"}`, exit 2 and a recap - and not the
-            // exit 1 before the first banner a `roles:` entry gets, because by then the play is
-            // already running.
+            // Measured on ansible-core 2.22.1: a role an `include_role` cannot find is an ordinary
+            // task failure, `fatal: [h1]: FAILED! => {"changed": false, "msg": "The role
+            // 'nosuchrole' was not found in: <paths>"}`, exit 2 and a recap - and not the exit 1
+            // before the first banner a `roles:` entry gets, because by then the play is already
+            // running.
             let collections = task.collections.as_deref().unwrap_or_default();
             let role_dir = step.origin.role_dir.as_deref();
             compiled
@@ -242,14 +240,6 @@ fn refused_statement(task: &PlayTask, err: &anyhow::Error) -> TaskResult {
 /// The failed result of an `include_role` whose role is not found. Its error block names the
 /// place of the role's name.
 fn missing_role(task: &PlayTask, err: &anyhow::Error) -> TaskResult {
-    let reason = format!("{err:#}");
-    let mut body = Map::new();
-    body.insert("changed".into(), json!(false));
-    body.insert("reason".into(), json!(reason));
-    if let Some(at) = task.value_origins.get("args.name") {
-        body.insert(crate::render::ERROR_KEY.into(), json!(reason));
-        let at = crate::render::cause(&reason, Some(at), None);
-        body.insert(crate::render::AT_KEY.into(), at);
-    }
-    TaskResult(body)
+    let at = task.value_origins.get("args.name");
+    super::shown::load_failure(&format!("{err:#}"), at, None)
 }

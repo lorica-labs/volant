@@ -255,6 +255,9 @@ pub struct Refusal {
     /// Set for a module no installed collection holds: the run prints the reference's warning
     /// and error block for it instead of `message`.
     pub unresolved: Option<crate::preflight::Unresolved>,
+    /// The sentence and the place a `plain` message was written from, for a dynamic include,
+    /// which reports them apart.
+    pub(crate) located: Option<crate::playbook::Located>,
 }
 
 impl Refusal {
@@ -267,6 +270,7 @@ impl Refusal {
             message: format!("{err}"),
             plain: false,
             unresolved: None,
+            located: None,
         })
     }
 
@@ -281,6 +285,18 @@ impl Refusal {
             message,
             plain: false,
             unresolved: Some(unresolved),
+            located: None,
+        })
+    }
+
+    /// [`Refusal::plain`] for a sentence at a place in a file.
+    pub(crate) fn located(code: i32, located: crate::playbook::Located) -> anyhow::Error {
+        anyhow::Error::new(Refusal {
+            code,
+            message: located.text(),
+            plain: true,
+            unresolved: None,
+            located: Some(located),
         })
     }
 
@@ -291,6 +307,7 @@ impl Refusal {
             message,
             plain: true,
             unresolved: None,
+            located: None,
         })
     }
 

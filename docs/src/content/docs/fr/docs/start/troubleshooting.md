@@ -25,7 +25,7 @@ Presque tout ce que cette version ne sait pas exécuter est nommé avant que Vol
 | `couldn't resolve module/action 'NAME'` | Vérifiez l'orthographe. Si le module vient d'une collection, installez-la avec `volant runtime install --collections NAMESPACE.COLLECTION`. |
 | `strategy 'NAME' is not supported yet` | Utilisez `linear`, `free`, `host_pinned` ou `debug`. Un plugin de stratégie ne s'exécute que s'il hérite de l'une d'elles sans rien ajouter. |
 | `become_method 'NAME' is not supported yet` | Utilisez `sudo` ou `su`, ou `runas` sur un hôte Windows. Celui-ci se termine avec le code 2. |
-| `the role 'NAME' was not found in ...` | Le message liste les répertoires explorés. Ajoutez le répertoire du rôle à `roles_path`. Celui-ci se termine avec le code 1. |
+| `The role 'NAME' was not found in: ...` | Le message liste les répertoires explorés. Ajoutez le répertoire du rôle à `roles_path`. Celui-ci se termine avec le code 1. |
 
 [Mon playbook va-t-il s'exécuter ?](/fr/docs/start/compatibility/#ce-qui-est-refusé-aujourdhui) liste ces refus et montre comment vérifier un projet entier sans l'exécuter. [La vérification préalable](/fr/docs/internals/preflight/) explique comment cette vérification fonctionne.
 

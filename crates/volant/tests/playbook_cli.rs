@@ -4942,7 +4942,7 @@ fn a_missing_role_names_every_directory_searched_and_exits_1() {
     let err = String::from_utf8(out.stderr).unwrap();
     assert_eq!(out.status.code(), Some(1), "{err}");
     assert!(
-        err.contains("[ERROR]: the role 'nosuchrole' was not found in "),
+        err.contains("[ERROR]: The role 'nosuchrole' was not found in: "),
         "{err}"
     );
     assert!(

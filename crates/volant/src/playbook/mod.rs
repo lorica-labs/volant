@@ -12,6 +12,7 @@ mod load;
 mod model;
 mod origin;
 mod play;
+mod refused;
 mod splat;
 pub(crate) use splat::with_module;
 mod task;
@@ -29,14 +30,15 @@ pub(crate) use fields::{
 pub use keywords::{BECOME_METHODS, Flag, META, is_meta};
 pub(crate) use keywords::{names_no_action, possibly_all_template, python_repr, stray_raw_params};
 pub(crate) use load::{
-    REMOTE_SRC_HELP, TaskFileRefused, base_dir, imported_refusal, parse_handlers_file,
-    parse_tasks_file, unreadable_file, unreadable_line,
+    REMOTE_SRC_HELP, base_dir, parse_handlers_file, parse_tasks_file, unreadable_file,
+    unreadable_line,
 };
 pub use load::{Rendering, load, load_rendering, parse};
 pub use model::{Apply, Block, HandlerTask, Play, PlayTask, Playbook, TaskOrBlock, Throttle};
 pub(crate) use origin::Located;
 pub use origin::Origin;
 pub(crate) use play::parse_role_entries;
+pub(crate) use refused::{NotATaskList, TaskFileRefused, imported_refusal};
 
 #[cfg(test)]
 mod tests;

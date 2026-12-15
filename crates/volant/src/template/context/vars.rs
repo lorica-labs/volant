@@ -11,8 +11,11 @@ use super::Context;
 /// The magic `vars` of ansible-core 2.19.12: `vars['a']`, `vars[key]`, `'a' in vars`,
 /// `vars | length` and `vars.get('a')` each read the variable as `{{ a }}` would, a template in it
 /// rendered. `omit` is no variable, so `'omit' in vars` is false.
+///
+/// Measured on ansible-core 2.22.1: `vars` lists itself, and the `vars` it holds does not, which
+/// the flag tells apart.
 #[derive(Debug)]
-pub(super) struct Vars(pub(super) Arc<Context>);
+pub(super) struct Vars(pub(super) Arc<Context>, pub(super) bool);
 
 /// Names the render binds for its own use, which a template never reads through `vars`, and
 /// `omit`, which the reference holds apart from the variables.
@@ -42,7 +45,12 @@ impl Object for Vars {
         if internal(name) || apart {
             return None;
         }
-        self.0.get_value(key)
+        match self.0.get_value(key) {
+            Some(value) if name == "vars" && value.downcast_object_ref::<Vars>().is_some() => self
+                .1
+                .then(|| Value::from_object(Vars(Arc::clone(&self.0), false))),
+            value => value,
+        }
     }
 
     /// Measured on ansible-core 2.19.12: `vars` lists `ansible_playbook_python` beside the
@@ -63,6 +71,10 @@ impl Object for Vars {
                 let python = Value::from(super::read::PLAYBOOK_PYTHON);
                 if !keys.contains(&python) && self.0.get_value(&python).is_some() {
                     keys.push(python);
+                }
+                let own = Value::from("vars");
+                if self.1 && !keys.contains(&own) {
+                    keys.push(own);
                 }
                 Enumerator::Values(keys)
             }

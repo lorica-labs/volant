@@ -12,6 +12,10 @@ use super::{
 };
 use crate::stats::Outcome;
 
+/// The key of a result hidden because its `no_log`, a template, was never rendered: the item's
+/// label is then `None`, and [`CENSORED_ITEM`] when the value is false.
+pub(crate) const UNREAD: &str = "_volant_no_log_unread";
+
 /// What the reference's callback shows of a `no_log` result: [`CENSORED`] and the keys its
 /// `_PRESERVE` keeps (`attempts`, `changed`, `retries`): ansible-core 2.22 exports `changed` on
 /// every result, a skipped `meta` included.
@@ -221,7 +225,13 @@ impl Renderer {
             return;
         }
         let label = if censored {
-            label.map(|_| CENSORED_ITEM)
+            label.map(|_| {
+                if result.0.get(UNREAD) == Some(&true.into()) {
+                    "None"
+                } else {
+                    CENSORED_ITEM
+                }
+            })
         } else {
             label
         };

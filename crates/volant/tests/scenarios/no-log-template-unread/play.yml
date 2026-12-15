@@ -1,0 +1,80 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    shown: false
+    users: [{name: a, password: s3cret}, {name: b, password: p2word}]
+  tasks:
+    - name: loop that runs
+      debug: {msg: "{{ item.password }}"}
+      no_log: "{{ item.name == 'a' }}"
+      loop: "{{ users }}"
+    - name: loop left out
+      debug: {msg: x}
+      no_log: "{{ item.name == 'a' }}"
+      loop: "{{ users }}"
+      when: false
+      register: left_out
+    - name: registered whole
+      debug: {msg: "{{ left_out.results | map(attribute='item.password') }}"}
+    - name: loop partly left out
+      debug: {msg: "{{ item.password }}"}
+      no_log: "{{ shown }}"
+      loop: "{{ users }}"
+      when: item.name == 'a'
+    - name: loop that fails
+      debug: {msg: "{{ item.password }}"}
+      no_log: "{{ shown }}"
+      failed_when: true
+      loop: "{{ users }}"
+      ignore_errors: true
+    - name: arguments that do not render
+      debug: {msg: "{{ nope }}"}
+      no_log: "{{ shown }}"
+      ignore_errors: true
+    - name: condition that does not evaluate
+      debug: {msg: x}
+      no_log: "{{ shown }}"
+      loop: "{{ users }}"
+      when: item.nope
+      ignore_errors: true
+    - name: loop that does not render
+      debug: {msg: x}
+      no_log: "{{ shown }}"
+      loop: "{{ nope }}"
+      ignore_errors: true
+    - name: empty loop
+      debug: {msg: x}
+      no_log: "{{ shown }}"
+      loop: []
+    - name: task left out
+      debug: {msg: x}
+      no_log: "{{ shown }}"
+      when: false
+    - name: become that does not render
+      command: echo x
+      no_log: "{{ shown }}"
+      become: "{{ nope }}"
+      ignore_errors: true
+    - name: include
+      include_tasks: inc.yml
+      no_log: "{{ shown }}"
+    - name: hidden include
+      include_tasks: inc.yml
+      no_log: true
+    - name: hidden include loop
+      include_tasks: inc.yml
+      no_log: true
+      loop: "{{ users }}"
+    - name: include loop
+      include_tasks: inc.yml
+      no_log: "{{ item.name == 'a' }}"
+      loop: "{{ users }}"
+      when: item.name == 'b'
+    - name: include left out
+      include_tasks: inc.yml
+      no_log: "{{ shown }}"
+      loop: "{{ users }}"
+      when: false
+    - meta: end_host
+      no_log: "{{ shown }}"
+      when: false

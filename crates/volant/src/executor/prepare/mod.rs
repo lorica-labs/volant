@@ -39,7 +39,7 @@ pub(crate) use keyword::command_line_modes;
 pub(in crate::executor) use keyword::strict_boolean;
 pub(in crate::executor) use label::*;
 pub(in crate::executor) use late::{
-    hide_after_failure, item_ignores_unreachable, item_no_log, resolve, skipped_no_log,
+    hide_after_failure, item_ignores_unreachable, item_no_log, mark_unread, resolve,
     strategy_reads_as_true,
 };
 pub(in crate::executor) use plan::{Gate, Kept, PlayPlan, Strategy};

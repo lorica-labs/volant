@@ -1,0 +1,4 @@
+# What the controller's actions answer to an argument of the wrong type, the order they check their arguments in, and what `pause` and a `debug` under its `verbosity` register.
+stderr: true
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

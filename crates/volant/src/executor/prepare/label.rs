@@ -40,13 +40,12 @@ fn not_templated(err: &TemplateError) -> String {
     format!("Failed to template loop_control label: {}", err.0)
 }
 
-/// Whether `template`, a `loop_control.label`, reads the name the task registers.
+/// Whether `template`, a `loop_control.label`, reads a name the task registers, or `_task`.
 fn reads_register(task: &PlayTask, template: &str, templar: &Templar) -> bool {
-    task.register.as_ref().is_some_and(|name| {
-        templar
-            .env()
-            .template_from_str(template)
-            .is_ok_and(|t| t.undeclared_variables(false).contains(name))
+    templar.env().template_from_str(template).is_ok_and(|t| {
+        let reads = t.undeclared_variables(false);
+        reads.contains(crate::template::TASK_KEY)
+            || task.register.names().any(|name| reads.contains(name))
     })
 }
 
@@ -60,16 +59,14 @@ pub(in crate::executor) fn label_after(
     result: &mut TaskResult,
     templar: &Templar,
 ) -> Option<String> {
-    let (Some(element), Some(template), Some(name)) =
-        (&item.element, &task.loop_label, &task.register)
-    else {
+    let (Some(element), Some(template)) = (&item.element, &task.loop_label) else {
         return item.label.clone();
     };
     if !reads_register(task, template, templar) {
         return item.label.clone();
     }
     let mut vars = item.vars.clone();
-    vars.insert(name.clone(), Value::from(result.0.clone()));
+    crate::executor::run::lay_registered(&mut vars, task, Some(element), result, None);
     match templar.render(template, &vars) {
         Ok(label) => Some(display(&label)),
         Err(e) => {

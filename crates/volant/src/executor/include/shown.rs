@@ -100,20 +100,6 @@ pub(super) fn item_error(
 /// no `ansible_failed_task`.
 pub(in crate::executor) const NO_FAILED_VARS: &str = "_volant_no_failed_vars";
 
-/// Measured on ansible-core 2.19.12: a module of a collection that does not support this release
-/// fails the include with the sentence, then a chain that repeats it and ends at the module's
-/// place in the file.
-fn chain_unsupported(err: &anyhow::Error, body: &mut Map<String, Value>) {
-    if let Some(u) = err.downcast_ref::<crate::preflight::Unsupported>() {
-        body.insert(crate::render::ERROR_KEY.into(), u.why.clone().into());
-        let causes = vec![
-            crate::render::lead(&u.why),
-            crate::render::cause(&u.why, u.origin.as_ref(), None),
-        ];
-        body.insert(crate::render::CHAIN_KEY.into(), causes.into());
-    }
-}
-
 /// Whether resolving an include failed to load its file or its role.
 pub(super) fn not_loaded(result: &TaskResult) -> bool {
     result.0.contains_key(UNLOADED_KEY)
@@ -188,12 +174,18 @@ pub(super) fn unloaded(err: anyhow::Error) -> TaskResult {
     body.insert("changed".into(), json!(false));
     body.insert("msg".into(), json!(msg));
     body.insert(UNLOADED_KEY.into(), "".into());
-    if let Some(at) = err.downcast_ref::<crate::playbook::Located>() {
-        body.insert(crate::render::ERROR_KEY.into(), json!(at.message));
-        let place = crate::render::cause(&at.message, Some(&at.origin), None);
+    // The message once, at its place in the file: measured on ansible-core 2.22.1, a module of a
+    // collection that does not support this release reads as any other refusal does.
+    let placed = match err.downcast_ref::<crate::preflight::Unsupported>() {
+        Some(u) => Some((&u.why, u.origin.as_ref())),
+        None => (err.downcast_ref::<crate::playbook::Located>())
+            .map(|at| (&at.message, Some(&at.origin))),
+    };
+    if let Some((message, origin)) = placed {
+        body.insert(crate::render::ERROR_KEY.into(), json!(message));
+        let place = crate::render::cause(message, origin, None);
         body.insert(crate::render::AT_KEY.into(), place);
     }
-    chain_unsupported(&err, &mut body);
     TaskResult(body)
 }
 

@@ -135,7 +135,7 @@ pub(super) async fn ignore_the_batch(
 
 /// What a batch a host could not be reached for leaves per loop item: measured on ansible-core
 /// 2.19.12, each item of a looped step tries the connection and reports its own unreachable
-/// result, and the host is forgiven only when every item's `ignore_unreachable` holds. A step
+/// result; on 2.22.1 the host is forgiven as soon as one item's `ignore_unreachable` holds. A step
 /// with no loop, or a batch of several, is one result, under the task's own keyword.
 pub(super) fn lost_items(
     task: &PlayTask,
@@ -146,12 +146,12 @@ pub(super) fn lost_items(
     let ([(_, items)], true) = (batch, task.loop_items.is_some()) else {
         return (Vec::new(), task.ignores_unreachable());
     };
-    let mut ignored = true;
+    let mut ignored = false;
     let lost = items
         .iter()
         .filter(|item| item.skipped.is_none())
         .map(|item| {
-            ignored &= item_ignores_unreachable(task, item, templar);
+            ignored |= item_ignores_unreachable(task, item, templar);
             let mut result = crate::value::Map::new();
             result.insert("ansible_loop_var".into(), task.loop_var.clone().into());
             result.insert("changed".into(), Value::Bool(false));

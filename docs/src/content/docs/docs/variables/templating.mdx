@@ -41,6 +41,21 @@ An undefined variable or attribute is worded and chained as ansible-core words i
 
 A condition wrapped in `{{ }}` that renders to a string is evaluated once more as a condition, as ansible-core 2.19 does. With `healthy: "true"` in the play's `vars`, `when: "{{ healthy }}"` runs the task. This second evaluation never happens when the first render read a value from a managed host: the task fails with `Encountered untrusted template or expression.` instead. See [Values from hosts are never templated](#values-from-hosts-are-never-templated).
 
+## Registering parts of a result
+
+`register` takes a name for the whole result, or a mapping that gives each name an expression:
+
+```yaml
+- command: df --output=avail /srv
+  register:
+    free_kb: _task.result.stdout_lines[1] | int
+    checked_on: inventory_hostname
+```
+
+An expression has no braces and reads the task from `_task`. `_task.result` is the result, the last item's in a loop, and `_task.loop_result` is the result of the whole loop, with its `results` list. Conditions on the task read both the names and `_task`, as in `failed_when: free_kb < 1024`. In a loop, only `register` and `loop_control.break_when` can read `_task.loop_result`.
+
+An expression that cannot be evaluated fails the task. Its name is then undefined, and the other names are still registered.
+
 ## Variables that hold templates
 
 A variable whose value is a template is rendered when another template reads it, so a filter or an operator always sees the final value:

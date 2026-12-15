@@ -11,12 +11,13 @@ fn the_candidate_order_is_the_reference_s_own() {
     assert_eq!(
         CANDIDATES,
         [
+            "python3.15",
+            "python3.14",
             "python3.13",
             "python3.12",
             "python3.11",
             "python3.10",
             "python3.9",
-            "python3.8",
             "/usr/bin/python3",
             "python3",
         ]

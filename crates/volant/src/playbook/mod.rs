@@ -13,6 +13,7 @@ mod load;
 mod model;
 mod origin;
 mod play;
+mod register;
 mod splat;
 pub(crate) use splat::with_module;
 mod task;
@@ -41,6 +42,7 @@ pub use model::{Apply, Block, HandlerTask, Play, PlayTask, Playbook, TaskOrBlock
 pub(crate) use origin::Located;
 pub use origin::Origin;
 pub(crate) use play::parse_role_entries;
+pub use register::{Projection, Register};
 
 #[cfg(test)]
 mod tests;

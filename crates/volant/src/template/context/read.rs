@@ -288,6 +288,9 @@ impl Context {
         if key == PLAYBOOK_PYTHON {
             return playbook_python();
         }
+        if key == crate::template::TASK_KEY {
+            return Some((super::CurrentTask::value(self.vars.get(key)), true));
+        }
         // Before the host's own map, never after: these are the inventory-wide values, and
         // they used to be merged into that map last, so they beat a fact of the same name.
         // A loop variable or a registered name that collides with one of them is not here

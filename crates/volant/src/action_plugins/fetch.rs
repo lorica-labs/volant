@@ -28,7 +28,7 @@ use crate::value::TaskResult;
 use crate::value::{Map, Value};
 use volant_protocol::encoding::{b64_decode, sha1_hex};
 
-use super::copy::{failing, stat, stat_of};
+use super::copy::{failing_with, stat, stat_of};
 use super::{Context, Plugin, Step, Sub, lost};
 use crate::executor::as_bool_value;
 
@@ -48,7 +48,7 @@ const IS_A_DIRECTORY: &str = "remote file is a directory, fetch cannot work on d
 pub(super) fn start(ctx: Context<'_>) -> Box<dyn Plugin> {
     match Fetch::new(&ctx) {
         Ok(fetch) => Box::new(fetch),
-        Err(msg) => failing(msg),
+        Err(msg) => failing_with(super::unarchive::raised(msg)),
     }
 }
 

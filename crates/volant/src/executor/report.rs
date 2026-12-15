@@ -11,7 +11,7 @@ use crate::render::{DIFF_KEY, Dump, ERROR_KEY, ErrorBlock, UNREAD};
 use super::coordinator::Event;
 use super::debugger::{self, Answer, Hold, Kind};
 use super::run::{
-    RetryLine, asks_to_be_hidden, classify, classify_as, empty_loop_result, loops, registered_item,
+    RetryLine, asks_to_be_hidden, classify_as, empty_loop_result, loops, registered_item,
     registered_summary,
 };
 
@@ -93,8 +93,8 @@ pub(super) fn loop_keys(
 /// with a loop whose first item passed and whose second needed two attempts.
 ///
 /// `ignored` is parallel to `results` too: each item's `ignore_errors` as `prepare` rendered it,
-/// where the task wrote a template, and the task's own keyword for an item it is missing. A
-/// failure is ignored item by item, and the task fails when one failed item was not.
+/// where the task wrote a template, and the task's own keyword for an item it is missing. On
+/// ansible-core 2.22.1 one true item, failed or not, covers the whole loop.
 ///
 /// `names` is parallel to `results` as well: each item's task name, already templated. The
 /// `FAILED - RETRYING` line shows it rather than the raw `task.name` - measured, a templated name
@@ -113,7 +113,7 @@ pub(super) async fn report_task(
     host: &str,
     index: usize,
     task: &PlayTask,
-    results: Vec<(Option<Value>, TaskResult)>,
+    mut results: Vec<(Option<Value>, TaskResult)>,
     labels: &[Option<String>],
     ignored: &[Option<bool>],
     retries: &[Vec<RetryLine>],
@@ -130,14 +130,16 @@ pub(super) async fn report_task(
     let is_loop = loops(task, results.first().map(|(element, _)| element));
     let censored = task.censors();
     let whole_hidden = hides_whole(task);
-    let ignores = |i: usize| {
+    let own = |i: usize| {
         ignored
             .get(i)
             .copied()
             .flatten()
             .unwrap_or_else(|| task.ignores_errors())
     };
-    // Whether a failed item stands: one that its own `ignore_errors` did not cover. An item fails
+    let any_ignored = (0..results.len()).any(own);
+    let ignores = |i: usize| if is_loop { any_ignored } else { own(i) };
+    // Whether a failed item stands: one that `ignore_errors` did not cover. An item fails
     // the task by its `failed_when_result` when one of the items has it: a result whose retries
     // ran out says `failed: true` and passes under `failed_when: false`.
     let decided = failed_when_decides(results.iter().map(|(_, r)| r));
@@ -145,8 +147,26 @@ pub(super) async fn report_task(
         .iter()
         .enumerate()
         .any(|(i, (_, r))| r.is_failed_among(decided) && !ignores(i));
-    let any_failed = results.iter().any(|(_, r)| r.is_failed_among(decided));
-    let aggregate = is_loop.then(|| aggregate(task, &results, dump, any_failed, whole_hidden));
+    let mut any_failed = results.iter().any(|(_, r)| r.is_failed_among(decided));
+    let mut aggregate = is_loop.then(|| aggregate(task, &results, dump, any_failed, whole_hidden));
+    // A `register` expression that failed fails the task, whatever its results say.
+    let broken = results
+        .last()
+        .is_some_and(|(_, r)| r.0.contains_key(crate::render::WHOLE_KEY));
+    // Measured on ansible-core 2.22.1: over an empty list `ignore_errors` does not cover it.
+    let over_nothing = broken && !is_loop && results[0].1.0.contains_key("results");
+    let ignores = |i: usize| ignores(i) && !(over_nothing && task.loop_items.is_some());
+    let failure_stands = failure_stands || (broken && !ignores(results.len() - 1));
+    any_failed |= broken;
+    if broken && let Some((aggregate, show)) = &mut aggregate {
+        // The block is the loop's, and an item's line has none of it.
+        let last = results.last_mut().map(|(_, r)| &mut r.0);
+        if let Some(whole) = last.and_then(|r| r.swap_remove(crate::render::WHOLE_KEY)) {
+            aggregate.0.insert(crate::render::WHOLE_KEY.into(), whole);
+        }
+        aggregate.0.insert("failed".into(), Value::Bool(true));
+        *show = dump == Dump::Debug && !whole_hidden;
+    }
     // The result the debugger judges: the task's own, or the loop's aggregate.
     let judged = match &aggregate {
         Some((aggregate, _)) => Some(classify_as(
@@ -157,7 +177,7 @@ pub(super) async fn report_task(
         )),
         None => results
             .first()
-            .map(|(_, r)| classify(r, ignores(0), rescuable)),
+            .map(|(_, r)| classify_as(r, any_failed, ignores(0), rescuable)),
     };
     let answer = match judged {
         Some(outcome) if debugger::opens_for(task, hold.by_default, Kind::of(outcome)) => {
@@ -191,11 +211,17 @@ pub(super) async fn report_task(
     if !is_loop {
         say_saved().await;
     }
-    let reserved = task.register.as_deref().and_then(|name| {
-        crate::vars::reserved::register_warning(name, task.value_origins.get("register"))
-    });
+    let written = task.register.projections().iter();
+    let reserved: Vec<String> = written
+        .map(|p| (p.name.as_str(), p.key.as_ref()))
+        .chain(
+            (task.register.name().into_iter())
+                .map(|name| (name, task.value_origins.get("register"))),
+        )
+        .filter_map(|(name, at)| crate::vars::reserved::register_warning(name, at))
+        .collect();
     let say_reserved = || async {
-        if let Some(message) = &reserved {
+        for message in &reserved {
             let _ = tx
                 .send(Event::Warning {
                     host: host.to_string(),
@@ -233,8 +259,14 @@ pub(super) async fn report_task(
                 })
                 .await;
         }
-        let outcome = classify(&r, ignores(i), rescuable);
-        if r.is_failed_among(decided) && first_failure.is_none() {
+        let fails = r.is_failed_among(decided) || (broken && !is_loop);
+        let outcome = classify_as(
+            &r,
+            r.is_failed() || (broken && !is_loop),
+            ignores(i),
+            rescuable,
+        );
+        if fails && first_failure.is_none() {
             first_failure = Some(r.clone());
         }
         let label = labels.get(i).cloned().flatten();
@@ -318,6 +350,8 @@ pub(super) async fn report_task(
             *slot = items.collect();
         }
         let outcome = classify_as(&aggregate, any_failed, !failure_stands, rescuable);
+        let error = broken.then(|| Box::new(ErrorBlock::of(&aggregate, None, whole_hidden)));
+        aggregate.0.swap_remove(crate::render::WHOLE_KEY);
         // Measured on ansible-core 2.19.12: a rescue reading `ansible_failed_result.results`
         // after a loop whose second item failed sees all three items. The aggregate is the
         // whole task's result, which is what the reference hands over - an item's own result
@@ -337,7 +371,7 @@ pub(super) async fn report_task(
                 counts: true,
                 censored: whole_hidden,
                 delegate: delegate.map(str::to_string),
-                error: None,
+                error,
                 task_origin: None,
             })
             .await;
@@ -447,8 +481,11 @@ pub(super) fn item_keys(
     result: &mut crate::value::Map<String, Value>,
     element: &Value,
 ) {
-    // An item a loop kept as bytes shows as its text, as the result of a template does.
-    result.insert(task.loop_var.clone(), crate::template::kept_text(element));
+    // An item a loop kept as bytes shows as its text, as the result of a template does. Measured on
+    // ansible-core 2.22.1: an item that is null has no key.
+    if !element.is_null() {
+        result.insert(task.loop_var.clone(), crate::template::kept_text(element));
+    }
     result.insert(
         "ansible_loop_var".into(),
         Value::from(task.loop_var.clone()),

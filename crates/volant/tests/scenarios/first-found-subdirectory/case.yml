@@ -1,0 +1,4 @@
+# `lookup('first_found')` outside a `with_` loop: it searches the directory of the task's action
+# before the entry itself, as `with_first_found` does, since ansible-core 2.22.
+args: [-i, inv.ini, play.yml]
+needs: [ansible-core]

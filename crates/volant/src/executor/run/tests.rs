@@ -4193,7 +4193,7 @@ fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
 }
 
 /// A module's warnings are shown and stay on the registered result, a loop's gathered on the
-/// aggregate in item order; `pause` registers none. Measured on ansible-core 2.19.12 with a
+/// aggregate in item order and kept on the items. Measured on ansible-core 2.22.1.
 #[test]
 fn a_module_s_warnings_stay_on_its_registered_result() {
     let warned = || {
@@ -4228,7 +4228,7 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
         json!(["probe warning", "probe warning"]),
         "{w}"
     );
-    assert!(w["results"][0].get("warnings").is_none(), "{w}");
+    assert_eq!(w["results"][0]["warnings"], json!(["probe warning"]), "{w}");
 
     let mut t = task("pause");
     t.register = Some("w".into());

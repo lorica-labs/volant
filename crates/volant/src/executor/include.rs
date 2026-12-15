@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 
 use crate::compile::{Compiled, IncludeKind, IncludeParams, IncludeTarget, Step};
 use crate::playbook::PlayTask;
-use crate::render::Dump;
+use crate::render::{Dump, UNREAD};
 use crate::stats::Outcome;
 use crate::template::Templar;
 use crate::transport::ConnectionDefaults;
@@ -96,7 +96,7 @@ pub(super) fn resolve_include(
         // ordinary task's is: this arm is reached with the batch empty, so there is nothing to
         // send out first.
         Err(err) => {
-            let mut result = super::prepare::failed_result(&err);
+            let mut result = super::prepare::failed_result(&step.task, &err);
             // Measured: a condition's failure is an unchanged one with no traceback, and carries
             // the chain a task's own does.
             if let Some(causes) = super::prepare::undefined::conditional_causes(&step.task, &err.0)
@@ -174,6 +174,9 @@ pub(super) fn resolve_include(
         if let Some(skipped) = &item.skipped {
             let mut result = skipped.clone();
             shown::loop_keys(&step.task, &item, &mut result);
+            if super::prepare::item_no_log(&step.task, &item, templar) == Some(true) {
+                result.0.insert(UNREAD.into(), json!(false));
+            }
             broke = break_after(&step.task, &item, &mut result, templar);
             registered.push((item.element.clone(), result.clone()));
             let failed = result.failed();
@@ -193,6 +196,7 @@ pub(super) fn resolve_include(
         }
         let entry = registered_entry();
         let load_failed;
+        let mut no_role = true;
         let result = match include_request(compiled, step, kind, &item, templar) {
             // The file is there and cannot be used: it holds a mapping rather than a list of
             // tasks, its YAML does not parse, or something inside it names a module, an option
@@ -242,7 +246,7 @@ pub(super) fn resolve_include(
                         unique: matches!(&request.target, IncludeTarget::Role(e) if e.unique),
                         role_id: request.role_id,
                         what: request.what,
-                        label: request.label,
+                        label: shown::included_label(&step.task, request.label),
                         params: request.vars,
                         expanded: Box::new(expanded),
                     });
@@ -272,18 +276,8 @@ pub(super) fn resolve_include(
                 Err(err) => {
                     registered.push((item.element.clone(), entry.clone()));
                     load_failed = true;
-                    let mut body = Map::new();
-                    body.insert("changed".into(), json!(false));
-                    // As the statement wrote it, not the path the file was found at.
-                    let written = entry.0.get("include").cloned();
-                    body.insert("include".into(), written.unwrap_or(json!(request.what)));
-                    let reason = match err.downcast_ref::<crate::stats::Refusal>() {
-                        Some(refused) => load_reason(&refused.message),
-                        None => load_reason(&format!("{err:#}")),
-                    };
-                    body.insert("reason".into(), json!(reason));
-                    shown::chain_unsupported(&err, &mut body);
-                    TaskResult(body)
+                    no_role = false;
+                    shown::unloaded(err)
                 }
             },
             Err(result) => {
@@ -295,6 +289,10 @@ pub(super) fn resolve_include(
                 result
             }
         };
+        if load_failed && shown::stops_the_run(kind, &item.args) {
+            abort.raise_plain_with(4, shown::fatal_text(&result, no_role));
+            return (Vec::new(), Vec::new(), std::time::Duration::ZERO, copy);
+        }
         shown.push(Shown {
             element: item.element,
             label: item.label,
@@ -389,7 +387,7 @@ pub(super) async fn report_include(
                 // `[ERROR]` block and no line, and the host fails all the same.
                 show: !(item.load_failed && is_loop),
                 counts: !is_loop || item.load_failed,
-                censored,
+                censored: censored || item.result.0.contains_key(UNREAD),
                 delegate: None,
                 error: item_error(item, task, censored).map(Box::new),
                 task_origin: task.origin.clone(),
@@ -449,7 +447,7 @@ pub(super) async fn report_include(
                     dump: Dump::No,
                     show: skipped,
                     counts: !unloaded,
-                    censored,
+                    censored: super::report::hides_whole(task),
                     delegate: None,
                     error: None,
                     task_origin: None,
@@ -461,22 +459,5 @@ pub(super) async fn report_include(
         failure.or_else(|| Some(TaskResult::default()))
     } else {
         None
-    }
-}
-
-/// Why a file an include brings in could not be loaded. A file it imports that is not there is
-/// named once more in front, as the reference's loader wraps it: measured on ansible-core 2.19.12,
-/// `Could not find or access '<path>' on the Ansible Controller: Unable to retrieve file
-/// contents.` and the rest.
-fn load_reason(text: &str) -> String {
-    let text = text.trim_end();
-    let missing = text
-        .strip_prefix("Unable to retrieve file contents.\nCould not find or access '")
-        .and_then(|rest| rest.split_once("' on the Ansible Controller."));
-    match missing {
-        Some((path, _)) => {
-            format!("Could not find or access '{path}' on the Ansible Controller: {text}")
-        }
-        None => text.to_string(),
     }
 }

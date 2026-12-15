@@ -62,30 +62,6 @@ pub(super) fn announce(out: &mut Renderer, run: Option<&PlaybookArgs>) {
 /// What the pinned community.general (13.4.0) says of its `yaml` callback, which `yaml` routes to.
 const YAML_REMOVED: &str = "The 'community.general.yaml' callback plugin has been removed. The plugin has been superseded by the option `result_format=yaml` in callback plugin ansible.builtin.default from ansible-core 2.13 onwards. This feature was removed from collection 'community.general' version 12.0.0.";
 
-/// The `result_format` and `pretty_results` options of `default` and `minimal`, the first checked
-/// against its choices when the callback loads: `Err` is the exit code of a value it refuses,
-/// already said. An empty value is not a choice either (measured: exit 5).
-fn result_format(config: &Config, stdout: StdoutCallback, out: &mut Renderer) -> Result<(), i32> {
-    let yaml = match config.callback_result_format.as_deref() {
-        None | Some("json") => false,
-        Some("yaml") => true,
-        Some(other) => {
-            let origin = if std::env::var_os("ANSIBLE_CALLBACK_RESULT_FORMAT").is_some() {
-                "env: ANSIBLE_CALLBACK_RESULT_FORMAT".to_string()
-            } else {
-                config_path().unwrap_or_default().display().to_string()
-            };
-            eprintln!(
-                "[ERROR]: Config 'result_format' for '{}' callback plugin from '{origin}' has an invalid value '{other}'. Valid values are: json, yaml.",
-                stdout.name()
-            );
-            return Err(5);
-        }
-    };
-    out.set_result_format(yaml, config.callbacks.pretty_results);
-    Ok(())
-}
-
 /// The callback `name` enables beside the stdout one, when this engine prints it: `tree` writes its
 /// files through the renderer and returns nothing, `timer` and `profile_tasks` load from
 /// ansible.posix when the controller has that collection. `None` for any other name.
@@ -243,7 +219,7 @@ pub(super) fn load_callbacks(
         return Ok(());
     };
     if matches!(stdout, StdoutCallback::Default | StdoutCallback::Minimal) {
-        result_format(config, stdout, out)?;
+        super::result_format::set(config, stdout, out)?;
     }
     out.set_stdout_callback(stdout);
     if let Some(indent) = config.callbacks.json_indent {

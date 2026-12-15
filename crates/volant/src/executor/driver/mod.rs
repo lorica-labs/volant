@@ -27,17 +27,17 @@ use super::include::{NO_FAILED_VARS, report_include, resolve_include};
 use super::prepare::{
     Item, PlayPlan, Prepared, carry_on, failed_result, label_after, pause_of, prepare, retry_name,
 };
-use super::report::report_task;
+use super::report::{hides_whole, report_task};
 use super::run::{
     AgentLook, Asked, Attempt, DISCOVERED_INTERPRETER, Fallback, Found, ItemRetry, Polled,
     Relinker, Replayed, RetryLine, announce_retry, asked_interpreter, break_after, broke_before,
     discovers_interpreter, discovery_due, fact_targets, failed_result_value, failed_task_value,
     fallback, finish, interrupted, item_by_item, item_link, judge_attempt, legacy_discovery,
     link_for, local_timed_out, notified_handlers, pause_lines, poll_job, polls, python_for,
-    record_facts, record_inventory_results, record_local_facts, record_registered, refusal,
-    release_at_barrier, replayed, retry_plans, run_agent_batch, run_local, running_host_vars,
-    shown, silent_discovery, stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
-    warn_raw_environment,
+    record_facts, record_host_variables, record_inventory_results, record_local_facts,
+    record_registered, refusal, release_at_barrier, replayed, retry_plans, run_agent_batch,
+    run_local, running_host_vars, shown, silent_discovery, stamp_discovery, step_task, step_tasks,
+    take_warnings, task_fails, warn_raw_environment,
 };
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
@@ -592,7 +592,7 @@ pub(super) async fn drive_host(
                             // A `when` that cannot be read fails the statement for this host,
                             // after the splice it still owes the others, like a failed include.
                             Err(err) => {
-                                let results = vec![(None, failed_result(&err))];
+                                let results = vec![(None, failed_result(task, &err))];
                                 let rescuable = rescue_target(&c, pos).is_some();
                                 if let Some(result) = report_task(
                                     &tx,
@@ -634,7 +634,7 @@ pub(super) async fn drive_host(
                     }
                     if skipped_flush {
                         driver
-                            .meta_skipped(pos, "flush_handlers", None, task.censors())
+                            .meta_skipped(pos, "flush_handlers", None, hides_whole(task))
                             .await;
                     }
                 }
@@ -975,7 +975,8 @@ pub(super) async fn drive_host(
                     let mut leaves = false;
                     let mut jump = false;
                     if !held {
-                        driver.meta_skipped(pos, action, role, task.censors()).await;
+                        let hidden = hides_whole(task);
+                        driver.meta_skipped(pos, action, role, hidden).await;
                     } else {
                         driver.meta_said(pos, &meta_done(action, &name, role)).await;
                         match action {
@@ -1067,11 +1068,7 @@ pub(super) async fn drive_host(
                         items.truncate(at + 1);
                     }
                     let skipped = rendered::skipped_results(task, items, decided, &templar);
-                    let (results, labels, task) = (
-                        skipped.results,
-                        skipped.labels,
-                        skipped.task.as_ref().unwrap_or(task),
-                    );
+                    let (results, labels) = (skipped.results, skipped.labels);
                     // A skipped task fails nothing, so no rescue is in question for it, and it
                     // made no attempt to retry.
                     // No delegate on a skipped task: measured on ansible-core 2.19.12, a
@@ -2265,6 +2262,7 @@ pub(super) async fn drive_host(
                     // One lock for both: a reader between them would see a host that had
                     // registered a result without holding the facts that came in it.
                     let mut vars = store.lock().expect("vars lock");
+                    record_host_variables(&mut vars, &targets, fact_hosts, &results);
                     record_registered(&mut vars, task, &targets, &results, &warnings);
                     // Only here, and never on the `run_local` path above: this is where a
                     // managed host's own words arrive, and `set_fact` writes its own facts with
@@ -2402,7 +2400,7 @@ pub(super) async fn drive_host(
             // reports `Task failed: Error while evaluating conditional: ...`, so a playbook
             // testing `'Task failed' in result.msg` must still see it. `failed_when` does not get
             // it: there the reference leaves `msg` empty and fills `failed_when_result`.
-            let mut result = failed_result(&err);
+            let mut result = failed_result(task, &err);
             // A keyword that did not render fails the task as an unchanged one, `run_once` apart.
             // Arguments that did not render fail the task as an unchanged one as well.
             if (rendered.contains_key(&index) && !err.0.contains("'run_once'"))

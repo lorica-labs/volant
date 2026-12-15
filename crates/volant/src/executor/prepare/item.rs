@@ -126,8 +126,9 @@ pub(in crate::executor) fn is_loop_lookup_failure(err: &TemplateError) -> bool {
 }
 
 /// The result of a task that dies before it runs, worded as [`failure_text`] words it.
-pub(in crate::executor) fn failed_result(err: &TemplateError) -> TaskResult {
+pub(in crate::executor) fn failed_result(task: &PlayTask, err: &TemplateError) -> TaskResult {
     let mut result = TaskResult::failed_with(failure_text(err));
+    super::mark_unread(task, Some(err), &mut result);
     if is_loop_lookup_failure(err) {
         result
             .0
@@ -223,6 +224,7 @@ pub(super) fn item_failure(task: &PlayTask, err: &TemplateError) -> TaskResult {
         format!("Task failed: {}", err.0)
     };
     let mut result = TaskResult::failed_with(message);
+    super::mark_unread(task, Some(err), &mut result);
     result.0.insert("changed".into(), Value::Bool(false));
     result
         .0

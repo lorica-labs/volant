@@ -15,6 +15,7 @@ use crate::compile::Step;
 use crate::executor::coordinator::Progress;
 use crate::playbook::{Deferred, PlayTask, python_repr};
 use crate::template::{Templar, TemplateError};
+use crate::value::TaskResult;
 use crate::vars::{HostVars, VarStore};
 
 use super::item::undefined_name;
@@ -143,20 +144,26 @@ pub(in crate::executor) fn item_no_log(
     Some(boolean_keyword("no_log", raw, &item.vars, templar).unwrap_or(true))
 }
 
-/// The `no_log` of a task a `when` left out, when the keyword is a template: what [`resolve`]
-/// decides for a task that runs, over the items the `when` skipped. Measured on ansible-core
-/// 2.19.12: a skipped task, or loop, whose `no_log` renders true prints the censored result.
-pub(in crate::executor) fn skipped_no_log(
+/// Marks `result`, of a task or an item that ended before its keywords were rendered, when the
+/// task's `no_log` is a template: a `when` left it out, or `err` came first. Measured on
+/// ansible-core 2.22.1: the callbacks then read the template as written, which is true whatever
+/// it renders to. Arguments and most keywords come after `no_log`, and their failure shows.
+pub(in crate::executor) fn mark_unread(
     task: &PlayTask,
-    items: &[super::Item],
-    templar: &Templar,
-) -> Option<bool> {
-    let raw = task.deferred.no_log.as_deref()?;
-    Some(
-        items
-            .iter()
-            .any(|item| boolean_keyword("no_log", raw, &item.vars, templar).unwrap_or(true)),
-    )
+    err: Option<&TemplateError>,
+    result: &mut TaskResult,
+) {
+    let read = err.is_some_and(|err| {
+        let keyword = "Error processing keyword '";
+        err.0.contains(super::FINALIZING)
+            || err
+                .0
+                .contains(super::NOTIFY_FAILED.trim_start_matches("Task failed: "))
+            || (err.0.contains(keyword) && !err.0.contains(&format!("{keyword}become")))
+    });
+    if task.deferred.no_log.is_some() && !read {
+        result.0.insert(crate::render::UNREAD.into(), true.into());
+    }
 }
 
 /// Renders the templated keywords of `step` for one host. `items` holds the variables of each loop

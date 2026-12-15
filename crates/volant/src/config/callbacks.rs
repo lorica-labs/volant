@@ -24,6 +24,12 @@ pub struct Callbacks {
     /// `ANSIBLE_CALLBACK_FORMAT_PRETTY`, else `[defaults] callback_format_pretty`: the
     /// `pretty_results` of `default` and `minimal`. A word that is no boolean reads as false.
     pub pretty_results: Option<bool>,
+    /// `ANSIBLE_CALLBACK_RESULT_INDENTATION`, else `[defaults] callback_result_indentation`, as
+    /// written: the callback refuses a bad one by its own name.
+    pub result_indentation: Option<String>,
+    /// `ANSIBLE_CALLBACK_YAML_LINE_WIDTH`, else `[defaults] callback_result_yaml_line_width`, as
+    /// written.
+    pub yaml_line_width: Option<String>,
     /// `ANSIBLE_JSON_INDENT`, else `[defaults] json_indent`: the `json` callback's indent.
     pub json_indent: Option<i64>,
     /// The keys of `[callback_tree]` and `[callback_profile_tasks]`, by section and key.
@@ -42,7 +48,7 @@ impl Callbacks {
     }
 }
 
-/// One key of `[defaults]`; a key that is not one of the four is left alone.
+/// One key of `[defaults]`; any other key is left alone.
 pub(super) fn ini(
     callbacks: &mut Callbacks,
     key: &str,
@@ -56,6 +62,12 @@ pub(super) fn ini(
         "callback_plugins" => callbacks.plugin_dirs = path_list(value, base),
         "json_indent" => callbacks.json_indent = Some(integer("json_indent", origin, value)?),
         "callback_format_pretty" => callbacks.pretty_results = Some(callback_flag(value)),
+        "callback_result_indentation" => {
+            callbacks.result_indentation = Some(value.trim().to_string());
+        }
+        "callback_result_yaml_line_width" => {
+            callbacks.yaml_line_width = Some(value.trim().to_string());
+        }
         "bin_ansible_callbacks" => {
             callbacks.adhoc_loads = boolean("DEFAULT_LOAD_CALLBACK_PLUGINS", origin, value.trim())?;
         }
@@ -80,6 +92,12 @@ pub(super) fn env(callbacks: &mut Callbacks) -> anyhow::Result<()> {
     }
     if let Ok(flag) = std::env::var("ANSIBLE_CALLBACK_FORMAT_PRETTY") {
         callbacks.pretty_results = Some(callback_flag(&flag));
+    }
+    if let Ok(spaces) = std::env::var("ANSIBLE_CALLBACK_RESULT_INDENTATION") {
+        callbacks.result_indentation = Some(spaces);
+    }
+    if let Ok(width) = std::env::var("ANSIBLE_CALLBACK_YAML_LINE_WIDTH") {
+        callbacks.yaml_line_width = Some(width);
     }
     if let Ok(flag) = std::env::var("ANSIBLE_LOAD_CALLBACK_PLUGINS") {
         callbacks.adhoc_loads = boolean(

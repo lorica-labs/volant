@@ -1,5 +1,5 @@
 ---
-sourceHash: a51543c549ad
+sourceHash: 6480acb5fb78
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -23,7 +23,7 @@ Volant 连接到受管主机，在那里放置一个小型静态 agent（运行�
 | `lxd` | 通过 `lxc exec` 在 LXD 实例里运行 agent，与 `community.general.lxd` 相同；`community.general.incus` 对 Incus 做同样的事。见 [LXD 和 Incus 实例](#lxd-和-incus-实例)。 |
 | `kubectl` | 通过 `kubectl exec` 在 Kubernetes pod 的容器里运行 agent，与 `kubernetes.core.kubectl` 相同。见 [Kubernetes pod](#kubernetes-pod)。 |
 | `aws_ssm` | 通过 AWS Systems Manager 会话在 EC2 实例上运行 agent，与 `amazon.aws.aws_ssm` 相同。见 [AWS Systems Manager 会话](#aws-systems-manager-会话)。 |
-| `paramiko_ssh` | 用 OpenSSH 客户端代替 ansible-core 已弃用的 paramiko 连接；`paramiko` 也一样。见 [Paramiko](#paramiko)。 |
+| `paramiko_ssh` | 已在 ansible-core 2.21 中移除。见 [Paramiko](#paramiko)。 |
 
 其他任何名字都由控制节点上的 ansible-core 解析，与 `ansible-playbook` 的解析方式相同，每个名字每次运行只解析一次。`ansible.builtin.ssh` 和 `ansible.builtin.local` 解析为上面的两个插件并运行。collection 从 ansible-core 手中接管的短名字，在该 collection 已安装时被转到那个 collection：
 
@@ -160,45 +160,13 @@ agent 用 `buildah run [--user U] <容器> -- <agent>` 启动。Volant 从不运
 
 ## Paramiko
 
-`ansible_connection: paramiko_ssh` 是 ansible-core 通过 Python paramiko 库建立的连接。ansible-core 2.19.12 把它标为弃用，并在 2.21 移除。Volant 改用 `ssh` 程序连接这些主机，所以不需要安装 paramiko。插件的每个选项都变成最接近的 `ssh` 选项，第一台连接的主机会打印 ansible-core 的警告，每次运行一次：
+ansible-core 2.21 移除了通过 Python paramiko 库建立的连接。在设置了 `ansible_connection: paramiko_ssh` 的主机上，task 会像使用 `ansible-playbook` 时一样失败，`paramiko`、`_paramiko_ssh` 和 `ansible.builtin.paramiko_ssh` 也是如此：
 
 ```text
-[DEPRECATION WARNING]: The paramiko connection plugin is deprecated. This feature will be removed from ansible-core version 2.21.
+[ERROR]: Task failed: the connection plugin 'paramiko_ssh' was not found
 ```
 
-`deprecation_warnings = False` 可以关掉它。`paramiko`、`_paramiko_ssh` 和 `ansible.builtin.paramiko_ssh` 是同一个插件。
-
-| 变量 | 作用 |
-|---|---|
-| `ansible_paramiko_host` | 地址。它优先于 `ansible_ssh_host`，后者优先于 `ansible_host`，再往后是 inventory 名字。 |
-| `ansible_paramiko_port` | `ssh -p`。优先于 `ansible_ssh_port` 和 `ansible_port`，再往后是 `port` 关键字、`ANSIBLE_REMOTE_PARAMIKO_PORT`、`ANSIBLE_REMOTE_PORT`、`[paramiko_connection] remote_port` 和 `[defaults] remote_port`。 |
-| `ansible_paramiko_user` | `ssh -l`。优先于 `ansible_ssh_user` 和 `ansible_user`，再往后是 `remote_user` 关键字、`ANSIBLE_PARAMIKO_REMOTE_USER`、`[paramiko_connection] remote_user` 和常规的远程用户设置。 |
-| `ansible_paramiko_private_key_file` | `ssh -i`。优先于 `ansible_ssh_private_key_file` 和 `ansible_private_key_file`，再往后是 `ANSIBLE_PARAMIKO_PRIVATE_KEY_FILE`、`[paramiko_connection] private_key_file` 和常规的密钥设置。 |
-| `ansible_paramiko_password`, `ansible_paramiko_pass` | 密码，按 `ssh` 主机的方式交给 `ssh`。它们优先于 `ansible_ssh_password`、`ansible_ssh_pass` 和 `ansible_password`。 |
-| `ansible_paramiko_timeout` | `ConnectTimeout`。优先于 `ansible_ssh_timeout`，再往后是 `ANSIBLE_PARAMIKO_TIMEOUT`、`ANSIBLE_SSH_TIMEOUT`、`[paramiko_connection] timeout`、`[ssh_connection] timeout` 和连接超时。与插件一样，不读 `ansible_timeout`。 |
-| `ansible_paramiko_host_key_checking`, `ansible_ssh_host_key_checking`, `ansible_host_key_checking` | 是否检查主机密钥，按这个顺序，再往后是 `ANSIBLE_PARAMIKO_HOST_KEY_CHECKING`、`ANSIBLE_SSH_HOST_KEY_CHECKING`、`ANSIBLE_HOST_KEY_CHECKING`、`[paramiko_connection] host_key_checking` 和 `[defaults] host_key_checking`。关闭时 `ssh` 得到 `StrictHostKeyChecking=no` 和 `UserKnownHostsFile=/dev/null`。 |
-| `ansible_paramiko_use_rsa_sha2_algorithms` | 关闭时 `ssh` 得到 `HostKeyAlgorithms=+ssh-rsa` 和 `PubkeyAcceptedAlgorithms=+ssh-rsa`，用于只把 RSA 密钥认作 `ssh-rsa` 的服务器。服务器提供 SHA-2 签名时，`ssh` 仍然优先用它们。也可以用 `ANSIBLE_PARAMIKO_USE_RSA_SHA2_ALGORITHMS` 和 `[paramiko_connection] use_rsa_sha2_algorithms`。 |
-| `ansible_paramiko_proxy_command` | `ProxyCommand`，`ssh` 会像 paramiko 一样替换 `%h`、`%p` 和 `%r`。也可以用 `ANSIBLE_PARAMIKO_PROXY_COMMAND` 和 `[paramiko_connection] proxy_command`。 |
-
-没有对应变量的选项来自 `ANSIBLE_PARAMIKO_<NAME>` 或 `[paramiko_connection]`：
-
-| 选项 | `ssh` 得到什么 |
-|---|---|
-| `host_key_auto_add` | 打开且主机密钥检查打开时：`StrictHostKeyChecking=accept-new`。新主机的密钥会被接受，变化了的密钥仍被拒绝。 |
-| `record_host_keys` | 关闭且主机密钥检查打开时：`UserKnownHostsFile=/dev/null ~/.ssh/known_hosts ~/.ssh/known_hosts2`。`ssh` 对照常用文件检查，并把新密钥写进第一个文件，而它什么都不保存。 |
-| `look_for_keys` | 关闭且给了密钥文件时：`IdentitiesOnly=yes`，只尝试这个密钥。没给密钥文件时不起作用。 |
-| `pty` | 关闭时：没有终端，与 `ssh` 的 `ansible_ssh_use_tty: false` 一样。 |
-| `banner_timeout` | 会读取并检查，但不起作用：`ssh` 没有这个设置。 |
-
-与插件不同的地方：
-
-- 与 paramiko 一样，不读 `~/.ssh/config` 和 `/etc/ssh/ssh_config`：每次 `ssh` 都带 `-F /dev/null`。`ansible_ssh_common_args`、`ansible_ssh_extra_args` 和 `ansible_ssh_executable` 也不读。
-- 主机密钥检查打开、`host_key_auto_add` 关闭时，未知的主机密钥会让主机不可达，并给出 `ssh` 的消息。插件会在终端上询问。
-- 失败消息都是 `ssh` 的，未知主机密钥和登录被拒都是如此，两种情况下主机都不可达，与插件一样。
-- `look_for_keys` 关闭且给了密钥文件时，`ssh-agent` 里的密钥也不会提供。paramiko 仍会提供它们。
-- 与 `ssh` 一样，到一台主机的连接在 task 之间共享。
-
-使用 `-vvvv` 时，第一行是 `ESTABLISH PARAMIKO SSH CONNECTION FOR USER: <user> on PORT <port> TO <address>`，后面是 `ssh` 主机的 `SSH: EXEC` 行。
+请改用 `ssh`：去掉 `ansible_connection`，并把每个 `ansible_paramiko_<名称>` 变量改名为 `ansible_ssh_<名称>`。`ansible_ssh_common_args` 可以写代理命令，例如 `-o ProxyCommand="ssh -W %h:%p jump"`。`ansible.cfg` 的 `[paramiko_connection]` 部分和 `ANSIBLE_PARAMIKO_*` 变量不起作用。
 
 ## 只有 ansible-core 才有的连接
 

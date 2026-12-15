@@ -143,7 +143,7 @@ impl RoleSearch {
         Err(Refusal::at(
             1,
             format!(
-                "the role '{name}' was not found in {}",
+                "The role '{name}' was not found in: {}",
                 collections
                     .iter()
                     .cloned()

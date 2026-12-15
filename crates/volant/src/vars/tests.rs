@@ -158,8 +158,12 @@ fn every_host_setting_is_stripped_from_gathered_facts() {
             }
             for c in bypass.captures_iter(code) {
                 // `template` only asks whether `ansible_managed` is there before writing its
-                // own; the value decides nothing and reaches the file as text.
-                if !matches!(&c[1], "ansible_facts" | "ansible_managed") {
+                // own; the value decides nothing and reaches the file as text. The callback reads
+                // `ansible_display_skipped_hosts` in the extra variables alone.
+                if !matches!(
+                    &c[1],
+                    "ansible_facts" | "ansible_managed" | "ansible_display_skipped_hosts"
+                ) {
                     bypasses.push(format!("{}: {}", path.display(), &c[1]));
                 }
             }

@@ -97,7 +97,7 @@ La vérification préalable arrête l'exécution avant la première connexion, a
 | Un module intégré que cette version n'embarque pas | `module 'x' is not available in this release` | 4 |
 | Un module ou une collection qui ne se résout pas, écrit comme clé de la tâche (nommé dans `action:` ou `local_action:`, il fait échouer la tâche quand elle s'exécute, avec `Cannot resolve 'x' to an action or module.`) | `couldn't resolve module/action 'x' ...`, avec la commande d'installation pour une collection manquante | 4 |
 | Un `become_method` autre que `sudo`, `su` et `runas` | `become_method 'x' is not supported yet` | 2 |
-| Un rôle dans `roles:` ou `import_role` que personne ne trouve | `the role 'x' was not found in ...` | 1 |
+| Un rôle dans `roles:` ou `import_role` que personne ne trouve | `The role 'x' was not found in: ...` | 1 |
 
 Le refus du `pause` ne s'applique qu'à une étape qui s'exécute toujours. Un `when`, un `loop` ou un `rescue` autour d'elle repousse la vérification au moment où le `pause` est atteint. Une exécution que la vérification arrête se termine avec le code 4, celui qu'Ansible utilise pour un playbook qu'il ne peut pas charger. [Codes de sortie](/fr/docs/reference/exit-codes/) liste tous les codes.
 

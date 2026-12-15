@@ -27,10 +27,7 @@ pub(super) fn register_deprecations(result: &mut TaskResult) {
             .pointer("/deprecator/resolved_name")
             .cloned()
             .unwrap_or(Value::Null);
-        let kind = item
-            .pointer("/deprecator/type")
-            .cloned()
-            .unwrap_or(Value::Null);
+        let kind = json!(plugin_type(item));
         let msg = super::register::warning_text(&json!({ "event": item.get("event") }));
         let date = item.get("date").filter(|d| !d.is_null()).cloned();
         let version = item.get("version").cloned();
@@ -39,6 +36,13 @@ pub(super) fn register_deprecations(result: &mut TaskResult) {
     if any {
         result.0.insert(SHOW_KEY.into(), Value::Bool(true));
     }
+}
+
+/// The kind of plugin that deprecated something, off the wire form: ansible-core 2.22 sends a
+/// `PluginType`, its name under `value`.
+fn plugin_type(summary: &Value) -> Option<&str> {
+    let kind = summary.pointer("/deprecator/type")?;
+    kind.get("value").unwrap_or(kind).as_str()
 }
 
 /// A deprecation as a registered result holds it.
@@ -179,7 +183,7 @@ fn deprecated(tag: &Value) -> Option<Deprecated> {
         .pointer("/deprecator/resolved_name")
         .and_then(Value::as_str)
         .map(|name| {
-            let kind = tag.pointer("/deprecator/type").and_then(Value::as_str);
+            let kind = plugin_type(tag);
             (name.to_string(), kind.unwrap_or_default().to_string())
         });
     Some(Deprecated {

@@ -20,6 +20,7 @@ pub(crate) use clock::{local_now, local_now_zoned, utc_now};
 pub(crate) use file_vars::{file_vars, node_name};
 pub(crate) use filters::python_json;
 pub(crate) use include::{asked_in, is_not_found, widened};
+pub(crate) use lookups::InAction;
 mod globals;
 mod include;
 mod keys;

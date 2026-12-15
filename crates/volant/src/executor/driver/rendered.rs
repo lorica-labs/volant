@@ -246,14 +246,11 @@ pub(super) fn failed_view(
 pub(super) struct Skipped {
     pub results: Vec<(Option<Value>, TaskResult)>,
     pub labels: Vec<Option<String>>,
-    /// The task with its templated `no_log` decided, when it has one.
-    pub task: Option<crate::playbook::PlayTask>,
 }
 
 /// The results of a task whose `when` left every item out: the result a `break_when` decided for
 /// an item, or its skip. Measured on ansible-core 2.19.12: a skipped item's result holds the
-/// `index_var` value and, in an `extended` loop, `ansible_loop`, as a run item's does, and a
-/// templated `no_log` censors the skipped items and task it renders true for.
+/// `index_var` value and, in an `extended` loop, `ansible_loop`, as a run item's does.
 pub(super) fn skipped_results(
     task: &crate::playbook::PlayTask,
     items: Vec<Item>,
@@ -261,7 +258,6 @@ pub(super) fn skipped_results(
     templar: &Templar,
 ) -> Skipped {
     let labels = items.iter().map(|i| i.label.clone()).collect();
-    let hidden = super::super::prepare::skipped_no_log(task, &items, templar);
     let results = items
         .into_iter()
         .zip(decided)
@@ -271,12 +267,5 @@ pub(super) fn skipped_results(
             (item.element, r)
         })
         .collect();
-    Skipped {
-        results,
-        labels,
-        task: hidden.map(|hidden| crate::playbook::PlayTask {
-            no_log: Some(hidden),
-            ..task.clone()
-        }),
-    }
+    Skipped { results, labels }
 }

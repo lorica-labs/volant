@@ -13,6 +13,7 @@ use saphyr::{Mapping, MarkedYaml, Scalar, Yaml, YamlLoader};
 use saphyr_parser::{ScalarStyle, Tag};
 
 mod chomp;
+mod duplicates;
 mod escapes;
 mod flow;
 mod hints;

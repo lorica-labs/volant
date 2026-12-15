@@ -1,0 +1,13 @@
+- hosts: all
+  gather_facts: false
+  vars: {v: 1}
+  tasks:
+    - argorder: {zeta: {b: 1, a: "{{ v }}"}, alpha: 2, mid: "{{ v }}"}
+      register: r
+    - debug: {msg: "{{ r.order }} {{ r.nested }} {{ r.invocation is defined }}"}
+    - set_fact: {zeta: 1, alpha: "{{ v }}", mid: 3}
+      register: f
+    - debug: {msg: "{{ f.ansible_facts.keys() | list }}"}
+    - debug: {msg: x}
+      when: false
+      loop: ["{{ r }}"]

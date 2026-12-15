@@ -14,7 +14,7 @@ use crate::preflight::PROMPT_REFUSED;
 use crate::tags::TagTree;
 use crate::template::{Templar, TemplateError};
 
-use super::argspec::{unchanged_failure, unsupported};
+use super::argspec::{mistyped, unchanged_failure, unsupported};
 use super::output::python_falsy;
 use super::retry::{PYTIME_OUT_OF_RANGE, conditional_error};
 
@@ -55,9 +55,6 @@ fn deprecate_one_template(task: &PlayTask, item: &Item, templar: &Templar, condi
 /// The one render is the reference's own: a `that` that is one template naming a list is that
 /// list. A list a managed host wrote is data, so its strings are refused rather than compiled.
 pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> TaskResult {
-    if let Some(refusal) = unsupported(&task.module, &ASSERT, &["msg"], &item.args) {
-        return unchanged_failure(refusal);
-    }
     // A `that` an argument splat gave is already rendered: its strings are conditions, as far as
     // its tags trust them.
     let splatted = task.args.get("that").is_none_or(Value::is_null);
@@ -68,6 +65,11 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
     }) else {
         return unchanged_failure("missing required arguments: that");
     };
+    let refused =
+        message_refusal(item).or_else(|| unsupported(&task.module, &ASSERT, &["msg"], &item.args));
+    if let Some(refused) = refused {
+        return unchanged_failure(refused);
+    }
     // Measured on ansible-core 2.19.12: a `that` written as nothing is an empty conditional.
     if that.is_null() {
         return super::retry::raised(
@@ -128,7 +130,7 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
             Err(e) => return condition_raised(task, &e, listed.then_some(i)),
             Ok(true) => {}
             Ok(false) => {
-                let msg = item.args.get("fail_msg").or_else(|| item.args.get("msg"));
+                let msg = item.args.get("msg").or_else(|| item.args.get("fail_msg"));
                 r.insert("assertion".into(), condition.clone());
                 r.insert("evaluated_to".into(), json!(false));
                 r.insert("failed".into(), json!(true));
@@ -150,6 +152,24 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
     TaskResult(r)
 }
 
+/// The refusal of a `fail_msg`, `msg` or `success_msg` that is neither text nor a list of texts,
+/// measured on ansible-core 2.22.1. `msg` is another name of `fail_msg` and replaces it.
+fn message_refusal(item: &Item) -> Option<String> {
+    let text = |v: &Value| match v {
+        Value::Array(list) => list.iter().all(Value::is_string),
+        v => v.is_string(),
+    };
+    let fail = item.args.get("msg").or_else(|| item.args.get("fail_msg"));
+    let success = item.args.get("success_msg");
+    [("fail_msg", fail), ("success_msg", success)]
+        .into_iter()
+        .find_map(|(name, v)| {
+            let why = "a string or list of strings is required";
+            v.filter(|v| !text(v))
+                .map(|v| mistyped(name, v, "str_or_list_of_str", why))
+        })
+}
+
 /// Measured on ansible-core 2.19.12: a condition of `that` that cannot be evaluated is raised,
 /// with a cause at the `that` value, the item of it when it is written as a list.
 fn condition_raised(task: &PlayTask, err: &TemplateError, item: Option<usize>) -> TaskResult {
@@ -163,45 +183,46 @@ fn condition_raised(task: &PlayTask, err: &TemplateError, item: Option<usize>) -
     )
 }
 
+/// What `int()` makes of a value, or the message Python raises.
+fn python_int(value: &Value) -> Result<i64, String> {
+    match value {
+        Value::Bool(one) => Ok((*one).into()),
+        Value::Number(n) => Ok(n.as_f64().map_or(i64::MAX, |f| f.trunc() as i64)),
+        Value::String(s) => s.trim().parse().map_err(|_| {
+            format!(
+                "invalid literal for int() with base 10: {}",
+                crate::playbook::python_repr(value)
+            )
+        }),
+        _ => Err(format!(
+            "int() argument must be a string, a bytes-like object or a real number, not '_AnsibleTagged{}'",
+            if value.is_array() { "List" } else { "Dict" }
+        )),
+    }
+}
+
 /// How long a `pause` waits and in which unit it was asked, `None` for a prompt with no
 /// duration, or the failure its arguments get.
 fn pause_duration(module: &str, item: &Item) -> Result<Option<(i64, &'static str)>, TaskResult> {
-    if let Some(refusal) = unsupported(module, &PAUSE, &[], &item.args) {
-        return Err(unchanged_failure(refusal));
-    }
-    let whole = |v: &Value| match v {
-        Value::Number(n) => n.as_f64().map(|f| f.trunc() as i64),
-        Value::String(s) => s.trim().parse().ok(),
-        _ => None,
-    };
-    let asked = match (item.args.get("minutes"), item.args.get("seconds")) {
+    let (name, value, unit) = match (item.args.get("minutes"), item.args.get("seconds")) {
         (Some(_), Some(_)) => {
             return Err(unchanged_failure(
                 "parameters are mutually exclusive: minutes|seconds",
             ));
         }
-        (Some(v), None) => {
-            (whole(v).map(|m| (m.saturating_mul(60), "minutes"))).ok_or(("minutes", v))
-        }
-        (None, Some(v)) => (whole(v).map(|s| (s, "seconds"))).ok_or(("seconds", v)),
-        (None, None) => Err(("", &Value::Null)),
+        (Some(v), None) => ("minutes", v, 60),
+        (None, seconds) => ("seconds", seconds.unwrap_or(&Value::Null), 1),
     };
-    let asked = match asked {
-        Ok(asked) => Some(asked),
-        Err((_, Value::Null)) => None,
-        Err((name, Value::String(text))) => {
-            return Err(unchanged_failure(format!(
-                "argument '{name}' is of type str and we were unable to convert to int: invalid \
-                 literal for int() with base 10: {}",
-                crate::playbook::python_repr(&Value::String(text.clone()))
-            )));
-        }
-        Err((_, v)) => {
-            return Err(TaskResult::failed_with(format!(
-                "non-integer value given for prompt duration: {v}"
-            )));
-        }
+    let asked = match value {
+        Value::Null => None,
+        v => match python_int(v) {
+            Ok(whole) => Some((whole.saturating_mul(unit), name)),
+            Err(why) => return Err(unchanged_failure(mistyped(name, v, "int", &why))),
+        },
     };
+    if let Some(refusal) = unsupported(module, &PAUSE, &[], &item.args) {
+        return Err(unchanged_failure(refusal));
+    }
     // Python's clock counts nanoseconds in a signed 64-bit integer, and the reference fails a
     // pause it cannot hold rather than wait it out. Measured on ansible-core 2.19.12.
     if asked.is_some_and(|(seconds, _)| seconds > i64::MAX / 1_000_000_000) {
@@ -259,7 +280,7 @@ pub(super) async fn pause(
         .and_then(|v| volant_protocol::modules::arg_bool(&serde_json::Value::from(v)))
         .unwrap_or(true);
     let mut r = Map::new();
-    r.insert("start".into(), json!(utc_timestamp(' ')));
+    let start = json!(utc_timestamp(' '));
     let began = std::time::Instant::now();
     let mut user_input = String::new();
     match asked {
@@ -313,18 +334,21 @@ pub(super) async fn pause(
         shown.to_string()
     };
     r.insert("changed".into(), json!(false));
-    r.insert("delta".into(), json!(waited.as_secs()));
-    r.insert("echo".into(), json!(echo));
     r.insert("rc".into(), json!(0));
     r.insert("stderr".into(), json!(""));
     r.insert("stdout".into(), json!(format!("Paused for {shown} {unit}")));
+    r.insert("start".into(), start);
     r.insert("stop".into(), json!(utc_timestamp(' ')));
+    r.insert("delta".into(), json!(waited.as_secs()));
+    r.insert("echo".into(), json!(echo));
     // An answer typed unseen is masked from here on, as the `pause` action registers it.
     if !echo {
         crate::secrets::register(&user_input);
     }
     r.insert("user_input".into(), json!(user_input));
-    Some(TaskResult(r))
+    let mut result = TaskResult(r);
+    super::output::add_output_lines(&mut result);
+    Some(result)
 }
 
 /// Resolves when the run is interrupted, and never once nothing is left that could interrupt it.

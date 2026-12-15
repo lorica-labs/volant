@@ -83,7 +83,7 @@ Beide Optionen geben diese Zeilen vor dem ersten Ergebnis auf der Standardfehler
 
 ## Aktionen, die keine Module sind
 
-`set_fact` gibt seine `ansible_facts` wie jedes Modulergebnis aus. `meta` mit `noop`, `flush_handlers`, `clear_facts`, `refresh_inventory`, `reset_connection` oder `end_host` gibt nichts aus und endet mit 0, und mit `end_play` stoppt es mit `Unexpected Exception, this is probably a bug: 0` und Exit-Code 250, wie die Referenz, ohne deren Traceback. Diese Unterschiede zu ansible-core 2.19.12 bleiben:
+`set_fact` gibt seine `ansible_facts` wie jedes Modulergebnis aus. `meta` mit `noop`, `flush_handlers`, `clear_facts`, `refresh_inventory`, `reset_connection`, `end_host` oder `end_play` gibt nichts aus und endet mit 0. Diese Unterschiede zu ansible-core 2.19.12 bleiben:
 
 - `meta` mit einer unbekannten Aktion oder ohne `-a` bricht wie die Referenz mit Exit-Code 1 ab, aber sein `[ERROR]`-Block endet nicht mit der Leerzeile, die die Referenz ausgibt, und ohne `-a` nennt er das Argument anders.
 - Das `[ERROR]` eines `include_role` oder `include_tasks`, das seine Rolle oder Datei nicht laden kann, ist anders formuliert. Die Exit-Codes stimmen überein: 2 für diese beiden, 1 für `import_role` und `import_tasks`.

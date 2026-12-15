@@ -1,5 +1,5 @@
 ---
-sourceHash: a92164d7f01d
+sourceHash: b93319c175fb
 title: 模板
 description: 控制节点上的 Jinja2、严格模式、条件、Volant 提供的过滤器、测试器和 lookup，以及模板文件如何渲染。
 ---
@@ -41,6 +41,21 @@ import { Aside } from '@astrojs/starlight/components';
 ```
 
 包在 `{{ }}` 里、渲染结果为字符串的条件，会像 ansible-core 2.19 那样再作为条件求值一次。当 play 的 `vars` 中有 `healthy: "true"` 时，`when: "{{ healthy }}"` 会运行 task。如果第一次渲染读取了来自受管主机的值，这第二次求值就不会发生：task 会失败，并给出 `Encountered untrusted template or expression.`。见[来自主机的值绝不会被当作模板](#来自主机的值绝不会被当作模板)。
+
+## 注册结果的一部分
+
+`register` 可以是一个名称，保存整个结果；也可以是一个映射，为每个名称给出一个表达式：
+
+```yaml
+- command: df --output=avail /srv
+  register:
+    free_kb: _task.result.stdout_lines[1] | int
+    checked_on: inventory_hostname
+```
+
+表达式不加花括号，并从 `_task` 读取任务。`_task.result` 是任务的结果，在循环中是最后一项的结果；`_task.loop_result` 是整个循环的结果，包含 `results` 列表。任务的条件可以读取这些名称和 `_task`，例如 `failed_when: free_kb < 1024`。在循环中，只有 `register` 和 `loop_control.break_when` 能读取 `_task.loop_result`。
+
+无法求值的表达式会使任务失败。此时它的名称未定义，其他名称仍会被注册。
 
 ## 包含模板的变量
 

@@ -55,6 +55,9 @@ const TEMPLATE_ONLY: &[&str] = &[
     "output_encoding",
 ];
 
+const NO_STATE: &str = "'state' cannot be specified on a template";
+const REQUIRED: &str = "src and dest are required";
+
 pub(super) fn start(ctx: Context<'_>) -> Box<dyn Plugin> {
     let mut lookup_in = None;
     match rendered(&ctx, &mut lookup_in) {
@@ -62,14 +65,17 @@ pub(super) fn start(ctx: Context<'_>) -> Box<dyn Plugin> {
         Err(msg) => match lookup_in {
             Some(file) => failing_with(lookup_failure(&msg, &file)),
             // Refused by the plugin itself: `msg` as it is, a block with no `Action failed: `.
-            None if msg.starts_with("newline_sequence ") => {
-                failing_with(super::unarchive::raised(msg))
-            }
+            None if raised_by(&msg) => failing_with(super::unarchive::raised(msg)),
             // A `src` nowhere on the controller among them, since ansible-core 2.22: `Task
             // failed: Action failed: ` and the message, no chain.
             None => failing(msg),
         },
     }
+}
+
+/// Whether ansible-core's plugin raises `msg` about its arguments, where it returns the others.
+fn raised_by(msg: &str) -> bool {
+    msg.starts_with("newline_sequence ") || [NO_STATE, REQUIRED].contains(&msg)
 }
 
 /// A lookup, filter or test that failed while the template rendered: the plugin raised it from inside the
@@ -216,10 +222,10 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
     let args = ctx.args;
     // The reference's checks, in its order and in its words.
     if string_arg(args, "state").is_some() {
-        return Err("'state' cannot be specified on a template".into());
+        return Err(NO_STATE.into());
     }
     let (Some(src), Some(dest)) = (string_arg(args, "src"), string_arg(args, "dest")) else {
-        return Err("src and dest are required".into());
+        return Err(REQUIRED.into());
     };
     // The escaped spellings are what a YAML file usually carries.
     let newline_sequence = match string_arg(args, "newline_sequence").as_deref() {

@@ -1,0 +1,4 @@
+- hosts: h1
+  tasks:
+    - debug: {msg: 1}
+      register: [a]

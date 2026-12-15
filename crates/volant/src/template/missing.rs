@@ -90,6 +90,21 @@ fn py_type(value: &minijinja::Value) -> &'static str {
     }
 }
 
+/// What reading the attribute `key` that `value` does not have says.
+fn no_attribute(value: &minijinja::Value, key: &str) -> String {
+    match value.downcast_object_ref::<super::context::CurrentTask>() {
+        Some(task) => {
+            let said = task.no_attribute(key);
+            super::sayings::remember(said.clone());
+            said
+        }
+        None => format!(
+            "object of type '{}' has no attribute '{key}'",
+            py_type(value)
+        ),
+    }
+}
+
 /// The item at `i` of a list or a string, a negative `i` counted from the end, or what
 /// ansible-core 2.19.12 says when there is none: an empty list is one of its lazy lists, and any
 /// other list or string answers as an attribute read. A mapping read by a number is not worded
@@ -214,6 +229,10 @@ fn reasons(source: &str, ctx: &minijinja::Value, all: bool) -> Vec<String> {
                 // A variable whose template handed back an undefined value that says why, an
                 // `undef(hint)`: measured on ansible-core 2.19.12, the hint is the failure.
                 if let Some(said) = HANDED.with(|h| h.borrow_mut().take()) {
+                    let inner = ctx
+                        .downcast_object_ref::<super::Context>()
+                        .and_then(|c| c.undefined_in(root));
+                    super::written::set_inner(inner.filter(|(why, _)| *why == said));
                     found.push(said);
                     if !all {
                         return found;
@@ -237,10 +256,7 @@ fn reasons(source: &str, ctx: &minijinja::Value, all: bool) -> Vec<String> {
                     Segment::Key(key) => {
                         let next = value.get_attr(&key).unwrap_or(minijinja::Value::UNDEFINED);
                         if next.is_undefined() {
-                            found.push(format!(
-                                "object of type '{}' has no attribute '{key}'",
-                                py_type(&value)
-                            ));
+                            found.push(no_attribute(&value, &key));
                             if !all {
                                 return found;
                             }
@@ -334,10 +350,7 @@ pub(super) fn note_missed_read(parent: &minijinja::Value, key: &minijinja::Value
         return;
     }
     let said = match (key.as_str(), key.as_i64()) {
-        (Some(name), _) => Some(format!(
-            "object of type '{}' has no attribute '{name}'",
-            py_type(parent)
-        )),
+        (Some(name), _) => Some(no_attribute(parent, name)),
         (None, Some(i)) => element(parent, i).err().flatten(),
         _ => None,
     };
@@ -350,10 +363,7 @@ pub(super) fn note_missed_read(parent: &minijinja::Value, key: &minijinja::Value
 /// is no name and no index is Jinja2's own `... object has no element ...`.
 pub(super) fn missed_saying(parent: &minijinja::Value, key: &minijinja::Value) -> String {
     let named = match (key.as_str(), key.as_i64()) {
-        (Some(name), _) => Some(format!(
-            "object of type '{}' has no attribute '{name}'",
-            py_type(parent)
-        )),
+        (Some(name), _) => Some(no_attribute(parent, name)),
         (None, Some(i)) => element(parent, i).err().flatten(),
         _ => None,
     };

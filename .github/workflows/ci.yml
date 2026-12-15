@@ -70,7 +70,7 @@ jobs:
           else
             echo code=false >> "$GITHUB_OUTPUT"
           fi
-          build='^(Cargo\.(toml|lock)|rust-toolchain\.toml|dist-workspace\.toml|\.cargo/|justfile$|\.github/workflows/ci\.yml$|tests/|crates/[^/]+/(Cargo\.toml|build\.rs)$|crates/volant/src/(main\.rs|bin/|cli/|runtime/))'
+          build='^(Cargo\.(toml|lock)|rust-toolchain\.toml|dist-workspace\.toml|\.cargo/|justfile$|\.github/workflows/ci\.yml$|\.github/actions/|tests/|crates/[^/]+/(Cargo\.toml|build\.rs)$|crates/volant/src/(main\.rs|bin/|cli/|runtime/))'
           if grep -Eq "$build" <<<"$changed"; then
             echo build=true >> "$GITHUB_OUTPUT"
           else
@@ -189,7 +189,7 @@ jobs:
       - run: just ratchet
       - run: typos
       - uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
-      - run: zizmor .github/workflows
+      - run: zizmor .github/workflows .github/actions
       # A change that fails lint cannot merge: stop the other jobs and give their runners back.
       # A pull request from a fork has a read-only token, and this step then fails on its own.
       - if: failure()
@@ -469,7 +469,9 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           target: x86_64-unknown-linux-musl
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - uses: ./.github/actions/apt-install # zizmor: ignore[self-repository]
+        with:
+          packages: musl-tools
       - name: Every crate builds for musl
         run: cargo build --workspace --target x86_64-unknown-linux-musl
       - name: The minimum supported Rust version checks the workspace
@@ -501,7 +503,9 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           target: x86_64-unknown-linux-musl
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - uses: ./.github/actions/apt-install # zizmor: ignore[self-repository]
+        with:
+          packages: musl-tools
       - name: Build the static controller with the agent embedded
         run: |
           set -euo pipefail
@@ -714,7 +718,9 @@ jobs:
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: nextest,just
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - uses: ./.github/actions/apt-install # zizmor: ignore[self-repository]
+        with:
+          packages: musl-tools
       - run: just test-archive
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -792,10 +798,11 @@ jobs:
       # seconds. The files every Ubuntu skeleton has stay.
       - name: Trim the home directory skeleton
         run: sudo rm -rf /etc/skel/.cargo /etc/skel/.rustup /etc/skel/.nvm /etc/skel/.dotnet /etc/skel/.composer /etc/skel/.config
+      - uses: ./.github/actions/apt-install # zizmor: ignore[self-repository]
+        with:
+          packages: openssh-server
       - name: Start an sshd that accepts a throwaway key
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends openssh-server
           sudo ssh-keygen -A
           sudo mkdir -p /run/sshd
           # A log, because sshd exits 0 even when it cannot bind the port; the smoke test below
@@ -917,7 +924,14 @@ jobs:
           # with ansible-playbook's output fail on that line: stay on the release before it.
           .venv/bin/python -m pip install ansible-core==2.22.1 cryptography==50.0.2
           read -ra collections <<<"$COLLECTIONS"
-          .venv/bin/ansible-galaxy collection install -p "$PWD/.collections" "${collections[@]}"
+          # With its response cache, ansible-galaxy cannot retry a request Galaxy refused: it reads
+          # back the empty entry the first try left, and stops on `KeyError: 'results'`.
+          for attempt in 1 2 3; do
+            .venv/bin/ansible-galaxy collection install --no-cache -p "$PWD/.collections" "${collections[@]}" && break
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::Galaxy failed; trying again"
+            sleep 15
+          done
           echo "VOLANT_PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
           echo "ANSIBLE_COLLECTIONS_PATH=$PWD/.collections" >> "$GITHUB_ENV"
       - name: Point the tests at the pinned images

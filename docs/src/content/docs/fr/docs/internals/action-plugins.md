@@ -1,5 +1,5 @@
 ---
-sourceHash: 657d829c6e43
+sourceHash: 9e7949268c03
 title: Plugins d'action
 description: Comment Volant exécute les modules qu'ansible-core exécute par un plugin d'action sur le contrôleur, en Rust ou sur le pont Python.
 ---
@@ -122,12 +122,13 @@ Une exécution qui nomme à la fois `package` et `service` place chaque backend 
 
 Une archive lue sur le contrôleur, ou déjà sur l'hôte, extraite par le module `unarchive`.
 
-`copy:` se replie dans `remote_src` (l'inversion propre à ansible-core), et les deux ensemble sont rejetés : `parameters are mutually exclusive: ('copy', 'remote_src')`. Un `creates:` qui existe déjà sur l'hôte fait ignorer la tâche, vérifié par un `stat` avant même d'examiner `dest` : `{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}` ; un `stat` qui échoue est lu comme « absent », comme un test d'existence du shell lirait une commande qu'il n'a pas pu lancer, et non comme un échec de la tâche. La destination doit exister et être un répertoire, sinon la tâche échoue avec `dest '<dest>' must be an existing dir`. Ce n'est qu'ensuite que la source est cherchée, rejetée si un hôte l'a nommée, déposée et envoyée, sauf si `remote_src` nomme un fichier déjà présent.
+`copy:` se replie dans `remote_src` (l'inversion propre à ansible-core), et les deux ensemble sont rejetés : `parameters are mutually exclusive: ('copy', 'remote_src')`. Un `creates:` qui existe déjà sur l'hôte fait ignorer la tâche, vérifié par un `stat` avant même d'examiner `dest` : `{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}` ; un `stat` qui échoue est lu comme « absent », comme un test d'existence du shell lirait une commande qu'il n'a pas pu lancer, et non comme un échec de la tâche. La source est cherchée ensuite, et rejetée si un hôte l'a nommée, sauf si `remote_src` nomme un fichier déjà présent. La destination doit alors exister et être un répertoire, sinon la tâche échoue avec `dest '<dest>' must be an existing dir`. Ce n'est qu'après que la source est déposée et envoyée.
 
-Rejeté avant que l'hôte soit interrogé :
+Autres refus :
 
 - `src (or content) and dest are required`
 - `a '~' path is not supported yet on 'unarchive'`, pour `dest` ou `creates`. La tâche s'exécute alors sur le pont.
+- Un `src` qui est une URL, sans `remote_src` : `Unsupported option, an URI src (<url>) is only supported when remote_src is True`. L'utilisateur et le mot de passe de l'URL s'affichent `****`.
 - Un `src` qui ne nomme rien sur le contrôleur : `Task failed: Could not find or access '<src>' ...\nIf you are using a module and expect the file to exist on the remote, see the remote_src option`
 - `src is a directory, not an archive: <src>`, pour un `src` trouvé comme répertoire sur le contrôleur.
 

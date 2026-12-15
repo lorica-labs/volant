@@ -1,5 +1,5 @@
 ---
-sourceHash: a03538f3cd66
+sourceHash: e76f5c31ee24
 title: Rôles, includes et imports
 description: Où Volant cherche les rôles, comment fonctionnent les dépendances, les spécifications d'arguments et les variables de rôle, et comment les imports et les includes amènent d'autres fichiers dans un play.
 ---
@@ -51,6 +51,8 @@ roles:
 La tâche porte la `short_description` du rôle après un tiret : `--list-tasks` affiche donc `Validating arguments against arg spec 'main' - The spec role`. Elle est taguée `always`, si bien qu'aucune sélection `--tags` ne l'écarte.
 
 Les vérifications suivent l'ordre d'Ansible et reprennent ses messages : un argument obligatoire manquant, un type (`bytes`, `bits`, `json` et les autres), une valeur hors de `choices`, puis les sous-options à toute profondeur, chacune avec ses propres règles `required`, `aliases`, `mutually_exclusive` et `required_*`. Les arguments que la spécification ne nomme pas viennent en dernier, dans un seul message. Une chaîne donnée pour une option `dict` est lue comme du JSON ou du `key=value` ; Volant ne l'évalue pas comme un littéral Python, contrairement à Ansible.
+
+Un play vérifie ses propres variables avec `validate_argspec`, un aperçu technologique ajouté dans ansible-core 2.20. `true` prend l'entrée de spécification qui porte le nom du play, et une chaîne nomme l'entrée. Les entrées sont sous `argument_specs` dans un fichier à côté du playbook, `site.meta.yml` pour `site.yml`. La vérification s'exécute après `Gathering Facts` et avant `pre_tasks`, et `--list-tasks` ne la montre pas. Un fichier ou une entrée qui manque arrête l'exécution avec le code de sortie 4 avant le premier play.
 
 ## Variables de rôle
 

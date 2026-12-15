@@ -20,7 +20,7 @@ const ITEM_TAGS_KEY: &str = "_volant_item_tags";
 
 /// Keeps the tags of the item in `r`, its result, for what the task registers.
 pub(in crate::executor) fn keep_item_tags(task: &PlayTask, item: &Item, r: &mut TaskResult) {
-    if task.register.is_some()
+    if task.register.name().is_some()
         && item.element.is_some()
         && let Some(tree) = item.vars.tree(&task.loop_var)
     {
@@ -108,6 +108,9 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
     }
     if results.is_empty() {
         let mut agg = empty_loop_result().0;
+        // Measured on ansible-core 2.22.1: the reason under both names.
+        agg.insert("failed".into(), json!(false));
+        agg.insert("skip_reason".into(), json!("No items in the list"));
         agg.insert("results".into(), Value::Array(Arc::default()));
         return Value::from(agg);
     }
@@ -232,10 +235,7 @@ pub(in crate::executor) fn notified_handlers(
 
 /// What the reference's `raw` action warns of a task that sets `environment`, which it does not
 /// read: one warning on each result that ran.
-pub(in crate::executor) fn warn_raw_environment(
-    task: &PlayTask,
-    results: &mut [(Option<Value>, TaskResult)],
-) {
+pub(super) fn warn_raw_environment(task: &PlayTask, results: &mut [(Option<Value>, TaskResult)]) {
     if short_name(&task.module) != "raw" || task.environment.iter().all(python_falsy) {
         return;
     }

@@ -35,7 +35,7 @@ pub use callback::{LOOP_RESULTS, StdoutCallback};
 pub use dump::{ResultFormat, YamlWidth};
 pub use error::{
     AT_KEY, CHAIN_KEY, Cause, ERROR_KEY, ErrorBlock, NO_BLOCK_KEY, SHOWN_KEY, UNKNOWN_KEY,
-    UNLOADED_KEY, block_text, cause, concat_message, lead, task_failed,
+    UNLOADED_KEY, WHOLE_KEY, block_text, cause, concat_message, lead, task_failed,
 };
 pub(crate) use error::{censor, source_context, warn_once};
 pub use junit::Junit;
@@ -377,7 +377,7 @@ impl Renderer {
     /// The ad hoc include's own result, before the first line of `host`. Measured on ansible-core
     /// 2.22.1: `ansible h1 -m include_role -a name=r` prints `h1 | SUCCESS => {"changed": false}`
     /// first, and still does in front of the `FAILED!` of a role nobody has.
-    pub(super) fn show_include(&mut self, host: &str) {
+    pub fn show_include(&mut self, host: &str) {
         let Some(result) = self.minimal_include.clone() else {
             return;
         };
@@ -433,14 +433,11 @@ impl Renderer {
             }
             return;
         }
-        // Measured on ansible-core 2.19.12: a Windows newline prints as a plain one, and a
-        // warning of several lines ends with a blank line, as `format_event` ends it.
+        // Measured on ansible-core 2.19.12: a Windows newline prints as a plain one. `format_event`
+        // strips the text, and ends one of several lines with a blank line.
         let body = if censored { CENSORED } else { text }.replace("\r\n", "\n");
-        let blank = if body.contains('\n') && !body.ends_with('\n') {
-            "\n"
-        } else {
-            ""
-        };
+        let body = body.trim();
+        let blank = if body.contains('\n') { "\n" } else { "" };
         let line = format!("[WARNING]: {body}{blank}");
         if !self.warned.insert(line.clone()) {
             return;

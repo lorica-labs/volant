@@ -16,6 +16,7 @@ use super::output::{
     CAUSE_KEY, RAISED_SKIP, brief_message, chain_cause, grouped_segment, python_falsy,
     shown_traceback,
 };
+use super::projections::{lay_registered, reads_loop, results_before};
 use super::raise::{settled_raise, was_raised};
 
 /// One module result, ready to report: `changed_when` and `failed_when` decide its outcome
@@ -51,7 +52,10 @@ pub(in crate::executor) fn finish(
 /// a task whose retries ran out under `failed_when: false` passes.
 pub(in crate::executor) fn task_fails(results: &[(Option<Value>, TaskResult)]) -> bool {
     let decided = failed_when_decides(results.iter().map(|(_, r)| r));
-    results.iter().any(|(_, r)| r.is_failed_among(decided))
+    let broken = |r: &TaskResult| r.0.contains_key(crate::render::WHOLE_KEY);
+    results
+        .iter()
+        .any(|(_, r)| r.is_failed_among(decided) || broken(r))
 }
 
 /// Whether a result is the one [`TaskResult::timed_out`] builds: a failure carrying the period
@@ -146,6 +150,7 @@ pub(in crate::executor) fn break_after(
     task: &PlayTask,
     item: &Item,
     result: &mut TaskResult,
+    before: &[(Option<Value>, TaskResult)],
     templar: &Templar,
 ) -> bool {
     if task.break_when.is_empty() {
@@ -155,10 +160,8 @@ pub(in crate::executor) fn break_after(
     // The reference evaluates `break_when` against the loop's variables once the item's facts
     // are in them, `delegate_facts` or not.
     lay_returned_facts(&mut vars, task, item, result, templar, false);
-    if let Some(name) = &task.register {
-        // What the host returned: data, never templated again.
-        vars.insert_from_host(name.clone(), Value::from(result.0.clone()));
-    }
+    let before = reads_loop(task).then_some(before);
+    lay_registered(&mut vars, task, item.element.as_ref(), result, before);
     for condition in &task.break_when {
         crate::profile::count(crate::profile::Counter::RenderWhen, 1);
         let held = templar.condition(condition, &vars);
@@ -218,7 +221,8 @@ pub(in crate::executor) fn broke_before(
                 continue;
             }
         };
-        if break_after(task, &items[ii], &mut result, templar) {
+        let before = results_before(task, &items[..ii], received);
+        if break_after(task, &items[ii], &mut result, &before, templar) {
             received[ii] = Some(result);
             return (Some(ii), passed);
         }
@@ -251,12 +255,10 @@ pub(super) fn condition_vars(
     lay_returned_facts(&mut vars, task, item, result, templar, delegated);
     // A result can hold megabytes of output: it is copied in only for a condition that may read
     // it, which `changed_when: false` never does.
-    let names = [
-        "result",
-        "vars",
-        "hostvars",
-        task.register.as_deref().unwrap_or("result"),
-    ];
+    let names: Vec<&str> = ["result", "vars", "hostvars", crate::template::TASK_KEY]
+        .into_iter()
+        .chain(task.register.names())
+        .collect();
     let renders = |name: &str| vars.get(name).is_some_and(crate::template::holds_template);
     let reads = conditions.iter().flat_map(|c| c.iter()).any(|c| {
         let text = if Templar::is_template(c) {
@@ -269,9 +271,7 @@ pub(super) fn condition_vars(
     if !reads {
         return vars;
     }
-    if let Some(reg) = &task.register {
-        vars.insert_from_host(reg.clone(), Value::from(result.0.clone()));
-    }
+    lay_registered(&mut vars, task, item.element.as_ref(), result, None);
     vars.insert_from_host("result".into(), Value::from(result.0.clone()));
     vars
 }
@@ -326,9 +326,9 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
     {
         condition_failure(result, task, &condition);
     } else if result.failed() {
-        // `raw` is the reference's action plugin, whose failure is the action's own.
+        // These are the reference's action plugins, whose failure is the action's own.
         let local = volant_protocol::modules::local(&task.module).is_some()
-            || short_name(&task.module) == "raw";
+            || ["raw", "add_host", "group_by", "set_stats"].contains(&short_name(&task.module));
         // An error that gathers others is the action's own, measured with `gather_facts`.
         let grouped = cause
             .as_ref()

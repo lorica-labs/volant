@@ -253,19 +253,20 @@ pub(super) struct Skipped {
 /// `index_var` value and, in an `extended` loop, `ansible_loop`, as a run item's does.
 pub(super) fn skipped_results(
     task: &crate::playbook::PlayTask,
-    items: Vec<Item>,
+    items: &[Item],
     decided: Vec<Option<TaskResult>>,
     templar: &Templar,
 ) -> Skipped {
     let labels = items.iter().map(|i| i.label.clone()).collect();
-    let results = items
-        .into_iter()
+    let mut results = items
+        .iter()
         .zip(decided)
-        .map(|(mut item, r)| {
-            let mut r = r.or(item.skipped.take()).unwrap_or_default();
-            crate::executor::report::loop_keys(task, &item, &mut r, templar);
-            (item.element, r)
+        .map(|(item, r)| {
+            let mut r = r.or_else(|| item.skipped.clone()).unwrap_or_default();
+            crate::executor::report::loop_keys(task, item, &mut r, templar);
+            (item.element.clone(), r)
         })
         .collect();
+    crate::executor::run::settle(task, items, &mut results, templar);
     Skipped { results, labels }
 }

@@ -2,6 +2,7 @@
 //! Playbook loading: plays and tasks, with the keywords this release supports.
 
 mod action;
+mod argspec;
 mod connect;
 mod deferred;
 mod deprecations;
@@ -12,10 +13,13 @@ mod load;
 mod model;
 mod origin;
 mod play;
+mod register;
 mod splat;
 pub(crate) use splat::with_module;
 mod task;
 
+pub use argspec::AskedSpec;
+pub(crate) use argspec::PlaySpec;
 pub use deferred::{BOOLEAN_KEYWORDS, Deferred};
 pub(crate) use deprecations::{
     deprecate_arg_reads, deprecate_conditional_template, deprecate_ignore_string,
@@ -38,6 +42,7 @@ pub use model::{Apply, Block, HandlerTask, Play, PlayTask, Playbook, TaskOrBlock
 pub(crate) use origin::Located;
 pub use origin::Origin;
 pub(crate) use play::parse_role_entries;
+pub use register::{Projection, Register};
 
 #[cfg(test)]
 mod tests;

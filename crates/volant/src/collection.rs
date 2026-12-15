@@ -59,46 +59,6 @@ fn is_statement(module: &str) -> bool {
     )
 }
 
-/// The warnings a task the play reaches raises: measured on ansible-core 2.19.12, the strategy
-/// looks its action up in its `collections` again (`action_loader.get`), and a `meta`, an
-/// `include_tasks` or an `include_role` warns there about a listed collection nobody installed,
-/// as a module does when the playbook is read. A text already shown is not shown again.
-pub(crate) fn reached(task: &PlayTask, search: &RoleSearch) -> Vec<String> {
-    let mut warnings = Vec::new();
-    if matches!(
-        task.module.as_str(),
-        "meta" | "include_tasks" | "include_role"
-    ) {
-        // None of the three has an action plugin, so every listed collection is tried.
-        for collection in task.collections.iter().flatten() {
-            warnings.extend(uninstalled(search, collection, &task.module));
-        }
-    }
-    warnings
-}
-
-/// The reference's warning for `module` looked up in `collection` when nobody installed it.
-fn uninstalled(search: &RoleSearch, collection: &str, module: &str) -> Option<String> {
-    if matches!(collection, "ansible.builtin" | "ansible.legacy")
-        || home(search, collection).is_some()
-    {
-        return None;
-    }
-    let (namespace, _) = collection.split_once('.').unwrap_or((collection, ""));
-    let installed_namespace = search
-        .collections
-        .iter()
-        .any(|base| base.join("ansible_collections").join(namespace).is_dir());
-    let missing = if installed_namespace {
-        collection
-    } else {
-        namespace
-    };
-    Some(format!(
-        "Error loading plugin '{module}': No module named 'ansible_collections.{missing}'"
-    ))
-}
-
 /// Whether the collection at `dir` routes `module` in its `meta/runtime.yml`, as a module or an
 /// action: measured on ansible-core 2.19.12, a short name a listed collection only redirects
 /// resolves through that collection.
@@ -121,10 +81,9 @@ fn routes(dir: &std::path::Path, module: &str) -> bool {
 /// Gives a task written with a short module name the name of the first listed collection that
 /// has it. A name no listed collection has stays as written, for `ansible.builtin` to answer.
 ///
-/// A listed collection nobody installed warns once per name looked for, in the reference's
-/// words, and the search goes on; `warnings` takes each sentence once, the way the reference
-/// prints it.
-fn resolve(task: &mut PlayTask, search: &RoleSearch, warnings: &mut Vec<String>) {
+/// Measured on ansible-core 2.22.1: a listed collection nobody installed is passed over without
+/// a word.
+fn resolve(task: &mut PlayTask, search: &RoleSearch) {
     let Some(listed) = &task.collections else {
         return;
     };
@@ -143,11 +102,6 @@ fn resolve(task: &mut PlayTask, search: &RoleSearch, warnings: &mut Vec<String>)
             continue;
         }
         let Some(dir) = home(search, collection) else {
-            if let Some(warning) = uninstalled(search, collection, module)
-                && !warnings.contains(&warning)
-            {
-                warnings.push(warning);
-            }
             continue;
         };
         if ["modules", "action"].iter().any(|kind| {
@@ -167,32 +121,25 @@ fn resolve(task: &mut PlayTask, search: &RoleSearch, warnings: &mut Vec<String>)
 }
 
 /// [`resolve`] for a task read from a file the run may include later, under the `collections`
-/// of the statement or role that brings it in unless it lists its own. Nothing is said about a
-/// collection nobody installed: the compilation of the play has said it already.
+/// of the statement or role that brings it in unless it lists its own.
 pub(crate) fn scope(tasks: &mut [PlayTask], inherited: Option<&[String]>, search: &RoleSearch) {
     for task in tasks {
         if task.collections.is_none() {
             task.collections = inherited.map(<[String]>::to_vec);
         }
-        resolve(task, search, &mut Vec::new());
+        resolve(task, search);
     }
 }
 
-/// [`resolve`] over every step and handler of a compiled play, with the warnings it raised.
-pub(crate) fn resolve_all(
-    steps: &mut [Step],
-    handlers: &mut [Handler],
-    search: &RoleSearch,
-) -> Vec<String> {
-    let mut warnings = Vec::new();
+/// [`resolve`] over every step and handler of a compiled play.
+pub(crate) fn resolve_all(steps: &mut [Step], handlers: &mut [Handler], search: &RoleSearch) {
     for task in steps
         .iter_mut()
         .map(|step| &mut step.task)
         .chain(handlers.iter_mut().map(|handler| &mut handler.task))
     {
-        resolve(task, search, &mut warnings);
+        resolve(task, search);
     }
-    warnings
 }
 
 /// A group's full name: a bare one belongs to `ansible.builtin`, as the reference reads it, and a

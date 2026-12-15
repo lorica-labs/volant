@@ -132,12 +132,6 @@ impl Driver<'_> {
         if let Some(warning) = warning.flatten() {
             self.warn(index, warning).await;
         }
-        let compiled = self.plan.steps();
-        if let Some(step) = compiled.steps.get(index) {
-            for warning in crate::collection::reached(&step.task, &compiled.search) {
-                self.warn(index, warning).await;
-            }
-        }
     }
 
     /// The connection the step at `index` runs over on `target`, and the `-vvv` redirect lines

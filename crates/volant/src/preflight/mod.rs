@@ -39,8 +39,8 @@ use refusals::{
 use resolved::unresolved;
 pub(crate) use resolved::{
     Unresolved, Unsupported, check_built, check_collection_actions, check_names, check_resolved,
-    collection_modules, load_warning, locate_unresolved, missing_at_run, refusal_of,
-    unresolvable_here, unselected_modules,
+    collection_modules, locate_unresolved, missing_at_run, refusal_of, unresolvable_here,
+    unselected_modules,
 };
 
 /// The strategies this engine implements: the reference's four. A play asking for another one is

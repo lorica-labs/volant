@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The parity matrix: every name ansible-core 2.19.12 and the collection corpus know, against
+//! The parity matrix: every name ansible-core 2.22.1 and the collection corpus know, against
 //! what this release does with it. `parity/reference.json` is the reference's side, written by
 //! `just parity-reference`; everything else is asked of the engine.
 
@@ -446,10 +446,6 @@ fn matrix(probe_dir: &std::path::Path) -> Vec<Row> {
                 ("become", "runas", _) | ("shell", "cmd" | "powershell", _) => {
                     (Status::Runs, OVER_WINDOWS.to_string())
                 }
-                ("connection", "paramiko_ssh" | "_paramiko_ssh", Status::Runs) => (
-                    Status::Runs,
-                    "maps to the ssh transport; deprecated in ansible-core 2.19.12".to_string(),
-                ),
                 _ => (s, note),
             };
             rows.push(row(category, &n, s, &note));

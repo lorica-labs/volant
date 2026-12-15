@@ -1,5 +1,5 @@
 ---
-sourceHash: c182b4c15921
+sourceHash: 4d16aa978581
 title: Vault
 description: Comment Volant lit les données d'Ansible Vault, d'où il tire les mots de passe, et pourquoi ils ne quittent jamais le processus du contrôleur.
 ---
@@ -36,6 +36,21 @@ Un mot de passe vault vit en mémoire dans le processus du contrôleur. Il n'est
 Les filtres, tests et lookups qui s'exécutent en Python ne voient jamais le mot de passe vault. Ceux de vault s'exécutent pour cette raison dans le processus du contrôleur. Voir [Filtres, tests et lookups qui nécessitent Python](/fr/docs/variables/templating/#filtres-tests-et-lookups-qui-nécessitent-python).
 
 Une valeur revenue d'un hôte géré n'est jamais déchiffrée avec les secrets de l'exécution, et n'est jamais rendue de nouveau comme modèle. Voir [Les valeurs venues des hôtes ne sont jamais rendues comme modèles](/fr/docs/variables/templating/#les-valeurs-venues-des-hôtes-ne-sont-jamais-rendues-comme-modèles).
+
+## Les secrets sont masqués dans la sortie
+
+Comme ansible-core 2.22, Volant remplace chaque secret qu'il connaît par `$REDACTED$` dans tout ce que le run affiche : lignes de tâche, avertissements, erreurs, lignes de `-v`, fichier `log_path` et résultats que reçoivent les plugins de callback. Un secret est masqué partout où il apparaît, y compris au milieu d'un mot, quelle que soit sa longueur. Les variables gardent la vraie valeur : un résultat enregistré, un `when` ou un `assert` la voient telle quelle.
+
+Ces valeurs sont des secrets :
+
+- le texte d'une valeur `!vault` une fois déchiffrée, et chaque chaîne et chaque nombre d'un fichier chiffré (fichiers de variables, `include_vars`, fichiers de tâches) ;
+- les mots de passe du vault, les mots de passe de connexion et d'élévation (`-k`, `-K`, `ansible_password`, `ansible_become_password`), la réponse à un `vars_prompt` privé et à un `pause` avec `echo: false` ;
+- la valeur passée au filtre `register_secret`, le secret et le texte des filtres `vault` et `unvault`, et ce que renvoient les lookups `unvault` et `password` ;
+- la valeur d'une option de module marquée `no_log`, une fois le module exécuté. Le résultat garde cette valeur.
+
+Le filtre `mask_secrets` masque les secrets d'un texte construit à la main : `{{ message | mask_secrets }}`, ou `mask_secrets(mask_placeholder='***')` pour un autre texte de remplacement.
+
+Une valeur est masquée à partir du moment où elle devient un secret : un nom de tâche qui montre une option `no_log` avant que son module tourne l'affiche. Une valeur dérivée d'un secret, comme sa forme base64, un hash ou un morceau, n'est pas masquée. Un secret court ou courant masque chaque endroit où il apparaît : un `yes` chiffré change chaque `yes` de la sortie en `$REDACTED$`.
 
 ## Chiffrer et afficher des fichiers
 

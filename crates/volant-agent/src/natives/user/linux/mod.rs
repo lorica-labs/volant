@@ -139,8 +139,13 @@ fn create(r: &Request, context: &Context, clock: Clock) -> Result<(PathBuf, Vec<
 }
 
 /// The groups whose members name the account, over the whole name service as `grp.getgrall()`
-/// lists them.
-fn memberships(context: &Context, clock: Clock, name: &str) -> Result<Vec<String>, Stop> {
+/// lists them, less the one whose gid is `primary`.
+fn memberships(
+    context: &Context,
+    clock: Clock,
+    name: &str,
+    primary: Option<u32>,
+) -> Result<Vec<String>, Stop> {
     let (rc, out, _) = run_command(context, clock, &bin(context, "getent")?, &["group"])?;
     if rc != 0 {
         return Err(Stop::HandBack(format!("getent group exited {rc}")));
@@ -149,8 +154,10 @@ fn memberships(context: &Context, clock: Clock, name: &str) -> Result<Vec<String
         .lines()
         .filter_map(|line| {
             let parts: Vec<&str> = line.split(':').collect();
-            (parts.len() >= 4 && parts[3].split(',').any(|member| member == name))
-                .then(|| parts[0].to_string())
+            (parts.len() >= 4
+                && parts[3].split(',').any(|member| member == name)
+                && primary.is_none_or(|gid| parts[2] != gid.to_string()))
+            .then(|| parts[0].to_string())
         })
         .collect())
 }
@@ -193,7 +200,7 @@ fn modify(
         }
     }
     if let Some(groups) = &r.groups {
-        let current = memberships(context, clock, r.name)?;
+        let current = memberships(context, clock, r.name, None)?;
         let mut wanted: Vec<String> = Vec::new();
         for name in listed(groups) {
             let group = resolve_group(name, clock)?.ok_or_else(no_group)?;
@@ -307,9 +314,15 @@ fn answer(
                 result.insert("comment".into(), Value::from(account.comment));
                 result.insert("home".into(), Value::from(account.home));
                 result.insert("shell".into(), Value::from(account.shell));
-                if let Some(groups) = &r.groups {
-                    result.insert("groups".into(), Value::from(groups.as_str()));
-                }
+                // The account is changed by now, so nothing hands back from here.
+                match memberships(context, clock, r.name, Some(account.gid)) {
+                    Ok(groups) => result.insert("groups".into(), Value::from(groups.join(","))),
+                    Err(Stop::HandBack(reason)) => {
+                        let msg = [("msg", Value::from(reason))];
+                        return Ok(failure(invocation.clone(), &msg));
+                    }
+                    Err(stop) => return Err(stop),
+                };
                 // Ruled out before a `usermod`, which hands back; after `useradd -m`, which
                 // creates the home or fails, the module's own creation.
                 if r.create_home && !Path::new(&home).exists() {

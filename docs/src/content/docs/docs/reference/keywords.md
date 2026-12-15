@@ -9,6 +9,7 @@ Volant loads a playbook against the whole ansible-core 2.19 grammar, so it parse
 
 <ul class="kw-legend not-content">
 <li><span class="kw kw-runs">runs</span><span>Volant honors it, or names the one value it does not support yet.</span></li>
+<li><span class="kw kw-partial">partial</span><span>Accepted and honored, but not everything Ansible does with it. The gap is listed below the grid.</span></li>
 <li><span class="kw kw-no">not accepted</span><span>Cannot be written there. Ansible rejects it too, when it reads the playbook.</span></li>
 </ul>
 
@@ -81,6 +82,7 @@ This page is generated from the tables the loader and the pre-flight read, so it
 <tr><td><code>throttle</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>timeout</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>until</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-runs">runs</span></td></tr>
+<tr><td><code>validate_argspec</code></td><td><span class="kw kw-partial">partial</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
 <tr><td><code>vars</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>vars_files</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
 <tr><td><code>vars_prompt</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
@@ -113,6 +115,14 @@ This page is generated from the tables the loader and the pre-flight read, so it
 </tbody>
 </table>
 </div>
+
+## What partial leaves out
+
+Each keyword below behaves the same way in every place the grid marks it `partial`.
+
+| Keyword | What is missing |
+|---|---|
+| `validate_argspec` | Only a false value runs. A play that asks for the validation is refused when the playbook is read, before any host is contacted |
 
 ## Limits of what runs
 

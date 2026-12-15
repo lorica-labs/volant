@@ -85,7 +85,6 @@ pub(super) fn resolve_include(
     std::time::Duration,
     Option<Box<Step>>,
 ) {
-    warnings.extend(crate::collection::reached(&step.task, &compiled.search));
     let items = match prepare(step, host, plan, live, templar, store, defaults, warnings) {
         Ok(
             Prepared::Skipped(items)
@@ -213,7 +212,6 @@ pub(super) fn resolve_include(
                             templar.bridge().map(|bridge| &**bridge),
                         )
                         .map_err(|e| anyhow::anyhow!(e))?;
-                    warnings.append(&mut expanded.warnings);
                     if plan.strategy.free() {
                         warnings.extend(super::free::loosen(&mut expanded));
                     }

@@ -407,9 +407,9 @@ pub(crate) fn compile_with(
     }
     let mut steps = builder.steps;
     let mut handlers = builder.handlers;
-    let warnings = crate::collection::resolve_all(&mut steps, &mut handlers, search);
+    crate::collection::resolve_all(&mut steps, &mut handlers, search);
     let mut unselected = builder.unselected;
-    let _ = crate::collection::resolve_all(&mut unselected, &mut [], search);
+    crate::collection::resolve_all(&mut unselected, &mut [], search);
     Ok(Compiled {
         steps: steps.into_iter().map(Arc::new).collect(),
         unselected: unselected.into_iter().map(|step| step.task).collect(),
@@ -424,7 +424,6 @@ pub(crate) fn compile_with(
         idle_gather,
         crosses: Vec::new(),
         resolved: Arc::default(),
-        warnings,
         start_at: None,
         announced: Vec::new(),
     })

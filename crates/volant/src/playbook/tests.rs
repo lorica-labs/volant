@@ -145,6 +145,10 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
     "- hosts: all\n  nosuchplaykeyword: 1\n  tasks: []\n",
     &["'nosuchplaykeyword' is not a valid attribute for a Play"]
 )]
+#[case::validate_argspec(
+    "- hosts: all\n  validate_argspec: main\n  tasks: []\n",
+    &["'validate_argspec' is not supported yet"]
+)]
 #[case::become_method_play_doas(
     "- hosts: all\n  become: true\n  become_method: doas\n  tasks: []\n",
     &["doas", "not supported yet"]

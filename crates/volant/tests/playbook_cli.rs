@@ -2084,12 +2084,6 @@ fn a_lookup_reads_the_controller_after_the_tasks_in_front_of_it() {
     4,
     "The field 'module_defaults' is supposed to be a dictionary or list of dictionaries"
 )]
-#[case::collection_nobody_installed(
-    "collection_nobody_installed",
-    "  collections: [no.such]\n",
-    0,
-    "[WARNING]: Error loading plugin 'debug': No module named 'ansible_collections.no'"
-)]
 fn module_defaults_and_collections_that_cannot_be_honoured_say_why(
     #[case] name: &str,
     #[case] keywords: &str,
@@ -2115,24 +2109,21 @@ fn module_defaults_and_collections_that_cannot_be_honoured_say_why(
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 
-/// A module no collection holds prints the reference's warning and error block, then Volant's
-/// hint on its own line when a collection would have to be installed.
+/// A module no collection holds prints the reference's error block, then Volant's hint on its own
+/// line when a collection would have to be installed.
 #[rstest]
 #[case::missing_collection(
     "foo.bar.baz",
-    "Error loading plugin 'foo.bar.baz': No module named 'ansible_collections.foo'",
     "
 The collection 'foo.bar' is not installed on the controller: install it with volant runtime install --collections foo.bar"
 )]
 #[case::not_a_reference(
     "sub.hello",
-    "Error loading plugin 'sub.hello': sub.hello is not a valid collection reference",
     "
 "
 )]
-fn a_module_nothing_holds_prints_the_reference_warning_and_error_block(
+fn a_module_nothing_holds_prints_the_reference_error_block(
     #[case] module: &str,
-    #[case] warning: &str,
     #[case] hint: &str,
 ) {
     let Some(python) = python::reference_python().map(|p| p.display().to_string()) else {
@@ -2160,8 +2151,7 @@ fn a_module_nothing_holds_prints_the_reference_warning_and_error_block(
         "couldn't resolve module/action '{module}'. This often indicates a misspelling, missing collection, or incorrect module path."
     );
     let block = format!(
-        "[WARNING]: {warning}
-[ERROR]: {tail}
+        "[ERROR]: {tail}
 Origin: {file}:4:7
 
 2   gather_facts: false
@@ -2174,18 +2164,13 @@ Origin: {file}:4:7
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 
-/// A connection a collection took over warns once with the routed name; a name nobody routes
-/// does not.
+/// A connection nobody installed fails the task without a warning, whether a collection took
+/// the name over or not.
 #[rstest]
-#[case::docker("docker", Some("[WARNING]: Error loading plugin 'community.docker.docker': No module named 'ansible_collections.community'
-"))]
-#[case::network_cli("network_cli", Some("[WARNING]: Error loading plugin 'ansible.netcommon.network_cli': No module named 'ansible_collections.ansible.netcommon'
-"))]
-#[case::bogus("bogus", None)]
-fn a_missing_connection_plugin_warns_with_the_routed_name(
-    #[case] connection: &str,
-    #[case] warning: Option<&str>,
-) {
+#[case::docker("docker")]
+#[case::network_cli("network_cli")]
+#[case::bogus("bogus")]
+fn a_missing_connection_plugin_fails_without_a_warning(#[case] connection: &str) {
     let dir = probe_dir(&format!("missing-connection-{connection}"));
     std::fs::write(
         dir.join("inv.ini"),
@@ -2203,14 +2188,7 @@ fn a_missing_connection_plugin_warns_with_the_routed_name(
 ";
     let (_, text) = run_probe_env(&dir, "site", body, &["-i", &inventory], None, &[]);
     assert!(text.contains("was not found"), "{text}");
-    assert_eq!(
-        text.matches("[WARNING]: Error loading plugin").count(),
-        usize::from(warning.is_some()),
-        "{text}"
-    );
-    if let Some(warning) = warning {
-        assert!(text.contains(warning), "{text}");
-    }
+    assert!(!text.contains("[WARNING]"), "{text}");
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 

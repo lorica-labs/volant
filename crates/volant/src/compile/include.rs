@@ -178,9 +178,7 @@ pub(crate) fn expand_include(
     let announced = std::mem::take(&mut builder.announced);
     let mut steps = builder.steps;
     let mut handlers = builder.handlers;
-    // Measured on ansible-core 2.19.12: a file an include reads warns about a listed collection
-    // nobody installed as it is read, under the include's banner.
-    let warnings = crate::collection::resolve_all(&mut steps, &mut handlers, &base.search);
+    crate::collection::resolve_all(&mut steps, &mut handlers, &base.search);
     // Collected in place, the list would keep the buffer of the steps themselves under their
     // pointers: a few kilobytes per expansion, for as long as the play runs.
     let mut steps: Vec<Arc<Step>> = steps.into_iter().map(Arc::new).collect();
@@ -201,7 +199,6 @@ pub(crate) fn expand_include(
         idle_gather: None,
         crosses: Vec::new(),
         resolved: Arc::clone(&base.resolved),
-        warnings,
         start_at: None,
         announced,
     };

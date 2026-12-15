@@ -28,6 +28,17 @@ pub(in crate::yaml) fn mapping_starts(root: &MarkedYaml<'_>, text: &str, out: &m
                     Some(head.chars().count() + 1)
                 })
             }
+            // A list no further right than its key starts at its first dash, as PyYAML marks it;
+            // the parser marks what follows the dash.
+            YamlData::Sequence(_) => text.lines().nth(line - 1).and_then(|row| {
+                let rest: String = row.chars().skip(col - 1).take(2).collect();
+                if rest.starts_with('[') || rest.trim_end() == "-" {
+                    return None;
+                }
+                let before: String = row.chars().take(col - 1).collect();
+                let head = before.trim_end().strip_suffix('-')?;
+                Some(head.chars().count() + 1)
+            }),
             _ => None,
         };
         (line, tagged.unwrap_or(col))

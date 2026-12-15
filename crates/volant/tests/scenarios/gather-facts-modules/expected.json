@@ -1,7 +1,7 @@
 [
   {
-    "code": 2,
-    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [Gathering Facts] *********************************************************\n[ERROR]: Task failed: Action failed: The following modules failed to execute: setup.\n\nTask failed: Action failed.\n\n<<< caused by >>>\n\nThe following modules failed to execute: setup.\n\n+--[ Sub-Event 1 of 1 ]---\n| \n| Timeout exceeded\n| \n+--[ End Sub-Event ]---\n\nfatal: [h1]: FAILED! => {\"ansible_facts\": {\"my_fact\": 1}, \"changed\": false, \"failed_modules\": {\"setup\": {\"ansible_job_id\": \"j657215239495.319652\", \"ansible_parsed\": true, \"changed\": false, \"child_pid\": 320077, \"deprecations\": [], \"exception\": \"(traceback unavailable)\", \"failed\": true, \"finished\": true, \"msg\": \"Timeout exceeded\", \"warnings\": [\"Not passing subset(['min']) to myfacts\"]}}, \"msg\": \"The following modules failed to execute: setup.\"}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+    "code": 0,
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [Gathering Facts] *********************************************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": [\n        1,\n        true\n    ]\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
   },
   {
     "code": 0,

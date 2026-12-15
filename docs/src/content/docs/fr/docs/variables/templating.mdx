@@ -1,5 +1,5 @@
 ---
-sourceHash: a92164d7f01d
+sourceHash: b93319c175fb
 title: Templating
 description: Jinja2 sur le contrôleur, mode strict, conditions, filtres, tests et lookups fournis par Volant, et rendu des fichiers modèles.
 ---
@@ -41,6 +41,21 @@ Une variable ou un attribut non défini est formulé et chaîné comme le fait a
 ```
 
 Une condition entourée de `{{ }}` qui est rendue en chaîne est évaluée une fois de plus comme condition, ainsi que le fait ansible-core 2.19. Avec `healthy: "true"` dans les `vars` du play, `when: "{{ healthy }}"` exécute la tâche. Cette seconde évaluation n'a jamais lieu quand le premier rendu a lu une valeur venue d'un hôte géré : la tâche échoue alors avec `Encountered untrusted template or expression.` Voir [Les valeurs venues des hôtes ne sont jamais rendues comme modèles](#les-valeurs-venues-des-hôtes-ne-sont-jamais-rendues-comme-modèles).
+
+## Enregistrer des parties d'un résultat
+
+`register` prend un nom pour le résultat entier, ou une table qui donne une expression à chaque nom :
+
+```yaml
+- command: df --output=avail /srv
+  register:
+    free_kb: _task.result.stdout_lines[1] | int
+    checked_on: inventory_hostname
+```
+
+Une expression s'écrit sans accolades et lit la tâche dans `_task`. `_task.result` est le résultat, celui du dernier élément dans une boucle, et `_task.loop_result` est le résultat de la boucle entière, avec sa liste `results`. Les conditions de la tâche lisent les noms et `_task`, comme dans `failed_when: free_kb < 1024`. Dans une boucle, seuls `register` et `loop_control.break_when` peuvent lire `_task.loop_result`.
+
+Une expression qui ne peut pas être évaluée fait échouer la tâche. Son nom est alors indéfini, et les autres noms sont quand même enregistrés.
 
 ## Variables qui contiennent des modèles
 

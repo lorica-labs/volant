@@ -2,6 +2,11 @@
 - hosts: corpus
   become: true
   vars:
+    # The roles download the release archives on the controller, under /tmp by default, where
+    # the second engine would find what the first left. `just corpus` empties this directory
+    # before each engine's passes.
+    node_exporter_local_cache_path: "{{ lookup('env', 'CORPUS_DIR') }}/downloads/node_exporter"
+    prometheus_local_cache_path: "{{ lookup('env', 'CORPUS_DIR') }}/downloads/prometheus"
     prometheus_targets:
       node:
         - targets:

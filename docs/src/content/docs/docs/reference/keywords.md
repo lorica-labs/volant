@@ -9,7 +9,6 @@ Volant loads a playbook against the whole ansible-core 2.19 grammar, so it parse
 
 <ul class="kw-legend not-content">
 <li><span class="kw kw-runs">runs</span><span>Volant honors it, or names the one value it does not support yet.</span></li>
-<li><span class="kw kw-partial">partial</span><span>Accepted and honored, but not everything Ansible does with it. The gap is listed below the grid.</span></li>
 <li><span class="kw kw-no">not accepted</span><span>Cannot be written there. Ansible rejects it too, when it reads the playbook.</span></li>
 </ul>
 
@@ -69,7 +68,7 @@ This page is generated from the tables the loader and the pre-flight read, so it
 <tr><td><code>port</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>post_tasks</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
 <tr><td><code>pre_tasks</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
-<tr><td><code>register</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-partial">partial</span></td></tr>
+<tr><td><code>register</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>remote_user</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>rescue</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
 <tr><td><code>retries</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-runs">runs</span></td></tr>
@@ -116,14 +115,6 @@ This page is generated from the tables the loader and the pre-flight read, so it
 </table>
 </div>
 
-## What partial leaves out
-
-Each keyword below behaves the same way in every place the grid marks it `partial`.
-
-| Keyword | What is missing |
-|---|---|
-| `register` | Takes one name. The mapping of ansible-core 2.21, which registers an expression of `_task.result` under each name, is refused when the playbook is read, and `_task` has no value in a condition |
-
 ## Limits of what runs
 
 | Keyword | Limit |
@@ -132,6 +123,7 @@ Each keyword below behaves the same way in every place the grid marks it `partia
 | `debugger` | `p` and a line that is not a command evaluate a subset of Python: names, literals, indexing, attributes, assignments and the calls the prompt needs. `task_vars` edited at the prompt reach a redo through `u` only |
 | `gather_facts` | A template is rendered once, when the play starts, with the play's variables. The play still counts as one that may gather facts, so it needs ansible-core to be there |
 | `no_log` | A template is rendered for each host when its task runs, and for each item in a loop, so each item is hidden by its own value |
+| `register` | In a loop, `_task.loop_result` is there for `register` and `break_when`. A `changed_when`, a `failed_when` or an `until` that reads it fails |
 | `run_once` | A template is read for each host of the batch, and the first host it is true for runs the task. A template that is true for some hosts and false for others ends the run, where ansible-core also runs the hosts in front of the first. Under `free` and `host_pinned` a template is ignored without the warning a literal gets |
 
 ## Handlers

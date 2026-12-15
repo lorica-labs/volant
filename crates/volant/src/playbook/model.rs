@@ -242,7 +242,7 @@ pub struct PlayTask {
     pub loop_pause: Option<Value>,
     /// `loop_control.break_when`: the loop ends after the first item for which all hold.
     pub break_when: Vec<String>,
-    pub register: Option<String>,
+    pub register: super::Register,
     pub changed_when: Vec<String>,
     pub failed_when: Vec<String>,
     pub r#become: Option<bool>,
@@ -378,7 +378,7 @@ impl PlayTask {
             loop_allitems: None,
             loop_pause: None,
             break_when: Vec::new(),
-            register: None,
+            register: super::Register::Nothing,
             changed_when: Vec::new(),
             failed_when: Vec::new(),
             r#become: None,

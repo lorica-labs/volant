@@ -108,7 +108,7 @@ pub(in crate::executor) fn failed_task_value(task: &PlayTask, view: FailedView) 
                     .map_or_else(|_| json!(port), |n| json!(n)),
                 None => Value::Null,
             },
-            "register" => json!(task.register),
+            "register" => task.register.to_value(),
             "remote_user" => json!(task.connect.remote_user),
             "retries" => task.retries.clone().unwrap_or(Value::Null),
             "run_once" => json!(task.run_once),

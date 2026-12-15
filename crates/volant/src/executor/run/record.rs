@@ -43,8 +43,8 @@ pub(in crate::executor) fn record_registered(
     results: &[(Option<Value>, TaskResult)],
     warnings: &[String],
 ) {
-    let Some(reg) = &task.register else {
-        return;
+    let Some(reg) = task.register.name() else {
+        return super::projections::record(vars, task, targets, results);
     };
     let mut value = registered_value(task, results);
     let tree = super::register::registered_tree(task, results);

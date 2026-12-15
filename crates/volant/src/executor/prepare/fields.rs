@@ -175,7 +175,10 @@ pub(super) fn render_rest(
         ));
     }
     crate::template::take_markup_keys();
-    let (args, args_untrusted, args_tags) = render_args(task, plan, templar, vars)?;
+    let (mut args, args_untrusted, args_tags) = render_args(task, plan, templar, vars)?;
+    // Sorted by name, as the reference's `ChainTemplar` hands them to a module or an action:
+    // measured on ansible-core 2.19.12, `{zeta: 1, alpha: 2}` reaches a module as `alpha`, `zeta`.
+    args.sort_keys();
     for key in crate::template::take_markup_keys() {
         warnings.push(markup_warning(
             task.value_origins.get(&format!("args.{key}")),

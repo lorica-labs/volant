@@ -96,7 +96,7 @@ The pre-flight check stops the run before the first connection, before any banne
 | A built-in module this release does not carry | `module 'x' is not available in this release` | 4 |
 | A module or collection that does not resolve, written as the task's key (one named in `action:` or `local_action:` fails the task when it runs, with `Cannot resolve 'x' to an action or module.`) | `couldn't resolve module/action 'x' ...`, with the install command for a missing collection | 4 |
 | A `become_method` other than `sudo`, `su` and `runas` | `become_method 'x' is not supported yet` | 2 |
-| A role in `roles:` or `import_role` that nobody can find | `the role 'x' was not found in ...` | 1 |
+| A role in `roles:` or `import_role` that nobody can find | `The role 'x' was not found in: ...` | 1 |
 
 The `pause` refusal applies only to a step that always runs. A `when`, a `loop` or a `rescue` around it leaves the check to the moment the `pause` is reached. A run the check stops exits with code 4, the code Ansible uses for a playbook it cannot load. [Exit codes](/docs/reference/exit-codes/) lists every code.
 

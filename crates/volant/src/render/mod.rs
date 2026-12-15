@@ -34,7 +34,7 @@ pub use aggregate::{Aggregate, Begun, Profile};
 pub use callback::{LOOP_RESULTS, StdoutCallback};
 pub use error::{
     AT_KEY, CHAIN_KEY, Cause, ERROR_KEY, ErrorBlock, NO_BLOCK_KEY, SHOWN_KEY, UNKNOWN_KEY,
-    block_text, cause, concat_message, lead, task_failed,
+    UNLOADED_KEY, block_text, cause, concat_message, lead, task_failed,
 };
 pub(crate) use error::{censor, source_context, warn_once};
 pub use junit::Junit;

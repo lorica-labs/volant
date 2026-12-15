@@ -98,12 +98,35 @@ pub(super) fn unknown_options(
     Ok(())
 }
 
+/// An import's refusal of an argument it does not take, placed at its task.
+pub(super) fn import_options(
+    task: &PlayTask,
+    statement: &str,
+    args: &Map<String, Value>,
+    known: &[&str],
+) -> anyhow::Result<()> {
+    unknown_options(statement, args, known, &[]).map_err(|err| match &task.origin {
+        Some(origin) => anyhow::Error::new(crate::playbook::Located {
+            help: None,
+            message: err.to_string(),
+            origin: origin.clone(),
+        }),
+        None => err,
+    })
+}
+
 /// The role one `import_role` task names, read out of its arguments.
 pub(super) fn import_role_entry(task: &PlayTask) -> anyhow::Result<RoleEntry> {
-    // Measured: the reference takes these nine and refuses anything else, `apply` among them.
-    unknown_options(
+    // Measured: the reference takes these nine and refuses anything else, `apply` among them. It
+    // looks for a `rescuable` by its value, so a false one passes.
+    let mut args = task.args.clone();
+    if args.get("rescuable").and_then(Value::as_bool) == Some(false) {
+        args.swap_remove("rescuable");
+    }
+    import_options(
+        task,
         "import_role",
-        &task.args,
+        &args,
         &[
             "name",
             "role",
@@ -115,7 +138,6 @@ pub(super) fn import_role_entry(task: &PlayTask) -> anyhow::Result<RoleEntry> {
             "allow_duplicates",
             "rolespec_validate",
         ],
-        &[],
     )?;
     let text = |key: &str| task.args.get(key).and_then(Value::as_str);
     let name = text("name")

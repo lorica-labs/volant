@@ -76,6 +76,10 @@ pub const AT_KEY: &str = "_volant_at";
 /// does not convert. Taken off with [`ERROR_KEY`].
 pub const SHOWN_KEY: &str = "_volant_shown";
 
+/// The key the result of an include that could not be loaded carries, with the help the `[ERROR]`
+/// line ends with. Taken off before anything shows the result.
+pub const UNLOADED_KEY: &str = "_volant_unloaded";
+
 /// One cause as [`CHAIN_KEY`] holds it.
 pub fn cause(
     msg: &str,

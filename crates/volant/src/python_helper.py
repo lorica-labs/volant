@@ -1924,6 +1924,15 @@ def owned_connection(link, context, task, task_vars, templar, kept=None, options
     context.connection = templar.template(written) if isinstance(written, str) else name
     if task_vars.get("ansible_network_os"):
         context.network_os = templar.template(task_vars["ansible_network_os"])
+    # `PlayContext.set_task_and_variable_override` sets the login there too, where the paramiko
+    # connection inside `network_cli` (ansible.netcommon 8.8.0) reads it.
+    for field in ("remote_addr", "remote_user", "password", "port", "private_key_file"):
+        for key in C.MAGIC_VARIABLE_MAPPING[field]:
+            if key in task_vars:
+                with contextlib.suppress(AnsibleValueOmittedError):
+                    setattr(context, field, templar.template(task_vars[key]))
+                break
+    context.port = int(context.port or task.port or C.DEFAULT_REMOTE_PORT or 0) or None
     if (
         kept is not None
         and getattr(kept, "connected", False)

@@ -440,14 +440,11 @@ impl Renderer {
             }
             return;
         }
-        // Measured on ansible-core 2.19.12: a Windows newline prints as a plain one, and a
-        // warning of several lines ends with a blank line, as `format_event` ends it.
+        // Measured on ansible-core 2.19.12: a Windows newline prints as a plain one. `format_event`
+        // strips the text, and ends one of several lines with a blank line.
         let body = if censored { CENSORED } else { text }.replace("\r\n", "\n");
-        let blank = if body.contains('\n') && !body.ends_with('\n') {
-            "\n"
-        } else {
-            ""
-        };
+        let body = body.trim();
+        let blank = if body.contains('\n') { "\n" } else { "" };
         let line = format!("[WARNING]: {body}{blank}");
         if !self.warned.insert(line.clone()) {
             return;

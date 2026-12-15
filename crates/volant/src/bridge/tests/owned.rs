@@ -73,7 +73,8 @@ class Connection(Local):
             display.vvv("ESTABLISH FAKE CONNECTION WITH %s" % self.get_option("password"), host="h1")
             display.warning("a warning from the plugin")
             display.deprecated("a deprecation from the plugin", version="2.99")
-            self._log("connect")
+            login = self._play_context
+            self._log("connect", login.remote_addr, login.remote_user, login.port, login.password)
             if self.get_option("refuse"):
                 raise AnsibleConnectionFailure("refused with %s" % self.get_option("password"))
         return super()._connect()
@@ -141,7 +142,7 @@ fn pings_over_fake(extra: Value, runs: usize) -> Option<(Vec<Value>, Value)> {
                     name: "ansible.builtin.normal",
                     task: &json!({"_volant_action": "ansible.builtin.ping", "args": {}}),
                     task_vars: &vars,
-                    play_context: &json!({"remote_addr": "h1", "password": PASSWORD}),
+                    play_context: &json!({"remote_addr": "h1"}),
                     link: Some(&link),
                 },
                 Instant::now() + Duration::from_secs(120),
@@ -165,6 +166,21 @@ fn calls(log: &Path) -> Vec<Value> {
 
 fn named<'a>(calls: &'a [Value], name: &str) -> Vec<&'a Value> {
     calls.iter().filter(|call| call[0] == name).collect()
+}
+
+/// A plugin that reads its login off the play context, as the paramiko connection inside
+/// `network_cli` does, finds what the host's variables say there.
+#[test]
+fn an_owned_link_s_play_context_holds_the_login() {
+    let vars =
+        json!({"ansible_host": "192.0.2.4", "ansible_user": "admin", "ansible_port": "2222"});
+    let Some((calls, _)) = ping_over_fake(vars) else {
+        return;
+    };
+    assert_eq!(
+        named(&calls, "connect"),
+        [&json!(["connect", "192.0.2.4", "admin", 2222, PASSWORD])]
+    );
 }
 
 /// ansible-core's own `_execute_module` builds the module and sends it through the plugin: the

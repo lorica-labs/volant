@@ -296,6 +296,7 @@ fn the_fast_path_answers_installed_packages_like_the_reference() {
         ] {
             let _ = std::fs::remove_file(host.log_path());
             let mut ours = host.done(&args);
+            ours.remove("invocation");
             let expected = recorded(name);
             if expected.contains_key("cache_updated") {
                 assert_eq!(

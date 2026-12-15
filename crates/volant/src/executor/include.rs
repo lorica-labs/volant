@@ -157,6 +157,7 @@ pub(super) fn resolve_include(
     // What `register` holds: an entry per item, the loop's keys added later, whether the file
     // could be loaded or not. Measured on ansible-core 2.19.12.
     let mut registered = Vec::new();
+    let mut last_vars = None;
     // `break_when` ends an include loop after the item it holds for, a skipped one included, and
     // `pause` waits after every other item that has another behind it: measured on ansible-core
     // 2.19.12, `include_tasks` over `[1, 2, 3]` with `break_when: item == 2` includes 1 and 2.
@@ -171,13 +172,16 @@ pub(super) fn resolve_include(
         warnings.extend(render_deferred(
             &step.task, plan, templar, host, &mut item, ii,
         ));
+        if !step.task.register.projections().is_empty() {
+            last_vars = Some(item.vars.clone());
+        }
         if let Some(skipped) = &item.skipped {
             let mut result = skipped.clone();
             shown::loop_keys(&step.task, &item, &mut result);
             if super::prepare::item_no_log(&step.task, &item, templar) == Some(true) {
                 result.0.insert(UNREAD.into(), json!(false));
             }
-            broke = break_after(&step.task, &item, &mut result, templar);
+            broke = break_after(&step.task, &item, &mut result, &registered, templar);
             registered.push((item.element.clone(), result.clone()));
             let failed = result.failed();
             shown.push(Shown {
@@ -223,12 +227,12 @@ pub(super) fn resolve_include(
                 },
             ) {
                 Ok(expanded) => {
-                    registered.push((item.element.clone(), entry.clone()));
                     let mut included = TaskResult(Map::from_iter([
                         ("changed".to_string(), json!(false)),
                         ("include".to_string(), json!(request.what)),
                     ]));
-                    broke = break_after(&step.task, &item, &mut included, templar);
+                    broke = break_after(&step.task, &item, &mut included, &registered, templar);
+                    registered.push((item.element.clone(), entry.clone()));
                     if included.failed() {
                         // A `break_when` that cannot be evaluated fails the item.
                         shown.push(Shown {
@@ -315,6 +319,20 @@ pub(super) fn resolve_include(
         for (index, (_, entry)) in registered.iter_mut().enumerate() {
             entry.0.insert(name.clone(), json!(index));
         }
+    }
+    super::run::settle_over(&step.task, last_vars.as_ref(), &mut registered, templar);
+    if let Some((_, last)) = registered.last()
+        && last.0.contains_key(crate::render::WHOLE_KEY)
+    {
+        groups.clear();
+        shown.push(Shown {
+            element: None,
+            label: None,
+            result: last.clone(),
+            failed: true,
+            load_failed: false,
+            ignored: None,
+        });
     }
     super::run::record_registered(
         &mut store.lock().expect("vars lock"),

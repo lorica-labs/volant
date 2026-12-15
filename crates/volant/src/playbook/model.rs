@@ -63,6 +63,7 @@ pub struct Play {
     /// and everything a play reads from disk - its `vars_files`, its `group_vars/`, its roles -
     /// is looked for beside the file it came from.
     pub dir: PathBuf,
+    pub validate_argspec: Option<super::AskedSpec>,
     /// Where the play was written, which `task path:` names for the `Gathering Facts` task.
     pub origin: Option<Origin>,
     /// `become`, unset when the play says nothing: a task and the host variables both get to
@@ -189,8 +190,7 @@ pub struct PlayTask {
     /// task of a role lists as `role : name` while an unnamed one lists as its module alone,
     /// with no role prefix - and the banner prefixes both.
     pub named: bool,
-    /// The play's own `Gathering Facts`: its error block shows no origin, as the reference's task
-    /// built from no source line shows none, while `-vv` still prints the play's `task path:`.
+    /// A `Gathering Facts` or an argument check of the play: its error block shows no origin.
     pub implicit: bool,
     pub module: String,
     pub args: Map<String, Value>,
@@ -242,7 +242,7 @@ pub struct PlayTask {
     pub loop_pause: Option<Value>,
     /// `loop_control.break_when`: the loop ends after the first item for which all hold.
     pub break_when: Vec<String>,
-    pub register: Option<String>,
+    pub register: super::Register,
     pub changed_when: Vec<String>,
     pub failed_when: Vec<String>,
     pub r#become: Option<bool>,
@@ -378,7 +378,7 @@ impl PlayTask {
             loop_allitems: None,
             loop_pause: None,
             break_when: Vec::new(),
-            register: None,
+            register: super::Register::Nothing,
             changed_when: Vec::new(),
             failed_when: Vec::new(),
             r#become: None,

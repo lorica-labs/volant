@@ -1,0 +1,24 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: {msg: hi}
+      register: {out: _task.result.msg}
+      changed_when: out == 'hi'
+      failed_when: _task.result.msg != 'hi' or out != 'hi'
+      until: out == 'hi' and _task.result.changed
+      retries: 1
+    - debug: {msg: "{{ item }}"}
+      loop: [a, b, c, d]
+      changed_when: _task.result.msg == 'a'
+      loop_control: {break_when: "_task.loop_result.results | length == 3"}
+      register: {count: _task.loop_result.results | length}
+    - debug: {var: count}
+    - debug: {msg: "{{ _task is defined }} {{ _task.result | default('no result') }}"}
+    - debug: {msg: x}
+      failed_when: _task.loop_result.msg == 'x'
+      ignore_errors: true
+    - debug: {msg: x}
+      when: _task.result.msg == 'x'
+      ignore_errors: true
+    - debug: {msg: "{{ _task.other }}"}
+      ignore_errors: true

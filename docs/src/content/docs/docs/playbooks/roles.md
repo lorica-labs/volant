@@ -51,6 +51,8 @@ The task carries the role's `short_description` after a dash, so `--list-tasks` 
 
 Checks run in Ansible's order and use its messages: a missing required argument, a type (`bytes`, `bits`, `json` and the rest), a value outside `choices`, then sub-options at any depth, each with its own `required`, `aliases`, `mutually_exclusive` and `required_*` rules. Arguments the spec does not name come last, in one message. A string given for a `dict` option is read as JSON or `key=value`; Volant does not evaluate it as a Python literal the way Ansible does.
 
+A play checks its own variables with `validate_argspec`, a technology preview added in ansible-core 2.20. `true` takes the spec entry named after the play, and a string names the entry. The entries are under `argument_specs` in a file beside the playbook, `site.meta.yml` for `site.yml`. The check runs after `Gathering Facts` and before `pre_tasks`, and `--list-tasks` does not show it. A missing file or entry stops the run with exit code 4 before the first play.
+
 ## Role variables
 
 A role contributes three layers of variables, and they sit at different heights in the [precedence order](/docs/variables/precedence/):

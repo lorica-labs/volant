@@ -145,10 +145,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
     "- hosts: all\n  nosuchplaykeyword: 1\n  tasks: []\n",
     &["'nosuchplaykeyword' is not a valid attribute for a Play"]
 )]
-#[case::validate_argspec(
-    "- hosts: all\n  validate_argspec: main\n  tasks: []\n",
-    &["'validate_argspec' is not supported yet"]
-)]
 #[case::become_method_play_doas(
     "- hosts: all\n  become: true\n  become_method: doas\n  tasks: []\n",
     &["doas", "not supported yet"]
@@ -512,7 +508,7 @@ fn play_and_task_keywords_are_read_raw() {
     );
     let t = tasks(play);
     assert_eq!(t[0].when, ["port > 1"]);
-    assert_eq!(t[0].register.as_deref(), Some("out"));
+    assert_eq!(t[0].register.name(), Some("out"));
     assert_eq!(t[0].vars["local"], crate::value::json!(1));
     assert_eq!(t[0].timeout, Some(5));
     assert_eq!(

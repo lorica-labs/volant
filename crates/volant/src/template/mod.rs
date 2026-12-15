@@ -91,6 +91,12 @@ pub(crate) const NO_FILTER: &str = "Syntax error in template: No filter named ";
 /// What [`Templar::render_map_tainted`] puts before a plugin's failure, then the key in quotes.
 pub(crate) const RESOLVING: &str = "Error while resolving value for ";
 
+/// The variable that holds what an expression reads of the task that runs.
+pub(crate) const TASK_KEY: &str = "_task";
+
+/// The key of the value under [`TASK_KEY`] that says why it holds no `loop_result`, for a loop.
+pub(crate) const TASK_UNAVAILABLE: &str = "__volant_unavailable";
+
 /// The reference's refusal of an expression that came from untrusted data, and the help its error
 /// block gives under it.
 pub const UNTRUSTED: &str = "Encountered untrusted template or expression.";

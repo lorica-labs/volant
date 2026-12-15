@@ -1,5 +1,5 @@
 ---
-sourceHash: 657d829c6e43
+sourceHash: 9e7949268c03
 title: Action plugin
 description: Volant 如何运行 ansible-core 通过控制节点上的 action plugin 运行的模块，用 Rust 或通过 Python 桥接。
 ---
@@ -122,12 +122,13 @@ the 'dest' of this task was named by a managed host, and '/home/op/.ssh/x/' is n
 
 在控制节点上读取、或已经在主机上的压缩包，由 `unarchive` 模块解压。
 
-`copy:` 折叠为 `remote_src`（ansible-core 自己的反转），两者同时出现会被拒绝：`parameters are mutually exclusive: ('copy', 'remote_src')`。主机上已经存在的 `creates:` 会让 task 被跳过，用 `stat` 检查，早于查看 `dest`：`{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`；失败的 `stat` 被理解为“不在那里”，就像 shell 的存在性测试对一个无法运行的命令的理解那样，而不是 task 失败。目标必须存在且是目录，否则 task 以 `dest '<dest>' must be an existing dir` 失败。只有这之后才搜索源文件，如果它是主机指定的就拒绝，然后暂存并发送，除非 `remote_src` 指向主机上已有的文件。
+`copy:` 折叠为 `remote_src`（ansible-core 自己的反转），两者同时出现会被拒绝：`parameters are mutually exclusive: ('copy', 'remote_src')`。主机上已经存在的 `creates:` 会让 task 被跳过，用 `stat` 检查，早于查看 `dest`：`{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`；失败的 `stat` 被理解为“不在那里”，就像 shell 的存在性测试对一个无法运行的命令的理解那样，而不是 task 失败。接着搜索源文件，如果它是主机指定的就拒绝，除非 `remote_src` 指向主机上已有的文件。然后目标必须存在且是目录，否则 task 以 `dest '<dest>' must be an existing dir` 失败。只有这之后才暂存并发送源文件。
 
-在向主机询问任何事之前就会被拒绝的情况：
+其他会被拒绝的情况：
 
 - `src (or content) and dest are required`
 - `a '~' path is not supported yet on 'unarchive'`，针对 `dest` 或 `creates`。此时 task 在桥接上运行。
+- 没有 `remote_src` 而 `src` 是 URL：`Unsupported option, an URI src (<url>) is only supported when remote_src is True`。URL 中的用户名和密码显示为 `****`。
 - 在控制节点上不存在的 `src`：`Task failed: Could not find or access '<src>' ...\nIf you are using a module and expect the file to exist on the remote, see the remote_src option`
 - `src is a directory, not an archive: <src>`，针对在控制节点上被找到为目录的 `src`。
 

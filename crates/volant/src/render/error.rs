@@ -62,6 +62,11 @@ pub const CHAIN_KEY: &str = "_volant_chain";
 /// failed by its `loop_control.label`, which carries no exception. Taken off with [`ERROR_KEY`].
 pub const NO_BLOCK_KEY: &str = "_volant_no_block";
 
+/// The key the executor leaves the whole text of a block under, for a failure that prints no
+/// place: a `register` expression that failed. Its first sentence is all a `no_log` task shows.
+/// Taken off with [`ERROR_KEY`].
+pub const WHOLE_KEY: &str = "_volant_whole";
+
 /// The key the executor leaves what the reference shows under `Origin: <unknown>` under, for a
 /// failure that has no place in a file: a `with_` lookup that failed is shown as the expression
 /// `invoke_lookup()`, not at the task. Taken off with [`ERROR_KEY`].
@@ -149,6 +154,21 @@ impl ErrorBlock {
         origin: Option<&crate::playbook::Origin>,
         censored: bool,
     ) -> Self {
+        if let Some(whole) = result.0.get(WHOLE_KEY).and_then(|text| text.as_str()) {
+            let shown = match whole.split_once(')') {
+                Some((first, _)) if censored => format!("{first})"),
+                _ => whole.to_string(),
+            };
+            return Self {
+                message: shown,
+                origin: None,
+                unknown: None,
+                causes: Vec::new(),
+                lead: None,
+                help: None,
+                on_stderr: false,
+            };
+        }
         let message = result
             .0
             .get(ERROR_KEY)

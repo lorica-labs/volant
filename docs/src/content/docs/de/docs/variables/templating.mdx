@@ -1,5 +1,5 @@
 ---
-sourceHash: a92164d7f01d
+sourceHash: b93319c175fb
 title: Templating
 description: Jinja2 auf dem Controller, der strikte Modus, Bedingungen, die Filter, Tests und Lookups von Volant und wie Template-Dateien gerendert werden.
 ---
@@ -41,6 +41,21 @@ Eine undefinierte Variable oder ein undefiniertes Attribut wird so formuliert un
 ```
 
 Eine Bedingung in `{{ }}`, die zu einem String rendert, wird wie in ansible-core 2.19 noch einmal als Bedingung ausgewertet. Mit `healthy: "true"` in den `vars` des Plays lässt `when: "{{ healthy }}"` den Task laufen. Diese zweite Auswertung findet nie statt, wenn das erste Rendern einen Wert von einem verwalteten Host gelesen hat: Der Task schlägt stattdessen mit `Encountered untrusted template or expression.` fehl. Siehe [Werte von Hosts werden nie als Template gerendert](#werte-von-hosts-werden-nie-als-template-gerendert).
+
+## Teile eines Ergebnisses registrieren
+
+`register` nimmt einen Namen für das ganze Ergebnis oder eine Zuordnung, die jedem Namen einen Ausdruck gibt:
+
+```yaml
+- command: df --output=avail /srv
+  register:
+    free_kb: _task.result.stdout_lines[1] | int
+    checked_on: inventory_hostname
+```
+
+Ein Ausdruck steht ohne Klammern und liest den Task aus `_task`. `_task.result` ist das Ergebnis, in einer Schleife das des letzten Elements, und `_task.loop_result` ist das Ergebnis der ganzen Schleife mit ihrer Liste `results`. Die Bedingungen des Tasks lesen die Namen und `_task`, etwa `failed_when: free_kb < 1024`. In einer Schleife können nur `register` und `loop_control.break_when` `_task.loop_result` lesen.
+
+Ein Ausdruck, der sich nicht auswerten lässt, lässt den Task fehlschlagen. Sein Name ist dann undefiniert, und die anderen Namen werden trotzdem registriert.
 
 ## Variablen, die Templates enthalten
 

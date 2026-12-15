@@ -15,7 +15,9 @@ use crate::playbook::PlayTask;
 use crate::template::Templar;
 use crate::vars::VarStore;
 
-use super::argspec::{action_name, unchanged_failure, unknown_args, validate_argument_spec};
+use super::argspec::{
+    action_name, int_argument, unchanged_failure, unknown_args, validate_argument_spec,
+};
 use super::controller::{assert_module, pause};
 use super::include_vars::run_include_vars;
 use super::marked::{
@@ -331,18 +333,13 @@ fn local_result(
             if let Some(refused) = debug_refusal(task, item) {
                 return refused;
             }
-            let wanted: u8 = item
-                .args
-                .get("verbosity")
-                .and_then(Value::as_u64)
-                .unwrap_or(0) as u8;
-            if wanted > verbosity {
+            let above = |v| int_argument("verbosity", v).is_ok_and(|v| v > verbosity.into());
+            if item.args.get("verbosity").is_some_and(above) {
+                let why = json!("Verbosity threshold not met.");
                 r.insert("skipped".into(), json!(true));
-                r.insert(
-                    "skipped_reason".into(),
-                    json!("Verbosity threshold not met."),
-                );
+                r.insert("skipped_reason".into(), why.clone());
                 r.insert("changed".into(), json!(false));
+                r.insert("msg".into(), why);
                 return TaskResult(r);
             }
             if let Some(var) = item.args.get("var").and_then(Value::as_str) {

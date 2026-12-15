@@ -596,9 +596,13 @@ async fn a_pause_of_zero_seconds_waits_one() {
             .is_some_and(|s| s.starts_with("Paused for 1.") && s.ends_with(" seconds")),
         "{stdout}"
     );
+    assert_eq!(r.0.swap_remove("stdout_lines"), Some(json!([stdout])));
     assert_eq!(
         Value::from(r.0),
-        json!({"changed": false, "delta": 1, "echo": true, "rc": 0, "stderr": "", "user_input": ""})
+        json!({
+            "changed": false, "delta": 1, "echo": true, "rc": 0, "stderr": "", "stderr_lines": [],
+            "user_input": ""
+        })
     );
 }
 
@@ -812,7 +816,7 @@ fn the_failed_task_carries_the_reference_s_own_keys() {
     let mut task = task("ansible.builtin.command");
     task.name = "boom".to_string();
     task.named = true;
-    task.register = Some("b".to_string());
+    task.register = "b".into();
     task.when = vec!["true".to_string()];
     task.tags = vec!["t1".to_string()];
     task.vars = crate::tags::Tagged::from(vars(json!({"v": 1})));
@@ -839,7 +843,7 @@ fn the_failed_task_carries_the_reference_s_own_keys() {
     assert!(!object.contains_key("with_items"), "{value}");
     assert_eq!(object["action"], json!("command"));
     assert_eq!(object["name"], json!("boom"));
-    assert_eq!(object["register"], json!("b"));
+    assert_eq!(object["register"], json!({"b": "_task.polymorphic_result"}));
     assert_eq!(object["when"], json!(["true"]));
     assert_eq!(object["tags"], json!(["t1"]));
     assert_eq!(object["vars"], json!({"v": 1}));
@@ -1060,7 +1064,7 @@ fn failed_when_changed_when_and_until_read_the_facts_the_task_returned() {
     assert!(until_holds(&t, &item, &returned(), &retry, &templar).unwrap());
 
     let mut t = task("ns.coll.facts");
-    t.register = Some("x".into());
+    t.register = "x".into();
     t.failed_when = vec!["x is not mapping".into()];
     assert!(!finish(&t, &item, returned(), &templar).failed());
 
@@ -1204,7 +1208,7 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     );
 
     let mut t = task("ping");
-    t.register = Some("a".into());
+    t.register = "a".into();
     t.failed_when = vec!["true".into()];
     t.until = vec!["a.msg is defined".into()];
     t.retries = Some("1".into());
@@ -3742,7 +3746,7 @@ fn retries_r_is_r_plus_one_runs_reporting_r_attempts() {
 #[test]
 fn break_when_reads_the_result_and_fails_on_an_unevaluable_condition() {
     let mut t = task("command");
-    t.register = Some("r".into());
+    t.register = "r".into();
     let item = bare_item();
     let templar = Templar::new(PathBuf::from("."));
     let rc = || TaskResult(vars(json!({"stdout": "2", "changed": false})));
@@ -3753,12 +3757,12 @@ fn break_when_reads_the_result_and_fails_on_an_unevaluable_condition() {
     ] {
         t.break_when = conditions.iter().map(ToString::to_string).collect();
         let mut result = rc();
-        assert_eq!(break_after(&t, &item, &mut result, &templar), breaks);
+        assert_eq!(break_after(&t, &item, &mut result, &[], &templar), breaks);
         assert!(!result.failed(), "{result:?}");
     }
     t.break_when = vec!["nosuch == 1".into()];
     let mut result = rc();
-    assert!(break_after(&t, &item, &mut result, &templar));
+    assert!(break_after(&t, &item, &mut result, &[], &templar));
     assert!(result.failed(), "{result:?}");
     assert!(result.0.contains_key("break_when_result"), "{result:?}");
 }
@@ -3768,7 +3772,7 @@ fn break_when_reads_the_result_and_fails_on_an_unevaluable_condition() {
 #[test]
 fn changed_when_reads_the_attempt_it_judges() {
     let mut t = task("command");
-    t.register = Some("r".into());
+    t.register = "r".into();
     t.retries = Some(json!(3));
     t.delay = Some(json!(0));
     t.until = vec!["r.rc == 0".into()];
@@ -3930,7 +3934,7 @@ async fn a_plugin_s_retries_run_on_the_item_s_time_and_until_reads_the_last_resu
             .concat(),
         );
         let mut t = retried_copy(3);
-        t.register = Some("r".into());
+        t.register = "r".into();
         t.changed_when = vec!["r.attempts > 1".into()];
         let (ran, _) = copy_attempts(&t, copy_args("/tmp/v/attempts"), &mut agent, &mut stop).await;
         let result = ran.expect("the item ran").expect("nothing stopped it");
@@ -4025,7 +4029,7 @@ async fn a_plugin_s_retries_run_on_the_item_s_time_and_until_reads_the_last_resu
             .concat(),
         );
         let mut t = retried_copy(3);
-        t.register = Some("r".into());
+        t.register = "r".into();
         t.until = vec!["r.changed".into()];
         let (ran, lefts) =
             copy_attempts(&t, copy_args("/tmp/v/until"), &mut agent, &mut stop).await;
@@ -4119,7 +4123,7 @@ fn one_host_store() -> VarStore {
 
 fn registered(store: &mut VarStore, value: Value) {
     let mut t = task("ping");
-    t.register = Some("probe".into());
+    t.register = "probe".into();
     let results = vec![(None, TaskResult(vars(value)))];
     record_registered(store, &t, &["h1".to_string()], &results, &[]);
 }
@@ -4145,7 +4149,7 @@ fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
     })));
     let mut store = one_host_store();
     let mut t = task("stat");
-    t.register = Some("s".into());
+    t.register = "s".into();
     record_registered(
         &mut store,
         &t,
@@ -4203,7 +4207,7 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
     };
     let mut store = one_host_store();
     let mut t = task("warn_probe");
-    t.register = Some("w".into());
+    t.register = "w".into();
     let seen =
         |store: &mut VarStore| store.for_host("h1", &crate::vars::Scope::default())["w"].clone();
     let mut results = vec![(None, warned())];
@@ -4231,7 +4235,7 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
     assert_eq!(w["results"][0]["warnings"], json!(["probe warning"]), "{w}");
 
     let mut t = task("pause");
-    t.register = Some("w".into());
+    t.register = "w".into();
     record_registered(
         &mut store,
         &t,

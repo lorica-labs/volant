@@ -54,18 +54,6 @@ pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
                 value,
             ));
         }
-        // Refused rather than ignored: the play would run with arguments nobody validated.
-        let off = match value {
-            Yaml::Value(Scalar::Null | Scalar::Boolean(false)) => true,
-            Yaml::Value(Scalar::String(text)) => text.is_empty(),
-            _ => false,
-        };
-        if key == "validate_argspec" && !off {
-            return Err(located_at_key(
-                "the play keyword 'validate_argspec' is not supported yet".into(),
-                value,
-            ));
-        }
     }
     let host_list = matches!(field(yaml, "hosts"), Some(Yaml::Sequence(_)));
     let host_patterns = match field(yaml, "hosts") {
@@ -170,8 +158,10 @@ pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
         boolean_or_template(yaml, "any_errors_fatal", &mut deferred).map_err(refused)?;
     let ignore_unreachable =
         boolean_or_template(yaml, "ignore_unreachable", &mut deferred).map_err(refused)?;
+    let origin = task_origin(map);
     Ok(Play {
-        origin: task_origin(map),
+        validate_argspec: super::AskedSpec::read(yaml, origin.as_ref())?,
+        origin,
         name,
         hosts,
         host_patterns,

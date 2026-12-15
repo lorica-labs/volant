@@ -75,10 +75,13 @@ fn the_console_reads_its_commands_from_a_pipe() {
         String::from_utf8_lossy(&mine.stdout),
         String::from_utf8_lossy(&theirs.stdout)
     );
-    assert_eq!(
-        String::from_utf8_lossy(&mine.stderr),
-        String::from_utf8_lossy(&theirs.stderr)
-    );
+    // ansible-core 2.22 warns about its own internal collection, by its path on this machine.
+    let said = String::from_utf8_lossy(&theirs.stderr);
+    let said: String = said
+        .split_inclusive('\n')
+        .filter(|line| !line.contains("_protomatter' does not have a MANIFEST.json"))
+        .collect();
+    assert_eq!(String::from_utf8_lossy(&mine.stderr), said);
     let history = std::fs::metadata(a.path().join(".ansible-console_history")).unwrap();
     assert_eq!(history.permissions().mode() & 0o777, 0o600);
 }

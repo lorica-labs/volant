@@ -62,8 +62,13 @@ impl Scan {
         for (name, value) in &task.vars {
             self.define(name, value);
         }
-        if let Some(register) = &task.register {
-            self.define(register, &Value::Null);
+        for name in task.register.names() {
+            self.define(name, &Value::Null);
+        }
+        for projection in task.register.projections() {
+            if let Value::String(text) = &projection.expression {
+                self.expression(text, place);
+            }
         }
         if task.loop_var != "item" {
             self.define(&task.loop_var, &Value::Null);

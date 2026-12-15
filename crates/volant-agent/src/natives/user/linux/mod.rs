@@ -14,8 +14,6 @@ use crate::natives::runtime::{Clock, Stop, py_strip};
 use home::create_home;
 #[cfg(all(test, target_os = "linux"))]
 use home::setting;
-#[cfg(all(test, target_os = "linux"))]
-use request::hostname;
 use request::{Request, SPEC, request};
 
 mod home;

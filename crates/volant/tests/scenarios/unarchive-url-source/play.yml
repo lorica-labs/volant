@@ -1,0 +1,13 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - name: the source is not looked for once creates is there
+      unarchive: {src: "{{ item }}", dest: /tmp, creates: /etc}
+      loop: [gone.tgz, "http://h.example/a.tgz"]
+    - name: a URL with a login
+      unarchive: {src: "http://u:sesame@h.example/a.tgz", dest: /tmp}
+      register: url
+      ignore_errors: true
+    - debug: {var: url}
+    - name: a URL is refused before dest is looked at
+      unarchive: {src: "https://h.example/a.tgz", dest: /nope, creates: /nope}

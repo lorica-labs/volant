@@ -94,6 +94,7 @@ fn assert_like_recording(recording: &str, answer: &Map<String, Value>) {
     }
     let mut ours = crate::modules::module_result(answer.clone()).0;
     ours.remove("status");
+    ours.remove("invocation");
     assert_eq!(Value::Object(ours), Value::Object(want));
 }
 
@@ -159,7 +160,8 @@ fn a_unit_is_left_alone_started_or_reported_like_the_module() {
     }
     {
         let fake = Fake::new("");
-        let answer = fake.answer(json!({"daemon_reload": true})).unwrap();
+        let mut answer = fake.answer(json!({"daemon_reload": true})).unwrap();
+        answer.remove("invocation");
         let mut want: Map<String, Value> = serde_json::from_str(include_str!(
             "../../../../volant/tests/golden/module/systemd-daemon-reload.json"
         ))

@@ -224,7 +224,7 @@ lint: clippy ratchet
     cargo machete
     typos
     actionlint .github/workflows/*.yml
-    zizmor .github/workflows
+    zizmor .github/workflows .github/actions
 
 test:
     cargo nextest run --workspace --no-fail-fast
@@ -834,8 +834,11 @@ corpus name="" runs="3": _corpus-image
     cp target/agents/volant-agent-x86_64-unknown-linux-musl target/agents/volant-agent
     cargo build --release -p volant
 
+    # Waits for what an earlier pass of this run left behind, such as a worker that outlived its
+    # timeout: only this recipe's process group, so another user's run on the machine is not waited for.
+    group="$(ps -o pgid= $$ | tr -d ' ')"
     idle() {
-      while pgrep -x cargo > /dev/null || pgrep -x rustc > /dev/null || pgrep -x cargo-nextest > /dev/null || pgrep -f bin/ansible-playbook > /dev/null; do
+      while pgrep -g "$group" -f 'bin/ansible-playbook|target/release/volant' > /dev/null; do
         sleep 5
       done
       awk '{print "load " $1}' /proc/loadavg
@@ -959,18 +962,23 @@ corpus name="" runs="3": _corpus-image
       fi
     }
 
+    # Each engine starts without the files an entry downloads to `$CORPUS_DIR/downloads` on the
+    # controller, or the second would find those the first left and report fewer changes.
     engine_passes() {
       local engine="$1" status=0
+      rm -rf "$dir/downloads"
       { start_nodes "$engine" "$hosts" && run_pass "$engine" first "$dir/$engine.ini" && run_pass "$engine" second "$dir/$engine.ini"; } || status=1
       drop_nodes "$engine"
       return $status
     }
 
     converged() {
-      [ "$where" = local ] || [ -n "${VOLANT_TARGET_HOST:-}" ] || fail "VOLANT_TARGET_HOST is not set" || return 1
-      local lines=("$VOLANT_TARGET_HOST ansible_host=$VOLANT_TARGET_HOST ansible_python_interpreter=/usr/bin/python3") i engine status=0
-      [ "$where" != local ] || lines=("$local_line")
-      if [ "$where" = local ]; then :; elif [ "$hosts" -gt 1 ]; then
+      local lines=("$local_line") i engine status=0
+      if [ "$where" != local ]; then
+        [ -n "${VOLANT_TARGET_HOST:-}" ] || fail "VOLANT_TARGET_HOST is not set" || return 1
+        lines=("$VOLANT_TARGET_HOST ansible_host=$VOLANT_TARGET_HOST ansible_python_interpreter=/usr/bin/python3")
+      fi
+      if [ "$where" != local ] && [ "$hosts" -gt 1 ]; then
         [ -n "${VOLANT_SECOND_HOST:-}" ] || fail "VOLANT_SECOND_HOST is not set" || return 1
         lines+=("$VOLANT_SECOND_HOST ansible_host=$VOLANT_SECOND_HOST ansible_python_interpreter=/usr/bin/python3")
       fi
@@ -991,6 +999,8 @@ corpus name="" runs="3": _corpus-image
       done
       flock -u 200
       [ "$status" -eq 0 ] || return 1
+      # With no timed pass there is nothing to compare.
+      [ "{{runs}}" -gt 0 ] || return 0
       # Every timed pass must have done the work the first one did, as bench checks.
       local first="$dir/volant-converged-1.log" log n
       for log in "$dir"/volant-converged-[0-9]*.log "$dir"/reference-converged-[0-9]*.log; do

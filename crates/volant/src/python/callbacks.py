@@ -180,10 +180,11 @@ def summaries(data):
 
 
 def task_result(request):
-    from ansible.executor.task_result import _RawTaskResult
+    from ansible._internal._task import HostTaskResult, UnifiedTaskResult
 
     task = TASKS[request["task"]]
-    return _RawTaskResult(host(request["host"]), task, summaries(request["data"]), task.dump_attrs())
+    utr = UnifiedTaskResult.from_action_result_dict(summaries(request["data"]))
+    return HostTaskResult(host=host(request["host"]), task=task, utr=utr)
 
 
 def playbook_start(request):

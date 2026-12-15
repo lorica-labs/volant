@@ -1898,6 +1898,28 @@ def handler_for(action):
     return "ansible.legacy.normal"
 
 
+class ResultInventory:
+    """What an action plugin asks of the inventory (`add_host`, `group_by`): nothing changes here,
+    and the answer is that nothing changed. The controller changes its inventory from the
+    result's `add_host` and `add_group`, and words `changed` from what that did."""
+
+    def add_host(self, host_info):
+        return False
+
+    def add_group(self, host_name, group_info):
+        return False
+
+
+def task_context(task, task_vars):
+    """The `TaskContext` ansible-core 2.22's `TaskExecutor` runs an action plugin in."""
+    from ansible._internal._task import TaskContext
+
+    context = TaskContext.create(task, task_vars, task_vars.get("inventory_hostname"))
+    # A `functools.cached_property`, so set ahead of its first read.
+    context.inventory_rpc_client = ResultInventory()
+    return context
+
+
 def owned_connection(link, context, task, task_vars, templar, kept=None, options=None):
     """The connection plugin `link` names, made as `TaskExecutor._get_connection` and
     `_set_connection_options` make it: loaded with the play context, its become plugin set when
@@ -2450,7 +2472,8 @@ def run_action(ident, request):
                 if action is None:
                     raise AnsibleError("the handler '%s' was not found" % name)
                 try:
-                    result = action.run(task_vars=task_vars)
+                    with task_context(task, task_vars):
+                        result = action.run(task_vars=task_vars)
                     if isinstance(result, dict):
                         # What `TaskExecutor._execute` fills in on a result that came back, and a
                         # key only this helper may set, which the plugin's own data cannot carry.

@@ -196,6 +196,12 @@ pub fn collect(host: &Host, lsb_release: &LsbRelease) -> Result<Map<String, Valu
         return Err("/etc/os-release names neither Debian nor Ubuntu".into());
     }
     put("os_family", Value::from("Debian"));
+    // `get_distribution_cpe_name`: null where the file names none.
+    let cpe = get("cpe_name").filter(|name| !name.is_empty());
+    put(
+        "distribution_cpe_name",
+        cpe.map_or(Value::Null, Value::from),
+    );
     Ok(facts)
 }
 

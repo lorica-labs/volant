@@ -188,7 +188,7 @@ pub(in crate::executor) fn resolve(
     let mut task = step.task.clone();
     let mut out = Resolution::default();
     if let Some(raw) = &waiting.any_errors_fatal {
-        // Validated and not kept: the strategy reads the keyword as written, see
+        // Validated and not kept: the strategy reads the keyword for the whole batch, see
         // [`PlayTask::fails_all`].
         if let Err(err) = boolean_keyword("any_errors_fatal", raw, vars, templar) {
             out.fail(err);

@@ -85,7 +85,7 @@ pub const DEBUGGER_NOTE: &str = "`p` and a line that is not a command evaluate a
 pub const RUN_ONCE_NOTE: &str = "A template is read for each host of the batch, and the first host it is true for runs the task. A template that is true for some hosts and false for others ends the run, where ansible-core also runs the hosts in front of the first. Under `free` and `host_pinned` a template is ignored without the warning a literal gets";
 
 /// The limit of the `any_errors_fatal` rows: a template counts as true.
-pub const ANY_ERRORS_FATAL_NOTE: &str = "A template counts as true whatever it renders to, as ansible-core 2.19 reads it, and the task then fails on a value that is not a boolean";
+pub const ANY_ERRORS_FATAL_NOTE: &str = "When it is a template, its value on the first host of the batch decides for every host, as in ansible-core 2.22, and the task fails on a value that is not a boolean";
 
 /// The limit of the `no_log` rows: a loop hides every item or none.
 pub const NO_LOG_NOTE: &str = "A template is rendered for each host when its task runs, and for each item in a loop, so each item is hidden by its own value";

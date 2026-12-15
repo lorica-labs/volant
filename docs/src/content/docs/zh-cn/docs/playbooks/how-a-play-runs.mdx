@@ -58,7 +58,7 @@ import HostTimeline from '../../../../../components/HostTimeline.astro';
 play 的 `timeout` 是其 task 默认的 `timeout`。`timeout`、`async`、`poll`，以及布尔值的 `become`、`no_log`、`run_once`、`any_errors_fatal`、`ignore_unreachable` 和 `delegate_facts`，都可以是模板。每台主机在运行其 task 时渲染它们，与 `throttle` 一样。其中两个的读法不同：
 
 - `run_once` 模板会依次为批次中的每台主机渲染。第一台渲染结果为真的主机运行这个 task。如果模板在批次内给出不同的答案，运行以退出码 4 结束。在 `free` 和 `host_pinned` 下，模板被忽略，且不会像字面的 `run_once` 那样给出警告。
-- `any_errors_fatal` 模板无论渲染成什么，都按真处理，与 ansible-core 一致。
+- `any_errors_fatal` 模板按批次中的第一台主机渲染，其值对所有主机生效。如果它在另一台主机上渲染出不同的值，会显示一条警告。`'no'` 之类的文本按真处理，无法渲染的模板会以退出码 1 结束运行。这些都与 ansible-core 2.22 一致。
 
 见[关键字参考](/zh-cn/docs/reference/keywords/)。
 

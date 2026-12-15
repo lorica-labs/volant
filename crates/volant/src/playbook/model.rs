@@ -479,18 +479,18 @@ impl PlayTask {
             || self.pauses()
             || self.adds_host()
             || self.fails_all()
+            || self.deferred.any_errors_fatal.is_some()
             || self.meta_once()
     }
 
     /// Whether a failure of this task on one host fails the whole batch. A barrier too: the
     /// hosts meet in front of it and learn together how it ended.
     ///
-    /// A template counts as true whatever it renders to. Measured on ansible-core 2.19.12: the
-    /// linear strategy reads the keyword before it is rendered, so `any_errors_fatal: "{{ x }}"`
-    /// takes the batch down with it for a false `x` too, and the task's own host then renders the
-    /// value and fails on one that is not a boolean.
+    /// A template counts as true until the coordinator has read it for the batch, see
+    /// `Rendering::settle_fatal`.
     pub fn fails_all(&self) -> bool {
-        self.any_errors_fatal == Some(true) || self.deferred.any_errors_fatal.is_some()
+        self.any_errors_fatal
+            .unwrap_or(self.deferred.any_errors_fatal.is_some())
     }
 
     /// Whether an unreachable host stays in the play after this task.

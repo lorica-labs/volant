@@ -58,7 +58,7 @@ Sous ces deux stratégies, comme dans ansible-core, `max_fail_percentage`, `any_
 Le `timeout` d'un play est le `timeout` par défaut de ses tâches. `timeout`, `async`, `poll` et les booléens `become`, `no_log`, `run_once`, `any_errors_fatal`, `ignore_unreachable` et `delegate_facts` peuvent être des modèles. Chaque hôte les rend quand sa tâche s'exécute, comme pour `throttle`. Deux d'entre eux se lisent autrement :
 
 - Un modèle `run_once` est rendu pour chaque hôte du lot à tour de rôle. Le premier hôte pour lequel il est vrai exécute la tâche. Un modèle qui répond différemment dans le lot met fin à l'exécution avec le code 4. Sous `free` et `host_pinned`, le modèle est ignoré, sans l'avertissement qu'un `run_once` littéral déclenche.
-- Un modèle `any_errors_fatal` compte comme vrai quel que soit son rendu, comme dans ansible-core.
+- Un modèle `any_errors_fatal` est lu pour le premier hôte du lot, et sa valeur décide pour tous les hôtes. S'il donne autre chose sur un autre hôte, un avertissement s'affiche. Un texte comme `'no'` compte comme vrai, et un modèle qui ne peut pas être rendu termine l'exécution avec le code 1. Tout cela est comme dans ansible-core 2.22.
 
 Voir la [référence des mots-clés](/fr/docs/reference/keywords/).
 

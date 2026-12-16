@@ -25,7 +25,7 @@ Eine Rolle, die niemand findet, bricht den Lauf mit Exit-Code 1 ab, und die Meld
 
 ## Im Inneren einer Rolle
 
-`defaults/` und `vars/` werden zuerst als Datei gelesen, dann als Verzeichnis: `vars/main.yml`, wenn es existiert, sonst jede Datei von `vars/main/` in Namensreihenfolge. `tasks/`, `handlers/` und `meta/` nehmen eine einzelne Datei und nie ein Verzeichnis. An einem Rolleneintrag wählen `tasks_from`, `vars_from`, `defaults_from` und `handlers_from` eine andere Datei als `main`.
+`defaults/` und `vars/` werden zuerst als Datei gelesen, dann als Verzeichnis: `vars/main.yml`, wenn es existiert, sonst jede Datei von `vars/main/` in Namensreihenfolge. `tasks/`, `handlers/` und `meta/` nehmen eine einzelne Datei und nie ein Verzeichnis. Bei `include_role` und `import_role` wählen `tasks_from`, `vars_from`, `defaults_from` und `handlers_from` eine andere Datei als `main`. An einem Eintrag von `roles:` oder `dependencies:` wählen sie nichts aus, wie in ansible-core 2.22: Die Rolle liest sie als Parameter.
 
 Der Name ist ein Pfad unter dem passenden Verzeichnis, mit oder ohne Endung (`install`, `install.yml`, `sub/install`). Ein Name, der dieses Verzeichnis verlässt, etwa `../../../x` oder ein absoluter Pfad außerhalb davon, bricht den Lauf mit `Failed loading ''...'' for role (name) as it is not inside the expected role path` ab. Volant folgt einem symbolischen Link innerhalb des Verzeichnisses, wohin er auch zeigt, wie ansible-core.
 

@@ -8505,3 +8505,36 @@ fn a_prompt_keeps_what_a_redirected_standard_error_already_held() {
     assert!(text.starts_with("earlier line\n"), "{text:?}");
     assert!(text.contains("Vault password: "), "{text:?}");
 }
+
+/// Measured on ansible-core 2.22.1: a `loop_control.label` that is empty or renders to null shows
+/// the item, and an `included:` line leaves out a label Python holds false.
+#[test]
+fn an_empty_label_shows_the_item_and_an_include_leaves_a_false_one_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = dir.path().join("play.yml");
+    std::fs::write(dir.path().join("inc.yml"), "- meta: noop\n").unwrap();
+    std::fs::write(
+        &book,
+        "- hosts: localhost
+  gather_facts: false
+  vars: {nothing: null}
+  tasks:
+    - {debug: msg=x, loop: [a, 0], loop_control: {label: ''}}
+    - {debug: msg=x, loop: [b], loop_control: {label: '{{ nothing }}'}}
+    - {include_tasks: inc.yml, loop: ['', 0, null, '0']}
+    - {include_tasks: inc.yml, loop: [1], loop_control: {label: ''}}
+    - {include_tasks: inc.yml, loop: [1], loop_control: {label: \"{{ '' }}\"}}
+",
+    )
+    .unwrap();
+    let out = volant(&["playbook", book.to_str().unwrap()]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let labels: Vec<&str> = stdout
+        .lines()
+        .filter(|line| line.starts_with("ok: ") || line.starts_with("included: "))
+        .map(|line| line.split_once(" => (item=").map_or("", |(_, label)| label))
+        .map(|label| label.split(')').next().unwrap())
+        .collect();
+    let want = ["a", "0", "b", "", "", "", "0", "1", ""];
+    assert_eq!(labels, want, "{stdout}");
+}

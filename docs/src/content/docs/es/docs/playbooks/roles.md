@@ -25,7 +25,7 @@ Un rol que nadie encuentra detiene la ejecución con el código de salida 1, y e
 
 ## Dentro de un rol
 
-`defaults/` y `vars/` se leen primero como archivo y después como directorio: `vars/main.yml` si existe, y si no todos los archivos de `vars/main/`, por orden de nombre. `tasks/`, `handlers/` y `meta/` aceptan un solo archivo y nunca un directorio. En la entrada de un rol, `tasks_from`, `vars_from`, `defaults_from` y `handlers_from` eligen un archivo distinto de `main`.
+`defaults/` y `vars/` se leen primero como archivo y después como directorio: `vars/main.yml` si existe, y si no todos los archivos de `vars/main/`, por orden de nombre. `tasks/`, `handlers/` y `meta/` aceptan un solo archivo y nunca un directorio. En `include_role` e `import_role`, `tasks_from`, `vars_from`, `defaults_from` y `handlers_from` eligen un archivo distinto de `main`. En una entrada de `roles:` o `dependencies:` no eligen nada, como en ansible-core 2.22: el rol los lee como parámetros.
 
 El nombre es una ruta dentro del directorio correspondiente, con o sin extensión (`install`, `install.yml`, `sub/install`). Un nombre que sale de ese directorio, como `../../../x` o una ruta absoluta fuera de él, detiene la ejecución con `Failed loading ''...'' for role (name) as it is not inside the expected role path`. Volant sigue un enlace simbólico dentro del directorio adonde apunte, como hace ansible-core.
 

@@ -1,0 +1,54 @@
+- hosts: h1
+  gather_facts: false
+  become: true
+  become_method: sudo
+  become_user: root
+  vars: {ansible_become_exe: /bin/false}
+  tasks:
+    - command: echo one
+      ignore_errors: true
+    - command: echo two
+      ignore_errors: true
+      register: two
+    - debug: {msg: "{{ two.failed }}"}
+    - command: "echo {{ item }}"
+      loop: [a, b, c]
+      when: item != 'b'
+      loop_control: {label: "L{{ item }}"}
+      ignore_errors: "{{ item != 'z' }}"
+      register: l
+    - debug: {msg: "{{ l.results | map(attribute='skipped', default='no') | list }} {{ l.results | map(attribute='failed', default='no') | list }} {{ l.results[0].keys() | list }}"}
+    - command: "echo {{ item }}"
+      loop: [a, b]
+      failed_when: false
+      ignore_errors: true
+    - command: echo r
+      retries: 1
+      delay: 0
+      until: false
+      ignore_errors: true
+    - command: "echo {{ item }}"
+      loop: [a, b]
+      loop_control: {break_when: item == 'a'}
+      ignore_errors: true
+    - copy: {content: x, dest: "/nope/p74{{ item }}"}
+      loop: [a, b]
+      ignore_errors: true
+    - block:
+        - command: "echo {{ item }}"
+          loop: [a, b]
+        - command: echo no
+      rescue:
+        - debug: {msg: "{{ ansible_failed_result.results | length }}"}
+    - command: "echo {{ item }}"
+      loop: [a, b]
+      ignore_errors: "{{ item == 'a' }}"
+    - debug: {msg: never}
+- hosts: h1
+  gather_facts: false
+  become: true
+  vars: {ansible_become_exe: /bin/false}
+  tasks:
+    - command: "echo {{ item }}"
+      loop: [a, b]
+    - debug: {msg: never}

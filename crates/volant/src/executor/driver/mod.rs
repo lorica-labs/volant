@@ -1628,9 +1628,9 @@ pub(super) async fn drive_host(
                     let rescuable = !handlers_only && rescue_target(&c, index).is_some();
                     let task = &step_at(&c, &rendered, index).task;
                     let hold = Hold::new(&plan, &mut permit).with_turn(&mut gate);
-                    let delegate = batch_delegate.as_deref();
+                    let to = batch_delegate.as_deref();
                     let refused = refused::report_refusal(
-                        &driver, &tx, &name, task, &batch, msg, rescuable, delegate, &store, hold,
+                        &driver, task, &mut batch, &msg, &templar, rescuable, to, &store, hold,
                     );
                     let Some(result) = refused.await else {
                         if let Some(step) = undecided.take() {

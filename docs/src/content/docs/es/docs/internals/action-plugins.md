@@ -1,5 +1,5 @@
 ---
-sourceHash: 85ba6ca1fe44
+sourceHash: 5ea91887c269
 title: Plugins de acción
 description: Cómo Volant ejecuta los módulos que ansible-core ejecuta mediante un plugin de acción en el controlador, en Rust o en el bridge de Python.
 ---

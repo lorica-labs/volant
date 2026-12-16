@@ -109,6 +109,8 @@ fn run(
         .current_dir(dir)
         .env("VOLANT_PYTHON", &python)
         .env("NO_COLOR", "1")
+        // A warning of `cryptography` would precede the JSON a failed connection process writes.
+        .env("PYTHONWARNINGS", "ignore")
         .env("ANSIBLE_PERSISTENT_CONTROL_PATH_DIR", dir.join("pc"))
         .env("ANSIBLE_LOCAL_TEMP", dir.join("tmp"))
         .envs(env.iter().copied())

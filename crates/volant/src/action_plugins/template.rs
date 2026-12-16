@@ -63,7 +63,7 @@ pub(super) fn start(ctx: Context<'_>) -> Box<dyn Plugin> {
     match rendered(&ctx, &mut lookup_in) {
         Ok(of) => copy_bytes(of),
         Err(msg) => match lookup_in {
-            Some(file) => failing_with(lookup_failure(&msg, &file)),
+            Some((file, line)) => failing_with(lookup_failure(&msg, &file, line)),
             // Refused by the plugin itself: `msg` as it is, a block with no `Action failed: `.
             None if raised_by(&msg) => failing_with(super::unarchive::raised(msg)),
             // A `src` nowhere on the controller among them, since ansible-core 2.22: `Task
@@ -80,13 +80,17 @@ fn raised_by(msg: &str) -> bool {
 
 /// A lookup, filter or test that failed while the template rendered: the plugin raised it from inside the
 /// action, so the task says `Task failed: ` and the sentence, `changed: false`, and the error
-/// block chains the sentence again at the template file.
-fn lookup_failure(text: &str, file: &Path) -> TaskResult {
-    let at = crate::playbook::Origin {
-        path: file.display().to_string().into(),
-        line: 0,
-        col: 0,
-    };
+/// block chains the sentence again at `line` of the template file, or at the file when it is `0`.
+fn lookup_failure(text: &str, file: &Path, line: usize) -> TaskResult {
+    // A variable the file reads, or a file a lookup in it renders, has its own place.
+    let at = crate::template::inner_origin(text)
+        .flatten()
+        .filter(|_| text.starts_with("Syntax error in template"))
+        .unwrap_or_else(|| crate::playbook::Origin {
+            path: file.display().to_string().into(),
+            line,
+            col: 0,
+        });
     // A plugin that failed on an exception of its own has causes behind its sentence.
     let (head, behind) = crate::bridge::split_failure(text);
     let mut chain = vec![crate::render::cause(&head, Some(&at), None)];
@@ -218,7 +222,7 @@ fn output_bytes(out: String, encoding: Option<&str>) -> Result<Vec<u8>, String> 
 }
 
 /// The rendered template and the arguments `copy` gets, or the task's failure.
-fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf, String> {
+fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<(PathBuf, usize)>) -> Result<CopyOf, String> {
     let args = ctx.args;
     // The reference's checks, in its order and in its words.
     if string_arg(args, "state").is_some() {
@@ -294,8 +298,9 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
                 || crate::template::is_not_found(&err.0)
                 || err.is_undefined()
                 || err.0.starts_with("Syntax error in template")
+                || err.0.starts_with("Error rendering template: ")
             {
-                *lookup_in = Some(found.clone());
+                *lookup_in = Some((found.clone(), crate::template::failed_line()));
                 err.0
             } else {
                 format!("could not render {src}: {err}")

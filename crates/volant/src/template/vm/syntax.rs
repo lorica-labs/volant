@@ -9,6 +9,8 @@ use std::cell::Cell;
 
 use minijinja::ErrorKind;
 
+use crate::template::file::Syntax;
+
 thread_local! {
     /// Set while a template that is one `{{ }}` is evaluated as the expression inside it: its
     /// errors are a template's, and its positions count from `offset` in the template.
@@ -64,12 +66,12 @@ fn awaited(block: &str) -> Option<&'static str> {
     })
 }
 
-/// The innermost block left open in `text`, and whether its `else` was read, for a `for`.
-fn innermost(text: &str) -> Option<(String, bool)> {
+/// The blocks left open in `text`, outermost first, each with whether its `else` was read.
+fn blocks(text: &str, syntax: &Syntax) -> Vec<(String, bool)> {
     let mut open: Vec<(String, bool)> = Vec::new();
     let mut rest = text;
-    while let Some(at) = rest.find("{%") {
-        rest = &rest[at + 2..];
+    while let Some(at) = rest.find(&syntax.block_start) {
+        rest = &rest[at + syntax.block_start.len()..];
         let body = rest.trim_start_matches(['-', '+']).trim_start();
         let name: String = body
             .chars()
@@ -78,7 +80,7 @@ fn innermost(text: &str) -> Option<(String, bool)> {
         match name.as_str() {
             "set" => {
                 // Only `{% set x %}` opens a block; `{% set x = 1 %}` does not.
-                let tag = body.split("%}").next().unwrap_or_default();
+                let tag = body.split(&syntax.block_end).next().unwrap_or_default();
                 if !tag.contains('=') {
                     open.push((name, false));
                 }
@@ -95,24 +97,32 @@ fn innermost(text: &str) -> Option<(String, bool)> {
             _ => {}
         }
     }
-    open.pop()
+    open
 }
 
 /// `Jinja was looking for ...`, for the block open in `text`.
-fn looking_for(text: &str) -> String {
-    match innermost(text) {
-        Some((block, after_else)) => {
-            let tags = if block == "for" && after_else {
-                "'endfor'"
-            } else {
-                awaited(&block).unwrap_or_default()
-            };
-            format!(
-                " Jinja was looking for the following tags: {tags}. The innermost block that needs to be closed is '{block}'."
-            )
-        }
-        None => String::new(),
-    }
+/// `unknown` is the tag it met instead, which an outer block may be waiting for.
+fn looking_for(text: &str, unknown: Option<&str>, syntax: &Syntax) -> String {
+    let mut open = blocks(text, syntax);
+    let Some((block, after_else)) = open.pop() else {
+        return String::new();
+    };
+    let waits = |block: &str, after_else| match block {
+        "for" if after_else => "'endfor'",
+        "if" if after_else => "'endif'",
+        _ => awaited(block).unwrap_or_default(),
+    };
+    let tags = waits(&block, after_else);
+    let nested = unknown.is_some_and(|tag| {
+        let tag = format!("'{tag}'");
+        open.iter().any(|(b, e)| waits(b, *e).contains(&tag))
+    });
+    let met = if nested {
+        "You probably made a nesting mistake. Jinja is expecting this tag, but currently looking for"
+    } else {
+        "Jinja was looking for the following tags:"
+    };
+    format!(" {met} {tags}. The innermost block that needs to be closed is '{block}'.")
 }
 
 /// The closing bracket of the innermost bracket left open in `expr`.
@@ -149,17 +159,78 @@ fn bracket_said(before: &str, got: char) -> Option<String> {
     }
 }
 
-/// The text of the `{{` block of `source` that byte `at` stands in, up to `at`.
-fn block_before(source: &str, at: usize) -> &str {
+/// The text of the tag of `source` that byte `at` stands in, up to `at`.
+fn block_before<'a>(source: &'a str, at: usize, syntax: &Syntax) -> &'a str {
     let before = source.get(..at).unwrap_or(source);
-    before
-        .rfind("{{")
-        .map_or(before, |open| &before[open + 2..])
+    [&syntax.variable_start, &syntax.block_start]
+        .into_iter()
+        .filter_map(|start| before.rfind(start).map(|open| open + start.len()))
+        .max()
+        .map_or(before, |open| &before[open..])
 }
 
-/// The token of `source` that starts at byte `at`, as Jinja names it in `got '...'`.
+/// Whether the tag whose text up to its end is `tag` ends where Jinja reads a whole tuple, which
+/// it words apart from an expression cut short: `{% if %}`, `{% for x in %}`, `{% set x = %}`.
+fn wants_tuple(tag: &str) -> bool {
+    let tag = tag.trim_matches(['-', '+', ' ', '\t', '\n']);
+    matches!(tag, "if" | "elif" | "for" | "print")
+        || (tag.starts_with("for ") && tag.ends_with(" in"))
+        || (tag.starts_with("set ") && tag.ends_with('=') && tag.matches('=').count() == 1)
+}
+
+/// What Jinja calls the token minijinja names `got`, which starts at byte `at` of `source`.
+fn token_named(got: &str, source: &str, at: usize) -> Option<String> {
+    Some(match got {
+        "identifier" => token_at(source, at),
+        "integer" | "float" | "string" => got.to_string(),
+        "end of block" => "end of statement block".to_string(),
+        "end of variable block" => "end of print statement".to_string(),
+        "assignment operator" => "=".to_string(),
+        _ => got.strip_prefix('`')?.strip_suffix('`')?.to_string(),
+    })
+}
+
+/// `expected token ..., got ...` for `detail`, a sentence of minijinja's that names both.
+fn expected_token(detail: &str, source: &str, at: usize, tag: &str) -> Option<String> {
+    let unexpected = detail.strip_prefix("unexpected ")?;
+    let Some((got, want)) = unexpected.split_once(", expected ") else {
+        return Some(format!(
+            "unexpected '{}'",
+            token_named(unexpected, source, at)?
+        ));
+    };
+    let got = token_named(got, source, at)?;
+    let want = match want {
+        "identifier" => "name".to_string(),
+        "assignment operator" if tag.trim_start().starts_with("with") => "=".to_string(),
+        // Jinja reads `{% set x %}` as a block that this tag opens.
+        "assignment operator" => "end of statement block".to_string(),
+        "in" | "as" | "import" => want.to_string(),
+        want => token_named(want, source, at)?,
+    };
+    Some(format!("expected token '{want}', got '{got}'"))
+}
+
+/// The token of `source` that starts at byte `at`, as Jinja names it in `got '...'`: a number or a
+/// string by its type, any other by its text.
 fn token_at(source: &str, at: usize) -> String {
     let rest = source.get(at..).unwrap_or_default().trim_start();
+    if rest.starts_with(['"', '\'']) {
+        return "string".into();
+    }
+    if rest.starts_with(|c: char| c.is_ascii_digit()) {
+        let float = rest
+            .trim_start_matches(|c: char| c.is_ascii_digit() || c == '_')
+            .strip_prefix('.')
+            .is_some_and(|after| after.starts_with(|c: char| c.is_ascii_digit()));
+        return if float { "float" } else { "integer" }.into();
+    }
+    if let Some(operator) = ["==", "!=", ">=", "<=", "**", "//"]
+        .into_iter()
+        .find(|operator| rest.starts_with(operator))
+    {
+        return operator.into();
+    }
     let word: String = rest
         .chars()
         .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
@@ -171,38 +242,114 @@ fn token_at(source: &str, at: usize) -> String {
     }
 }
 
+/// Where in `source` the string, the comment or the `raw` block starts that `detail` says never
+/// ends: Jinja stops there, and minijinja at the end of the text.
+fn never_closed(detail: &str, source: &str, syntax: &Syntax) -> Option<usize> {
+    match detail {
+        "unexpected end of comment" => source.rfind(&syntax.comment_start),
+        "unexpected end of raw block" => source
+            .rmatch_indices(&syntax.block_start)
+            .find(|(at, start)| {
+                source[at + start.len()..]
+                    .trim_start_matches(['-', '+', ' '])
+                    .starts_with("raw")
+            })
+            .map(|(at, _)| at),
+        "unexpected end of string" => {
+            let text = block_before(source, source.len(), syntax);
+            let from = source.len() - text.len();
+            let mut open: Option<(usize, char)> = None;
+            let mut escaped = false;
+            for (at, c) in text.char_indices() {
+                match open {
+                    Some(_) if escaped => escaped = false,
+                    Some(_) if c == '\\' => escaped = true,
+                    Some((_, quote)) if c == quote => open = None,
+                    None if matches!(c, '"' | '\'') => open = Some((from + at, c)),
+                    _ => {}
+                }
+            }
+            open.map(|(at, _)| at)
+        }
+        _ => None,
+    }
+}
+
 /// Jinja's sentence for `err`, raised compiling `source`, with its prefix; `None` when it is no
 /// syntax error, or one this module does not word.
 pub(in crate::template) fn jinja(err: &minijinja::Error, source: &str) -> Option<String> {
+    let offset = TEMPLATE.get();
+    let template = offset.is_some() || ["{{", "{%", "{#"].iter().any(|s| source.contains(s));
+    let said = sentence(err, source, offset, &Syntax::default())?;
+    // The text itself failed, and nothing inside it.
+    crate::template::written::set_inner(None);
+    let kind = if template { "template" } else { "expression" };
+    Some(format!("Syntax error in {kind}: {said}"))
+}
+
+/// [`jinja`] for the text of a template file, whose delimiters are `syntax`, and the line Jinja
+/// names. A syntax error this module does not word keeps minijinja's sentence.
+pub(in crate::template) fn in_file(
+    err: &minijinja::Error,
+    source: &str,
+    syntax: &Syntax,
+) -> Option<(String, usize)> {
+    if err.kind() != ErrorKind::SyntaxError {
+        return None;
+    }
+    let line = err
+        .detail()
+        .and_then(|detail| never_closed(detail, source, syntax))
+        .map(|at| source[..at].matches('\n').count() + 1)
+        .or(err.line())
+        .unwrap_or(0);
+    let said = sentence(err, source, None, syntax)
+        .or_else(|| err.detail().map(str::to_string))
+        .unwrap_or_default();
+    Some((format!("Syntax error in template: {said}"), line))
+}
+
+/// What [`jinja`] says behind its prefix. `offset` is set for a template that is one expression.
+#[expect(clippy::too_many_lines)]
+fn sentence(
+    err: &minijinja::Error,
+    source: &str,
+    offset: Option<usize>,
+    syntax: &Syntax,
+) -> Option<String> {
     if err.kind() != ErrorKind::SyntaxError {
         return None;
     }
     let detail = err.detail()?;
-    let offset = TEMPLATE.get();
-    let template = offset.is_some() || source.contains("{{") || source.contains("{%");
+    let tag = |at| block_before(source, at, syntax);
     let start = err.range().map_or(source.len(), |r| r.start);
     let expected = detail.strip_prefix("unexpected end of input, expected ");
     let said = match (detail, expected, offset) {
         // A template that is one expression, evaluated as that expression: its end of input is
         // the `}}` that closes it.
+        (_, Some("expression"), Some(_)) if source.trim().is_empty() => {
+            "Expected an expression, got 'end of print statement'".to_string()
+        }
         (_, Some("expression"), Some(_)) => bracket_said(source, '}')
             .unwrap_or_else(|| "unexpected 'end of print statement'".to_string()),
         (_, Some("identifier"), Some(_)) => {
             "expected token 'name', got 'end of print statement'".to_string()
         }
-        (_, Some(close), Some(_)) if close.starts_with('`') => {
-            format!("unexpected '}}', expected '{}'", closing(source))
-        }
+        (_, Some(close), Some(_)) if close.starts_with('`') => bracket_said(source, '}')
+            .unwrap_or_else(|| format!("unexpected '}}', expected '{}'", closing(source))),
         ("unexpected input after expression", _, Some(_)) => format!(
             "expected token 'end of print statement', got '{}'",
             token_at(source, start)
         ),
         // A whole template. Jinja's lexer reads the `}}` of a block with a bracket left open as
         // two `}`, the first of them unexpected.
-        ("unexpected end of variable block", _, None) => {
-            bracket_said(block_before(source, start), '}')
-                .unwrap_or_else(|| "unexpected 'end of print statement'".to_string())
+        ("unexpected end of variable block", _, None)
+            if tag(start).trim().is_empty() && source.contains(&syntax.variable_start) =>
+        {
+            "Expected an expression, got 'end of print statement'".to_string()
         }
+        ("unexpected end of variable block", _, None) => bracket_said(tag(start), '}')
+            .unwrap_or_else(|| "unexpected 'end of print statement'".to_string()),
         // A token where another one was due: `{{ {{ 1 }} }}` reads a dict whose key is a
         // dict that wants its `:`.
         _ if let Some((got, want)) = detail
@@ -224,9 +371,13 @@ pub(in crate::template) fn jinja(err: &minijinja::Error, source: &str) -> Option
                 let before = if offset.is_some() {
                     source.get(..start).unwrap_or(source)
                 } else {
-                    block_before(source, start)
+                    tag(start)
                 };
-                bracket_said(before, got)
+                bracket_said(before, got).or_else(|| {
+                    // Nothing is open: Jinja's lexer stops at the bracket.
+                    (offset.is_none() && left_open(before).is_none())
+                        .then(|| format!("unexpected '{got}'"))
+                })
             }) =>
         {
             said
@@ -244,17 +395,51 @@ pub(in crate::template) fn jinja(err: &minijinja::Error, source: &str) -> Option
         (_, Some("end of variable block"), None) => {
             "unexpected end of template, expected 'end of print statement'.".to_string()
         }
+        _ if detail.ends_with(", expected identifier or integer") => {
+            "expected name or number".to_string()
+        }
+        ("non-keyword arg after keyword arg", _, _) => {
+            "invalid syntax for function call expression".to_string()
+        }
+        _ if detail.starts_with("expected call expression in call block")
+            && tag(start).trim_start().starts_with("do") =>
+        {
+            format!(
+                "Encountered unknown tag 'do'.{}",
+                looking_for(source.get(..start).unwrap_or(source), None, syntax)
+            )
+        }
+        _ if detail.ends_with(", expected statement") => "tag name expected".to_string(),
         // A tag that ends where an expression was due: `{% if %}`.
-        ("unexpected end of block", _, None) => {
+        _ if offset.is_none()
+            && detail.starts_with("unexpected end of block")
+            && wants_tuple(tag(start)) =>
+        {
             "Expected an expression, got 'end of statement block'".to_string()
         }
-        (_, Some("end of block"), None) => {
-            format!("Unexpected end of template.{}", looking_for(source))
+        ("unexpected end of block", _, None) => "unexpected 'end of statement block'".to_string(),
+        ("expected a filter", _, None) => {
+            "expected token 'name', got 'end of statement block'".to_string()
         }
-        _ if detail.starts_with("unknown statement ") => format!(
-            "Encountered unknown tag '{}'.{}",
-            &detail["unknown statement ".len()..],
-            looking_for(source.get(..start).unwrap_or(source))
+        ("unexpected end of comment", _, None) => "Missing end of comment tag".to_string(),
+        ("unexpected end of raw block", _, None) => "Missing end of raw directive".to_string(),
+        // The tag itself is left open.
+        (_, Some("end of block"), None)
+            if [&syntax.block_end, &syntax.variable_end]
+                .iter()
+                .all(|end| !tag(source.len()).contains(*end)) =>
+        {
+            "unexpected end of template, expected 'end of statement block'.".to_string()
+        }
+        (_, Some("end of block"), None) => {
+            format!(
+                "Unexpected end of template.{}",
+                looking_for(source, None, syntax)
+            )
+        }
+        _ if let Some(unknown) = detail.strip_prefix("unknown statement ") => format!(
+            "Encountered unknown tag '{unknown}'.{}",
+            looking_for(source.get(..start).unwrap_or(source), Some(unknown), syntax)
         ),
         // An expression.
         (_, Some("expression"), None) => "unexpected 'end of template'".to_string(),
@@ -269,8 +454,14 @@ pub(in crate::template) fn jinja(err: &minijinja::Error, source: &str) -> Option
             let c = source.get(start..).and_then(|s| s.chars().next())?;
             format!("unexpected char '{c}' at {at}")
         }
-        _ => return None,
+        // Jinja's lexer reads no string there, and stops at its quote.
+        ("unexpected end of string", _, _) => {
+            let quote = never_closed(detail, source, syntax)?;
+            let c = source[quote..].chars().next()?;
+            let at = source[..quote].chars().count() + offset.unwrap_or(0);
+            format!("unexpected char '{c}' at {at}")
+        }
+        _ => expected_token(detail, source, start, tag(start))?,
     };
-    let kind = if template { "template" } else { "expression" };
-    Some(format!("Syntax error in {kind}: {said}"))
+    Some(said)
 }

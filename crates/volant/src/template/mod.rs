@@ -73,6 +73,7 @@ use vm::{as_expression, as_template, convert_error, inline_conditional, jinja_sy
 
 pub(crate) use bridged::{UNRENDERED, is_plugin_failure};
 pub use bridged::{bridged_name, not_sent_reason};
+pub(crate) use file::failed_line;
 pub use file::{FileRender, Syntax};
 pub use lookups::supported as lookup_supported;
 

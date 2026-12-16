@@ -101,15 +101,22 @@ pub(super) fn render_template(
     {
         super::super::include::note_asked_in(&e.0, path);
     }
-    // A read in the file that found nothing is a link of its own, at the file.
+    // A read in the file that found nothing is a link of its own, at the file, and so is a
+    // failure of the render itself, at its line. A syntax error with no line is a variable's,
+    // which has its own place.
+    let line = crate::template::failed_line();
     if let Err(e) = &out
-        && names_missing(e)
+        && (names_missing(e)
+            || line > 0
+            || (e.0.starts_with("Error rendering template: ")
+                && !crate::template::is_not_found(&e.0)
+                && crate::template::written::inner_origin(&e.0).is_none()))
     {
         super::super::written::set_inner(Some((
             e.0.clone(),
             Some(crate::playbook::Origin {
                 path: path.display().to_string().into(),
-                line: 0,
+                line,
                 col: 0,
             }),
         )));
@@ -219,9 +226,13 @@ pub(super) fn lookup_error(name: &str, e: &TemplateError) -> Error {
     if names_missing(e) {
         return crate::template::bridged::raise(e.0.clone());
     }
-    // An include the file asked for and the loader did not find is the render's own error, not
-    // the lookup's: the reference words it as it is.
-    if crate::template::is_not_found(&e.0) {
+    // A syntax error of the file, an include the loader did not find or another plugin's failure
+    // is not this lookup's: the reference words it as it is.
+    if crate::template::is_not_found(&e.0)
+        || (e.0.starts_with("The ") && crate::template::is_plugin_failure(&e.0))
+        || e.0.starts_with("Syntax error in template: ")
+        || e.0.starts_with("Error rendering template: ")
+    {
         return crate::template::bridged::raise(e.0.clone());
     }
     if e.is_undefined() {

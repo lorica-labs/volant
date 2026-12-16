@@ -32,7 +32,7 @@ fn the_default_skeleton_is_ansible_cores() {
     assert!(read("galaxy.yml").contains("\nnamespace: ns_x\n"));
     assert!(read("galaxy.yml").contains("\nname: name_y\n"));
     assert!(read("plugins/README.md").ends_with(
-        "[Working With Plugins](https://docs.ansible.com/ansible-core/2.19/plugins/plugins.html).\n"
+        "[Working With Plugins](https://docs.ansible.com/ansible-core/2.22/plugins/plugins.html).\n"
     ));
     assert!(read("meta/runtime.yml").starts_with("#SPDX-License-Identifier: MIT-0\n---\n"));
     for empty in ["docs", "roles"] {

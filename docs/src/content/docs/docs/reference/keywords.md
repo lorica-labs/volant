@@ -1,11 +1,11 @@
 ---
 title: Keywords
-description: Every play, block and task keyword ansible-core 2.19 knows, and what Volant does with each one.
+description: Every play, block and task keyword ansible-core 2.22 knows, and what Volant does with each one.
 ---
 
 <!-- Generated from crates/volant/src/keywords.rs by `just docs-keywords`. Do not edit by hand. -->
 
-Volant loads a playbook against the whole ansible-core 2.19 grammar, so it parses here as it parses under Ansible. What this release does not support yet is named before the run starts, never accepted and then ignored. Each keyword has a status for each place it can be written.
+Volant loads a playbook against the whole ansible-core 2.22 grammar, so it parses here as it parses under Ansible. What this release does not support yet is named before the run starts, never accepted and then ignored. Each keyword has a status for each place it can be written.
 
 <ul class="kw-legend not-content">
 <li><span class="kw kw-runs">runs</span><span>Volant honors it, or names the one value it does not support yet.</span></li>

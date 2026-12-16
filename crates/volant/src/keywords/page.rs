@@ -60,10 +60,10 @@ pub fn documentation() -> String {
 /// The page, given the keywords that run with a gap and the sentence naming each gap.
 pub(super) fn render(partial: &[(&str, &str)]) -> String {
     let mut out = String::from(
-        "---\ntitle: Keywords\ndescription: Every play, block and task keyword ansible-core 2.19 \
+        "---\ntitle: Keywords\ndescription: Every play, block and task keyword ansible-core 2.22 \
          knows, and what Volant does with each one.\n---\n\n<!-- Generated from \
          crates/volant/src/keywords.rs by `just docs-keywords`. Do not edit by hand. -->\n\n\
-         Volant loads a playbook against the whole ansible-core 2.19 grammar, so it parses here \
+         Volant loads a playbook against the whole ansible-core 2.22 grammar, so it parses here \
          as it parses under Ansible. What this release does not support yet is named before the \
          run starts, never accepted and then ignored. Each keyword has a status for each place it \
          can be written.\n\n\

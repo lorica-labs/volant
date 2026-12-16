@@ -49,10 +49,10 @@ fn a_changed_file_refuses_the_replay() {
 }
 
 #[rstest::rstest]
-#[case("2.19.12", true)]
-#[case("2.19.0", true)]
-#[case("2.20.1", false)]
-#[case("2.1.9", false)]
-fn only_the_2_19_series_is_in_profile(#[case] version: &str, #[case] expected: bool) {
-    assert_eq!(in_profile(version), expected);
+#[case("2.22.1", true)]
+#[case("2.22.0", true)]
+#[case("2.19.12", false)]
+#[case("2.2.9", false)]
+fn only_the_2_22_series_is_in_profile(#[case] version: &str, #[case] expected: bool) {
+    assert_eq!(crate::runtime::in_series(version), expected);
 }

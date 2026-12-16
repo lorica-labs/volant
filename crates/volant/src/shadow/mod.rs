@@ -83,11 +83,12 @@ fn replay(path: &Path, json: bool, ledger: Option<&Path>) -> i32 {
         }
     };
     let header = &recording.header;
-    if !in_profile(&header.ansible_core) {
+    if !crate::runtime::in_series(&header.ansible_core) {
         eprintln!(
-            "[WARNING]: the recording is of ansible-core {}, outside the 2.19 series Volant \
+            "[WARNING]: the recording is of ansible-core {}, outside the {} series Volant \
              follows: the replay is out-of-profile",
-            header.ansible_core
+            header.ansible_core,
+            crate::runtime::core_series()
         );
     }
     if recording.truncated {
@@ -142,7 +143,7 @@ fn ledger_line(
                 .collect()
         })
         .unwrap_or_default();
-    let verdict = if !in_profile(&header.ansible_core) {
+    let verdict = if !crate::runtime::in_series(&header.ansible_core) {
         "out-of-profile"
     } else if report.divergences.is_empty() && !report.truncated {
         "clean"
@@ -201,11 +202,6 @@ fn status(json: bool, require_ready: bool, ledger: Option<&Path>) -> i32 {
     }
     let ready = !rows.is_empty() && rows.iter().all(|r| r.verdict == "ready");
     i32::from(require_ready && !ready)
-}
-
-/// Whether a recording of ansible-core `version` is one Volant follows.
-fn in_profile(version: &str) -> bool {
-    version.starts_with("2.19.")
 }
 
 /// Refuses a recording whose playbooks, inventory files or extra-vars files differ in `dir`

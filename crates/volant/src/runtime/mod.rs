@@ -19,21 +19,30 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// What a refusal to manage the runtime tells the user to do instead.
-pub(crate) const INSTEAD: &str =
-    "set VOLANT_PYTHON to an interpreter that has ansible-core 2.19.12";
+pub(crate) const INSTEAD: &str = "set VOLANT_PYTHON to an interpreter that has ansible-core 2.22.1";
+
+/// The ansible-core series Volant follows, `2.22`: the one of the version it pins.
+pub(crate) fn core_series() -> String {
+    let pinned = crate::vars::ansible_version();
+    format!("{}.{}", pinned["major"], pinned["minor"])
+}
+
+/// Whether ansible-core `version` is of the series Volant follows.
+pub(crate) fn in_series(version: &str) -> bool {
+    version
+        .strip_prefix(&core_series())
+        .is_some_and(|patch| patch.starts_with('.'))
+}
 
 /// The refusal of `python`, whose ansible-core is `found`, when that is outside the series of
 /// the ansible-core Volant pins; `None` within it. Later series rename what the helper calls, so
 /// it stops here, before the first task, instead of failing each one with a traceback.
 pub(crate) fn unsupported_core(python: &str, found: &str) -> Option<String> {
-    let pinned = crate::vars::ansible_version();
-    let series = format!("{}.{}", pinned["major"], pinned["minor"]);
-    if found
-        .strip_prefix(&series)
-        .is_some_and(|rest| rest.starts_with('.'))
-    {
+    if in_series(found) {
         return None;
     }
+    let pinned = crate::vars::ansible_version();
+    let series = core_series();
     let way = if std::env::var_os("VOLANT_PYTHON").is_some() {
         "unset VOLANT_PYTHON and set VOLANT_RUNTIME=managed"
     } else {

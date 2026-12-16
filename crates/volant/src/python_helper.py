@@ -201,6 +201,10 @@ def scan_once():
         kept_init(getattr(module_common, name))
 
 
+# What the controller answers for a module it carries no payload for (`bridged/asks.rs`).
+NOT_CARRIED = "\x00not carried"
+
+
 class ShippedAsItself(RuntimeError):
     """A module ansible-core builds with no zip: one in another language that reads its arguments
     from the file named on its command line (`WANT_JSON`), a compiled `binary` one that reads them
@@ -1608,12 +1612,16 @@ def shim():
         # `tmp` and `delete_remote_tmp` are ignored as ansible-core ignores them; `persist_files`
         # and `task_vars` shape the module's upload and interpreter, which the controller owns.
         name = self._task.action if module_name is None else module_name
-        if shipped_as_itself(name):
-            # Copied with its arguments file and run over the link, by ansible-core's own code.
+
+        def over_link():
+            # Copied to the host and run over the link, by ansible-core's own code.
             return original[0](
                 self, module_name, module_args, tmp, task_vars, persist_files,
                 delete_remote_tmp, wrap_async, ignore_unknown_opts,
             )
+
+        if shipped_as_itself(name):
+            return over_link()
         args = plain(self._task.args if module_args is None else module_args)
         # What `_update_module_args` adds: the name the module's own messages call it by.
         args = dict(args, _ansible_module_name=name)
@@ -1631,7 +1639,10 @@ def shim():
             # with the job's first status, and the plugin polls `async_status` as it would the
             # reference's `async_wrapper`.
             fields["job"] = int(self._task.async_val or 0)
-        result = answered(self._connection._ask("module", **fields))
+        reply = self._connection._ask("module", **fields)
+        if reply.get("error") == NOT_CARRIED:
+            return over_link()
+        result = answered(reply)
         if not isinstance(result, dict):
             raise AnsibleError("the controller answered the module %s with %r" % (name, result))
         # As `_parse_returned_data` reads a module's output: what the module wrote as a tagged

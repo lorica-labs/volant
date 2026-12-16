@@ -3,13 +3,13 @@ title: The pre-flight check
 description: How the check that names what this release does not support yet works, when it runs and how it differs from ansible-core.
 ---
 
-Volant reads the whole ansible-core 2.19 grammar, so a playbook parses here as it parses under Ansible. A second check, the pre-flight, then looks for everything the loader accepted and this release does not support yet. If it finds any, it names each one and stops the run before the first connection, before any banner and before any recap.
+Volant reads the whole ansible-core 2.22 grammar, so a playbook parses here as it parses under Ansible. A second check, the pre-flight, then looks for everything the loader accepted and this release does not support yet. If it finds any, it names each one and stops the run before the first connection, before any banner and before any recap.
 
 Without it, a keyword that slipped past both checks would be ignored in silence, and the run would report success after skipping what you asked for.
 
 ```mermaid
 flowchart TB
-  L[load the playbook, full 2.19 grammar] --> P1[pre-flight on the playbook as written]
+  L[load the playbook, full 2.22 grammar] --> P1[pre-flight on the playbook as written]
   P1 --> C[compile roles and imports]
   C --> P2[pre-flight on the compiled steps]
   P2 --> R[connect and run]

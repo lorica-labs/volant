@@ -1,5 +1,5 @@
 ---
-sourceHash: 2b9b652f0234
+sourceHash: 124ae79cb287
 title: volant shadow
 description: Reproducir una ejecución que ansible-playbook grabó, sin contactar ningún host, y ver qué habría hecho Volant de otra manera.
 ---
@@ -33,7 +33,7 @@ La grabación nombra los archivos que leyó la ejecución. Cada uno se busca des
 - un playbook o un archivo de inventario difiere del grabado (`site.yml changed since the recording`);
 - ha cambiado un archivo que nombra un argumento `-e @archivo`.
 
-Una grabación de un ansible-core fuera de la serie 2.19 se reproduce con un aviso `out-of-profile`. Una grabación cortada por una ejecución interrumpida se reproduce hasta su última línea completa, y los hosts se detienen donde ella termina.
+Una grabación de un ansible-core fuera de la serie 2.22 se reproduce con un aviso `out-of-profile`. Una grabación cortada por una ejecución interrumpida se reproduce hasta su última línea completa, y los hosts se detienen donde ella termina.
 
 ## Qué ejecuta la reproducción
 
@@ -87,7 +87,7 @@ La última línea es el resumen:
 {"summary":{"compared":23,"hosts":2,"divergences":{"judgment":1},"not_compared":{"no_log":2},"arguments_not_compared":{"no_log":2,"not_recorded":8},"truncated":false}}
 ```
 
-Los motivos de `not_compared` son `after_flow` (tras una divergencia `flow` en ese host), `no_log` (comparada solo por el estado) y `unknown: <motivo>` (un elemento de bucle desconocido). Los motivos de `arguments_not_compared` son `no_log`, `not_recorded` (ansible-core no pasó ningún `invocation` al callback, como ocurre con `debug`, o como hace ansible-core 2.21 con todas las tareas) `controller` (Volant ejecutó la tarea en el controlador y no envió nada) y `unknown: <motivo>`, contado por argumento.
+Los motivos de `not_compared` son `after_flow` (tras una divergencia `flow` en ese host), `no_log` (comparada solo por el estado) y `unknown: <motivo>` (un elemento de bucle desconocido). Los motivos de `arguments_not_compared` son `no_log`, `not_recorded` (ansible-core no pasó ningún `invocation` al callback, como ocurre con `debug`, o con todas las tareas si ansible-core 2.21 o posterior grabó sin `inject_invocation`), `controller` (Volant ejecutó la tarea en el controlador y no envió nada) y `unknown: <motivo>`, contado por argumento.
 
 ## El registro y el veredicto
 

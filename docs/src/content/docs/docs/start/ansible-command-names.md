@@ -3,7 +3,7 @@ title: Ansible command names
 description: Which Volant command replaces each ansible-core program, what is the same, what differs, and how to keep your command lines.
 ---
 
-Volant runs the nine programs of ansible-core 2.19.12. Each one is a `volant` subcommand, and on Linux and macOS it can also be started under its ansible name. Windows is not supported for the program names or for the links.
+Volant runs the nine programs of ansible-core 2.22.1. Each one is a `volant` subcommand, and on Linux and macOS it can also be started under its ansible name. Windows is not supported for the program names or for the links.
 
 ## What replaces what
 
@@ -50,7 +50,7 @@ ansible-playbook -i hosts.ini site.yml
 
 ## What is the same
 
-For `ansible`, `ansible-vault` and `ansible-inventory`, the output, the options listed on the command pages and the exit codes were measured against ansible-core 2.19.12. Each claim has a test behind it.
+For `ansible`, `ansible-vault` and `ansible-inventory`, the output, the options listed on the command pages and the exit codes were measured against ansible-core 2.22.1. Each claim has a test behind it.
 
 | Claim | Where it is checked |
 |---|---|
@@ -72,7 +72,7 @@ The options each native command accepts are listed on its own page: [`volant adh
 ## What differs
 
 - The help text is Volant's. It is never compared with the reference.
-- `--version` prints `ansible [core 2.19.12]` (or the program's name) and the paths. The Python, Jinja and PyYAML lines are left out when Volant finds no interpreter with ansible-core, because `--version` installs nothing. See [`volant adhoc`](/docs/reference/cli/adhoc/).
+- `--version` prints `ansible [core 2.22.1]` (or the program's name) and the paths. The Python, Jinja and PyYAML lines are left out when Volant finds no interpreter with ansible-core, because `--version` installs nothing. See [`volant adhoc`](/docs/reference/cli/adhoc/).
 - `executable location` in `--version` is the program as it was started: `volant`, or the link. See [`volant doc`](/docs/reference/cli/doc/#terminal-exit-code-and---version).
 - `ansible-inventory --toml` needs no Python package, where the reference needs `tomli-w`, and a `null` value gives one `[ERROR]` line instead of a traceback (both exit 250). See [`volant inventory`](/docs/reference/cli/inventory/).
 - `volant pull` prints its first two lines before what its steps print, and its checkout starts no Python. See [`volant pull`](/docs/reference/cli/pull/#differences-from-ansible-pull).

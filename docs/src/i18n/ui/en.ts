@@ -189,9 +189,9 @@ export const en = {
   compatibility: {
     title: 'Ansible compatibility: what Volant runs today',
     description:
-      'How much of ansible-core 2.19.12 and of the ansible package Volant runs today, measured name by name by the test suite.',
-    heading: 'Compatible with ansible-core 2.19, name by name.',
-    lede: 'Volant loads the whole ansible-core 2.19 grammar and reproduces its behaviour, so any difference is a bug. The test suite lists every keyword, option and plugin ansible-core ships and checks what this release does with each.',
+      'How much of ansible-core 2.22.1 and of the ansible package Volant runs today, measured name by name by the test suite.',
+    heading: 'Compatible with ansible-core 2.22, name by name.',
+    lede: 'Volant loads the whole ansible-core 2.22 grammar and reproduces its behaviour, so any difference is a bug. The test suite lists every keyword, option and plugin ansible-core ships and checks what this release does with each.',
     coreRuns: 'of ansible-core runs: {runs} of {total} names, {partial} more in part',
     collectionsRun:
       'of the collections’ modules and plugins: {runs} of {total}.',

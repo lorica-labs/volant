@@ -1,5 +1,5 @@
 ---
-sourceHash: 833b041c1322
+sourceHash: 4804bc7a6b67
 title: Quand une exécution échoue
 description: Trouvez la tâche qui a échoué et pourquoi, vérifiez le même playbook sous ansible-playbook, et signalez ce que vous avez trouvé.
 ---

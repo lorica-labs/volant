@@ -1,5 +1,5 @@
 ---
-sourceHash: 65506ddc8a04
+sourceHash: a89627a63cae
 title: Host-übergreifendes Batching
 description: Eine optionale Einstellung, mit der jeder Host durch Tasks vorauslaufen kann, die nicht von den anderen abhängen.
 ---
@@ -63,7 +63,7 @@ Es ist aus, solange Sie es nicht verlangen.
   </TabItem>
 </Tabs>
 
-Ansible ignoriert Abschnitte, die es nicht kennt. Gemessen mit ansible-core 2.19.12 und dem obigen Block: `ansible-playbook` führt das Play aus und endet ohne Warnung mit 0, und `ansible-config dump` führt den Abschnitt nicht auf. Eine `ansible.cfg` kann `[volant]` enthalten und trotzdem beide Engines steuern.
+Ansible ignoriert Abschnitte, die es nicht kennt. Gemessen mit ansible-core 2.22.1 und dem obigen Block: `ansible-playbook` führt das Play aus und endet ohne Warnung mit 0, und `ansible-config dump` führt den Abschnitt nicht auf. Eine `ansible.cfg` kann `[volant]` enthalten und trotzdem beide Engines steuern.
 
 <Aside type="caution">
 `ansible-config validate` bemerkt ihn dagegen: Es lehnt die Datei mit `Found unknown section 'volant'` ab und endet mit 1. Wenn Sie eine gemeinsam genutzte `ansible.cfg` validieren, setzen Sie die Option stattdessen über die Umgebung.

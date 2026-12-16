@@ -1,10 +1,10 @@
 ---
-sourceHash: d9f0a35cd9f2
+sourceHash: 7afdaeecb1de
 title: Roadmap
 description: Woran Volant arbeitet, Release für Release, und wo Sie einsteigen können.
 ---
 
-Volant ist in der Beta-Phase. Das [Volant-Roadmap-Board](https://github.com/orgs/lorica-labs/projects/1) hält den Plan als GitHub-Issues fest, nach Meilenstein gruppiert. Jedes Issue sagt, was zu bauen ist, wie sich ansible-core 2.19.12 verhält, wie das Ergebnis zu prüfen ist und wo im Code man anfängt, sodass jeder eines übernehmen kann. Das [Changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) hält fest, was tatsächlich ausgeliefert wurde.
+Volant ist in der Beta-Phase. Das [Volant-Roadmap-Board](https://github.com/orgs/lorica-labs/projects/1) hält den Plan als GitHub-Issues fest, nach Meilenstein gruppiert. Jedes Issue sagt, was zu bauen ist, wie sich ansible-core verhält, wie das Ergebnis zu prüfen ist und wo im Code man anfängt, sodass jeder eines übernehmen kann. Das [Changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) hält fest, was tatsächlich ausgeliefert wurde.
 
 ## Was als Nächstes kommt
 

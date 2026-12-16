@@ -1,10 +1,10 @@
 ---
-sourceHash: 7874720817a4
+sourceHash: a45b57826aea
 title: volant galaxy
 description: Die Optionen von ansible-galaxy, von Volant selbst geprüft, während seine Unterbefehle einer nach dem anderen nativ werden.
 ---
 
-`volant galaxy` nimmt die Unterbefehle und Optionen von `ansible-galaxy` aus ansible-core 2.19.12 an, damit Skripte und CI-Jobs, die dafür geschrieben sind, ihre Befehlszeilen behalten. Es wird gerade in Volant neu geschrieben, ohne die Python-Runtime. Heute liest es die Optionen und macht die Prüfungen, die `ansible-galaxy` zuerst macht, und lehnt dann den Unterbefehl ab, bis dessen native Version da ist.
+`volant galaxy` nimmt die Unterbefehle und Optionen von `ansible-galaxy` aus ansible-core 2.22.1 an, damit Skripte und CI-Jobs, die dafür geschrieben sind, ihre Befehlszeilen behalten. Es wird gerade in Volant neu geschrieben, ohne die Python-Runtime. Heute liest es die Optionen und macht die Prüfungen, die `ansible-galaxy` zuerst macht, und lehnt dann den Unterbefehl ab, bis dessen native Version da ist.
 
 ```sh
 volant galaxy collection <download|init|build|publish|install|list|verify> [OPTIONS]
@@ -38,7 +38,7 @@ URLs zu Tarballs, Namespace-Verzeichnisse und Signaturen werden abgelehnt, bis s
 
 ## Eine Collection anlegen
 
-`collection init <namespace>.<name> [--init-path DIR] [--collection-skeleton DIR] [-e VARS] [-f]` schreibt eine neue Collection nach `DIR/<namespace>/<name>`, standardmäßig `./`, und gibt `- Collection <namespace>.<name> was created successfully` aus. Ohne Skeleton schreibt es das Standard-Skeleton von ansible-core 2.19.12: `galaxy.yml`, `README.md`, `meta/runtime.yml`, `plugins/README.md` und die leeren Verzeichnisse `docs/` und `roles/`. `--collection-skeleton` oder `GALAXY_COLLECTION_SKELETON` nennt stattdessen ein Skeleton-Verzeichnis, das kopiert wird. Seine `.j2`-Dateien werden mit `--extra-vars` gerendert und verlieren die Endung, außer unter `playbooks/*/templates` und `roles/*/templates`. Seine Links bleiben Links, und was `GALAXY_COLLECTION_SKELETON_IGNORE` trifft, wird ausgelassen. Ein vorhandenes Collection-Verzeichnis ist ein Fehler, außer mit `-f`, das es zuerst leert. Meldungen und Exit-Codes sind die von `ansible-galaxy`.
+`collection init <namespace>.<name> [--init-path DIR] [--collection-skeleton DIR] [-e VARS] [-f]` schreibt eine neue Collection nach `DIR/<namespace>/<name>`, standardmäßig `./`, und gibt `- Collection <namespace>.<name> was created successfully` aus. Ohne Skeleton schreibt es das Standard-Skeleton von ansible-core 2.22.1: `galaxy.yml`, `README.md`, `meta/runtime.yml`, `plugins/README.md` und die leeren Verzeichnisse `docs/` und `roles/`. `--collection-skeleton` oder `GALAXY_COLLECTION_SKELETON` nennt stattdessen ein Skeleton-Verzeichnis, das kopiert wird. Seine `.j2`-Dateien werden mit `--extra-vars` gerendert und verlieren die Endung, außer unter `playbooks/*/templates` und `roles/*/templates`. Seine Links bleiben Links, und was `GALAXY_COLLECTION_SKELETON_IGNORE` trifft, wird ausgelassen. Ein vorhandenes Collection-Verzeichnis ist ein Fehler, außer mit `-f`, das es zuerst leert. Meldungen und Exit-Codes sind die von `ansible-galaxy`.
 
 ## Eine Collection bauen
 

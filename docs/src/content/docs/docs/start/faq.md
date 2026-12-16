@@ -21,7 +21,7 @@ Linux on x86_64 or arm64, an SSH server, and a Python 3 interpreter for the modu
 
 ## Which Ansible does it behave like?
 
-ansible-core 2.19.12. Volant's tests replay recordings of ansible-core and compare the output byte for byte, so a playbook that behaves differently under Volant is a bug. [Decision record 0002](/docs/decisions/0002-ansible-core-2-19-as-reference/) explains the choice.
+ansible-core 2.22.1. Volant's tests replay recordings of ansible-core and compare the output byte for byte, so a playbook that behaves differently under Volant is a bug. [Decision record 0013](/docs/decisions/0013-ansible-core-2-22-as-reference/) explains the choice.
 
 ## How much faster is it?
 

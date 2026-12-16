@@ -1,10 +1,10 @@
 ---
-sourceHash: 136f082e17a2
+sourceHash: 437036a4dff0
 title: volant console
 description: 交互式 shell，每行用 Volant 的引擎运行一个 ad hoc 任务，与 ansible-console 一样。
 ---
 
-`volant console` 是用 Rust 编写的 ansible-core 2.19.12 的 `ansible-console`。你输入的每一行都在当前主机上作为一个 ad hoc 任务运行，使用 Volant 的引擎，与 [`volant adhoc`](/zh-cn/docs/reference/cli/adhoc/) 的运行方式相同。只运行原生模块的会话不会启动 Python。
+`volant console` 是用 Rust 编写的 ansible-core 2.22.1 的 `ansible-console`。你输入的每一行都在当前主机上作为一个 ad hoc 任务运行，使用 Volant 的引擎，与 [`volant adhoc`](/zh-cn/docs/reference/cli/adhoc/) 的运行方式相同。只运行原生模块的会话不会启动 Python。
 
 ```sh
 volant console [pattern] [-i INV] [-l SUBSET] [-e VARS] [-f N] [-b] [--become-user USER] [--become-method METHOD]

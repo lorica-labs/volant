@@ -1,10 +1,10 @@
 ---
-sourceHash: 45a0f89e46bd
+sourceHash: dd31a83faccb
 title: volant pull
 description: Hace el checkout de un repositorio con git y ejecuta su playbook en esta máquina, como ansible-pull, sin Python para el checkout.
 ---
 
-`volant pull` es el `ansible-pull` de ansible-core 2.19.12, escrito en Rust. Hace el checkout de un repositorio en la máquina donde se ejecuta y luego ejecuta un playbook de ese repositorio contra la misma máquina. Está pensado para ejecutarse desde cron. El checkout necesita `git` y no Python. El playbook se ejecuta con el motor de Volant, como lo ejecuta [`volant playbook`](/es/docs/reference/cli/), y solo instala el runtime administrado si el playbook necesita Python.
+`volant pull` es el `ansible-pull` de ansible-core 2.22.1, escrito en Rust. Hace el checkout de un repositorio en la máquina donde se ejecuta y luego ejecuta un playbook de ese repositorio contra la misma máquina. Está pensado para ejecutarse desde cron. El checkout necesita `git` y no Python. El playbook se ejecuta con el motor de Volant, como lo ejecuta [`volant playbook`](/es/docs/reference/cli/), y solo instala el runtime administrado si el playbook necesita Python.
 
 ```sh
 volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-tags TAGS] [-l SUBSET]

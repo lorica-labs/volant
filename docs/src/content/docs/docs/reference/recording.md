@@ -3,7 +3,7 @@ title: Run recordings
 description: The file the volant.compat.record callback writes while ansible-playbook runs, line by line.
 ---
 
-Before a team switches, it can record what `ansible-playbook` does on its real runs and have Volant replay those runs later. The `volant.compat.record` callback writes the recording. It ships in the `volant.compat` collection, needs only the Python standard library and runs on ansible-core 2.19 and later.
+Before a team switches, it can record what `ansible-playbook` does on its real runs and have Volant replay those runs later. The `volant.compat.record` callback writes the recording. It ships in the `volant.compat` collection, needs only the Python standard library and runs on ansible-core 2.22 and later.
 
 ## Enable it
 
@@ -61,7 +61,7 @@ Notes on the fields:
 - `status` is `ok`, `changed`, `failed`, `skipped` or `unreachable`. A failure that `ignore_errors` let through is still `failed`.
 - In a loop, each item has a `result` line whose `item` is its index from 0. The line with `item` set to `null` that follows is the whole task, with the items under `results`.
 - `delegated_to` is the host a `delegate_to` named, or `null`.
-- `result` is the task's result as callbacks receive it, including the keys ansible-core adds, such as `invocation`, `false_condition`, `skip_reason` and `attempts`. Which of those keys are present depends on the version: ansible-core 2.21 no longer passes `invocation` to callbacks.
+- `result` is the task's result as callbacks receive it, including the keys ansible-core adds, such as `invocation`, `false_condition`, `skip_reason` and `attempts`. Which of those keys are present depends on the version: since 2.21, ansible-core passes `invocation` only when `inject_invocation` is on (`ANSIBLE_INJECT_INVOCATION=true`). Without it a replay has no task arguments to compare.
 - The result of fact gathering is recorded in full, because a replay renders templates with it. That is 50 to 100 KB per host, which is why gzip is the default.
 - `include_tasks` produces a `task` line and a `result` per host of its own, then an `include` line per file. `import_tasks` produces neither, only the imported tasks.
 - `notify` lines are written when the handlers run, after the tasks that notified them.

@@ -1,5 +1,5 @@
 ---
-sourceHash: 9e7949268c03
+sourceHash: 85ba6ca1fe44
 title: Plugins de acción
 description: Cómo Volant ejecuta los módulos que ansible-core ejecuta mediante un plugin de acción en el controlador, en Rust o en el bridge de Python.
 ---
@@ -70,7 +70,7 @@ You should manually specify use_backend to tell the module whether to use the dn
 
 Un `setup` fallido termina la tarea con su propia causa, `Failed to fetch ansible_pkg_mgr to determine the package action backend: <msg>`. Cuando la tarea no está delegada, su resultado lleva `ansible_facts.pkg_mgr` con lo que respondió el `setup`, como hace el resultado del propio ansible-core; el resultado de una tarea delegada no lleva ninguno, porque la respuesta de un delegado acabaría en los facts del host equivocado.
 
-El módulo `yum` no es un módulo propio en ansible-core 2.19: `yum`, `ansible.builtin.yum` y `ansible.legacy.yum` son redirecciones a la acción `dnf`, y una tarea que nombra uno de ellos ejecuta este plugin. Una clave de `module_defaults` para `yum` se aplica a una tarea `dnf`, y al revés.
+El módulo `yum` no es un módulo propio en ansible-core 2.22: `yum`, `ansible.builtin.yum` y `ansible.legacy.yum` son redirecciones a la acción `dnf`, y una tarea que nombra uno de ellos ejecuta este plugin. Una clave de `module_defaults` para `yum` se aplica a una tarea `dnf`, y al revés.
 
 ## `fetch`
 
@@ -78,7 +78,7 @@ Un archivo leído de un host, escrito en el controlador bajo `dest` y en ningún
 
 Sin `become`, el plugin ejecuta primero `stat` en el origen y deja en paz un archivo local que ya coincide; bajo `become` va directamente a `slurp`. Los bytes vuelven mediante `slurp`, decodificados de forma estricta, nunca renderizados y nunca puestos en una variable. Un archivo de más de 2 MiB, cerca del máximo que `slurp` transporta, se vuelve a leer en su lugar en trozos de como máximo 16 MiB, directamente en un archivo junto al destino. Bajo `become` eso ocurre cuando `slurp` dice que el archivo es demasiado grande, tras un `stat` para su suma. El destino es `dest/<inventory_hostname>/<src>`, salvo que `flat: true` nombre directamente `dest` mismo o, con una barra final, `dest/<basename of src>`.
 
-Medido en ansible-core 2.19.12, un `src` relativo que sube con `..` hace que ansible-core escriba fuera de `dest` en el controlador: un `src` de `../../../../../../../../tmp/x` sin `flat` escribe `/tmp/x`. Aquí se construye y normaliza cada ruta candidata sin tocar el sistema de archivos, y se rechaza salvo que esté bajo `dest`, antes de crear siquiera un directorio:
+Medido en ansible-core 2.22.1, un `src` relativo que sube con `..` hace que ansible-core escriba fuera de `dest` en el controlador: un `src` de `../../../../../../../../tmp/x` sin `flat` escribe `/tmp/x`. Aquí se construye y normaliza cada ruta candidata sin tocar el sistema de archivos, y se rechaza salvo que esté bajo `dest`, antes de crear siquiera un directorio:
 
 - `the fetched path <p> is outside '<dest>'`
 
@@ -136,7 +136,7 @@ Otros rechazos:
 
 Reinicia el host y espera a que responda con un nuevo boot id y a que su comando de prueba tenga éxito, antes de que termine la tarea.
 
-Leído en `plugins/action/reboot.py` de ansible-core 2.19.12 y medido frente a él, bajo `become`, en un host que volvió por sí solo: un `setup` filtrado a la distribución, `cat /proc/sys/kernel/random/boot_id` ejecutado como comando simple, un `find` por cinco rutas de búsqueda para el programa de apagado, el propio comando de apagado, después el boot id leído de nuevo hasta que cambia y, por último, el comando de prueba. Todo esto se ejecuta por la conexión existente del host, mediante `raw`, igual que el comando de bajo nivel de ansible-core se ejecuta por la suya.
+Leído en `plugins/action/reboot.py` de ansible-core 2.22.1 y medido frente a él, bajo `become`, en un host que volvió por sí solo: un `setup` filtrado a la distribución, `cat /proc/sys/kernel/random/boot_id` ejecutado como comando simple, un `find` por cinco rutas de búsqueda para el programa de apagado, el propio comando de apagado, después el boot id leído de nuevo hasta que cambia y, por último, el comando de prueba. Todo esto se ejecuta por la conexión existente del host, mediante `raw`, igual que el comando de bajo nivel de ansible-core se ejecuta por la suya.
 
 Ejecutado contra `local`, la conexión que usa el propio controlador, la tarea se rechaza antes que nada: `Running reboot with local connection would reboot the control node.`
 
@@ -186,7 +186,7 @@ Un `src` lo nombra un host administrado cuando su renderizado leyó algo que apo
 | `contained` | Lee el archivo solo cuando está en un directorio `files` o `templates` que la tarea recorre. |
 | `refuse` | Hace fallar la tarea antes de buscar ninguna ruta. |
 
-`allow` significa que un host administrado puede elegir qué archivo legible del controlador le envía una tarea `copy`, `template` o `script`, exactamente como en ansible-core 2.19.12. Medido allí, un `src` que es un valor registrado, el `stdout` de un comando o un fact envía el archivo que nombre, `~/.ssh` incluido. Los roles que eligen una plantilla por fact dependen de esto. `contained` y `refuse` existen para endurecerlo, en una ejecución en la que un host es menos fiable que la persona que ejecuta el playbook.
+`allow` significa que un host administrado puede elegir qué archivo legible del controlador le envía una tarea `copy`, `template` o `script`, exactamente como en ansible-core 2.22.1. Medido allí, un `src` que es un valor registrado, el `stdout` de un comando o un fact envía el archivo que nombre, `~/.ssh` incluido. Los roles que eligen una plantilla por fact dependen de esto. `contained` y `refuse` existen para endurecerlo, en una ejecución en la que un host es menos fiable que la persona que ejecuta el playbook.
 
 Con `contained`, los directorios que cuentan son los directorios `files` y `templates` del rol, de los roles de los que es dependencia, del directorio del archivo de la tarea (`tasks/files` en un rol) y del directorio del playbook. El resto de esos árboles no cuenta: `group_vars`, `vars`, `defaults`, un inventario, `ansible.cfg` y un archivo de contraseña de vault nunca son alcanzables con un nombre que eligió un host, y tampoco lo es un archivo guardado junto al playbook. Las reglas, por orden:
 

@@ -1,12 +1,12 @@
 ---
-sourceHash: 4a0054ff06cb
+sourceHash: 7cd31ee17cca
 title: 检查模式、diff 与列表输出
 description: --check 和 --diff 做什么，哪些模块能应答它们，tag 如何选择 task，以及不启动运行就描述运行的命令。
 ---
 
 本页回答如何在运行改动任何东西之前先预览：用 `--check` 试运行，用 `--diff` 查看文件改动，用 tag 选择 task，以及不连接任何主机的列表输出。
 
-`--check` 报告每个 task 会改动什么，但不真正改动。`--diff` 打印模块对文件所做的改动。两者的工作方式都与 `ansible-playbook` 2.19.12 一样，汇总和退出码也一致。
+`--check` 报告每个 task 会改动什么，但不真正改动。`--diff` 打印模块对文件所做的改动。两者的工作方式都与 `ansible-playbook` 2.22.1 一样，汇总和退出码也一致。
 
 task 关键字优先于命令行选项。`check_mode: false` 让 task 在 `--check` 下真正运行。`check_mode: true` 让正常 play 里的某个 task 成为试运行。`diff: false` 让某个 task 的改动在 `--diff` 下不显示在屏幕上。
 

@@ -253,7 +253,11 @@ pub(super) fn resolve_include(
                         unique: matches!(&request.target, IncludeTarget::Role(e) if e.unique),
                         role_id: request.role_id,
                         what: request.what,
-                        label: shown::included_label(&step.task, request.label),
+                        label: shown::included_label(
+                            &step.task,
+                            request.label,
+                            item.element.as_ref(),
+                        ),
                         params: request.vars,
                         expanded: Box::new(expanded),
                     });

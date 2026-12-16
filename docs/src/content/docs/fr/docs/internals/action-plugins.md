@@ -1,5 +1,5 @@
 ---
-sourceHash: 9e7949268c03
+sourceHash: 85ba6ca1fe44
 title: Plugins d'action
 description: Comment Volant exécute les modules qu'ansible-core exécute par un plugin d'action sur le contrôleur, en Rust ou sur le pont Python.
 ---
@@ -70,7 +70,7 @@ You should manually specify use_backend to tell the module whether to use the dn
 
 Un `setup` qui échoue termine la tâche avec sa propre cause, `Failed to fetch ansible_pkg_mgr to determine the package action backend: <msg>`. Quand la tâche n'est pas déléguée, son résultat contient `ansible_facts.pkg_mgr` défini à ce que le `setup` a répondu, comme le résultat d'ansible-core ; le résultat d'une tâche déléguée n'en contient aucun, car la réponse d'un hôte délégué atterrirait sinon dans les facts d'un mauvais hôte.
 
-Le module `yum` n'est pas un module à part entière dans ansible-core 2.19 : `yum`, `ansible.builtin.yum` et `ansible.legacy.yum` sont des redirections vers l'action `dnf`, et une tâche qui en nomme un exécute ce plugin. Une clé `module_defaults` pour `yum` s'applique à une tâche `dnf`, et l'inverse.
+Le module `yum` n'est pas un module à part entière dans ansible-core 2.22 : `yum`, `ansible.builtin.yum` et `ansible.legacy.yum` sont des redirections vers l'action `dnf`, et une tâche qui en nomme un exécute ce plugin. Une clé `module_defaults` pour `yum` s'applique à une tâche `dnf`, et l'inverse.
 
 ## `fetch`
 
@@ -78,7 +78,7 @@ Un fichier lu depuis un hôte, écrit sur le contrôleur sous `dest` et nulle pa
 
 Sans `become`, le plugin exécute d'abord `stat` sur la source et laisse tranquille un fichier local déjà identique ; sous `become`, il passe directement à `slurp`. Les octets reviennent par `slurp`, décodés strictement, jamais rendus et jamais placés dans une variable. Un fichier de plus de 2 Mio, près du maximum que `slurp` transporte, est relu à la place par morceaux d'au plus 16 Mio, directement dans un fichier à côté de la destination. Sous `become`, cela arrive une fois que `slurp` a dit que le fichier est trop gros, après un `stat` pour sa somme. La destination est `dest/<inventory_hostname>/<src>`, sauf si `flat: true` nomme directement `dest` lui-même ou, avec une barre oblique finale, `dest/<basename of src>`.
 
-Mesuré sur ansible-core 2.19.12, un `src` relatif qui remonte avec `..` fait écrire ansible-core en dehors de `dest` sur le contrôleur : un `src` de `../../../../../../../../tmp/x` sans `flat` écrit `/tmp/x`. Ici, chaque chemin candidat est construit et normalisé sans toucher au système de fichiers, et refusé s'il n'est pas sous `dest`, avant même qu'un répertoire soit créé :
+Mesuré sur ansible-core 2.22.1, un `src` relatif qui remonte avec `..` fait écrire ansible-core en dehors de `dest` sur le contrôleur : un `src` de `../../../../../../../../tmp/x` sans `flat` écrit `/tmp/x`. Ici, chaque chemin candidat est construit et normalisé sans toucher au système de fichiers, et refusé s'il n'est pas sous `dest`, avant même qu'un répertoire soit créé :
 
 - `the fetched path <p> is outside '<dest>'`
 
@@ -136,7 +136,7 @@ Autres refus :
 
 Redémarre l'hôte, puis attend qu'il réponde avec un nouvel identifiant de démarrage et que sa commande de test réussisse, avant la fin de la tâche.
 
-Relevé dans `plugins/action/reboot.py` d'ansible-core 2.19.12 et mesuré par rapport à lui, sous `become`, sur un hôte revenu de lui-même : un `setup` filtré sur la distribution, `cat /proc/sys/kernel/random/boot_id` exécuté comme commande simple, un `find` sur cinq chemins de recherche pour le programme d'arrêt, la commande d'arrêt elle-même, puis l'identifiant de démarrage relu jusqu'à ce qu'il change, et enfin la commande de test. Tout cela passe par la connexion existante de l'hôte, par `raw`, comme la commande de bas niveau d'ansible-core passe par la sienne.
+Relevé dans `plugins/action/reboot.py` d'ansible-core 2.22.1 et mesuré par rapport à lui, sous `become`, sur un hôte revenu de lui-même : un `setup` filtré sur la distribution, `cat /proc/sys/kernel/random/boot_id` exécuté comme commande simple, un `find` sur cinq chemins de recherche pour le programme d'arrêt, la commande d'arrêt elle-même, puis l'identifiant de démarrage relu jusqu'à ce qu'il change, et enfin la commande de test. Tout cela passe par la connexion existante de l'hôte, par `raw`, comme la commande de bas niveau d'ansible-core passe par la sienne.
 
 Exécuté contre `local`, la connexion que le contrôleur utilise pour lui-même, la tâche est rejetée avant toute autre chose : `Running reboot with local connection would reboot the control node.`
 
@@ -186,7 +186,7 @@ Un `src` est nommé par un hôte géré quand son rendu a lu quelque chose qu'un
 | `contained` | Ne lit le fichier que s'il se trouve dans un répertoire `files` ou `templates` que la tâche parcourt. |
 | `refuse` | Fait échouer la tâche avant que le moindre chemin soit cherché. |
 
-`allow` signifie qu'un hôte géré peut choisir quel fichier lisible du contrôleur une tâche `copy`, `template` ou `script` lui envoie, exactement comme dans ansible-core 2.19.12. Mesuré là-bas, un `src` qui est une valeur enregistrée, le `stdout` d'une commande ou un fact envoie le fichier qu'il nomme, `~/.ssh` compris. Les rôles qui choisissent un modèle d'après un fact en dépendent. `contained` et `refuse` existent pour resserrer cela, pour une exécution où un hôte est moins digne de confiance que la personne qui lance le playbook.
+`allow` signifie qu'un hôte géré peut choisir quel fichier lisible du contrôleur une tâche `copy`, `template` ou `script` lui envoie, exactement comme dans ansible-core 2.22.1. Mesuré là-bas, un `src` qui est une valeur enregistrée, le `stdout` d'une commande ou un fact envoie le fichier qu'il nomme, `~/.ssh` compris. Les rôles qui choisissent un modèle d'après un fact en dépendent. `contained` et `refuse` existent pour resserrer cela, pour une exécution où un hôte est moins digne de confiance que la personne qui lance le playbook.
 
 Sous `contained`, les répertoires qui comptent sont les répertoires `files` et `templates` du rôle, des rôles dont il est une dépendance, du répertoire du fichier de la tâche (`tasks/files` dans un rôle) et du répertoire du playbook. Le reste de ces arborescences ne compte pas : `group_vars`, `vars`, `defaults`, un inventaire, `ansible.cfg` et un fichier de mot de passe vault ne sont jamais accessibles par un nom qu'un hôte a choisi, pas plus qu'un fichier gardé à côté du playbook. Les règles, dans l'ordre :
 

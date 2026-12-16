@@ -176,9 +176,9 @@ export const fr: Deep<Strings> = {
   },
   compatibility: {
     title: 'Compatibilité Ansible : ce que Volant exécute aujourd’hui',
-    description: `Quelle part d'ansible-core 2.19.12 et du paquet ansible Volant exécute aujourd'hui, mesurée nom par nom par la suite de tests.`,
-    heading: 'Compatible avec ansible-core 2.19, nom par nom.',
-    lede: `Volant charge toute la grammaire d'ansible-core 2.19 et reproduit son comportement, donc toute différence est un bug. La suite de tests liste chaque mot-clé, option et plugin livré par ansible-core et vérifie ce que cette version en fait.`,
+    description: `Quelle part d'ansible-core 2.22.1 et du paquet ansible Volant exécute aujourd'hui, mesurée nom par nom par la suite de tests.`,
+    heading: 'Compatible avec ansible-core 2.22, nom par nom.',
+    lede: `Volant charge toute la grammaire d'ansible-core 2.22 et reproduit son comportement, donc toute différence est un bug. La suite de tests liste chaque mot-clé, option et plugin livré par ansible-core et vérifie ce que cette version en fait.`,
     coreRuns: `d'ansible-core s'exécute : {runs} noms sur {total}, {partial} de plus en partie`,
     collectionsRun: `des modules et plugins des collections : {runs} sur {total}.`,
     also: `Vous vérifiez un projet ? <a class="text-link" href="/docs/start/compatibility/">Mon playbook va-t-il s'exécuter ?</a> présente les trois commandes, et les <a class="text-link" href="#known-gaps-note">limites connues</a> listent ce qui échoue sans message.`,

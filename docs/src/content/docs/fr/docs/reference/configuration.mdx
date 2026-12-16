@@ -1,5 +1,5 @@
 ---
-sourceHash: 7dfe5b3c3760
+sourceHash: 48316645dc8d
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -169,7 +169,7 @@ Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, 
 </Option>
 
 <Option name="plugin_filters_cfg" id="defaults-plugin-filters-cfg" default="unset">
-  Un fichier YAML dont `module_rejectlist` nomme des modules interdits, relatif au fichier de configuration. Une tâche qui en nomme un arrête le playbook avant son lancement, à cette tâche, avec `couldn't resolve module/action`, comme pour un module mal orthographié. Seul le nom tel que la liste l'écrit est refusé : `copy` dans la liste laisse `ansible.builtin.copy` utilisable. ansible-core 2.19.12 ne lit aucune variable d'environnement pour cette option.
+  Un fichier YAML dont `module_rejectlist` nomme des modules interdits, relatif au fichier de configuration. Une tâche qui en nomme un arrête le playbook avant son lancement, à cette tâche, avec `couldn't resolve module/action`, comme pour un module mal orthographié. Seul le nom tel que la liste l'écrit est refusé : `copy` dans la liste laisse `ansible.builtin.copy` utilisable. ansible-core 2.22.1 ne lit aucune variable d'environnement pour cette option.
 </Option>
 
 <Option name="private_role_vars" id="defaults-private-role-vars" default="unset" env="ANSIBLE_PRIVATE_ROLE_VARS">
@@ -237,7 +237,7 @@ Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, 
 </Option>
 
 <Option name="stdout_callback" id="defaults-stdout-callback" default="default" env="ANSIBLE_STDOUT_CALLBACK">
-  Le callback qui affiche l'exécution. `default` affiche les bannières, une ligne par résultat et le récapitulatif. `minimal` affiche chaque résultat comme la commande ad hoc, `host | CHANGED | rc=0 >>` et la sortie pour une commande, sinon `host | SUCCESS => ` et le résultat en JSON, sans bannière, sans récapitulatif et sans ligne par élément de boucle. `oneline` affiche les mêmes résultats sur une ligne chacun ; ansible-core 2.19.12 le déprécie et Volant affiche son avertissement une fois sur la sortie d'erreur. `tree` n'affiche rien sur la sortie standard. Les noms en `ansible.builtin.` fonctionnent aussi. `yaml` arrête l'exécution avec le code de sortie 1 et l'erreur que community.general affiche depuis 12.0.0, qui a retiré ce plugin : `callback_result_format = yaml` le remplace. `json` et `ansible.posix.json` n'affichent rien pendant l'exécution, puis toute l'exécution en un seul document JSON : chaque play et chaque tâche avec ses temps, son id et son chemin, le résultat de chaque hôte tel que la tâche l'a rendu avec son `action`, le récapitulatif par hôte et les données de `set_stats` quand `show_custom_stats` est activé. Les caractères hors ASCII sont écrits `\uXXXX`. Tout autre nom, comme `community.general.unixy`, se charge par l'ansible-core du contrôleur ; un nom qu'il ne trouve pas arrête l'exécution avant le premier play avec `[ERROR]: Could not load '<name>' callback plugin.` et le code de sortie 1.
+  Le callback qui affiche l'exécution. `default` affiche les bannières, une ligne par résultat et le récapitulatif. `minimal` affiche chaque résultat comme la commande ad hoc, `host | CHANGED | rc=0 >>` et la sortie pour une commande, sinon `host | SUCCESS => ` et le résultat en JSON, sans bannière, sans récapitulatif et sans ligne par élément de boucle. `oneline` affiche les mêmes résultats sur une ligne chacun ; ansible-core 2.22.1 le déprécie et Volant affiche son avertissement une fois sur la sortie d'erreur. `tree` n'affiche rien sur la sortie standard. Les noms en `ansible.builtin.` fonctionnent aussi. `yaml` arrête l'exécution avec le code de sortie 1 et l'erreur que community.general affiche depuis 12.0.0, qui a retiré ce plugin : `callback_result_format = yaml` le remplace. `json` et `ansible.posix.json` n'affichent rien pendant l'exécution, puis toute l'exécution en un seul document JSON : chaque play et chaque tâche avec ses temps, son id et son chemin, le résultat de chaque hôte tel que la tâche l'a rendu avec son `action`, le récapitulatif par hôte et les données de `set_stats` quand `show_custom_stats` est activé. Les caractères hors ASCII sont écrits `\uXXXX`. Tout autre nom, comme `community.general.unixy`, se charge par l'ansible-core du contrôleur ; un nom qu'il ne trouve pas arrête l'exécution avant le premier play avec `[ERROR]: Could not load '<name>' callback plugin.` et le code de sortie 1.
 </Option>
 
 <Option name="callback_result_format" id="defaults-callback-result-format" default="json" env="ANSIBLE_CALLBACK_RESULT_FORMAT">
@@ -447,8 +447,8 @@ Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, 
 Ces paramètres d'ansible-core ne changent rien ici.
 
 - `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` et `[jinja2] dont_type_filters` sont dépréciés et ne font rien. Volant affiche le même avertissement qu'ansible-core quand ils sont définis, comme pour les autres réglages qu'ansible-core déprécie : `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed` et leurs variables d'environnement.
-- `action_warnings` et `system_warnings` : ansible-core 2.19.12 affichait les mêmes avertissements de modules et d'inventaire avec ces paramètres désactivés.
-- `allow_embedded_templates`, `invalid_task_attribute_failed` et `playbook_vars_root` : ansible-core 2.19.12 donnait le même résultat une fois ces paramètres modifiés, pour un template dans une chaîne, un mot-clé de play inconnu et un playbook importé.
+- `action_warnings` et `system_warnings` : ansible-core 2.22.1 affichait les mêmes avertissements de modules et d'inventaire avec ces paramètres désactivés.
+- `allow_embedded_templates`, `invalid_task_attribute_failed` et `playbook_vars_root` : ansible-core 2.22.1 donnait le même résultat une fois ces paramètres modifiés, pour un template dans une chaîne, un mot-clé de play inconnu et un playbook importé.
 - `agnostic_become_prompt` change le texte de l'invite de `sudo`, et Volant définit la sienne.
 - `log_filter` filtre les loggers Python, et le contrôleur n'en a aucun.
 - `become_plugins` désigne un répertoire de plugins become. Volant n'exécute que les méthodes qu'il connaît.

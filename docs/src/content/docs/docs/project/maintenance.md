@@ -19,7 +19,7 @@ While Volant is in beta, a command-line option or a `[volant]` setting can still
 
 ## Which ansible-core it follows
 
-Every behaviour is measured against ansible-core 2.19.12, and the [support matrix](/docs/reference/parity/) shows the result row by row. A later ansible-core release will come as a new profile, picked with `[volant] core_version` (see [decision 0010](/docs/decisions/0010-core-version-profiles/)), so a project keeps the behaviour it was tested with until it asks for the new one. Today 2.19 is the only profile.
+Every behaviour is measured against ansible-core 2.22.1, and the [support matrix](/docs/reference/parity/) shows the result row by row. When a new minor release of ansible-core comes out, a new Volant release moves to it and its notes say what changed ([decision 0013](/docs/decisions/0013-ansible-core-2-22-as-reference/)). To keep the behaviour a project was tested with, stay on the Volant version it was tested with: [`volant lock`](/docs/reference/cli/lock/) records it. A choice of release per project is planned ([decision 0010](/docs/decisions/0010-core-version-profiles/)) and not built yet.
 
 ## Going back to ansible-playbook
 

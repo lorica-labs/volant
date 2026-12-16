@@ -1,5 +1,5 @@
 ---
-sourceHash: 725d6c347d6e
+sourceHash: c94f59a1ef93
 title: Glossar
 description: Die Wörter, die diese Dokumentation in einem genauen Sinn verwendet.
 ---
@@ -46,7 +46,7 @@ Die Prüfung, die vor jeder Verbindung alles benennt, was dieses Release noch ni
 
 ### Die Referenz
 
-ansible-core 2.19.12, das Release, dessen Verhalten Volant nachbildet. Eine Abweichung davon ist ein Bug, sofern keine Seite sie als gewollt aufführt. Siehe [Entscheidungsdokument 0002](/de/docs/decisions/0002-ansible-core-2-19-as-reference/).
+ansible-core 2.22.1, das Release, dessen Verhalten Volant nachbildet. Eine Abweichung davon ist ein Bug, sofern keine Seite sie als gewollt aufführt. Siehe [Entscheidungsdokument 0013](/de/docs/decisions/0013-ansible-core-2-22-as-reference/).
 
 ### Einfügepunkt
 

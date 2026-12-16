@@ -28,16 +28,7 @@ impl Renderer {
             .minimal
             .as_deref()
             .is_some_and(|action| MODULE_NO_JSON.contains(&action));
-        // `indent=0` puts every key on a line of its own and the callback joins them again. A
-        // result that asks for the pretty form, or `-vvv`, gets four spaces, which stay.
-        let json = |body: crate::value::Map<String, crate::value::Value>| {
-            let value = crate::value::Value::from(body);
-            if verbose_always(result, censored) || self.verbosity > 2 {
-                ansible_json_indented(&value, 0).replace('\n', "")
-            } else {
-                dumps_indented(&value, 0, 0).replace('\n', "")
-            }
-        };
+        let json = |body| self.oneline_dump(body, verbose_always(result, censored));
         let (style, text) = match outcome {
             Outcome::Skipped => (SKIPPED, format!("{host} | SKIPPED")),
             Outcome::Ok | Outcome::Changed => {
@@ -55,7 +46,11 @@ impl Renderer {
             }
             Outcome::Failed | Outcome::Rescued | Outcome::Ignored => {
                 let text = format!("{host} | FAILED! => {}", json(body.clone()));
-                if let Some(exception) = result.0.get("exception") {
+                // The failure of an ad hoc include carries no `exception` here, and one in the
+                // reference.
+                let unavailable = crate::value::Value::from("(traceback unavailable)");
+                let included = self.minimal_include.as_ref().map(|_| &unavailable);
+                if let Some(exception) = result.0.get("exception").or(included) {
                     let note = if command && !result.0.contains_key("module_stderr") {
                         oneline_command(host, "FAILED", &body)
                     } else {
@@ -67,6 +62,22 @@ impl Renderer {
             }
         };
         let _ = writeln!(self.out, "{}", self.paint(style, &text));
+    }
+
+    /// A result as JSON on a single line. `indent=0` puts every key on a line of its own and the
+    /// callback joins them again. A result that asks for the `pretty` form, or `-vvv`, gets four
+    /// spaces, which stay.
+    pub(super) fn oneline_dump(
+        &self,
+        body: crate::value::Map<String, crate::value::Value>,
+        pretty: bool,
+    ) -> String {
+        let value = crate::value::Value::from(body);
+        if pretty || self.verbosity > 2 {
+            ansible_json_indented(&value, 0).replace('\n', "")
+        } else {
+            dumps_indented(&value, 0, 0).replace('\n', "")
+        }
     }
 
     /// What `oneline` says of a failed result's `exception` when the action is not a command: the

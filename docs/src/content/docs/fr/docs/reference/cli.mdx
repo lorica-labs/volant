@@ -1,5 +1,5 @@
 ---
-sourceHash: 503ed3289274
+sourceHash: 1413bdf48e2c
 title: Ligne de commande
 description: Chaque commande et option que Volant accepte, regroupées selon ce qu'elles changent, et les options d'ansible-playbook qu'il n'a pas encore.
 ---
@@ -208,7 +208,7 @@ Ces options lisent les playbooks puis s'arrêtent. Elles ne se connectent jamais
 Volant lit les variables `ANSIBLE_*` citées plus haut, plus quelques-unes qui lui sont propres.
 
 <Option name="VOLANT_PYTHON" arg="PATH">
-  L'interpréteur Python que le contrôleur utilise pour construire les charges utiles des modules. Il a besoin d'ansible-core 2.19 : avec une autre série, l'exécution s'arrête avant sa première tâche. Quand elle est définie, Volant n'utilise que lui et n'installe rien. [Quel interpréteur une exécution utilise](/fr/docs/reference/runtime/#quel-interpréteur-une-exécution-utilise) donne l'ordre complet.
+  L'interpréteur Python que le contrôleur utilise pour construire les charges utiles des modules. Il a besoin d'ansible-core 2.22 : avec une autre série, l'exécution s'arrête avant sa première tâche. Quand elle est définie, Volant n'utilise que lui et n'installe rien. [Quel interpréteur une exécution utilise](/fr/docs/reference/runtime/#quel-interpréteur-une-exécution-utilise) donne l'ordre complet.
 </Option>
 
 <Option name="VOLANT_RUNTIME" arg="auto|managed|system" config="[volant] runtime">

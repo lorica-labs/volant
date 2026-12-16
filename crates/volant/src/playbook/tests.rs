@@ -272,6 +272,21 @@ fn the_load_refuses(#[case] text: &str, #[case] needles: &[&str]) {
     }
 }
 
+/// `tasks_from` and its siblings on a `roles:` entry are parameters and pick no file.
+#[test]
+fn a_role_entry_s_from_keys_are_parameters() {
+    let pb = parse(
+        "- hosts: all\n  roles:\n    - {role: r, tasks_from: install, vars_from: 5}\n",
+        "x.yml",
+    )
+    .unwrap();
+    let entry = &pb.plays[0].roles[0];
+    assert_eq!(entry.from, crate::roles::RoleFrom::default());
+    let params = entry.params.as_map();
+    assert_eq!(params["tasks_from"], crate::value::json!("install"));
+    assert_eq!(params["vars_from"], crate::value::json!(5));
+}
+
 /// Every `loop_control` sub-key is read into its field, and a malformed one is refused by name.
 #[test]
 fn loop_control_sub_keys_are_read() {
@@ -322,7 +337,24 @@ fn loop_control_sub_keys_are_read() {
     );
     assert_eq!(t.loop_pause, Some(crate::value::json!(0.5)));
     assert_eq!(t.break_when, ["a", "b"]);
-    for bad in ["index_var: [i]", "break_when: {a: b}"] {
+    for (label, want) in [
+        ("''", None),
+        ("0", None),
+        ("false", None),
+        ("", None),
+        ("5", Some("5")),
+        ("true", Some("True")),
+        ("' '", Some(" ")),
+    ] {
+        let pb = parse(&task(&format!("label: {label}")), "x.yml").unwrap();
+        assert_eq!(first(&pb).loop_label.as_deref(), want, "{label}");
+    }
+    for bad in [
+        "index_var: [i]",
+        "break_when: {a: b}",
+        "label: [a]",
+        "label: {}",
+    ] {
         assert!(parse(&task(bad), "x.yml").is_err(), "{bad}");
     }
 }

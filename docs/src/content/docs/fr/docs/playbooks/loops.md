@@ -1,5 +1,5 @@
 ---
-sourceHash: ba95db4df203
+sourceHash: b864e65d8f9a
 title: Boucles et nouvelles tentatives
 description: loop, with_items et loop_control, et comment until, retries et delay répètent une tâche.
 ---

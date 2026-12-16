@@ -1,5 +1,5 @@
 ---
-sourceHash: 480e3fd3df2d
+sourceHash: 880330bd6694
 title: volant adhoc
 description: Ejecuta un módulo en cada host que coincide con un patrón, con las opciones y la salida de ansible.
 ---
@@ -32,11 +32,11 @@ volant adhoc <PATTERN> [-m MODULE] [-a ARGS] [-i INV] [-e VARS] [-l SUBSET] [-f 
 </Option>
 
 <Option name="-o, --one-line">
-  Imprime una línea por host, como lo hace el callback `oneline` de ansible. ansible-core 2.19.12 declara obsoleta esta opción y avisa en el error estándar; véase más abajo.
+  Imprime una línea por host, como lo hace el callback `oneline` de ansible. ansible-core 2.22.1 declara obsoleta esta opción y avisa en el error estándar; véase más abajo.
 </Option>
 
 <Option name="-t, --tree" arg="DIR">
-  Escribe además el resultado de cada host en un archivo de `DIR` con el nombre del host, como lo hace el callback `tree` de ansible. ansible-core 2.19.12 declara obsoleta esta opción y avisa en el error estándar; véase más abajo.
+  Escribe además el resultado de cada host en un archivo de `DIR` con el nombre del host, como lo hace el callback `tree` de ansible. ansible-core 2.22.1 declara obsoleta esta opción y avisa en el error estándar; véase más abajo.
 </Option>
 
 <Option name="-B, --background" arg="SECONDS">
@@ -52,7 +52,7 @@ volant adhoc <PATTERN> [-m MODULE] [-a ARGS] [-i INV] [-e VARS] [-l SUBSET] [-f 
 </Option>
 
 <Option name="--version">
-  Imprime `ansible [core 2.19.12]`, el archivo de configuración, la ruta de búsqueda de módulos, la ubicación de las colecciones y la ubicación del ejecutable, y se detiene. La ubicación del ejecutable sigue a `argv[0]`: un `argv[0]` relativo, o uno fijado con `exec -a`, puede nombrar un archivo distinto del que se ejecuta. Cuando Volant encuentra un intérprete con ansible-core, siguen la ubicación de los módulos y las versiones de Python, Jinja y PyYAML, en las líneas de la referencia. Sin él, esas líneas se omiten: `--version` no instala nada. Las rutas de búsqueda leen el entorno y los valores por defecto, no `library` ni `collections_path` de `ansible.cfg`.
+  Imprime `ansible [core 2.22.1]`, el archivo de configuración, la ruta de búsqueda de módulos, la ubicación de las colecciones y la ubicación del ejecutable, y se detiene. La ubicación del ejecutable sigue a `argv[0]`: un `argv[0]` relativo, o uno fijado con `exec -a`, puede nombrar un archivo distinto del que se ejecuta. Cuando Volant encuentra un intérprete con ansible-core, siguen la ubicación de los módulos y las versiones de Python, Jinja y PyYAML, en las líneas de la referencia. Sin él, esas líneas se omiten: `--version` no instala nada. Las rutas de búsqueda leen el entorno y los valores por defecto, no `library` ni `collections_path` de `ansible.cfg`.
 </Option>
 
 <Option name="--list-hosts">
@@ -83,11 +83,10 @@ Ambas opciones imprimen estas líneas en el error estándar antes del primer res
 
 ## Acciones que no son módulos
 
-`set_fact` imprime sus `ansible_facts` como cualquier resultado de módulo. `meta` con `noop`, `flush_handlers`, `clear_facts`, `refresh_inventory`, `reset_connection`, `end_host` o `end_play` no imprime nada y sale con 0. Estas diferencias con ansible-core 2.19.12 se mantienen:
+`set_fact` imprime sus `ansible_facts` como cualquier resultado de módulo. `meta` con `noop`, `flush_handlers`, `clear_facts`, `refresh_inventory`, `reset_connection`, `end_host` o `end_play` no imprime nada y sale con 0. Estas diferencias con ansible-core 2.22.1 se mantienen:
 
 - `meta` con una acción desconocida, o sin `-a`, se detiene con el código de salida 1 como la referencia, pero su bloque `[ERROR]` no termina con la línea en blanco que imprime la referencia, y sin `-a` nombra el argumento de otra manera.
-- El `[ERROR]` de un `include_role` o un `include_tasks` que no puede cargar su rol o su archivo se redacta de otra forma. Los códigos de salida coinciden: 2 para estos dos, 1 para `import_role` e `import_tasks`.
-- `group_by` informa `SUCCESS` con `"changed": false` donde la referencia informa `CHANGED`.
+- Al `[ERROR]` de un `include_role` o un `import_role` que no encuentra su rol le faltan las líneas `Origin: <CLI option '-a'>`. Los códigos de salida coinciden: 2 para `include_role`, 1 para `import_role`.
 
 ## Salida detallada
 

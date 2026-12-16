@@ -1,19 +1,19 @@
 ---
-sourceHash: da71623b40cb
+sourceHash: e9e34b3a3b27
 title: 托管运行时
 description: Volant 为自己安装的 Python 和 ansible-core，它们位于哪里、下载什么，以及如何管理。
 ---
 
 控制节点上需要有一个带 `ansible-core` 的 Python 3，用于 Python 模块、facts 收集，以及 Volant 自己没有实现的过滤器和 lookup。如果机器上没有，Volant 会为自己安装一个，只装一次，之后一直使用它。运行 playbook 不需要安装 ansible，`volant doc`、`config`、`galaxy`、`pull` 和 `console` 也不需要，它们从这个运行时运行 ansible-core 自己的工具。
 
-这个运行时是 CPython 3.13 和 ansible-core 2.19.12，即 Volant 对应的版本。它位于由 Volant 管理的一个目录中，所以不会触碰系统的 Python，也不会触碰你的任何虚拟环境。
+这个运行时是 CPython 3.13 和 ansible-core 2.22.1，即 Volant 对应的版本。它位于由 Volant 管理的一个目录中，所以不会触碰系统的 Python，也不会触碰你的任何虚拟环境。
 
 ## 何时安装
 
 当运行需要 Python 辅助进程却找不到可用的解释器时，会安装这个运行时。它会在标准错误上打印一行，然后继续：
 
 ```text
-Installing Volant's Python runtime (cpython-3.13.16-ansible-core-2.19.12-98a5d8b2) ...
+Installing Volant's Python runtime (cpython-3.13.16-ansible-core-2.22.1-ce606c6c) ...
 ```
 
 只收集 facts 的运行从不安装任何东西。你也可以提前安装运行时，例如在镜像中：
@@ -33,9 +33,9 @@ volant runtime install
 3. 当前激活的虚拟环境，然后是 `PATH` 中的 `python3`，如果它们带有 ansible-core。
 4. 一个新的托管运行时，立即安装。
 
-Volant 用 `-P` 启动解释器，所以工作目录中的文件（例如 `ansible.py` 或 `json.py`）永远不会取代真正的模块被导入。`-P` 需要 Python 3.11 或更高版本，ansible-core 2.19 同样需要。你自己的解释器会保留 `PYTHONPATH` 和它的用户 site。[`volant doc`](/zh-cn/docs/reference/cli/doc/) 也按这条规则选择解释器，并在其中运行 ansible-core 自己的 `ansible-doc`。
+Volant 用 `-P` 启动解释器，所以工作目录中的文件（例如 `ansible.py` 或 `json.py`）永远不会取代真正的模块被导入。`-P` 需要 Python 3.11 或更高版本，ansible-core 2.22 需要 3.13。你自己的解释器会保留 `PYTHONPATH` 和它的用户 site。[`volant doc`](/zh-cn/docs/reference/cli/doc/) 也按这条规则选择解释器，并在其中运行 ansible-core 自己的 `ansible-doc`。
 
-Volant 只支持 ansible-core 2.19。之后的系列改了 Volant 在 ansible-core 中调用的名称，所以你自己的解释器如果是其他系列（例如 2.20），运行会在第一个任务之前停止，消息会给出找到的版本。要改用托管运行时，请取消 `VOLANT_PYTHON` 并设置 `VOLANT_RUNTIME=managed`。
+Volant 只支持 ansible-core 2.22。其他系列中，Volant 在 ansible-core 里调用的部分名称不同，所以你自己的解释器如果是其他系列（例如 2.19），运行会在第一个任务之前停止，消息会给出找到的版本。要改用托管运行时，请取消 `VOLANT_PYTHON` 并设置 `VOLANT_RUNTIME=managed`。
 
 在 Windows 控制端上，每个候选项都是 WSL 中的解释器：`VOLANT_PYTHON` 是 Linux 路径或 `wsl:<distro>:<path>`，`python3` 是发行版 `PATH` 上的那个。[Python 模块](/zh-cn/docs/start/windows/#python-模块) 对此有说明。
 

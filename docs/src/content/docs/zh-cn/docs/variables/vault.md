@@ -1,10 +1,10 @@
 ---
-sourceHash: 4d16aa978581
+sourceHash: 3d4906f58c11
 title: Vault
 description: Volant 如何读取 Ansible Vault 数据，从哪里获取密码，以及为什么密码永远不会离开控制节点进程。
 ---
 
-Volant 读取和写入 ansible-core 2.19.12 的 vault 1.1 和 1.2 格式。结果、错误消息和退出码都与 ansible-core 一致。
+Volant 读取和写入 ansible-core 2.22.1 的 vault 1.1 和 1.2 格式。结果、错误消息和退出码都与 ansible-core 一致。
 
 ## 密码从哪里来
 

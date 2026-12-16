@@ -382,7 +382,12 @@ impl Renderer {
             return;
         };
         if self.include_shown.insert(host.to_string()) {
-            let line = format!("{host} | SUCCESS => {}", self.minimal_dump(result));
+            let shown = if self.oneline {
+                self.oneline_dump(result, false)
+            } else {
+                self.minimal_dump(result)
+            };
+            let line = format!("{host} | SUCCESS => {shown}");
             let _ = writeln!(self.out, "{}", self.paint(OK, &line));
         }
     }

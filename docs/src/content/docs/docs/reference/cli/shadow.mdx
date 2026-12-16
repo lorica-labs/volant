@@ -32,7 +32,7 @@ The recording names the files the run read. Each is looked up from the recording
 - a playbook or an inventory file differs from the recorded one (`site.yml changed since the recording`);
 - a file an `-e @file` argument names has changed.
 
-A recording of an ansible-core outside the 2.19 series replays with an `out-of-profile` warning. A recording cut short by a run that was killed replays up to its last complete line, and the hosts stop where it stops.
+A recording of an ansible-core outside the 2.22 series replays with an `out-of-profile` warning. A recording cut short by a run that was killed replays up to its last complete line, and the hosts stop where it stops.
 
 ## What the replay runs
 
@@ -86,7 +86,7 @@ The last line is the summary:
 {"summary":{"compared":23,"hosts":2,"divergences":{"judgment":1},"not_compared":{"no_log":2},"arguments_not_compared":{"no_log":2,"not_recorded":8},"truncated":false}}
 ```
 
-The reasons in `not_compared` are `after_flow` (after a `flow` divergence on that host), `no_log` (compared on the status alone) and `unknown: <reason>` (a loop item that is unknown). The reasons in `arguments_not_compared` are `no_log`, `not_recorded` (ansible-core passed no `invocation` to the callback, as for `debug`, or as ansible-core 2.21 does for every task) `controller` (Volant ran the task on the controller and sent nothing) and `unknown: <reason>`, counted per argument.
+The reasons in `not_compared` are `after_flow` (after a `flow` divergence on that host), `no_log` (compared on the status alone) and `unknown: <reason>` (a loop item that is unknown). The reasons in `arguments_not_compared` are `no_log`, `not_recorded` (ansible-core passed no `invocation` to the callback, as for `debug`, or for every task when ansible-core 2.21 or later recorded without `inject_invocation`), `controller` (Volant ran the task on the controller and sent nothing) and `unknown: <reason>`, counted per argument.
 
 ## The ledger and the verdict
 

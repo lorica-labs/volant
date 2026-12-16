@@ -1,5 +1,5 @@
 ---
-sourceHash: 725d6c347d6e
+sourceHash: c94f59a1ef93
 title: Glossaire
 description: Les mots que cette documentation emploie dans un sens précis.
 ---
@@ -46,7 +46,7 @@ Le contrôle qui nomme, avant toute connexion, tout ce que cette version ne pren
 
 ### La référence
 
-ansible-core 2.19.12, la version dont Volant reproduit le comportement. Un écart avec elle est un bug, sauf si une page le liste comme voulu. Voir la [fiche de décision 0002](/fr/docs/decisions/0002-ansible-core-2-19-as-reference/).
+ansible-core 2.22.1, la version dont Volant reproduit le comportement. Un écart avec elle est un bug, sauf si une page le liste comme voulu. Voir la [fiche de décision 0013](/fr/docs/decisions/0013-ansible-core-2-22-as-reference/).
 
 ### Point d'insertion
 

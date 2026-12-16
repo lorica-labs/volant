@@ -50,7 +50,7 @@ A `delegate_to` written from the loop item, such as `delegate_to: "{{ item }}"`,
 
 ## Meta tasks
 
-`meta` asks the engine for something instead of running a module. Every action Ansible 2.19 has runs here, and each one prints a `TASK [meta]` banner. An action Ansible does not have prints the banner, then fails with `invalid meta action requested: <action>` and an `Origin` block, with exit 1, even when its `when` is false. A meta task adds nothing to the recap: its `skipping:` line is not counted either.
+`meta` asks the engine for something instead of running a module. Every action Ansible 2.22 has runs here, and each one prints a `TASK [meta]` banner. An action Ansible does not have prints the banner, then fails with `invalid meta action requested: <action>` and an `Origin` block, with exit 1, even when its `when` is false. A meta task adds nothing to the recap: its `skipping:` line is not counted either.
 
 | Action | What it does | Whose `when` counts |
 |---|---|---|
@@ -112,7 +112,7 @@ Values become what Python's `str()` makes of them, so `42` becomes `"42"`, `true
 
 `no_log: true` replaces the task's output with the censored line `ansible-playbook` prints, on every line it would have shown and at every verbosity level. That covers the `ok:` and `changed:` lines, `fatal:`, `UNREACHABLE!`, each loop item's line, and `debug` output. A loop item's label becomes `(censored due to no_log)`.
 
-The `[ERROR]:` block printed above a failure keeps its prefix, such as `Task failed: Action failed:`, and shows `<error censored due to no log>` in place of the message. Here Volant differs from `ansible-playbook` 2.19.12, which censors only an unreachable host's reason and prints a failed task's message in full, so a secret in a `fail` message reaches the terminal.
+The `[ERROR]:` block printed above a failure keeps its prefix, such as `Task failed: Action failed:`, and shows `<error censored due to no log>` in place of the message. Here Volant differs from `ansible-playbook` 2.22.1, which censors only an unreachable host's reason and prints a failed task's message in full, so a secret in a `fail` message reaches the terminal.
 
 `no_log` can be a template. Each host renders it when the task runs. In a loop each item renders it too, and is hidden by its own value, as in ansible-core. A template also hides the results ansible-core never renders it for, even when it would be false there: a task or a loop item that its `when` leaves out or fails on, and the item labels of a looped include's `included:` lines. Write `no_log: false` to see them.
 

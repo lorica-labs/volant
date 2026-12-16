@@ -37,7 +37,7 @@ The controller needs Python 3 with `ansible-core`. When `VOLANT_PYTHON` is set, 
 
 On a Windows controller the helper runs in WSL, under a Linux interpreter: [Python modules](/docs/start/windows/#python-modules) describes how it starts and which paths are translated.
 
-The host needs a Python 3 interpreter, but not ansible-core: the blob carries the module and every file it imports. The agent reports the interpreters it finds when it starts.
+The host needs Python 3.9 or newer, but not ansible-core: the blob carries the module and every file it imports. The agent reports the interpreters it finds when it starts.
 
 ## Measured cost
 

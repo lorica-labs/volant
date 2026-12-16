@@ -101,7 +101,7 @@ A play gathers facts unless it sets `gather_facts: false`. With `gathering = exp
 
 Volant either runs ansible-core's own `setup` module through the [warm Python path](/docs/internals/python/), or lets the agent (the small program Volant puts on each host) collect the facts itself, when the playbook provably reads nothing else. See [Native facts](#native-facts).
 
-Because `setup` can always fall back to its Python module, the controller needs ansible-core and the host needs a Python 3 interpreter. A run that needs Python only to gather facts does not install the [managed runtime](/docs/reference/runtime/), so a controller with no usable ansible-core stops a play that gathers facts before the first connection, instead of carrying on without them. Set `gather_facts: false` on plays that do not need facts.
+Because `setup` can always fall back to its Python module, the controller needs ansible-core and the host needs Python 3.9 or newer. A run that needs Python only to gather facts does not install the [managed runtime](/docs/reference/runtime/), so a controller with no usable ansible-core stops a play that gathers facts before the first connection, instead of carrying on without them. Set `gather_facts: false` on plays that do not need facts.
 
 `gather_subset` and `gather_timeout` work on a play, and on the `setup` module with `filter`, as in ansible-core.
 

@@ -19,6 +19,7 @@ use crate::vars::VarStore;
 use super::coordinator::{Event, Progress};
 use super::prepare::{
     PlayPlan, Prepared, hide_after_failure, pause_of, prepare, render_deferred, resolve,
+    warn_of_skipped,
 };
 use super::run::{break_after, classify, empty_loop_result, loops, registered_value};
 
@@ -127,7 +128,7 @@ pub(super) fn resolve_include(
                     ignored: None,
                 }],
                 std::time::Duration::ZERO,
-                hide_after_failure(step, host, plan, live, templar, store),
+                hide_after_failure(step, host, plan, live, templar, store, warnings),
             );
         }
     };
@@ -138,6 +139,7 @@ pub(super) fn resolve_include(
         .filter(|i| i.skipped.is_none())
         .map(|i| &i.vars)
         .collect();
+    warn_of_skipped(&step.task, &items, templar, warnings);
     let resolution = resolve(step, &ready, templar);
     warnings.extend(resolution.warnings);
     let copy = resolution.step;
@@ -458,6 +460,7 @@ pub(super) async fn report_include(
                 }
                 failure = Some(failed);
             }
+            let whole_hidden = shown::hide_items(task, shown, &mut aggregate);
             let _ = tx
                 .send(Event::Result {
                     host: host.to_string(),
@@ -468,7 +471,7 @@ pub(super) async fn report_include(
                     dump: Dump::No,
                     show: skipped,
                     counts: !unloaded,
-                    censored: super::report::hides_whole(task),
+                    censored: whole_hidden,
                     delegate: None,
                     error: None,
                     task_origin: None,

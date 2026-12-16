@@ -729,15 +729,15 @@ pub(super) async fn drive_host(
                             .await;
                         break 'run;
                     }
+                    if !warnings.is_empty() {
+                        let banner = Event::Banner {
+                            host: name.clone(),
+                            index: pos,
+                        };
+                        let _ = tx.send(banner).await;
+                    }
                     for message in warnings {
-                        let _ = tx
-                            .send(Event::Warning {
-                                host: name.clone(),
-                                index: pos,
-                                message,
-                                censored: false,
-                            })
-                            .await;
+                        driver.warn(pos, message).await;
                     }
                     let rescuable = !handlers_only && rescue_target(&c, pos).is_some();
                     let said = copy.as_deref().map_or(task, |c| &c.task);

@@ -1,0 +1,40 @@
+- hosts: all
+  gather_facts: false
+  vars:
+    shown: true
+    users: [{name: a, password: s3cret}, {name: b, password: p2word}]
+  tasks:
+    - name: one item hides
+      debug: {msg: "{{ item.name }}"}
+      no_log: "{{ item.name == 'a' }}"
+      loop: "{{ users }}"
+    - name: no item hides
+      debug: {msg: "{{ item.name }}"}
+      no_log: "{{ not shown }}"
+      loop: "{{ users }}"
+    - name: every item hides
+      debug: {msg: "{{ item.name }}"}
+      no_log: true
+      loop: "{{ users }}"
+    - name: skipped loop
+      debug: {msg: "{{ item.name }}"}
+      no_log: "{{ item.name == 'a' }}"
+      loop: "{{ users }}"
+      when: false
+    - name: skipped include
+      include_tasks: inc.yml
+      no_log: "{{ item.name == 'a' }}"
+      loop: "{{ users }}"
+      when: false
+    - name: no boolean on a skipped task
+      debug: {msg: x}
+      no_log: "{{ 'maybe' }}"
+      when: false
+    - name: undefined on a skipped task
+      debug: {msg: x}
+      no_log: "{{ missing }}"
+      when: false
+    - name: no boolean on a skipped include
+      include_tasks: inc.yml
+      no_log: "{{ 'perhaps' }}"
+      when: false

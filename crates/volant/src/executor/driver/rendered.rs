@@ -14,7 +14,9 @@ use crate::template::{Templar, TemplateError};
 use crate::vars::VarStore;
 
 use super::super::coordinator::{Event, Progress};
-use super::super::prepare::{Item, PlayPlan, Prepared, hide_after_failure, resolve};
+use super::super::prepare::{
+    Item, PlayPlan, Prepared, hide_after_failure, resolve, warn_of_skipped,
+};
 
 /// The steps of the batch in hand whose keywords were rendered for this host, by position. A
 /// step with nothing to render is not in it.
@@ -59,14 +61,20 @@ pub(super) async fn render_keywords(
         return prepared;
     }
     rendered.remove(&index);
+    let mut warnings = Vec::new();
     let Ok(ready) = &prepared else {
         // The task failed before its keywords could be read. Its `no_log` still applies.
-        if let Some(copy) = hide_after_failure(step, host, plan, live, templar, store) {
+        if let Some(copy) =
+            hide_after_failure(step, host, plan, live, templar, store, &mut warnings)
+        {
             rendered.insert(index, *copy);
         }
+        say(warnings, host, index, tx).await;
         return prepared;
     };
+    warn_of_skipped(&step.task, ready.items(), templar, &mut warnings);
     if matches!(ready, Prepared::Skipped(_)) {
+        say(warnings, host, index, tx).await;
         return prepared;
     }
     let items: Vec<_> = ready
@@ -76,7 +84,27 @@ pub(super) async fn render_keywords(
         .map(|i| &i.vars)
         .collect();
     let resolution = resolve(step, &items, templar);
-    for message in resolution.warnings {
+    warnings.extend(resolution.warnings);
+    if let Some(copy) = resolution.step {
+        rendered.insert(index, *copy);
+    } else if items.is_empty()
+        // Every item failed before its keywords could be read: their `no_log` still applies,
+        // measured on ansible-core 2.19.12 for a loop whose arguments do not render.
+        && let Some(copy) =
+            hide_after_failure(step, host, plan, live, templar, store, &mut warnings)
+    {
+        rendered.insert(index, *copy);
+    }
+    say(warnings, host, index, tx).await;
+    match resolution.error {
+        Some(err) => Err(err),
+        None => prepared,
+    }
+}
+
+/// Puts each of `warnings` on the coordinator's queue.
+async fn say(warnings: Vec<String>, host: &str, index: usize, tx: &mpsc::Sender<Event>) {
+    for message in warnings {
         let _ = tx
             .send(Event::Warning {
                 host: host.to_string(),
@@ -85,19 +113,6 @@ pub(super) async fn render_keywords(
                 censored: false,
             })
             .await;
-    }
-    if let Some(copy) = resolution.step {
-        rendered.insert(index, *copy);
-    } else if items.is_empty()
-        // Every item failed before its keywords could be read: their `no_log` still applies,
-        // measured on ansible-core 2.19.12 for a loop whose arguments do not render.
-        && let Some(copy) = hide_after_failure(step, host, plan, live, templar, store)
-    {
-        rendered.insert(index, *copy);
-    }
-    match resolution.error {
-        Some(err) => Err(err),
-        None => prepared,
     }
 }
 

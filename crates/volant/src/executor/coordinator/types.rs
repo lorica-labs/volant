@@ -167,6 +167,7 @@ pub(in crate::executor) enum Event {
         index: usize,
         method: &'static str,
         result: TaskResult,
+        censored: bool,
     },
     /// What `host` asked for at the include step `index`, already read and compiled. Empty when
     /// every item was skipped or failed to resolve, which still has to be said: the coordinator

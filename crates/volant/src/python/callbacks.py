@@ -5,6 +5,7 @@ lands under ansible-playbook. The frames travel over the socket given as standar
 and dispatch are ansible-core's own `TaskQueueManager`, built without what it needs to run tasks.
 """
 
+import copy
 import json
 import os
 import socket
@@ -183,7 +184,16 @@ def task_result(request):
     from ansible._internal._task import HostTaskResult, UnifiedTaskResult
 
     task = TASKS[request["task"]]
-    utr = UnifiedTaskResult.from_action_result_dict(summaries(request["data"]))
+    no_log = request.get("no_log")
+    if no_log is not None and no_log != task.no_log:
+        # The value this result's own task rendered, where the one that started has a template.
+        task = copy.copy(task)
+        task.no_log = no_log
+    data = request["data"]
+    items = data.pop("_volant_items", None)
+    utr = UnifiedTaskResult.from_action_result_dict(summaries(data))
+    if items is not None:
+        utr.loop_results = [UnifiedTaskResult.from_action_result_dict(item) for item in items]
     return HostTaskResult(host=host(request["host"]), task=task, utr=utr)
 
 

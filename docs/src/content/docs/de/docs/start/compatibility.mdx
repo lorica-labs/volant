@@ -1,5 +1,5 @@
 ---
-sourceHash: 28ec38c1c5d4
+sourceHash: 1742d89c9d88
 title: Läuft mein Playbook?
 description: Prüfen Sie ein bestehendes Ansible-Projekt in wenigen Sekunden gegen dieses Release, ohne einen Host anzufassen.
 ---
@@ -115,10 +115,23 @@ Diese Punkte weichen von `ansible-playbook` ab, ohne eine Meldung vor dem Lauf o
 | SIGTERM | Absicht. Volant beendet sich sauber: Es bricht die laufenden Tasks ab, entfernt das Verzeichnis mit dem Verbindungspasswort, gibt den Recap aus und endet mit Exit-Code 99, wie bei Strg-C. `ansible-playbook` fängt SIGTERM nicht ab. Es stirbt sofort mit Code 143 und gibt keinen Recap aus. Gemessen mit `kill -TERM` während eines `command: sleep`: 99 unter Volant, 143 unter ansible-core 2.22.1. |
 | `_ansible_ansiballz_pydevd_config` | Absicht. Wird ignoriert. ansible-core behält diese Einstellung dem eigenen Gebrauch vor: Sie hängt einen Debugger an den Modul-Wrapper. Volant führt Python-Module mit einem eigenen Runner aus und seine nativen Module ohne Python. |
 | Ein großes registriertes Ergebnis, etwa ein `find` über Tausende Dateien | Etwas mehr Speicher auf dem Controller. Volant hält eine Kopie des Ergebnisses, und ein Task, der es liest, baut eine zweite für die Template-Engine, wo Python das Objekt selbst liest. Gemessen: ein `find` über 6.000 Dateien erreicht 88 MB, auch wenn ein späterer Task es über `hostvars` liest, gegenüber 79 MB bei ansible-core 2.22.1. |
+| Ein Syntaxfehler in einer Datei, die `template` rendert | Der Task schlägt in beiden fehl. Volant gibt den Text seiner eigenen Engine aus, etwa ``could not render a.j2: syntax error: unexpected `}`, expected end of variable block (in a.j2:2)``. ansible-core 2.22.1 gibt den von Jinja aus, etwa `Syntax error in template: unexpected '}'`, und die Zeilen des Templates um den Fehler herum. Bei einem unbekannten Filter ist der Text derselbe, aber Volant nennt die Datei ohne die Zeile. |
+| Ein `loop_control.label`, das zu `0` oder zu einer leeren Liste rendert, bei einem Include | Die Zeile `included:` endet mit `(item=0)` oder `(item=[])`. ansible-core 2.22.1 lässt das Element weg. |
+| Ein eigenes Action-Plugin, das ein Modul über seinen Namen ausführt | Das Plugin kann die in den Agent eingebauten Module ausführen, etwa `command`. Bei einem anderen, etwa `ping`, meldet Volant `the module 'ping' is not supported yet in the action plugin '<name>'` und markiert den Host als nicht erreichbar. ansible-core führt es aus. |
 
 [Templating](/de/docs/variables/templating/) listet die Filter und Argumente auf, die fehlschlagen. Die [Paritätsseite](/de/docs/reference/parity/) markiert einen Filter als `partial`, wenn eines seiner Argumente fehlschlägt.
 
 Verhält sich ein Playbook unter Volant und `ansible-playbook` unterschiedlich, ohne als nicht unterstützt gemeldet zu werden, ist das ein Bug. [Eröffnen Sie bitte einen Kompatibilitätsbericht](https://github.com/lorica-labs/volant/issues/new?template=compat.yml) mit einem minimalen Playbook.
+
+## Umstieg von einem älteren ansible-core
+
+Volant verhält sich wie ansible-core 2.22. Wenn Sie heute eine ältere Version einsetzen, etwa 2.16, müssen manche Playbooks zuerst angepasst werden. Dieselbe Anpassung brauchen sie, um unter ansible-core 2.22 zu laufen.
+
+- Module, die in Python laufen, brauchen Python 3.9 oder neuer auf dem Host. ansible-core 2.16 akzeptierte 2.7 und 3.6, und 2.19 akzeptierte 3.8. Die in den Agent eingebauten Module brauchen kein Python: Die [Modulliste](/de/docs/reference/modules/) sagt, welche das sind.
+- Eine Bedingung muss wahr oder falsch sein. `when: packages`, wobei `packages` eine Liste ist, schlägt fehl mit `Conditional result (True) was derived from value of type 'list'`. Schreiben Sie, was Sie meinen, etwa `when: packages | length > 0`. Dasselbe gilt für `failed_when`, `changed_when`, `until` und `assert`.
+- Um ein Playbook auszuführen, bevor Sie seine Bedingungen korrigiert haben, setzen Sie `allow_broken_conditionals = True` in `ansible.cfg` oder `ANSIBLE_ALLOW_BROKEN_CONDITIONALS=True`. Jede solche Bedingung richtet sich dann nach dem Wahrheitswert ihres Ergebnisses und gibt eine Deprecation-Warnung aus. ansible-core will die Option in 2.23 entfernen.
+
+Um herauszufinden, was sich sonst noch ändert, [zeichnen Sie Ihre Läufe auf und wiederholen Sie sie](/de/docs/start/switch-without-risk/). Die [Porting Guides](https://docs.ansible.com/ansible/latest/porting_guides/porting_guides.html) von Ansible listen die Änderungen jeder Version auf.
 
 ## Einen Namen nachschlagen
 

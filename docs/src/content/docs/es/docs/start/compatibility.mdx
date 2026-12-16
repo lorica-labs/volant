@@ -1,5 +1,5 @@
 ---
-sourceHash: 28ec38c1c5d4
+sourceHash: 1742d89c9d88
 title: ¿Se ejecutará mi playbook?
 description: Comprueba un proyecto de Ansible existente contra esta versión en unos segundos, sin tocar ningún host.
 ---
@@ -115,10 +115,23 @@ Estas diferencias con `ansible-playbook` aparecen sin ningún mensaje antes de l
 | SIGTERM | Es a propósito. Volant se detiene limpiamente: cancela las tareas en curso, elimina el directorio que guarda la contraseña de conexión, imprime el recap y termina con el código 99, igual que con Ctrl-C. `ansible-playbook` no captura SIGTERM. Muere de inmediato con el código 143 y no imprime recap. Medido con `kill -TERM` durante un `command: sleep`: 99 con Volant, 143 con ansible-core 2.22.1. |
 | `_ansible_ansiballz_pydevd_config` | Es a propósito. Se ignora. ansible-core reserva este ajuste para su propio uso: conecta un depurador al wrapper de módulos. Volant ejecuta los módulos de Python con su propio ejecutor, y sus módulos nativos sin Python. |
 | Un resultado registrado grande, como un `find` sobre miles de archivos | Usa algo más de memoria en el controlador. Volant guarda una copia del resultado, y una tarea que lo lee construye una segunda para el motor de plantillas, mientras que Python lee el propio objeto. Medido: un `find` de 6000 archivos alcanza 88 MB, también cuando una tarea posterior lo lee a través de `hostvars`, frente a 79 MB con ansible-core 2.22.1. |
+| Un error de sintaxis en un archivo que renderiza `template` | La tarea falla en ambos. Volant muestra el texto de su propio motor, como ``could not render a.j2: syntax error: unexpected `}`, expected end of variable block (in a.j2:2)``. ansible-core 2.22.1 muestra el de Jinja, como `Syntax error in template: unexpected '}'`, y las líneas de la plantilla alrededor del error. Con un filtro desconocido el texto es el mismo, pero Volant nombra el archivo sin la línea. |
+| Un `loop_control.label` que se renderiza como `0` o como una lista vacía, en un include | La línea `included:` termina en `(item=0)` o `(item=[])`. ansible-core 2.22.1 omite el elemento. |
+| Un plugin de acción tuyo que ejecuta un módulo por su nombre | El plugin puede ejecutar los módulos integrados en el agente, como `command`. Con otro, como `ping`, Volant dice `the module 'ping' is not supported yet in the action plugin '<name>'` y marca el host como inaccesible. ansible-core lo ejecuta. |
 
 [Plantillas](/es/docs/variables/templating/) enumera los filtros y argumentos que fallan. La [página de paridad](/es/docs/reference/parity/) marca un filtro como `partial` cuando falla uno de sus argumentos.
 
 Si un playbook se comporta de forma distinta con Volant y con `ansible-playbook` sin que se indique que no está admitido, es un error. [Abre un informe de compatibilidad](https://github.com/lorica-labs/volant/issues/new?template=compat.yml) con un playbook mínimo.
+
+## Venir de un ansible-core más antiguo
+
+Volant se comporta como ansible-core 2.22. Si hoy usas una versión más antigua, como la 2.16, algunos playbooks necesitan antes un cambio. Necesitan el mismo cambio para ejecutarse con ansible-core 2.22.
+
+- Los módulos que se ejecutan en Python necesitan Python 3.9 o posterior en el host. ansible-core 2.16 aceptaba 2.7 y 3.6, y la 2.19 aceptaba 3.8. Los módulos integrados en el agente no necesitan Python: la [lista de módulos](/es/docs/reference/modules/) dice cuáles son.
+- Una condición tiene que ser verdadera o falsa. `when: packages`, donde `packages` es una lista, falla con `Conditional result (True) was derived from value of type 'list'`. Escribe lo que quieres decir, como `when: packages | length > 0`. Lo mismo vale para `failed_when`, `changed_when`, `until` y `assert`.
+- Para ejecutar un playbook antes de haber corregido sus condiciones, define `allow_broken_conditionals = True` en `ansible.cfg` o `ANSIBLE_ALLOW_BROKEN_CONDITIONALS=True`. Cada una de esas condiciones se guía entonces por el valor de verdad de su resultado y muestra un aviso de obsolescencia. ansible-core prevé retirar la opción en la 2.23.
+
+Para encontrar qué más cambia, [graba tus ejecuciones y reprodúcelas](/es/docs/start/switch-without-risk/). Las [guías de migración](https://docs.ansible.com/ansible/latest/porting_guides/porting_guides.html) de Ansible enumeran los cambios de cada versión.
 
 ## Buscar un nombre
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 647e44a0cafe
+sourceHash: 5cf4575a7610
 title: 决策记录
 description: 塑造 Volant 用户所见内容的决策，以及做出这些决策的原因。
 sidebar:
@@ -14,7 +14,7 @@ sidebar:
 | 记录 | 决策 |
 |---|---|
 | [0001](/zh-cn/docs/decisions/0001-gpl-3-0-or-later-license/) | 仓库采用 GPL-3.0-or-later 许可。接口 crate 是例外，见 0009。 |
-| [0002](/zh-cn/docs/decisions/0002-ansible-core-2-19-as-reference/) | 复现 ansible-core 2.19，任何差异都视为 bug。 |
+| [0002](/zh-cn/docs/decisions/0002-ansible-core-2-19-as-reference/) | 复现 ansible-core 2.19，任何差异都视为 bug。已被 0013 取代。 |
 | [0003](/zh-cn/docs/decisions/0003-ansible-version-reports-the-reference-release/) | `ansible_version` 报告参照版本；`volant_version` 报告 Volant 自己的版本。 |
 | [0004](/zh-cn/docs/decisions/0004-become-runs-a-second-agent-under-sudo/) | `become` 在 `sudo` 下启动第二个 agent。 |
 | [0005](/zh-cn/docs/decisions/0005-fork-permits-span-host-local-batches/) | 在 `batching` 选项之下，主机在主机本地步骤之间保留它的 fork 许可。 |

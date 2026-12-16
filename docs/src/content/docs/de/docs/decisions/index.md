@@ -1,5 +1,5 @@
 ---
-sourceHash: 647e44a0cafe
+sourceHash: 5cf4575a7610
 title: Entscheidungsdokumente
 description: Die Entscheidungen, die prägen, was Volants Benutzer sehen, und warum sie getroffen wurden.
 sidebar:
@@ -14,7 +14,7 @@ Ein Dokument wird nicht umgeschrieben, sobald es akzeptiert ist. Ändert eine sp
 | Dokument | Entscheidung |
 |---|---|
 | [0001](/de/docs/decisions/0001-gpl-3-0-or-later-license/) | Das Repository unter GPL-3.0-or-later lizenzieren. Schnittstellen-Crates sind die Ausnahme, siehe 0009. |
-| [0002](/de/docs/decisions/0002-ansible-core-2-19-as-reference/) | ansible-core 2.19 nachbilden und jeden Unterschied als Bug behandeln. |
+| [0002](/de/docs/decisions/0002-ansible-core-2-19-as-reference/) | ansible-core 2.19 nachbilden und jeden Unterschied als Bug behandeln. Ersetzt durch 0013. |
 | [0003](/de/docs/decisions/0003-ansible-version-reports-the-reference-release/) | `ansible_version` meldet das Referenz-Release; `volant_version` meldet das von Volant. |
 | [0004](/de/docs/decisions/0004-become-runs-a-second-agent-under-sudo/) | `become` startet einen zweiten Agent unter `sudo`. |
 | [0005](/de/docs/decisions/0005-fork-permits-span-host-local-batches/) | Ein Host behält seinen Fork-Permit über host-lokale Schritte hinweg, hinter der Option `batching`. |

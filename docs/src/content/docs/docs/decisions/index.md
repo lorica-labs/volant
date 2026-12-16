@@ -13,7 +13,7 @@ A record is not rewritten once it is accepted. When a later decision changes it,
 | Record | Decision |
 |---|---|
 | [0001](/docs/decisions/0001-gpl-3-0-or-later-license/) | License the repository under GPL-3.0-or-later. Interface crates are the exception, see 0009. |
-| [0002](/docs/decisions/0002-ansible-core-2-19-as-reference/) | Reproduce ansible-core 2.19, and treat any difference as a bug. |
+| [0002](/docs/decisions/0002-ansible-core-2-19-as-reference/) | Reproduce ansible-core 2.19, and treat any difference as a bug. Replaced by 0013. |
 | [0003](/docs/decisions/0003-ansible-version-reports-the-reference-release/) | `ansible_version` reports the reference release; `volant_version` reports Volant's. |
 | [0004](/docs/decisions/0004-become-runs-a-second-agent-under-sudo/) | `become` starts a second agent under `sudo`. |
 | [0005](/docs/decisions/0005-fork-permits-span-host-local-batches/) | A host keeps its fork permit across host-local steps, behind the `batching` option. |

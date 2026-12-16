@@ -1,5 +1,5 @@
 ---
-sourceHash: d385b29a82ee
+sourceHash: 990dba84e1e1
 title: 预热的 Python 路径
 description: Volant 如何在不为每个 task 启动解释器的情况下运行 ansible-core 的 Python 模块。
 ---
@@ -38,7 +38,7 @@ blob 以原始字节传输，在压缩后更短时使用 deflate 压缩，agent 
 
 在 Windows 控制端上，辅助进程在 WSL 中以 Linux 解释器运行：[Python 模块](/zh-cn/docs/start/windows/#python-模块) 说明了它如何启动以及哪些路径会被转换。
 
-主机需要 Python 3 解释器，但不需要 ansible-core：blob 带着模块和它导入的每个文件。agent 启动时会报告它找到的解释器。
+主机需要 Python 3.9 或更高版本，但不需要 ansible-core：blob 带着模块和它导入的每个文件。agent 启动时会报告它找到的解释器。
 
 ## 实测开销
 

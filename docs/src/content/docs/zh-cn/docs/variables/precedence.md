@@ -1,5 +1,5 @@
 ---
-sourceHash: d305502ec60b
+sourceHash: 8e6d15f4c7e0
 title: 优先级与 facts
 description: 两个来源定义同一个变量时哪个胜出、魔法变量，以及 facts 如何收集、命名和缓存。
 ---
@@ -102,7 +102,7 @@ facts 是主机报告的关于自己的信息，例如它的名字、发行版�
 
 Volant 或者通过[预热的 Python 路径](/zh-cn/docs/internals/python/)运行 ansible-core 自己的 `setup` 模块，或者在能证明 playbook 不读取其他任何内容时，让 agent（Volant 放在每台主机上的小程序）自己收集 facts。见[原生 facts](#原生-facts)。
 
-由于 `setup` 总是可以回退到它的 Python 模块，控制节点需要 ansible-core，主机需要 Python 3 解释器。只为收集 facts 而需要 Python 的运行，不会安装[托管运行时](/zh-cn/docs/reference/runtime/)，所以没有可用 ansible-core 的控制节点，会在第一次连接之前就让收集 facts 的 play 停止，而不是不带 facts 继续运行。不需要 facts 的 play，请设置 `gather_facts: false`。
+由于 `setup` 总是可以回退到它的 Python 模块，控制节点需要 ansible-core，主机需要 Python 3.9 或更高版本。只为收集 facts 而需要 Python 的运行，不会安装[托管运行时](/zh-cn/docs/reference/runtime/)，所以没有可用 ansible-core 的控制节点，会在第一次连接之前就让收集 facts 的 play 停止，而不是不带 facts 继续运行。不需要 facts 的 play，请设置 `gather_facts: false`。
 
 `gather_subset` 和 `gather_timeout` 可以用在 play 上，也可以与 `filter` 一起用在 `setup` 模块上，与 ansible-core 一致。
 

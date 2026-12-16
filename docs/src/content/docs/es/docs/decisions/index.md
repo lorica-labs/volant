@@ -1,5 +1,5 @@
 ---
-sourceHash: 647e44a0cafe
+sourceHash: 5cf4575a7610
 title: Registros de decisión
 description: Las decisiones que dan forma a lo que ven los usuarios de Volant, y por qué se tomaron.
 sidebar:
@@ -14,7 +14,7 @@ Un registro no se reescribe una vez aceptado. Cuando una decisión posterior lo 
 | Registro | Decisión |
 |---|---|
 | [0001](/es/docs/decisions/0001-gpl-3-0-or-later-license/) | Licenciar el repositorio bajo GPL-3.0-or-later. Los crates de interfaz son la excepción, consulta 0009. |
-| [0002](/es/docs/decisions/0002-ansible-core-2-19-as-reference/) | Reproducir ansible-core 2.19 y tratar cualquier diferencia como un error. |
+| [0002](/es/docs/decisions/0002-ansible-core-2-19-as-reference/) | Reproducir ansible-core 2.19 y tratar cualquier diferencia como un error. Sustituida por la 0013. |
 | [0003](/es/docs/decisions/0003-ansible-version-reports-the-reference-release/) | `ansible_version` informa de la versión de referencia; `volant_version` informa de la de Volant. |
 | [0004](/es/docs/decisions/0004-become-runs-a-second-agent-under-sudo/) | `become` inicia un segundo agente bajo `sudo`. |
 | [0005](/es/docs/decisions/0005-fork-permits-span-host-local-batches/) | Un host conserva su permiso de fork a lo largo de los pasos locales al host, tras la opción `batching`. |

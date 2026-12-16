@@ -172,7 +172,7 @@ A scratch image has no `ssh`, no Python, no shell and no `/etc/passwd`. With onl
   <TabItem label="Managed hosts">
     - Linux, x86_64 or arm64.
     - An SSH server and an account you can log into with a key or an ssh-agent.
-    - A Python 3 interpreter for Python modules and fact gathering. The host does not need ansible-core: Volant sends every file a module imports.
+    - Python 3.9 or newer for Python modules and fact gathering. The host does not need ansible-core: Volant sends every file a module imports.
     - `sudo` if you use `become`.
 
     Nothing has to be installed by hand. The controller uploads the agent with the first task and caches it under `~/.ansible/tmp`.

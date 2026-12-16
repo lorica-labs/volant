@@ -114,10 +114,23 @@ These differ from `ansible-playbook` without a message before the run, or with a
 | SIGTERM | On purpose. Volant stops cleanly: it cancels the running tasks, removes the directory that holds the connection password, prints the recap, and exits with code 99, as it does for Ctrl-C. `ansible-playbook` does not catch SIGTERM. It dies at once with code 143 and prints no recap. Measured with `kill -TERM` during a `command: sleep`: 99 under Volant, 143 under ansible-core 2.22.1. |
 | `_ansible_ansiballz_pydevd_config` | On purpose. Ignored. ansible-core keeps this setting for its own use: it attaches a debugger to the module wrapper. Volant runs Python modules with its own runner, and its native modules without Python. |
 | A large registered result, such as a `find` over thousands of files | Uses a little more memory on the controller. Volant keeps one copy of the result, and a task that reads it builds a second one for the template engine, where Python reads the object itself. Measured: a `find` of 6,000 files peaks at 88 MB, also when a later task reads it through `hostvars`, against 79 MB for ansible-core 2.22.1. |
+| A syntax error in a file that `template` renders | The task fails in both. Volant prints its own engine's text, such as ``could not render a.j2: syntax error: unexpected `}`, expected end of variable block (in a.j2:2)``. ansible-core 2.22.1 prints Jinja's, such as `Syntax error in template: unexpected '}'`, and the lines of the template around it. For an unknown filter the text is the same, but Volant names the file without the line. |
+| A `loop_control.label` that renders to `0` or to an empty list, on an include | The `included:` line ends with `(item=0)` or `(item=[])`. ansible-core 2.22.1 leaves the item out. |
+| An action plugin of yours that runs a module by name | The plugin can run the modules built into the agent, such as `command`. For another one, such as `ping`, Volant says `the module 'ping' is not supported yet in the action plugin '<name>'` and marks the host unreachable. ansible-core runs it. |
 
 [Templating](/docs/variables/templating/) lists the filters and arguments that fail. The [parity page](/docs/reference/parity/) marks a filter `partial` when one of its arguments fails.
 
 If a playbook behaves differently under Volant and `ansible-playbook` without being reported as unsupported, that is a bug. Please [open a compatibility report](https://github.com/lorica-labs/volant/issues/new?template=compat.yml) with a minimal playbook.
+
+## Coming from an older ansible-core
+
+Volant behaves like ansible-core 2.22. If you run an older release today, such as 2.16, some playbooks need a change first. They need the same change to run under ansible-core 2.22.
+
+- Modules that run in Python need Python 3.9 or newer on the host. ansible-core 2.16 accepted 2.7 and 3.6, and 2.19 accepted 3.8. The modules built into the agent need no Python: the [module list](/docs/reference/modules/) says which ones they are.
+- A condition has to be true or false. `when: packages`, where `packages` is a list, fails with `Conditional result (True) was derived from value of type 'list'`. Write what you mean, such as `when: packages | length > 0`. The same goes for `failed_when`, `changed_when`, `until` and `assert`.
+- To run a playbook before you have fixed its conditions, set `allow_broken_conditionals = True` in `ansible.cfg` or `ANSIBLE_ALLOW_BROKEN_CONDITIONALS=True`. Each such condition then goes by the truth of its value and prints a deprecation warning. ansible-core plans to remove the option in 2.23.
+
+To find what else changes, [record your runs and replay them](/docs/start/switch-without-risk/). Ansible's [porting guides](https://docs.ansible.com/ansible/latest/porting_guides/porting_guides.html) list the changes of each release.
 
 ## Look up a name
 

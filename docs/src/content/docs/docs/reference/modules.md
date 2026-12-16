@@ -42,7 +42,7 @@ The controller runs these itself, so they need no connection to the host.
 
 ## On the warm Python path
 
-Every other module ansible-core ships is a Python module, and Volant runs it as one. The host needs a Python 3 interpreter, and the controller needs ansible-core to build the payload. [The warm Python path](/docs/internals/python/) explains how it works.
+Every other module ansible-core ships is a Python module, and Volant runs it as one. The host needs Python 3.9 or newer, and the controller needs ansible-core to build the payload. [The warm Python path](/docs/internals/python/) explains how it works.
 
 Some of these modules also have a native version in the agent. It answers when the task's arguments stay within what it implements. Otherwise, before it changes anything on the host, it hands the task to the Python module. The table below says which modules have one.
 

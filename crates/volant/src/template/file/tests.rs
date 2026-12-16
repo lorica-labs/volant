@@ -494,6 +494,7 @@ fn a_delimiter_has_a_bound() {
 #[case("{{ a. }}", "expected name or number", 1)]
 #[case("{{ 1 $ 2 }}", "unexpected char '$' at 5", 1)]
 #[case("a\n{{ \"x\ny\n", "unexpected char '\"' at 5", 2)]
+#[case("{{ 'x }}", "unexpected char \"'\" at 3", 1)]
 #[case("a\n{# x\ny\nz\n", "Missing end of comment tag", 2)]
 #[case("a\n{% raw %}\nx\ny\n", "Missing end of raw directive", 2)]
 #[case(

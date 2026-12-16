@@ -9,6 +9,7 @@ use std::cell::Cell;
 
 use minijinja::ErrorKind;
 
+use crate::playbook::python_str_repr;
 use crate::template::file::Syntax;
 
 thread_local! {
@@ -452,14 +453,20 @@ fn sentence(
         ("unexpected character", _, _) => {
             let at = source.get(..start).map_or(0, |s| s.chars().count()) + offset.unwrap_or(0);
             let c = source.get(start..).and_then(|s| s.chars().next())?;
-            format!("unexpected char '{c}' at {at}")
+            format!(
+                "unexpected char {} at {at}",
+                python_str_repr(&c.to_string())
+            )
         }
         // Jinja's lexer reads no string there, and stops at its quote.
         ("unexpected end of string", _, _) => {
             let quote = never_closed(detail, source, syntax)?;
             let c = source[quote..].chars().next()?;
             let at = source[..quote].chars().count() + offset.unwrap_or(0);
-            format!("unexpected char '{c}' at {at}")
+            format!(
+                "unexpected char {} at {at}",
+                python_str_repr(&c.to_string())
+            )
         }
         _ => expected_token(detail, source, start, tag(start))?,
     };

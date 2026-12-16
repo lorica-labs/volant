@@ -129,7 +129,8 @@ pub(super) async fn report_task(
     let delegate = delegate.filter(|to| *to != host);
     let is_loop = loops(task, results.first().map(|(element, _)| element));
     let censored = task.censors();
-    let whole_hidden = hides_whole(task);
+    let whole_hidden = hides_whole(task) || results.iter().any(|(_, r)| asks_to_be_hidden(r));
+    let mut own_hidden = Vec::new();
     let own = |i: usize| {
         ignored
             .get(i)
@@ -246,6 +247,7 @@ pub(super) async fn report_task(
             r.0.get(NO_LOG_KEY)
                 .and_then(Value::as_bool)
                 .unwrap_or(censored);
+        own_hidden.push(Value::Bool(censored || asks_to_be_hidden(&r)));
         let unsent = |(_, attempt): &&RetryLine| !attempt.0.contains_key(super::run::SHOWN);
         for (left, attempt) in retries.get(i).into_iter().flatten().filter(unsent) {
             let _ = tx
@@ -359,6 +361,10 @@ pub(super) async fn report_task(
         if any_failed {
             failure = Some(aggregate.clone());
         }
+        if whole_hidden {
+            let own = Value::Array(own_hidden.into());
+            aggregate.0.insert(crate::render::HIDDEN_ITEMS.into(), own);
+        }
         let _ = tx
             .send(Event::Result {
                 host: host.to_string(),
@@ -394,13 +400,6 @@ pub(super) async fn report_task(
     } else {
         None
     }
-}
-
-/// Whether the result of a whole loop is hidden. Measured on ansible-core 2.22.1: each item renders
-/// its own `no_log` and the loop never does, so a template hides the loop's result whatever its
-/// items rendered it to.
-pub(super) fn hides_whole(task: &PlayTask) -> bool {
-    task.censors() || task.deferred.no_log.is_some()
 }
 
 /// A loop's aggregate result and whether it shows a line of its own. A loop over an empty list
@@ -474,27 +473,12 @@ pub(super) fn strip_error(r: &mut TaskResult) {
     });
 }
 
-/// The keys the reference adds to a loop item's result: the item under the loop's variable name,
-/// and that name under `ansible_loop_var`.
-pub(super) fn item_keys(
-    task: &PlayTask,
-    result: &mut crate::value::Map<String, Value>,
-    element: &Value,
-) {
-    // An item a loop kept as bytes shows as its text, as the result of a template does. Measured on
-    // ansible-core 2.22.1: an item that is null has no key.
-    if !element.is_null() {
-        result.insert(task.loop_var.clone(), crate::template::kept_text(element));
-    }
-    result.insert(
-        "ansible_loop_var".into(),
-        Value::from(task.loop_var.clone()),
-    );
-    if let Some(name) = &task.index_var {
-        result.insert("ansible_index_var".into(), Value::from(name.clone()));
-    }
-}
-
 mod generated;
+mod hidden;
+mod keys;
+
+pub(super) use hidden::{hides_whole, no_log_as_read, written_args};
+pub(super) use keys::item_keys;
+
 #[cfg(test)]
 mod tests;

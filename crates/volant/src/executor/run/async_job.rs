@@ -189,6 +189,7 @@ pub(in crate::executor) async fn poll_job(
             index,
             method,
             result: result.clone(),
+            censored: task.censors(),
         })
     };
     let Some(jid) = started

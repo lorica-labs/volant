@@ -1,0 +1,8 @@
+# What a Python callback plugin reads of a hidden result under ansible-core 2.22: a loop's items,
+# each censored and marked by its own `no_log`, and an item's label as the value itself. A
+# `no_log` that is no boolean warns on a skipped task too, and the banner shows no argument of a
+# task whose `no_log` is a template.
+needs: [ansible-core]
+env: {"ANSIBLE_CALLBACKS_ENABLED": "seen", "ANSIBLE_DISPLAY_ARGS_TO_STDOUT": "true"}
+args: [-i, inv.ini, play.yml]
+stderr: true

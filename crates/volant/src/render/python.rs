@@ -8,7 +8,8 @@ use std::io::Write;
 use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 
-use super::{DIFF_KEY, LOOP_RESULTS, Renderer, UNLOADED_KEY};
+use super::plugin_data::{own_no_log, plugin_data};
+use super::{DIFF_KEY, Renderer, UNLOADED_KEY};
 use crate::python::CallbackHelper;
 use crate::stats::{CustomStats, Outcome, Stats};
 
@@ -234,7 +235,14 @@ impl Renderer {
         Some(uuid)
     }
 
-    fn hear_result(&mut self, method: &str, host: &str, data: Map<String, Value>, kwargs: Value) {
+    /// `no_log` is the value the result's own task rendered, `None` when it never did.
+    fn hear_result(
+        &mut self,
+        (method, host): (&str, &str),
+        data: Map<String, Value>,
+        no_log: Option<bool>,
+        kwargs: Value,
+    ) {
         if let Some(uuid) = self.start_host(host) {
             self.hear(json!({
                 "event": "result",
@@ -242,6 +250,7 @@ impl Renderer {
                 "host": host,
                 "task": uuid,
                 "data": data,
+                "no_log": no_log,
                 "kwargs": kwargs,
             }));
         }
@@ -260,13 +269,14 @@ impl Renderer {
             return;
         }
         let data = plugin_data(result, label, censored);
+        let no_log = own_no_log(result, censored);
         // An include that could not load: the reference heard the include itself succeed first.
         if outcome != Outcome::Skipped && label.is_none() && result.0.contains_key(UNLOADED_KEY) {
-            self.hear_result("v2_runner_on_ok", host, Map::new(), json!({}));
+            self.hear_result(("v2_runner_on_ok", host), Map::new(), None, json!({}));
         }
         let asked = result.0.get(DIFF_KEY) == Some(&Value::Bool(true));
         if asked && result.0.contains_key("diff") && outcome != Outcome::Skipped {
-            self.hear_result("v2_on_file_diff", host, data.clone(), json!({}));
+            self.hear_result(("v2_on_file_diff", host), data.clone(), no_log, json!({}));
         }
         let (method, kwargs) = match (outcome, label.is_some()) {
             (Outcome::Ok | Outcome::Changed, false) => ("v2_runner_on_ok", json!({})),
@@ -279,21 +289,27 @@ impl Renderer {
                 json!({"ignore_errors": other == Outcome::Ignored}),
             ),
         };
-        self.hear_result(method, host, data, kwargs);
+        self.hear_result((method, host), data, no_log, kwargs);
     }
 
     pub(crate) fn hear_retry(&mut self, host: &str, result: &TaskResult, censored: bool) {
         if self.hears_python() {
             let data = plugin_data(result, None, censored);
-            self.hear_result("v2_runner_retry", host, data, json!({}));
+            self.hear_result(("v2_runner_retry", host), data, Some(censored), json!({}));
         }
     }
 
     /// `v2_runner_on_async_poll`, `_ok` or `_failed`.
-    pub(crate) fn hear_async(&mut self, host: &str, method: &str, result: &TaskResult) {
+    pub(crate) fn hear_async(
+        &mut self,
+        host: &str,
+        method: &str,
+        result: &TaskResult,
+        censored: bool,
+    ) {
         if self.hears_python() {
-            let data = plugin_data(result, None, false);
-            self.hear_result(method, host, data, json!({}));
+            let data = plugin_data(result, None, censored);
+            self.hear_result((method, host), data, Some(censored), json!({}));
         }
     }
 
@@ -311,7 +327,12 @@ impl Renderer {
         for (label, item) in items {
             let item = TaskResult(item.clone());
             let data = plugin_data(&item, label.as_deref(), censored);
-            self.hear_result("v2_runner_item_on_failed", host, data, json!({}));
+            self.hear_result(
+                ("v2_runner_item_on_failed", host),
+                data,
+                Some(censored),
+                json!({}),
+            );
         }
         let mut data = Map::new();
         data.insert("msg".into(), msg.into());
@@ -320,7 +341,12 @@ impl Renderer {
         if censored {
             data.insert("_ansible_no_log".into(), true.into());
         }
-        self.hear_result("v2_runner_on_unreachable", host, data, json!({}));
+        self.hear_result(
+            ("v2_runner_on_unreachable", host),
+            data,
+            Some(censored),
+            json!({}),
+        );
     }
 
     /// `v2_playbook_on_notify`, from the line the `default` callback prints for it.
@@ -349,7 +375,9 @@ impl Renderer {
             } else {
                 "v2_runner_on_ok"
             };
-            self.hear_result(method, host, data, json!({}));
+            // A hidden label stands for a `no_log` that is true or was never rendered.
+            let no_log = (label != Some(super::CENSORED_ITEM)).then_some(false);
+            self.hear_result((method, host), data, no_log, json!({}));
         }
         if let Some(uuid) = self
             .python
@@ -457,44 +485,4 @@ fn prompt_fields(entry: &Map<String, Value>) -> Map<String, Value> {
         fields.insert(key.into(), get(key));
     }
     fields
-}
-
-/// A result as ansible-core's strategy holds it: the engine's own keys gone, a loop's items under
-/// `results`, and `no_log` and the item's label as the keys a plugin's result is made from.
-fn plugin_data(result: &TaskResult, label: Option<&str>, censored: bool) -> Map<String, Value> {
-    let mut data = result.0.clone();
-    if let Some(items) = data.swap_remove(LOOP_RESULTS) {
-        data.insert("results".into(), super::json_doc::callback_items(&items));
-    }
-    data.retain(|key, _| !key.starts_with("_volant_"));
-    if censored {
-        data.insert("_ansible_no_log".into(), true.into());
-    }
-    if let Some(label) = label {
-        data.insert("_ansible_item_label".into(), label.into());
-    }
-    data
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_plugin_reads_a_result_as_the_strategy_holds_it() {
-        let mut result = Map::new();
-        result.insert("changed".into(), true.into());
-        result.insert("_volant_diff".into(), true.into());
-        result.insert(LOOP_RESULTS.into(), json!([1]));
-        let data = plugin_data(&TaskResult(result), Some("x"), true);
-        assert_eq!(
-            Value::from(data),
-            json!({
-                "changed": true,
-                "results": [1],
-                "_ansible_no_log": true,
-                "_ansible_item_label": "x",
-            })
-        );
-    }
 }

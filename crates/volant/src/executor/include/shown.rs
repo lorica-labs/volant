@@ -211,3 +211,16 @@ fn load_reason(text: &str) -> String {
         None => text.to_string(),
     }
 }
+
+/// Whether a loop's result is hidden. When it is, the result says which items hide by their own
+/// `no_log`: `UNREAD` is false on one whose template renders to true.
+pub(super) fn hide_items(task: &PlayTask, shown: &[Shown], aggregate: &mut TaskResult) -> bool {
+    let hidden = crate::executor::report::hides_whole(task);
+    if hidden {
+        let hides = |s: &Shown| s.result.0.get(crate::render::UNREAD) == Some(&Value::Bool(false));
+        let own = shown.iter().map(|s| json!(task.censors() || hides(s)));
+        let own = Value::Array(own.collect::<Vec<_>>().into());
+        aggregate.0.insert(crate::render::HIDDEN_ITEMS.into(), own);
+    }
+    hidden
+}

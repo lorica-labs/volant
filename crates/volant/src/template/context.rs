@@ -381,8 +381,8 @@ impl Object for Context {
         if key == CONTEXT_KEY {
             return Some(minijinja::Value::from_dyn_object(Arc::clone(self)));
         }
-        // The magic `vars`, unless the host holds a variable of that name.
-        if key == "vars" && !self.vars.contains_key(key) {
+        // Measured on ansible-core 2.22.1: the magic `vars` wins over a variable of that name.
+        if key == "vars" {
             super::reads::note(super::reads::VARS);
             return Some(minijinja::Value::from_object(vars::Vars::new(Arc::clone(
                 self,

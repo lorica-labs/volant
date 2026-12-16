@@ -1,5 +1,5 @@
 ---
-sourceHash: ab59ad027ea5
+sourceHash: 5c7b7b34ffbb
 title: Delegation, Meta-Tasks und Umgebungsvariablen
 description: Einen Task einmal pro Batch oder auf einem anderen Host ausführen, was jede meta-Action tut und wie environment und no_log einen Task prägen.
 ---
@@ -51,7 +51,7 @@ Ein `delegate_to`, das aus dem Schleifenelement gebildet wird, etwa `delegate_to
 
 ## Meta-Tasks
 
-`meta` bittet die Engine um etwas, statt ein Modul auszuführen. Jede Action, die Ansible 2.19 hat, läuft hier, und jede gibt ein Banner `TASK [meta]` aus. Eine Action, die Ansible nicht hat, gibt das Banner aus und schlägt dann mit `invalid meta action requested: <action>` und einem Block `Origin` fehl, mit Exit 1, auch wenn ihr `when` falsch ist. Ein Meta-Task fügt dem Recap nichts hinzu: Auch seine Zeile `skipping:` wird nicht gezählt.
+`meta` bittet die Engine um etwas, statt ein Modul auszuführen. Jede Action, die Ansible 2.22 hat, läuft hier, und jede gibt ein Banner `TASK [meta]` aus. Eine Action, die Ansible nicht hat, gibt das Banner aus und schlägt dann mit `invalid meta action requested: <action>` und einem Block `Origin` fehl, mit Exit 1, auch wenn ihr `when` falsch ist. Ein Meta-Task fügt dem Recap nichts hinzu: Auch seine Zeile `skipping:` wird nicht gezählt.
 
 | Action | Was sie tut | Wessen `when` zählt |
 |---|---|---|
@@ -113,7 +113,7 @@ Werte werden zu dem, was `str()` von Python aus ihnen macht: `42` wird zu `"42"`
 
 `no_log: true` ersetzt die Ausgabe des Tasks durch die zensierte Zeile, die `ansible-playbook` ausgibt, in jeder Zeile, die er gezeigt hätte, und auf jeder Ausführlichkeitsstufe. Das umfasst die Zeilen `ok:` und `changed:`, `fatal:`, `UNREACHABLE!`, die Zeile jedes Schleifenelements und die Ausgabe von `debug`. Das Label eines Schleifenelements wird zu `(censored due to no_log)`.
 
-Der Block `[ERROR]:`, der über einem Fehler steht, behält sein Präfix, etwa `Task failed: Action failed:`, und zeigt anstelle der Meldung `<error censored due to no log>`. Hier weicht Volant von `ansible-playbook` 2.19.12 ab, das nur den Grund eines nicht erreichbaren Hosts zensiert und die Meldung eines fehlgeschlagenen Tasks vollständig ausgibt, sodass ein Geheimnis in einer `fail`-Meldung das Terminal erreicht.
+Der Block `[ERROR]:`, der über einem Fehler steht, behält sein Präfix, etwa `Task failed: Action failed:`, und zeigt anstelle der Meldung `<error censored due to no log>`. Hier weicht Volant von `ansible-playbook` 2.22.1 ab, das nur den Grund eines nicht erreichbaren Hosts zensiert und die Meldung eines fehlgeschlagenen Tasks vollständig ausgibt, sodass ein Geheimnis in einer `fail`-Meldung das Terminal erreicht.
 
 `no_log` kann ein Template sein. Jeder Host rendert es, wenn der Task läuft. In einer Schleife rendert es auch jedes Element, und jedes Element wird nach seinem eigenen Wert verborgen, wie in ansible-core. Ein Template verbirgt auch die Ergebnisse, für die ansible-core es nie rendert, selbst wenn es dort false wäre: einen Task oder ein Schleifenelement, das sein `when` auslässt oder an dem es scheitert, und die Labels der Elemente in den `included:`-Zeilen eines Includes in einer Schleife. Schreiben Sie `no_log: false`, um sie zu sehen.
 

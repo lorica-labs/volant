@@ -1,5 +1,5 @@
 ---
-sourceHash: 3d314bdf424c
+sourceHash: 7e1f62389147
 title: Inventaires et cache de facts
 description: Le format d'inventaire que Volant lit, d'où viennent les variables de groupe et d'hôte, la grammaire des motifs d'hôtes, et comment les facts sont conservés entre deux exécutions.
 ---
@@ -121,7 +121,7 @@ Les termes ne sont pas appliqués dans l'ordre où vous les écrivez. Les termes
 
 ## Le cache de facts
 
-Par défaut, les facts vivent en mémoire et disparaissent à la fin de l'exécution. Avec `fact_caching = jsonfile`, Volant écrit les facts de chaque hôte dans un fichier et les relit à l'exécution suivante, dans le format de fichier qu'utilise ansible-core 2.19. Un cache écrit par un outil est lu par l'autre.
+Par défaut, les facts vivent en mémoire et disparaissent à la fin de l'exécution. Avec `fact_caching = jsonfile`, Volant écrit les facts de chaque hôte dans un fichier et les relit à l'exécution suivante, dans le format de fichier qu'utilise ansible-core 2.22. Un cache écrit par un outil est lu par l'autre.
 
 ```ini title="ansible.cfg"
 [defaults]

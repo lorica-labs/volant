@@ -1,5 +1,5 @@
 ---
-sourceHash: db80965f903d
+sourceHash: 27149b891347
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -38,7 +38,6 @@ En qué difiere de CPython:
 - Un campo de formato lee un elemento (`{0[a]}`, `{a[0]}`). De los atributos, solo lee `real`, `imag`, `numerator` y `denominator` de un número (`{0.real}`) y `__class__` de cualquier valor.
 - Un ancho, un recuento o una precisión que haría que un método construyera más de 256 MiB de texto (`'a'.ljust(10000000000)`, `'{:.300000000f}'.format(x)`) detiene la tarea con un error que nombra el límite. Python construye el texto hasta que la máquina se queda sin memoria. Un número demasiado grande para un índice da el propio error de Python, `Python int too large to convert to C ssize_t`.
 - `encode` produce un valor bytes, y Volant ejecuta solo unos pocos métodos de bytes. Consulta [Bytes](#bytes).
-- Una secuencia de escape con barra invertida como `'\n'` dentro de una cadena de plantilla la lee el motor de plantillas. ansible-core 2.19 conserva los dos caracteres. Pasa un valor en una variable cuando el texto deba contener un salto de línea real.
 
 ### Listas y diccionarios
 
@@ -53,24 +52,24 @@ Una plantilla cambia una lista o un diccionario en el sitio, y los demás nombre
 {{ seen }}   {# every web host, then db #}
 ```
 
-Esto sigue a Python y a ansible-core 2.19, que coinciden en estos casos (cada caso se prueba contra ansible-core):
+Esto sigue a Python y a ansible-core 2.22, que coinciden en estos casos (cada caso se prueba contra ansible-core):
 
 - Un valor leído de una variable es una copia para la cadena que se está renderizando. Una variable de play `x` que una plantilla cambia con `x.append(1)` se cambia solo para esa plantilla. La tarea siguiente, el campo siguiente de la misma tarea y la plantilla siguiente la leen como estaba. Ningún cambio en una variable sobrevive al renderizado.
 - Dentro de una plantilla, `b = a` nombra una sola lista, y un cambio mediante `b` se ve en `a`. `b = a | list` y `b = a.copy()` crean una lista nueva.
 - Una lista o un diccionario dentro de otro se alcanza con `x[0]`, `x.key` y `for item in x` como el mismo objeto, así que `d.a.append(1)` cambia `d`. Un valor guardado con `append`, `extend`, `insert`, `update` o `setdefault` es una copia, y también lo son los valores que responden `get`, `items`, `values` y `copy`.
-- `d.setdefault('k', []).append(1)` cambia `d`. `v = d.setdefault('k', [])` seguido de `v.append(1)` cambia `d` aquí, y no lo cambia en ansible-core.
+- `d.setdefault('k', []).append(1)` cambia `d`, igual que `v = d.setdefault('k', [])` seguido de `v.append(1)`.
 
 En qué difiere de ansible-core:
 
-- Una lista o un diccionario que una plantilla pasa a una macro, a `namespace()` o a otra llamada es el mismo objeto en Volant. ansible-core pasa una copia, así que una macro que cambia su argumento cambia la lista del llamador solo aquí.
-- ansible-core 2.19 conserva el error de una llamada cuyo resultado nunca se lee. `{% set _ = [1].remove(5) %}` no es un error allí. Aquí sí lo es.
+- Una lista o un diccionario que una plantilla construye y pasa a una macro es el mismo objeto en Volant. ansible-core pasa una copia, así que una macro que cambia su argumento cambia la lista del llamador solo aquí. Si la lista viene de una variable, los dos la cambian.
+- ansible-core 2.22 conserva el error de una llamada cuyo resultado nunca se lee. `{% set _ = [1].remove(5) %}` no es un error allí. Aquí sí lo es.
 - Una lista que construyó `a + b` o un segmento `a[1:]` no se puede cambiar: escribe `(a + b) | list`. El error lo dice.
 - Una lista que una llamada acaba de construir y que ninguna variable contiene, como `(x | list).append(1)`, se cambia como copia: la llamada responde como lo hace Python, y nada más cambia.
 - Una lista que crece dentro de un `{% for %}` sobre ella misma se lee hasta su longitud al empezar el bucle. Una que `remove` o `pop` reducen dentro de un bucle así falla con un valor no definido, donde ansible-core continúa.
 - Una lista que responde un filtro es una copia, como en ansible-core, así que `(items | first).append(1)` no cambia `items`. Un segmento (`a[1:]`) comparte con `a` las listas que contiene.
 - Una lista o un diccionario que es el elemento o la clave de su propio método se lee como una copia de sí mismo, y un diccionario usado como clave es un error (`unhashable type: 'dict'`), como en Python.
 - `sort()` de una lista que contiene `nan` es un error aquí. ansible-core la ordena.
-- `{% do %}` se acepta aquí y ansible-core 2.19 lo rechaza, porque no habilita `jinja2.ext.do`. Usa `{% set _ = ... %}` en una plantilla que tenga que funcionar en ambos.
+- `{% do %}` se acepta aquí y ansible-core 2.22 lo rechaza, porque no habilita `jinja2.ext.do`. Usa `{% set _ = ... %}` en una plantilla que tenga que funcionar en ambos.
 - `items()` y `popitem()` dan listas donde Python da tuplas, así que se imprimen como `['a', 1]` y no como `('a', 1)`.
 - `sort(key=...)` con una función no está disponible.
 
@@ -168,7 +167,7 @@ La llamada siguiente de la ejecución que necesite Python falla del mismo modo e
 
 ## Valores fiables y no fiables
 
-Una plantilla que escribiste es código. Un valor que devolvió un host administrado son datos. Volant mantiene separadas ambas cosas como lo hace ansible-core 2.19, de modo que una cadena que controla un host nunca se ejecuta como plantilla en el controlador.
+Una plantilla que escribiste es código. Un valor que devolvió un host administrado son datos. Volant mantiene separadas ambas cosas como lo hace ansible-core 2.22, de modo que una cadena que controla un host nunca se ejecuta como plantilla en el controlador.
 
 :::caution
 Esto es una frontera de seguridad. Si encuentras una forma de que los datos de un host se evalúen como plantilla en el controlador, infórmalo en privado como describe la [política de seguridad](https://github.com/lorica-labs/volant/blob/main/SECURITY.md).
@@ -204,7 +203,7 @@ Un valor no fiable se renderiza una vez. Si el resultado vuelve a parecer una pl
 Task failed: Error while resolving `var` expression: Encountered untrusted template or expression.
 ```
 
-Escribir tú el nombre, como en `debug: var: result.stdout`, funciona como siempre. Lo que se detiene es `debug: var: "{{ from_a_host }}"`. También `debug: var: "{{ 'name' }}"`: como en ansible-core 2.19, un literal de cadena dentro de una plantilla no es de confianza. Un nombre leído de un bucle que escribiste tú, como en `debug: var: "{{ item }}"`, sigue funcionando. Un `var` que no es texto, incluido un número, hace fallar la tarea con el mensaje de la especificación de argumentos.
+Escribir tú el nombre, como en `debug: var: result.stdout`, funciona como siempre. Lo que se detiene es `debug: var: "{{ from_a_host }}"`. También `debug: var: "{{ 'name' }}"`: como en ansible-core 2.22, un literal de cadena dentro de una plantilla no es de confianza. Un nombre leído de un bucle que escribiste tú, como en `debug: var: "{{ item }}"`, sigue funcionando. Un `var` que no es texto, incluido un número, hace fallar la tarea con el mensaje de la especificación de argumentos.
 
 Las condiciones siguen la misma regla. Un `when: "{{ ... }}"` que se renderiza como una cadena que escribiste, como `"1 == 1"`, se evalúa una vez más como condición. Si el renderizado leyó algo que envió un host, la cadena nunca se compila, y la tarea falla con el mismo `Encountered untrusted template or expression.` Un `assert` cuyo `that` es una plantilla funciona igual.
 

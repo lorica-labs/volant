@@ -1,5 +1,5 @@
 ---
-sourceHash: 0530d307d885
+sourceHash: 647e44a0cafe
 title: Registros de decisión
 description: Las decisiones que dan forma a lo que ven los usuarios de Volant, y por qué se tomaron.
 sidebar:
@@ -25,3 +25,4 @@ Un registro no se reescribe una vez aceptado. Cuando una decisión posterior lo 
 | [0010](/es/docs/decisions/0010-core-version-profiles/) | Cada proyecto elige la versión de ansible-core que Volant reproduce (`2.19` o `latest`), lo que Ansible retiró se conserva con un aviso, y `volant upgrade-plan` lista lo que cambia una actualización. |
 | [0011](/es/docs/decisions/0011-extensions-and-eject/) | Extender Ansible solo con claves que un comando sabe reescribir en Ansible simple (`volant eject`, `volant check --portable`). |
 | [0012](/es/docs/decisions/0012-galaxy-http-and-archives/) | `volant galaxy` descarga por HTTP dentro del proceso (`ureq`, `rustls`, el almacén de CA del sistema) y desempaqueta con los crates `tar` y `flate2`; `git` y `gpg` siguen siendo programas externos. |
+| [0013](/es/docs/decisions/0013-ansible-core-2-22-as-reference/) | Reproducir ansible-core 2.22.1, con una sola versión de referencia a la vez. |

@@ -26,7 +26,7 @@ Volant reaches a managed host, puts a small static agent there (a program that r
 
 Any other name is resolved by the controller's ansible-core, the way `ansible-playbook` resolves it, once per name and per run. `ansible.builtin.ssh` and `ansible.builtin.local` resolve to the two plugins above and run. A short name that a collection took over from ansible-core is routed to that collection when it is installed:
 
-| Short name | Resolves to | Collection in the `ansible` 12.3.0 package |
+| Short name | Resolves to | Collection in the `ansible` 15.1.0 package |
 |---|---|---|
 | `docker` | `community.docker.docker` | community.docker 4.8.5 |
 | `podman` | `containers.podman.podman` | containers.podman 1.18.0 |
@@ -41,7 +41,7 @@ With `-vvv`, a routed name prints `redirecting (type: connection) ansible.builti
 
 A name that resolves to a plugin Volant does not drive itself, such as `winrm`, `psrp`, `community.general.jail` or a plugin in a `connection_plugins/` directory beside the playbook, takes the second route: see [Connections only ansible-core has](#connections-only-ansible-core-has). Without the controller's ansible-core to ask, such a name makes the host unreachable with `connection '<full name>' is not supported`, and the rest of the run continues. The [support matrix](/docs/reference/parity/#collection-connection) lists every connection plugin of the collections in the package.
 
-A name that resolves to nothing fails the task with `the connection plugin '<name>' was not found`, as Ansible does. That includes a short name routed to a collection that is not installed, such as `docker` without community.docker, after the warning ansible-core prints for it, and `ansible.builtin.paramiko`, which ansible-core 2.19.12 does not carry under that name. That applies whether the value is the host's own connection, a `delegate_to` target's, or that of the host running a `run_once` task.
+A name that resolves to nothing fails the task with `the connection plugin '<name>' was not found`, as Ansible does. That includes a short name routed to a collection that is not installed, such as `docker` without community.docker, after the warning ansible-core prints for it, and `ansible.builtin.paramiko`, which ansible-core 2.22.1 does not carry under that name. That applies whether the value is the host's own connection, a `delegate_to` target's, or that of the host running a `run_once` task.
 
 A password comes from `-k`, from `--connection-password-file` or from the `ansible_password` variable. Volant hands it to `ssh` through `SSH_ASKPASS` and a private temporary file that is removed at the end of the run, which needs OpenSSH 8.4 or later. `ssh` then runs with `BatchMode=no` and `NumberOfPasswordPrompts=1`, so one wrong answer ends the attempt. The password is never on a command line, in the environment of a program or in the output, `-vvvv` included. A vaulted `ansible_password` works like any vaulted variable. Without a password, `ssh` runs with `BatchMode=yes` and never prompts, so a host that would ask for a password or a passphrase is reported unreachable instead of hanging the run.
 
@@ -238,7 +238,7 @@ On a Windows controller, the `winrm` and `psrp` plugins run in the Python helper
 
 ### What CI checks on Windows hosts
 
-A play against GitHub's `windows-latest` runner checks Windows hosts whenever the Python helper, a transport, an action plugin or the runtime changes. `volant.exe` runs it over `winrm` with NTLM on port 5985, over `winrm` with `ssl` on 5986 and over `psrp` with Negotiate, and its output must match what ansible-core 2.19.12 printed for the same play. The play covers the common `ansible.windows` modules, `win_copy` and `win_template`, facts, `async`, `runas`, check mode, `diff`, `no_log` and two hosts that cannot be reached. It leaves out `win_reboot` and `win_updates`, which would restart the runner.
+A play against GitHub's `windows-latest` runner checks Windows hosts whenever the Python helper, a transport, an action plugin or the runtime changes. `volant.exe` runs it over `winrm` with NTLM on port 5985, over `winrm` with `ssl` on 5986 and over `psrp` with Negotiate, and its output must match what ansible-core 2.22.1 printed for the same play. The play covers the common `ansible.windows` modules, `win_copy` and `win_template`, facts, `async`, `runas`, check mode, `diff`, `no_log` and two hosts that cannot be reached. It leaves out `win_reboot` and `win_updates`, which would restart the runner.
 
 From the managed runtime, `winrm` takes the `basic`, `plaintext`, `ssl`, `certificate` and `ntlm` transports, and `psrp` the `basic`, `certificate`, `ntlm` and `negotiate` authentications. Kerberos and CredSSP need a Python of your own with their system libraries, named by `VOLANT_PYTHON`. See [The managed runtime](/docs/reference/runtime/).
 

@@ -1,16 +1,16 @@
 ---
-sourceHash: 33d0f547ba84
+sourceHash: f20c6fdcfaf2
 title: 预检
 description: 预检如何指出这个版本尚不支持的内容，它在何时运行，以及它与 ansible-core 有何不同。
 ---
 
-Volant 会读取 ansible-core 2.19 的完整语法，所以一个 playbook 在这里的解析方式与在 Ansible 下一样。随后第二道检查，即预检，会找出加载器接受了、但这个版本尚不支持的一切内容。只要找到，它就逐条指出，并在第一次连接之前、在任何横幅和任何汇总之前停止运行。
+Volant 会读取 ansible-core 2.22 的完整语法，所以一个 playbook 在这里的解析方式与在 Ansible 下一样。随后第二道检查，即预检，会找出加载器接受了、但这个版本尚不支持的一切内容。只要找到，它就逐条指出，并在第一次连接之前、在任何横幅和任何汇总之前停止运行。
 
 没有它，一个同时躲过了前两道检查的关键字会被悄悄忽略，运行会在跳过你要求的内容之后报告成功。
 
 ```mermaid
 flowchart TB
-  L[加载 playbook，完整的 2.19 语法] --> P1[对原样的 playbook 预检]
+  L[加载 playbook，完整的 2.22 语法] --> P1[对原样的 playbook 预检]
   P1 --> C[编译 role 和 import]
   C --> P2[对编译后的步骤预检]
   P2 --> R[连接并运行]

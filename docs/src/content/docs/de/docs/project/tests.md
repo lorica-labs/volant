@@ -1,10 +1,10 @@
 ---
-sourceHash: 108e5c075d1f
+sourceHash: f029cd15cfb7
 title: Tests
 description: Wie Volant gegen ansible-core geprüft wird, die Arten aufgezeichneter Antworten und wie Sie ein Szenario hinzufügen.
 ---
 
-Volant muss sich wie ansible-core 2.19.12 verhalten. Der größte Teil der Testsuite ist deshalb ein Vergleich: ansible-core hat einmal etwas ausgeführt, seine Antwort wurde im Repository aufgezeichnet, und der Test führt Volant mit derselben Eingabe aus und vergleicht.
+Volant muss sich wie ansible-core 2.22.1 verhalten. Der größte Teil der Testsuite ist deshalb ein Vergleich: ansible-core hat einmal etwas ausgeführt, seine Antwort wurde im Repository aufgezeichnet, und der Test führt Volant mit derselben Eingabe aus und vergleicht.
 
 ## Die Arten
 
@@ -20,13 +20,13 @@ Jede Art von Aufzeichnung hat einen Namen, und `just golden <kind>` erzeugt sie 
 | `galaxy` | Ein `ansible-galaxy`-Befehl gegen einen falschen Galaxy-Server (`golden/reference/galaxy_server.py`): Exit-Code, Standardausgabe und -fehler, die Anfragen, die der Server gesehen hat, und die hinterlassenen Dateien mit ihrem SHA-256, in `crates/volant/tests/golden/galaxy/<case>/expected.json` | Jeder Job, mit `galaxy_golden.rs`, das für den Server Python 3 braucht |
 | `command-names` | Die Ausgabe der Skripte in `tests/command-names`, die `ansible`, `ansible-playbook`, `ansible-vault`, `ansible-inventory`, `ansible-doc`, `ansible-config`, `ansible-galaxy`, `ansible-pull` und `ansible-console` aufrufen | Der Job `runtime-binary` |
 
-Nichts in einer Aufzeichnung wird von Hand bearbeitet. Ändern Sie die Eingabe, führen Sie `just golden <kind>` mit installiertem ansible-core 2.19.12 aus und lesen Sie den Diff. Auf einem unveränderten Baum ausgeführt, lässt es die Dateien genau so, wie sie waren. Die Art `module` braucht außerdem `sudo`, systemd, apt und cron, weil sie auf dem Rechner ein Konto und eine Unit anlegt.
+Nichts in einer Aufzeichnung wird von Hand bearbeitet. Ändern Sie die Eingabe, führen Sie `just golden <kind>` mit installiertem ansible-core 2.22.1 aus und lesen Sie den Diff. Auf einem unveränderten Baum ausgeführt, lässt es die Dateien genau so, wie sie waren. Die Art `module` braucht außerdem `sudo`, systemd, apt und cron, weil sie auf dem Rechner ein Konto und eine Unit anlegt.
 
 Ein `galaxy`-Fall ist eine `case.yml` mit `args`, den Argumenten nach `ansible-galaxy`, in denen `<golden-server>` für die URL des Servers und `<golden-tmp>` für das Arbeitsverzeichnis des Laufs steht. Der Server baut seine Collections und Rollen selbst, mit festen Zeiten und Besitzern, damit ein Archiv überall denselben SHA-256 hat. In einer Aufzeichnung steht für das Arbeitsverzeichnis `<golden-tmp>` und für den Port `<golden-port>`. Jede andere Datei im Verzeichnis des Falls wird in das Arbeitsverzeichnis kopiert, in dem der Befehl läuft, sodass `-r requirements.yml` eine davon nennen kann. `galaxy_golden.rs` spielt jede aufgezeichnete Anfrage gegen den Server ab und führt `volant galaxy` für jeden Fall aus, dessen Unterbefehl nativ ist.
 
 ## Die command-names-Prüfungen
 
-Der Job `runtime-binary` führt diese Prüfungen in einem Container `debian:stable-slim` ohne `ansible` und ohne Python aus. Er verlinkt die Namen `ansible-*` mit `volant shims install` auf das statische `volant` und führt dann die Skripte aus `tests/command-names` genau so aus, wie ein Benutzer sie für ansible schreiben würde. Jedes Skript schreibt seine Ausgabe in eine Datei und vergleicht sie mit `tests/command-names/expected/<script>.out`, einer Aufzeichnung von ansible-core 2.19.12, die `just golden command-names` erstellt hat. Der Job lädt die Ausgabedateien hoch, wenn ein Skript fehlschlägt.
+Der Job `runtime-binary` führt diese Prüfungen in einem Container `debian:stable-slim` ohne `ansible` und ohne Python aus. Er verlinkt die Namen `ansible-*` mit `volant shims install` auf das statische `volant` und führt dann die Skripte aus `tests/command-names` genau so aus, wie ein Benutzer sie für ansible schreiben würde. Jedes Skript schreibt seine Ausgabe in eine Datei und vergleicht sie mit `tests/command-names/expected/<script>.out`, einer Aufzeichnung von ansible-core 2.22.1, die `just golden command-names` erstellt hat. Der Job lädt die Ausgabedateien hoch, wenn ein Skript fehlschlägt.
 
 ## Ein Szenario hinzufügen
 
@@ -66,7 +66,7 @@ Um die Auslassungen zu prüfen, setzen Sie `VOLANT_WSL_DISTRO` auf einen Namen, 
 
 ## Die Paritätsmatrix
 
-`crates/volant/tests/parity.rs` vergleicht jeden Namen, den ansible-core 2.19.12 und die Collections des festgelegten `ansible`-Pakets kennen (Keywords, Module, Filter, Tests, Lookups und die anderen Plugin-Arten), mit dem, was die Engine damit macht. `just parity-reference` erzeugt die Referenzseite neu, `crates/volant/tests/parity/reference.json`. Die Seiten [Parität](/de/docs/reference/parity/), [Keywords](/de/docs/reference/keywords/) und [Module](/de/docs/reference/modules/) werden von `just docs-parity`, `just docs-keywords` und `just docs-modules` aus den eigenen Tabellen der Engine erzeugt, und ein Test schlägt fehl, wenn eine davon veraltet ist.
+`crates/volant/tests/parity.rs` vergleicht jeden Namen, den ansible-core 2.22.1 und die Collections des festgelegten `ansible`-Pakets kennen (Keywords, Module, Filter, Tests, Lookups und die anderen Plugin-Arten), mit dem, was die Engine damit macht. `just parity-reference` erzeugt die Referenzseite neu, `crates/volant/tests/parity/reference.json`. Die Seiten [Parität](/de/docs/reference/parity/), [Keywords](/de/docs/reference/keywords/) und [Module](/de/docs/reference/modules/) werden von `just docs-parity`, `just docs-keywords` und `just docs-modules` aus den eigenen Tabellen der Engine erzeugt, und ein Test schlägt fehl, wenn eine davon veraltet ist.
 
 ## Der YAML-Korpus
 

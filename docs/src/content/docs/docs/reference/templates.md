@@ -37,7 +37,6 @@ What differs from CPython:
 - A format field reads an item (`{0[a]}`, `{a[0]}`). Of the attributes, it reads only a number's `real`, `imag`, `numerator` and `denominator` (`{0.real}`) and any value's `__class__`.
 - A width, a count or a precision that would make a method build more than 256 MiB of text (`'a'.ljust(10000000000)`, `'{:.300000000f}'.format(x)`) stops the task with an error that names the limit. Python builds the text until the machine runs out of memory. A number too large for an index gives Python's own error, `Python int too large to convert to C ssize_t`.
 - `encode` makes a bytes value, and Volant runs only a few methods of bytes. See [Bytes](#bytes).
-- A backslash escape such as `'\n'` inside a template string is read by the template engine. ansible-core 2.19 keeps the two characters. Pass a value in a variable when the text must hold a real newline.
 
 ### Lists and mappings
 
@@ -52,24 +51,24 @@ A template changes a list or mapping in place, and other names for the same valu
 {{ seen }}   {# every web host, then db #}
 ```
 
-This follows Python and ansible-core 2.19, which agree on these cases (each case is tested against ansible-core):
+This follows Python and ansible-core 2.22, which agree on these cases (each case is tested against ansible-core):
 
 - A value read from a variable is a copy for the string being rendered. A play variable `x` that a template changes with `x.append(1)` is changed for that template only. The next task, the next field of the same task and the next template read it as it was. There is no change to a variable that outlasts the render.
 - Inside one template, `b = a` names one list, and a change through `b` shows in `a`. `b = a | list` and `b = a.copy()` make a new list.
 - A list or mapping inside another is reached by `x[0]`, `x.key` and `for item in x` as the same object, so `d.a.append(1)` changes `d`. A value stored by `append`, `extend`, `insert`, `update` or `setdefault` is a copy, and so are the values that `get`, `items`, `values` and `copy` answer.
-- `d.setdefault('k', []).append(1)` changes `d`. `v = d.setdefault('k', [])` followed by `v.append(1)` changes `d` here, and does not in ansible-core.
+- `d.setdefault('k', []).append(1)` changes `d`, and so does `v = d.setdefault('k', [])` followed by `v.append(1)`.
 
 What differs from ansible-core:
 
-- A list or mapping that a template passes to a macro, `namespace()` or another call is the same object in Volant. ansible-core passes a copy, so a macro that changes its argument changes the caller's list only here.
-- ansible-core 2.19 keeps the error of a call whose result is never read. `{% set _ = [1].remove(5) %}` is no error there. It is one here.
+- A list or mapping that a template builds and passes to a macro is the same object in Volant. ansible-core passes a copy, so a macro that changes its argument changes the caller's list only here. For a list that comes from a variable, both change it.
+- ansible-core 2.22 keeps the error of a call whose result is never read. `{% set _ = [1].remove(5) %}` is no error there. It is one here.
 - A list that `a + b` or a slice `a[1:]` built cannot be changed: write `(a + b) | list`. The error says so.
 - A list that a call has just built and that no variable holds, such as `(x | list).append(1)`, is changed as a copy: the call answers as Python does, and nothing else changes.
 - A list that grows inside a `{% for %}` over itself is read up to its length at the start of the loop. One that `remove` or `pop` shrinks inside such a loop fails with an undefined value, where ansible-core goes on.
 - A list that a filter answers is a copy, as in ansible-core, so `(items | first).append(1)` does not change `items`. A slice (`a[1:]`) shares the lists inside it with `a`.
 - A list or mapping that is the item or the key of its own method is read as a copy of itself, and a mapping used as a key is an error (`unhashable type: 'dict'`), as in Python.
 - `sort()` of a list that holds `nan` is an error here. ansible-core sorts it.
-- `{% do %}` is accepted here and refused by ansible-core 2.19, which does not enable `jinja2.ext.do`. Use `{% set _ = ... %}` in a template that has to run on both.
+- `{% do %}` is accepted here and refused by ansible-core 2.22, which does not enable `jinja2.ext.do`. Use `{% set _ = ... %}` in a template that has to run on both.
 - `items()` and `popitem()` give lists where Python gives tuples, so they print as `['a', 1]` and not `('a', 1)`.
 - `sort(key=...)` with a function is not available.
 
@@ -166,7 +165,7 @@ Each of these fails the task that made the call, with the message of the Python 
 The next call in the run that needs Python fails the same way instead of waiting.
 
 ## Trusted and untrusted values
-A template you wrote is code. A value a managed host sent back is data. Volant keeps the two apart the way ansible-core 2.19 does, so a string a host controls never runs as a template on the controller.
+A template you wrote is code. A value a managed host sent back is data. Volant keeps the two apart the way ansible-core 2.22 does, so a string a host controls never runs as a template on the controller.
 
 :::caution
 This is a security boundary. If you find a way for host data to be evaluated as a template on the controller, report it privately as described in the [security policy](https://github.com/lorica-labs/volant/blob/main/SECURITY.md).
@@ -203,7 +202,7 @@ An untrusted value renders once. If the result looks like a template again, it s
 Task failed: Error while resolving `var` expression: Encountered untrusted template or expression.
 ```
 
-Writing the name yourself, as in `debug: var: result.stdout`, works as usual. It is `debug: var: "{{ from_a_host }}"` that stops. So does `debug: var: "{{ 'name' }}"`: as in ansible-core 2.19, a string literal inside a template is not trusted. A name read from a loop you wrote, as in `debug: var: "{{ item }}"`, still works. A `var` that is not text, a number included, fails the task with the argument spec's message.
+Writing the name yourself, as in `debug: var: result.stdout`, works as usual. It is `debug: var: "{{ from_a_host }}"` that stops. So does `debug: var: "{{ 'name' }}"`: as in ansible-core 2.22, a string literal inside a template is not trusted. A name read from a loop you wrote, as in `debug: var: "{{ item }}"`, still works. A `var` that is not text, a number included, fails the task with the argument spec's message.
 
 Conditions follow the same rule. A `when: "{{ ... }}"` that renders to a string you wrote, such as `"1 == 1"`, is evaluated once more as a condition. If the render read something a host sent, the string is never compiled, and the task fails with the same `Encountered untrusted template or expression.` An `assert` whose `that` is templated works the same way.
 

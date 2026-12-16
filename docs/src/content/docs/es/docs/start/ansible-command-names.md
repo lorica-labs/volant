@@ -1,10 +1,10 @@
 ---
-sourceHash: b638cbf2bfa7
+sourceHash: 48cb9100b849
 title: Nombres de comandos de ansible
 description: Qué comando de Volant sustituye a cada programa de ansible-core, qué es igual, qué difiere y cómo conservar tus líneas de comandos.
 ---
 
-Volant ejecuta los nueve programas de ansible-core 2.19.12. Cada uno es un subcomando de `volant`, y en Linux y macOS también se puede iniciar con su nombre de ansible. Windows no se admite ni para los nombres de programa ni para los enlaces.
+Volant ejecuta los nueve programas de ansible-core 2.22.1. Cada uno es un subcomando de `volant`, y en Linux y macOS también se puede iniciar con su nombre de ansible. Windows no se admite ni para los nombres de programa ni para los enlaces.
 
 ## Qué sustituye a qué
 
@@ -51,7 +51,7 @@ ansible-playbook -i hosts.ini site.yml
 
 ## Qué es igual
 
-Para `ansible`, `ansible-vault` y `ansible-inventory`, la salida, las opciones listadas en las páginas de los comandos y los códigos de salida se midieron frente a ansible-core 2.19.12. Cada afirmación tiene un test detrás.
+Para `ansible`, `ansible-vault` y `ansible-inventory`, la salida, las opciones listadas en las páginas de los comandos y los códigos de salida se midieron frente a ansible-core 2.22.1. Cada afirmación tiene un test detrás.
 
 | Afirmación | Dónde se comprueba |
 |---|---|
@@ -73,7 +73,7 @@ Las opciones que acepta cada comando nativo están listadas en su propia página
 ## Qué difiere
 
 - El texto de ayuda es el de Volant. Nunca se compara con la referencia.
-- `--version` imprime `ansible [core 2.19.12]` (o el nombre del programa) y las rutas. Las líneas de Python, Jinja y PyYAML se omiten cuando Volant no encuentra ningún intérprete con ansible-core, porque `--version` no instala nada. Consulta [`volant adhoc`](/es/docs/reference/cli/adhoc/).
+- `--version` imprime `ansible [core 2.22.1]` (o el nombre del programa) y las rutas. Las líneas de Python, Jinja y PyYAML se omiten cuando Volant no encuentra ningún intérprete con ansible-core, porque `--version` no instala nada. Consulta [`volant adhoc`](/es/docs/reference/cli/adhoc/).
 - `executable location` en `--version` es el programa tal como se inició: `volant`, o el enlace. Consulta [`volant doc`](/es/docs/reference/cli/doc/#terminal-código-de-salida-y---version).
 - `ansible-inventory --toml` no necesita ningún paquete de Python, donde la referencia necesita `tomli-w`, y un valor `null` da una línea `[ERROR]` en lugar de un traceback (ambos salen con 250). Consulta [`volant inventory`](/es/docs/reference/cli/inventory/).
 - `volant pull` imprime sus dos primeras líneas antes de lo que imprimen sus pasos, y su checkout no inicia Python. Consulta [`volant pull`](/es/docs/reference/cli/pull/#diferencias-con-ansible-pull).

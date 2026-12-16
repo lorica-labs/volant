@@ -1,16 +1,16 @@
 ---
-sourceHash: 33d0f547ba84
+sourceHash: f20c6fdcfaf2
 title: Die Vorabprüfung
 description: Wie die Prüfung funktioniert, die benennt, was dieses Release noch nicht unterstützt, wann sie läuft und wie sie sich von ansible-core unterscheidet.
 ---
 
-Volant liest die gesamte Grammatik von ansible-core 2.19, ein Playbook wird hier also so geparst wie unter Ansible. Eine zweite Prüfung, die Vorabprüfung, sucht dann alles, was der Loader akzeptiert hat und dieses Release noch nicht unterstützt. Findet sie etwas, benennt sie jeden Fund und stoppt den Lauf vor der ersten Verbindung, vor jedem Banner und vor jedem Recap.
+Volant liest die gesamte Grammatik von ansible-core 2.22, ein Playbook wird hier also so geparst wie unter Ansible. Eine zweite Prüfung, die Vorabprüfung, sucht dann alles, was der Loader akzeptiert hat und dieses Release noch nicht unterstützt. Findet sie etwas, benennt sie jeden Fund und stoppt den Lauf vor der ersten Verbindung, vor jedem Banner und vor jedem Recap.
 
 Ohne sie würde ein Keyword, das an beiden Prüfungen vorbeigerutscht ist, stillschweigend ignoriert, und der Lauf würde Erfolg melden, nachdem er übersprungen hat, worum Sie gebeten haben.
 
 ```mermaid
 flowchart TB
-  L[Playbook laden, volle 2.19-Grammatik] --> P1[Vorabprüfung des Playbooks wie geschrieben]
+  L[Playbook laden, volle 2.22-Grammatik] --> P1[Vorabprüfung des Playbooks wie geschrieben]
   P1 --> C[Rollen und Imports kompilieren]
   C --> P2[Vorabprüfung der kompilierten Schritte]
   P2 --> R[verbinden und ausführen]

@@ -1,12 +1,12 @@
 ---
-sourceHash: 4a0054ff06cb
+sourceHash: 7cd31ee17cca
 title: Check-Modus, Diff und Auflistungen
 description: Was --check und --diff tun, welche Module sie beantworten, wie Tags Tasks auswählen und welche Befehle einen Lauf beschreiben, ohne ihn zu starten.
 ---
 
 Diese Seite beantwortet, wie Sie einen Lauf in der Vorschau ansehen, bevor er etwas ändert: Probeläufe mit `--check`, Dateiänderungen mit `--diff`, die Auswahl von Tasks per Tag und Auflistungen, die sich mit nichts verbinden.
 
-`--check` meldet, was jeder Task ändern würde, ohne es zu ändern. `--diff` gibt die Änderungen aus, die ein Modul an Dateien vornimmt. Beide funktionieren wie bei `ansible-playbook` 2.19.12, und Recap und Exit-Code stimmen überein.
+`--check` meldet, was jeder Task ändern würde, ohne es zu ändern. `--diff` gibt die Änderungen aus, die ein Modul an Dateien vornimmt. Beide funktionieren wie bei `ansible-playbook` 2.22.1, und Recap und Exit-Code stimmen überein.
 
 Die Task-Keywords schlagen die Optionen. `check_mode: false` führt den Task unter `--check` wirklich aus. `check_mode: true` macht einen einzelnen Task in einem normalen Play zum Probelauf. `diff: false` hält die Änderungen eines Tasks unter `--diff` vom Bildschirm fern.
 

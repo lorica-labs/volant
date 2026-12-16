@@ -1,5 +1,5 @@
 ---
-sourceHash: 725d6c347d6e
+sourceHash: c94f59a1ef93
 title: Glosario
 description: Las palabras que esta documentación usa en un sentido preciso.
 ---
@@ -46,7 +46,7 @@ La comprobación que nombra, antes de cualquier conexión, todo lo que esta vers
 
 ### La referencia
 
-ansible-core 2.19.12, la versión cuyo comportamiento reproduce Volant. Una diferencia con ella es un error, salvo que una página la enumere como deliberada. Consulta el [registro de decisión 0002](/es/docs/decisions/0002-ansible-core-2-19-as-reference/).
+ansible-core 2.22.1, la versión cuyo comportamiento reproduce Volant. Una diferencia con ella es un error, salvo que una página la enumere como deliberada. Consulta el [registro de decisión 0013](/es/docs/decisions/0013-ansible-core-2-22-as-reference/).
 
 ### Punto de empalme
 

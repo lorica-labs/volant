@@ -52,7 +52,7 @@ The `ssh_*` tests run a playbook over a real `ssh`, so `just check` leaves them 
 
    ```sh
    python3 -m venv .venv
-   .venv/bin/pip install ansible-core==2.19.12
+   .venv/bin/pip install ansible-core==2.22.1
    export VOLANT_PYTHON=$PWD/.venv/bin/python
    ```
 
@@ -100,7 +100,7 @@ cargo nextest run --workspace
 
 ### The golden corpus
 
-`crates/volant/tests/golden` holds what ansible-core 2.19.12 produced for a set of templates, inventory patterns and modules, and each directory of `crates/volant/tests/scenarios` holds a playbook with the output it printed. The tests compare Volant against both. `just golden` regenerates them all, or only the kinds you name (`template`, `inventory`, `scenario`, `command-names`, `shadow`, `module`), and needs ansible-core 2.19.12 installed; `module` also needs `sudo`, systemd, apt and cron, and `shadow` needs `uv` for the callback's check under each ansible-core. Output snapshots under `crates/volant/tests/snapshots` are reviewed with `cargo insta review`.
+`crates/volant/tests/golden` holds what ansible-core 2.22.1 produced for a set of templates, inventory patterns and modules, and each directory of `crates/volant/tests/scenarios` holds a playbook with the output it printed. The tests compare Volant against both. `just golden` regenerates them all, or only the kinds you name (`template`, `inventory`, `scenario`, `command-names`, `shadow`, `module`), and needs ansible-core 2.22.1 installed; `module` also needs `sudo`, systemd, apt and cron, and `shadow` needs `uv` for the callback's check under each ansible-core. Output snapshots under `crates/volant/tests/snapshots` are reviewed with `cargo insta review`.
 
 Some template rows import a Python package beyond ansible-core, named in the row's `needs` list. `crates/volant/tests/golden/requirements.txt` lists them all, with `jmespath` and `netaddr`, at the versions the recordings were made with. CI installs that file. Record the goldens in an environment that has it too:
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 833b041c1322
+sourceHash: 4804bc7a6b67
 title: 运行失败时
 description: 找出失败的 task 和原因，用 ansible-playbook 运行同一个 playbook 做对比，并报告你的发现。
 ---

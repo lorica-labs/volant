@@ -1,5 +1,5 @@
 ---
-sourceHash: 65506ddc8a04
+sourceHash: a89627a63cae
 title: Procesamiento por lotes entre hosts
 description: Un ajuste opcional que permite a cada host adelantarse por las tareas que no dependen de los demás.
 ---
@@ -63,7 +63,7 @@ Está desactivado salvo que lo pidas.
   </TabItem>
 </Tabs>
 
-Ansible ignora las secciones que no conoce. Medido en ansible-core 2.19.12 con el bloque anterior: `ansible-playbook` ejecuta el play y sale con 0 sin ningún aviso, y `ansible-config dump` no muestra la sección. Un mismo `ansible.cfg` puede llevar `[volant]` y seguir sirviendo a ambos motores.
+Ansible ignora las secciones que no conoce. Medido en ansible-core 2.22.1 con el bloque anterior: `ansible-playbook` ejecuta el play y sale con 0 sin ningún aviso, y `ansible-config dump` no muestra la sección. Un mismo `ansible.cfg` puede llevar `[volant]` y seguir sirviendo a ambos motores.
 
 <Aside type="caution">
 `ansible-config validate` sí lo nota: rechaza el archivo con `Found unknown section 'volant'` y sale con 1. Si validas un `ansible.cfg` compartido, define la opción mediante el entorno.

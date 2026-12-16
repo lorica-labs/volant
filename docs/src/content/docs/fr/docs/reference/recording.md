@@ -1,10 +1,10 @@
 ---
-sourceHash: 5d6232c333d5
+sourceHash: 94c465b77eb0
 title: Enregistrements de runs
 description: Le fichier qu'écrit le callback volant.compat.record pendant un run d'ansible-playbook, ligne par ligne.
 ---
 
-Avant de changer d'outil, une équipe peut enregistrer ce que fait `ansible-playbook` sur ses vrais runs, puis faire rejouer ces runs par Volant. C'est le callback `volant.compat.record` qui écrit l'enregistrement. Il est livré dans la collection `volant.compat`, n'a besoin que de la bibliothèque standard de Python et fonctionne avec ansible-core 2.19 et les versions suivantes.
+Avant de changer d'outil, une équipe peut enregistrer ce que fait `ansible-playbook` sur ses vrais runs, puis faire rejouer ces runs par Volant. C'est le callback `volant.compat.record` qui écrit l'enregistrement. Il est livré dans la collection `volant.compat`, n'a besoin que de la bibliothèque standard de Python et fonctionne avec ansible-core 2.22 et les versions suivantes.
 
 ## L'activer
 
@@ -62,7 +62,7 @@ Notes sur les champs :
 - `status` vaut `ok`, `changed`, `failed`, `skipped` ou `unreachable`. Un échec qu'`ignore_errors` a laissé passer reste `failed`.
 - Dans une boucle, chaque élément a une ligne `result` dont `item` est son index à partir de 0. La ligne qui suit, avec `item` à `null`, est la tâche entière, avec les éléments sous `results`.
 - `delegated_to` est l'hôte nommé par un `delegate_to`, ou `null`.
-- `result` est le résultat de la tâche tel que les callbacks le reçoivent, y compris les clés qu'ajoute ansible-core, comme `invocation`, `false_condition`, `skip_reason` et `attempts`. La présence de ces clés dépend de la version : ansible-core 2.21 ne transmet plus `invocation` aux callbacks.
+- `result` est le résultat de la tâche tel que les callbacks le reçoivent, y compris les clés qu'ajoute ansible-core, comme `invocation`, `false_condition`, `skip_reason` et `attempts`. La présence de ces clés dépend de la version : depuis la 2.21, ansible-core ne transmet `invocation` que si `inject_invocation` est activé (`ANSIBLE_INJECT_INVOCATION=true`). Sans lui, un rejeu n'a aucun argument de tâche à comparer.
 - Le résultat de la collecte des facts est enregistré en entier, parce qu'un rejeu rend les templates avec. Cela fait 50 à 100 Ko par hôte, d'où gzip par défaut.
 - `include_tasks` produit une ligne `task` et un `result` par hôte pour lui-même, puis une ligne `include` par fichier. `import_tasks` ne produit ni l'un ni l'autre, seulement les tâches importées.
 - Les lignes `notify` sont écrites quand les handlers s'exécutent, après les tâches qui les ont notifiés.

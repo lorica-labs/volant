@@ -1,5 +1,5 @@
 ---
-sourceHash: 833100c102c9
+sourceHash: 9f529d6ec6d1
 title: "以 ansible-core 2.19 作为兼容性参照"
 description: "决策记录 0002。"
 sidebar:
@@ -9,7 +9,7 @@ sidebar:
 
 | 状态 | 日期 |
 |---|---|
-| 已接受 | 2026-09-05 |
+| 已被 [0013](/zh-cn/docs/decisions/0013-ansible-core-2-22-as-reference/) 取代 | 2026-09-05 |
 
 ## 背景
 

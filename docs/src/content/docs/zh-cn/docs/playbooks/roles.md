@@ -1,5 +1,5 @@
 ---
-sourceHash: e76f5c31ee24
+sourceHash: ca595e8ee3bc
 title: Role、include 与 import
 description: Volant 在哪里查找 role，依赖、参数规范和 role 变量如何工作，以及 import 和 include 如何把其他文件带入 play。
 ---
@@ -104,13 +104,13 @@ role 的 `defaults` 和 `vars` 对整个 play 可见，所以 `pre_tasks` 和之
 - `vars` 被加到每个被导入的 play 的变量上，并且优先于 play 自己的变量。
 - `when` 被放到每个被导入的 play 的每个 task、role 和块的条件之前，也放在它收集 facts 的条件之前。它不会对整个 import 只求值一次。条件为假时，仍然会进入每个 play，仍然会为每个 task 和每台主机打印一条跳过信息。Handler 不受条件影响。
 
-ansible-core 2.19 在这个条目上接受的其他关键字，例如 `ignore_errors`、`become` 和 `environment`，在这里不起作用，Volant 以同样的方式忽略它们。任何其他键都会被拒绝。包含模板的 `tags` 或 `when` 也会被拒绝，因为 Volant 在加载 playbook 时还没有变量。
+ansible-core 2.22 在这个条目上接受的其他关键字，例如 `ignore_errors`、`become` 和 `environment`，在这里不起作用，Volant 以同样的方式忽略它们。任何其他键都会被拒绝。包含模板的 `tags` 或 `when` 也会被拒绝，因为 Volant 在加载 playbook 时还没有变量。
 
 ### 动态 include
 
 这条语句自己说的内容里，只有它的 `vars:` 会传入被 include 的文件。这些变量进入[优先级顺序](/zh-cn/docs/variables/precedence/)中 role 参数的那一层，高于 facts、低于 `--extra-vars`，并且会在嵌套 include 中累积。如果某个值读取了尚未定义的名字，它会按原样传下去，等下面的 task 读取它时再渲染，与 Ansible 一致。语句自己的 `tags` 到语句为止，它的 `when` 只对这条语句本身求值。
 
-语句周围各层所说的内容，确实会传到被 include 的 task：play、引入该文件的 role 条目，以及它外面的块。它们的 `tags`、`become`、`become_user`、`no_log`、`when`、`environment`、`delegate_to`、`ignore_errors`、`notify` 和 `vars` 适用于每个被 include 的 task，task 自己的值优先于继承的值。这是 ansible-core 2.19 的规则：它跳过动态加载的父级，去问祖父级。继承来的 `check_mode: true` 在被 include 的文件中会被拒绝，而不是被丢弃。
+语句周围各层所说的内容，确实会传到被 include 的 task：play、引入该文件的 role 条目，以及它外面的块。它们的 `tags`、`become`、`become_user`、`no_log`、`when`、`environment`、`delegate_to`、`ignore_errors`、`notify` 和 `vars` 适用于每个被 include 的 task，task 自己的值优先于继承的值。这是 ansible-core 2.22 的规则：它跳过动态加载的父级，去问祖父级。继承来的 `check_mode: true` 在被 include 的文件中会被拒绝，而不是被丢弃。
 
 被 include 的 task 落在写下这条语句的那个块和那个部分里，所以块主体里失败的 include 会被该块的 `rescue` 捕获。
 
@@ -143,7 +143,7 @@ Volant 会在运行之前检查 include 带来的内容。到那时，主机已�
 
 使用 `allow_duplicates: false` 时，对于已经引入过相同 role 的主机，这条语句会显示它的 `included:` 行，但不运行任何东西。当两条语句指定了相同的 role、相同的文件和相同的 `vars:` 时，它们就是相同的；在循环中，还要求相同的循环变量下有相同的 item。`rolespec_validate: false` 会跳过参数规范检查。 之前对该 role 的 `import_role` 或 `include_role` 会计算在内，`roles:` 中的 role 不算，与 Ansible 一致。
 
-这四条语句的每个选项，在 Volant 和 ansible-core 2.19.12 中的读法：
+这四条语句的每个选项，在 Volant 和 ansible-core 2.22.1 中的读法：
 
 | 语句 | 选项 | 默认值 | Volant |
 |---|---|---|---|

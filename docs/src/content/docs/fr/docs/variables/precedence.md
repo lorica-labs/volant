@@ -1,12 +1,12 @@
 ---
-sourceHash: 764762256aa7
+sourceHash: d305502ec60b
 title: Priorité et facts
 description: Quelle source l'emporte quand deux définissent la même variable, les variables magiques, et comment les facts sont collectés, nommés et mis en cache.
 ---
 
 Cette page répond à deux questions : quelle valeur a une variable quand plusieurs sources la définissent, et d'où viennent les facts d'un hôte.
 
-Quand deux sources définissent la même variable, celle qui est plus bas dans cette liste l'emporte. L'ordre est celui d'ansible-core 2.19, chaque couche de rôle ayant été mesurée par rapport à ses voisines.
+Quand deux sources définissent la même variable, celle qui est plus bas dans cette liste l'emporte. L'ordre est celui d'ansible-core 2.22, chaque couche de rôle ayant été mesurée par rapport à ses voisines.
 
 1. Le `defaults/main.yml` d'un rôle
 2. `group_vars/all`, depuis le répertoire de l'inventaire puis le répertoire du playbook

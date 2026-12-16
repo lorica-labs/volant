@@ -185,9 +185,9 @@ export const zhCn: Deep<Strings> = {
   compatibility: {
     title: 'Ansible 兼容性：Volant 目前能运行什么',
     description:
-      'Volant 目前能运行多少 ansible-core 2.19.12 和 ansible 包的内容，由测试套件逐名称测量。',
-    heading: '与 ansible-core 2.19 逐名称兼容。',
-    lede: 'Volant 加载 ansible-core 2.19 的全部语法并复现其行为，因此任何差异都是 bug。测试套件列出 ansible-core 附带的每个关键字、选项和插件，并检查本版本对它们的处理。',
+      'Volant 目前能运行多少 ansible-core 2.22.1 和 ansible 包的内容，由测试套件逐名称测量。',
+    heading: '与 ansible-core 2.22 逐名称兼容。',
+    lede: 'Volant 加载 ansible-core 2.22 的全部语法并复现其行为，因此任何差异都是 bug。测试套件列出 ansible-core 附带的每个关键字、选项和插件，并检查本版本对它们的处理。',
     coreRuns: '的 ansible-core 可运行：{total} 个名称中 {runs} 个，另有 {partial} 个部分可用',
     collectionsRun:
       '的 collection 模块和插件可运行：{total} 个中 {runs} 个。',

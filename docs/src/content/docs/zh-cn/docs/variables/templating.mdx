@@ -1,5 +1,5 @@
 ---
-sourceHash: 4a226e9a160f
+sourceHash: ca7d4403448c
 title: 模板
 description: 控制节点上的 Jinja2、严格模式、条件、Volant 提供的过滤器、测试器和 lookup，以及模板文件如何渲染。
 ---
@@ -42,7 +42,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 如果 action 在得到结果之前抛出错误，task 会直接结束，不再读取 `changed_when`、`failed_when` 或 `until`，与 ansible-core 2.22 一致。源文件不存在的 `copy` 即使写了 `failed_when: false` 也会失败。这类 task 请使用 `ignore_errors` 或 `rescue`。
 
-包在 `{{ }}` 里、渲染结果为字符串的条件，会像 ansible-core 2.19 那样再作为条件求值一次。当 play 的 `vars` 中有 `healthy: "true"` 时，`when: "{{ healthy }}"` 会运行 task。如果第一次渲染读取了来自受管主机的值，这第二次求值就不会发生：task 会失败，并给出 `Encountered untrusted template or expression.`。见[来自主机的值绝不会被当作模板](#来自主机的值绝不会被当作模板)。
+包在 `{{ }}` 里、渲染结果为字符串的条件，会像 ansible-core 2.22 那样再作为条件求值一次。当 play 的 `vars` 中有 `healthy: "true"` 时，`when: "{{ healthy }}"` 会运行 task。如果第一次渲染读取了来自受管主机的值，这第二次求值就不会发生：task 会失败，并给出 `Encountered untrusted template or expression.`。见[来自主机的值绝不会被当作模板](#来自主机的值绝不会被当作模板)。
 
 ## 注册结果的一部分
 
@@ -101,7 +101,7 @@ tasks:
 
 ## 需要 Python 的过滤器、测试器和 lookup
 
-Volant 自己用 Rust 实现常用的过滤器、测试器和 lookup。ansible-core 2.19.12 或某个 collection 提供的其他所有过滤器、测试器和 lookup，都在控制节点上的 Python 进程中运行，使用插件自己的代码，所以结果与 ansible-core 给出的一致。
+Volant 自己用 Rust 实现常用的过滤器、测试器和 lookup。ansible-core 2.22.1 或某个 collection 提供的其他所有过滤器、测试器和 lookup，都在控制节点上的 Python 进程中运行，使用插件自己的代码，所以结果与 ansible-core 给出的一致。
 
 只用 Rust 版本的 play，永远不会为模板启动 Python。Python 进程在第一次需要它的调用时启动；如果某个循环用到只有 ansible-core 才有的 lookup，则在运行开始时就启动，然后为运行的其余部分服务。启动大约需要 0.55 秒，每次运行只付一次，用 `hash` 测得。
 

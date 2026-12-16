@@ -1,5 +1,5 @@
 ---
-sourceHash: 8d36a6c386a3
+sourceHash: 974cbfe1dd53
 title: Maintenance et pérennité
 description: À quel rythme Volant sort, quelle version d'ansible-core il suit, et ce que deviennent vos playbooks si vous partez ou si le projet s'arrête.
 ---
@@ -20,7 +20,7 @@ Tant que Volant est en bêta, une option de ligne de commande ou un réglage `[v
 
 ## Quelle version d'ansible-core il suit
 
-Chaque comportement est mesuré contre ansible-core 2.19.12, et la [matrice de support](/fr/docs/reference/parity/) montre le résultat ligne par ligne. Une version ultérieure d'ansible-core arrivera sous forme d'un nouveau profil, choisi avec `[volant] core_version` (voir la [décision 0010](/fr/docs/decisions/0010-core-version-profiles/)). Un projet garde donc le comportement avec lequel il a été testé tant qu'il ne demande pas le nouveau. Aujourd'hui, 2.19 est le seul profil.
+Chaque comportement est mesuré contre ansible-core 2.22.1, et la [matrice de support](/fr/docs/reference/parity/) montre le résultat ligne par ligne. Quand une nouvelle version mineure d'ansible-core sort, une nouvelle version de Volant passe à celle-ci, et ses notes disent ce qui change ([décision 0013](/fr/docs/decisions/0013-ansible-core-2-22-as-reference/)). Pour garder le comportement avec lequel un projet a été testé, restez sur la version de Volant qui l'a testé : [`volant lock`](/fr/docs/reference/cli/lock/) l'enregistre. Un choix de version par projet est prévu ([décision 0010](/fr/docs/decisions/0010-core-version-profiles/)) mais n'existe pas encore.
 
 ## Revenir à ansible-playbook
 

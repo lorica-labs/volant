@@ -1,5 +1,5 @@
 ---
-sourceHash: 503ed3289274
+sourceHash: 1413bdf48e2c
 title: 命令行
 description: Volant 接受的每个命令和选项，按作用分组，以及它暂时还没有的 ansible-playbook 选项。
 ---
@@ -208,7 +208,7 @@ volant --version
 Volant 读取上面提到的 `ANSIBLE_*` 变量，以及它自己的几个变量。
 
 <Option name="VOLANT_PYTHON" arg="PATH">
-  控制节点用来构建模块 payload 的 Python 解释器。它需要 ansible-core 2.19：如果是其他系列，运行会在第一个任务之前停止。设置后，Volant 只使用它，不安装任何东西。完整的顺序见[运行使用哪个解释器](/zh-cn/docs/reference/runtime/#运行使用哪个解释器)。
+  控制节点用来构建模块 payload 的 Python 解释器。它需要 ansible-core 2.22：如果是其他系列，运行会在第一个任务之前停止。设置后，Volant 只使用它，不安装任何东西。完整的顺序见[运行使用哪个解释器](/zh-cn/docs/reference/runtime/#运行使用哪个解释器)。
 </Option>
 
 <Option name="VOLANT_RUNTIME" arg="auto|managed|system" config="[volant] runtime">

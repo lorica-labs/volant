@@ -1,5 +1,5 @@
 ---
-sourceHash: 7dfe5b3c3760
+sourceHash: 48316645dc8d
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -169,7 +169,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="plugin_filters_cfg" id="defaults-plugin-filters-cfg" default="unset">
-  一个 YAML 文件，其 `module_rejectlist` 列出不能使用的模块，路径相对于配置文件。命名其中某个模块的 task 会在运行前、在该 task 处让 playbook 停止，并给出 `couldn't resolve module/action`，与拼错的模块相同。只拒绝列表中所写的名称：列表中的 `copy` 不影响 `ansible.builtin.copy`。ansible-core 2.19.12 不为此读取任何环境变量。
+  一个 YAML 文件，其 `module_rejectlist` 列出不能使用的模块，路径相对于配置文件。命名其中某个模块的 task 会在运行前、在该 task 处让 playbook 停止，并给出 `couldn't resolve module/action`，与拼错的模块相同。只拒绝列表中所写的名称：列表中的 `copy` 不影响 `ansible.builtin.copy`。ansible-core 2.22.1 不为此读取任何环境变量。
 </Option>
 
 <Option name="private_role_vars" id="defaults-private-role-vars" default="unset" env="ANSIBLE_PRIVATE_ROLE_VARS">
@@ -237,7 +237,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="stdout_callback" id="defaults-stdout-callback" default="default" env="ANSIBLE_STDOUT_CALLBACK">
-  打印运行过程的 callback。`default` 打印横幅、每个结果一行以及汇总。`minimal` 像 ad hoc 命令一样打印每个结果：命令是 `host | CHANGED | rc=0 >>` 加输出，其他是 `host | SUCCESS => ` 加 JSON 结果，没有横幅、没有汇总，也没有每个循环项的行。`oneline` 把同样的结果各打印在一行上；ansible-core 2.19.12 把它标为弃用，Volant 会在标准错误上打印一次它的警告。`tree` 在标准输出上什么都不打印。带 `ansible.builtin.` 的名字也可以用。`yaml` 会以退出码 1 和 community.general 自 12.0.0 起打印的错误停止运行，那个版本移除了这个插件：请改用 `callback_result_format = yaml`。`json` 和 `ansible.posix.json` 在运行期间什么都不打印，结束时把整次运行打印成一个 JSON 文档：每个 play 和 task 带上时间、id 和路径，每台主机的结果按 task 返回的样子并带上 `action`，按主机的汇总，以及 `show_custom_stats` 打开时 `set_stats` 的数据。ASCII 以外的字符写成 `\uXXXX`。其他任何名字，例如 `community.general.unixy`，都通过控制端的 ansible-core 加载；找不到时在第一个 play 之前以 `[ERROR]: Could not load '<name>' callback plugin.` 和退出码 1 停止运行。
+  打印运行过程的 callback。`default` 打印横幅、每个结果一行以及汇总。`minimal` 像 ad hoc 命令一样打印每个结果：命令是 `host | CHANGED | rc=0 >>` 加输出，其他是 `host | SUCCESS => ` 加 JSON 结果，没有横幅、没有汇总，也没有每个循环项的行。`oneline` 把同样的结果各打印在一行上；ansible-core 2.22.1 把它标为弃用，Volant 会在标准错误上打印一次它的警告。`tree` 在标准输出上什么都不打印。带 `ansible.builtin.` 的名字也可以用。`yaml` 会以退出码 1 和 community.general 自 12.0.0 起打印的错误停止运行，那个版本移除了这个插件：请改用 `callback_result_format = yaml`。`json` 和 `ansible.posix.json` 在运行期间什么都不打印，结束时把整次运行打印成一个 JSON 文档：每个 play 和 task 带上时间、id 和路径，每台主机的结果按 task 返回的样子并带上 `action`，按主机的汇总，以及 `show_custom_stats` 打开时 `set_stats` 的数据。ASCII 以外的字符写成 `\uXXXX`。其他任何名字，例如 `community.general.unixy`，都通过控制端的 ansible-core 加载；找不到时在第一个 play 之前以 `[ERROR]: Could not load '<name>' callback plugin.` 和退出码 1 停止运行。
 </Option>
 
 <Option name="callback_result_format" id="defaults-callback-result-format" default="json" env="ANSIBLE_CALLBACK_RESULT_FORMAT">
@@ -447,8 +447,8 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 ansible-core 的这些设置在这里不会改变任何行为。
 
 - `jinja2_extensions`、`null_representation`、`error_on_undefined_vars` 和 `[jinja2] dont_type_filters` 已弃用，不起任何作用。设置后 Volant 会像 ansible-core 一样发出警告；ansible-core 弃用的其他设置也是如此：`allow_unsafe_lookups`、`jinja2_native`、`ansible_managed`，以及它们的环境变量。
-- `action_warnings` 和 `system_warnings`：关闭它们后，ansible-core 2.19.12 打印的模块警告和清单警告没有变化。
-- `allow_embedded_templates`、`invalid_task_attribute_failed` 和 `playbook_vars_root`：对字符串中的模板、未知的 play 关键字和导入的 playbook，修改这些设置后 ansible-core 2.19.12 的结果相同。
+- `action_warnings` 和 `system_warnings`：关闭它们后，ansible-core 2.22.1 打印的模块警告和清单警告没有变化。
+- `allow_embedded_templates`、`invalid_task_attribute_failed` 和 `playbook_vars_root`：对字符串中的模板、未知的 play 关键字和导入的 playbook，修改这些设置后 ansible-core 2.22.1 的结果相同。
 - `agnostic_become_prompt` 改变 `sudo` 提示符的文本，而 Volant 使用自己的提示符。
 - `log_filter` 过滤 Python 日志记录器，控制节点上没有这样的记录器。
 - `become_plugins` 指定 become 插件目录。Volant 只运行它认识的提权方式。

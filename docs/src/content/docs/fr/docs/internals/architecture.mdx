@@ -1,5 +1,5 @@
 ---
-sourceHash: 6eff8abcccef
+sourceHash: dc5ebe3a533a
 title: Architecture
 description: Le contrôleur, l'agent et le protocole qui les relie, et comment une exécution circule entre les trois.
 ---
@@ -109,12 +109,12 @@ Une tâche écrite `action: module=ping` ne nomme aucune action. Elle échoue su
 
 Une boucle rend chaque élément quand elle l'atteint : un élément qui ne se rend pas échoue seul. Voir [Boucles et nouvelles tentatives](/fr/docs/playbooks/loops/#rendu-de-chaque-élément).
 
-La ligne de résultat suit le format d'ansible-core 2.19. `failed` et `skipped` sont retirés du résultat, y compris sur les lignes `fatal:` et les éléments de boucle, puisque le préfixe de la ligne le dit déjà. Les `warnings` d'un module sont affichés sous forme de lignes `[WARNING]:` et ne figurent pas dans la valeur enregistrée. Une tâche en échec enregistre `exception: "(traceback unavailable)"`, que la ligne n'affiche jamais. Quand `when` ignore tous les éléments d'une boucle, la ligne `skipping:` de chaque élément est suivie d'une ligne `skipping: [host]` pour la tâche, et le récapitulatif compte la tâche une seule fois.
+La ligne de résultat suit le format d'ansible-core 2.22. `failed` et `skipped` sont retirés du résultat, y compris sur les lignes `fatal:` et les éléments de boucle, puisque le préfixe de la ligne le dit déjà. Les `warnings` d'un module sont affichés sous forme de lignes `[WARNING]:` et ne figurent pas dans la valeur enregistrée. Une tâche en échec enregistre `exception: "(traceback unavailable)"`, que la ligne n'affiche jamais. Quand `when` ignore tous les éléments d'une boucle, la ligne `skipping:` de chaque élément est suivie d'une ligne `skipping: [host]` pour la tâche, et le récapitulatif compte la tâche une seule fois.
 
 ## Choix de conception
 
 Chaque choix qui change ce que voient les utilisateurs est consigné, avec son raisonnement, dans une fiche de décision :
 
-<LinkCard title="Fiches de décision" description="Pourquoi la GPL et quelles crates sont permissives, pourquoi ansible-core 2.19, comment fonctionnent become et le traitement par lots, pourquoi le chemin Python utilise une archive par exécution, comment s'exécutent les plugins d'action et pourquoi les modules courants s'exécutent nativement." href="/fr/docs/decisions/" />
+<LinkCard title="Fiches de décision" description="Pourquoi la GPL et quelles crates sont permissives, pourquoi ansible-core 2.22, comment fonctionnent become et le traitement par lots, pourquoi le chemin Python utilise une archive par exécution, comment s'exécutent les plugins d'action et pourquoi les modules courants s'exécutent nativement." href="/fr/docs/decisions/" />
 
 <LinkCard title="Carte du code" description="Où se trouve chaque partie du moteur dans l'arborescence des sources, pour les contributeurs." href="https://github.com/lorica-labs/volant/blob/main/ARCHITECTURE.md" />

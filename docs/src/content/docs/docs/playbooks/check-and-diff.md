@@ -5,7 +5,7 @@ description: What --check and --diff do, which modules answer them, how tags sel
 
 This page answers how to preview a run before it changes anything: dry runs with `--check`, file changes with `--diff`, task selection with tags, and listings that connect to nothing.
 
-`--check` reports what each task would change without changing it. `--diff` prints the changes a module makes to files. Both work like `ansible-playbook` 2.19.12, and the recap and exit code match.
+`--check` reports what each task would change without changing it. `--diff` prints the changes a module makes to files. Both work like `ansible-playbook` 2.22.1, and the recap and exit code match.
 
 The task keywords win over the options. `check_mode: false` runs the task for real under `--check`. `check_mode: true` makes one task a dry run in a normal play. `diff: false` keeps one task's changes off the screen under `--diff`.
 

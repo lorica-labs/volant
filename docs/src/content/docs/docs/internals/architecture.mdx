@@ -108,12 +108,12 @@ A task written as `action: module=ping` names no action. It fails on the control
 
 A loop renders each item when it reaches the item, so an item that fails to render fails alone. See [Loops and retries](/docs/playbooks/loops/#rendering-each-item).
 
-The result line follows ansible-core 2.19's format. `failed` and `skipped` are left off the result, on `fatal:` lines and loop items too, since the line's prefix already says it. A module's `warnings` are printed as `[WARNING]:` lines and kept out of the registered value. A failed task registers `exception: "(traceback unavailable)"`, which the line never shows. When `when` skips every item of a loop, each item's `skipping:` line is followed by one `skipping: [host]` line for the task, and the recap counts the task once.
+The result line follows ansible-core 2.22's format. `failed` and `skipped` are left off the result, on `fatal:` lines and loop items too, since the line's prefix already says it. A module's `warnings` are printed as `[WARNING]:` lines and kept out of the registered value. A failed task registers `exception: "(traceback unavailable)"`, which the line never shows. When `when` skips every item of a loop, each item's `skipping:` line is followed by one `skipping: [host]` line for the task, and the recap counts the task once.
 
 ## Design choices
 
 Each choice that changes what users see is recorded, with its reasoning, as a decision record:
 
-<LinkCard title="Decision records" description="Why GPL and which crates are permissive, why ansible-core 2.19, how become and batching work, why the Python path uses one archive per run, how action plugins run, and why common modules run natively." href="/docs/decisions/" />
+<LinkCard title="Decision records" description="Why GPL and which crates are permissive, why ansible-core 2.22, how become and batching work, why the Python path uses one archive per run, how action plugins run, and why common modules run natively." href="/docs/decisions/" />
 
 <LinkCard title="Code map" description="Where each part of the engine lives in the source tree, for contributors." href="https://github.com/lorica-labs/volant/blob/main/ARCHITECTURE.md" />

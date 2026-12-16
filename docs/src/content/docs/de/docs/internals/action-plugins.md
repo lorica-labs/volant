@@ -1,5 +1,5 @@
 ---
-sourceHash: 9e7949268c03
+sourceHash: 85ba6ca1fe44
 title: Action-Plugins
 description: Wie Volant die Module ausführt, die ansible-core über ein Action-Plugin auf dem Controller ausführt, in Rust oder auf der Python-Bridge.
 ---
@@ -70,7 +70,7 @@ You should manually specify use_backend to tell the module whether to use the dn
 
 Ein fehlgeschlagenes `setup` beendet den Task mit seiner eigenen Ursache, `Failed to fetch ansible_pkg_mgr to determine the package action backend: <msg>`. Wenn der Task nicht delegiert ist, trägt sein Ergebnis `ansible_facts.pkg_mgr` gesetzt auf das, was das `setup` geantwortet hat, so wie das eigene Ergebnis von ansible-core; das Ergebnis eines delegierten Tasks trägt keines, weil die Antwort eines Delegate sonst unter den Facts des falschen Hosts landen würde.
 
-Das Modul `yum` ist in ansible-core 2.19 kein eigenes Modul: `yum`, `ansible.builtin.yum` und `ansible.legacy.yum` sind Weiterleitungen zur Action `dnf`, und ein Task, der eine davon nennt, führt dieses Plugin aus. Ein `module_defaults`-Schlüssel für `yum` gilt für einen `dnf`-Task und umgekehrt.
+Das Modul `yum` ist in ansible-core 2.22 kein eigenes Modul: `yum`, `ansible.builtin.yum` und `ansible.legacy.yum` sind Weiterleitungen zur Action `dnf`, und ein Task, der eine davon nennt, führt dieses Plugin aus. Ein `module_defaults`-Schlüssel für `yum` gilt für einen `dnf`-Task und umgekehrt.
 
 ## `fetch`
 
@@ -78,7 +78,7 @@ Eine Datei, die von einem Host gelesen und unter `dest` auf den Controller gesch
 
 Ohne `become` führt das Plugin zuerst `stat` auf der Quelle aus und lässt eine schon passende lokale Datei in Ruhe; unter `become` geht es direkt zu `slurp`. Die Bytes reisen über `slurp` zurück, strikt dekodiert, nie gerendert und nie in eine Variable gelegt. Eine Datei über 2 MiB, nahe an dem, was `slurp` höchstens trägt, wird stattdessen in Stücken von höchstens 16 MiB zurückgelesen, direkt in eine Datei neben dem Ziel. Unter `become` geschieht das, sobald `slurp` meldet, dass die Datei zu groß ist, nach einem `stat` für ihre Prüfsumme. Das Ziel ist `dest/<inventory_hostname>/<src>`, außer `flat: true` benennt `dest` selbst direkt oder, mit einem Schrägstrich am Ende, `dest/<basename of src>`.
 
-Gemessen an ansible-core 2.19.12 lässt ein relatives `src`, das mit `..` aufsteigt, ansible-core außerhalb von `dest` auf den Controller schreiben: Ein `src` von `../../../../../../../../tmp/x` ohne `flat` schreibt `/tmp/x`. Hier wird jeder Kandidatenpfad gebaut und normalisiert, ohne das Dateisystem anzufassen, und abgelehnt, wenn er nicht unter `dest` liegt, bevor überhaupt ein Verzeichnis angelegt wird:
+Gemessen an ansible-core 2.22.1 lässt ein relatives `src`, das mit `..` aufsteigt, ansible-core außerhalb von `dest` auf den Controller schreiben: Ein `src` von `../../../../../../../../tmp/x` ohne `flat` schreibt `/tmp/x`. Hier wird jeder Kandidatenpfad gebaut und normalisiert, ohne das Dateisystem anzufassen, und abgelehnt, wenn er nicht unter `dest` liegt, bevor überhaupt ein Verzeichnis angelegt wird:
 
 - `the fetched path <p> is outside '<dest>'`
 
@@ -136,7 +136,7 @@ Weitere Ablehnungen:
 
 Den Host neu starten und dann warten, bis er mit einer neuen Boot-ID antwortet und sein Testbefehl gelingt, bevor der Task endet.
 
-Aus `plugins/action/reboot.py` von ansible-core 2.19.12 gelesen und daran gemessen, unter `become`, auf einem Host, der von selbst zurückkam: ein auf die Distribution gefiltertes `setup`, `cat /proc/sys/kernel/random/boot_id` als reiner Befehl, ein `find` über fünf Suchpfade nach dem Shutdown-Programm, der Shutdown-Befehl selbst, dann die Boot-ID erneut gelesen, bis sie sich ändert, und schließlich der Testbefehl. All das läuft über die bestehende Verbindung des Hosts, durch `raw`, so wie der Low-Level-Befehl von ansible-core über seine eigene läuft.
+Aus `plugins/action/reboot.py` von ansible-core 2.22.1 gelesen und daran gemessen, unter `become`, auf einem Host, der von selbst zurückkam: ein auf die Distribution gefiltertes `setup`, `cat /proc/sys/kernel/random/boot_id` als reiner Befehl, ein `find` über fünf Suchpfade nach dem Shutdown-Programm, der Shutdown-Befehl selbst, dann die Boot-ID erneut gelesen, bis sie sich ändert, und schließlich der Testbefehl. All das läuft über die bestehende Verbindung des Hosts, durch `raw`, so wie der Low-Level-Befehl von ansible-core über seine eigene läuft.
 
 Gegen `local`, die Verbindung, die der Controller selbst verwendet, wird der Task vor allem anderen abgelehnt: `Running reboot with local connection would reboot the control node.`
 
@@ -186,7 +186,7 @@ Ein `src` wird von einem verwalteten Host benannt, wenn sein Rendern etwas geles
 | `contained` | Liest die Datei nur, wenn sie in einem Verzeichnis `files` oder `templates` liegt, das der Task durchsucht. |
 | `refuse` | Lässt den Task fehlschlagen, bevor ein Pfad nachgeschlagen wird. |
 
-`allow` bedeutet, dass ein verwalteter Host wählen kann, welche lesbare Controller-Datei ein Task `copy`, `template` oder `script` ihm sendet, genau wie in ansible-core 2.19.12. Dort gemessen sendet ein `src`, das ein registrierter Wert, die `stdout` eines Befehls oder ein Fact ist, jede Datei, die es benennt, `~/.ssh` eingeschlossen. Rollen, die ein Template nach Fact wählen, hängen davon ab. `contained` und `refuse` gibt es, um das zu verschärfen, für einen Lauf, in dem ein Host weniger vertrauenswürdig ist als die Person, die das Playbook ausführt.
+`allow` bedeutet, dass ein verwalteter Host wählen kann, welche lesbare Controller-Datei ein Task `copy`, `template` oder `script` ihm sendet, genau wie in ansible-core 2.22.1. Dort gemessen sendet ein `src`, das ein registrierter Wert, die `stdout` eines Befehls oder ein Fact ist, jede Datei, die es benennt, `~/.ssh` eingeschlossen. Rollen, die ein Template nach Fact wählen, hängen davon ab. `contained` und `refuse` gibt es, um das zu verschärfen, für einen Lauf, in dem ein Host weniger vertrauenswürdig ist als die Person, die das Playbook ausführt.
 
 Unter `contained` zählen die Verzeichnisse `files` und `templates` der Rolle, der Rollen, von denen sie eine Abhängigkeit ist, des Verzeichnisses der Datei des Tasks (`tasks/files` in einer Rolle) und des Playbook-Verzeichnisses. Der Rest dieser Bäume zählt nicht: `group_vars`, `vars`, `defaults`, ein Inventory, `ansible.cfg` und eine Vault-Passwortdatei sind nie über einen Namen erreichbar, den ein Host gewählt hat, und ebenso wenig eine Datei neben dem Playbook. Die Regeln, der Reihe nach:
 

@@ -1,10 +1,10 @@
 ---
-sourceHash: 45a0f89e46bd
+sourceHash: dd31a83faccb
 title: volant pull
 description: 用 git 检出仓库，并像 ansible-pull 一样在本机运行其中的 playbook，检出时不用 Python。
 ---
 
-`volant pull` 是用 Rust 编写的 ansible-core 2.19.12 的 `ansible-pull`。它在自己运行的机器上检出一个仓库，然后针对同一台机器运行仓库里的一个 playbook。它适合从 cron 运行。检出需要 `git`，不需要 Python。playbook 用 Volant 的引擎运行，与 [`volant playbook`](/zh-cn/docs/reference/cli/) 的运行方式相同，只有 playbook 需要 Python 时才会安装托管运行时。
+`volant pull` 是用 Rust 编写的 ansible-core 2.22.1 的 `ansible-pull`。它在自己运行的机器上检出一个仓库，然后针对同一台机器运行仓库里的一个 playbook。它适合从 cron 运行。检出需要 `git`，不需要 Python。playbook 用 Volant 的引擎运行，与 [`volant playbook`](/zh-cn/docs/reference/cli/) 的运行方式相同，只有 playbook 需要 Python 时才会安装托管运行时。
 
 ```sh
 volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-tags TAGS] [-l SUBSET]

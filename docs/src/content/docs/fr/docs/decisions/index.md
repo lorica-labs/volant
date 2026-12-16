@@ -1,5 +1,5 @@
 ---
-sourceHash: 0530d307d885
+sourceHash: 647e44a0cafe
 title: Fiches de décision
 description: Les décisions qui déterminent ce que voient les utilisateurs de Volant, et pourquoi elles ont été prises.
 sidebar:
@@ -25,3 +25,4 @@ Une fiche n'est pas réécrite une fois acceptée. Quand une décision ultérieu
 | [0010](/fr/docs/decisions/0010-core-version-profiles/) | Laisser chaque projet choisir la version d'ansible-core que Volant reproduit (`2.19` ou `latest`), garder avec un avertissement ce qu'Ansible a retiré, et lister ce que change une montée de version (`volant upgrade-plan`). |
 | [0011](/fr/docs/decisions/0011-extensions-and-eject/) | N'étendre Ansible que par des clés qu'une commande sait réécrire en Ansible simple (`volant eject`, `volant check --portable`). |
 | [0012](/fr/docs/decisions/0012-galaxy-http-and-archives/) | `volant galaxy` télécharge en HTTP dans son propre processus (`ureq`, `rustls`, le magasin de certificats du système) et décompresse avec les crates `tar` et `flate2` ; `git` et `gpg` restent des programmes externes. |
+| [0013](/fr/docs/decisions/0013-ansible-core-2-22-as-reference/) | Reproduire ansible-core 2.22.1, une seule version de référence à la fois. |

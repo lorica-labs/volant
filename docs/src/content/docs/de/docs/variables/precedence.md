@@ -1,12 +1,12 @@
 ---
-sourceHash: 764762256aa7
+sourceHash: d305502ec60b
 title: Rangfolge und Facts
 description: Welche Quelle gewinnt, wenn zwei dieselbe Variable definieren, die magischen Variablen und wie Facts gesammelt, benannt und zwischengespeichert werden.
 ---
 
 Diese Seite beantwortet zwei Fragen: welchen Wert eine Variable hat, wenn mehrere Quellen sie setzen, und woher die Facts über einen Host stammen.
 
-Definieren zwei Quellen dieselbe Variable, gewinnt die, die in dieser Liste weiter unten steht. Die Reihenfolge ist die von ansible-core 2.19, wobei jede Rollenschicht gegen ihre Nachbarn gemessen wurde.
+Definieren zwei Quellen dieselbe Variable, gewinnt die, die in dieser Liste weiter unten steht. Die Reihenfolge ist die von ansible-core 2.22, wobei jede Rollenschicht gegen ihre Nachbarn gemessen wurde.
 
 1. Das `defaults/main.yml` einer Rolle
 2. `group_vars/all`, aus dem Inventory-Verzeichnis, dann aus dem Playbook-Verzeichnis

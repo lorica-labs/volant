@@ -3,7 +3,7 @@ title: Roadmap
 description: What Volant is working toward, release by release, and where to pick up work.
 ---
 
-Volant is in beta. The [Volant roadmap board](https://github.com/orgs/lorica-labs/projects/1) holds the plan as GitHub issues, grouped by milestone. Each issue says what to build, how ansible-core 2.19.12 behaves, how to check the result, and where to start in the code, so anyone can take one. The [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) records what actually shipped.
+Volant is in beta. The [Volant roadmap board](https://github.com/orgs/lorica-labs/projects/1) holds the plan as GitHub issues, grouped by milestone. Each issue says what to build, how ansible-core behaves, how to check the result, and where to start in the code, so anyone can take one. The [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) records what actually shipped.
 
 ## What comes next
 

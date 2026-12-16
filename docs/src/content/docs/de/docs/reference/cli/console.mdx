@@ -1,10 +1,10 @@
 ---
-sourceHash: 136f082e17a2
+sourceHash: 437036a4dff0
 title: volant console
 description: Eine interaktive Shell, die pro Zeile einen Ad-hoc-Task mit Volants Engine ausführt, wie ansible-console.
 ---
 
-`volant console` ist das `ansible-console` von ansible-core 2.19.12, in Rust geschrieben. Jede eingegebene Zeile läuft als ein Ad-hoc-Task auf den aktuellen Hosts, mit Volants Engine, so wie [`volant adhoc`](/de/docs/reference/cli/adhoc/) ihn ausführt. Eine Sitzung, die nur native Module ausführt, startet kein Python.
+`volant console` ist das `ansible-console` von ansible-core 2.22.1, in Rust geschrieben. Jede eingegebene Zeile läuft als ein Ad-hoc-Task auf den aktuellen Hosts, mit Volants Engine, so wie [`volant adhoc`](/de/docs/reference/cli/adhoc/) ihn ausführt. Eine Sitzung, die nur native Module ausführt, startet kein Python.
 
 ```sh
 volant console [pattern] [-i INV] [-l SUBSET] [-e VARS] [-f N] [-b] [--become-user USER] [--become-method METHOD]

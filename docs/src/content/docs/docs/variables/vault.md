@@ -3,7 +3,7 @@ title: Vault
 description: How Volant reads Ansible Vault data, where it gets the passwords, and why they never leave the controller process.
 ---
 
-Volant reads and writes the vault 1.1 and 1.2 formats of ansible-core 2.19.12. The results, error messages and exit codes match ansible-core.
+Volant reads and writes the vault 1.1 and 1.2 formats of ansible-core 2.22.1. The results, error messages and exit codes match ansible-core.
 
 ## Where the passwords come from
 

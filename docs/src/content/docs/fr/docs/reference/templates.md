@@ -1,5 +1,5 @@
 ---
-sourceHash: db80965f903d
+sourceHash: 27149b891347
 title: Référence du langage de modèles
 description: Les méthodes Python, les règles sur les chaînes, les expressions régulières et les limites du Jinja2 de Volant, avec chaque différence avec ansible-core.
 ---
@@ -38,7 +38,6 @@ Ce qui diffère de CPython :
 - Un champ de format lit un élément (`{0[a]}`, `{a[0]}`). Parmi les attributs, il ne lit que `real`, `imag`, `numerator` et `denominator` d'un nombre (`{0.real}`) et `__class__` de toute valeur.
 - Une largeur, un nombre ou une précision qui ferait construire à une méthode plus de 256 MiB de texte (`'a'.ljust(10000000000)`, `'{:.300000000f}'.format(x)`) arrête la tâche avec une erreur qui nomme la limite. Python construit le texte jusqu'à épuisement de la mémoire de la machine. Un nombre trop grand pour un indice donne l'erreur propre de Python, `Python int too large to convert to C ssize_t`.
 - `encode` produit une valeur bytes, et Volant n'exécute que quelques méthodes de bytes. Voir [Bytes](#bytes).
-- Une séquence d'échappement avec antislash comme `'\n'` dans une chaîne de modèle est lue par le moteur de modèles. ansible-core 2.19 garde les deux caractères. Passez la valeur dans une variable quand le texte doit contenir un vrai saut de ligne.
 
 ### Listes et mappings
 
@@ -53,24 +52,24 @@ Un modèle modifie une liste ou un mapping sur place, et les autres noms de la m
 {{ seen }}   {# every web host, then db #}
 ```
 
-Cela suit Python et ansible-core 2.19, qui s'accordent sur ces cas (chaque cas est testé contre ansible-core) :
+Cela suit Python et ansible-core 2.22, qui s'accordent sur ces cas (chaque cas est testé contre ansible-core) :
 
 - Une valeur lue depuis une variable est une copie pour la chaîne en cours de rendu. Une variable de play `x` qu'un modèle modifie avec `x.append(1)` n'est modifiée que pour ce modèle. La tâche suivante, le champ suivant de la même tâche et le modèle suivant la lisent telle qu'elle était. Aucune modification d'une variable ne survit au rendu.
 - Dans un même modèle, `b = a` nomme une seule liste, et une modification par `b` se voit dans `a`. `b = a | list` et `b = a.copy()` font une nouvelle liste.
 - Une liste ou un mapping à l'intérieur d'un autre est atteint par `x[0]`, `x.key` et `for item in x` comme le même objet : `d.a.append(1)` modifie donc `d`. Une valeur rangée par `append`, `extend`, `insert`, `update` ou `setdefault` est une copie, tout comme les valeurs que renvoient `get`, `items`, `values` et `copy`.
-- `d.setdefault('k', []).append(1)` modifie `d`. `v = d.setdefault('k', [])` suivi de `v.append(1)` modifie `d` ici, et pas dans ansible-core.
+- `d.setdefault('k', []).append(1)` modifie `d`, tout comme `v = d.setdefault('k', [])` suivi de `v.append(1)`.
 
 Ce qui diffère d'ansible-core :
 
-- Une liste ou un mapping qu'un modèle passe à une macro, à `namespace()` ou à un autre appel est le même objet dans Volant. ansible-core passe une copie : une macro qui modifie son argument ne modifie donc la liste de l'appelant qu'ici.
-- ansible-core 2.19 garde l'erreur d'un appel dont le résultat n'est jamais lu. `{% set _ = [1].remove(5) %}` n'y est pas une erreur. Ici, c'en est une.
+- Une liste ou un mapping qu'un modèle construit puis passe à une macro est le même objet dans Volant. ansible-core passe une copie : une macro qui modifie son argument ne modifie donc la liste de l'appelant qu'ici. Pour une liste qui vient d'une variable, les deux la modifient.
+- ansible-core 2.22 garde l'erreur d'un appel dont le résultat n'est jamais lu. `{% set _ = [1].remove(5) %}` n'y est pas une erreur. Ici, c'en est une.
 - Une liste construite par `a + b` ou par une tranche `a[1:]` ne peut pas être modifiée : écrivez `(a + b) | list`. L'erreur le dit.
 - Une liste qu'un appel vient de construire et qu'aucune variable ne détient, comme `(x | list).append(1)`, est modifiée en tant que copie : l'appel répond comme Python, et rien d'autre ne change.
 - Une liste qui grandit dans un `{% for %}` sur elle-même est lue jusqu'à sa longueur au début de la boucle. Une liste que `remove` ou `pop` fait rétrécir dans une telle boucle échoue avec une valeur indéfinie, là où ansible-core continue.
 - Une liste qu'un filtre renvoie est une copie, comme dans ansible-core : `(items | first).append(1)` ne modifie donc pas `items`. Une tranche (`a[1:]`) partage avec `a` les listes qu'elle contient.
 - Une liste ou un mapping qui est l'élément ou la clé de sa propre méthode est lu comme une copie de lui-même, et un mapping utilisé comme clé est une erreur (`unhashable type: 'dict'`), comme dans Python.
 - `sort()` d'une liste qui contient `nan` est une erreur ici. ansible-core la trie.
-- `{% do %}` est accepté ici et refusé par ansible-core 2.19, qui n'active pas `jinja2.ext.do`. Utilisez `{% set _ = ... %}` dans un modèle qui doit fonctionner sur les deux.
+- `{% do %}` est accepté ici et refusé par ansible-core 2.22, qui n'active pas `jinja2.ext.do`. Utilisez `{% set _ = ... %}` dans un modèle qui doit fonctionner sur les deux.
 - `items()` et `popitem()` donnent des listes là où Python donne des tuples : ils s'affichent donc `['a', 1]` et non `('a', 1)`.
 - `sort(key=...)` avec une fonction n'est pas disponible.
 
@@ -167,7 +166,7 @@ Chacun de ces cas fait échouer la tâche qui a fait l'appel, avec le message du
 L'appel suivant de l'exécution qui a besoin de Python échoue de la même façon au lieu d'attendre.
 
 ## Valeurs fiables et non fiables
-Un modèle que vous avez écrit est du code. Une valeur qu'un hôte géré a renvoyée est une donnée. Volant garde les deux séparés comme le fait ansible-core 2.19 : une chaîne qu'un hôte contrôle ne s'exécute donc jamais comme modèle sur le contrôleur.
+Un modèle que vous avez écrit est du code. Une valeur qu'un hôte géré a renvoyée est une donnée. Volant garde les deux séparés comme le fait ansible-core 2.22 : une chaîne qu'un hôte contrôle ne s'exécute donc jamais comme modèle sur le contrôleur.
 
 :::caution
 C'est une frontière de sécurité. Si vous trouvez un moyen de faire évaluer des données d'hôte comme modèle sur le contrôleur, signalez-le en privé comme le décrit la [politique de sécurité](https://github.com/lorica-labs/volant/blob/main/SECURITY.md).
@@ -204,7 +203,7 @@ Une valeur non fiable est rendue une seule fois. Si le résultat ressemble de no
 Task failed: Error while resolving `var` expression: Encountered untrusted template or expression.
 ```
 
-Écrire le nom vous-même, comme dans `debug: var: result.stdout`, fonctionne comme d'habitude. C'est `debug: var: "{{ from_a_host }}"` qui est arrêté. `debug: var: "{{ 'name' }}"` l'est aussi : comme dans ansible-core 2.19, une chaîne littérale dans un template n'est pas de confiance. Un nom lu dans une boucle que vous avez écrite, comme dans `debug: var: "{{ item }}"`, fonctionne toujours. Un `var` qui n'est pas du texte, un nombre compris, fait échouer la tâche avec le message de la spécification des arguments.
+Écrire le nom vous-même, comme dans `debug: var: result.stdout`, fonctionne comme d'habitude. C'est `debug: var: "{{ from_a_host }}"` qui est arrêté. `debug: var: "{{ 'name' }}"` l'est aussi : comme dans ansible-core 2.22, une chaîne littérale dans un template n'est pas de confiance. Un nom lu dans une boucle que vous avez écrite, comme dans `debug: var: "{{ item }}"`, fonctionne toujours. Un `var` qui n'est pas du texte, un nombre compris, fait échouer la tâche avec le message de la spécification des arguments.
 
 Les conditions suivent la même règle. Un `when: "{{ ... }}"` qui se rend en une chaîne que vous avez écrite, comme `"1 == 1"`, est évalué une fois de plus comme condition. Si le rendu a lu quelque chose qu'un hôte a envoyé, la chaîne n'est jamais compilée, et la tâche échoue avec le même `Encountered untrusted template or expression.` Un `assert` dont le `that` est un modèle fonctionne de la même façon.
 

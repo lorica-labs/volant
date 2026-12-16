@@ -1,5 +1,5 @@
 ---
-sourceHash: 6eff8abcccef
+sourceHash: dc5ebe3a533a
 title: 架构
 description: 控制节点、agent 以及两者之间的协议，以及一次运行如何在三者之间流转。
 ---
@@ -109,12 +109,12 @@ sequenceDiagram
 
 循环在轮到某一项时才渲染该项，所以渲染失败的项只会单独失败。见[循环与重试](/zh-cn/docs/playbooks/loops/#逐项渲染)。
 
-结果行遵循 ansible-core 2.19 的格式。`failed` 和 `skipped` 不会出现在结果里，`fatal:` 行和循环项也一样，因为行首的前缀已经说明了。模块的 `warnings` 会作为 `[WARNING]:` 行输出，而不会进入被 register 的值。失败的 task 会 register `exception: "(traceback unavailable)"`，这一项永远不会出现在结果行里。当 `when` 跳过一个循环的所有项时，每一项的 `skipping:` 行之后会再跟一行该 task 的 `skipping: [host]`，汇总只把这个 task 计一次。
+结果行遵循 ansible-core 2.22 的格式。`failed` 和 `skipped` 不会出现在结果里，`fatal:` 行和循环项也一样，因为行首的前缀已经说明了。模块的 `warnings` 会作为 `[WARNING]:` 行输出，而不会进入被 register 的值。失败的 task 会 register `exception: "(traceback unavailable)"`，这一项永远不会出现在结果行里。当 `when` 跳过一个循环的所有项时，每一项的 `skipping:` 行之后会再跟一行该 task 的 `skipping: [host]`，汇总只把这个 task 计一次。
 
 ## 设计选择
 
 每个改变用户所见内容的选择，都连同理由一起记录为一份决策记录：
 
-<LinkCard title="决策记录" description="为什么用 GPL、哪些 crate 采用宽松许可证，为什么选择 ansible-core 2.19，become 和批处理如何工作，为什么 Python 路径每次运行用一个压缩包，action plugin 如何运行，以及为什么常用模块以原生方式运行。" href="/zh-cn/docs/decisions/" />
+<LinkCard title="决策记录" description="为什么用 GPL、哪些 crate 采用宽松许可证，为什么选择 ansible-core 2.22，become 和批处理如何工作，为什么 Python 路径每次运行用一个压缩包，action plugin 如何运行，以及为什么常用模块以原生方式运行。" href="/zh-cn/docs/decisions/" />
 
 <LinkCard title="代码地图" description="引擎的每个部分在源码树中的位置，面向贡献者。" href="https://github.com/lorica-labs/volant/blob/main/ARCHITECTURE.md" />

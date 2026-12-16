@@ -1,5 +1,5 @@
 ---
-sourceHash: 8d36a6c386a3
+sourceHash: 974cbfe1dd53
 title: 维护与长期可用性
 description: Volant 的发布频率、跟随的 ansible-core 版本，以及当你离开或项目停止时你的 playbook 会怎样。
 ---
@@ -20,7 +20,7 @@ Volant 处于 beta 阶段。2026 年 9 月到 12 月之间发布了十三个版�
 
 ## 跟随哪个 ansible-core 版本
 
-每一项行为都以 ansible-core 2.19.12 为基准测量，[支持矩阵](/zh-cn/docs/reference/parity/)逐行列出结果。之后的 ansible-core 版本会以新的配置档提供，通过 `[volant] core_version` 选择（见[决策 0010](/zh-cn/docs/decisions/0010-core-version-profiles/)）。因此项目会保持测试时的行为，直到它主动选择新版本。目前只有 2.19 一个配置档。
+每一项行为都以 ansible-core 2.22.1 为基准测量，[支持矩阵](/zh-cn/docs/reference/parity/)逐行列出结果。ansible-core 发布新的次版本时，新的 Volant 版本会切换过去，其发布说明会写明变化（[决策 0013](/zh-cn/docs/decisions/0013-ansible-core-2-22-as-reference/)）。要保持项目测试时的行为，请继续使用测试时的 Volant 版本：[`volant lock`](/zh-cn/docs/reference/cli/lock/) 会记录它。按项目选择版本已在计划中（[决策 0010](/zh-cn/docs/decisions/0010-core-version-profiles/)），但尚未实现。
 
 ## 回到 ansible-playbook
 

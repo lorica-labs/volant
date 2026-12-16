@@ -1,12 +1,12 @@
 ---
-sourceHash: 4a0054ff06cb
+sourceHash: 7cd31ee17cca
 title: Mode check, diff et listes
 description: Ce que font --check et --diff, quels modules y répondent, comment les tags sélectionnent les tâches, et les commandes qui décrivent une exécution sans la démarrer.
 ---
 
 Cette page répond à la question suivante : comment prévisualiser une exécution avant qu'elle ne change quoi que ce soit. Elle couvre les simulations avec `--check`, les changements de fichiers avec `--diff`, la sélection de tâches par tags et les listes qui ne se connectent à rien.
 
-`--check` indique ce que chaque tâche changerait sans rien changer. `--diff` affiche les changements qu'un module apporte aux fichiers. Les deux fonctionnent comme dans `ansible-playbook` 2.19.12, et le récapitulatif et le code de sortie correspondent.
+`--check` indique ce que chaque tâche changerait sans rien changer. `--diff` affiche les changements qu'un module apporte aux fichiers. Les deux fonctionnent comme dans `ansible-playbook` 2.22.1, et le récapitulatif et le code de sortie correspondent.
 
 Les mots-clés de tâche l'emportent sur les options. `check_mode: false` exécute la tâche pour de vrai sous `--check`. `check_mode: true` fait d'une tâche une simulation dans un play normal. `diff: false` garde les changements d'une tâche hors de l'écran sous `--diff`.
 

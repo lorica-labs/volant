@@ -1,5 +1,5 @@
 ---
-sourceHash: 8d36a6c386a3
+sourceHash: 974cbfe1dd53
 title: Wartung und Fortbestand
 description: Wie oft Volant erscheint, welcher ansible-core-Version es folgt und was aus Ihren Playbooks wird, wenn Sie wechseln oder das Projekt endet.
 ---
@@ -20,7 +20,7 @@ Solange Volant im Beta-Stadium ist, kann sich eine Kommandozeilenoption oder ein
 
 ## Welcher ansible-core-Version es folgt
 
-Jedes Verhalten wird gegen ansible-core 2.19.12 gemessen, und die [Support-Matrix](/de/docs/reference/parity/) zeigt das Ergebnis Zeile für Zeile. Eine spätere ansible-core-Version kommt als neues Profil, gewählt mit `[volant] core_version` (siehe [Entscheidung 0010](/de/docs/decisions/0010-core-version-profiles/)). Ein Projekt behält also das Verhalten, mit dem es getestet wurde, bis es das neue anfordert. Heute ist 2.19 das einzige Profil.
+Jedes Verhalten wird gegen ansible-core 2.22.1 gemessen, und die [Support-Matrix](/de/docs/reference/parity/) zeigt das Ergebnis Zeile für Zeile. Erscheint eine neue Minor-Version von ansible-core, wechselt eine neue Volant-Version dorthin, und ihre Release Notes sagen, was sich ändert ([Entscheidung 0013](/de/docs/decisions/0013-ansible-core-2-22-as-reference/)). Um das Verhalten zu behalten, mit dem ein Projekt getestet wurde, bleiben Sie bei der Volant-Version, mit der es getestet wurde: [`volant lock`](/de/docs/reference/cli/lock/) hält sie fest. Eine Versionswahl pro Projekt ist geplant ([Entscheidung 0010](/de/docs/decisions/0010-core-version-profiles/)), aber noch nicht gebaut.
 
 ## Zurück zu ansible-playbook
 

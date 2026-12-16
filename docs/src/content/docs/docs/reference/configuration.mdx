@@ -168,7 +168,7 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="plugin_filters_cfg" id="defaults-plugin-filters-cfg" default="unset">
-  A YAML file whose `module_rejectlist` names modules that cannot be used, relative to the configuration file. A task naming one stops the playbook before it runs, at the task, with `couldn't resolve module/action`, as for a misspelt module. Only the name as the list writes it is refused: `copy` in the list leaves `ansible.builtin.copy` usable. ansible-core 2.19.12 reads no environment variable for it.
+  A YAML file whose `module_rejectlist` names modules that cannot be used, relative to the configuration file. A task naming one stops the playbook before it runs, at the task, with `couldn't resolve module/action`, as for a misspelt module. Only the name as the list writes it is refused: `copy` in the list leaves `ansible.builtin.copy` usable. ansible-core 2.22.1 reads no environment variable for it.
 </Option>
 
 <Option name="private_role_vars" id="defaults-private-role-vars" default="unset" env="ANSIBLE_PRIVATE_ROLE_VARS">
@@ -236,7 +236,7 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="stdout_callback" id="defaults-stdout-callback" default="default" env="ANSIBLE_STDOUT_CALLBACK">
-  The callback that prints the run. `default` prints the banners, a line per result and the recap. `minimal` prints each result as the ad hoc command does, `host | CHANGED | rc=0 >>` and the output for a command, `host | SUCCESS => ` and the result as JSON otherwise, with no banner, no recap and no line per loop item. `oneline` prints the same results on one line each; ansible-core 2.19.12 deprecates it and Volant prints its warning once on standard error. `tree` prints nothing on standard output. The `ansible.builtin.` names work too. `yaml` stops the run with exit code 1 and the error community.general prints since 12.0.0, which removed that plugin: `callback_result_format = yaml` replaces it. `json` and `ansible.posix.json` print nothing while the run goes, then the whole run as one JSON document: each play and task with its times, id and path, each host's result as the task returned it with its `action`, the recap by host, and the `set_stats` data when `show_custom_stats` is on. Characters past ASCII are written as `\uXXXX`. Any other name, such as `community.general.unixy`, loads through the controller's ansible-core; one it cannot find stops the run before the first play with `[ERROR]: Could not load '<name>' callback plugin.` and exit code 1.
+  The callback that prints the run. `default` prints the banners, a line per result and the recap. `minimal` prints each result as the ad hoc command does, `host | CHANGED | rc=0 >>` and the output for a command, `host | SUCCESS => ` and the result as JSON otherwise, with no banner, no recap and no line per loop item. `oneline` prints the same results on one line each; ansible-core 2.22.1 deprecates it and Volant prints its warning once on standard error. `tree` prints nothing on standard output. The `ansible.builtin.` names work too. `yaml` stops the run with exit code 1 and the error community.general prints since 12.0.0, which removed that plugin: `callback_result_format = yaml` replaces it. `json` and `ansible.posix.json` print nothing while the run goes, then the whole run as one JSON document: each play and task with its times, id and path, each host's result as the task returned it with its `action`, the recap by host, and the `set_stats` data when `show_custom_stats` is on. Characters past ASCII are written as `\uXXXX`. Any other name, such as `community.general.unixy`, loads through the controller's ansible-core; one it cannot find stops the run before the first play with `[ERROR]: Could not load '<name>' callback plugin.` and exit code 1.
 </Option>
 
 <Option name="callback_result_format" id="defaults-callback-result-format" default="json" env="ANSIBLE_CALLBACK_RESULT_FORMAT">
@@ -446,8 +446,8 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 These settings of ansible-core change nothing here.
 
 - `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` and `[jinja2] dont_type_filters` are deprecated and do nothing. They warn when set, as in ansible-core, and so do the other settings ansible-core deprecates: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed` and their environment variables.
-- `action_warnings` and `system_warnings`: ansible-core 2.19.12 printed the same module and inventory warnings with them off.
-- `allow_embedded_templates`, `invalid_task_attribute_failed` and `playbook_vars_root`: ansible-core 2.19.12 gave the same result with them changed, for a template inside a string, an unknown play keyword and an imported playbook.
+- `action_warnings` and `system_warnings`: ansible-core 2.22.1 printed the same module and inventory warnings with them off.
+- `allow_embedded_templates`, `invalid_task_attribute_failed` and `playbook_vars_root`: ansible-core 2.22.1 gave the same result with them changed, for a template inside a string, an unknown play keyword and an imported playbook.
 - `agnostic_become_prompt` changes the text of the `sudo` prompt, and Volant sets its own.
 - `log_filter` filters Python loggers, and the controller has none.
 - `become_plugins` names a directory of become plugins. Volant runs only the methods it knows.

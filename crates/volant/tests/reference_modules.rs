@@ -1115,15 +1115,15 @@ class ActionModule(ActionBase):
 #[case::collection_plugin("ansible.utils.update_fact", serde_json::json!({"updates": [{"path": "a.b", "value": 2}]}), &[], Ok(serde_json::json!({"changed": true, "a": {"b": 2}})))]
 #[case::every_ask("every_ask", serde_json::json!({"k": "{{ a }}"}), &[
     "Tmp(Make { remote_user: None })",
-    "Command { cmd: \"/bin/sh -c 'echo hi && sleep 0'\", stdin: None, sudoable: false }",
+    "Command { cmd: \"/bin/sh -c 'echo hi'\", stdin: None, sudoable: false }",
     "PutFile { local: \"/local/in\", remote: \"/tmp/ansible-tmp-1/in\", mode: None }",
     "FetchFile { remote: \"/tmp/ansible-tmp-1/in\", local: \"/local/out\" }",
     "Module { name: \"ansible.builtin.ping\", args: Object {\"data\": String(\"x\"), \"_ansible_module_name\": String(\"ansible.builtin.ping\")}, files: [], job: None }",
     "HostVar { host: \"other\" }",
     "Tmp(Remove { path: \"/tmp/ansible-tmp-1\" })",
-], Ok(serde_json::json!({"rc": 0, "stdout": "hi\n", "module": {"ping": "x"}, "other": 7, "args": {"k": "{{ a }}"}})))]
+], Ok(serde_json::json!({"rc": 0, "stdout": "hi\n", "module": {"changed": false, "failed": false, "warnings": [], "deprecations": [], "ping": "x"}, "other": 7, "args": {"k": "{{ a }}"}})))]
 #[case::member_not_supported("refused", serde_json::json!({}), &[], Ok(serde_json::json!({"failed": true, "msg": "Task failed: Connection.reset is not supported yet"})))]
-#[case::link_failure_is_unreachable("unreachable", serde_json::json!({}), &["Command { cmd: \"/bin/sh -c 'true && sleep 0'\", stdin: None, sudoable: false }"], Ok(serde_json::json!({"unreachable": true, "msg": "Task failed: the host is gone", "changed": false})))]
+#[case::link_failure_is_unreachable("unreachable", serde_json::json!({}), &["Command { cmd: \"/bin/sh -c true\", stdin: None, sudoable: false }"], Ok(serde_json::json!({"unreachable": true, "msg": "Task failed: the host is gone", "changed": false})))]
 #[case::skip("skipped", serde_json::json!({}), &[], Ok(serde_json::json!({"skipped": true, "msg": "not here", "changed": false})))]
 #[case::unknown_plugin("my.col.nosuch", serde_json::json!({}), &[], Err("the handler 'my.col.nosuch' was not found"))]
 fn the_bridge_runs_action_plugins(

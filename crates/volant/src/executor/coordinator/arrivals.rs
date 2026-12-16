@@ -5,16 +5,50 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::compile::{Compiled, Grafted, Step};
+use crate::compile::{Compiled, Grafted, Section, Step};
 use crate::executor::include::IncludeGroup;
+use crate::render::Renderer;
 use crate::roles::RoleKind;
-use crate::stats::Outcome;
+use crate::stats::{Outcome, Stats};
 
 use super::types::Event;
 
-/// One `included:` line: what it names, the hosts that show it, the item's label, and the files
-/// its static imports read, which `-vv` names in front of it.
-pub(super) type Line = (String, Vec<String>, Option<String>, Vec<String>);
+/// One `included:` line.
+pub(super) struct Line {
+    /// What it names.
+    pub what: String,
+    /// The hosts that show it.
+    pub hosts: Vec<String>,
+    /// The item's label.
+    pub label: Option<String>,
+    /// The files its static imports read, which `-vv` names in front of it.
+    pub announced: Vec<String>,
+    /// The `[ERROR]` blocks behind it, see [`IncludeGroup::refused`].
+    pub refused: Vec<crate::render::ErrorBlock>,
+}
+
+impl Line {
+    /// Prints it, once per host under `free`, where each host's include is a result of its own.
+    ///
+    /// Measured on ansible-core 2.19.12: one `ok` per host per item, so a two-item loop over two
+    /// hosts counts four. The statement's own aggregate counts nothing, which is what keeps
+    /// `h1 ok=10` at ten.
+    pub(super) fn show(&self, free: bool, out: &mut Renderer, stats: &mut Stats) {
+        out.statically_imported(&self.announced);
+        let together = if free { 1 } else { self.hosts.len().max(1) };
+        for those in self.hosts.chunks(together) {
+            out.included(&self.what, those, self.label.as_deref());
+        }
+        self.refused.iter().for_each(|error| out.error(error));
+        for host in &self.hosts {
+            stats.record(host, Outcome::Ok, false);
+        }
+    }
+}
+
+/// What was asked for, the hosts that asked, and among them the ones the steps are spliced in
+/// for, then the ones that run them in `recovery`.
+type Group = (IncludeGroup, Vec<String>, [Vec<String>; 2]);
 
 pub(super) struct Arrivals {
     /// The hosts that asked, in the order the play lists them.
@@ -32,10 +66,14 @@ pub(super) struct Arrivals {
 /// says `allow_duplicates: false`, measured, and the steps behind it are spliced in for the other
 /// hosts only. A role counts as run once the host has completed it, see `completion`: an
 /// earlier `import_role` or `include_role` of it, not a role of `roles:`.
+///
+/// `recovery` is the section the steps run in for a host that failed at the include, see
+/// [`crate::compile::recovery`].
 pub(super) fn arrivals(
     mut arrived: Vec<(String, Vec<IncludeGroup>)>,
     play_hosts: &[String],
     completion: &Completion,
+    recovery: Option<Section>,
 ) -> Arrivals {
     // `usize::MAX` rather than `None` for a host the batch does not hold, which would otherwise
     // sort in front of every rank and take the first line.
@@ -47,13 +85,13 @@ pub(super) fn arrivals(
     });
     let asking: Vec<String> = arrived.iter().map(|(host, _)| host.clone()).collect();
     let mut order: Vec<String> = Vec::new();
-    // The hosts of a group, and among them the ones the steps are spliced in for.
-    let mut grouped: HashMap<String, (IncludeGroup, Vec<String>, Vec<String>)> = HashMap::new();
+    let mut grouped: HashMap<String, Group> = HashMap::new();
     for (host, groups) in arrived {
         // A host that asks for the same include twice, a loop over `[foo, foo]` say, joins a
         // second group: measured on ansible-core 2.19.12, the file is included once per item.
         let mut seen: HashMap<String, usize> = HashMap::new();
-        for group in groups {
+        for mut group in groups {
+            let refused = std::mem::take(&mut group.refused);
             let nth = seen.entry(group.key.clone()).or_default();
             let key = format!("{}\0{nth}", group.key);
             *nth += 1;
@@ -64,18 +102,18 @@ pub(super) fn arrivals(
                 }
                 None => true,
             };
-            match grouped.entry(key.clone()) {
+            let recovers = usize::from(group.failed && recovery.is_some());
+            let slot = match grouped.entry(key.clone()) {
                 Entry::Vacant(slot) => {
                     order.push(key);
-                    let runners = if runs { vec![host.clone()] } else { Vec::new() };
-                    slot.insert((group, vec![host.clone()], runners));
+                    slot.insert((group, Vec::new(), [Vec::new(), Vec::new()]))
                 }
-                Entry::Occupied(mut slot) => {
-                    slot.get_mut().1.push(host.clone());
-                    if runs {
-                        slot.get_mut().2.push(host.clone());
-                    }
-                }
+                Entry::Occupied(slot) => slot.into_mut(),
+            };
+            slot.0.refused.extend(refused);
+            slot.1.push(host.clone());
+            if runs {
+                slot.2[recovers].push(host.clone());
             }
         }
     }
@@ -84,21 +122,41 @@ pub(super) fn arrivals(
     for key in order {
         let (group, hosts, runners) = grouped.remove(&key).expect("a key just inserted");
         let announced = group.expanded.announced.clone();
-        lines.push((group.what, hosts, group.label, announced));
-        if !runners.is_empty() {
-            let mut expanded = group.expanded;
-            // The included role completes under the statement's identity, which a later
-            // `include_role` of it that says `allow_duplicates: false` is compared with.
-            for role in &mut expanded.roles {
-                if role.kind == RoleKind::Include {
-                    role.dedup.clone_from(&group.role_id);
-                }
+        lines.push(Line {
+            what: group.what,
+            hosts,
+            label: group.label,
+            announced,
+            refused: group.refused,
+        });
+        let mut expanded = group.expanded;
+        // The included role completes under the statement's identity, which a later
+        // `include_role` of it that says `allow_duplicates: false` is compared with.
+        for role in &mut expanded.roles {
+            if role.kind == RoleKind::Include {
+                role.dedup.clone_from(&group.role_id);
             }
+        }
+        let mut graft = |expanded, hosts: Vec<String>, section| {
             expansions.push(Grafted {
                 expanded,
-                params: group.params,
-                hosts: runners.into(),
+                params: group.params.clone(),
+                hosts: hosts.into(),
+                section,
             });
+        };
+        // One copy of the steps unless the hosts run them in two places.
+        match runners {
+            [stay, recover] if recover.is_empty() && !stay.is_empty() => {
+                graft(expanded, stay, None);
+            }
+            [stay, recover] if !recover.is_empty() => {
+                if !stay.is_empty() {
+                    graft(expanded.clone(), stay, None);
+                }
+                graft(expanded, recover, recovery);
+            }
+            _ => {}
         }
     }
     Arrivals {

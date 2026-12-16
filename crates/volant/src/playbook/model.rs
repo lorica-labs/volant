@@ -160,6 +160,8 @@ pub struct Block {
     pub rescue: Vec<TaskOrBlock>,
     pub always: Vec<TaskOrBlock>,
     pub keywords: PlayTask,
+    /// Where the block is written.
+    pub origin: Option<Origin>,
 }
 
 impl Default for PlayTask {

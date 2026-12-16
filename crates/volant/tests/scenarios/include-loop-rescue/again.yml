@@ -1,0 +1,7 @@
+- name: again
+  block:
+    - name: again in a block
+      debug: {msg: again}
+  always:
+    - name: again always
+      debug: {msg: again always}

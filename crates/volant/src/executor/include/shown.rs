@@ -68,8 +68,13 @@ pub(super) fn loop_keys(
 
 /// The label of an `included:` line. Measured on ansible-core 2.22.1: in a loop `no_log` hides
 /// every item's, a template whatever it renders to, and an include with no loop whose `no_log` is
-/// true shows the same label.
-pub(super) fn included_label(task: &PlayTask, label: Option<String>) -> Option<String> {
+/// true shows the same label. A label Python holds false, as the items `0` and `""` are, is left
+/// out of the line.
+pub(super) fn included_label(
+    task: &PlayTask,
+    label: Option<String>,
+    element: Option<&Value>,
+) -> Option<String> {
     let hidden = match label {
         Some(_) => crate::executor::report::hides_whole(task),
         None => task.censors(),
@@ -77,7 +82,8 @@ pub(super) fn included_label(task: &PlayTask, label: Option<String>) -> Option<S
     if hidden {
         return Some(crate::render::CENSORED_ITEM.into());
     }
-    label
+    let bare = task.loop_label.is_none() && element.is_some_and(|el| !crate::template::truthy(el));
+    label.filter(|label| !bare && !label.is_empty())
 }
 
 /// The `[ERROR]` block of one item's line, when it has one.

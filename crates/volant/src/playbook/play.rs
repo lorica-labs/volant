@@ -331,8 +331,8 @@ pub(crate) fn parse_role_entries(node: &Yaml) -> anyhow::Result<Vec<RoleEntry>> 
         .collect()
 }
 
-/// One role entry: a bare name, or a mapping naming the role and carrying keywords, the four
-/// `*_from` selectors, and parameters.
+/// One role entry: a bare name, or a mapping naming the role and carrying keywords and
+/// parameters.
 ///
 /// The split between a keyword and a parameter is measured, not guessed: a free key on the entry
 /// is a role parameter and beats a `set_fact` on the same name, while `vars:` on the entry does
@@ -355,31 +355,17 @@ fn parse_role_entry(yaml: &Yaml) -> anyhow::Result<RoleEntry> {
         Some(other) => bail!("'role' must be a name, found {other:?}"),
         None => bail!("a role entry needs 'role'"),
     };
-    let mut from = RoleFrom::default();
     let mut params = crate::tags::Tagged::default();
     for (key, value) in map {
         let key = key
             .as_str()
             .ok_or_else(|| anyhow!("role '{name}': keys must be strings"))?;
-        let selector = match key {
-            "tasks_from" => Some(&mut from.tasks),
-            "vars_from" => Some(&mut from.vars),
-            "defaults_from" => Some(&mut from.defaults),
-            "handlers_from" => Some(&mut from.handlers),
-            _ => None,
-        };
-        if let Some(slot) = selector {
-            *slot = value
-                .as_str()
-                .ok_or_else(|| anyhow!("role '{name}': '{key}' must be a file name"))?
-                .to_string();
-            continue;
-        }
         if key == "role" || key == "name" {
             continue;
         }
         // A role entry takes the keywords a block takes, which is the list the reference checks
-        // one against; anything else is a parameter for the role itself.
+        // one against; anything else is a parameter for the role itself. Measured on ansible-core
+        // 2.22.1: that includes `tasks_from` and its siblings, which pick no file here.
         if block_keyword(key).is_none() {
             let tree = super::origin::tree_of(value);
             params.insert(key.to_string(), crate::yaml::to_tagged_json(value)?, tree);
@@ -399,7 +385,7 @@ fn parse_role_entry(yaml: &Yaml) -> anyhow::Result<RoleEntry> {
         validate: true,
         unique: false,
         name,
-        from,
+        from: RoleFrom::default(),
         params,
         keywords: PlayTask {
             name: String::new(),

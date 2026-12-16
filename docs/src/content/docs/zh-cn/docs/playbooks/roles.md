@@ -25,7 +25,7 @@ description: Volant 在哪里查找 role，依赖、参数规范和 role 变量�
 
 ## role 内部
 
-`defaults/` 和 `vars/` 先按文件读取，再按目录读取：如果 `vars/main.yml` 存在就读它，否则按名称顺序读取 `vars/main/` 里的每个文件。`tasks/`、`handlers/` 和 `meta/` 只接受单个文件，不接受目录。在 role 条目上，`tasks_from`、`vars_from`、`defaults_from` 和 `handlers_from` 可以选择 `main` 以外的文件。
+`defaults/` 和 `vars/` 先按文件读取，再按目录读取：如果 `vars/main.yml` 存在就读它，否则按名称顺序读取 `vars/main/` 里的每个文件。`tasks/`、`handlers/` 和 `meta/` 只接受单个文件，不接受目录。在 `include_role` 和 `import_role` 上，`tasks_from`、`vars_from`、`defaults_from` 和 `handlers_from` 可以选择 `main` 以外的文件。在 `roles:` 或 `dependencies:` 的条目上，它们不选择任何文件，与 ansible-core 2.22 一致：role 把它们当作参数读取。
 
 名字是对应目录下的路径，可以带扩展名，也可以不带（`install`、`install.yml`、`sub/install`）。离开该目录的名字，例如 `../../../x` 或目录之外的绝对路径，会让运行停止，并给出 `Failed loading ''...'' for role (name) as it is not inside the expected role path`。目录内的符号链接无论指向哪里，Volant 都会跟随，与 ansible-core 一致。
 

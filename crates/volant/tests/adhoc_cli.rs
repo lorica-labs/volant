@@ -532,6 +532,20 @@ fn the_one_line_output_is_the_oneline_callbacks(
     assert_eq!(text(&out.stderr), deprecations(&["-o"], ""), "{args:?}");
 }
 
+/// An include's own result stays on one line, and its failure gets the exception note.
+#[test]
+fn an_include_that_fails_is_noted_as_an_exception_under_one_line() {
+    let args = ["h1", "-i", "inv.ini", "-m", "include_role", "-a"];
+    let args: Vec<&str> = args.into_iter().chain(["name=nosuchrole", "-o"]).collect();
+    let out = adhoc(&args, &[]);
+    let stdout = text(&out.stdout);
+    assert_eq!(out.status.code(), Some(2), "{stdout}");
+    assert!(
+        stdout.starts_with("h1 | SUCCESS => {\"changed\": false}\nAn exception occurred during task execution. To see the full traceback, use -vvv. The error was: (traceback unavailable)\nh1 | FAILED! => {\"changed\": false,\"msg\": \"The role 'nosuchrole' was not found in: "),
+        "{stdout}"
+    );
+}
+
 /// A failed command prints its command form, then the line of the result; an unreachable host
 /// prints one line and no block. The dates and the text of the connection error are the system's.
 #[test]

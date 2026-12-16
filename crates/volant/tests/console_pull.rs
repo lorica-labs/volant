@@ -27,6 +27,8 @@ fn env_of(command: &mut Command, dir: &Path, python: &Path) {
         .env("HOME", dir)
         .env("XDG_CACHE_HOME", dir.join("cache"))
         .env("VOLANT_PYTHON", python)
+        // A recent `cryptography` warns, on standard error, about what ansible-core imports of it.
+        .env("PYTHONWARNINGS", "ignore")
         .env_remove("ANSIBLE_CONFIG")
         .env_remove("ANSIBLE_COLLECTIONS_PATH");
 }

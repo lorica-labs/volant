@@ -232,6 +232,12 @@ jobs:
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: nextest,cargo-llvm-cov,just
+      # The Ubuntu image brings an ansible-core of its own. When its version is the recorded one, the
+      # comparisons that need ansible-core run here too, without the packages and the collections the
+      # `ssh` jobs install for them.
+      - if: matrix.os == 'ubuntu-latest'
+        name: Remove the runner's ansible-core
+        run: if command -v ansible-playbook; then pipx uninstall ansible-core; fi
       # Debian 13 has Python 3.13: the helper needs 3.11 or newer.
       - if: matrix.os == 'windows-latest'
         uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0

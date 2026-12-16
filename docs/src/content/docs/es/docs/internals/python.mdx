@@ -1,5 +1,5 @@
 ---
-sourceHash: d385b29a82ee
+sourceHash: 990dba84e1e1
 title: La ruta de Python en caliente
 description: Cómo Volant ejecuta los módulos de Python de ansible-core sin iniciar un intérprete por cada tarea.
 ---
@@ -38,7 +38,7 @@ El controlador necesita Python 3 con `ansible-core`. Cuando `VOLANT_PYTHON` est�
 
 En un controlador Windows el helper se ejecuta en WSL, con un intérprete Linux: [Módulos de Python](/es/docs/start/windows/#módulos-de-python) describe cómo arranca y qué rutas se traducen.
 
-El host necesita un intérprete de Python 3, pero no ansible-core: el blob lleva el módulo y todos los archivos que importa. El agente informa de los intérpretes que encuentra al iniciarse.
+El host necesita Python 3.9 o posterior, pero no ansible-core: el blob lleva el módulo y todos los archivos que importa. El agente informa de los intérpretes que encuentra al iniciarse.
 
 ## Coste medido
 

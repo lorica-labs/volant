@@ -1,5 +1,5 @@
 ---
-sourceHash: d305502ec60b
+sourceHash: 8e6d15f4c7e0
 title: Precedencia y facts
 description: Qué fuente gana cuando dos definen la misma variable, las variables mágicas, y cómo se recopilan, nombran y guardan en caché los facts.
 ---
@@ -102,7 +102,7 @@ Un play recopila facts salvo que defina `gather_facts: false`. Con `gathering = 
 
 Volant ejecuta el propio módulo `setup` de ansible-core mediante la [ruta de Python en caliente](/es/docs/internals/python/), o deja que el agente (el programa pequeño que Volant pone en cada host) recopile los facts por sí mismo, cuando el playbook demuestra que no lee nada más. Consulta [Facts nativos](#facts-nativos).
 
-Como `setup` siempre puede recurrir a su módulo de Python, el controlador necesita ansible-core y el host necesita un intérprete de Python 3. Una ejecución que necesita Python solo para recopilar facts no instala el [runtime administrado](/es/docs/reference/runtime/), así que un controlador sin ningún ansible-core utilizable detiene antes de la primera conexión un play que recopila facts, en lugar de continuar sin ellos. Define `gather_facts: false` en los plays que no necesiten facts.
+Como `setup` siempre puede recurrir a su módulo de Python, el controlador necesita ansible-core y el host necesita Python 3.9 o posterior. Una ejecución que necesita Python solo para recopilar facts no instala el [runtime administrado](/es/docs/reference/runtime/), así que un controlador sin ningún ansible-core utilizable detiene antes de la primera conexión un play que recopila facts, en lugar de continuar sin ellos. Define `gather_facts: false` en los plays que no necesiten facts.
 
 `gather_subset` y `gather_timeout` funcionan en un play, y en el módulo `setup` con `filter`, como en ansible-core.
 

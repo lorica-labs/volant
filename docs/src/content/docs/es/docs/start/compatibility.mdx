@@ -1,5 +1,5 @@
 ---
-sourceHash: 28ec38c1c5d4
+sourceHash: c64b733c4753
 title: ¿Se ejecutará mi playbook?
 description: Comprueba un proyecto de Ansible existente contra esta versión en unos segundos, sin tocar ningún host.
 ---
@@ -119,6 +119,16 @@ Estas diferencias con `ansible-playbook` aparecen sin ningún mensaje antes de l
 [Plantillas](/es/docs/variables/templating/) enumera los filtros y argumentos que fallan. La [página de paridad](/es/docs/reference/parity/) marca un filtro como `partial` cuando falla uno de sus argumentos.
 
 Si un playbook se comporta de forma distinta con Volant y con `ansible-playbook` sin que se indique que no está admitido, es un error. [Abre un informe de compatibilidad](https://github.com/lorica-labs/volant/issues/new?template=compat.yml) con un playbook mínimo.
+
+## Venir de un ansible-core más antiguo
+
+Volant se comporta como ansible-core 2.22. Si hoy usas una versión más antigua, como la 2.16, algunos playbooks necesitan antes un cambio. Necesitan el mismo cambio para ejecutarse con ansible-core 2.22.
+
+- Los módulos que se ejecutan en Python necesitan Python 3.9 o posterior en el host. ansible-core 2.16 aceptaba 2.7 y 3.6, y la 2.19 aceptaba 3.8. Los módulos integrados en el agente no necesitan Python: la [lista de módulos](/es/docs/reference/modules/) dice cuáles son.
+- Una condición tiene que ser verdadera o falsa. `when: packages`, donde `packages` es una lista, falla con `Conditional result (True) was derived from value of type 'list'`. Escribe lo que quieres decir, como `when: packages | length > 0`. Lo mismo vale para `failed_when`, `changed_when`, `until` y `assert`.
+- Para ejecutar un playbook antes de haber corregido sus condiciones, define `allow_broken_conditionals = True` en `ansible.cfg` o `ANSIBLE_ALLOW_BROKEN_CONDITIONALS=True`. Cada una de esas condiciones se guía entonces por el valor de verdad de su resultado y muestra un aviso de obsolescencia. ansible-core prevé retirar la opción en la 2.23.
+
+Para encontrar qué más cambia, [graba tus ejecuciones y reprodúcelas](/es/docs/start/switch-without-risk/). Las [guías de migración](https://docs.ansible.com/ansible/latest/porting_guides/porting_guides.html) de Ansible enumeran los cambios de cada versión.
 
 ## Buscar un nombre
 

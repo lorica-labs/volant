@@ -1,5 +1,5 @@
 ---
-sourceHash: 28ec38c1c5d4
+sourceHash: c64b733c4753
 title: Läuft mein Playbook?
 description: Prüfen Sie ein bestehendes Ansible-Projekt in wenigen Sekunden gegen dieses Release, ohne einen Host anzufassen.
 ---
@@ -119,6 +119,16 @@ Diese Punkte weichen von `ansible-playbook` ab, ohne eine Meldung vor dem Lauf o
 [Templating](/de/docs/variables/templating/) listet die Filter und Argumente auf, die fehlschlagen. Die [Paritätsseite](/de/docs/reference/parity/) markiert einen Filter als `partial`, wenn eines seiner Argumente fehlschlägt.
 
 Verhält sich ein Playbook unter Volant und `ansible-playbook` unterschiedlich, ohne als nicht unterstützt gemeldet zu werden, ist das ein Bug. [Eröffnen Sie bitte einen Kompatibilitätsbericht](https://github.com/lorica-labs/volant/issues/new?template=compat.yml) mit einem minimalen Playbook.
+
+## Umstieg von einem älteren ansible-core
+
+Volant verhält sich wie ansible-core 2.22. Wenn Sie heute eine ältere Version einsetzen, etwa 2.16, müssen manche Playbooks zuerst angepasst werden. Dieselbe Anpassung brauchen sie, um unter ansible-core 2.22 zu laufen.
+
+- Module, die in Python laufen, brauchen Python 3.9 oder neuer auf dem Host. ansible-core 2.16 akzeptierte 2.7 und 3.6, und 2.19 akzeptierte 3.8. Die in den Agent eingebauten Module brauchen kein Python: Die [Modulliste](/de/docs/reference/modules/) sagt, welche das sind.
+- Eine Bedingung muss wahr oder falsch sein. `when: packages`, wobei `packages` eine Liste ist, schlägt fehl mit `Conditional result (True) was derived from value of type 'list'`. Schreiben Sie, was Sie meinen, etwa `when: packages | length > 0`. Dasselbe gilt für `failed_when`, `changed_when`, `until` und `assert`.
+- Um ein Playbook auszuführen, bevor Sie seine Bedingungen korrigiert haben, setzen Sie `allow_broken_conditionals = True` in `ansible.cfg` oder `ANSIBLE_ALLOW_BROKEN_CONDITIONALS=True`. Jede solche Bedingung richtet sich dann nach dem Wahrheitswert ihres Ergebnisses und gibt eine Deprecation-Warnung aus. ansible-core will die Option in 2.23 entfernen.
+
+Um herauszufinden, was sich sonst noch ändert, [zeichnen Sie Ihre Läufe auf und wiederholen Sie sie](/de/docs/start/switch-without-risk/). Die [Porting Guides](https://docs.ansible.com/ansible/latest/porting_guides/porting_guides.html) von Ansible listen die Änderungen jeder Version auf.
 
 ## Einen Namen nachschlagen
 

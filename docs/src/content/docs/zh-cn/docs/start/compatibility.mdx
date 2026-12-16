@@ -1,5 +1,5 @@
 ---
-sourceHash: 28ec38c1c5d4
+sourceHash: c64b733c4753
 title: 我的 playbook 能运行吗？
 description: 几秒钟内对照当前版本检查现有的 Ansible 项目，不接触任何主机。
 ---
@@ -119,6 +119,16 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 [模板](/zh-cn/docs/variables/templating/)列出了会失败的过滤器和参数。当某个过滤器的某个参数会失败时，[对等性页面](/zh-cn/docs/reference/parity/)把该过滤器标为 `partial`。
 
 如果一个 playbook 在 Volant 和 `ansible-playbook` 下表现不同，而又没有被报告为不支持，那就是 bug。请附上最小的 playbook，[提交兼容性报告](https://github.com/lorica-labs/volant/issues/new?template=compat.yml)。
+
+## 从较旧的 ansible-core 迁移
+
+Volant 的行为与 ansible-core 2.22 一致。如果你现在运行的是较旧的版本，例如 2.16，有些 playbook 需要先做修改。要在 ansible-core 2.22 下运行，它们也需要同样的修改。
+
+- 用 Python 运行的模块要求主机上有 Python 3.9 或更高版本。ansible-core 2.16 接受 2.7 和 3.6，2.19 接受 3.8。内置在 agent 中的模块不需要 Python：[模块列表](/zh-cn/docs/reference/modules/)说明了是哪些模块。
+- 条件必须为真或假。当 `packages` 是列表时，`when: packages` 会失败，并显示 `Conditional result (True) was derived from value of type 'list'`。请写明你的意思，例如 `when: packages | length > 0`。`failed_when`、`changed_when`、`until` 和 `assert` 也是如此。
+- 要在修正条件之前运行 playbook，请在 `ansible.cfg` 中设置 `allow_broken_conditionals = True`，或设置 `ANSIBLE_ALLOW_BROKEN_CONDITIONALS=True`。这样，每个此类条件都按其值的真假来判断，并打印一条弃用警告。ansible-core 计划在 2.23 中移除该选项。
+
+要找出还有哪些变化，请[记录你的运行并重放](/zh-cn/docs/start/switch-without-risk/)。Ansible 的[移植指南](https://docs.ansible.com/ansible/latest/porting_guides/porting_guides.html)列出了每个版本的变化。
 
 ## 查找某个名称
 

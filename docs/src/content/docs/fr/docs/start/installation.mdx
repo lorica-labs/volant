@@ -1,5 +1,5 @@
 ---
-sourceHash: 3bea48a466ba
+sourceHash: 71faf04ccd46
 title: Installation
 description: Installez Volant en une commande, vérifiez ce dont le contrôleur et les hôtes ont besoin, et gardez-le à jour.
 ---
@@ -173,7 +173,7 @@ Une image scratch n'a ni `ssh`, ni Python, ni shell, ni `/etc/passwd`. Avec le s
   <TabItem label="Hôtes gérés">
     - Linux, x86_64 ou arm64.
     - Un serveur SSH et un compte sur lequel vous pouvez vous connecter avec une clé ou un ssh-agent.
-    - Un interpréteur Python 3 pour les modules Python et la collecte des facts. L'hôte n'a pas besoin d'ansible-core : Volant envoie tous les fichiers qu'un module importe.
+    - Python 3.9 ou plus récent pour les modules Python et la collecte des facts. L'hôte n'a pas besoin d'ansible-core : Volant envoie tous les fichiers qu'un module importe.
     - `sudo` si vous utilisez `become`.
 
     Rien n'est à installer à la main. Le contrôleur envoie l'agent avec la première tâche et le met en cache sous `~/.ansible/tmp`.

@@ -1,5 +1,5 @@
 ---
-sourceHash: ca595e8ee3bc
+sourceHash: 77501303b039
 title: Rollen, Includes und Imports
 description: Wo Volant nach Rollen sucht, wie Abhängigkeiten, Argument-Specs und Rollenvariablen funktionieren und wie Imports und Includes andere Dateien in ein Play holen.
 ---

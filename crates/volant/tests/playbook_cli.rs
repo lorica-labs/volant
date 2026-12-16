@@ -8524,6 +8524,8 @@ fn an_empty_label_shows_the_item_and_an_include_leaves_a_false_one_out() {
     - {include_tasks: inc.yml, loop: ['', 0, null, '0']}
     - {include_tasks: inc.yml, loop: [1], loop_control: {label: ''}}
     - {include_tasks: inc.yml, loop: [1], loop_control: {label: \"{{ '' }}\"}}
+    - {include_tasks: inc.yml, loop: [0, '0', []], loop_control: {label: '{{ item }}'}}
+    - {include_tasks: inc.yml, loop: [0, 1], loop_control: {label: '{{ nothing }}'}}
 ",
     )
     .unwrap();
@@ -8535,6 +8537,68 @@ fn an_empty_label_shows_the_item_and_an_include_leaves_a_false_one_out() {
         .map(|line| line.split_once(" => (item=").map_or("", |(_, label)| label))
         .map(|label| label.split(')').next().unwrap())
         .collect();
-    let want = ["a", "0", "b", "", "", "", "0", "1", ""];
+    let want = [
+        "a", "0", "b", "", "", "", "0", "1", "", "", "0", "", "", "1",
+    ];
     assert_eq!(labels, want, "{stdout}");
+}
+
+/// An action plugin of the playbook runs a module its own arguments name, with no payload built
+/// for it: the helper runs it over the link, and takes its temporary directory off the host.
+#[test]
+fn an_action_plugin_runs_a_module_its_arguments_name() {
+    let Some(python) = python::reference_python().map(|p| p.display().to_string()) else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let remote_tmp = dir.path().join("tmp");
+    std::fs::create_dir(dir.path().join("action_plugins")).unwrap();
+    std::fs::write(
+        dir.path().join("action_plugins/ask.py"),
+        "from ansible.plugins.action import ActionBase
+
+
+class ActionModule(ActionBase):
+    def run(self, tmp=None, task_vars=None):
+        result = super().run(tmp, task_vars)
+        asked = self._task.args
+        result['got'] = self._execute_module(asked['name'], asked.get('args'), task_vars=task_vars)
+        return result
+",
+    )
+    .unwrap();
+    let book = dir.path().join("play.yml");
+    std::fs::write(
+        &book,
+        format!(
+            "- hosts: localhost
+  gather_facts: false
+  vars: {{ansible_remote_tmp: {}, ansible_python_interpreter: {}}}
+  tasks:
+    - {{ask: {{name: ping, args: {{data: hé}}}}, register: r}}
+    - {{debug: 'msg=<{{{{ r.got.ping }}}}>'}}
+    - {{ask: {{name: ansible.builtin.ping, args: {{nope: 1}}}}, register: r}}
+    - {{debug: 'msg=<{{{{ r.got.msg }}}}>'}}
+    - {{ask: {{name: command, args: {{_raw_params: echo native}}}}, register: r}}
+    - {{debug: 'msg=<{{{{ r.got.stdout }}}}>'}}
+",
+            remote_tmp.display(),
+            python
+        ),
+    )
+    .unwrap();
+    let out = volant_within_env(
+        &["playbook", book.to_str().unwrap()],
+        DEFAULT_DEADLINE,
+        &[("VOLANT_PYTHON", &python)],
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let said: Vec<&str> = stdout
+        .lines()
+        .filter_map(|line| line.split_once('<')?.1.split('>').next())
+        .collect();
+    let refused = "Unsupported parameters for (ansible.builtin.ping) module: nope. Supported parameters include: data.";
+    assert_eq!(said, ["hé", refused, "native"], "{out:?}");
+    let left = std::fs::read_dir(&remote_tmp).map_or(0, Iterator::count);
+    assert_eq!(left, 0, "{out:?}");
 }

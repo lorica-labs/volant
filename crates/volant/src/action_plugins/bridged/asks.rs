@@ -15,6 +15,10 @@ use super::{Bridged, Pending};
 use crate::bridge::{Ask, BridgeError, Reply, TmpOp};
 use crate::executor::PARSED_KEY;
 
+/// The answer to a plugin that asks for a module the run carries no payload for. The helper's
+/// `NOT_CARRIED` is the same text.
+const NOT_CARRIED: &str = "\u{0}not carried";
+
 /// `step` as the connection user, as the reference's connection does what a plugin asks of it.
 fn plain(step: Step) -> Step {
     Step::Plain(Box::new(step))
@@ -72,12 +76,9 @@ impl Bridged {
                             .flatten()
                             .map(|m| &m.name)
                     })
-                    .ok_or_else(|| {
-                    Reply::Error(format!(
-                        "the module '{name}' is not supported yet in the action plugin '{}'",
-                        self.name
-                    ))
-                })?;
+                    // Its payload was not built before the run: the helper runs it over the
+                    // link with ansible-core's own code.
+                    .ok_or_else(|| Reply::Error(NOT_CARRIED.into()))?;
                 let Value::Object(mut args) = args else {
                     return Err(Reply::Error("the module arguments are not a mapping".into()));
                 };

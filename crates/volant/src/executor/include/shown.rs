@@ -73,7 +73,8 @@ pub(super) fn loop_keys(
 pub(super) fn included_label(
     task: &PlayTask,
     label: Option<String>,
-    element: Option<&Value>,
+    item: &crate::executor::prepare::Item,
+    templar: &crate::template::Templar,
 ) -> Option<String> {
     let hidden = match label {
         Some(_) => crate::executor::report::hides_whole(task),
@@ -82,8 +83,18 @@ pub(super) fn included_label(
     if hidden {
         return Some(crate::render::CENSORED_ITEM.into());
     }
-    let bare = task.loop_label.is_none() && element.is_some_and(|el| !crate::template::truthy(el));
-    label.filter(|label| !bare && !label.is_empty())
+    label.filter(|label| {
+        // The text of a label no longer says whether it was the number `0` or the string.
+        let written = match &task.loop_label {
+            Some(template) if ["0", "0.0", "False", "[]", "{}"].contains(&label.as_str()) => {
+                templar.render(template, &item.vars).ok()
+            }
+            Some(_) => return !label.is_empty(),
+            None => None,
+        };
+        let value = written.filter(|value| !value.is_null());
+        (value.as_ref().or(item.element.as_ref())).is_none_or(crate::template::truthy)
+    })
 }
 
 /// The `[ERROR]` block of one item's line, when it has one.

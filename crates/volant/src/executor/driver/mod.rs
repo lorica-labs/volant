@@ -2241,7 +2241,7 @@ pub(super) async fn drive_host(
                 let mut warnings = take_warnings(&mut results);
                 let mut said: Vec<(String, bool)> = warnings
                     .iter()
-                    .map(|m| (m.clone(), task.censors()))
+                    .map(|m| found.said(m, task.censors()))
                     .collect();
                 // Not censored by `no_log`: measured on ansible-core 2.19.12, the line names the
                 // host and the path and nothing the task returned, and it shows on a hidden task.

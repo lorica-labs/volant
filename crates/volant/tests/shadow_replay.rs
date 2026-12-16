@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `volant shadow replay` on a run ansible-core 2.19.12 recorded with the `volant.compat.record`
+//! `volant shadow replay` on a run ansible-core 2.22.1 recorded with the `volant.compat.record`
 //! callback (`tests/shadow`, recorded in `/tmp/volant-shadow`): every task is answered from the
 //! recording, no agent starts, the run prints on stderr what ansible-playbook printed, and stdout
 //! carries the report of what differs. Each kind of divergence comes from a copy of the
@@ -355,7 +355,7 @@ shadow_runs = 3
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0]["verdict"], "clean");
     assert_eq!(lines[0]["playbook"], "site.yml");
-    assert_eq!(lines[0]["ansible_core"], "2.19.12");
+    assert_eq!(lines[0]["ansible_core"], "2.22.1");
     assert!(
         lines[0]["tasks"]
             .as_array()

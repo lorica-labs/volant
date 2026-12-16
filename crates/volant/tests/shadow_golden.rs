@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Every recording of `tests/golden/shadow`, made by ansible-core 2.19.12 on a scenario of
+//! Every recording of `tests/golden/shadow`, made by ansible-core 2.22.1 on a scenario of
 //! `tests/scenarios` (`just golden shadow`), replays with no divergence: the scenarios are a
 //! second parity check, through the replay this time.
 #![cfg(unix)]

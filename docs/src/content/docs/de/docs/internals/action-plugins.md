@@ -1,5 +1,5 @@
 ---
-sourceHash: 85ba6ca1fe44
+sourceHash: 5ea91887c269
 title: Action-Plugins
 description: Wie Volant die Module ausführt, die ansible-core über ein Action-Plugin auf dem Controller ausführt, in Rust oder auf der Python-Bridge.
 ---

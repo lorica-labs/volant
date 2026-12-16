@@ -1,5 +1,5 @@
 ---
-sourceHash: 85ba6ca1fe44
+sourceHash: 5ea91887c269
 title: Action plugin
 description: Volant 如何运行 ansible-core 通过控制节点上的 action plugin 运行的模块，用 Rust 或通过 Python 桥接。
 ---

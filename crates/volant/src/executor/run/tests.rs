@@ -1137,11 +1137,11 @@ fn a_condition_that_cannot_be_evaluated_keeps_the_result() {
     assert_eq!(
         r.0["msg"],
         json!(
-            "Task failed: Action failed: A 'failed_when' expression failed: Syntax error in template: unexpected `*` (in <expression>:1)"
+            "Task failed: Action failed: A 'failed_when' expression failed: Syntax error in expression: unexpected '*'"
         )
     );
     let why = r.0["failed_when_result"].as_str().unwrap_or_default();
-    assert!(why.starts_with("Syntax error in template: "), "{why}");
+    assert!(why.starts_with("Syntax error in expression: "), "{why}");
 }
 
 /// A `failed_when` that holds fails with the reference's sentence for it, put in a `msg` the

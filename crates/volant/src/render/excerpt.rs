@@ -89,7 +89,10 @@ pub(super) fn annotated_lines(origin: &crate::playbook::Origin) -> Vec<String> {
         let marked = lines.last().map_or(0, |line| {
             line.trim_end_matches('\n').chars().count().min(usable)
         });
-        out.push(format!("{} {}", " ".repeat(label), "^".repeat(marked)));
+        // An empty line has nothing to mark.
+        if marked > 0 {
+            out.push(format!("{} {}", " ".repeat(label), "^".repeat(marked)));
+        }
     } else if col <= usable {
         let marker = format!("column {col}");
         let idx = col - 1;

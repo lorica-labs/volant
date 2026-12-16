@@ -1,0 +1,10 @@
+plugin: ansible.builtin.constructed
+use_extra_vars: true
+compose:
+  place: region
+groups:
+  said_pune: region == 'pune'
+  said_paris: region == 'paris'
+keyed_groups:
+  - key: region
+    prefix: at

@@ -1,0 +1,10 @@
+[
+  {
+    "code": 0,
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [debug] *******************************************************************\nok: [pune_web] => {\n    \"msg\": \"pune ['at_pune', 'in_pune']\"\n}\nok: [pune_db] => {\n    \"msg\": \"pune ['at_pune', 'in_pune']\"\n}\nok: [h1] => {\n    \"msg\": \"pune ['at_pune', 'said_paris']\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \npune_db                    : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \npune_web                   : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stdout": "\nPLAY [all] *********************************************************************\nskipping: no hosts matched\n\nPLAY RECAP *********************************************************************\n\n"
+  }
+]

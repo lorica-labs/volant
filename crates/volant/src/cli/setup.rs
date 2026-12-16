@@ -126,8 +126,9 @@ fn load_inventory(
     bridge.set_plugin_dirs(playbook_dirs)?;
     // Each inventory plugin reads `-e` before its source, so one that cannot be read fails them
     // all and then ends the run.
-    let unreadable =
-        super::inventory::extra::unreadable(&args.extra_vars, &std::env::current_dir()?);
+    let (extra, unreadable) =
+        super::inventory::extra::read(&args.extra_vars, &std::env::current_dir()?)?;
+    config.inventory_plugins.extra_vars = extra;
     config.inventory_plugins.extra_vars_error = unreadable
         .as_ref()
         .map(|u| (u.message.clone(), u.origin.clone()));

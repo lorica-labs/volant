@@ -20,6 +20,11 @@
     "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"pre\"\n}\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"task\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
   },
   {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [omitted] *****************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"runs\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
     "code": 4,
     "stderr": "[ERROR]: Error processing keyword 'validate_argspec': A playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\n\nError processing keyword 'validate_argspec'.\nOrigin: <unknown>\n\nTrue\n\n<<< caused by >>>\n\nA playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\nOrigin: <golden-tmp>/nometa.yml:1:3\n\n1 - name: my play\n    ^ column 3\n\n",
     "stdout": ""

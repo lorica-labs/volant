@@ -1,0 +1,17 @@
+- hosts: all
+  gather_facts: false
+  vars:
+    word: rendered
+  tasks:
+    - shell: !unsafe echo "{{ word }}"
+      register: line
+    - debug:
+        var: line.stdout
+    - command: !unsafe echo {{ word }} chdir=/
+      register: line
+    - debug:
+        var: line.stdout
+    - debug: !unsafe msg="{{ word }}"
+    - set_fact: !unsafe kept="{{ word }}"
+    - debug:
+        var: kept

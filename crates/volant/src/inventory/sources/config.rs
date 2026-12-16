@@ -2,7 +2,7 @@
 //! The `[inventory]` settings the chain of inventory plugins reads.
 
 /// The `[inventory]` settings the chain reads, with the reference's defaults.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PluginConfig {
     /// `enable_plugins`, in the order the plugins are tried.
     pub enabled: Vec<String>,
@@ -22,6 +22,12 @@ pub struct PluginConfig {
     /// Why `-e` cannot be read, as a message and its `Origin:`: the reference's plugins read
     /// `-e` before their source, so each one that takes a source fails with it.
     pub extra_vars_error: Option<(String, Option<String>)>,
+    /// What `-e` holds, for a plugin that asks for `use_extra_vars`.
+    pub extra_vars: crate::tags::Tagged,
+    /// `use_extra_vars` of `[inventory_plugins]`, for a source that does not set it.
+    pub use_extra_vars: bool,
+    /// The same of `[inventory_plugin_generator]`, which wins for the `generator` plugin.
+    pub generator_use_extra_vars: Option<bool>,
     /// Whether `host_group_vars` runs at the stage `all`, the one `constructed` runs the vars
     /// plugins at for `use_vars_plugins`.
     pub host_group_vars_at_all: bool,
@@ -44,6 +50,9 @@ impl Default for PluginConfig {
             any_unparsed_is_failed: false,
             script_stderr: true,
             extra_vars_error: None,
+            extra_vars: crate::tags::Tagged::default(),
+            use_extra_vars: false,
+            generator_use_extra_vars: None,
             export: false,
             host_group_vars_at_all: true,
             other_vars_plugins: false,

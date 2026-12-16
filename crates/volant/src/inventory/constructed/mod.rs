@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `constructed` inventory plugin of ansible-core 2.19.12: variables, groups and keyed groups
+//! The `constructed` inventory plugin of ansible-core 2.22.1: variables, groups and keyed groups
 //! built, for each host an earlier source added, from Jinja expressions over its variables.
 
 use std::path::{Path, PathBuf};
@@ -14,6 +14,7 @@ use super::auto::{failed, load_config};
 use super::yaml::{Dialect, add_child_checked, falsy};
 use super::{Inventory, InventoryPlugin, ParseCx, PluginError, Source};
 use crate::playbook::python_repr;
+use crate::tags::Tagged;
 use crate::template::Templar;
 use helpers::{add_group, host_vars, is_blank, is_original, safe_group_name, set_var};
 pub(in crate::inventory) use helpers::{invalid_chars_report, py_str, reason};
@@ -37,12 +38,13 @@ impl InventoryPlugin for Constructed {
         cx: &ParseCx,
     ) -> Result<(), PluginError> {
         let config = read_config(source, self.name())?;
-        let options = Options::read(&config).map_err(failed)?;
+        let options = Options::read(&config, cx.config.use_extra_vars).map_err(failed)?;
         let path = source.text();
         let base = source
             .path()
             .parent()
             .map_or_else(PathBuf::new, Path::to_path_buf);
+        let extra = options.use_extra_vars.then(|| cx.config.extra_vars.clone());
         let plugin_vars = if options.use_vars_plugins {
             PluginVars::read(into, cx)
                 .map_err(|e| Failure::Parser(format!("{e:#}")).into_error(path))?
@@ -53,6 +55,7 @@ impl InventoryPlugin for Constructed {
             options,
             templar: cx.templar_for(base, &Value::from(config)),
             plugin_vars,
+            extra,
         }
         .hosts(into)
         .map_err(|f| f.into_error(path))
@@ -113,6 +116,7 @@ impl Failure {
 
 struct Options {
     strict: bool,
+    use_extra_vars: bool,
     use_vars_plugins: bool,
     leading_separator: bool,
     compose: Map<String, Value>,
@@ -120,24 +124,30 @@ struct Options {
     keyed_groups: Vec<Value>,
 }
 
-impl Options {
-    fn read(config: &Map<String, Value>) -> Result<Self, String> {
-        let flag = |name: &str, default: bool| match config.get(name) {
-            None | Some(Value::Null) => Ok(default),
-            Some(Value::Bool(b)) => Ok(*b),
-            Some(Value::String(s)) => match s.to_lowercase().as_str() {
-                "y" | "yes" | "on" | "1" | "true" | "t" => Ok(true),
-                "n" | "no" | "off" | "0" | "false" | "f" => Ok(false),
-                _ => Err(format!(
-                    "Invalid type for configuration option {name}: expected a boolean, got {}",
-                    python_repr(&Value::String(s.clone()))
-                )),
-            },
-            Some(other) => Err(format!(
+/// A boolean option of a plugin's config file.
+pub(super) fn flag(config: &Map<String, Value>, name: &str, default: bool) -> Result<bool, String> {
+    match config.get(name) {
+        None | Some(Value::Null) => Ok(default),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(Value::String(s)) => match s.to_lowercase().as_str() {
+            "y" | "yes" | "on" | "1" | "true" | "t" => Ok(true),
+            "n" | "no" | "off" | "0" | "false" | "f" => Ok(false),
+            _ => Err(format!(
                 "Invalid type for configuration option {name}: expected a boolean, got {}",
-                Dialect::Toml.type_name(other)
+                python_repr(&Value::String(s.clone()))
             )),
-        };
+        },
+        Some(other) => Err(format!(
+            "Invalid type for configuration option {name}: expected a boolean, got {}",
+            Dialect::Toml.type_name(other)
+        )),
+    }
+}
+
+impl Options {
+    /// `extra` is the value of `use_extra_vars` when the source does not set it.
+    fn read(config: &Map<String, Value>, extra: bool) -> Result<Self, String> {
+        let flag = |name, default| flag(config, name, default);
         let map = |name: &str| match config.get(name) {
             None | Some(Value::Null) => Ok(Map::new()),
             Some(Value::Object(m)) => Ok(Map::clone(m)),
@@ -156,11 +166,9 @@ impl Options {
                 ));
             }
         };
-        if flag("use_extra_vars", false)? {
-            return Err("use_extra_vars is not supported yet".to_string());
-        }
         Ok(Self {
             strict: flag("strict", false)?,
+            use_extra_vars: flag("use_extra_vars", extra)?,
             use_vars_plugins: flag("use_vars_plugins", false)?,
             leading_separator: flag("leading_separator", true)?,
             compose: map("compose")?,
@@ -174,13 +182,15 @@ struct Run {
     options: Options,
     templar: Templar,
     plugin_vars: PluginVars,
+    /// The extra variables, when the source asks for `use_extra_vars`.
+    extra: Option<Tagged>,
 }
 
 impl Run {
     fn hosts(&self, inv: &mut Inventory) -> Result<(), Failure> {
         let hosts: Vec<String> = inv.hosts.iter().map(|h| h.name.clone()).collect();
         for host in &hosts {
-            let vars = self.plugin_vars.over(inv, host, host_vars(inv, host));
+            let vars = self.composed_over(self.plugin_vars.over(inv, host, host_vars(inv, host)));
             for (name, expr) in &self.options.compose {
                 match self.evaluate(expr, &vars) {
                     Ok(value) => set_var(inv, host, name, value, &vars),
@@ -195,6 +205,7 @@ impl Run {
             // Composed variables are visible to what follows; the groups they add are not.
             let vars = self.plugin_vars.over(inv, host, host_vars(inv, host));
             self.composed_groups(inv, host, &vars)?;
+            let vars = self.composed_over(vars);
             for entry in &self.options.keyed_groups {
                 self.keyed_group(inv, host, &vars, entry)?;
             }
@@ -202,7 +213,16 @@ impl Run {
         Ok(())
     }
 
-    fn evaluate(&self, expr: &Value, vars: &crate::tags::Tagged) -> Result<Value, String> {
+    /// `vars` with the extra variables over them, for `compose` and `keyed_groups`. The conditions
+    /// of `groups` do not see them, as `_add_host_to_composed_groups` does not add them.
+    fn composed_over(&self, mut vars: Tagged) -> Tagged {
+        if let Some(extra) = &self.extra {
+            vars.extend(extra);
+        }
+        vars
+    }
+
+    fn evaluate(&self, expr: &Value, vars: &Tagged) -> Result<Value, String> {
         let Value::String(text) = expr else {
             // The expressions come from the config file, so the reference's loader tagged them.
             return Err(format!(
@@ -219,7 +239,7 @@ impl Run {
         &self,
         inv: &mut Inventory,
         host: &str,
-        vars: &crate::tags::Tagged,
+        vars: &Tagged,
     ) -> Result<(), Failure> {
         for (name, condition) in &self.options.groups {
             let group = safe_group_name(name);
@@ -252,7 +272,7 @@ impl Run {
         &self,
         inv: &mut Inventory,
         host: &str,
-        vars: &crate::tags::Tagged,
+        vars: &Tagged,
         entry: &Value,
     ) -> Result<(), Failure> {
         let Value::Object(keyed) = entry else {

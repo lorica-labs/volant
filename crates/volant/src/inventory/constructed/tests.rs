@@ -5,7 +5,10 @@ use rstest::rstest;
 use super::*;
 
 #[rstest]
-#[case::extra_vars(json!({"use_extra_vars": "yes"}), "use_extra_vars is not supported yet")]
+#[case::extra_vars(
+    json!({"use_extra_vars": "maybe"}),
+    "Invalid type for configuration option use_extra_vars: expected a boolean, got 'maybe'"
+)]
 #[case::strict_type(
     json!({"strict": [1]}),
     "Invalid type for configuration option strict: expected a boolean, got <class 'list'>"
@@ -18,7 +21,10 @@ fn an_option_it_cannot_honour_is_refused(#[case] config: Value, #[case] message:
     let Value::Object(config) = config else {
         unreachable!()
     };
-    assert_eq!(Options::read(&config).err().as_deref(), Some(message));
+    assert_eq!(
+        Options::read(&config, false).err().as_deref(),
+        Some(message)
+    );
 }
 
 /// `use_vars_plugins` reads the `group_vars` and `host_vars` beside the sources, as

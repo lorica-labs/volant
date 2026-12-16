@@ -1,5 +1,5 @@
 ---
-sourceHash: 725d6c347d6e
+sourceHash: c94f59a1ef93
 title: 术语表
 description: 本文档中含义精确的词。
 ---
@@ -46,7 +46,7 @@ agent 自带的模块的 Rust 版本。当 task 的参数没有超出它所实�
 
 ### 参照版本
 
-ansible-core 2.19.12，Volant 复现其行为的版本。与它的差异就是 bug，除非某个页面把它列为有意为之。见[决策记录 0002](/zh-cn/docs/decisions/0002-ansible-core-2-19-as-reference/)。
+ansible-core 2.22.1，Volant 复现其行为的版本。与它的差异就是 bug，除非某个页面把它列为有意为之。见[决策记录 0013](/zh-cn/docs/decisions/0013-ansible-core-2-22-as-reference/)。
 
 ### 拼接点
 

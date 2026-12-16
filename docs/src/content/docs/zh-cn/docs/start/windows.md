@@ -1,5 +1,5 @@
 ---
-sourceHash: 85db844db76a
+sourceHash: 9a0e1201f02e
 title: Windows 上的 Volant
 description: Windows 控制端在 WSL 中运行什么、选择哪个发行版，以及如何区分脚本和数据文件。
 ---
@@ -36,7 +36,7 @@ Windows 没有执行位，而 WSL 把 `/mnt/<盘符>` 下的每个文件都显�
 
 ## Python 模块
 
-ansible-core 不能在 Windows 上运行，所以 Python 辅助进程在发行版中运行，使用一个装有 ansible-core 2.19.12 的 Linux 解释器。这个解释器就是 Volant 的[托管运行时](#wsl-中的托管运行时)，和在 Linux 上一样，在第一次需要时或通过 `volant runtime install` 安装到发行版中。`VOLANT_PYTHON` 可以用 Linux 路径指定另一个解释器，例如 `/home/me/venv/bin/python3`；解释器在另一个发行版中时，写成 `wsl:<distro>:<path>`。托管运行时之后，Volant 尝试发行版的 `python3`。Windows `PATH` 上的 `python3` 永远不会被使用。Ubuntu 22.04 自带的 Python 是 3.10，比 ansible-core 2.19 需要的 3.11 旧，所以运行时自带 Python。
+ansible-core 不能在 Windows 上运行，所以 Python 辅助进程在发行版中运行，使用一个装有 ansible-core 2.22.1 的 Linux 解释器。这个解释器就是 Volant 的[托管运行时](#wsl-中的托管运行时)，和在 Linux 上一样，在第一次需要时或通过 `volant runtime install` 安装到发行版中。`VOLANT_PYTHON` 可以用 Linux 路径指定另一个解释器，例如 `/home/me/venv/bin/python3`；解释器在另一个发行版中时，写成 `wsl:<distro>:<path>`。托管运行时之后，Volant 尝试发行版的 `python3`。Windows `PATH` 上的 `python3` 永远不会被使用。Ubuntu 22.04 自带的 Python 是 3.10，比 ansible-core 2.22 需要的 3.13 旧，所以运行时自带 Python。
 
 解释器从管道读取辅助进程的源码：Windows 把命令行限制在 32,767 个字符，而源码更长。辅助进程读取的路径按上面的规则转换：playbook 和角色的目录及其 `library/` 与 `module_utils/`、`ANSIBLE_CONFIG`、`ANSIBLE_COLLECTIONS_PATH` 以及任何由 Windows 路径组成的其他 `ANSIBLE_*` 变量（列表逐项转换，用 `:` 连接）、保存控制端路径的 play 变量（如 `playbook_dir` 和 `role_path`），以及 action plugin 的 `src`。你的 `ANSIBLE_*` 变量会传给辅助进程，控制端的其他变量都不会。辅助进程交回用于上传的文件，通过 `\\wsl.localhost\<distro>` 读取。
 

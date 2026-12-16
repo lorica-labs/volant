@@ -1,10 +1,10 @@
 ---
-sourceHash: 4d16aa978581
+sourceHash: 3d4906f58c11
 title: Vault
 description: Comment Volant lit les données d'Ansible Vault, d'où il tire les mots de passe, et pourquoi ils ne quittent jamais le processus du contrôleur.
 ---
 
-Volant lit et écrit les formats vault 1.1 et 1.2 d'ansible-core 2.19.12. Les résultats, les messages d'erreur et les codes de sortie correspondent à ceux d'ansible-core.
+Volant lit et écrit les formats vault 1.1 et 1.2 d'ansible-core 2.22.1. Les résultats, les messages d'erreur et les codes de sortie correspondent à ceux d'ansible-core.
 
 ## D'où viennent les mots de passe
 

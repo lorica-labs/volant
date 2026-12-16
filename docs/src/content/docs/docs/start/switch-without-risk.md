@@ -21,12 +21,13 @@ Then enable it in `ansible.cfg`:
 ```ini
 [defaults]
 callbacks_enabled = volant.compat.record
+inject_invocation = True
 
 [callback_volant_record]
 path = shadow/run-{{ timestamp }}.jsonl.gz
 ```
 
-Each `ansible-playbook` run now writes a recording. `{{ timestamp }}` becomes the time the run started, and a name ending in `.gz` is compressed. `VOLANT_RECORD_PATH` sets the path from the environment. [Run recordings](/docs/reference/recording/) describes the format.
+Each `ansible-playbook` run now writes a recording. `{{ timestamp }}` becomes the time the run started, and a name ending in `.gz` is compressed. `inject_invocation` makes ansible-core 2.21 and later hand the task arguments to the callback, and the replay compares them. `VOLANT_RECORD_PATH` sets the path from the environment. [Run recordings](/docs/reference/recording/) describes the format.
 
 A recording holds task results as ansible-core saw them, so it can contain decrypted vault values and the run's extra variables. It is created with mode `0600`. Keep recordings out of version control and out of public artifacts, and give a CI artifact a short retention.
 
@@ -85,12 +86,14 @@ jobs:
           persist-credentials: false
       - name: Install ansible-core and the recording callback
         run: |
-          pipx install ansible-core==2.19.12
+          pipx install uv
+          uv tool install --python 3.13 ansible-core==2.22.1
           ansible-galaxy collection install \
             "git+https://github.com/lorica-labs/volant.git#/collections/ansible_collections/volant/compat/,main"
       - name: Run the playbook as usual, recorded
         env:
           ANSIBLE_CALLBACKS_ENABLED: volant.compat.record
+          ANSIBLE_INJECT_INVOCATION: "true"
           VOLANT_RECORD_PATH: shadow/run.jsonl.gz
         run: ansible-playbook -i inventory.ini site.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

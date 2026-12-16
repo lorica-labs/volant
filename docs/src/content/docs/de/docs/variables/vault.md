@@ -1,10 +1,10 @@
 ---
-sourceHash: 4d16aa978581
+sourceHash: 3d4906f58c11
 title: Vault
 description: Wie Volant Ansible-Vault-Daten liest, woher es die Passwörter bekommt und warum sie den Controller-Prozess nie verlassen.
 ---
 
-Volant liest und schreibt die Vault-Formate 1.1 und 1.2 von ansible-core 2.19.12. Ergebnisse, Fehlermeldungen und Exit-Codes stimmen mit ansible-core überein.
+Volant liest und schreibt die Vault-Formate 1.1 und 1.2 von ansible-core 2.22.1. Ergebnisse, Fehlermeldungen und Exit-Codes stimmen mit ansible-core überein.
 
 ## Woher die Passwörter kommen
 

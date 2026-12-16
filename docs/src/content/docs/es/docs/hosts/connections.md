@@ -1,5 +1,5 @@
 ---
-sourceHash: 6480acb5fb78
+sourceHash: 864df178bd0a
 title: Conexiones y become
 description: Cómo llega Volant a un host, las variables de host y los ajustes de ansible.cfg que lee, y cómo funciona become mediante sudo y su.
 ---
@@ -27,7 +27,7 @@ Volant llega a un host administrado, le deja un pequeño agente estático (un pr
 
 Cualquier otro nombre lo resuelve el ansible-core del controlador, como lo resuelve `ansible-playbook`, una vez por nombre y por ejecución. `ansible.builtin.ssh` y `ansible.builtin.local` se resuelven en los dos plugins de arriba y se ejecutan. Un nombre corto que una colección heredó de ansible-core se dirige a esa colección cuando está instalada:
 
-| Nombre corto | Se resuelve en | Colección en el paquete `ansible` 12.3.0 |
+| Nombre corto | Se resuelve en | Colección en el paquete `ansible` 15.1.0 |
 |---|---|---|
 | `docker` | `community.docker.docker` | community.docker 4.8.5 |
 | `podman` | `containers.podman.podman` | containers.podman 1.18.0 |
@@ -42,7 +42,7 @@ Con `-vvv`, un nombre redirigido muestra `redirecting (type: connection) ansible
 
 Un nombre que se resuelve en un plugin que Volant no maneja por sí mismo, como `winrm`, `psrp`, `community.general.jail` o un plugin en un directorio `connection_plugins/` junto al playbook, toma la segunda vía: consulta [Conexiones que solo tiene ansible-core](#conexiones-que-solo-tiene-ansible-core). Sin el ansible-core del controlador al que preguntar, ese nombre marca el host como inalcanzable con `connection '<full name>' is not supported` y el resto de la ejecución continúa. La [matriz de compatibilidad](/es/docs/reference/parity/#collection-connection) enumera todos los plugins de conexión de las colecciones del paquete.
 
-Un nombre que no se resuelve en nada hace fallar la tarea con `the connection plugin '<name>' was not found`, como hace Ansible. Eso incluye un nombre corto dirigido a una colección que no está instalada, como `docker` sin community.docker, tras el aviso que ansible-core muestra para él, y `ansible.builtin.paramiko`, que ansible-core 2.19.12 no tiene con ese nombre. Esto vale tanto si el valor es la conexión del propio host, la de un destino de `delegate_to` o la del host que ejecuta una tarea `run_once`.
+Un nombre que no se resuelve en nada hace fallar la tarea con `the connection plugin '<name>' was not found`, como hace Ansible. Eso incluye un nombre corto dirigido a una colección que no está instalada, como `docker` sin community.docker, tras el aviso que ansible-core muestra para él, y `ansible.builtin.paramiko`, que ansible-core 2.22.1 no tiene con ese nombre. Esto vale tanto si el valor es la conexión del propio host, la de un destino de `delegate_to` o la del host que ejecuta una tarea `run_once`.
 
 Una contraseña viene de `-k`, de `--connection-password-file` o de la variable `ansible_password`. Volant se la entrega a `ssh` mediante `SSH_ASKPASS` y un archivo temporal privado que se elimina al final de la ejecución, lo que exige OpenSSH 8.4 o posterior. Entonces `ssh` se ejecuta con `BatchMode=no` y `NumberOfPasswordPrompts=1`, de modo que una respuesta incorrecta termina el intento. La contraseña nunca aparece en una línea de comandos, en el entorno de un programa ni en la salida, ni siquiera con `-vvvv`. Un `ansible_password` cifrado con vault funciona como cualquier variable cifrada. Sin contraseña, `ssh` se ejecuta con `BatchMode=yes` y nunca pregunta, así que un host que pediría una contraseña o una frase de paso se marca como inalcanzable en lugar de bloquear la ejecución.
 
@@ -239,7 +239,7 @@ En un controlador Windows, los plugins `winrm` y `psrp` se ejecutan en el helper
 
 ### Lo que la CI comprueba en hosts Windows
 
-Un play contra el runner `windows-latest` de GitHub comprueba los hosts Windows cada vez que cambia el helper de Python, un transporte, un action plugin o el runtime. `volant.exe` lo ejecuta por `winrm` con NTLM en el puerto 5985, por `winrm` con `ssl` en el 5986 y por `psrp` con Negotiate, y su salida debe coincidir con la que ansible-core 2.19.12 mostró para el mismo play. El play cubre los módulos habituales de `ansible.windows`, `win_copy` y `win_template`, los facts, `async`, `runas`, el modo check, `diff`, `no_log` y dos hosts inalcanzables. Deja fuera `win_reboot` y `win_updates`, que reiniciarían el runner.
+Un play contra el runner `windows-latest` de GitHub comprueba los hosts Windows cada vez que cambia el helper de Python, un transporte, un action plugin o el runtime. `volant.exe` lo ejecuta por `winrm` con NTLM en el puerto 5985, por `winrm` con `ssl` en el 5986 y por `psrp` con Negotiate, y su salida debe coincidir con la que ansible-core 2.22.1 mostró para el mismo play. El play cubre los módulos habituales de `ansible.windows`, `win_copy` y `win_template`, los facts, `async`, `runas`, el modo check, `diff`, `no_log` y dos hosts inalcanzables. Deja fuera `win_reboot` y `win_updates`, que reiniciarían el runner.
 
 Desde el runtime gestionado, `winrm` acepta los transportes `basic`, `plaintext`, `ssl`, `certificate` y `ntlm`, y `psrp` las autenticaciones `basic`, `certificate`, `ntlm` y `negotiate`. Kerberos y CredSSP necesitan un Python propio con sus bibliotecas del sistema, indicado con `VOLANT_PYTHON`. Consulte [El runtime gestionado](/es/docs/reference/runtime/).
 

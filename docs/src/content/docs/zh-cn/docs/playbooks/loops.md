@@ -1,5 +1,5 @@
 ---
-sourceHash: ba95db4df203
+sourceHash: b864e65d8f9a
 title: 循环与重试
 description: loop、with_items 和 loop_control，以及 until、retries 和 delay 如何重复运行一个 task。
 ---

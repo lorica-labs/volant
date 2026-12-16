@@ -41,7 +41,7 @@ An undefined variable or attribute is worded and chained as ansible-core words i
 
 An error the action raises before it has a result ends the task without reading `changed_when`, `failed_when` or `until`, as in ansible-core 2.22. A `copy` whose source is not there fails even with `failed_when: false`. Use `ignore_errors` or a `rescue` for such a task.
 
-A condition wrapped in `{{ }}` that renders to a string is evaluated once more as a condition, as ansible-core 2.19 does. With `healthy: "true"` in the play's `vars`, `when: "{{ healthy }}"` runs the task. This second evaluation never happens when the first render read a value from a managed host: the task fails with `Encountered untrusted template or expression.` instead. See [Values from hosts are never templated](#values-from-hosts-are-never-templated).
+A condition wrapped in `{{ }}` that renders to a string is evaluated once more as a condition, as ansible-core 2.22 does. With `healthy: "true"` in the play's `vars`, `when: "{{ healthy }}"` runs the task. This second evaluation never happens when the first render read a value from a managed host: the task fails with `Encountered untrusted template or expression.` instead. See [Values from hosts are never templated](#values-from-hosts-are-never-templated).
 
 ## Registering parts of a result
 
@@ -100,7 +100,7 @@ Every filter, test and lookup in this list also answers under its `ansible.built
 
 ## Filters, tests and lookups that need Python
 
-Volant implements the common filters, tests and lookups itself, in Rust. Every other one that ansible-core 2.19.12 or a collection ships runs in a Python process on the controller, with the plugin's own code, so the result is the one ansible-core gives.
+Volant implements the common filters, tests and lookups itself, in Rust. Every other one that ansible-core 2.22.1 or a collection ships runs in a Python process on the controller, with the plugin's own code, so the result is the one ansible-core gives.
 
 A play that uses only the Rust ones never starts Python for templating. The Python process starts on the first call that needs it, or as the run starts when a loop uses a lookup that only ansible-core has, and then serves the rest of the run. Starting it takes about 0.55 s, paid once per run, measured with `hash`.
 

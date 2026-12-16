@@ -31,11 +31,11 @@ volant adhoc <PATTERN> [-m MODULE] [-a ARGS] [-i INV] [-e VARS] [-l SUBSET] [-f 
 </Option>
 
 <Option name="-o, --one-line">
-  Print one line per host, the way ansible's `oneline` callback does. ansible-core 2.19.12 deprecates this option and warns on standard error; see below.
+  Print one line per host, the way ansible's `oneline` callback does. ansible-core 2.22.1 deprecates this option and warns on standard error; see below.
 </Option>
 
 <Option name="-t, --tree" arg="DIR">
-  Also write each host's result to a file of `DIR` named by the host, the way ansible's `tree` callback does. ansible-core 2.19.12 deprecates this option and warns on standard error; see below.
+  Also write each host's result to a file of `DIR` named by the host, the way ansible's `tree` callback does. ansible-core 2.22.1 deprecates this option and warns on standard error; see below.
 </Option>
 
 <Option name="-B, --background" arg="SECONDS">
@@ -51,7 +51,7 @@ volant adhoc <PATTERN> [-m MODULE] [-a ARGS] [-i INV] [-e VARS] [-l SUBSET] [-f 
 </Option>
 
 <Option name="--version">
-  Print `ansible [core 2.19.12]`, the configuration file, the module search path, the collection location and the executable location, then stop. The executable location follows `argv[0]`: a relative `argv[0]`, or one set with `exec -a`, can name a different file than the one that runs. When Volant finds an interpreter with ansible-core, the module location and the Python, Jinja and PyYAML versions follow, in the reference's lines. Without one, those lines are left out: `--version` installs nothing. The search paths read the environment and the defaults, not `library` or `collections_path` of `ansible.cfg`.
+  Print `ansible [core 2.22.1]`, the configuration file, the module search path, the collection location and the executable location, then stop. The executable location follows `argv[0]`: a relative `argv[0]`, or one set with `exec -a`, can name a different file than the one that runs. When Volant finds an interpreter with ansible-core, the module location and the Python, Jinja and PyYAML versions follow, in the reference's lines. Without one, those lines are left out: `--version` installs nothing. The search paths read the environment and the defaults, not `library` or `collections_path` of `ansible.cfg`.
 </Option>
 
 <Option name="--list-hosts">
@@ -82,11 +82,10 @@ Both options print these lines on standard error before the first result, in thi
 
 ## Actions that are not modules
 
-`set_fact` prints its `ansible_facts` as any module result. `meta` with `noop`, `flush_handlers`, `clear_facts`, `refresh_inventory`, `reset_connection`, `end_host` or `end_play` prints nothing and exits with 0. These differences from ansible-core 2.19.12 remain:
+`set_fact` prints its `ansible_facts` as any module result. `meta` with `noop`, `flush_handlers`, `clear_facts`, `refresh_inventory`, `reset_connection`, `end_host` or `end_play` prints nothing and exits with 0. These differences from ansible-core 2.22.1 remain:
 
 - `meta` with an unknown action, or with no `-a`, stops with exit code 1 as the reference does, but its `[ERROR]` block does not end with the blank line the reference prints, and without `-a` it names the argument differently.
-- The `[ERROR]` of an `include_role` or `include_tasks` that cannot load its role or file words it differently. The exit codes agree: 2 for these two, 1 for `import_role` and `import_tasks`.
-- `group_by` reports `SUCCESS` with `"changed": false` where the reference reports `CHANGED`.
+- The `[ERROR]` of an `include_role` or `import_role` that cannot find its role leaves out the `Origin: <CLI option '-a'>` lines. The exit codes agree: 2 for `include_role`, 1 for `import_role`.
 
 ## Verbose output
 

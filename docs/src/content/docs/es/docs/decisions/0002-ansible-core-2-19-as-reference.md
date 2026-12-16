@@ -1,5 +1,5 @@
 ---
-sourceHash: 833100c102c9
+sourceHash: 9f529d6ec6d1
 title: "Usar ansible-core 2.19 como referencia de compatibilidad"
 description: "Registro de decisión 0002."
 sidebar:
@@ -9,7 +9,7 @@ sidebar:
 
 | Estado | Fecha |
 |---|---|
-| aceptada | 2026-09-05 |
+| sustituida por [0013](/es/docs/decisions/0013-ansible-core-2-22-as-reference/) | 2026-09-05 |
 
 ## Contexto
 

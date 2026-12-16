@@ -186,9 +186,9 @@ export const es: Deep<Strings> = {
   compatibility: {
     title: 'Compatibilidad con Ansible: lo que Volant ejecuta hoy',
     description:
-      'Cuánto de ansible-core 2.19.12 y del paquete ansible ejecuta hoy Volant, medido nombre por nombre por la suite de pruebas.',
-    heading: 'Compatible con ansible-core 2.19, nombre por nombre.',
-    lede: 'Volant carga toda la gramática de ansible-core 2.19 y reproduce su comportamiento, así que cualquier diferencia es un bug. La suite de pruebas lista cada palabra clave, opción y plugin que incluye ansible-core y comprueba qué hace esta versión con cada uno.',
+      'Cuánto de ansible-core 2.22.1 y del paquete ansible ejecuta hoy Volant, medido nombre por nombre por la suite de pruebas.',
+    heading: 'Compatible con ansible-core 2.22, nombre por nombre.',
+    lede: 'Volant carga toda la gramática de ansible-core 2.22 y reproduce su comportamiento, así que cualquier diferencia es un bug. La suite de pruebas lista cada palabra clave, opción y plugin que incluye ansible-core y comprueba qué hace esta versión con cada uno.',
     coreRuns: 'de ansible-core se ejecuta: {runs} de {total} nombres, {partial} más en parte',
     collectionsRun:
       'de los módulos y plugins de las colecciones: {runs} de {total}.',

@@ -1,5 +1,5 @@
 ---
-sourceHash: db80965f903d
+sourceHash: 27149b891347
 title: Referenz der Template-Sprache
 description: Die Python-Methoden, String-Regeln, regulären Ausdrücke und Grenzen des Jinja2 von Volant, mit jedem Unterschied zu ansible-core.
 ---
@@ -38,7 +38,6 @@ Was von CPython abweicht:
 - Ein Format-Feld liest ein Element (`{0[a]}`, `{a[0]}`). Von den Attributen liest es nur `real`, `imag`, `numerator` und `denominator` einer Zahl (`{0.real}`) und `__class__` jedes Werts.
 - Eine Breite, eine Anzahl oder eine Genauigkeit, die eine Methode mehr als 256 MiB Text aufbauen ließe (`'a'.ljust(10000000000)`, `'{:.300000000f}'.format(x)`), stoppt den Task mit einem Fehler, der die Grenze nennt. Python baut den Text auf, bis dem Rechner der Speicher ausgeht. Eine Zahl, die für einen Index zu groß ist, ergibt den eigenen Fehler von Python, `Python int too large to convert to C ssize_t`.
 - `encode` erzeugt einen Bytes-Wert, und Volant führt nur wenige Methoden von Bytes aus. Siehe [Bytes](#bytes).
-- Eine Backslash-Sequenz wie `'\n'` in einem Template-String wird von der Template-Engine gelesen. ansible-core 2.19 behält die beiden Zeichen. Übergeben Sie einen Wert in einer Variablen, wenn der Text einen echten Zeilenumbruch enthalten muss.
 
 ### Listen und Mappings
 
@@ -53,24 +52,24 @@ Ein Template ändert eine Liste oder ein Mapping an Ort und Stelle, und andere N
 {{ seen }}   {# every web host, then db #}
 ```
 
-Das folgt Python und ansible-core 2.19, die in diesen Fällen übereinstimmen (jeder Fall wird gegen ansible-core getestet):
+Das folgt Python und ansible-core 2.22, die in diesen Fällen übereinstimmen (jeder Fall wird gegen ansible-core getestet):
 
 - Ein aus einer Variablen gelesener Wert ist für den String, der gerade gerendert wird, eine Kopie. Eine Play-Variable `x`, die ein Template mit `x.append(1)` ändert, wird nur für dieses Template geändert. Der nächste Task, das nächste Feld desselben Tasks und das nächste Template lesen sie, wie sie war. Eine Änderung an einer Variablen, die das Rendern überdauert, gibt es nicht.
 - Innerhalb eines Templates benennt `b = a` eine Liste, und eine Änderung über `b` zeigt sich in `a`. `b = a | list` und `b = a.copy()` erzeugen eine neue Liste.
 - Eine Liste oder ein Mapping in einer anderen Liste oder einem anderen Mapping wird über `x[0]`, `x.key` und `for item in x` als dasselbe Objekt erreicht, sodass `d.a.append(1)` `d` ändert. Ein Wert, der mit `append`, `extend`, `insert`, `update` oder `setdefault` gespeichert wird, ist eine Kopie, ebenso die Werte, die `get`, `items`, `values` und `copy` liefern.
-- `d.setdefault('k', []).append(1)` ändert `d`. `v = d.setdefault('k', [])` gefolgt von `v.append(1)` ändert `d` hier, in ansible-core aber nicht.
+- `d.setdefault('k', []).append(1)` ändert `d`, ebenso `v = d.setdefault('k', [])` gefolgt von `v.append(1)`.
 
 Was von ansible-core abweicht:
 
-- Eine Liste oder ein Mapping, das ein Template an ein Makro, `namespace()` oder einen anderen Aufruf übergibt, ist in Volant dasselbe Objekt. ansible-core übergibt eine Kopie, sodass ein Makro, das sein Argument ändert, die Liste des Aufrufers nur hier ändert.
-- ansible-core 2.19 behält den Fehler eines Aufrufs, dessen Ergebnis nie gelesen wird. `{% set _ = [1].remove(5) %}` ist dort kein Fehler. Hier ist es einer.
+- Eine Liste oder ein Mapping, das ein Template selbst baut und an ein Makro übergibt, ist in Volant dasselbe Objekt. ansible-core übergibt eine Kopie, sodass ein Makro, das sein Argument ändert, die Liste des Aufrufers nur hier ändert. Eine Liste aus einer Variablen ändern beide.
+- ansible-core 2.22 behält den Fehler eines Aufrufs, dessen Ergebnis nie gelesen wird. `{% set _ = [1].remove(5) %}` ist dort kein Fehler. Hier ist es einer.
 - Eine Liste, die `a + b` oder ein Ausschnitt `a[1:]` aufgebaut hat, lässt sich nicht ändern: Schreiben Sie `(a + b) | list`. Der Fehler sagt das.
 - Eine Liste, die ein Aufruf gerade aufgebaut hat und die keine Variable hält, etwa `(x | list).append(1)`, wird als Kopie geändert: Der Aufruf antwortet wie in Python, und sonst ändert sich nichts.
 - Eine Liste, die in einem `{% for %}` über sich selbst wächst, wird bis zu ihrer Länge zu Beginn der Schleife gelesen. Eine, die `remove` oder `pop` in einer solchen Schleife schrumpfen lässt, schlägt mit einem undefinierten Wert fehl, wo ansible-core weitermacht.
 - Eine Liste, die ein Filter liefert, ist wie in ansible-core eine Kopie, sodass `(items | first).append(1)` `items` nicht ändert. Ein Ausschnitt (`a[1:]`) teilt die darin liegenden Listen mit `a`.
 - Eine Liste oder ein Mapping, das das Element oder der Schlüssel seiner eigenen Methode ist, wird als Kopie seiner selbst gelesen, und ein Mapping als Schlüssel ist ein Fehler (`unhashable type: 'dict'`), wie in Python.
 - `sort()` einer Liste, die `nan` enthält, ist hier ein Fehler. ansible-core sortiert sie.
-- `{% do %}` wird hier akzeptiert und von ansible-core 2.19 abgelehnt, das `jinja2.ext.do` nicht aktiviert. Verwenden Sie `{% set _ = ... %}` in einem Template, das auf beiden laufen muss.
+- `{% do %}` wird hier akzeptiert und von ansible-core 2.22 abgelehnt, das `jinja2.ext.do` nicht aktiviert. Verwenden Sie `{% set _ = ... %}` in einem Template, das auf beiden laufen muss.
 - `items()` und `popitem()` liefern Listen, wo Python Tupel liefert, sodass sie als `['a', 1]` und nicht als `('a', 1)` ausgegeben werden.
 - `sort(key=...)` mit einer Funktion ist nicht verfügbar.
 
@@ -167,7 +166,7 @@ Jedes der folgenden Ereignisse lässt den Task fehlschlagen, der den Aufruf gema
 Der nächste Aufruf im Lauf, der Python braucht, schlägt auf dieselbe Weise fehl, statt zu warten.
 
 ## Vertrauenswürdige und nicht vertrauenswürdige Werte
-Ein Template, das Sie geschrieben haben, ist Code. Ein Wert, den ein verwalteter Host zurückgesendet hat, sind Daten. Volant hält die beiden so auseinander wie ansible-core 2.19, sodass ein String, den ein Host kontrolliert, nie als Template auf dem Controller läuft.
+Ein Template, das Sie geschrieben haben, ist Code. Ein Wert, den ein verwalteter Host zurückgesendet hat, sind Daten. Volant hält die beiden so auseinander wie ansible-core 2.22, sodass ein String, den ein Host kontrolliert, nie als Template auf dem Controller läuft.
 
 :::caution
 Das ist eine Sicherheitsgrenze. Wenn Sie einen Weg finden, wie Host-Daten auf dem Controller als Template ausgewertet werden, melden Sie ihn vertraulich, wie in der [Sicherheitsrichtlinie](https://github.com/lorica-labs/volant/blob/main/SECURITY.md) beschrieben.
@@ -204,7 +203,7 @@ Ein nicht vertrauenswürdiger Wert wird einmal gerendert. Sieht das Ergebnis wie
 Task failed: Error while resolving `var` expression: Encountered untrusted template or expression.
 ```
 
-Wenn Sie den Namen selbst schreiben, wie in `debug: var: result.stdout`, funktioniert das wie gewohnt. Es ist `debug: var: "{{ from_a_host }}"`, das anhält. Ebenso `debug: var: "{{ 'name' }}"`: Wie in ansible-core 2.19 ist ein String-Literal in einem Template nicht vertrauenswürdig. Ein Name aus einer Schleife, die Sie geschrieben haben, wie in `debug: var: "{{ item }}"`, funktioniert weiterhin. Ein `var`, der kein Text ist, auch eine Zahl, lässt den Task mit der Meldung der Argumentspezifikation fehlschlagen.
+Wenn Sie den Namen selbst schreiben, wie in `debug: var: result.stdout`, funktioniert das wie gewohnt. Es ist `debug: var: "{{ from_a_host }}"`, das anhält. Ebenso `debug: var: "{{ 'name' }}"`: Wie in ansible-core 2.22 ist ein String-Literal in einem Template nicht vertrauenswürdig. Ein Name aus einer Schleife, die Sie geschrieben haben, wie in `debug: var: "{{ item }}"`, funktioniert weiterhin. Ein `var`, der kein Text ist, auch eine Zahl, lässt den Task mit der Meldung der Argumentspezifikation fehlschlagen.
 
 Bedingungen folgen derselben Regel. Ein `when: "{{ ... }}"`, das zu einem String gerendert wird, den Sie geschrieben haben, etwa `"1 == 1"`, wird noch einmal als Bedingung ausgewertet. Hat das Rendern etwas gelesen, das ein Host gesendet hat, wird der String nie kompiliert, und der Task schlägt mit demselben `Encountered untrusted template or expression.` fehl. Ein `assert`, dessen `that` ein Template ist, funktioniert genauso.
 

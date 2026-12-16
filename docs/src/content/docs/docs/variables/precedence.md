@@ -5,7 +5,7 @@ description: Which source wins when two define the same variable, the magic vari
 
 This page answers two questions: which value a variable has when several sources set it, and where the facts about a host come from.
 
-When two sources define the same variable, the one further down this list wins. The order is ansible-core 2.19's, with each role layer measured against its neighbors.
+When two sources define the same variable, the one further down this list wins. The order is ansible-core 2.22's, with each role layer measured against its neighbors.
 
 1. A role's `defaults/main.yml`
 2. `group_vars/all`, from the inventory directory then the playbook directory

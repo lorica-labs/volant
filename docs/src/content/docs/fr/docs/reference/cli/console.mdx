@@ -1,10 +1,10 @@
 ---
-sourceHash: 136f082e17a2
+sourceHash: 437036a4dff0
 title: volant console
 description: Un shell interactif qui exécute une tâche ad hoc par ligne avec le moteur de Volant, comme ansible-console.
 ---
 
-`volant console` est l'`ansible-console` d'ansible-core 2.19.12, écrit en Rust. Chaque ligne tapée s'exécute comme une tâche ad hoc sur les hôtes courants, avec le moteur de Volant, comme [`volant adhoc`](/fr/docs/reference/cli/adhoc/) l'exécute. Une session qui n'exécute que des modules natifs ne lance pas Python.
+`volant console` est l'`ansible-console` d'ansible-core 2.22.1, écrit en Rust. Chaque ligne tapée s'exécute comme une tâche ad hoc sur les hôtes courants, avec le moteur de Volant, comme [`volant adhoc`](/fr/docs/reference/cli/adhoc/) l'exécute. Une session qui n'exécute que des modules natifs ne lance pas Python.
 
 ```sh
 volant console [pattern] [-i INV] [-l SUBSET] [-e VARS] [-f N] [-b] [--become-user USER] [--become-method METHOD]

@@ -1,5 +1,5 @@
 ---
-sourceHash: 3d314bdf424c
+sourceHash: 7e1f62389147
 title: Inventory 与 facts 缓存
 description: Volant 读取的 inventory 格式、组变量和主机变量的来源、主机模式的语法，以及 facts 如何在多次运行之间保留。
 ---
@@ -121,7 +121,7 @@ play 的 `hosts:` 或 `--limit` 中的模式遵循 Ansible 的语法：
 
 ## facts 缓存
 
-默认情况下，facts 保存在内存中，运行结束就消失。设置 `fact_caching = jsonfile` 后，Volant 会把每台主机的 facts 写入文件，并在下一次运行时读回，文件格式与 ansible-core 2.19 使用的相同。一个工具写下的缓存，另一个工具也能读取。
+默认情况下，facts 保存在内存中，运行结束就消失。设置 `fact_caching = jsonfile` 后，Volant 会把每台主机的 facts 写入文件，并在下一次运行时读回，文件格式与 ansible-core 2.22 使用的相同。一个工具写下的缓存，另一个工具也能读取。
 
 ```ini title="ansible.cfg"
 [defaults]

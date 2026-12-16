@@ -1,5 +1,5 @@
 ---
-sourceHash: 9e7949268c03
+sourceHash: 85ba6ca1fe44
 title: Action plugin
 description: Volant 如何运行 ansible-core 通过控制节点上的 action plugin 运行的模块，用 Rust 或通过 Python 桥接。
 ---
@@ -70,7 +70,7 @@ You should manually specify use_backend to tell the module whether to use the dn
 
 `setup` 失败时，task 带着它自己的原因结束，即 `Failed to fetch ansible_pkg_mgr to determine the package action backend: <msg>`。task 没有被委派时，它的结果带有 `ansible_facts.pkg_mgr`，设为 `setup` 的回答，与 ansible-core 自己的结果一样；被委派的 task 的结果则没有，因为否则委派目标的回答会落到错误主机的 facts 下。
 
-在 ansible-core 2.19 中，`yum` 模块本身不再是一个独立的模块：`yum`、`ansible.builtin.yum` 和 `ansible.legacy.yum` 都是指向 `dnf` action 的重定向，指名其中之一的 task 会运行这个 plugin。`yum` 的 `module_defaults` 键适用于 `dnf` task，反过来也一样。
+在 ansible-core 2.22 中，`yum` 模块本身不再是一个独立的模块：`yum`、`ansible.builtin.yum` 和 `ansible.legacy.yum` 都是指向 `dnf` action 的重定向，指名其中之一的 task 会运行这个 plugin。`yum` 的 `module_defaults` 键适用于 `dnf` task，反过来也一样。
 
 ## `fetch`
 
@@ -78,7 +78,7 @@ You should manually specify use_backend to tell the module whether to use the dn
 
 没有 `become` 时，plugin 先对源文件运行 `stat`，并保持已经匹配的本地文件不动；有 `become` 时，它直接用 `slurp`。字节通过 `slurp` 传回，严格解码，从不渲染，也从不放入变量。超过 2 MiB 的文件接近 `slurp` 能携带的上限，改为按每块最多 16 MiB 读回，直接写入目标旁边的文件。有 `become` 时，这发生在 `slurp` 报告文件过大之后，并先用一次 `stat` 取得其校验和。目标是 `dest/<inventory_hostname>/<src>`，除非 `flat: true` 直接把 `dest` 本身作为目标，或者在 `dest` 带有末尾斜杠时，目标是 `dest/<src 的 basename>`。
 
-在 ansible-core 2.19.12 上的实测表明，用 `..` 向上爬的相对 `src` 会让 ansible-core 写到控制节点上 `dest` 之外：不带 `flat` 的 `src` 为 `../../../../../../../../tmp/x` 时会写出 `/tmp/x`。这里每个候选路径都在不接触文件系统的情况下构建并规范化，除非位于 `dest` 之下，否则会被拒绝，这发生在创建任何目录之前：
+在 ansible-core 2.22.1 上的实测表明，用 `..` 向上爬的相对 `src` 会让 ansible-core 写到控制节点上 `dest` 之外：不带 `flat` 的 `src` 为 `../../../../../../../../tmp/x` 时会写出 `/tmp/x`。这里每个候选路径都在不接触文件系统的情况下构建并规范化，除非位于 `dest` 之下，否则会被拒绝，这发生在创建任何目录之前：
 
 - `the fetched path <p> is outside '<dest>'`
 
@@ -136,7 +136,7 @@ the 'dest' of this task was named by a managed host, and '/home/op/.ssh/x/' is n
 
 重启主机，然后等待它以新的 boot id 应答、且它的测试命令成功，之后 task 才结束。
 
-依据 ansible-core 2.19.12 的 `plugins/action/reboot.py` 读出，并与之对照实测，在 `become` 之下、主机自行恢复的情况下依次是：对发行版做过滤的 `setup`，作为裸命令运行的 `cat /proc/sys/kernel/random/boot_id`，跨五个搜索路径查找关机程序的 `find`，关机命令本身，然后反复读取 boot id 直到它改变，最后是测试命令。所有这些都通过 `raw`，经由主机现有的连接运行，方式与 ansible-core 的底层命令在它自己的连接上运行相同。
+依据 ansible-core 2.22.1 的 `plugins/action/reboot.py` 读出，并与之对照实测，在 `become` 之下、主机自行恢复的情况下依次是：对发行版做过滤的 `setup`，作为裸命令运行的 `cat /proc/sys/kernel/random/boot_id`，跨五个搜索路径查找关机程序的 `find`，关机命令本身，然后反复读取 boot id 直到它改变，最后是测试命令。所有这些都通过 `raw`，经由主机现有的连接运行，方式与 ansible-core 的底层命令在它自己的连接上运行相同。
 
 针对 `local` 运行时，也就是控制节点自己使用的连接，task 会在其他一切之前被拒绝：`Running reboot with local connection would reboot the control node.`
 
@@ -186,7 +186,7 @@ plugin 读取链路的密钥和用户（主机变量、`--private-key`、`-u` �
 | `contained` | 只有当文件位于 task 会搜索的 `files` 或 `templates` 目录中时才读取。 |
 | `refuse` | 在查找任何路径之前就让 task 失败。 |
 
-`allow` 的意思是，受管主机可以选择由哪个可读的控制节点文件，经 `copy`、`template` 或 `script` task 发送给它，与 ansible-core 2.19.12 完全一样。在那里实测，作为 register 的值、命令的 `stdout` 或 fact 的 `src`，会发送它所指名的任何文件，包括 `~/.ssh`。按 fact 选模板的 role 依赖于这一点。`contained` 和 `refuse` 的存在是为了收紧这一点，适用于主机不如运行 playbook 的人可信的运行。
+`allow` 的意思是，受管主机可以选择由哪个可读的控制节点文件，经 `copy`、`template` 或 `script` task 发送给它，与 ansible-core 2.22.1 完全一样。在那里实测，作为 register 的值、命令的 `stdout` 或 fact 的 `src`，会发送它所指名的任何文件，包括 `~/.ssh`。按 fact 选模板的 role 依赖于这一点。`contained` 和 `refuse` 的存在是为了收紧这一点，适用于主机不如运行 playbook 的人可信的运行。
 
 在 `contained` 之下，算数的目录是：role 的 `files` 和 `templates` 目录、以它为依赖的各个 role 的这两个目录、task 文件所在的目录（role 里是 `tasks/files`），以及 playbook 目录。这些树的其余部分不算：`group_vars`、`vars`、`defaults`、inventory、`ansible.cfg` 和 vault 密码文件永远无法通过主机选定的名称到达，放在 playbook 旁边的文件也不行。规则按顺序如下：
 

@@ -45,7 +45,7 @@ The check that names, before any connection, everything this release does not su
 
 ### The reference
 
-ansible-core 2.19.12, the release whose behavior Volant reproduces. A difference from it is a bug unless a page lists it as deliberate. See [decision record 0002](/docs/decisions/0002-ansible-core-2-19-as-reference/).
+ansible-core 2.22.1, the release whose behavior Volant reproduces. A difference from it is a bug unless a page lists it as deliberate. See [decision record 0013](/docs/decisions/0013-ansible-core-2-22-as-reference/).
 
 ### Splice point
 

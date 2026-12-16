@@ -1,12 +1,12 @@
 ---
-sourceHash: 764762256aa7
+sourceHash: d305502ec60b
 title: Precedencia y facts
 description: Qué fuente gana cuando dos definen la misma variable, las variables mágicas, y cómo se recopilan, nombran y guardan en caché los facts.
 ---
 
 Esta página responde a dos preguntas: qué valor tiene una variable cuando varias fuentes la definen, y de dónde salen los facts sobre un host.
 
-Cuando dos fuentes definen la misma variable, gana la que está más abajo en esta lista. El orden es el de ansible-core 2.19, con cada capa de rol medida contra sus vecinas.
+Cuando dos fuentes definen la misma variable, gana la que está más abajo en esta lista. El orden es el de ansible-core 2.22, con cada capa de rol medida contra sus vecinas.
 
 1. El `defaults/main.yml` de un rol
 2. `group_vars/all`, del directorio del inventario y después del directorio del playbook

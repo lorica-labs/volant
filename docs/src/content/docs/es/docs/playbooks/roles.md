@@ -1,5 +1,5 @@
 ---
-sourceHash: e76f5c31ee24
+sourceHash: ca595e8ee3bc
 title: Roles, includes e imports
 description: Dónde busca Volant los roles, cómo funcionan las dependencias, las especificaciones de argumentos y las variables de un rol, y cómo los imports y los includes traen otros archivos a un play.
 ---
@@ -104,13 +104,13 @@ Tres palabras clave de la entrada `import_playbook` llegan a todos los plays del
 - `vars` se añaden a las variables de cada play importado y ganan a las del propio play.
 - `when` se antepone a las condiciones de cada tarea, rol y bloque de cada play importado, y a su recopilación de facts. No se evalúa una sola vez para todo el import. Una condición falsa sigue abriendo cada play y sigue imprimiendo un skip por cada tarea y host. Los handlers no son condicionales.
 
-Las demás palabras clave que ansible-core 2.19 acepta en la entrada, como `ignore_errors`, `become` y `environment`, no hacen nada ahí, y Volant las ignora igual. Cualquier otra clave se rechaza. También se rechaza un `tags` o un `when` que contenga una plantilla, porque Volant no tiene variables cuando carga el playbook.
+Las demás palabras clave que ansible-core 2.22 acepta en la entrada, como `ignore_errors`, `become` y `environment`, no hacen nada ahí, y Volant las ignora igual. Cualquier otra clave se rechaza. También se rechaza un `tags` o un `when` que contenga una plantilla, porque Volant no tiene variables cuando carga el playbook.
 
 ### Includes dinámicos
 
 De lo que dice la propia sentencia, solo sus `vars:` viajan al archivo incluido. Esas variables entran en el nivel de los parámetros de rol del [orden de precedencia](/es/docs/variables/precedence/), por encima de los facts y por debajo de `--extra-vars`, y se acumulan a través de includes anidados. Un valor que lee un nombre aún no definido baja tal como está escrito y se renderiza cuando una tarea de abajo lo lee, como en Ansible. Los `tags` de la propia sentencia se quedan en la sentencia, y su `when` se evalúa solo para ella.
 
-Lo que dicen las capas que rodean la sentencia sí llega a las tareas incluidas: el play, la entrada del rol que trajo el archivo y los bloques que lo envuelven. Sus `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` y `vars` se aplican a todas las tareas incluidas, y el valor propio de una tarea gana al heredado. Es la regla de ansible-core 2.19, que se salta un padre cargado dinámicamente y pregunta al abuelo. Un `check_mode: true` heredado se rechaza en el archivo incluido en lugar de descartarse.
+Lo que dicen las capas que rodean la sentencia sí llega a las tareas incluidas: el play, la entrada del rol que trajo el archivo y los bloques que lo envuelven. Sus `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` y `vars` se aplican a todas las tareas incluidas, y el valor propio de una tarea gana al heredado. Es la regla de ansible-core 2.22, que se salta un padre cargado dinámicamente y pregunta al abuelo. Un `check_mode: true` heredado se rechaza en el archivo incluido en lugar de descartarse.
 
 Una tarea incluida cae en el bloque y la sección donde se escribió la sentencia, así que un include que falla dentro del cuerpo de un bloque lo captura el `rescue` de ese bloque.
 
@@ -143,7 +143,7 @@ Con `public: true`, los `defaults` y `vars` de un `include_role` son visibles pa
 
 Con `allow_duplicates: false`, la sentencia muestra su línea `included:` y no ejecuta nada para un host al que ya se le ha traído un rol idéntico. Dos sentencias son idénticas cuando nombran el mismo rol, los mismos archivos y las mismas `vars:`, y, en un bucle, el mismo elemento bajo la misma variable de bucle. `rolespec_validate: false` omite la comprobación de la especificación de argumentos. Cuenta un `import_role` o un `include_role` anterior de ese rol. Un rol de `roles:` no cuenta, como en Ansible.
 
-Cada opción de las cuatro sentencias, tal como las leen Volant y ansible-core 2.19.12:
+Cada opción de las cuatro sentencias, tal como las leen Volant y ansible-core 2.22.1:
 
 | Sentencia | Opción | Valor por defecto | Volant |
 |---|---|---|---|

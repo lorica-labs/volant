@@ -1,5 +1,5 @@
 ---
-sourceHash: b83b8afbc01b
+sourceHash: a6f0b3d1012a
 title: volant lock
 description: Registra la versión de Volant, el runtime gestionado y las colecciones y roles instalados en volant.lock, y compara una máquina con él.
 ---
@@ -17,8 +17,8 @@ El archivo está junto al `ansible.cfg` en vigor, o si no en el directorio de tr
 ```toml
 format = 1
 volant = "0.4.2"
-core_version = "2.19"
-runtime = { python = "3.13.16", ansible_core = "2.19.12", sha256 = "..." }
+core_version = "2.22"
+runtime = { python = "3.13.16", ansible_core = "2.22.1", sha256 = "..." }
 
 [[collection]]
 name = "community.general"
@@ -31,7 +31,7 @@ version = "3.2.0"
 sha256 = "..."
 ```
 
-- `core_version` es `2.19`, el único perfil que existe.
+- `core_version` es `2.22`, el único perfil que existe.
 - `runtime` solo aparece cuando el runtime gestionado está instalado. Su `sha256` es el del manifiesto desde el que se instaló el runtime.
 - Las colecciones son las de la ruta de colecciones, y los roles los de la ruta de roles. Cuando un nombre está en dos rutas, gana la primera, como lo elige el cargador.
 - Un `sha256` cubre las rutas relativas ordenadas del árbol y el contenido de cada archivo, sin directorios `__pycache__` ni archivos `*.pyc`. El `meta/.galaxy_install_info` de un rol, que guarda su fecha de instalación, queda fuera.

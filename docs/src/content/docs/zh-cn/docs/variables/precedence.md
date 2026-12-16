@@ -1,12 +1,12 @@
 ---
-sourceHash: 764762256aa7
+sourceHash: d305502ec60b
 title: 优先级与 facts
 description: 两个来源定义同一个变量时哪个胜出、魔法变量，以及 facts 如何收集、命名和缓存。
 ---
 
 本页回答两个问题：多个来源设置同一个变量时，变量取什么值；以及主机的 facts 从哪里来。
 
-当两个来源定义同一个变量时，列表中靠下的那个胜出。这个顺序是 ansible-core 2.19 的顺序，其中每个 role 层都与相邻的层逐一测量过。
+当两个来源定义同一个变量时，列表中靠下的那个胜出。这个顺序是 ansible-core 2.22 的顺序，其中每个 role 层都与相邻的层逐一测量过。
 
 1. role 的 `defaults/main.yml`
 2. `group_vars/all`，先 inventory 目录，再 playbook 目录

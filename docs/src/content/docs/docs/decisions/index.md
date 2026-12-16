@@ -24,3 +24,4 @@ A record is not rewritten once it is accepted. When a later decision changes it,
 | [0010](/docs/decisions/0010-core-version-profiles/) | Let a project choose the ansible-core release Volant reproduces (`2.19` or `latest`), keep what Ansible removed with a warning, and list what an upgrade changes (`volant upgrade-plan`). |
 | [0011](/docs/decisions/0011-extensions-and-eject/) | Extend Ansible only through keys a command can lower back to plain Ansible (`volant eject`, `volant check --portable`). |
 | [0012](/docs/decisions/0012-galaxy-http-and-archives/) | `volant galaxy` fetches over HTTP in process (`ureq`, `rustls`, the system CA store) and unpacks with the `tar` and `flate2` crates; `git` and `gpg` stay external. |
+| [0013](/docs/decisions/0013-ansible-core-2-22-as-reference/) | Reproduce ansible-core 2.22.1, one reference release at a time. |

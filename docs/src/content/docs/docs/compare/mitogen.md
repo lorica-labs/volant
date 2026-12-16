@@ -15,10 +15,10 @@ Volant replaces `ansible-playbook` itself. The engine, the templating, the varia
 |---|---|---|
 | What it is | A strategy plugin for `ansible-playbook` | An engine that replaces `ansible-playbook` |
 | Controller | ansible-core plus Mitogen, in Python | One static binary; ansible-core only when a Python module needs it, downloaded and kept apart |
-| Engine (templating, variables, scheduling) | ansible-core's own | Volant's, in Rust, checked against ansible-core 2.19.12 |
+| Engine (templating, variables, scheduling) | ansible-core's own | Volant's, in Rust, checked against ansible-core 2.22.1 |
 | Python modules on the host | Run in a persistent Python interpreter | Run in a child forked from a Python server with its imports loaded |
 | Common modules | Python, as in Ansible | `apt`, `systemd`, `file`, `lineinfile`, `stat`, `copy`, facts and others answered in Rust when the arguments allow it |
-| Ansible versions | A range of Ansible releases, listed in its documentation | Behaves as ansible-core 2.19.12 |
+| Ansible versions | A range of Ansible releases, listed in its documentation | Behaves as ansible-core 2.22.1 |
 | Windows hosts | Not covered | Planned |
 
 ## Moving from Mitogen to Volant

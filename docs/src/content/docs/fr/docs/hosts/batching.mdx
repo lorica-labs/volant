@@ -1,5 +1,5 @@
 ---
-sourceHash: 65506ddc8a04
+sourceHash: a89627a63cae
 title: Traitement par lots entre hôtes
 description: Un réglage facultatif qui laisse chaque hôte prendre de l'avance sur les tâches qui ne dépendent pas des autres.
 ---
@@ -63,7 +63,7 @@ Il est désactivé tant que vous ne le demandez pas.
   </TabItem>
 </Tabs>
 
-Ansible ignore les sections qu'il ne connaît pas. Mesuré sur ansible-core 2.19.12 avec le bloc ci-dessus : `ansible-playbook` exécute le play et sort avec le code 0 sans avertissement, et `ansible-config dump` ne liste pas la section. Un même `ansible.cfg` peut porter `[volant]` et continuer à piloter les deux moteurs.
+Ansible ignore les sections qu'il ne connaît pas. Mesuré sur ansible-core 2.22.1 avec le bloc ci-dessus : `ansible-playbook` exécute le play et sort avec le code 0 sans avertissement, et `ansible-config dump` ne liste pas la section. Un même `ansible.cfg` peut porter `[volant]` et continuer à piloter les deux moteurs.
 
 <Aside type="caution">
 `ansible-config validate` le remarque : il rejette le fichier avec `Found unknown section 'volant'` et sort avec le code 1. Si vous validez un `ansible.cfg` partagé, définissez plutôt l'option par l'environnement.

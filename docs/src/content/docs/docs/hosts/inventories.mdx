@@ -120,7 +120,7 @@ Terms are not applied in the order you write them. Plain terms come first, then 
 
 ## The fact cache
 
-By default facts live in memory and are gone when the run ends. With `fact_caching = jsonfile`, Volant writes each host's facts to a file and reads them back on the next run, in the file format ansible-core 2.19 uses. A cache written by one tool is read by the other.
+By default facts live in memory and are gone when the run ends. With `fact_caching = jsonfile`, Volant writes each host's facts to a file and reads them back on the next run, in the file format ansible-core 2.22 uses. A cache written by one tool is read by the other.
 
 ```ini title="ansible.cfg"
 [defaults]

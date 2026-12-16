@@ -1,10 +1,10 @@
 ---
-sourceHash: d9f0a35cd9f2
+sourceHash: 7afdaeecb1de
 title: 路线图
 description: Volant 逐个版本的努力方向，以及从哪里接手工作。
 ---
 
-Volant 处于 beta 阶段。[Volant 路线图看板](https://github.com/orgs/lorica-labs/projects/1)以 GitHub issue 的形式保存计划，并按里程碑分组。每个 issue 都写明要构建什么、ansible-core 2.19.12 的行为如何、如何检查结果，以及从代码的哪里入手，所以任何人都可以领取一个。[更新日志](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md)记录实际发布了什么。
+Volant 处于 beta 阶段。[Volant 路线图看板](https://github.com/orgs/lorica-labs/projects/1)以 GitHub issue 的形式保存计划，并按里程碑分组。每个 issue 都写明要构建什么、ansible-core 的行为如何、如何检查结果，以及从代码的哪里入手，所以任何人都可以领取一个。[更新日志](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md)记录实际发布了什么。
 
 ## 接下来
 

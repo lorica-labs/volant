@@ -1,10 +1,10 @@
 ---
-sourceHash: 4d16aa978581
+sourceHash: 3d4906f58c11
 title: Vault
 description: Cómo lee Volant los datos de Ansible Vault, de dónde obtiene las contraseñas y por qué nunca salen del proceso del controlador.
 ---
 
-Volant lee y escribe los formatos de vault 1.1 y 1.2 de ansible-core 2.19.12. Los resultados, los mensajes de error y los códigos de salida coinciden con los de ansible-core.
+Volant lee y escribe los formatos de vault 1.1 y 1.2 de ansible-core 2.22.1. Los resultados, los mensajes de error y los códigos de salida coinciden con los de ansible-core.
 
 ## De dónde vienen las contraseñas
 

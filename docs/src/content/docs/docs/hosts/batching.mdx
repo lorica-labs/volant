@@ -62,7 +62,7 @@ It is off unless you ask for it.
   </TabItem>
 </Tabs>
 
-Ansible ignores sections it does not know. Measured on ansible-core 2.19.12 with the block above: `ansible-playbook` runs the play and exits 0 without a warning, and `ansible-config dump` does not list the section. One `ansible.cfg` can carry `[volant]` and still drive both engines.
+Ansible ignores sections it does not know. Measured on ansible-core 2.22.1 with the block above: `ansible-playbook` runs the play and exits 0 without a warning, and `ansible-config dump` does not list the section. One `ansible.cfg` can carry `[volant]` and still drive both engines.
 
 <Aside type="caution">
 `ansible-config validate` does notice: it rejects the file with `Found unknown section 'volant'` and exits 1. If you validate a shared `ansible.cfg`, set the option through the environment instead.

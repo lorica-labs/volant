@@ -1,5 +1,5 @@
 ---
-sourceHash: 1742d89c9d88
+sourceHash: c64b733c4753
 title: ¿Se ejecutará mi playbook?
 description: Comprueba un proyecto de Ansible existente contra esta versión en unos segundos, sin tocar ningún host.
 ---
@@ -115,9 +115,6 @@ Estas diferencias con `ansible-playbook` aparecen sin ningún mensaje antes de l
 | SIGTERM | Es a propósito. Volant se detiene limpiamente: cancela las tareas en curso, elimina el directorio que guarda la contraseña de conexión, imprime el recap y termina con el código 99, igual que con Ctrl-C. `ansible-playbook` no captura SIGTERM. Muere de inmediato con el código 143 y no imprime recap. Medido con `kill -TERM` durante un `command: sleep`: 99 con Volant, 143 con ansible-core 2.22.1. |
 | `_ansible_ansiballz_pydevd_config` | Es a propósito. Se ignora. ansible-core reserva este ajuste para su propio uso: conecta un depurador al wrapper de módulos. Volant ejecuta los módulos de Python con su propio ejecutor, y sus módulos nativos sin Python. |
 | Un resultado registrado grande, como un `find` sobre miles de archivos | Usa algo más de memoria en el controlador. Volant guarda una copia del resultado, y una tarea que lo lee construye una segunda para el motor de plantillas, mientras que Python lee el propio objeto. Medido: un `find` de 6000 archivos alcanza 88 MB, también cuando una tarea posterior lo lee a través de `hostvars`, frente a 79 MB con ansible-core 2.22.1. |
-| Un error de sintaxis en un archivo que renderiza `template` | La tarea falla en ambos. Volant muestra el texto de su propio motor, como ``could not render a.j2: syntax error: unexpected `}`, expected end of variable block (in a.j2:2)``. ansible-core 2.22.1 muestra el de Jinja, como `Syntax error in template: unexpected '}'`, y las líneas de la plantilla alrededor del error. Con un filtro desconocido el texto es el mismo, pero Volant nombra el archivo sin la línea. |
-| Un `loop_control.label` que se renderiza como `0` o como una lista vacía, en un include | La línea `included:` termina en `(item=0)` o `(item=[])`. ansible-core 2.22.1 omite el elemento. |
-| Un plugin de acción tuyo que ejecuta un módulo por su nombre | El plugin puede ejecutar los módulos integrados en el agente, como `command`. Con otro, como `ping`, Volant dice `the module 'ping' is not supported yet in the action plugin '<name>'` y marca el host como inaccesible. ansible-core lo ejecuta. |
 
 [Plantillas](/es/docs/variables/templating/) enumera los filtros y argumentos que fallan. La [página de paridad](/es/docs/reference/parity/) marca un filtro como `partial` cuando falla uno de sus argumentos.
 

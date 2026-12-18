@@ -399,14 +399,14 @@ pub(super) async fn report_include(
         }
         let _ = tx
             .send(Event::Result {
+                secrets: crate::secrets::generation(),
                 host: host.to_string(),
                 index,
                 label: item.label.clone(),
                 outcome,
                 result,
                 dump: Dump::No,
-                // Measured on ansible-core 2.19.12: a file a loop item could not load prints its
-                // `[ERROR]` block and no line, and the host fails all the same.
+                // A loop item's unloadable file prints its `[ERROR]` block and no line (2.19.12).
                 show: !(item.load_failed && is_loop),
                 counts: !is_loop || item.load_failed,
                 censored: censored || item.result.0.contains_key(UNREAD),
@@ -418,10 +418,9 @@ pub(super) async fn report_include(
     }
     if is_loop {
         let empty = shown.is_empty() && nothing_asked;
-        // Every item skipped, including the case of no item at all. Measured on ansible-core
-        // 2.19.12: the strategy counts a result `is_skipped()` before it looks at what the task
-        // was, and a loop's result is skipped when every item's is, so a looped include whose
-        // items all skip shows `skipping: [h]` after its item lines and counts `skipped=1`.
+        // Every item skipped, or no item at all. Measured on ansible-core 2.19.12: a loop's
+        // result is skipped when every item's is, and the strategy counts `is_skipped()` first,
+        // so a looped include whose items all skip shows `skipping: [h]` and `skipped=1`.
         let skipped = nothing_asked && !any_failed;
         if skipped || any_failed {
             let results: Vec<(Option<Value>, TaskResult)> = shown
@@ -446,22 +445,21 @@ pub(super) async fn report_include(
             let unloaded = shown.iter().any(|s| s.load_failed);
             if any_failed {
                 aggregate.0.insert("failed".into(), json!(true));
-            }
-            let outcome = if unloaded && unignored {
-                Outcome::Failed
-            } else {
-                classify(&aggregate, !unignored, rescuable)
-            };
-            if any_failed {
                 let mut failed = aggregate.clone();
                 if unloaded {
                     failed.0.insert(NO_FAILED_VARS.into(), json!(true));
                 }
                 failure = Some(failed);
             }
+            let outcome = if unloaded && unignored {
+                Outcome::Failed
+            } else {
+                classify(&aggregate, !unignored, rescuable)
+            };
             let whole_hidden = shown::hide_items(task, shown, &mut aggregate);
             let _ = tx
                 .send(Event::Result {
+                    secrets: crate::secrets::generation(),
                     host: host.to_string(),
                     index,
                     label: None,

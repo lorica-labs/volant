@@ -318,11 +318,20 @@ fn display(line: &str, shade: Shade, banner: bool, out: &mut Renderer) {
 
 /// Puts one result line in the recap and on the terminal. Anything but an `Event::Result` is
 /// ignored, so both event loops can hand it whatever they hold.
+pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer) {
+    // Masked with the secrets known when the result was made: the driver may have run ahead.
+    let known = match &event {
+        Event::Result { secrets, .. } => *secrets,
+        _ => usize::MAX,
+    };
+    crate::secrets::as_of(known, || shown(event, stats, out));
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "one result's whole path to the recap, the callbacks and the terminal, in order"
 )]
-pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer) {
+fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
     if let Event::Retrying {
         host,
         name,

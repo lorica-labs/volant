@@ -35,6 +35,8 @@ struct Registry {
     known: HashSet<String>,
     /// Every text the matcher looks for, its pattern number its index.
     patterns: Vec<String>,
+    /// For each pattern, the number of the secret it was first registered for.
+    owners: Vec<usize>,
     /// The secret a JSON-escaped form stands for, for forms that differ from it.
     json_forms: HashMap<String, String>,
     /// Built on the first search after a registration: they come in bursts.
@@ -103,7 +105,9 @@ pub fn register_all<'a>(secrets: impl IntoIterator<Item = &'a str>) {
                 registry.json_forms.insert(form.clone(), secret.to_string());
             }
             if !registry.patterns.contains(&form) {
+                let owner = registry.secrets.len() - 1;
                 registry.patterns.push(form);
+                registry.owners.push(owner);
             }
         }
         registry.matcher = None;
@@ -134,6 +138,27 @@ pub fn register_scalars(value: &Value) {
     if !found.is_empty() {
         register_all(found.iter().map(AsRef::as_ref));
     }
+}
+
+thread_local! {
+    /// How many of the secrets, first registered first, masking on this thread looks for.
+    static HORIZON: std::cell::Cell<usize> = const { std::cell::Cell::new(usize::MAX) };
+}
+
+/// How many secrets are registered now: a mark to show something later as it would show now,
+/// with [`as_of`].
+pub fn generation() -> usize {
+    count().load(Ordering::Acquire)
+}
+
+/// `f`, with masking on this thread looking only for the first `known` secrets: a line produced
+/// before a later task registered a value is shown in clear, as the reference shows it before
+/// that task runs.
+pub fn as_of<T>(known: usize, f: impl FnOnce() -> T) -> T {
+    let outer = HORIZON.replace(known);
+    let out = f();
+    HORIZON.set(outer);
+    out
 }
 
 /// Whether any secret is registered.
@@ -218,9 +243,11 @@ pub fn in_json(text: &str) -> Vec<String> {
 
 /// Every occurrence of every pattern in `text`, overlaps included, through `each`.
 fn search<T>(text: &str, each: impl Fn(&Registry, usize, usize) -> T) -> Vec<T> {
+    let horizon = HORIZON.get();
     let scan = |registry: &Registry, matcher: &AhoCorasick| {
         matcher
             .find_overlapping_iter(text)
+            .filter(|m| registry.owners[m.pattern().as_usize()] < horizon)
             .map(|m| each(registry, m.start(), m.end()))
             .collect()
     };

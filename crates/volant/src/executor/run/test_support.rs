@@ -379,6 +379,7 @@ pub(super) fn module_payload(blob: &str) -> ModulePayload {
             extensions: Map::new(),
             core: true,
             deprecations: Vec::new(),
+            registered: Vec::new(),
         },
         force_python: false,
     }

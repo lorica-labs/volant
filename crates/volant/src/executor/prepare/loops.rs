@@ -82,6 +82,17 @@ pub(super) fn loop_options(
         Some(Value::String(name)) => name,
         _ => Arc::new(task.loop_var.clone()),
     };
+    // Measured on ansible-core 2.22.1: `loop_var: "0"` fails the task with `Invalid 'loop_var':
+    // Invalid variable name '0'.`, and `index_var` the same way.
+    let names = [
+        ("loop_var", Some(loop_var.as_str())),
+        ("index_var", task.index_var.as_deref()),
+    ];
+    for (key, name) in names {
+        if let Some(why) = name.and_then(|n| crate::playbook::invalid_variable_name(&n.into())) {
+            return Err(TemplateError(format!("Invalid '{key}': {why}")));
+        }
+    }
     Ok(LoopOptions {
         extended: flag("extended", &task.loop_extended, false)?,
         allitems: flag("extended_allitems", &task.loop_allitems, true)?,

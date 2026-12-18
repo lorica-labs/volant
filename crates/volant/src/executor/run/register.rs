@@ -276,6 +276,7 @@ pub(in crate::executor) fn take_warnings(
         // A bridged plugin's deprecation, after its warnings: measured on ansible-core 2.19.12.
         // A module's own are drawn from its result, one line each, unless deprecations are off.
         if let Some(Value::String(text)) = result.0.shift_remove(super::DEPRECATION_TEXT) {
+            let text = super::deprecation::rc_once(&text);
             let text = crate::playbook::deprecation_header_once(&text);
             out.push(format!("{}{text}", crate::render::RAW_WARNING));
         } else {

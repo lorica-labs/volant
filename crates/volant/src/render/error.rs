@@ -75,6 +75,8 @@ pub const UNKNOWN_KEY: &str = "_volant_unknown";
 /// The key the executor leaves the place an error points at under, when it is not the task's:
 /// one [`cause`], whose message is not read. Taken off with [`ERROR_KEY`].
 pub const AT_KEY: &str = "_volant_at";
+/// The key of an [`AT_KEY`] whose error points at no place, not even the task's.
+pub const NOWHERE: &str = "nowhere";
 
 /// The key the executor leaves on a failure whose message holds only a word the playbook wrote,
 /// which the reference shows with its chain under `no_log` too: a boolean keyword's word that
@@ -146,6 +148,13 @@ fn lead_of(result: &TaskResult) -> Option<String> {
     first.get("msg")?.as_str().map(str::to_string)
 }
 
+fn at_nowhere(result: &TaskResult) -> bool {
+    result
+        .0
+        .get(AT_KEY)
+        .is_some_and(|at| at.get(NOWHERE).is_some())
+}
+
 impl ErrorBlock {
     /// The block of a failed result: the message the executor settled on, or `Task failed: ` and
     /// the result's `msg` for a failure that never went through it.
@@ -182,7 +191,7 @@ impl ErrorBlock {
             .map(str::to_string);
         Self {
             message: if censored { censor(&message) } else { message },
-            origin: if unknown.is_some() {
+            origin: if unknown.is_some() || at_nowhere(result) {
                 None
             } else {
                 result.0.get(AT_KEY).and_then(origin_of).or(origin.cloned())

@@ -1,5 +1,5 @@
 ---
-sourceHash: 7e3fdeb11faa
+sourceHash: c11bd5dcae9b
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -390,6 +390,18 @@ Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, 
 
 <Option name="export" id="inventory-export" default="false" env="ANSIBLE_INVENTORY_EXPORT">
   Fait garder à `volant inventory` chaque variable là où elle est définie, comme le fait `--export`. `--export` l'active pour une exécution ; rien ne le désactive depuis la ligne de commande, comme dans `ansible-inventory`. Voir [la commande inventory](/fr/docs/reference/cli/inventory/).
+</Option>
+
+## [inventory_plugins]
+
+<Option name="use_extra_vars" id="inventory-plugins-use-extra-vars" default="false" env="ANSIBLE_INVENTORY_USE_EXTRA_VARS">
+  Indique si les plugins d'inventaire qui ont une option `use_extra_vars` lisent les variables de `-e`, pour une source qui ne la définit pas.
+</Option>
+
+## [inventory_plugin_generator]
+
+<Option name="use_extra_vars" id="inventory-plugin-generator-use-extra-vars" env="ANSIBLE_GENERATOR_USE_EXTRA_VARS">
+  La même chose pour `generator` seul, qui lit ce réglage avant celui de `[inventory_plugins]`.
 </Option>
 
 ## [inventory_plugin_script]

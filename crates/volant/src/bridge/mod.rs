@@ -25,12 +25,11 @@ mod connections;
 mod conversation;
 mod own;
 mod persistent;
-mod rendering;
+pub(crate) mod rendering;
 mod vars_plugins;
 mod wire;
 
 use conversation::{answer, defaults_shape};
-pub(crate) use rendering::rendering_at;
 pub use wire::{Ask, BridgeError, PluginKind, Reply, TmpOp};
 pub(crate) use wire::{remember_chain, split_failure};
 

@@ -93,9 +93,9 @@ impl Templar {
             let tagging = tag.then_some(Tagging { origin });
             super::markup::take();
             super::written::forget_path();
-            let outer = crate::bridge::rendering_at(origin);
+            let outer = crate::bridge::rendering::rendering_at(origin);
             let rendered = self.render_value_in(value, &ctx, &tainted, &mut any, tagging);
-            crate::bridge::rendering_at(outer);
+            crate::bridge::rendering::rendering_at(outer);
             let (rendered, tree) = rendered.map_err(|err| {
                 // Measured on ansible-core 2.19.12: a plugin's failure names the value it
                 // was resolving, `Error while resolving value for 'msg': The lookup plugin

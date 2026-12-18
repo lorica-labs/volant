@@ -1,7 +1,10 @@
 # A registered result keeps its warnings and deprecations as ansible-core's objects, masked as
 # strings and mappings; `ansible._protomatter.unmask` gives them back, and a copy of the result
 # holds the plain values. A deprecation a lookup raises while a task's arguments render is
-# registered with that task.
-args: [-i, inv.ini, play.yml]
+# registered with that task. A name of a `register` mapping that holds the result keeps them for
+# the names after it.
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-i, inv.ini, mapping.yml]
 stderr: true
 needs: [ansible-core]

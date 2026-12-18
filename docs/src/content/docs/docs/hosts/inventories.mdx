@@ -142,7 +142,7 @@ fact_caching_timeout = 3600
 | `fact_caching_prefix` | `ANSIBLE_CACHE_PLUGIN_PREFIX` | Put in front of each file name. Empty by default. |
 | `gathering` | `ANSIBLE_GATHERING` | `implicit` (default), `explicit` or `smart`. |
 
-Each host has one file, named `<prefix>s1_<host>`.
+Each host has one file, named `<prefix>s1_<host>`. It keeps where each value was written and whether it is trusted as a template. With `persist_metadata = false` in `[jsonfile_cache]`, or `ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA=false`, the file is named `<prefix><host>` and holds only the facts, and a value read back from it is not trusted as a template.
 
 Any other name, such as a plugin in `cache_plugins/` or a collection's, loads through the controller's ansible-core, which reads the plugin's own options. One it cannot load prints a warning such as `[WARNING]: Unable to load the cache plugin '<name>'.` and the run keeps facts in memory.
 

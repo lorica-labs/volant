@@ -254,6 +254,7 @@ impl Driver<'_> {
         let _ = self
             .tx
             .send(Event::Result {
+                secrets: crate::secrets::generation(),
                 host: host.to_string(),
                 index,
                 label: None,

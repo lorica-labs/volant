@@ -318,6 +318,7 @@ pub(super) async fn report_task(
         }
         let _ = tx
             .send(Event::Result {
+                secrets: crate::secrets::generation(),
                 host: host.to_string(),
                 index,
                 label,
@@ -367,6 +368,7 @@ pub(super) async fn report_task(
         }
         let _ = tx
             .send(Event::Result {
+                secrets: crate::secrets::generation(),
                 host: host.to_string(),
                 index,
                 label: None,

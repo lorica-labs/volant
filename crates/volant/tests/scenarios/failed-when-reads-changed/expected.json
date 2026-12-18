@@ -1,0 +1,4 @@
+{
+  "code": 0,
+  "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [debug] *******************************************************************\nok: [localhost] => (item=1) => {\n    \"msg\": 1\n}\n[ERROR]: Task failed: Action failed: A 'failed_when' expression evaluated to 'True'.\nOrigin: <golden-tmp>/play.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - debug:\n        ^ column 7\n\nfailed: [localhost] (item=2) => {\n    \"msg\": 2\n}\nfatal: [localhost]: FAILED! => {\"msg\": \"One or more items failed\"}\n...ignoring\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"[False, True] [False, True] True\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=1   \n\n"
+}

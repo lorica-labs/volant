@@ -88,7 +88,30 @@ pub(super) fn condition_failure(result: &mut TaskResult, task: &PlayTask, condit
     if result.0.get("msg").is_none_or(python_falsy) {
         result.0.insert("msg".into(), json!(message.clone()));
     }
-    if let Some(Value::Array(links)) = condition.get("links") {
+    // The loop raises a `break_when` that cannot be evaluated, past the action: measured on
+    // ansible-core 2.22.1, its block starts at the condition, with no `Task failed.` in front.
+    let links = condition.get("links").and_then(Value::as_array);
+    if brief.starts_with("A 'break_when' expression failed")
+        && let Some([first, rest @ ..]) = links.map(Vec::as_slice)
+    {
+        result.0.insert(crate::render::AT_KEY.into(), first.clone());
+        if !rest.is_empty() {
+            let head = first.get("msg").and_then(Value::as_str).unwrap_or_default();
+            let chain = std::iter::once(crate::render::lead(head)).chain(rest.iter().cloned());
+            let chain: Vec<Value> = chain.collect();
+            result
+                .0
+                .insert(crate::render::CHAIN_KEY.into(), chain.into());
+        }
+        result
+            .0
+            .insert(crate::render::ERROR_KEY.into(), json!(brief));
+        result
+            .0
+            .insert("exception".into(), json!("(traceback unavailable)"));
+        return;
+    }
+    if let Some(links) = links {
         let mut chain = vec![crate::render::lead(&crate::render::task_failed(by_failed))];
         chain.extend(links.iter().cloned());
         result

@@ -88,6 +88,7 @@ pub(super) fn apply_conditions(
     if result.0.shift_remove(RAISED_SKIP).is_some() {
         return result;
     }
+    super::deprecation::rc_inferred(&mut result);
     // `_execute` fills in a missing `failed`, then a missing `changed`: a `true` marker, the
     // agent's or the helper's, stands before the `changed` they added, which follows `failed`.
     let added = result.0.get(MODULE_END) == Some(&Value::Bool(true));
@@ -168,8 +169,7 @@ pub(in crate::executor) fn break_after(
     let before = reads_loop(task).then_some(before);
     lay_registered(&mut vars, task, item.element.as_ref(), result, before);
     for condition in &task.break_when {
-        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        let held = templar.condition(condition, &vars);
+        let held = all_hold(std::slice::from_ref(condition), &vars, templar);
         // As for `when`: a condition that is one template is deprecated when it renders to
         // anything but an expression.
         if held.is_ok()

@@ -3,6 +3,7 @@
 //! shown as it shows them.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
@@ -40,6 +41,66 @@ pub(super) fn register_deprecations(result: &mut TaskResult) {
     if any {
         result.0.insert(SHOW_KEY.into(), tracebacks.into());
     }
+}
+
+/// Adds the deprecation ansible-core 2.22.1 registers on a result it reads as failed off a
+/// non-zero `rc` alone, with no `failed` of its own, and marks it to be shown. Measured: an action
+/// plugin returning `{'rc': 1}` registers it under `failed_when: false` too, and a module's
+/// result the same way; the line is shown once for the run. `command`, `shell` and `raw` say
+/// `failed` themselves, so they never come here.
+pub(super) fn rc_inferred(result: &mut TaskResult) {
+    let said = |result: &TaskResult, key: &str| {
+        let text = result.0.get(key).map(Value::to_string);
+        text.is_some_and(|text| text.contains(RC_INFERRED))
+    };
+    // A bridged plugin's result: the helper's ansible-core has registered it and says it.
+    if result.0.contains_key("failed") || !result.failed() || said(result, "deprecations") {
+        return;
+    }
+    let note = registered(
+        format!(
+            "{RC_INFERRED} The action plugin or module should return `failed=True` to preserve \
+             the current behavior."
+        ),
+        json!("ansible.builtin"),
+        Value::Null,
+        None,
+        Some(json!("2.24")),
+    );
+    match result.0.get_mut("deprecations") {
+        Some(Value::Array(list)) => Arc::make_mut(list).push(note),
+        _ => {
+            result.0.insert("deprecations".into(), json!([note]));
+        }
+    }
+    if said(result, super::DEPRECATION_TEXT) || RC_SHOWN.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    match result.0.get_mut(SHOW_KEY) {
+        Some(Value::Array(tracebacks)) => Arc::make_mut(tracebacks).push(Value::Null),
+        Some(_) => {}
+        None => {
+            result.0.insert(SHOW_KEY.into(), Value::Bool(true));
+        }
+    }
+}
+
+const RC_INFERRED: &str = "Inferring a task failure from a non-zero `rc` is deprecated.";
+
+/// Whether the deprecation of [`rc_inferred`] was shown: the reference says it once for the run.
+static RC_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// The deprecation text a bridged plugin's result carries, without the one of [`rc_inferred`]
+/// when the run has already shown it.
+pub(super) fn rc_once(text: &str) -> String {
+    if !text.contains(RC_INFERRED) || !RC_SHOWN.swap(true, Ordering::Relaxed) {
+        return text.to_string();
+    }
+    let kept: Vec<&str> = text
+        .split_inclusive('\n')
+        .filter(|l| !l.contains(RC_INFERRED))
+        .collect();
+    kept.concat()
 }
 
 /// The kind of plugin that deprecated something, off the wire form: ansible-core 2.22 sends a

@@ -55,10 +55,40 @@ pub(super) fn loop_label(node: &Yaml) -> anyhow::Result<Option<String>> {
 /// listings sort what they print, and the selection asks whether a name is in the list.
 pub(super) fn tags(yaml: &Yaml, context: &str) -> anyhow::Result<Vec<String>> {
     let mut out = Vec::new();
-    collect_tags(field(yaml, "tags"), context, &mut out)?;
+    let node = field(yaml, "tags");
+    collect_tags(node, context, &mut out)?;
+    if let Some(node) = node {
+        warn_reserved_tags(node, &out);
+    }
     out.sort_unstable();
     out.dedup();
     Ok(out)
+}
+
+/// The warning ansible-core 2.22.1 prints at load for `tags` that name `tagged`, `all` or
+/// `untagged`, at the value. The reference lists the names in set order; this lists them in the
+/// order they are written.
+fn warn_reserved_tags(node: &Yaml, tags: &[String]) {
+    let mut found: Vec<&str> = Vec::new();
+    for tag in tags {
+        if ["tagged", "all", "untagged"].contains(&tag.as_str()) && !found.contains(&tag.as_str()) {
+            found.push(tag);
+        }
+    }
+    if found.is_empty() {
+        return;
+    }
+    let names: Vec<String> = found
+        .iter()
+        .map(|t| crate::playbook::python_str_repr(t))
+        .collect();
+    let place = value_origin(node)
+        .map(|o| format!("{}\n\n", crate::render::source_context(&o)))
+        .unwrap_or_default();
+    crate::render::warn_once(&format!(
+        "[WARNING]: Found reserved tagnames in tags: [{}], we do not recommend doing this as it might give unexpected results\n{place}",
+        names.join(", ")
+    ));
 }
 
 fn collect_tags(node: Option<&Yaml>, context: &str, out: &mut Vec<String>) -> anyhow::Result<()> {
@@ -244,7 +274,12 @@ pub(super) fn condition(node: &Yaml, key: &str, context: &str) -> anyhow::Result
     match node {
         Yaml::Value(Scalar::String(s)) => Ok(s.to_string()),
         Yaml::Value(Scalar::Boolean(b)) => Ok(if *b { "True" } else { "False" }.to_string()),
-        other if matches!(key, "when" | "until" | "changed_when" | "failed_when") => {
+        other
+            if matches!(
+                key,
+                "when" | "until" | "changed_when" | "failed_when" | "break_when"
+            ) =>
+        {
             let at = value_origin(other).map(|o| crate::value::json!([&*o.path, o.line, o.col]));
             let held = crate::value::json!({"value": to_json(other)?, "at": at});
             Ok(format!("{NOT_A_CONDITION}{held}"))

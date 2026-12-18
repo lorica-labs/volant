@@ -117,3 +117,17 @@ fn a_secret_across_lines_is_masked_in_the_rebuilt_lines() {
         Some(json!({"stdout": "1 $REDACTED$ 2", "stdout_lines": ["1 $REDACTED$ 2"]}))
     );
 }
+
+/// A line made before a later secret was registered shows that secret in clear.
+#[test]
+fn a_line_is_masked_with_the_secrets_known_when_it_was_made() {
+    register("Early0001");
+    let known = generation();
+    register("Late0002 é");
+    let line = "Early0001 Late0002 é Late0002 \\u00e9";
+    assert_eq!(
+        as_of(known, || mask(line).into_owned()),
+        "$REDACTED$ Late0002 é Late0002 \\u00e9"
+    );
+    assert_eq!(mask(line), "$REDACTED$ $REDACTED$ $REDACTED$");
+}

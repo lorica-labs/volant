@@ -8543,6 +8543,42 @@ fn an_empty_label_shows_the_item_and_an_include_leaves_a_false_one_out() {
     assert_eq!(labels, want, "{stdout}");
 }
 
+/// Measured on ansible-core 2.22.1: reserved tag names warn at load, a condition that raises is
+/// worded as an expression, a `break_when` that is no expression fails its item, and a
+/// `loop_var` that names no variable fails the task.
+#[test]
+fn reserved_tags_broken_conditions_and_bad_loop_names_are_worded_as_the_reference() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = dir.path().join("play.yml");
+    std::fs::write(
+        &book,
+        "- hosts: localhost
+  gather_facts: false
+  tasks:
+    - {debug: msg=a, tags: [tagged, x]}
+    - {debug: msg=b, changed_when: 1 / 0, ignore_errors: true}
+    - {debug: , loop: [1], loop_control: {break_when: {nope: sorry}}, ignore_errors: true, register: r}
+    - {debug: , loop: [1], loop_control: {loop_var: '0'}, ignore_errors: true, register: v}
+    - debug: {msg: '{{ r.results[0].break_when_result }} / {{ v.msg }}'}
+",
+    )
+    .unwrap();
+    let out = volant(&["playbook", book.to_str().unwrap()]);
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    for want in [
+        "[WARNING]: Found reserved tagnames in tags: ['tagged'], we do not recommend doing this",
+        "A 'changed_when' expression failed: Error rendering expression: division by zero",
+        "[ERROR]: A 'break_when' expression failed: Conditional expressions must be strings.",
+        "\"msg\": \"Conditional expressions must be strings. / Invalid 'loop_var': Invalid variable name '0'.\"",
+    ] {
+        assert!(text.contains(want), "{want}\n{text}");
+    }
+}
+
 /// An action plugin of the playbook runs a module its own arguments name, with no payload built
 /// for it: the helper runs it over the link, and takes its temporary directory off the host.
 #[test]

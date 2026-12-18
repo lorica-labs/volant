@@ -10,7 +10,7 @@ use crate::yaml::{field, to_json};
 use super::fields::invalid_variable_name;
 use super::origin::{Origin, chained_refusal, key_origin, value_origin};
 
-const NAMES_HELP: &str = "Variable names must be strings starting with a letter or underscore character, and contain only letters, numbers and underscores.";
+pub(crate) const NAMES_HELP: &str = "Variable names must be strings starting with a letter or underscore character, and contain only letters, numbers and underscores.";
 
 /// What a task registers.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

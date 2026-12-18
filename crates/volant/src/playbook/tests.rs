@@ -349,12 +349,7 @@ fn loop_control_sub_keys_are_read() {
         let pb = parse(&task(&format!("label: {label}")), "x.yml").unwrap();
         assert_eq!(first(&pb).loop_label.as_deref(), want, "{label}");
     }
-    for bad in [
-        "index_var: [i]",
-        "break_when: {a: b}",
-        "label: [a]",
-        "label: {}",
-    ] {
+    for bad in ["index_var: [i]", "label: [a]", "label: {}"] {
         assert!(parse(&task(bad), "x.yml").is_err(), "{bad}");
     }
 }

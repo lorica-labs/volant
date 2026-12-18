@@ -260,6 +260,26 @@ pub(in crate::executor) fn mark_keyword(
         result.0.insert(crate::render::CHAIN_KEY.into(), chain);
         return;
     }
+    // A `loop_var` or `index_var` that names no variable: the block starts at no place.
+    if let Some((key, why)) = err
+        .0
+        .strip_prefix("Invalid '")
+        .and_then(|r| r.split_once("': "))
+        && let Some(origin) = task.value_origins.get(&format!("loop_control.{key}"))
+    {
+        let chain = crate::value::json!([
+            crate::render::lead(&format!("Invalid '{key}'.")),
+            crate::render::cause(why, Some(origin), Some(crate::playbook::NAMES_HELP))
+        ]);
+        result.0.insert("msg".into(), err.0.clone().into());
+        result
+            .0
+            .insert(crate::render::ERROR_KEY.into(), err.0.clone().into());
+        let nowhere = crate::value::json!({ crate::render::NOWHERE: true });
+        result.0.insert(crate::render::AT_KEY.into(), nowhere);
+        result.0.insert(crate::render::CHAIN_KEY.into(), chain);
+        return;
+    }
     let not_a_list = err.0.starts_with(super::loops::NOT_A_LIST);
     if err.0 == super::loops::OMIT_SCALAR || not_a_list {
         let help = not_a_list.then_some(super::loops::NOT_A_LIST_HELP);

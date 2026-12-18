@@ -408,6 +408,10 @@ pub(super) fn conditional_sentence(err: &TemplateError) -> String {
         || err.0.starts_with(crate::template::NOT_BOOLEAN)
     {
         err.0.clone()
+    } else if let Some(python) = err.0.strip_prefix("Error rendering template: ") {
+        // Python's error in a condition is worded as one in an expression, measured on
+        // ansible-core 2.22.1 for `changed_when: 1 / 0`.
+        format!("Error rendering expression: {python}")
     } else {
         format!("Error while evaluating conditional: {}", err.0)
     }

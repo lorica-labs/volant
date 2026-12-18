@@ -204,7 +204,19 @@ fn judging(
     result: &TaskResult,
     before: Option<&[(Option<Value>, TaskResult)]>,
 ) -> Value {
-    let one = registered_item(task, element, result.clone());
+    let mut one = registered_item(task, element, result.clone());
+    // Measured on ansible-core 2.22.1: the result a condition reads has both lists, empty when
+    // nothing was said, though the registered result leaves them out. A warning is its text.
+    if let Value::Object(map) = &mut one {
+        let map = std::sync::Arc::make_mut(map);
+        let said = map.get("warnings").and_then(Value::as_array).map(|list| {
+            let text = |w: &Value| registered_warning(&warning_text(w)).to_string();
+            list.iter().map(text).collect::<Vec<_>>()
+        });
+        map.insert("warnings".into(), json!(said.unwrap_or_default()));
+        map.entry("deprecations".into())
+            .or_insert_with(|| json!([]));
+    }
     let mut held = Map::new();
     held.insert("result".into(), one.clone());
     held.insert("polymorphic_result".into(), one);

@@ -42,6 +42,38 @@ pub(super) fn register_deprecations(result: &mut TaskResult) {
     }
 }
 
+/// Adds the deprecation ansible-core 2.22.1 registers on a result it reads as failed off a
+/// non-zero `rc` alone, with no `failed` of its own, and marks it to be shown. Measured: an action
+/// plugin returning `{'rc': 1}` registers it under `failed_when: false` too, and a module's
+/// result the same way; the line is shown once for the run.
+pub(super) fn rc_inferred(result: &mut TaskResult) {
+    if result.0.contains_key("failed") || !result.failed() {
+        return;
+    }
+    let note = registered(
+        "Inferring a task failure from a non-zero `rc` is deprecated. The action plugin or module \
+         should return `failed=True` to preserve the current behavior."
+            .into(),
+        json!("ansible.builtin"),
+        Value::Null,
+        None,
+        Some(json!("2.24")),
+    );
+    match result.0.get_mut("deprecations") {
+        Some(Value::Array(list)) => Arc::make_mut(list).push(note),
+        _ => {
+            result.0.insert("deprecations".into(), json!([note]));
+        }
+    }
+    match result.0.get_mut(SHOW_KEY) {
+        Some(Value::Array(tracebacks)) => Arc::make_mut(tracebacks).push(Value::Null),
+        Some(_) => {}
+        None => {
+            result.0.insert(SHOW_KEY.into(), Value::Bool(true));
+        }
+    }
+}
+
 /// The kind of plugin that deprecated something, off the wire form: ansible-core 2.22 sends a
 /// `PluginType`, its name under `value`.
 fn plugin_type(summary: &Value) -> Option<&str> {

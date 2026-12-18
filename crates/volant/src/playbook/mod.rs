@@ -44,6 +44,7 @@ pub use model::{Apply, Block, HandlerTask, Play, PlayTask, Playbook, TaskOrBlock
 pub(crate) use origin::Located;
 pub use origin::Origin;
 pub(crate) use play::parse_role_entries;
+pub(crate) use register::NAMES_HELP;
 pub use register::{Projection, Register};
 
 #[cfg(test)]

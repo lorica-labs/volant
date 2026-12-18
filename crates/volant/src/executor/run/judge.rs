@@ -86,6 +86,7 @@ pub(super) fn apply_conditions(
     if result.0.swap_remove(RAISED_SKIP).is_some() {
         return result;
     }
+    super::deprecation::rc_inferred(&mut result);
     result.settle_failed();
     // `_execute` judges a result with the conditions only when it is not a skip, as check mode
     // makes of a command it will not run.
@@ -163,8 +164,7 @@ pub(in crate::executor) fn break_after(
     let before = reads_loop(task).then_some(before);
     lay_registered(&mut vars, task, item.element.as_ref(), result, before);
     for condition in &task.break_when {
-        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        let held = templar.condition(condition, &vars);
+        let held = all_hold(std::slice::from_ref(condition), &vars, templar);
         // As for `when`: a condition that is one template is deprecated when it renders to
         // anything but an expression.
         if held.is_ok()

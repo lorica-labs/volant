@@ -16,7 +16,7 @@ pub struct AskedSpec {
     /// Where the value was written. A boolean has no place in the reference.
     at: Option<Origin>,
     /// The play's own `name`, which `true` stands for.
-    play: Option<String>,
+    pub(crate) play: Option<String>,
     /// Where the play starts, whose path names the metadata file.
     origin: Origin,
 }
@@ -95,11 +95,16 @@ impl AskedSpec {
         self.refusal(message, Some((why, at)))
     }
 
-    /// The spec `value` names, the keyword once rendered. `None` when it rendered to nothing.
-    pub(crate) fn resolve(&self, value: &Value) -> anyhow::Result<Option<PlaySpec>> {
+    /// The spec `value` names, the keyword once rendered, `play` being the play's name. `None` when
+    /// it rendered to nothing.
+    pub(crate) fn resolve(
+        &self,
+        value: &Value,
+        play: Option<String>,
+    ) -> anyhow::Result<Option<PlaySpec>> {
         let name = match value {
             Value::Bool(false) => return Ok(None),
-            Value::Bool(true) => self.play.clone(),
+            Value::Bool(true) => play,
             Value::String(name) if name.is_empty() => return Ok(None),
             Value::String(name) => Some(name.to_string()),
             other => {

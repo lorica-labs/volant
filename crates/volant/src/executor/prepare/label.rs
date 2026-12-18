@@ -88,7 +88,14 @@ pub(in crate::executor) fn label_warned(task: &PlayTask, message: &str, result: 
     let place = task
         .value_origins
         .get("loop_control.label")
-        .map(|at| format!("\n{}\n", crate::render::source_context(at)))
+        .map(|at| {
+            let place = if crate::render::says_redacted(message) {
+                crate::render::redacted_context(at)
+            } else {
+                crate::render::source_context(at)
+            };
+            format!("\n{place}\n")
+        })
         .unwrap_or_default();
     let raw = crate::render::RAW_WARNING;
     let warning = format!("{raw}[WARNING]: {message}{place}\n\0{message}");

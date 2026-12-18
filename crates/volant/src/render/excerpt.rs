@@ -21,7 +21,7 @@ pub(crate) fn source_context(origin: &crate::playbook::Origin) -> String {
 
 /// [`source_context`] of an error that must not show its source: `SourceContext.error('content
 /// redacted', origin)`.
-pub(super) fn redacted_context(origin: &crate::playbook::Origin) -> String {
+pub(crate) fn redacted_context(origin: &crate::playbook::Origin) -> String {
     format!(
         "{}\n\n(source not shown: content redacted)",
         origin_line(origin)
@@ -48,6 +48,30 @@ pub(crate) fn redact_source(path: &str) {
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     paths.insert(path.to_string());
+}
+
+/// The messages of the errors whose source no excerpt may show: a plugin raised them, or an error
+/// behind them, with `show_content=False`.
+static REDACTED_MESSAGES: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
+
+/// Keeps every excerpt of an error that says `message` from being shown.
+pub(crate) fn redact_message(message: &str) {
+    let mut messages = REDACTED_MESSAGES
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !messages.iter().any(|known| known == message) {
+        messages.push(message.to_string());
+    }
+}
+
+/// Whether `text` says one of the messages [`redact_message`] was given.
+pub(crate) fn says_redacted(text: &str) -> bool {
+    let messages = REDACTED_MESSAGES
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    messages
+        .iter()
+        .any(|message| text.contains(message.as_str()))
 }
 
 fn is_redacted(path: &str) -> bool {

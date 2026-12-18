@@ -1418,10 +1418,30 @@ def call(request):
         if type(failure).__name__ == "AnsibleTemplatePluginNotFoundError":
             return {"error": missing}
         error = {"kind": "plugin", "message": str(failure)}
+        if hides_content(failure):
+            error["redacted"] = True
         chain = blocks(failure)
         if len(chain) > 1:
             error["chain"] = chain
         return {"error": error}
+
+
+def hides_content(failure):
+    """Whether an error of the chain of `failure` was raised with `show_content=False`, which
+    keeps every source excerpt of the error it ends in from being shown."""
+    from ansible.errors import AnsibleError
+
+    seen = set()
+    todo = [failure]
+    while todo:
+        error = todo.pop()
+        if error is None or id(error) in seen:
+            continue
+        seen.add(id(error))
+        if isinstance(error, AnsibleError) and not error._show_content:
+            return True
+        todo.extend([error.__cause__, error.__context__, getattr(error, "orig_exc", None)])
+    return False
 
 
 def blocks(failure):

@@ -336,7 +336,9 @@ pub fn block_text(block: &ErrorBlock) -> String {
     // `register_secret` raises its own so, the secret being in the source.
     let redacted = std::iter::once(&block.message)
         .chain(block.causes.iter().map(|c| &c.msg))
-        .any(|m| m.contains("plugin 'ansible.builtin.register_secret' failed"));
+        .any(|m| {
+            m.contains("plugin 'ansible.builtin.register_secret' failed") || super::says_redacted(m)
+        });
     let source_context = |origin: &crate::playbook::Origin| {
         if redacted {
             super::excerpt::redacted_context(origin)

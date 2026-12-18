@@ -39,7 +39,7 @@ pub use error::{
     UNLOADED_KEY, WHOLE_KEY, block_text, cause, concat_message, lead, task_failed,
 };
 pub(crate) use error::{censor, source_context, warn_once};
-pub(crate) use excerpt::redact_source;
+pub(crate) use excerpt::{redact_message, redact_source, redacted_context, says_redacted};
 pub use junit::Junit;
 pub(crate) use lines::{print_verbose, verbose_to_stderr};
 pub(crate) use names::{marked, placed as placed_warning, warning as name_warning};

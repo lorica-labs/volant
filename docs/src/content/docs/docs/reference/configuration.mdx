@@ -393,6 +393,12 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
   Show what a successful inventory script wrote on standard error as an `[ERROR]:` line. With `false`, only the standard error of a script that fails is shown.
 </Option>
 
+## [jsonfile_cache]
+
+<Option name="persist_metadata" id="jsonfile-cache-persist-metadata" default="true" env="ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA">
+  Whether the `jsonfile` fact cache keeps where each value was written and whether it is trusted as a template. With `false`, each file is named `<prefix><host>` and holds only the facts. See [The fact cache](/docs/hosts/inventories/#the-fact-cache).
+</Option>
+
 ## [privilege_escalation]
 
 <Option name="become" id="privilege-escalation-become" default="false" flag="-b" env="ANSIBLE_BECOME">

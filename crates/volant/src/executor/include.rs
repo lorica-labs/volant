@@ -8,7 +8,7 @@ use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use tokio::sync::mpsc;
 
-use crate::compile::{Compiled, IncludeKind, IncludeParams, IncludeTarget, Step};
+use crate::compile::{Compiled, IncludeKind, IncludeTarget, Step};
 use crate::playbook::PlayTask;
 use crate::render::{Dump, UNREAD};
 use crate::stats::Outcome;
@@ -23,33 +23,13 @@ use super::prepare::{
 };
 use super::run::{break_after, classify, empty_loop_result, loops, registered_value};
 
+mod group;
 mod request;
 mod shown;
+pub(super) use group::IncludeGroup;
 use request::include_request;
 pub(super) use shown::NO_FAILED_VARS;
 use shown::{Shown, item_error};
-
-/// One expansion a host asked for at an include step.
-pub(super) struct IncludeGroup {
-    /// What two hosts have to agree on to share one `included:` line. See
-    /// [`crate::compile::IncludeRequest::key`].
-    pub(super) key: String,
-    /// What that line names: the file's absolute path, or the role's bare name.
-    pub(super) what: String,
-    /// The loop item's label, for the `=> (item=...)` the line carries.
-    pub(super) label: Option<String>,
-    /// What the statement hands down to everything it brought in.
-    pub(super) params: IncludeParams,
-    /// The steps, blocks, roles and handlers the statement brought in, numbered from zero.
-    /// Boxed: a `Compiled` is a few kilobytes, and a looped include holds one group per item in
-    /// every list and map the coordinator sorts them through.
-    pub(super) expanded: Box<Compiled>,
-    /// For a role, which instance it is, and whether the statement said `allow_duplicates:
-    /// false`. The coordinator keeps what each host has run, so it decides which hosts the
-    /// expansion is spliced in for.
-    pub(super) role_id: Option<String>,
-    pub(super) unique: bool,
-}
 
 /// What one host asks for at an include step, and the lines it has to show for the items that
 /// asked for nothing.
@@ -125,6 +105,7 @@ pub(super) fn resolve_include(
                     result,
                     failed: true,
                     load_failed: false,
+                    late: false,
                     ignored: None,
                 }],
                 std::time::Duration::ZERO,
@@ -150,6 +131,7 @@ pub(super) fn resolve_include(
             result: TaskResult::failed_with(super::prepare::failure_text(&err)),
             failed: true,
             load_failed: false,
+            late: false,
             ignored: None,
         }];
         return (Vec::new(), shown, std::time::Duration::ZERO, copy);
@@ -195,6 +177,7 @@ pub(super) fn resolve_include(
                 result,
                 failed,
                 load_failed: false,
+                late: false,
                 ignored: failed.then_some(false),
             });
             if broke {
@@ -246,6 +229,7 @@ pub(super) fn resolve_include(
                             result: included,
                             failed: true,
                             load_failed: false,
+                            late: false,
                             ignored: Some(false),
                         });
                         break;
@@ -258,6 +242,8 @@ pub(super) fn resolve_include(
                         label: shown::included_label(&step.task, request.label, &item, templar),
                         params: request.vars,
                         expanded: Box::new(expanded),
+                        failed: false,
+                        refused: Vec::new(),
                     });
                     if broke {
                         break;
@@ -302,11 +288,17 @@ pub(super) fn resolve_include(
             abort.raise_plain_with(4, shown::fatal_text(&result, no_role));
             return (Vec::new(), Vec::new(), std::time::Duration::ZERO, copy);
         }
+        let before = groups.last_mut().filter(|_| load_failed && is_loop);
+        let late = before.is_some();
+        if let Some(group) = before {
+            group.refused.push(shown::load_error(&result));
+        }
         shown.push(Shown {
             element: item.element,
             label: item.label,
             result,
             failed: true,
+            late,
             // The strategy fails the host when the file cannot be loaded, and `ignore_errors`
             // belongs to the executor: measured on ansible-core 2.19.12, a missing file or a
             // mapping instead of a list ends the host at exit 2 whatever the keyword says.
@@ -336,8 +328,15 @@ pub(super) fn resolve_include(
             result: last.clone(),
             failed: true,
             load_failed: false,
+            late: false,
             ignored: None,
         });
+    }
+    let failed = shown
+        .iter()
+        .any(|s| s.failed && !s.ignored.unwrap_or_else(|| step.task.ignores_errors()));
+    for group in &mut groups {
+        group.failed = failed;
     }
     super::run::record_registered(
         &mut store.lock().expect("vars lock"),

@@ -417,6 +417,7 @@ impl Builder<'_> {
             always: 0..0,
             parent,
             section,
+            file: b.origin.as_ref().map(|origin| Arc::clone(&origin.path)),
         });
         let start = self.steps.len();
         self.items(&b.body, &merged, Some(id), Section::Body, role)?;

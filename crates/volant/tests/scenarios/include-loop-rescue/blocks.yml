@@ -1,0 +1,47 @@
+- name: one host
+  hosts: h3
+  gather_facts: false
+  tasks:
+    - name: rescued by an outer block
+      block:
+        - name: inner
+          block:
+            - name: include with an always alone
+              include_tasks: "{{ item }}"
+              loop: [missing.yml, good.yml]
+          always:
+            - name: inner always
+              debug: {msg: always}
+      rescue:
+        - name: outer rescue
+          debug: {msg: rescued}
+
+    - name: rescued by a block that does not hold the statement
+      block:
+        - name: inner with neither
+          block:
+            - name: include in a bare block
+              include_tasks: "{{ item }}"
+              loop: [missing.yml, good.yml]
+      rescue:
+        - name: rescue around the bare block
+          debug: {msg: rescued}
+
+    - name: imported
+      block:
+        - import_tasks: imported.yml
+      rescue:
+        - name: rescue around the import
+          debug: {msg: rescued}
+
+    - name: failed in a rescue
+      block:
+        - name: fail first
+          command: /bin/false
+      rescue:
+        - name: include in a rescue
+          include_tasks: "{{ item }}"
+          loop: [missing.yml, good.yml]
+      always:
+        - name: always behind a failed rescue
+          debug: {msg: always}

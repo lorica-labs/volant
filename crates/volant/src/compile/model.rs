@@ -246,6 +246,8 @@ pub(crate) struct BlockSpan {
     /// the indices: reading it off the step before the one being left is the kind of arithmetic
     /// that quietly points one past a span.
     pub section: Section,
+    /// The file the block is written in.
+    pub file: Option<Arc<str>>,
 }
 
 #[derive(Debug, Clone, Default)]

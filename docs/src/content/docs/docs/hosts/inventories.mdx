@@ -40,6 +40,8 @@ A source that no plugin reads is skipped with a warning, as in Ansible. `-vvv` p
 
 A script prints its inventory as JSON, in the format `ansible-inventory --list` writes. `constructed` and `generator` build groups and hosts from templates. With `use_vars_plugins: true`, `constructed` also reads what the vars plugins return for the directories of the sources before it: the `group_vars` and `host_vars` files, and any other vars plugin, which runs through ansible-core. As in ansible-core, a host from an INI file is not in `all` yet at that point, so `group_vars/all.yml` does not reach its expressions.
 
+With `use_extra_vars: true`, the templates of `generator` and the `compose` and `keyed_groups` expressions of `constructed` read the `-e` variables, which win over a host's. The conditions under `groups` do not see them. A collection's plugin that has the option reads `-e` as well.
+
 A collection's inventory plugin (a cloud provider, for instance) runs inside ansible-core, through a Python process that Volant starts only when such a source is present, see [the warm Python path](/docs/internals/python/).
 
 Set `always_show_stderr` in `[inventory_plugin_script]` to control what happens to a script's standard error. It is on by default: what a script writes there shows as an `[ERROR]:` line, even when the script succeeds.
@@ -140,7 +142,7 @@ fact_caching_timeout = 3600
 | `fact_caching_prefix` | `ANSIBLE_CACHE_PLUGIN_PREFIX` | Put in front of each file name. Empty by default. |
 | `gathering` | `ANSIBLE_GATHERING` | `implicit` (default), `explicit` or `smart`. |
 
-Each host has one file, named `<prefix>s1_<host>`.
+Each host has one file, named `<prefix>s1_<host>`. It keeps where each value was written and whether it is trusted as a template. With `persist_metadata = false` in `[jsonfile_cache]`, or `ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA=false`, the file is named `<prefix><host>` and holds only the facts, and a value read back from it is not trusted as a template.
 
 Any other name, such as a plugin in `cache_plugins/` or a collection's, loads through the controller's ansible-core, which reads the plugin's own options. One it cannot load prints a warning such as `[WARNING]: Unable to load the cache plugin '<name>'.` and the run keeps facts in memory.
 

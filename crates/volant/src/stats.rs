@@ -114,6 +114,13 @@ impl Stats {
         self.unreported.insert(host.to_string());
     }
 
+    /// The hosts an earlier play left unreachable, marked again as a play starts: ansible-core's
+    /// `PlaybookExecutor` hands them to each play, whatever a `clear_host_errors` forgave, so the
+    /// exit code says 4 unless the last play cleared them.
+    pub fn still_dark<'a>(&mut self, hosts: impl IntoIterator<Item = &'a String>) {
+        self.dark.extend(hosts.into_iter().cloned());
+    }
+
     pub fn unreachable(&mut self, host: &str) {
         self.hosts.entry(host.to_string()).or_default().unreachable += 1;
         self.dark.insert(host.to_string());
@@ -121,8 +128,7 @@ impl Stats {
 
     /// `meta: clear_host_errors` for `host`: its failures stop counting for the exit code, and so
     /// does its unreachability unless `keep_dark` says the reference still holds the host
-    /// unreachable - one that went unreachable in an earlier play stays so for every play after
-    /// it, measured, and the exit code says 4 whatever a later play cleared.
+    /// unreachable.
     pub fn clear_errors(&mut self, host: &str, keep_dark: bool) {
         self.failing.remove(host);
         self.unreported.remove(host);

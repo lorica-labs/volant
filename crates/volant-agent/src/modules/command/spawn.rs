@@ -98,6 +98,28 @@ pub(super) fn open_pty() -> std::io::Result<(std::fs::File, [Stdio; 3])> {
     ))
 }
 
+/// Makes the command it starts the leader of a group of its own, which `kill_group` reaches.
+/// Without `shared` it leads a session of its own too, as ansible-core's workers do, so it cannot
+/// open the controller's terminal when the agent runs there; the controller asks for the agent's
+/// session when the task's `ansible_worker_session_isolation` is off.
+#[cfg(unix)]
+pub(super) fn own_session(command: &mut std::process::Command, shared: bool) {
+    use std::os::unix::process::CommandExt;
+    if shared {
+        command.process_group(0);
+        return;
+    }
+    // SAFETY: `setsid` is async-signal-safe and touches no memory of the parent.
+    unsafe {
+        command.pre_exec(|| {
+            if libc::setsid() < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+}
+
 /// Ansible reports a signal death as the negative signal number, like Python's `Popen`.
 pub(super) fn exit_code(status: std::process::ExitStatus) -> i64 {
     if let Some(code) = status.code() {
@@ -187,4 +209,19 @@ pub(super) fn collect_output(
         String::from_utf8(bytes)
             .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()),
     )
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod session_tests {
+    /// Whether the command `own_session` started leads its own session: the sixth field of
+    /// `/proc/<pid>/stat` is the session id.
+    #[rstest::rstest]
+    #[case::isolated(false, true)]
+    #[case::shared(true, false)]
+    fn a_command_leads_a_session_unless_shared(#[case] shared: bool, #[case] leads: bool) {
+        let mut command = std::process::Command::new("sh");
+        command.args(["-c", r#"set -- $(cat /proc/$$/stat); [ "$6" = "$$" ]"#]);
+        super::own_session(&mut command, shared);
+        assert_eq!(command.status().unwrap().success(), leads);
+    }
 }

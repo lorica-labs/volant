@@ -347,6 +347,10 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
   Runs every module as `no_log` does for the system log, so none writes what it was called with there. `ansible_no_target_syslog` overrides it.
 </Option>
 
+<Option name="worker_session_isolation" id="defaults-worker-session-isolation" default="true" env="ANSIBLE_WORKER_SESSION_ISOLATION">
+  Runs each command in a session of its own, so a task on the controller cannot open its terminal through `/dev/tty`. With `false`, a command keeps the session it was started from. `ansible_worker_session_isolation` overrides it, for one task, block, play, role or host.
+</Option>
+
 ## [diff]
 
 <Option name="always" id="diff-always" default="false" env="ANSIBLE_DIFF_ALWAYS">

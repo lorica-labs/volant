@@ -2,7 +2,7 @@
 //! The settings that change how a run behaves rather than how it connects or prints:
 //! `task_timeout`, `inject_facts_as_vars`, `any_errors_fatal`, `error_on_missing_handler`,
 //! `host_pattern_mismatch`, `retry_files_enabled`, `retry_files_save_path` and
-//! `inventory_unparsed_warning`.
+//! `inventory_unparsed_warning` and `worker_session_isolation`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -44,6 +44,9 @@ pub struct Run {
     pub retry_path: Option<PathBuf>,
     /// `[inventory] inventory_unparsed_warning`: warn when no source parsed.
     pub unparsed_warning: bool,
+    /// `[defaults] worker_session_isolation`: whether a command runs in a session of its own,
+    /// with no access to the controller's terminal. `ansible_worker_session_isolation` overrides it.
+    pub session_isolation: bool,
     /// Where `stdout_callback` was set, as a deprecation's `Origin:` names it, and the text it
     /// quotes below: `<Config env: ANSIBLE_STDOUT_CALLBACK>` and the value, or the file and key.
     pub stdout_origin: Option<(String, Option<String>)>,
@@ -72,6 +75,7 @@ impl Default for Run {
             retry_files: false,
             retry_path: None,
             unparsed_warning: true,
+            session_isolation: true,
             stdout_origin: None,
             collections_mismatch_error: false,
             collections_mismatch_ignore: false,
@@ -146,6 +150,9 @@ impl Run {
             ("inventory", "inventory_unparsed_warning") => {
                 self.unparsed_warning = boolean("INVENTORY_UNPARSED_WARNING", origin, value)?;
             }
+            ("defaults", "worker_session_isolation") => {
+                self.session_isolation = boolean("WORKER_SESSION_ISOLATION", origin, value)?;
+            }
             _ => {}
         }
         self.ini_keys.insert((section.to_string(), key.to_string()));
@@ -200,6 +207,11 @@ impl Run {
                 "ANSIBLE_INVENTORY_UNPARSED_WARNING",
                 "INVENTORY_UNPARSED_WARNING",
                 &mut self.unparsed_warning,
+            ),
+            (
+                "ANSIBLE_WORKER_SESSION_ISOLATION",
+                "WORKER_SESSION_ISOLATION",
+                &mut self.session_isolation,
             ),
         ] {
             if let Some((value, origin)) = var(name) {

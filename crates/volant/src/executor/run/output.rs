@@ -11,6 +11,26 @@ use crate::stats::Outcome;
 /// it, a playbook cannot, and the agent never reports it.
 pub(super) const TTY_KEY: &str = "_volant_tty";
 
+/// The argument that asks the agent to run a command in the agent's own session, where it can
+/// reach the controller's terminal when the agent runs on the controller. Internal, as above.
+const SHARED_SESSION_KEY: &str = "_volant_shared_session";
+
+/// Marks `args` for the agent's session when the task's `ansible_worker_session_isolation`, or
+/// the configuration, turns isolation off: a command runs in a session of its own otherwise.
+pub(super) fn shared_session(
+    args: &mut crate::value::Map<String, Value>,
+    vars: &crate::vars::HostVars,
+) {
+    args.swap_remove(SHARED_SESSION_KEY);
+    let isolated = crate::vars::host_setting(vars, "ansible_worker_session_isolation").map_or_else(
+        || crate::config::run().session_isolation,
+        crate::action_plugins::files::ansible_bool,
+    );
+    if !isolated {
+        args.insert(SHARED_SESSION_KEY.into(), Value::Bool(true));
+    }
+}
+
 /// Settles which tasks of a batch run on a terminal. A task marks itself with `true` when the
 /// reference would run it through `ssh -tt`; the marker becomes the line that ends its stderr when
 /// this link gives commands a terminal, and is dropped on any other link. Any other value is not

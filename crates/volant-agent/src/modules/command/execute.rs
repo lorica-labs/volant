@@ -324,8 +324,8 @@ pub(crate) fn execute(
     }
     #[cfg(unix)]
     if master.is_none() {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
+        let shared = args.get("_volant_shared_session") == Some(&Value::Bool(true));
+        super::spawn::own_session(&mut command, shared);
     }
     let spawned = command.spawn();
     // The slave end the command was given must not stay open here: the master reads end-of-file

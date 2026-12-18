@@ -23,12 +23,12 @@ fn classes(ascii: bool) -> (&'static str, &'static str) {
     }
 }
 
-fn section(ascii: bool) -> Regex {
+pub(super) fn section(ascii: bool) -> Regex {
     let (s, w) = classes(ascii);
     Regex::new(&format!(r"^\[([^:\]{s}]+)(?::({w}+))?\][{s}]*(?:#.*)?$")).expect("a valid pattern")
 }
 
-fn group_name(ascii: bool) -> Regex {
+pub(super) fn group_name(ascii: bool) -> Regex {
     let (s, _) = classes(ascii);
     Regex::new(&format!(r"^([^:\]{s}]+)[{s}]*(?:#.*)?$")).expect("a valid pattern")
 }

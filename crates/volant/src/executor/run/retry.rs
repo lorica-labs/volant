@@ -310,14 +310,14 @@ pub(in crate::executor) fn judge_attempt(
     // The item's label is rendered once its last attempt is in, as `finish` does it.
     match attempt_verdict(task, item, raw, attempt, retry, templar) {
         Attempt::Done(mut r) => {
-            r.0.swap_remove(crate::shadow::replay::FINAL);
+            r.0.shift_remove(crate::shadow::replay::FINAL);
             if let Some(message) = &item.label_error {
                 crate::executor::prepare::label_warned(task, message, &mut r);
             }
             Attempt::Done(r)
         }
         Attempt::Again(left, mut r) => {
-            r.0.swap_remove(crate::shadow::replay::FINAL);
+            r.0.shift_remove(crate::shadow::replay::FINAL);
             // ansible-core 2.22 shows a loop item's attempt with the item's keys.
             if let Some(element) = &item.element {
                 crate::executor::report::item_keys(task, &mut r.0, element);
@@ -345,6 +345,10 @@ fn attempt_verdict(
     // Before the conditions, which may read it, and again after them, since a condition that
     // could not be evaluated hands back a result of its own.
     let mut raw = raw;
+    // The module's keys end before `attempts`.
+    raw.0
+        .entry(volant_protocol::MODULE_END.into())
+        .or_insert(Value::Bool(false));
     raw.0.insert("attempts".into(), json!(attempt));
     let mut r = apply_conditions(task, item, raw, templar);
     r.0.insert("attempts".into(), json!(attempt));
@@ -425,7 +429,7 @@ pub(super) fn expression_failed(link: &str, cause: Value) -> (String, Vec<Value>
         if let Value::Object(map) = &mut head {
             let map = std::sync::Arc::make_mut(map);
             map.insert("msg".into(), link.into());
-            map.swap_remove("help");
+            map.shift_remove("help");
         }
         return (brief, vec![head, cause]);
     }

@@ -111,6 +111,7 @@ pub fn differences(
     }
     let mut ours = crate::modules::module_result(answer).0;
     ours.remove("invocation");
+    ours.remove(volant_protocol::MODULE_END);
     mask(&mut ours, scratch);
     let mut found = Vec::new();
     compare(

@@ -36,7 +36,7 @@ impl Driver<'_> {
 
     /// The `_volant_display` lines of one result, sent ahead of it.
     pub(super) async fn show_lines(&self, index: usize, result: &mut TaskResult) {
-        let Some(Value::Array(events)) = result.0.swap_remove("_volant_display") else {
+        let Some(Value::Array(events)) = result.0.shift_remove("_volant_display") else {
             return;
         };
         for event in Arc::unwrap_or_clone(events) {

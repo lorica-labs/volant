@@ -280,6 +280,9 @@ pub struct OnlyIf {
 /// The key of the result a task with [`Task::only_if`] answers when the condition did not hold.
 pub const NOT_RUN: &str = "_volant_not_run";
 
+/// Where a module's own keys end, before the defaults: a discovered interpreter's fact goes there.
+pub const MODULE_END: &str = "_volant_module_end";
+
 /// How a task runs in the background: what ansible-core hands its `async_wrapper`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AsyncJob {

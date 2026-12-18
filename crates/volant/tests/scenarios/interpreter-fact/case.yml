@@ -1,5 +1,7 @@
-# The first module result on a host that discovered its interpreter carries the fact and the warning.
+# The first module result on a host that discovered its interpreter carries the fact and the warning,
+# right after the keys the module returned: before `failed`, unless the module failed itself.
 runs:
   - args: [-i, inv.ini, play.yml]
   - args: [-i, inv.ini, delegate.yml]
   - args: [-i, inv.ini, failed.yml]
+  - args: [-i, inv.ini, order.yml]

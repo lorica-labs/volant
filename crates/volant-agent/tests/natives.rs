@@ -54,7 +54,7 @@ fn a_native_runs_hands_back_or_is_skipped_as_the_task_asks() {
     assert_eq!(ran.fork_micros, None, "a native forks nothing");
     assert_eq!(
         Value::Object(result.0),
-        json!({"changed": false, "echo": {"x": 1}})
+        json!({"echo": {"x": 1}, volant_protocol::MODULE_END: true, "changed": false})
     );
 
     let (result, ran) = agent.run_one(

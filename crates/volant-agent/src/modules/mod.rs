@@ -259,8 +259,9 @@ pub fn ran_natively() -> Ran {
 /// the native standing in for it.
 pub fn module_result(mut result: Map<String, Value>) -> TaskResult {
     result.shift_remove(crate::python::AS_TEXT);
-    if !AS_WRITTEN.load(std::sync::atomic::Ordering::Relaxed) {
-        result.entry("changed").or_insert(Value::Bool(false));
+    if !AS_WRITTEN.load(std::sync::atomic::Ordering::Relaxed) && !result.contains_key("changed") {
+        result.insert(volant_protocol::MODULE_END.into(), Value::Bool(true));
+        result.insert("changed".into(), Value::Bool(false));
     }
     TaskResult(result)
 }

@@ -267,8 +267,9 @@ pub(in crate::executor) async fn poll_job(
             // The status as the action plugin answered it, before the executor's `changed`
             // default the agent adds: measured, the reference's `async_result` has none.
             let mut status = last.map(|status| status.0).unwrap_or_default();
+            status.shift_remove(volant_protocol::MODULE_END);
             if status.get("changed") == Some(&Value::Bool(false)) {
-                status.swap_remove("changed");
+                status.shift_remove("changed");
             }
             failed.0.insert("async_result".into(), Value::from(status));
             failed.0.insert("changed".into(), Value::Bool(false));

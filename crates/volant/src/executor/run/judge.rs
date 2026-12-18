@@ -2,6 +2,7 @@
 
 use crate::value::{Map, Value, json};
 use crate::value::{TaskResult, failed_when_decides};
+use volant_protocol::MODULE_END;
 use volant_protocol::modules::short_name;
 
 use crate::executor::prepare::{Item, label_failed, label_raised_result};
@@ -77,10 +78,17 @@ pub(super) fn apply_conditions(
     templar: &Templar,
 ) -> TaskResult {
     // A skip an action plugin raised ends `_execute` before `failed` is filled in.
-    if result.0.swap_remove(RAISED_SKIP).is_some() {
+    if result.0.shift_remove(RAISED_SKIP).is_some() {
         return result;
     }
+    // `_execute` fills in a missing `failed`, then a missing `changed`: a `true` marker, the
+    // agent's or the helper's, stands before the `changed` they added, which follows `failed`.
+    let added = result.0.get(MODULE_END) == Some(&Value::Bool(true));
+    result.0.insert(MODULE_END.into(), Value::Bool(false));
     result.settle_failed();
+    if added && let Some(changed) = result.0.shift_remove("changed") {
+        result.0.insert("changed".into(), changed);
+    }
     // `_execute` judges a result with the conditions only when it is not a skip, as check mode
     // makes of a command it will not run.
     if result.0.contains_key("skipped")
@@ -115,7 +123,7 @@ pub(super) fn apply_conditions(
         // Measured on ansible-core 2.19.12: `command: "false"` under `failed_when: false`
         // registers `failed_when_suppressed_exception: "(traceback unavailable)"` and no
         // `exception`.
-        if !failed && let Some(exception) = result.0.swap_remove("exception") {
+        if !failed && let Some(exception) = result.0.shift_remove("exception") {
             result
                 .0
                 .insert("failed_when_suppressed_exception".into(), exception);
@@ -269,10 +277,13 @@ pub(super) fn condition_vars(
     if !reads {
         return vars;
     }
+    // Without the marker, which only orders the result's keys.
+    let mut read = result.0.clone();
+    read.shift_remove(MODULE_END);
     if let Some(reg) = &task.register {
-        vars.insert_from_host(reg.clone(), Value::from(result.0.clone()));
+        vars.insert_from_host(reg.clone(), Value::from(read.clone()));
     }
-    vars.insert_from_host("result".into(), Value::from(result.0.clone()));
+    vars.insert_from_host("result".into(), Value::from(read));
     vars
 }
 
@@ -318,8 +329,8 @@ fn lay_returned_facts(
 /// normalised as the module's error, and reads `Module failed` instead; a controller-side action
 /// (`fail`, `assert`) is the action's own error whatever it carries, measured too.
 pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
-    let cause = result.0.swap_remove(CAUSE_KEY);
-    let raised_fail = result.0.swap_remove(super::RAISED_FAIL).is_some();
+    let cause = result.0.shift_remove(CAUSE_KEY);
+    let raised_fail = result.0.shift_remove(super::RAISED_FAIL).is_some();
     if result.failed() {
         // `raw` is the reference's action plugin, whose failure is the action's own.
         let local = volant_protocol::modules::local(&task.module).is_some()

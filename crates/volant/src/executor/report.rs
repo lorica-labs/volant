@@ -269,7 +269,7 @@ pub(super) async fn report_task(
         } else {
             r
         };
-        shown.0.swap_remove(ERROR_KEY);
+        shown.0.shift_remove(ERROR_KEY);
         if is_loop && let Some(element) = &element {
             item_keys(task, &mut shown.0, element);
         }
@@ -446,7 +446,7 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
 
 /// [`without_error`] in place.
 pub(super) fn strip_error(r: &mut TaskResult) {
-    r.0.swap_remove(ERROR_KEY);
+    r.0.shift_remove(ERROR_KEY);
     r.0.retain(|k, _| {
         !k.starts_with("_ansible_")
             && (!k.starts_with("_volant_") || k == crate::template::unknown::CENSORED)

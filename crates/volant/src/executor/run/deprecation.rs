@@ -240,7 +240,7 @@ const SHOW_KEY: &str = "_volant_show_deprecations";
 
 /// [`deprecation_warnings`] for a result a module sent through the agent, taking the mark off.
 pub(super) fn module_deprecation_warnings(result: &mut TaskResult) -> Vec<String> {
-    if result.0.swap_remove(SHOW_KEY).is_some() {
+    if result.0.shift_remove(SHOW_KEY).is_some() {
         deprecation_warnings(result)
     } else {
         Vec::new()

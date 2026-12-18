@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `jsonfile` fact cache, in the bytes ansible-core 2.19.12 writes: one file per host named
+//! The `jsonfile` fact cache, in the bytes ansible-core 2.22.1 writes: one file per host named
 //! `<dir>/<prefix>s1_<host>`, holding `{"__payload__": "<json>"}` as Python's `json.dumps` spells
-//! it (`", "` and `": "` separators, ASCII only), written to a temporary file and renamed.
+//! it (`", "` and `": "` separators, ASCII only), written to a temporary file and renamed. Under
+//! `persist_metadata = false` the file is `<dir>/<prefix><host>` and holds the plain facts.
 
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -32,6 +33,8 @@ pub struct Files {
     dir: PathBuf,
     prefix: String,
     timeout: i64,
+    /// `persist_metadata`: the tagged form under the schema's name, or the plain facts.
+    metadata: bool,
 }
 
 /// The deepest JSON a cache entry may hold. `serde_json` stops at 128 levels unless told not to,
@@ -263,12 +266,14 @@ impl Files {
             dir,
             prefix: config.fact_caching_prefix.clone(),
             timeout: config.fact_caching_timeout,
+            metadata: config.run.cache_metadata,
         };
         (Some(cache), Vec::new())
     }
 
     fn path(&self, host: &str) -> PathBuf {
-        self.dir.join(format!("{}s1_{host}", self.prefix))
+        let schema = if self.metadata { "s1_" } else { "" };
+        self.dir.join(format!("{}{schema}{host}", self.prefix))
     }
 
     /// Whether `file` was last written longer ago than the timeout. `0` never expires; a negative
@@ -288,6 +293,17 @@ impl Files {
         age > timeout
     }
 
+    /// The JSON text under `__payload__` in a file of the tagged form, or why there is none.
+    fn payload(bytes: &[u8]) -> Result<Arc<String>, String> {
+        match serde_json::from_slice::<Value>(bytes).map_err(|e| python_json_error(&e))? {
+            Value::Object(mut m) => match Arc::make_mut(&mut m).swap_remove("__payload__") {
+                Some(Value::String(payload)) => Ok(payload),
+                _ => Err("'__payload__'".to_string()),
+            },
+            _ => Err("'__payload__'".to_string()),
+        }
+    }
+
     /// The facts cached for `host`, in the tagged form they are written in, or `None` when there are none or they are too old.
     /// A file that is not what the writer produces is erased and reported.
     pub fn read(&self, host: &str) -> Result<Option<Map<String, Value>>, CacheFailure> {
@@ -298,15 +314,11 @@ impl Files {
         if self.expired(&file) {
             return Ok(None);
         }
-        let outer = serde_json::from_slice::<Value>(&bytes)
-            .map_err(|e| python_json_error(&e))
-            .and_then(|v| match v {
-                Value::Object(mut m) => match Arc::make_mut(&mut m).swap_remove("__payload__") {
-                    Some(Value::String(payload)) => Ok(payload),
-                    _ => Err("'__payload__'".to_string()),
-                },
-                _ => Err("'__payload__'".to_string()),
-            });
+        let outer = if self.metadata {
+            Self::payload(&bytes)
+        } else {
+            Ok(Arc::new(String::from_utf8_lossy(&bytes).into_owned()))
+        };
         let payload = match outer {
             Ok(payload) => payload,
             Err(why) => {
@@ -354,14 +366,19 @@ impl Files {
     /// Writes `host`'s file whole: a temporary file in the directory, mode 0644, then a rename.
     /// `facts` is in the form the file holds, see [`tag`].
     pub fn write(&self, host: &str, facts: &Map<String, Value>) -> std::io::Result<()> {
-        let payload = dumps(&Value::from(facts.clone()));
+        let facts = Value::from(facts.clone());
+        let payload = dumps(&if self.metadata { facts } else { split(facts).0 });
         if json_depth(&payload) > MAX_JSON_DEPTH {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 format!("the facts nest deeper than {MAX_JSON_DEPTH} levels"),
             ));
         }
-        let body = dumps(&json!({ "__payload__": payload }));
+        let body = if self.metadata {
+            dumps(&json!({ "__payload__": payload }))
+        } else {
+            payload
+        };
         let mut tmp = tempfile::NamedTempFile::new_in(&self.dir)?;
         tmp.write_all(body.as_bytes())?;
         #[cfg(unix)]

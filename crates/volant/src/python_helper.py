@@ -297,6 +297,15 @@ def build(name):
     return base64.b64decode(zip_data, validate=True), found
 
 
+class KeptDeprecations(list):
+    """The texts of the deprecations kept, and in `registered` the same as a registered result
+    holds them."""
+
+    def __init__(self):
+        super().__init__()
+        self.registered = []
+
+
 @contextlib.contextmanager
 def deprecations_kept():
     """The deprecations `Display` would print while a module is found and built,
@@ -305,12 +314,15 @@ def deprecations_kept():
     import ansible.utils.display as shown
     from ansible.utils.display import Display
 
-    said = []
+    said = KeptDeprecations()
     original = Display._deprecated
 
     def deprecated(self, warning):
         tracing = shown._traceback.is_traceback_enabled(shown._traceback.TracebackEvent.DEPRECATED)
         said.append(shown._display_utils.format_message(warning, tracing))
+        # Found twice while it builds, the module registers each deprecation once.
+        if summary_shown(warning) not in said.registered:
+            said.registered.append(summary_shown(warning))
 
     Display._deprecated = deprecated
     try:
@@ -332,6 +344,7 @@ def union(modules):
             with deprecations_kept() as said:
                 raw, found = build(name)
             found["deprecations"] = said
+            found["registered"] = said.registered
         except ShippedAsItself:
             raise RuntimeError(
                 "module %r at %s is a script ansible-core copies to the host as it is, which "
@@ -2013,8 +2026,11 @@ def owned_connection(link, context, task, task_vars, templar, kept=None, options
     else:
         if kept is not None:
             kept.close()
+        # Loaded under the name the task wrote, as the reference loads it: a deprecated plugin's
+        # warning names it so, which it registers in the task's result.
+        loaded = context.connection if isinstance(context.connection, str) else name
         connection = plugin_loader.connection_loader.get(
-            name, context, new_stdin=None, task_uuid=task._uuid,
+            loaded or name, context, new_stdin=None, task_uuid=task._uuid,
             ansible_playbook_pid=str(os.getppid()),
         )
     if not connection:

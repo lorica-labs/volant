@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use anyhow::Context as _;
+
 use crate::value::{Map, Value};
 use volant_protocol::modules::short_name;
 
@@ -31,6 +33,80 @@ pub struct ModuleFacts {
     /// The deprecations ansible-core raises as it finds and builds the module, a deprecated
     /// module's routing among them, which a run that finds the module in the cache prints.
     pub deprecations: Vec<String>,
+    /// The same deprecations as a registered result holds them: ansible-core finds the module
+    /// again for each task that runs it, and registers them in that task's result.
+    pub registered: Vec<Value>,
+}
+
+/// The module's facts as the helper reports them.
+pub(crate) fn module_facts(name: &str, value: &Value) -> anyhow::Result<ModuleFacts> {
+    let field = |key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .with_context(|| format!("the python helper reported no {key} for '{name}'"))
+    };
+    Ok(ModuleFacts {
+        module_fqn: field("module_fqn")?,
+        profile: field("profile")?,
+        rlimit_nofile: value
+            .get("rlimit_nofile")
+            .and_then(Value::as_u64)
+            .with_context(|| format!("the python helper reported no rlimit_nofile for '{name}'"))?,
+        extensions: value
+            .get("extensions")
+            .and_then(Value::as_object)
+            .cloned()
+            .with_context(|| format!("the python helper reported no extensions for '{name}'"))?,
+        core: value.get("core").and_then(Value::as_bool).unwrap_or(false),
+        deprecations: value
+            .get("deprecations")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect(),
+        registered: value
+            .get("registered")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default(),
+    })
+}
+
+/// The deprecations each module of the run's union registers, by its payload key.
+static REGISTERED: std::sync::Mutex<BTreeMap<String, Vec<Value>>> =
+    std::sync::Mutex::new(BTreeMap::new());
+
+/// Keeps the deprecations the modules of `union` register, for [`add_registered`].
+pub(crate) fn note_registered(union: &Union) {
+    let mut kept = REGISTERED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    for (name, facts) in &union.modules {
+        if !facts.registered.is_empty() {
+            kept.insert(name.clone(), facts.registered.clone());
+        }
+    }
+}
+
+/// `result` with the deprecations finding `module` raised, which the run printed already.
+pub(crate) fn add_registered(result: &mut crate::value::TaskResult, module: &str) {
+    let kept = REGISTERED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(said) = kept.get(payload_key(module)) else {
+        return;
+    };
+    let list = result
+        .0
+        .entry("deprecations".into())
+        .or_insert_with(|| Value::Array(std::sync::Arc::default()));
+    if let Value::Array(list) = list {
+        std::sync::Arc::make_mut(list).splice(0..0, said.iter().cloned());
+    }
 }
 
 /// Where `setup` gets its facts: `--facts`.

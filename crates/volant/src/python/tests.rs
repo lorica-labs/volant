@@ -7,7 +7,7 @@ use super::union_build::{gathering_only, no_builder, union_from};
 use super::*;
 use crate::runtime::resolve::current;
 use crate::testing::scratch;
-use crate::value::{Map, Value};
+use crate::value::{Map, TaskResult, Value, json};
 use rstest::rstest;
 use std::collections::BTreeMap;
 use std::io::Cursor;
@@ -693,6 +693,7 @@ fn a_union_carries_the_blob_and_one_set_of_facts_per_module() {
             extensions: Map::new(),
             core: false,
             deprecations: Vec::new(),
+            registered: Vec::new(),
         }
     );
 }
@@ -1372,6 +1373,7 @@ fn a_server_is_needed_only_past_the_agents_natives() {
                     extensions: Map::new(),
                     core: true,
                     deprecations: Vec::new(),
+                    registered: Vec::new(),
                 };
                 ((*name).to_string(), facts)
             })
@@ -1425,4 +1427,41 @@ fn an_ansible_core_outside_the_pinned_series_stops_the_helper(
         Ok(_) if !refused => {}
         other => panic!("{version}: {:?}", other.err()),
     }
+}
+
+/// A module whose finding raised deprecations registers them first in each result that runs it,
+/// by the name the task wrote, short or full.
+#[test]
+fn a_module_registers_the_deprecations_its_finding_raised() {
+    let said = json!({"msg": "volant_test_old has been deprecated.", "version": "2.999"});
+    let union = Union {
+        modules: BTreeMap::from([(
+            "volant_test_old".to_string(),
+            ModuleFacts {
+                module_fqn: "ansible.modules.volant_test_old".into(),
+                profile: "legacy".into(),
+                rlimit_nofile: 0,
+                extensions: Map::new(),
+                core: true,
+                deprecations: vec!["volant_test_old has been deprecated.".into()],
+                registered: vec![said.clone()],
+            },
+        )]),
+        hash: String::new(),
+        zip_b64: String::new(),
+        refused: BTreeMap::new(),
+        natives: Natives::default(),
+    };
+    note_registered(&union);
+    let mut result = TaskResult(
+        json!({"deprecations": [{"msg": "own"}]})
+            .as_object()
+            .cloned()
+            .unwrap(),
+    );
+    add_registered(&mut result, "volant_test_old");
+    assert_eq!(result.0["deprecations"], json!([said, {"msg": "own"}]));
+    let mut other = TaskResult::default();
+    add_registered(&mut other, "ping");
+    assert!(!other.0.contains_key("deprecations"));
 }

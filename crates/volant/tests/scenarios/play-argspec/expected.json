@@ -108,5 +108,20 @@
     "code": 0,
     "stderr": "",
     "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec my play] ***************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"pre\"\n}\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"task\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec my play] ***************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"task\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': A play name is required when validate_argspec is True. Alternatively, set validate_argspec to the name of an argument spec.\n\nError processing keyword 'validate_argspec'.\nOrigin: <unknown>\n\nTrue\n\n<<< caused by >>>\n\nA play name is required when validate_argspec is True. Alternatively, set validate_argspec to the name of an argument spec.\nOrigin: <golden-tmp>/tname.yml:1:3\n\n1 - name: \"{{ who }}\"\n    ^ column 3\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'name': 'who' is undefined\nOrigin: <golden-tmp>/tname.yml:1:9\n\n1 - name: \"{{ who }}\"\n          ^ column 9\n\n",
+    "stdout": ""
   }
 ]

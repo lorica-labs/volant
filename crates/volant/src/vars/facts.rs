@@ -104,9 +104,10 @@ const RESTRICTED_FACTS: [&str; 39] = [
 /// line on the host: a host that named its own would choose the interpreter every module runs
 /// under.
 ///
-/// `ansible_no_target_syslog` and `ansible_syslog_facility` say whether and where a module logs
-/// what it ran: a host must not turn that record off or move it.
-const ENGINE_RESTRICTED_FACTS: [&str; 20] = [
+/// `ansible_no_target_syslog`, `ansible_syslog_facility` and `ansible_inject_invocation` decide
+/// where a module logs what it ran and whether it returns its arguments: no host chooses them.
+const ENGINE_RESTRICTED_FACTS: [&str; 21] = [
+    "ansible_inject_invocation",
     "ansible_interpreter_python_fallback",
     "ansible_host_key_checking",
     "ansible_python_module_rlimit_nofile",

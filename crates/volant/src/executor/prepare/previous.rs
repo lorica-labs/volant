@@ -40,7 +40,7 @@ impl Previous {
             seen: BTreeSet::new(),
         };
         let reads = !names.is_empty()
-            && (task.when.iter().any(|when| scan.reads(&braced(when)))
+            && (conditions(task).any(|text| scan.reads(&braced(text)))
                 || written(task).any(|value| scan.value(value))
                 || flags(task).any(|text| scan.reads(text))
                 || task.splats.iter().any(|(text, _, _)| scan.reads(text)));

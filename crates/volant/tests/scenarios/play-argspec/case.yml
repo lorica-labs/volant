@@ -24,3 +24,6 @@ runs:
   - args: [-i, inv.ini, ok.yml, --start-at-task, debug]
   - args: [-i, inv.ini, named.yml, -vv]
   - args: [-i, inv.ini, ok.yml, -C]
+  - args: [-i, inv.ini, tname.yml, -e, who="my play"]
+  - args: [-i, inv.ini, tname.yml, -e, 'who="{{ omit }}"']
+  - args: [-i, inv.ini, tname.yml]

@@ -1,5 +1,5 @@
 ---
-sourceHash: 48316645dc8d
+sourceHash: 03aaa698791f
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -386,6 +386,18 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="export" id="inventory-export" default="false" env="ANSIBLE_INVENTORY_EXPORT">
   让 `volant inventory` 把每个变量保留在它被设置的地方，与 `--export` 的作用相同。`--export` 只对一次运行开启它；命令行上没有任何选项能把它关掉，与 `ansible-inventory` 一样。见 [inventory 命令](/zh-cn/docs/reference/cli/inventory/)。
+</Option>
+
+## [inventory_plugins]
+
+<Option name="use_extra_vars" id="inventory-plugins-use-extra-vars" default="false" env="ANSIBLE_INVENTORY_USE_EXTRA_VARS">
+  对于没有自行设置该选项的来源，带有 `use_extra_vars` 选项的 inventory 插件是否读取 `-e` 变量。
+</Option>
+
+## [inventory_plugin_generator]
+
+<Option name="use_extra_vars" id="inventory-plugin-generator-use-extra-vars" env="ANSIBLE_GENERATOR_USE_EXTRA_VARS">
+  仅用于 `generator` 的同一设置，它先读取这里，再读取 `[inventory_plugins]` 中的设置。
 </Option>
 
 ## [inventory_plugin_script]

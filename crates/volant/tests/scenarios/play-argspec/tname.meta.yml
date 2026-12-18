@@ -1,0 +1,10 @@
+argument_specs:
+  my play:
+    short_description: d
+    options:
+      n: {type: int, required: true}
+  bad:
+    options:
+      miss: {type: int, required: true}
+      n: {type: list, elements: dict}
+  noopt: {}

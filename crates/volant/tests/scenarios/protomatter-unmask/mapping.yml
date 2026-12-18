@@ -1,0 +1,12 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - debug:
+        var: lookup("deprecates")
+      register:
+        looked: _task.result
+        plain: looked.deprecations[0].deprecator | type_debug
+        one: (looked.deprecations[0] | ansible._protomatter.unmask("PluginInfo")).deprecator | type_debug
+        listed: (looked.deprecations[0] | ansible._protomatter.unmask(["PluginInfo"])) | type_debug
+    - debug:
+        msg: "{{ [plain, one, listed] }}"

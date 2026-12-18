@@ -23,6 +23,9 @@ pub(in crate::executor) struct Shown {
     /// A file that could not be loaded: the reference prints its reason in an `[ERROR]` block,
     /// and in a loop prints no line of its own for the item.
     pub(super) load_failed: bool,
+    /// Whether that block is printed behind the `included:` line of an earlier item, see
+    /// [`super::IncludeGroup::refused`].
+    pub(super) late: bool,
     /// The statement's `ignore_errors` as `prepare` rendered it for this item, when it is a
     /// template; `None` reads the keyword as written.
     pub(super) ignored: Option<bool>,
@@ -104,7 +107,7 @@ pub(super) fn item_error(
     censored: bool,
 ) -> Option<crate::render::ErrorBlock> {
     if item.load_failed {
-        return Some(load_error(&item.result));
+        return (!item.late).then(|| load_error(&item.result));
     }
     let placed = [crate::render::CHAIN_KEY, crate::render::ERROR_KEY]
         .iter()
@@ -125,7 +128,7 @@ pub(super) fn not_loaded(result: &TaskResult) -> bool {
 /// The `[ERROR]` block of a file or a role an include could not load: its message at the place it
 /// has, or behind it the help of a file that is not there. On the run's own output, measured on
 /// ansible-core 2.22.1.
-fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
+pub(super) fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
     if [crate::render::CHAIN_KEY, crate::render::AT_KEY]
         .iter()
         .any(|key| result.0.contains_key(*key))

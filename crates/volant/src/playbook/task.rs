@@ -44,6 +44,7 @@ pub(super) fn parse_block(yaml: &Yaml) -> anyhow::Result<Block> {
         rescue: task_list(field(yaml, "rescue"), "rescue")?,
         always: task_list(field(yaml, "always"), "always")?,
         keywords,
+        origin: yaml.as_mapping().and_then(task_origin),
     })
 }
 

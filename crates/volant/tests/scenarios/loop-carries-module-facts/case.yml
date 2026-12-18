@@ -1,0 +1,4 @@
+# Each item of a module's loop reads the facts the items before it returned, under `ansible_facts`
+# and by their own name, as ansible-core 2.22's `_run_loop` lays them over the next item.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

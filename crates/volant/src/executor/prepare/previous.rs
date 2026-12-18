@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What an item of a loop reads of the items before it: the name the task registers, and `_task`.
+//! What an item of a loop reads of the items before it: the name the task registers, `_task`, and
+//! the facts the items before returned.
 //!
 //! Measured on ansible-core 2.19.12 and 2.22.1: each item's result is under the registered name
 //! when the next item renders, its `when` included, and a variable built from that name renders
@@ -23,6 +24,9 @@ pub(in crate::executor) struct Previous {
     rebuilt: crate::tags::Tagged,
     /// Whether `_task` is read, which holds the result of every item before.
     whole: bool,
+    /// Whether the task reads `ansible_facts`, which each item before may add to. A `set_fact`
+    /// or `include_vars` carries its facts its own way.
+    facts: bool,
 }
 
 impl Previous {
@@ -44,7 +48,11 @@ impl Previous {
                 || written(task).any(|value| scan.value(value))
                 || flags(task).any(|text| scan.reads(text))
                 || task.splats.iter().any(|(text, _, _)| scan.reads(text)));
-        (whole || reads).then(|| {
+        let facts = !super::carry::is_local(&task.module)
+            && (conditions(task).any(|text| text.contains("ansible_facts"))
+                || written(task)
+                    .any(|value| strings(value).iter().any(|t| t.contains("ansible_facts"))));
+        (whole || reads || facts).then(|| {
             // A name registered from `_task` renders over the items before too.
             let mut projected = task.register.projections().iter();
             let whole = whole
@@ -53,7 +61,11 @@ impl Previous {
                     text.is_some_and(|text| text.contains("loop_result"))
                 });
             let rebuilt = Carry::built_from(&names, merged);
-            Arc::new(Self { rebuilt, whole })
+            Arc::new(Self {
+                rebuilt,
+                whole,
+                facts,
+            })
         })
     }
 
@@ -69,6 +81,13 @@ impl Previous {
             for (name, template) in &self.rebuilt {
                 let tree = self.rebuilt.tree(name).cloned();
                 vars.insert_tagged(name.clone(), template.clone(), tree);
+            }
+        }
+        if self.facts {
+            for (_, result) in before {
+                if let Some(facts) = result.0.get("ansible_facts").and_then(Value::as_object) {
+                    vars.carried_facts(facts);
+                }
             }
         }
         crate::executor::run::lay_previous(vars, task, before, self.whole);
@@ -111,7 +130,7 @@ pub(in crate::executor) fn lay_received(
     let Some(previous) = items[ii].previous.clone() else {
         return;
     };
-    let from = if previous.whole {
+    let from = if previous.whole || previous.facts {
         0
     } else {
         ii.saturating_sub(1)

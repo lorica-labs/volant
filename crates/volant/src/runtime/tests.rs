@@ -41,10 +41,12 @@ fn the_libc_is_read_from_ldd_then_the_loader(
     assert_eq!(is_musl(ldd, loader), musl);
 }
 
-/// The built-in manifest pins the six triples, each with ansible-core and the host's among them.
+/// The built-in manifest pins the six triples, each with ansible-core and the host's among them,
+/// and its id reads the same from the top-level keys alone.
 #[test]
 fn the_pinned_manifest_covers_every_triple() {
     let manifest = Manifest::pinned().unwrap();
+    assert_eq!(Manifest::pinned_id().unwrap(), manifest.id());
     for triple in [
         "x86_64-unknown-linux-gnu",
         "aarch64-unknown-linux-gnu",

@@ -102,6 +102,13 @@ impl Manifest {
         )
     }
 
+    /// The [`id`](Self::id) of the manifest built into this controller, read from its top-level
+    /// keys alone. Every command asks for it to find the runtime's collections; reading the
+    /// wheels of every platform as well took milliseconds.
+    pub(crate) fn pinned_id() -> Result<String, String> {
+        id_of(PINNED)
+    }
+
     /// The SHA-256 of the manifest's text.
     pub(crate) fn digest(&self) -> &str {
         &self.digest
@@ -113,6 +120,23 @@ impl Manifest {
             .get(triple)
             .ok_or_else(|| format!("no managed Python is pinned for {triple}: {INSTEAD}"))
     }
+}
+
+/// What [`Manifest::id`] gives, from the keys before the first table and the digest of the
+/// whole text.
+fn id_of(text: &str) -> Result<String, String> {
+    let head = text.find("\n[").map_or(text, |end| &text[..=end]);
+    let doc: DocumentMut = head
+        .parse()
+        .map_err(|e: toml_edit::TomlError| format!("the runtime manifest is invalid: {e}"))?;
+    let root = doc.as_table();
+    let digest = format!("{:x}", <sha2::Sha256 as sha2::Digest>::digest(text));
+    Ok(format!(
+        "cpython-{}-ansible-core-{}-{}",
+        string(root, "", "python")?,
+        string(root, "", "ansible-core")?,
+        &digest[..8]
+    ))
 }
 
 fn read(text: &str) -> Result<Manifest, String> {

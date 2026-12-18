@@ -22,7 +22,7 @@ use crate::executor::run::async_job::{
     AgentLook, Look, Polled, announce_retry, async_dir, poll_job, polls, shown,
 };
 use crate::executor::run::channel::{AgentChannel, Relink};
-use crate::executor::run::output::TTY_KEY;
+use crate::executor::run::output::{TTY_KEY, shared_session};
 use crate::executor::run::retry::{Attempt, Retry, RetryLine, judge_attempt};
 
 /// What starting an action plugin reads besides the item it runs and the warnings it raises.
@@ -401,6 +401,7 @@ pub(in crate::executor) fn protocol_task(
     if short_name(&task.module) == "raw" {
         args.insert(TTY_KEY.into(), Value::Bool(true));
     }
+    shared_session(&mut args, &item.vars);
     // What the reference's `async_status` action plugin adds, whatever the task wrote there.
     if short_name(&task.module) == "async_status" {
         args.insert("_async_dir".into(), Value::from(async_dir(&item.vars)));

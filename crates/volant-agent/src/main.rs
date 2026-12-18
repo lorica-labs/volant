@@ -24,6 +24,16 @@ use volant_protocol::frame::write_frame;
 use volant_protocol::{FromAgent, LogLevel, PROTOCOL_VERSION, ToAgent};
 
 fn main() {
+    // SIGUSR1 changes nothing, as for the controller; a handler rather than `SIG_IGN`, which the
+    // commands the agent starts would inherit.
+    #[cfg(unix)]
+    {
+        extern "C" fn nothing(_: libc::c_int) {}
+        // SAFETY: the handler does nothing, which is async-signal-safe.
+        unsafe {
+            libc::signal(libc::SIGUSR1, nothing as *const () as libc::sighandler_t);
+        }
+    }
     let mut args = std::env::args().skip(1).peekable();
     // The options a local host's agent starts with, in any order, before anything else.
     while let Some(option) = args.next_if(|a| a == "--remote-tmp" || a == "--open-files") {

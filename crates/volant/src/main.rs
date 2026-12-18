@@ -122,6 +122,8 @@ fn parse() -> Cli {
 }
 
 fn main() {
+    #[cfg(unix)]
+    volant::cli::shrug_usr1();
     volant::askpass::answer_if_asked();
     #[cfg(windows)]
     volant::transport::serve_keeper_if_asked();

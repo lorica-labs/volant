@@ -15,7 +15,10 @@
 //!
 //! Known limits: dnf plugins that change repositories or excludes at run time are not modelled;
 //! with several cache directories for one repository the native hands back; the bindings check
-//! looks at `/usr/lib/python3*` only.
+//! looks at `/usr/lib/python3*` only. The cache directory of a repository is taken by its name
+//! and not by the hash of its URL: after a change of `$releasever` or of a URL that leaves the
+//! `.repo` file's modification time alone, the module would fetch into a new directory, and
+//! the native answers from the old one while it is fresh.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;

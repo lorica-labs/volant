@@ -23,6 +23,7 @@ const STUB_RPM: &str = r#"rc=0
 for a in "$@"; do
   case "$a" in
     bash|coreutils|python3.11) echo "$a" ;;
+    bash-5.1) echo bash ;;
     -q|--qf|--|'%{NAME}\n') ;;
     *) echo "package $a is not installed"; rc=$((rc + 1)) ;;
   esac
@@ -40,11 +41,10 @@ impl Host {
         let fake = FakeRoot::new(&format!("dnf-{name}"));
         fake.write("/usr/lib/python3.9/site-packages/dnf/__init__.py", "")
             .write("/etc/dnf/dnf.conf", "[main]\ngpgcheck=1\n# a comment\n")
-            .write(REPO, "[baseos]\nname=Base\nenabled=1\n")
             .write(PRIMARY, "")
             .script(RPM, STUB_RPM);
         let host = Host { fake };
-        host.age(REPO, 1_000_000);
+        host.write(REPO, "[baseos]\nname=Base\nenabled=1\n");
         host.age(PRIMARY, 86_400);
         host
     }
@@ -53,8 +53,13 @@ impl Host {
         self.fake.0.join(path.trim_start_matches('/'))
     }
 
+    /// A configuration file is written as an old one, so that a row that rewrites it does not
+    /// also make it newer than the metadata.
     fn write(&self, path: &str, content: &str) {
         self.fake.write(path, content);
+        if path.starts_with("/etc/") {
+            self.age(path, 1_000_000);
+        }
     }
 
     /// The file was last modified `seconds` before `NOW` (a negative number: after).
@@ -139,6 +144,17 @@ pub(in crate::natives) fn secret_probes() -> Vec<crate::natives::tests::Probe> {
 #[case::metadata_from_the_future(json!({"name": "bash"}), |host: &Host| {
     host.age(PRIMARY, -5_000);
 })]
+#[case::metadata_just_inside_the_margin(json!({"name": "bash"}), |host: &Host| {
+    host.age(PRIMARY, 172_800 - 300);
+})]
+#[case::empty_excludepkgs(json!({"name": "bash"}), |host: &Host| {
+    host.write("/etc/dnf/dnf.conf", "[main]\nexcludepkgs=\n");
+})]
+#[case::cache_of_a_longer_id_beside_it(json!({"name": "bash"}), |host: &Host| {
+    host.write("/var/cache/dnf/baseos-extra-0123456789abcdef/repodata/x-primary.xml", "");
+    host.write("/var/cache/dnf/baseos-0123456789ABCDEF/repodata/x-primary.xml", "");
+    host.write("/var/cache/dnf/baseos-0123456789abcde/repodata/x-primary.xml", "");
+})]
 #[case::continuation_and_spacing(json!({"name": "bash"}), |host: &Host| {
     host.write(REPO, "[baseos]\nname = Base\n  OS\n; note\nenabled=TRUE\nmetadata_expire = 7d\n");
 })]
@@ -166,7 +182,7 @@ fn a_converged_host_is_answered_like_the_reference(#[case] args: Value, #[case] 
 #[case::glob(json!({"name": "bas*"}), 0, |_: &Host| {}, "exact package name")]
 #[case::group(json!({"name": "@core"}), 0, |_: &Host| {}, "exact package name")]
 #[case::arch(json!({"name": "bash.x86_64"}), 0, |_: &Host| {}, "exact package name")]
-#[case::version(json!({"name": "bash-5.1"}), 0, |_: &Host| {}, "exited with status 1")]
+#[case::version(json!({"name": "bash-5.1"}), 0, |_: &Host| {}, "other than the ones asked")]
 #[case::space(json!({"name": "bash, coreutils"}), 0, |_: &Host| {}, "exact package name")]
 #[case::not_root(json!({"name": "bash"}), 1000, |_: &Host| {}, "does not run as root")]
 #[case::lock(json!({"name": "bash"}), 0, |host: &Host| {
@@ -178,9 +194,24 @@ fn a_converged_host_is_answered_like_the_reference(#[case] args: Value, #[case] 
 #[case::excludepkgs(json!({"name": "bash"}), 0, |host: &Host| {
     host.write("/etc/dnf/dnf.conf", "[main]\nexcludepkgs=kernel*\n");
 }, "excludepkgs")]
+#[case::exclude(json!({"name": "bash"}), 0, |host: &Host| {
+    host.write("/etc/dnf/dnf.conf", "[main]\nexclude=kernel*\n");
+}, "exclude")]
+#[case::includepkgs(json!({"name": "bash"}), 0, |host: &Host| {
+    host.write("/etc/dnf/dnf.conf", "[main]\nincludepkgs=bash\n");
+}, "includepkgs")]
 #[case::cachedir(json!({"name": "bash"}), 0, |host: &Host| {
     host.write("/etc/dnf/dnf.conf", "[main]\ncachedir=/tmp/x\n");
 }, "cachedir")]
+#[case::reposdir(json!({"name": "bash"}), 0, |host: &Host| {
+    host.write("/etc/dnf/dnf.conf", "[main]\nreposdir=/tmp/x\n");
+}, "reposdir")]
+#[case::installroot(json!({"name": "bash"}), 0, |host: &Host| {
+    host.write("/etc/dnf/dnf.conf", "[main]\ninstallroot=/tmp/x\n");
+}, "installroot")]
+#[case::cacheonly(json!({"name": "bash"}), 0, |host: &Host| {
+    host.write("/etc/dnf/dnf.conf", "[main]\ncacheonly=1\n");
+}, "cacheonly")]
 #[case::repository_in_dnf_conf(json!({"name": "bash"}), 0, |host: &Host| {
     host.write("/etc/dnf/dnf.conf", "[main]\n[extra]\nbaseurl=x\n");
 }, "section other than main")]
@@ -217,9 +248,16 @@ fn a_converged_host_is_answered_like_the_reference(#[case] args: Value, #[case] 
 #[case::no_cache_directory(json!({"name": "bash"}), 0, |host: &Host| {
     std::fs::remove_dir_all(host.path(CACHED)).unwrap();
 }, "no cache directory")]
+#[case::only_the_cache_of_a_longer_id(json!({"name": "bash"}), 0, |host: &Host| {
+    std::fs::rename(
+        host.path(CACHED),
+        host.path("/var/cache/dnf/baseos-extra-0123456789abcdef"),
+    )
+    .unwrap();
+}, "no cache directory")]
 #[case::two_cache_directories(json!({"name": "bash"}), 0, |host: &Host| {
     host.write("/var/cache/dnf/baseos-fedcba9876543210/repodata/x-primary.xml", "");
-}, "several")]
+}, "several cache directories")]
 #[case::no_primary(json!({"name": "bash"}), 0, |host: &Host| {
     std::fs::remove_file(host.path(PRIMARY)).unwrap();
 }, "no primary.xml")]

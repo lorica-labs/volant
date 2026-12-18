@@ -262,9 +262,12 @@ fn is_cache_of(name: &str, id: &str) -> bool {
 pub(super) fn check_fresh(root: &Root, cache: &[String], now: SystemTime) -> Result<(), String> {
     for repo in repos(root)?.into_iter().filter(|repo| repo.enabled) {
         let mut dirs = cache.iter().filter(|name| is_cache_of(name, &repo.id));
-        let (Some(dir), None) = (dirs.next(), dirs.next()) else {
-            return Err("an enabled repository has no cache directory, or several".into());
+        let Some(dir) = dirs.next() else {
+            return Err("an enabled repository has no cache directory".into());
         };
+        if dirs.next().is_some() {
+            return Err("an enabled repository has several cache directories".into());
+        }
         let repodata = root.path(&format!("{CACHE}/{dir}/repodata"));
         let mut primary = std::fs::read_dir(&repodata)
             .map_err(|error| {

@@ -44,6 +44,7 @@ pub(in crate::executor::run) fn validate_argument_spec(item: &Item) -> TaskResul
         params.extend(Map::clone(provided));
     }
     let errors = validate(&spec, &mut params);
+    register_no_log(&spec, &params);
     let context = item
         .args
         .get("validate_args_context")
@@ -105,6 +106,31 @@ pub(super) fn validate(spec: &Params, params: &mut Params) -> Vec<String> {
         ));
     }
     errors
+}
+
+/// `_list_no_log_values` once the defaults are in: the values of every `no_log` option, sub-options
+/// included, are masked from then on, as ansible-core 2.22 registers them.
+fn register_no_log(spec: &Params, params: &Params) {
+    for (name, option) in spec {
+        let Some(value) = params.get(name) else {
+            continue;
+        };
+        if option.get("no_log").is_some_and(truthy) && truthy(value) {
+            crate::secrets::register_scalars(&json!([value]));
+        }
+        let Some(Value::Object(sub_spec)) = option.get("options") else {
+            continue;
+        };
+        let items = match value {
+            Value::Array(items) => items.iter().collect(),
+            other => vec![other],
+        };
+        for item in items {
+            if let Value::Object(sub) = item {
+                register_no_log(sub_spec, sub);
+            }
+        }
+    }
 }
 
 /// What `msg` says inside a sub-option, as `check_*` and the choice check write it.

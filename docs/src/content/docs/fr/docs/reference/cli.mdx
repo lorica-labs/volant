@@ -1,5 +1,5 @@
 ---
-sourceHash: 1413bdf48e2c
+sourceHash: 170866426139
 title: Ligne de commande
 description: Chaque commande et option que Volant accepte, regroupées selon ce qu'elles changent, et les options d'ansible-playbook qu'il n'a pas encore.
 ---
@@ -184,7 +184,7 @@ Ces options lisent les playbooks puis s'arrêtent. Elles ne se connectent jamais
 </Option>
 
 <Option name="-v" id="verbose">
-  Affiche aussi les résultats de module pour les tâches réussies. Répétable, comme le `-vvv` d'Ansible. Un résultat ne porte la clé `invocation`, les arguments que le module a reçus, à aucun niveau : ansible-core 2.22 ne l'ajoute plus par défaut. À `-vvvv`, l'exécution affiche aussi chaque option qu'elle a reçue, les plugins qu'elle charge et les commandes `ssh` qu'elle lance.
+  Affiche aussi les résultats de module pour les tâches réussies. Répétable, comme le `-vvv` d'Ansible. Un résultat porte la clé `invocation`, les arguments que le module a reçus, seulement avec [`inject_invocation`](/fr/docs/reference/configuration/#defaults-inject-invocation), et l'affiche à partir de `-vvv`, comme ansible-core 2.22. À `-vvvv`, l'exécution affiche aussi chaque option qu'elle a reçue, les plugins qu'elle charge et les commandes `ssh` qu'elle lance.
 </Option>
 
 <Option name="--no-color" config="[defaults] nocolor" env="ANSIBLE_NOCOLOR">

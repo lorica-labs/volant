@@ -38,6 +38,25 @@ fn origin_line(origin: &crate::playbook::Origin) -> String {
     }
 }
 
+/// The files whose text no message may show: ansible-core loads them with `show_content=False`.
+static REDACTED: std::sync::RwLock<std::collections::BTreeSet<String>> =
+    std::sync::RwLock::new(std::collections::BTreeSet::new());
+
+/// Keeps the text of the file `path` out of every excerpt.
+pub(crate) fn redact_source(path: &str) {
+    let mut paths = REDACTED
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    paths.insert(path.to_string());
+}
+
+fn is_redacted(path: &str) -> bool {
+    let paths = REDACTED
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    paths.contains(path)
+}
+
 pub(super) fn annotated_lines(origin: &crate::playbook::Origin) -> Vec<String> {
     const CONTEXT: usize = 2;
     const WIDTH: usize = 120;
@@ -45,6 +64,9 @@ pub(super) fn annotated_lines(origin: &crate::playbook::Origin) -> Vec<String> {
     let target = origin.line;
     if target < 1 {
         return Vec::new();
+    }
+    if is_redacted(&origin.path) {
+        return vec!["(source not shown: content redacted)".to_string()];
     }
     let start = (target - 1).saturating_sub(CONTEXT);
     // The name of what Python's `open()` and read raise, which the reference prints.

@@ -34,6 +34,7 @@ pub use entry::load;
 #[cfg(all(test, windows))]
 pub use entry::unchanged;
 pub use entry::{open, sources_from, store};
+pub(crate) use key::expanded;
 pub use key::{cache_dir, located};
 #[cfg(test)]
 pub use key::{interpreter_without_running, key};

@@ -44,12 +44,10 @@ const FIELDS: &[&str] = &[
     "ansible_index_var",
 ];
 
-/// Marks a result a module sent as one the controller parsed, and takes its `invocation` off:
-/// ansible-core 2.22 injects one only under `INJECT_INVOCATION`, off by default. A module that
+/// Marks a result a module sent as one the controller parsed. A module that
 /// wrote something other than its result is reported with its output (`module_stdout`) and is
 /// not parsed, and `raw` runs no module at all.
 pub(super) fn mark_parsed(result: &mut TaskResult, module: &str) {
-    result.0.swap_remove("invocation");
     if volant_protocol::modules::short_name(module) == "raw" {
         return;
     }

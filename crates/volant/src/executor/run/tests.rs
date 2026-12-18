@@ -4220,7 +4220,7 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
     let seen =
         |store: &mut VarStore| store.for_host("h1", &crate::vars::Scope::default())["w"].clone();
     let mut results = vec![(None, warned())];
-    let warnings = take_warnings(&mut results);
+    let warnings = take_warnings(&mut results, false);
     record_registered(&mut store, &t, &["h1".to_string()], &results, &warnings);
     assert_eq!(
         seen(&mut store),
@@ -4233,7 +4233,7 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
 
     t.loop_items = Some(json!([1, 2]));
     let mut results = vec![(Some(json!(1)), warned()), (Some(json!(2)), warned())];
-    let warnings = take_warnings(&mut results);
+    let warnings = take_warnings(&mut results, false);
     record_registered(&mut store, &t, &["h1".to_string()], &results, &warnings);
     let w = seen(&mut store);
     assert_eq!(

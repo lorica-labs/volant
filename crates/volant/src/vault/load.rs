@@ -64,7 +64,7 @@ pub fn normalize(path: &Path) -> PathBuf {
 
 /// The reference's `is_executable`: any execute bit in the mode, whoever the caller is.
 #[cfg(unix)]
-fn is_executable(path: &Path) -> bool {
+pub(crate) fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt as _;
     path.metadata()
         .is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
@@ -72,12 +72,12 @@ fn is_executable(path: &Path) -> bool {
 
 /// On Windows, a file that starts with an interpreter line, run in WSL.
 #[cfg(not(unix))]
-fn is_executable(path: &Path) -> bool {
+pub(crate) fn is_executable(path: &Path) -> bool {
     crate::wsl::starts_with_interpreter(path)
 }
 
 /// The exit status as the reference prints it: the code, or minus the signal.
-fn exit_number(status: std::process::ExitStatus) -> i32 {
+pub(crate) fn exit_number(status: std::process::ExitStatus) -> i32 {
     #[cfg(unix)]
     {
         use std::os::unix::process::ExitStatusExt as _;

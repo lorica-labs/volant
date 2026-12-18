@@ -1,5 +1,5 @@
 ---
-sourceHash: 1413bdf48e2c
+sourceHash: 170866426139
 title: 命令行
 description: Volant 接受的每个命令和选项，按作用分组，以及它暂时还没有的 ansible-playbook 选项。
 ---
@@ -184,7 +184,7 @@ volant --version
 </Option>
 
 <Option name="-v" id="verbose">
-  对成功的 task 也显示模块结果。可以重复使用，就像 Ansible 的 `-vvv`。结果在任何级别都不带 `invocation` 键（模块收到的参数）：ansible-core 2.22 默认不再添加它。在 `-vvvv` 下，运行还会打印它收到的每个选项、它加载的插件，以及它运行的 `ssh` 命令。
+  对成功的 task 也显示模块结果。可以重复使用，就像 Ansible 的 `-vvv`。只有在 [`inject_invocation`](/zh-cn/docs/reference/configuration/#defaults-inject-invocation) 下，结果才带 `invocation` 键（模块收到的参数），并从 `-vvv` 起显示它，与 ansible-core 2.22 相同。在 `-vvvv` 下，运行还会打印它收到的每个选项、它加载的插件，以及它运行的 `ssh` 命令。
 </Option>
 
 <Option name="--no-color" config="[defaults] nocolor" env="ANSIBLE_NOCOLOR">

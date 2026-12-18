@@ -144,7 +144,11 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
-  Which events show a traceback, as a comma-separated list. With `error` or `always`, a failed Python action plugin that gathers errors, such as `gather_facts` running its fact modules, shows its traceback and those of its modules, and registers it as `exception`. Every other failure keeps `(traceback unavailable)`.
+  Which events show a traceback, as a comma-separated list of `error`, `warning`, `deprecated`, `always` and `never`. A warning or a deprecation that a Python module sends is shown with the module's traceback. With `error` or `always`, a failed Python action plugin that gathers errors, such as `gather_facts` running its fact modules, shows its traceback and those of its modules, and registers it as `exception`. Every other failure keeps `(traceback unavailable)`.
+</Option>
+
+<Option name="inject_invocation" id="defaults-inject-invocation" default="false" env="ANSIBLE_INJECT_INVOCATION">
+  Add `invocation`, the arguments the module received, to every module result, as ansible-core 2.21 and later do. The host variable `ansible_inject_invocation` sets it for one host. While it is on, a module with a native version runs its Python module, which words the arguments the same way.
 </Option>
 
 <Option name="deprecation_warnings" id="defaults-deprecation-warnings" default="true" env="ANSIBLE_DEPRECATION_WARNINGS">

@@ -288,13 +288,12 @@ fn over(task: &PlayTask, results: &[(Option<Value>, TaskResult)], is_loop: bool)
     Value::from(held)
 }
 
-/// `whole` as it is registered: without `invocation`, and with the warnings of every result.
+/// `whole` as it is registered, with the warnings of every result.
 fn gathered(whole: Value, results: &[(Option<Value>, TaskResult)]) -> Value {
     let Value::Object(map) = whole else {
         return whole;
     };
     let mut map = std::sync::Arc::unwrap_or_clone(map);
-    map.swap_remove("invocation");
     let warnings: Vec<String> = results
         .iter()
         .filter_map(|(_, r)| r.0.get("warnings")?.as_array())

@@ -1,5 +1,5 @@
 ---
-sourceHash: 3d4906f58c11
+sourceHash: 946227ca345e
 title: Vault
 description: Comment Volant lit les données d'Ansible Vault, d'où il tire les mots de passe, et pourquoi ils ne quittent jamais le processus du contrôleur.
 ---
@@ -46,7 +46,9 @@ Ces valeurs sont des secrets :
 - le texte d'une valeur `!vault` une fois déchiffrée, et chaque chaîne et chaque nombre d'un fichier chiffré (fichiers de variables, `include_vars`, fichiers de tâches) ;
 - les mots de passe du vault, les mots de passe de connexion et d'élévation (`-k`, `-K`, `ansible_password`, `ansible_become_password`), la réponse à un `vars_prompt` privé et à un `pause` avec `echo: false` ;
 - la valeur passée au filtre `register_secret`, le secret et le texte des filtres `vault` et `unvault`, et ce que renvoient les lookups `unvault` et `password` ;
-- la valeur d'une option de module marquée `no_log`, une fois le module exécuté. Le résultat garde cette valeur.
+- la valeur d'une option de module marquée `no_log`, une fois le module exécuté. Le résultat garde cette valeur ;
+- la valeur d'une option marquée `no_log` dans le `meta/argument_specs.yml` d'un rôle, une fois les arguments du rôle vérifiés ;
+- chaque chaîne sous `secrets` dans les fichiers que liste `_ANSIBLE_SECRETS_INPUT_FILES`, séparés par des virgules. Un fichier contient `{version: 1, secrets: [...]}` en YAML ou en JSON ; un fichier exécutable est lancé et sa sortie lue à sa place. `volant playbook`, `volant adhoc` et `volant console` les lisent avant d'afficher quoi que ce soit, et un fichier qu'ils ne peuvent pas lire arrête l'exécution avec l'erreur d'ansible-core, qui ne montre jamais de valeur.
 
 Le filtre `mask_secrets` masque les secrets d'un texte construit à la main : `{{ message | mask_secrets }}`, ou `mask_secrets(mask_placeholder='***')` pour un autre texte de remplacement.
 

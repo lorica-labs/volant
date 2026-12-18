@@ -1,5 +1,5 @@
 ---
-sourceHash: 1413bdf48e2c
+sourceHash: 170866426139
 title: Kommandozeile
 description: Jeder Befehl und jede Option, die Volant akzeptiert, nach ihrer Wirkung gruppiert, sowie die ansible-playbook-Optionen, die es noch nicht gibt.
 ---
@@ -184,7 +184,7 @@ Diese Optionen lesen die Playbooks und halten an. Sie verbinden sich nie mit ein
 </Option>
 
 <Option name="-v" id="verbose">
-  Zeigt auch bei erfolgreichen Tasks die Modulergebnisse. Wiederholbar, wie `-vvv` bei Ansible. Ein Ergebnis hat auf keiner Stufe einen Schlüssel `invocation` mit den Argumenten, die das Modul erhalten hat: ansible-core 2.22 fügt ihn standardmäßig nicht mehr hinzu. Bei `-vvvv` gibt der Lauf zusätzlich jede Option aus, die er erhalten hat, die Plugins, die er lädt, und die `ssh`-Befehle, die er ausführt.
+  Zeigt auch bei erfolgreichen Tasks die Modulergebnisse. Wiederholbar, wie `-vvv` bei Ansible. Ein Ergebnis hat den Schlüssel `invocation` mit den Argumenten, die das Modul erhalten hat, nur unter [`inject_invocation`](/de/docs/reference/configuration/#defaults-inject-invocation) und zeigt ihn ab `-vvv`, wie ansible-core 2.22. Bei `-vvvv` gibt der Lauf zusätzlich jede Option aus, die er erhalten hat, die Plugins, die er lädt, und die `ssh`-Befehle, die er ausführt.
 </Option>
 
 <Option name="--no-color" config="[defaults] nocolor" env="ANSIBLE_NOCOLOR">

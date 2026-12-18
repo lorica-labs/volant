@@ -45,7 +45,9 @@ These values are secrets:
 - the text of a `!vault` value once it is decrypted, and every string and number of a vaulted file (vars files, `include_vars`, tasks files);
 - the vault passwords, the connection and escalation passwords (`-k`, `-K`, `ansible_password`, `ansible_become_password`), the answer to a private `vars_prompt` and to a `pause` with `echo: false`;
 - the value given to the `register_secret` filter, the secret and the text of the `vault` and `unvault` filters, and what the `unvault` and `password` lookups return;
-- the value of a module option marked `no_log`, once the module has run. The result keeps that value.
+- the value of a module option marked `no_log`, once the module has run. The result keeps that value;
+- the value of an option marked `no_log` in a role's `meta/argument_specs.yml`, once the role's arguments are checked;
+- each string under `secrets` in the files that `_ANSIBLE_SECRETS_INPUT_FILES` lists, separated by commas. A file holds `{version: 1, secrets: [...]}` in YAML or JSON, and an executable file is run and its output read instead. `volant playbook`, `volant adhoc` and `volant console` read them before they print anything, and a file they cannot read ends the run with ansible-core's error, which never shows a value.
 
 The `mask_secrets` filter masks the secrets in a text built by hand: `{{ message | mask_secrets }}`, or `mask_secrets(mask_placeholder='***')` for another placeholder.
 

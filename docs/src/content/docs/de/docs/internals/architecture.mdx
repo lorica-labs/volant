@@ -1,5 +1,5 @@
 ---
-sourceHash: dc5ebe3a533a
+sourceHash: 7c981be67142
 title: Architektur
 description: Der Controller, der Agent und das Protokoll zwischen beiden, und wie ein Lauf durch alle drei fließt.
 ---
@@ -46,7 +46,7 @@ Alle `ssh`-Aufrufe für einen Inventory-Host teilen sich eine OpenSSH-Verbindung
 
 ## Der Agent
 
-Der Agent, `crates/volant-agent`, ist eine statische Binärdatei, die einmal pro Host hochgeladen und im Cache gehalten wird. Sein Release-Archiv ist etwa 1,2 MB groß. Er empfängt Batches von Tasks, führt sie aus und streamt die Ergebnisse zurück, sobald sie fertig sind. `command`, `shell` und `raw` führt er selbst aus. Er bringt außerdem native Versionen von `setup`, `stat`, `file`, `apt`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` und `group` mit, die einen Task beantworten, wenn seine Argumente es erlauben, und ihn sonst zurückgeben. Alles andere führt der warme Python-Server aus, siehe [Native Module](/de/docs/internals/python/#native-module). Für Tasks mit `async` startet er außerdem Hintergrundjobs, und `async_status` liest sie zurück. Mit `ansible_connection: local` ist der Agent ein Kindprozess des Controllers, und es läuft kein `ssh`. Er weiß nichts über Playbooks, Variablen oder Rechteausweitung.
+Der Agent, `crates/volant-agent`, ist eine statische Binärdatei, die einmal pro Host hochgeladen und im Cache gehalten wird. Sein Release-Archiv ist etwa 1,2 MB groß. Er empfängt Batches von Tasks, führt sie aus und streamt die Ergebnisse zurück, sobald sie fertig sind. `command`, `shell` und `raw` führt er selbst aus. Er bringt außerdem native Versionen von `setup`, `stat`, `file`, `apt`, `dnf`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` und `group` mit, die einen Task beantworten, wenn seine Argumente es erlauben, und ihn sonst zurückgeben. Alles andere führt der warme Python-Server aus, siehe [Native Module](/de/docs/internals/python/#native-module). Für Tasks mit `async` startet er außerdem Hintergrundjobs, und `async_status` liest sie zurück. Mit `ansible_connection: local` ist der Agent ein Kindprozess des Controllers, und es läuft kein `ssh`. Er weiß nichts über Playbooks, Variablen oder Rechteausweitung.
 
 ## Das Protokoll
 

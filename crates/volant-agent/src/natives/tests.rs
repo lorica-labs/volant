@@ -29,6 +29,7 @@ fn every_candidate_has_a_native_and_every_native_is_a_candidate() {
 #[case::lineinfile("lineinfile", true)]
 #[case::systemd("systemd", true)]
 #[case::apt("apt", true)]
+#[case::dnf("dnf", false)]
 #[case::user("user", true)]
 #[case::group("group", true)]
 fn a_native_that_changes_the_host_hands_back_under_check_and_diff(
@@ -36,7 +37,7 @@ fn a_native_that_changes_the_host_hands_back_under_check_and_diff(
     #[case] hands_back: bool,
 ) {
     // The rows, plus `systemd_service`, which is `systemd` under another name.
-    assert_eq!(NATIVE_CANDIDATES.len(), 11 + 1, "a candidate has no row");
+    assert_eq!(NATIVE_CANDIDATES.len(), 12 + 1, "a candidate has no row");
     let Some(native) = find(name) else {
         // Not built on this platform.
         return;
@@ -170,6 +171,12 @@ fn a_hand_back_reason_never_quotes_an_argument_value() {
             json!({"name": "K3S0SECRET0Q*.service", "state": "started"}),
             "K3S0SECRET0Q",
         ),
+        ("dnf", json!({"name": "k3s0secret0r*"}), "k3s0secret0r"),
+        (
+            "dnf",
+            json!({"name": "bash", "state": "k3s0secret0s"}),
+            "k3s0secret0s",
+        ),
         (
             "setup",
             json!({"gather_subset": ["k3s0secret0k"]}),
@@ -194,6 +201,7 @@ fn a_hand_back_reason_never_quotes_an_argument_value() {
         .collect();
     // Natives that read the value from a host file or a command's output, on a fake host.
     probes.extend(apt::tests::secret_probes());
+    probes.extend(dnf::tests::secret_probes());
     probes.extend(package_facts::secret_probes());
     probes.extend(service_facts::secret_probes());
 

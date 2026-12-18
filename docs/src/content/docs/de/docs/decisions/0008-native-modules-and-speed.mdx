@@ -1,5 +1,5 @@
 ---
-sourceHash: e61565118f58
+sourceHash: 83e4c8e0928b
 title: "Native Module mit Python-Fallback und die übrigen Geschwindigkeitsentscheidungen"
 description: "Entscheidungsdokument 0008."
 sidebar:
@@ -27,7 +27,7 @@ Dasselbe Profil des Playbooks k3s-ansible ergab zusätzlich `service_facts` (3,3
 
 ## Entscheidung
 
-Gängige Module laufen nativ im Agent, mit einem Fallback auf Python. `setup`, `stat`, `file`, `apt`, `systemd` (und `systemd_service`), `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` und `group` haben eine Rust-Version im Agent. Ein natives Modul bekommt die Argumente, die das Python-Modul bekommen hätte. Es antwortet mit dem Ergebnis des Referenzmoduls, wenn diese Argumente in dem liegen, was es implementiert, und gibt den Task sonst an das Python-Modul zurück. Es entscheidet lesend und handelt erst dann, sodass eine Rückgabe immer kommt, bevor sich auf dem Host etwas geändert hat. Sein Ergebnis gelangt über denselben Pfad in den Controller wie das eines Python-Moduls, als nicht vertrauenswürdige Daten.
+Gängige Module laufen nativ im Agent, mit einem Fallback auf Python. `setup`, `stat`, `file`, `apt`, `dnf`, `systemd` (und `systemd_service`), `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` und `group` haben eine Rust-Version im Agent. Ein natives Modul bekommt die Argumente, die das Python-Modul bekommen hätte. Es antwortet mit dem Ergebnis des Referenzmoduls, wenn diese Argumente in dem liegen, was es implementiert, und gibt den Task sonst an das Python-Modul zurück. Es entscheidet lesend und handelt erst dann, sodass eine Rückgabe immer kommt, bevor sich auf dem Host etwas geändert hat. Sein Ergebnis gelangt über denselben Pfad in den Controller wie das eines Python-Moduls, als nicht vertrauenswürdige Daten.
 
 Der Golden-Vergleich ist das Tor: Ein natives Modul wird nur in der Änderung eingeschaltet, in der seine Antworten Schlüssel für Schlüssel mit der Referenz übereinstimmen, `changed`, `diff` und `invocation` eingeschlossen, in jedem Fall, den der Golden aufzeichnet. Derselbe Test prüft, welchen Pfad jeder Fall genommen hat, sodass ein natives Modul, das außerhalb seiner Teilmenge geantwortet hat, oder eines, das jeden Fall zurückgegeben hat, ihn nicht besteht.
 

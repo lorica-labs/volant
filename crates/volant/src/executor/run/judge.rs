@@ -104,14 +104,8 @@ pub(super) fn apply_conditions(
     {
         return result;
     }
-    let vars = condition_vars(
-        task,
-        item,
-        &result,
-        templar,
-        &[&task.changed_when, &task.failed_when],
-    );
     if !task.changed_when.is_empty() {
+        let vars = condition_vars(task, item, &result, templar, &[&task.changed_when]);
         match all_hold(&task.changed_when, &vars, templar) {
             Ok(changed) => {
                 result.0.insert("changed".into(), json!(changed));
@@ -125,6 +119,8 @@ pub(super) fn apply_conditions(
         };
     }
     if !task.failed_when.is_empty() {
+        // Read as `changed_when` left the result.
+        let vars = condition_vars(task, item, &result, templar, &[&task.failed_when]);
         // ansible-core 2.22 sets the module's `exception` aside whatever the condition says, and
         // a condition that holds raises one of its own. An action that returned a failure has one
         // too.

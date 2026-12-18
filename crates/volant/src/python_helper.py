@@ -2466,7 +2466,10 @@ def run_action(ident, request):
                         # key only this helper may set, which the plugin's own data cannot carry.
                         for key in [key for key in result if str(key).startswith("_volant_")]:
                             del result[key]
-                        result.setdefault("changed", False)
+                        if "changed" not in result:
+                            # Marked, for the controller to put `failed` in front of it.
+                            result["_volant_module_end"] = True
+                            result["changed"] = False
                         result_compat(result, warning_ctx)
                         if result.get("unreachable") is True and not result.get("failed"):
                             # Returned rather than raised: no error block, and `failed` registered.

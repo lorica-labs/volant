@@ -44,8 +44,9 @@ pub(crate) const DEPRECATION_TEXT: &str = "_volant_deprecation_text";
 /// module result that lacks them, so a Python module's result has them there; here the agent
 /// writes them for `command` and `raw` alone, and every result an agent sends passes through
 /// [`super::batch::run_agent_batch`], plugin sub-tasks included.
-/// A result a host sent, without the keys only the controller may set: every `_volant_` key,
-/// which the renderer reads (an error chain names files on the controller), and every
+/// A result a host sent, without the keys only the controller may set: every `_volant_` key but
+/// the agent's [`volant_protocol::MODULE_END`], which only orders keys, as the renderer reads the
+/// others (an error chain names files on the controller), and every
 /// `_ansible_` key but `_ansible_parsed`, as the reference's `remove_internal_keys` drops them
 /// from a module's return. Measured on ansible-core 2.19.12: a module returning
 /// `_ansible_verbose_always` gets a warning and its result printed on one line.
@@ -55,7 +56,8 @@ pub(crate) const DEPRECATION_TEXT: &str = "_volant_deprecation_text";
 /// one it found after this.
 pub(crate) fn drop_internal_keys(result: &mut TaskResult) {
     result.0.retain(|key, _| {
-        !key.starts_with("_volant_") && (!key.starts_with("_ansible_") || key == "_ansible_parsed")
+        (!key.starts_with("_volant_") || key == volant_protocol::MODULE_END)
+            && (!key.starts_with("_ansible_") || key == "_ansible_parsed")
     });
     if let Some(Value::Object(facts)) = result.0.get_mut("ansible_facts") {
         Arc::make_mut(facts).retain(|key, _| {
@@ -131,7 +133,7 @@ pub(super) fn add_output_lines(result: &mut TaskResult) {
 /// does a failed `raw`, which never goes through `_parse_returned_data`: `TaskExecutor._execute`
 /// normalises every task's final result the same way (`maybe_raise_on_result`).
 pub(super) fn summarise_exception(result: &mut TaskResult) {
-    let sent = result.0.swap_remove("exception");
+    let sent = result.0.shift_remove("exception");
     let traceback = sent
         .clone()
         .filter(|sent| !python_falsy(sent) && sent.is_string())

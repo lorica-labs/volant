@@ -307,7 +307,7 @@ pub(in crate::executor) fn judge_attempt(
     // The item's label is rendered once its last attempt is in, as `finish` does it.
     match attempt_verdict(task, item, raw, attempt, retry, templar) {
         Attempt::Done(mut r) => {
-            r.0.swap_remove(crate::shadow::replay::FINAL);
+            r.0.shift_remove(crate::shadow::replay::FINAL);
             if let Some(message) = &item.label_error {
                 crate::executor::prepare::label_failed(message, &mut r);
             }
@@ -317,7 +317,7 @@ pub(in crate::executor) fn judge_attempt(
             Attempt::Done(r)
         }
         Attempt::Again(left, mut r) => {
-            r.0.swap_remove(crate::shadow::replay::FINAL);
+            r.0.shift_remove(crate::shadow::replay::FINAL);
             Attempt::Again(left, r)
         }
     }

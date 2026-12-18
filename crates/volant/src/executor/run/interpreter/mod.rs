@@ -183,11 +183,14 @@ pub(in crate::executor) fn stamp_discovery(result: &mut TaskResult, interpreter:
     if unsent(result) || result.0.contains_key(super::retry::RAISED_KEY) {
         return;
     }
-    let facts = result
-        .0
-        .entry("ansible_facts".into())
-        .or_insert_with(|| Value::from(Map::new()));
-    if let Value::Object(facts) = facts {
+    let end = result.0.shift_remove_full(volant_protocol::MODULE_END);
+    if !result.0.contains_key("ansible_facts") {
+        let at = end.map_or(result.0.len(), |(i, ..)| i);
+        result
+            .0
+            .shift_insert(at, "ansible_facts".into(), Value::from(Map::new()));
+    }
+    if let Some(Value::Object(facts)) = result.0.get_mut("ansible_facts") {
         Arc::make_mut(facts).insert(DISCOVERED_INTERPRETER.into(), json!(interpreter));
     }
 }
@@ -456,7 +459,7 @@ pub(in crate::executor::run) fn take_unreachable_display(
 ) {
     if result.0.get("unreachable") == Some(&Value::Bool(true))
         && !result.failed()
-        && let Some(Value::Array(events)) = result.0.swap_remove("_volant_display")
+        && let Some(Value::Array(events)) = result.0.shift_remove("_volant_display")
     {
         displays.extend(Arc::unwrap_or_clone(events));
     }

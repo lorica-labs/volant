@@ -53,7 +53,7 @@ pub(in crate::executor) fn record_registered(
     // deletes the top-level key, and only that one: a loop's items keep theirs), so a playbook
     // reading `r.invocation` fails there. `-vvv` still shows it, from the result itself.
     if let Value::Object(map) = &mut value {
-        Arc::make_mut(map).swap_remove("invocation");
+        Arc::make_mut(map).shift_remove("invocation");
         // A deprecation's text is only shown: the result keeps it in `deprecations`. A shown
         // text with a NUL in it registers what follows the NUL.
         let warnings: Vec<&str> = warnings

@@ -1,0 +1,10 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - remember: {key: k1, value: v1}
+    - remember:
+        key: "k{{ item }}"
+        value: "{{ ansible_facts['k' ~ (item - 1)] }} then {{ item }}"
+      loop: [2, 3, 4]
+    - debug:
+        msg: "{{ ansible_facts.k4 }}"

@@ -145,6 +145,29 @@ impl HostVars {
         }
     }
 
+    /// Lays the `ansible_facts` an item of a loop returned over the variables of the items after
+    /// it, as `TaskExecutor._run_loop` of ansible-core 2.22.1 does: the flat names, and each one
+    /// under `ansible_facts` beside the facts already there.
+    pub fn carried_facts(&mut self, facts: &Map<String, Value>) {
+        let (flat, namespaced, _) = split_facts(facts);
+        let mut namespace = self
+            .get("ansible_facts")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        namespace.extend(namespaced);
+        let names: std::collections::HashSet<&str> = flat
+            .keys()
+            .map(String::as_str)
+            .chain(["ansible_facts"])
+            .collect();
+        self.leave_shared(&names);
+        self.insert_from_host("ansible_facts".into(), Value::from(namespace));
+        for (key, value) in flat {
+            self.insert_from_host(key, value);
+        }
+    }
+
     /// Takes `names` out of the inventory-wide values and the facts, for a write that beats them.
     fn leave_shared(&mut self, names: &std::collections::HashSet<&str>) {
         if names.iter().any(|name| self.shared.contains_key(*name)) {

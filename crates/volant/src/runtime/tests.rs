@@ -41,6 +41,15 @@ fn the_libc_is_read_from_ldd_then_the_loader(
     assert_eq!(is_musl(ldd, loader), musl);
 }
 
+/// The id read from the manifest's top-level keys is the id of the whole manifest.
+#[test]
+fn the_pinned_id_is_the_whole_manifest_s_id() {
+    assert_eq!(
+        Manifest::pinned_id().unwrap(),
+        Manifest::pinned().unwrap().id()
+    );
+}
+
 /// The built-in manifest pins the six triples, each with ansible-core and the host's among them.
 #[test]
 fn the_pinned_manifest_covers_every_triple() {

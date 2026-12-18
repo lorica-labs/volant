@@ -45,3 +45,50 @@ fn an_address_splits_into_host_and_port(
     let got = parse_address(text, ranges).ok();
     assert_eq!(got.as_ref().map(|(h, p)| (h.as_str(), *p)), want);
 }
+
+/// Every string of `alphabet` up to `len` characters long, the empty one included.
+fn strings(alphabet: &str, len: usize) -> Vec<String> {
+    let mut all = vec![String::new()];
+    let mut last = all.clone();
+    for _ in 0..len {
+        last = last
+            .iter()
+            .flat_map(|s| alphabet.chars().map(move |c| format!("{s}{c}")))
+            .collect();
+        all.extend(last.iter().cloned());
+    }
+    all
+}
+
+/// The ASCII build of a pattern captures what the Unicode build captures, on every ASCII text.
+#[rstest]
+#[case::hostname(hostname, "aZ9_-.[]:")]
+#[case::section(crate::inventory::ini::section, "[]:a_ #\t\x0b-")]
+#[case::group_name(crate::inventory::ini::group_name, "]:a_ #\t\x0b")]
+fn the_ascii_build_agrees_with_the_unicode_one(
+    #[case] build: fn(bool) -> Regex,
+    #[case] alphabet: &str,
+) {
+    let (ascii, unicode) = (build(true), build(false));
+    let mut texts = strings(alphabet, 4);
+    texts.extend(
+        [
+            "web[01:10].example.com",
+            "[web:children]  # x",
+            "[a:b]",
+            "[a:b:c]",
+            "[a :b]",
+            "[a:_] #",
+            "g ;x",
+            "x\x1c",
+        ]
+        .map(String::from),
+    );
+    for text in &texts {
+        let groups = |re: &Regex| {
+            re.captures(text)
+                .map(|c| c.iter().map(|m| m.map(|m| m.as_str())).collect::<Vec<_>>())
+        };
+        assert_eq!(groups(&ascii), groups(&unicode), "{text:?}");
+    }
+}

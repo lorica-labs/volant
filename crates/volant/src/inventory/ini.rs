@@ -2,20 +2,36 @@
 //! The `ini` inventory plugin.
 
 use std::path::Path;
-use std::sync::LazyLock;
 
 use crate::tags::{TagTree, Tagged};
 use crate::value::Value;
 use regex::Regex;
 
+use super::ranges::Twin;
 use super::yaml::add_child_checked;
 use super::{Inventory, InventoryError, InventoryPlugin, ParseCx, PluginError, Source, ranges};
 
-static SECTION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^\[([^:\]\s]+)(?::(\w+))?\]\s*(?:#.*)?$").expect("a valid pattern")
-});
-static GROUP_NAME: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^([^:\]\s]+)\s*(?:#.*)?$").expect("a valid pattern"));
+static SECTION: Twin = Twin::new(|| section(true), || section(false));
+static GROUP_NAME: Twin = Twin::new(|| group_name(true), || group_name(false));
+
+/// `\s` as a class item and `\w` as a class, in their ASCII or Unicode spelling.
+fn classes(ascii: bool) -> (&'static str, &'static str) {
+    if ascii {
+        ("[:space:]", "[[:word:]]")
+    } else {
+        (r"\s", r"\w")
+    }
+}
+
+pub(super) fn section(ascii: bool) -> Regex {
+    let (s, w) = classes(ascii);
+    Regex::new(&format!(r"^\[([^:\]{s}]+)(?::({w}+))?\][{s}]*(?:#.*)?$")).expect("a valid pattern")
+}
+
+pub(super) fn group_name(ascii: bool) -> Regex {
+    let (s, _) = classes(ascii);
+    Regex::new(&format!(r"^([^:\]{s}]+)[{s}]*(?:#.*)?$")).expect("a valid pattern")
+}
 
 /// The `ini` plugin: any readable file but a `.toml` one.
 pub(super) struct Ini;
@@ -92,7 +108,7 @@ fn parse_into(
         if line.is_empty() || line.starts_with(['#', ';']) {
             continue;
         }
-        if let Some(m) = SECTION.captures(line) {
+        if let Some(m) = SECTION.of(line).captures(line) {
             group = safe_group_name(&m[1], cx);
             state = m.get(2).map_or("hosts", |k| k.as_str()).to_string();
             if !matches!(state.as_str(), "hosts" | "children" | "vars") {
@@ -162,6 +178,7 @@ fn parse_into(
             }
             _ => {
                 let child = GROUP_NAME
+                    .of(line)
                     .captures(line)
                     .ok_or_else(|| err(format!("Expected group name, got: {line}")))?;
                 let child = &child[1];

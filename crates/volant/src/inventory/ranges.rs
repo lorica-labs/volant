@@ -155,13 +155,46 @@ static IPV6: LazyLock<Regex> = LazyLock::new(|| {
     ];
     Regex::new(&format!("(?i)^(?:{})$", forms.join("|"))).expect("a valid pattern")
 });
-static HOSTNAME: LazyLock<Regex> = LazyLock::new(|| {
-    // A label starts with a word character or a range and does not end with `_` or `-`; the
-    // reference says the last part with a look-behind, which this engine has no use for.
+static HOSTNAME: Twin = Twin::new(|| hostname(true), || hostname(false));
+
+/// A label starts with a word character or a range and does not end with `_` or `-`; the
+/// reference says the last part with a look-behind, which this engine has no use for.
+pub(super) fn hostname(ascii: bool) -> Regex {
+    let (word, alnum, word_dash) = if ascii {
+        ("[[:word:]]", "[[:alnum:]]", "[[:word:]-]")
+    } else {
+        (r"\w", r"[^\W_]", r"[\w-]")
+    };
     let r = ALNUM_RANGE;
-    let label = format!(r"(?:(?:[^\W_]|{r})|(?:\w|{r})(?:[\w-]|{r})*(?:[^\W_]|{r}))");
+    let label = format!(r"(?:(?:{alnum}|{r})|(?:{word}|{r})(?:{word_dash}|{r})*(?:{alnum}|{r}))");
     Regex::new(&format!(r"(?i)^{label}(?:\.{label})*$")).expect("a valid pattern")
-});
+}
+
+/// One pattern built twice. The Unicode build's `\w` and `\s` took milliseconds to compile, paid
+/// by every command that reads an inventory; the ASCII build spells them as ASCII classes and
+/// compiles in microseconds. Both decide an ASCII text the same way, so the Unicode build is only
+/// made for a text that has a non-ASCII character.
+pub(super) struct Twin {
+    ascii: LazyLock<Regex>,
+    unicode: LazyLock<Regex>,
+}
+
+impl Twin {
+    pub(super) const fn new(ascii: fn() -> Regex, unicode: fn() -> Regex) -> Self {
+        Self {
+            ascii: LazyLock::new(ascii),
+            unicode: LazyLock::new(unicode),
+        }
+    }
+
+    pub(super) fn of(&self, text: &str) -> &Regex {
+        if text.is_ascii() {
+            &self.ascii
+        } else {
+            &self.unicode
+        }
+    }
+}
 
 /// `parse_address`: a host name or address and the port after it, if any, or the reference's
 /// reason for refusing the text.
@@ -177,7 +210,7 @@ pub fn parse_address(address: &str, allow_ranges: bool) -> Result<(String, Optio
             address = m[1].to_string();
         }
     }
-    if ![&*IPV4, &*IPV6, &*HOSTNAME]
+    if ![&*IPV4, &*IPV6, HOSTNAME.of(&address)]
         .iter()
         .any(|p| p.is_match(&address))
     {

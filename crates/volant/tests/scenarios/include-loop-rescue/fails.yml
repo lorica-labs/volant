@@ -1,0 +1,14 @@
+- name: an included task that fails in the rescue
+  hosts: h2
+  gather_facts: false
+  tasks:
+    - block:
+        - name: include a failing file
+          include_tasks: "{{ item }}"
+          loop: [missing.yml, bad.yml, good.yml]
+      rescue:
+        - name: not reached
+          debug: {msg: rescued}
+      always:
+        - name: always at the end
+          debug: {msg: always}

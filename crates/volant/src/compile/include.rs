@@ -12,7 +12,7 @@ use crate::roles::{RoleEntry, RoleVars};
 use super::builder::{Builder, sorted};
 use super::flatten::unknown_options;
 use super::inherit::{extend, lay_under, merge};
-use super::model::{BlockSpan, Compiled, IncludeParams, Step};
+use super::model::{BlockSpan, Compiled, IncludeParams, Section, Step};
 /// What one host asked for at an include step, for one item of its loop.
 #[derive(Debug, Clone)]
 pub(crate) struct IncludeRequest {
@@ -228,6 +228,9 @@ pub(crate) struct Grafted {
     pub params: IncludeParams,
     /// The hosts whose own statement asked for it.
     pub hosts: Arc<[String]>,
+    /// The section of the statement's block its steps run in, when that is not the statement's
+    /// own. See [`super::recovery`].
+    pub section: Option<Section>,
 }
 
 pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<Grafted>) {
@@ -239,6 +242,7 @@ pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<G
         expanded: sub,
         params,
         hosts,
+        section,
     } in groups
     {
         let mut sub = *sub;
@@ -248,6 +252,9 @@ pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<G
         let params = Arc::new(params);
         for mut shared in sub.steps {
             let step = Arc::make_mut(&mut shared);
+            if let (None, Some(section)) = (step.block, section) {
+                step.section = section;
+            }
             step.block = step.block.map(|b| b + block_offset).or(parent.block);
             step.role = step.role.map(|r| r + role_offset).or(parent.role);
             // An `import_role` of the expansion named its parent role already, nearer than any
@@ -268,6 +275,9 @@ pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<G
             for range in [&mut span.body, &mut span.rescue, &mut span.always] {
                 range.start += step_offset;
                 range.end += step_offset;
+            }
+            if let (None, Some(section)) = (span.parent, section) {
+                span.section = section;
             }
             span.parent = span.parent.map(|p| p + block_offset).or(parent.block);
             spans.push(span);

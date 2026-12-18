@@ -40,7 +40,7 @@ pub(crate) use model::{
     Compiled, Handler, IncludeKind, IncludeParams, Origin, Section, Step, StepKind, is_splice_point,
 };
 pub(crate) use nav::{
-    after, after_failure, after_pending, cleanup_before, first, listed, rescue_start,
+    after, after_failure, after_pending, cleanup_before, first, listed, recovery, rescue_start,
     rescue_target, rescuer, start_at_task,
 };
 pub(crate) use tags::TagSelection;

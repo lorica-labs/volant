@@ -162,7 +162,7 @@ pub(super) async fn report_task(
     if broken && let Some((aggregate, show)) = &mut aggregate {
         // The block is the loop's, and an item's line has none of it.
         let last = results.last_mut().map(|(_, r)| &mut r.0);
-        if let Some(whole) = last.and_then(|r| r.swap_remove(crate::render::WHOLE_KEY)) {
+        if let Some(whole) = last.and_then(|r| r.shift_remove(crate::render::WHOLE_KEY)) {
             aggregate.0.insert(crate::render::WHOLE_KEY.into(), whole);
         }
         aggregate.0.insert("failed".into(), Value::Bool(true));
@@ -295,9 +295,9 @@ pub(super) async fn report_task(
         } else {
             r
         };
-        shown.0.swap_remove(ERROR_KEY);
+        shown.0.shift_remove(ERROR_KEY);
         if censored {
-            shown.0.swap_remove(UNREAD);
+            shown.0.shift_remove(UNREAD);
         }
         if is_loop && let Some(element) = &element {
             item_keys(task, &mut shown.0, element);
@@ -353,7 +353,7 @@ pub(super) async fn report_task(
         }
         let outcome = classify_as(&aggregate, any_failed, !failure_stands, rescuable);
         let error = broken.then(|| Box::new(ErrorBlock::of(&aggregate, None, whole_hidden)));
-        aggregate.0.swap_remove(crate::render::WHOLE_KEY);
+        aggregate.0.shift_remove(crate::render::WHOLE_KEY);
         // Measured on ansible-core 2.19.12: a rescue reading `ansible_failed_result.results`
         // after a loop whose second item failed sees all three items. The aggregate is the
         // whole task's result, which is what the reference hands over - an item's own result
@@ -420,7 +420,7 @@ fn aggregate(
         // `oneline` show them, and read them back from here.
         Value::Object(m) => {
             let mut m = Arc::unwrap_or_clone(m);
-            if let Some(items) = m.swap_remove("results") {
+            if let Some(items) = m.shift_remove("results") {
                 m.insert(crate::render::LOOP_RESULTS.into(), items);
             }
             TaskResult(m)
@@ -455,13 +455,13 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
 
 /// [`without_error`] in place.
 pub(super) fn strip_error(r: &mut TaskResult) {
-    r.0.swap_remove(ERROR_KEY);
+    r.0.shift_remove(ERROR_KEY);
     // A module's result is registered with `ansible_parsed` and shown without it: ansible-core
     // 2.22 exports the key everywhere but to the callbacks.
-    if let Some(parsed) = r.0.swap_remove(crate::executor::run::PARSED_KEY) {
+    if let Some(parsed) = r.0.shift_remove(crate::executor::run::PARSED_KEY) {
         r.0.insert("ansible_parsed".into(), parsed);
     }
-    if let Some(warnings) = r.0.swap_remove(crate::executor::run::WARNINGS_KEY) {
+    if let Some(warnings) = r.0.shift_remove(crate::executor::run::WARNINGS_KEY) {
         r.0.insert("warnings".into(), warnings);
     }
     // `changed` and `failed` are always exported to what is registered, a skip's included.

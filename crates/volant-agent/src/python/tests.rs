@@ -1652,7 +1652,7 @@ fn a_result_among_other_lines_is_the_result() {
 )]
 #[case::silent_about_changed(
     "\n    print(json.dumps({\"ping\": \"pong\"}))\n",
-    json!({"changed": false, "ping": "pong"}),
+    json!({"ping": "pong", "_volant_module_end": true, "changed": false}),
     true
 )]
 #[case::a_change_is_kept(

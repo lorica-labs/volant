@@ -1,0 +1,21 @@
+- hosts: h1,h2
+  gather_facts: false
+  vars:
+    shown: [invocation, ansible_facts, failed, failed_when_result, failed_when_suppressed_exception]
+  tasks:
+    - command: "{{ 'true' if inventory_hostname == 'h1' else 'false' }}"
+      register: first
+      failed_when: false
+    - debug:
+        msg: "{{ first.keys() | select('in', shown) | join(',') }}"
+
+- hosts: h3
+  gather_facts: false
+  vars:
+    shown: [invocation, ansible_facts, failed, item, ansible_loop_var]
+  tasks:
+    - command: "true"
+      loop: [1]
+      register: looped
+    - debug:
+        msg: "{{ looped.results[0].keys() | select('in', shown) | join(',') }}"

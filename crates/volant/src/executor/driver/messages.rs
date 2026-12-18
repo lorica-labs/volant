@@ -145,6 +145,11 @@ impl Driver<'_> {
         keywords: &ConnectionKeywords,
     ) -> anyhow::Result<Transport> {
         let resolved = Transport::for_task(target, vars, &options.defaults, keywords);
+        if resolved.is_ok() {
+            crate::render::note_connection(self.name, index, || {
+                Transport::plugin_name(target, vars, &options.defaults, keywords)
+            });
+        }
         for line in options.defaults.names.take_lines(target) {
             let _ = self
                 .tx

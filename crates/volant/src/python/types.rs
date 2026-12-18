@@ -84,7 +84,11 @@ static REGISTERED: std::sync::Mutex<BTreeMap<String, Vec<Value>>> =
 pub(crate) fn note_registered(union: &Union) {
     // The helper that built them printed them, after the line that says how to silence
     // deprecations, which the run says once.
-    if union.modules.values().any(|facts| !facts.deprecations.is_empty()) {
+    if union
+        .modules
+        .values()
+        .any(|facts| !facts.deprecations.is_empty())
+    {
         crate::playbook::note_header_said();
     }
     let mut kept = REGISTERED

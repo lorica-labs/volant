@@ -1,5 +1,5 @@
 ---
-sourceHash: c11bd5dcae9b
+sourceHash: 2cfafe3397b1
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -408,6 +408,12 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="always_show_stderr" id="inventory-plugin-script-always-show-stderr" default="true" env="ANSIBLE_INVENTORY_PLUGIN_SCRIPT_STDERR">
   把成功的 inventory 脚本写到标准错误的内容显示为一行 `[ERROR]:`。设为 `false` 时，只显示失败脚本的标准错误。
+</Option>
+
+## [jsonfile_cache]
+
+<Option name="persist_metadata" id="jsonfile-cache-persist-metadata" default="true" env="ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA">
+  `jsonfile` facts 缓存是否记录每个值写在哪里，以及它是否被信任为模板。设为 `false` 时，每个文件名为 `<prefix><host>`，只保存 facts。参见 [facts 缓存](/zh-cn/docs/hosts/inventories/#facts-缓存)。
 </Option>
 
 ## [privilege_escalation]

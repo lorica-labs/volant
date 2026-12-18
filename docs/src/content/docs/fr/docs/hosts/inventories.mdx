@@ -1,5 +1,5 @@
 ---
-sourceHash: e74363ade866
+sourceHash: c49922bc100e
 title: Inventaires et cache de facts
 description: Le format d'inventaire que Volant lit, d'où viennent les variables de groupe et d'hôte, la grammaire des motifs d'hôtes, et comment les facts sont conservés entre deux exécutions.
 ---
@@ -143,7 +143,7 @@ fact_caching_timeout = 3600
 | `fact_caching_prefix` | `ANSIBLE_CACHE_PLUGIN_PREFIX` | Placé devant le nom de chaque fichier. Vide par défaut. |
 | `gathering` | `ANSIBLE_GATHERING` | `implicit` (par défaut), `explicit` ou `smart`. |
 
-Chaque hôte a un fichier, nommé `<prefix>s1_<host>`.
+Chaque hôte a un fichier, nommé `<prefix>s1_<host>`. Il garde l'endroit où chaque valeur a été écrite et si elle est reconnue comme template. Avec `persist_metadata = false` dans `[jsonfile_cache]`, ou `ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA=false`, le fichier est nommé `<prefix><host>` et ne contient que les facts, et une valeur relue depuis ce fichier n'est pas reconnue comme template.
 
 Tout autre nom, comme un plugin dans `cache_plugins/` ou d'une collection, se charge par l'ansible-core du contrôleur, qui lit les options du plugin lui-même. Un plugin qu'il ne peut pas charger affiche un avertissement comme `[WARNING]: Unable to load the cache plugin '<name>'.` et l'exécution garde les facts en mémoire.
 

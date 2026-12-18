@@ -1,5 +1,5 @@
 ---
-sourceHash: c11bd5dcae9b
+sourceHash: 2cfafe3397b1
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -408,6 +408,12 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 
 <Option name="always_show_stderr" id="inventory-plugin-script-always-show-stderr" default="true" env="ANSIBLE_INVENTORY_PLUGIN_SCRIPT_STDERR">
   Muestra como línea `[ERROR]:` lo que un script de inventario que terminó bien escribió en la salida de error. Con `false`, solo se muestra la salida de error de un script que falla.
+</Option>
+
+## [jsonfile_cache]
+
+<Option name="persist_metadata" id="jsonfile-cache-persist-metadata" default="true" env="ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA">
+  Si la caché de facts `jsonfile` guarda dónde se escribió cada valor y si se confía en él como plantilla. Con `false`, cada archivo se llama `<prefix><host>` y solo contiene los facts. Consulta [La caché de facts](/es/docs/hosts/inventories/#la-caché-de-facts).
 </Option>
 
 ## [privilege_escalation]

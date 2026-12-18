@@ -1,10 +1,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! One result as a Python callback plugin is handed it.
 
+use std::collections::HashMap;
+
 use crate::value::{Map, TaskResult, Value};
 
 use super::result::censored_body;
 use super::{LOOP_RESULTS, UNREAD};
+
+/// Whether a Python callback hears this run: only then does a host note the connection it runs
+/// each step over.
+static HEARD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The full name of the connection plugin each host ran each step of the play over, for the
+/// `task.connection` a callback reads: ansible-core 2.22.1 overwrites it with the resolved
+/// plugin's name, `ansible.builtin.local` for a templated `ansible.legacy.local`.
+static CONNECTIONS: std::sync::Mutex<Option<HashMap<(String, usize), String>>> =
+    std::sync::Mutex::new(None);
+
+/// Notes that `host` runs step `index` over the plugin `name`, when a callback hears the run.
+pub(crate) fn note_connection(host: &str, index: usize, name: impl FnOnce() -> Option<String>) {
+    if HEARD.load(std::sync::atomic::Ordering::Relaxed)
+        && let Some(name) = name()
+    {
+        let mut held = CONNECTIONS.lock().expect("connections lock");
+        held.get_or_insert_default()
+            .insert((host.to_string(), index), name);
+    }
+}
+
+/// What [`note_connection`] noted for `host` at step `index`.
+pub(super) fn connection_of(host: &str, index: usize) -> Option<String> {
+    let held = CONNECTIONS.lock().expect("connections lock");
+    held.as_ref()?.get(&(host.to_string(), index)).cloned()
+}
+
+/// Starts noting connections, or forgets those of the play that ended.
+pub(super) fn hear_connections() {
+    HEARD.store(true, std::sync::atomic::Ordering::Relaxed);
+    *CONNECTIONS.lock().expect("connections lock") = None;
+}
 
 /// The key of a hidden loop's result that says which of its items hide by their own `no_log`.
 pub(crate) const HIDDEN_ITEMS: &str = "_volant_hidden_items";

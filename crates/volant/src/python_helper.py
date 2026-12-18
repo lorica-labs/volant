@@ -2393,6 +2393,11 @@ def run_action(ident, request):
     name = request["name"]
     fields = dict(request.get("task") or {})
     written = fields.pop("_volant_action", None) or name
+    # The arguments no managed host gave, trusted as the reference's loader trusts them.
+    args = dict(fields.get("args") or {})
+    for key in fields.pop("_volant_trusted_args", None) or []:
+        args[key] = trusted_as_template(args[key])
+    fields["args"] = args
     # The action is `name`, and the controller has merged its module defaults into the arguments:
     # the task's `module_defaults` are for the modules the plugin picks itself.
     for keyword in ("action", "local_action"):

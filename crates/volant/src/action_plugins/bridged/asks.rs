@@ -255,12 +255,14 @@ impl Bridged {
                 // The helper's marks of a raised skip or failure, which the judge reads, and of
                 // an unreachable result the plugin returned rather than raised.
                 // And `_ansible_no_log`, which an action plugin sets on its own result to have it
-                // shown censored: measured, the reference honours it.
+                // shown censored, and `_ansible_verbose_always`, which has its body shown at every
+                // verbosity as `debug`'s: measured, the reference honours both.
                 let raised: Vec<&str> = [
                     crate::executor::RAISED_SKIP,
                     crate::executor::RAISED_FAIL,
                     "_volant_returned",
                     "_ansible_no_log",
+                    crate::render::VERBOSE_ALWAYS,
                 ]
                 .into_iter()
                 .filter(|key| map.get(*key).is_some_and(|v| v != &Value::Bool(false)))

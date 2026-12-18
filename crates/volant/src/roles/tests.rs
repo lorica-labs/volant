@@ -459,18 +459,20 @@ fn a_link_inside_the_directory_is_followed(
     check_from(sub, from, want);
 }
 
-/// A role with no directory of a kind has nothing to read there, whatever the entry names: the
-/// reference does not look, and so does not refuse. Measured on ansible-core 2.19.12.
+/// A role with no directory of a kind refuses a file the entry names there, before it looks at
+/// the name. Measured on ansible-core 2.22.1; 2.19 read nothing and refused nothing.
 #[test]
-fn a_missing_directory_is_not_looked_into() {
+fn a_file_named_in_a_missing_directory_is_refused() {
     let tmp = escape_tree();
     let selector = RoleFrom {
         defaults: "../../../outside_vars".to_string(),
-        handlers: "nosuch".to_string(),
         ..RoleFrom::default()
     };
-    let role = load(&tmp.path().join("roles/bare"), "bare", &selector).unwrap();
-    assert!(role.defaults.is_empty() && role.handlers.is_empty());
+    let err = load(&tmp.path().join("roles/bare"), "bare", &selector).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "Could not find specified file in role, its 'defaults/' is not usable."
+    );
 }
 
 /// `meta/argument_specs` with no extension is read only beside a `.yml`, `.yaml` or `.json`

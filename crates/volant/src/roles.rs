@@ -157,8 +157,9 @@ struct Lookup<'a> {
     sub: &'a str,
     from: &'a str,
     /// Set when the entry asked for a file by name: measured, `tasks_from: nosuch` refuses the
-    /// run with `Could not find specified file in role: tasks/nosuch`, while a role with no
-    /// `tasks/main.yml` at all runs its variables and nothing else.
+    /// run with `Could not find specified file in role: tasks/nosuch`, or a sentence of its own
+    /// when the role has no `tasks/`, while a role with no `tasks/main.yml` at all runs its
+    /// variables and nothing else.
     required: bool,
     /// Only `defaults` and `vars` read a directory; `tasks`, `handlers` and `meta` skip one.
     allow_dir: bool,
@@ -194,6 +195,16 @@ impl<'a> Lookup<'a> {
 fn files(look: &Lookup) -> anyhow::Result<Option<Vec<PathBuf>>> {
     let base = look.role.join(look.sub);
     if !base.is_dir() {
+        if look.required {
+            // Measured on ansible-core 2.22.1, exit 1 as below.
+            return Err(Refusal::plain(
+                1,
+                format!(
+                    "Could not find specified file in role, its '{}/' is not usable.",
+                    look.sub
+                ),
+            ));
+        }
         return Ok(None);
     }
     let mut extensions = vec![".yml", ".yaml", ".json"];

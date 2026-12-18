@@ -23,5 +23,10 @@
     "code": 4,
     "stderr": "[ERROR]: Invalid options for import_role: rescuable\nOrigin: <golden-tmp>/import-true.yml:5:7\n\n3   gather_facts: false\n4   tasks:\n5     - import_role: {name: r, rescuable: true}\n        ^ column 7\n\n",
     "stdout": ""
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [include_role : bare] *****************************************************\n[ERROR]: Could not find specified file in role, its 'tasks/' is not usable.\nfatal: [localhost]: FAILED! => {\"changed\": false, \"msg\": \"Could not find specified file in role, its 'tasks/' is not usable.\"}\n\nTASK [debug] *******************************************************************\nok: [localhost] => {\n    \"msg\": \"rescued\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
   }
 ]

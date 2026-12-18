@@ -1,0 +1,10 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: a role with no tasks directory
+      block:
+        - include_role:
+            name: bare
+            tasks_from: missing.yml
+      rescue:
+        - debug: msg=rescued

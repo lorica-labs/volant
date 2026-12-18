@@ -1,0 +1,9 @@
+- name: "{{ which | default(fallback) }}"
+  hosts: all
+  gather_facts: false
+  vars:
+    fallback: "{{ from_vars }}"
+  validate_argspec: true
+  tasks:
+    - debug:
+        msg: runs

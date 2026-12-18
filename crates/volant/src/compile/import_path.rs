@@ -99,12 +99,22 @@ impl Builder<'_> {
         let Some(asked) = &play.validate_argspec else {
             return Ok(None);
         };
+        let templar = Templar::new(self.file_dir.clone());
+        let asked = &asked.with_play_name(|name| {
+            let name =
+                Templar::is_template(name).then(|| templar.render(name, &self.compile_vars()));
+            let name = name?.ok()?;
+            Some(
+                name.as_str()
+                    .map_or_else(|| crate::playbook::python_repr(&name), str::to_string),
+            )
+        });
         match &asked.value {
             Value::String(text) if Templar::is_template(text) => {
                 let omit = crate::vars::omit_token();
                 let mut vars = self.compile_vars();
                 vars.insert("omit".into(), Value::from(omit), None);
-                let value = Templar::new(self.file_dir.clone())
+                let value = templar
                     .render(text, &vars)
                     .map_err(|err| asked.refused(&err.0))?;
                 if value.as_str() == Some(omit) {

@@ -55,6 +55,16 @@ impl AskedSpec {
         }))
     }
 
+    /// The keyword with the play's name as `render` gives it: the reference renders the name before
+    /// `true` reads it. A name that does not render stays as written.
+    pub(crate) fn with_play_name(&self, render: impl Fn(&str) -> Option<String>) -> Self {
+        let mut asked = self.clone();
+        if let Some(name) = asked.play.as_deref().and_then(render) {
+            asked.play = Some(name);
+        }
+        asked
+    }
+
     /// A refusal of the keyword's value, at the value.
     pub(crate) fn refused(&self, why: &str) -> anyhow::Error {
         self.refusal(

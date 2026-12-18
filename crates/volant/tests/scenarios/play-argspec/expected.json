@@ -25,6 +25,16 @@
     "stdout": "\nPLAY [omitted] *****************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"runs\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
   },
   {
+    "code": 2,
+    "stderr": "",
+    "stdout": "\nPLAY [my spec] *****************************************************************\n\nTASK [Validating arguments against arg spec my spec] ***************************\n[ERROR]: Task failed: Action failed: Validation of arguments failed:\nmissing required arguments: needed\nOrigin: <unknown>\n\n{'name': 'Validating arguments against arg spec my spec', 'action': 'ansible.builtin.validate_argument_spec', [...]\n\nfatal: [h1]: FAILED! => {\"argument_errors\": [\"missing required arguments: needed\"], \"argument_spec_data\": {\"needed\": {\"required\": true, \"type\": \"str\"}}, \"changed\": false, \"msg\": \"Validation of arguments failed:\\nmissing required arguments: needed\", \"validate_args_context\": {\"argument_spec_name\": \"my spec\", \"name\": \"my spec\", \"path\": \"<golden-tmp>/templated-name.meta.yml\", \"type\": \"play\"}}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my spec] *****************************************************************\n\nTASK [Validating arguments against arg spec my spec] ***************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"runs\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
     "code": 4,
     "stderr": "[ERROR]: Error processing keyword 'validate_argspec': A playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\n\nError processing keyword 'validate_argspec'.\nOrigin: <unknown>\n\nTrue\n\n<<< caused by >>>\n\nA playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\nOrigin: <golden-tmp>/nometa.yml:1:3\n\n1 - name: my play\n    ^ column 3\n\n",
     "stdout": ""

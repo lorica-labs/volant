@@ -38,6 +38,9 @@ DIFFERENT = ("ansiballz_debugging",)
 # `ansible-test-vendoring` puts a broken `packaging` in `ansible/_vendor/`.
 ALONE = ("ansible-test-vendoring",)
 
+# The host's own directories, which no container may mount.
+SYSTEM = ("/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/var")
+
 
 def aliases(target_dir):
     """The target's aliases, comments and blank lines left out."""
@@ -176,6 +179,12 @@ def docker(cmd, cwd, env, work, bins, python, target, engine):
     for extra in os.environ.get("VOLANT_INTEGRATION_MOUNTS", "").split(os.pathsep):
         if extra:
             mounts.add(extra)
+    # A system directory of the host would hide the image's own and be shared by the containers
+    # that run at the same time, which a target that removes a package then breaks for the others.
+    shared = [m for m in mounts if m == "/" or any(m == d or m.startswith(d + "/") for d in SYSTEM)]
+    if shared:
+        raise SystemExit("would mount the host's %s into the containers: run the reference from a "
+                         "Python outside it (`uv tool install --managed-python`)" % ", ".join(sorted(shared)))
     out = ["docker", "run", "--rm", "--name", "volant-it-%s-%s-%d" % (engine, target, os.getpid()),
            "-w", cwd]
     for mount in sorted(mounts):

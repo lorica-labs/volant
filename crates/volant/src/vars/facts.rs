@@ -78,14 +78,11 @@ const RESTRICTED_FACTS: [&str; 39] = [
 /// runs as the `become_user`. Under the reference the same name only moves the connecting user's
 /// own module files, which that user can already change.
 ///
-/// `ansible_package_use` is here for the scan's sake rather than for a privilege: `package` reads
-/// it through [`host_setting`](super::host_setting) like every other name that picks what runs,
-/// so the scan guarding this list stays total. A host that set it could only pick another backend
-/// of a closed list, which its own `pkg_mgr` fact already does.
+/// `ansible_package_use` is here so the scan of [`host_setting`](super::host_setting) stays total:
+/// a host could only pick another backend of a closed list, as its own `pkg_mgr` fact does.
 ///
-/// `ansible_async_dir` is where a job writes its status file and the directory `async_status`
-/// removes one from in `cleanup`: a host that named it for itself would choose where the agent,
-/// escalated or not, writes and deletes.
+/// `ansible_async_dir` is where a job writes its status file and `async_status` removes it: a
+/// host that named it would choose where the agent, escalated or not, writes and deletes.
 ///
 /// `ansible_executable` is the shell a chroot's commands run under: a tree that named its own
 /// would choose the program its next task starts with.
@@ -100,14 +97,17 @@ const RESTRICTED_FACTS: [&str; 39] = [
 /// `ansible_python_module_rlimit_nofile` sets the open file limit every module starts with: a
 /// host that named its own could starve the modules the play runs there.
 ///
-/// `ansible_interpreter_python_fallback` is the list of names a discovery probes through a shell
-/// line on the host: a host that named its own would choose the interpreter every module runs
-/// under.
+/// `ansible_interpreter_python_fallback` lists the names a discovery probes on the host: a host
+/// that named its own would choose the interpreter every module runs under.
 ///
 /// `ansible_no_target_syslog`, `ansible_syslog_facility` and `ansible_inject_invocation` decide
 /// where a module logs what it ran and whether it returns its arguments: no host chooses them.
-const ENGINE_RESTRICTED_FACTS: [&str; 21] = [
+///
+/// `ansible_worker_session_isolation` keeps a command off the controller's terminal: a host that
+/// turned it off could read from that terminal through a local task.
+const ENGINE_RESTRICTED_FACTS: [&str; 22] = [
     "ansible_inject_invocation",
+    "ansible_worker_session_isolation",
     "ansible_interpreter_python_fallback",
     "ansible_host_key_checking",
     "ansible_python_module_rlimit_nofile",

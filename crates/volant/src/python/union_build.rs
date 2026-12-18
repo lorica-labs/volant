@@ -81,9 +81,12 @@ pub(crate) fn union_for_run(
     let plays = super::modules_for_run(reach);
     let mut every = super::reach::modules_unfollowed(reach);
     every.extend(plays.iter().cloned());
-    let built = union_and_helper(&every, named, &reach.plugin_dirs, warn);
+    let mut built = union_and_helper(&every, named, &reach.plugin_dirs, warn);
     if built.is_err() && every.len() > plays.len() {
-        return union_and_helper(&plays, named, &reach.plugin_dirs, warn);
+        built = union_and_helper(&plays, named, &reach.plugin_dirs, warn);
+    }
+    if let Ok((Some(union), _)) = &built {
+        super::note_registered(union);
     }
     built
 }

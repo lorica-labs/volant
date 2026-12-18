@@ -10,7 +10,8 @@ use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};
 use crate::vars::HostVars;
 
-use super::judge::{all_hold, apply_conditions, condition_vars, settle_failure, timed_out};
+use super::conditions::all_hold;
+use super::judge::{apply_conditions, condition_vars, settle_failure, timed_out};
 use super::raise::{settled_raise, was_raised};
 
 /// What `until`, `retries` and `delay` ask of one task, rendered against its own variables.

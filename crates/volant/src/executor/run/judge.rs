@@ -5,9 +5,10 @@ use crate::value::{TaskResult, failed_when_decides};
 use volant_protocol::MODULE_END;
 use volant_protocol::modules::short_name;
 
+use super::conditions::all_hold;
 use crate::executor::prepare::{Item, label_warned};
 use crate::playbook::PlayTask;
-use crate::template::{Templar, TemplateError};
+use crate::template::Templar;
 use crate::vars::HostVars;
 
 use super::argspec::refusal;
@@ -470,23 +471,6 @@ fn missing_interpreter(result: &TaskResult) -> bool {
             .is_some_and(|msg| {
                 msg.starts_with("The module interpreter '") && msg.ends_with("' was not found.")
             })
-}
-
-pub(super) fn all_hold(
-    conditions: &[String],
-    vars: &HostVars,
-    templar: &Templar,
-) -> Result<bool, TemplateError> {
-    for c in conditions {
-        if c.starts_with(crate::playbook::NOT_A_CONDITION) {
-            return Err(TemplateError(crate::playbook::MUST_BE_STRINGS.into()));
-        }
-        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        if !templar.condition(c, vars)? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 /// What a loop over an empty list reports and registers. The reference shows the task as

@@ -1,0 +1,11 @@
+- hosts: hu,h1
+  gather_facts: false
+  tasks:
+    - command: "true"
+      loop: [1, 2]
+      register: looped
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug:
+        msg: "{{ hostvars.hu.looped.results | map(attribute='failed') | list }} {{ hostvars.hu.looped.failed }}"

@@ -2,11 +2,13 @@
 
 use crate::value::{Map, Value, json};
 use crate::value::{TaskResult, failed_when_decides};
+use volant_protocol::MODULE_END;
 use volant_protocol::modules::short_name;
 
+use super::conditions::all_hold;
 use crate::executor::prepare::{Item, label_warned};
 use crate::playbook::PlayTask;
-use crate::template::{Templar, TemplateError};
+use crate::template::Templar;
 use crate::vars::HostVars;
 
 use super::argspec::refusal;
@@ -83,11 +85,18 @@ pub(super) fn apply_conditions(
     templar: &Templar,
 ) -> TaskResult {
     // A skip an action plugin raised ends `_execute` before `failed` is filled in.
-    if result.0.swap_remove(RAISED_SKIP).is_some() {
+    if result.0.shift_remove(RAISED_SKIP).is_some() {
         return result;
     }
     super::deprecation::rc_inferred(&mut result);
+    // `_execute` fills in a missing `failed`, then a missing `changed`: a `true` marker, the
+    // agent's or the helper's, stands before the `changed` they added, which follows `failed`.
+    let added = result.0.get(MODULE_END) == Some(&Value::Bool(true));
+    result.0.insert(MODULE_END.into(), Value::Bool(false));
     result.settle_failed();
+    if added && let Some(changed) = result.0.shift_remove("changed") {
+        result.0.insert("changed".into(), changed);
+    }
     // `_execute` judges a result with the conditions only when it is not a skip, as check mode
     // makes of a command it will not run.
     if result.0.contains_key("skipped")
@@ -120,7 +129,7 @@ pub(super) fn apply_conditions(
         // a condition that holds raises one of its own. An action that returned a failure has one
         // too.
         let returned = result.failed().then(|| json!("(traceback unavailable)"));
-        if let Some(exception) = result.0.swap_remove("exception").or(returned) {
+        if let Some(exception) = result.0.shift_remove("exception").or(returned) {
             result
                 .0
                 .insert("failed_when_suppressed_exception".into(), exception);
@@ -271,8 +280,11 @@ pub(super) fn condition_vars(
     if !reads {
         return vars;
     }
-    lay_registered(&mut vars, task, item.element.as_ref(), result, None);
-    vars.insert_from_host("result".into(), Value::from(result.0.clone()));
+    // Without the marker, which only orders the result's keys.
+    let mut read = result.clone();
+    read.0.shift_remove(MODULE_END);
+    lay_registered(&mut vars, task, item.element.as_ref(), &read, None);
+    vars.insert_from_host("result".into(), Value::from(read.0));
     vars
 }
 
@@ -318,9 +330,9 @@ fn lay_returned_facts(
 /// normalised as the module's error, and reads `Module failed` instead; a controller-side action
 /// (`fail`, `assert`) is the action's own error whatever it carries, measured too.
 pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
-    let cause = result.0.swap_remove(CAUSE_KEY);
-    let raised_fail = result.0.swap_remove(super::RAISED_FAIL).is_some();
-    let condition = result.0.swap_remove(CONDITION_KEY);
+    let cause = result.0.shift_remove(CAUSE_KEY);
+    let raised_fail = result.0.shift_remove(super::RAISED_FAIL).is_some();
+    let condition = result.0.shift_remove(CONDITION_KEY);
     if result.failed()
         && let Some(condition) = condition
     {
@@ -459,23 +471,6 @@ fn missing_interpreter(result: &TaskResult) -> bool {
             .is_some_and(|msg| {
                 msg.starts_with("The module interpreter '") && msg.ends_with("' was not found.")
             })
-}
-
-pub(super) fn all_hold(
-    conditions: &[String],
-    vars: &HostVars,
-    templar: &Templar,
-) -> Result<bool, TemplateError> {
-    for c in conditions {
-        if c.starts_with(crate::playbook::NOT_A_CONDITION) {
-            return Err(TemplateError(crate::playbook::MUST_BE_STRINGS.into()));
-        }
-        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        if !templar.condition(c, vars)? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 /// What a loop over an empty list reports and registers. The reference shows the task as

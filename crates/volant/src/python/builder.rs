@@ -9,7 +9,7 @@ use anyhow::{Context, bail};
 use volant_protocol::frame::{read_frame, write_frame};
 
 use super::module_path::module_path;
-use super::types::{HELPER, ModuleFacts, Natives, Resolved, Union, payload_key};
+use super::types::{HELPER, Natives, Resolved, Union, module_facts, payload_key};
 use crate::runtime::resolve;
 use crate::spawn::SpawnAlone as _;
 
@@ -465,36 +465,4 @@ pub(crate) fn resolved_json(resolved: &Resolved) -> Value {
         Resolved::Unusable { reason } => crate::value::json!({ "unusable": reason }),
         Resolved::Missing { collection } => crate::value::json!({ "missing": collection }),
     }
-}
-
-pub(crate) fn module_facts(name: &str, value: &Value) -> anyhow::Result<ModuleFacts> {
-    let field = |key: &str| {
-        value
-            .get(key)
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .with_context(|| format!("the python helper reported no {key} for '{name}'"))
-    };
-    Ok(ModuleFacts {
-        module_fqn: field("module_fqn")?,
-        profile: field("profile")?,
-        rlimit_nofile: value
-            .get("rlimit_nofile")
-            .and_then(Value::as_u64)
-            .with_context(|| format!("the python helper reported no rlimit_nofile for '{name}'"))?,
-        extensions: value
-            .get("extensions")
-            .and_then(Value::as_object)
-            .cloned()
-            .with_context(|| format!("the python helper reported no extensions for '{name}'"))?,
-        core: value.get("core").and_then(Value::as_bool).unwrap_or(false),
-        deprecations: value
-            .get("deprecations")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(str::to_string)
-            .collect(),
-    })
 }

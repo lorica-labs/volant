@@ -36,7 +36,7 @@ impl Driver<'_> {
 
     /// The `_volant_display` lines of one result, sent ahead of it.
     pub(super) async fn show_lines(&self, index: usize, result: &mut TaskResult) {
-        let Some(Value::Array(events)) = result.0.swap_remove("_volant_display") else {
+        let Some(Value::Array(events)) = result.0.shift_remove("_volant_display") else {
             return;
         };
         for event in Arc::unwrap_or_clone(events) {
@@ -145,6 +145,11 @@ impl Driver<'_> {
         keywords: &ConnectionKeywords,
     ) -> anyhow::Result<Transport> {
         let resolved = Transport::for_task(target, vars, &options.defaults, keywords);
+        if resolved.is_ok() {
+            crate::render::note_connection(self.name, index, || {
+                Transport::plugin_name(target, vars, &options.defaults, keywords)
+            });
+        }
         for line in options.defaults.names.take_lines(target) {
             let _ = self
                 .tx

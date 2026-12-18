@@ -262,7 +262,7 @@ pub(in crate::executor) fn take_warnings(
 ) -> Vec<String> {
     let mut out = Vec::new();
     for (_, result) in results.iter_mut() {
-        if let Some(Value::Array(list)) = result.0.swap_remove("warnings") {
+        if let Some(Value::Array(list)) = result.0.shift_remove("warnings") {
             let said: Vec<String> = list
                 .iter()
                 .map(|warning| shown_warning(warning, censored))
@@ -275,7 +275,7 @@ pub(in crate::executor) fn take_warnings(
         }
         // A bridged plugin's deprecation, after its warnings: measured on ansible-core 2.19.12.
         // A module's own are drawn from its result, one line each, unless deprecations are off.
-        if let Some(Value::String(text)) = result.0.swap_remove(super::DEPRECATION_TEXT) {
+        if let Some(Value::String(text)) = result.0.shift_remove(super::DEPRECATION_TEXT) {
             let text = super::deprecation::rc_once(&text);
             let text = crate::playbook::deprecation_header_once(&text);
             out.push(format!("{}{text}", crate::render::RAW_WARNING));

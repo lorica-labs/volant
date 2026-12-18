@@ -273,7 +273,8 @@ pub(in crate::executor) async fn poll_job(
             // The status as ansible-core 2.22 hands it on, whole: its own fields set, and
             // `ansible_parsed` taken off.
             let mut status = last.map(|status| status.0).unwrap_or_default();
-            status.swap_remove(super::PARSED_KEY);
+            status.shift_remove(super::PARSED_KEY);
+            status.shift_remove(volant_protocol::MODULE_END);
             for (key, value) in [
                 ("changed", Value::Bool(false)),
                 ("failed", Value::Bool(false)),

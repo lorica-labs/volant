@@ -47,7 +47,9 @@ fn as_text(stdout: &mut String) -> Option<TaskResult> {
     text.truncate(text.trim_end().len());
     if unchanged {
         text.pop();
-        text.push_str(",\"changed\":false}");
+        text.push_str(",\"");
+        text.push_str(volant_protocol::MODULE_END);
+        text.push_str("\":true,\"changed\":false}");
     }
     head.insert(AS_TEXT.to_string(), Value::String(text));
     Some(TaskResult(head))

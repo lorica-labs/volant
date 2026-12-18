@@ -95,6 +95,7 @@ impl Renderer {
     /// prints as the `oneline` callback, which shows no note and no error block, into nothing.
     pub fn set_python_callbacks(&mut self, python: PythonCallbacks, owns_stdout: bool) {
         self.python = Some(python);
+        super::plugin_data::hear_connections();
         if owns_stdout {
             self.minimal.get_or_insert_with(String::new);
             self.oneline = true;
@@ -152,6 +153,7 @@ impl Renderer {
 
     pub(super) fn hear_play(&mut self, play: &crate::playbook::Play) {
         if let Some(python) = &mut self.python {
+            super::plugin_data::hear_connections();
             python.announced.clear();
             python.steps.clear();
             let first = python.prompted.insert(play.name.clone());
@@ -244,6 +246,11 @@ impl Renderer {
         kwargs: Value,
     ) {
         if let Some(uuid) = self.start_host(host) {
+            let step = self
+                .python
+                .as_ref()
+                .and_then(|p| p.steps.get(&uuid).copied());
+            let connection = step.and_then(|index| super::plugin_data::connection_of(host, index));
             self.hear(json!({
                 "event": "result",
                 "method": method,
@@ -251,6 +258,7 @@ impl Renderer {
                 "task": uuid,
                 "data": data,
                 "no_log": no_log,
+                "connection": connection,
                 "kwargs": kwargs,
             }));
         }

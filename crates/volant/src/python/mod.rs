@@ -25,7 +25,7 @@ mod union_build;
 
 pub(crate) use action_helper::{ActionHelper, Silence};
 pub use builder::PythonBuilder;
-pub(crate) use builder::{find_python, module_facts, resolved_from, resolved_json};
+pub(crate) use builder::{find_python, resolved_from, resolved_json};
 pub use callback_helper::CallbackHelper;
 pub use module_path::{module_path, set_module_path};
 pub use reach::is_python_module;
@@ -35,6 +35,7 @@ pub(crate) use types::HELPER;
 pub use types::ModuleFacts;
 pub(crate) use types::missing;
 pub use types::{Facts, ModulePayload, Natives, Resolved, Union, is_resolved_name, payload_key};
+pub(crate) use types::{add_registered, module_facts, note_registered};
 #[cfg(test)]
 pub use union_build::union_for;
 pub(crate) use union_build::union_for_run;

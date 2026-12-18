@@ -6,7 +6,8 @@ use crate::value::{TaskResult, Value, json};
 use volant_protocol::modules::short_name;
 
 use crate::playbook::PlayTask;
-use crate::template::TemplateError;
+use crate::template::{Templar, TemplateError};
+use crate::vars::HostVars;
 
 use super::output::python_falsy;
 
@@ -123,4 +124,22 @@ pub(super) fn condition_failure(result: &mut TaskResult, task: &PlayTask, condit
     result
         .0
         .insert("exception".into(), json!("(traceback unavailable)"));
+}
+
+/// Whether every condition of a list holds; the first that does not ends the reading.
+pub(super) fn all_hold(
+    conditions: &[String],
+    vars: &HostVars,
+    templar: &Templar,
+) -> Result<bool, TemplateError> {
+    for c in conditions {
+        if c.starts_with(crate::playbook::NOT_A_CONDITION) {
+            return Err(TemplateError(crate::playbook::MUST_BE_STRINGS.into()));
+        }
+        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
+        if !templar.condition(c, vars)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }

@@ -208,7 +208,7 @@ fn untag(value: &mut Value) -> Option<TagTree> {
             Some((
                 own,
                 Arc::make_mut(map)
-                    .swap_remove("value")
+                    .shift_remove("value")
                     .unwrap_or(Value::Null),
             ))
         }
@@ -311,7 +311,7 @@ const SHOW_KEY: &str = "_volant_show_deprecations";
 /// [`deprecation_warnings`] for a result a module sent through the agent, taking the mark off.
 /// Those of a `censored` task are shown without their traceback.
 pub(super) fn module_deprecation_warnings(result: &mut TaskResult, censored: bool) -> Vec<String> {
-    match result.0.swap_remove(SHOW_KEY) {
+    match result.0.shift_remove(SHOW_KEY) {
         Some(Value::Array(tracebacks)) if !censored => shown_deprecations(result, &tracebacks),
         Some(_) => deprecation_warnings(result),
         None => Vec::new(),

@@ -117,15 +117,7 @@ pub(super) async fn send_batch<C: AgentChannel>(
                     ledger.ran.push((index, module, ran));
                 }
                 if let Some(slot) = received.get_mut(index) {
-                    drop_internal_keys(&mut result);
-                    super::exported::mark_parsed(
-                        &mut result,
-                        modules.get(index).map_or("", String::as_str),
-                    );
-                    add_output_lines(&mut result);
-                    summarise_exception(&mut result);
-                    super::deprecation::register_deprecations(&mut result);
-                    super::deprecation::keep_value_tags(&mut result);
+                    received_result(&mut result, modules.get(index).map_or("", String::as_str));
                     *slot = Some(result);
                 }
             }
@@ -213,4 +205,15 @@ async fn died<C: AgentChannel>(link: &mut C, received: &mut [Option<TaskResult>]
 pub(in crate::executor) fn first_batch_id() -> u64 {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     NEXT.fetch_add(1 << 32, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A result as the agent sent it, made into the one the run reads.
+fn received_result(result: &mut TaskResult, module: &str) {
+    drop_internal_keys(result);
+    super::exported::mark_parsed(result, module);
+    add_output_lines(result);
+    summarise_exception(result);
+    super::deprecation::register_deprecations(result);
+    crate::python::add_registered(result, module);
+    super::deprecation::keep_value_tags(result);
 }

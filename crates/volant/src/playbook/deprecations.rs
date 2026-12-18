@@ -43,18 +43,25 @@ fn print_deprecation_header() -> bool {
     }
 }
 
+/// The line that says how to silence deprecations.
+const DEPRECATION_HEADER: &str = "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.";
+
+/// Whether the line that says how to silence deprecations went out.
+static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Notes that the line that says how to silence deprecations went out without the run printing
+/// it: the helper that builds the modules writes its own.
+pub(crate) fn note_header_said() {
+    SAID.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// `None` when deprecations are off; otherwise the line that says how to silence them, the first
 /// time it is asked for in the run, for a caller that prints it in its own order.
 pub(crate) fn deprecation_header() -> Option<Option<&'static str>> {
-    static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !DEPRECATION_WARNINGS.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
-    Some(
-        (!SAID.swap(true, std::sync::atomic::Ordering::Relaxed)).then_some(
-            "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.",
-        ),
-    )
+    Some((!SAID.swap(true, std::sync::atomic::Ordering::Relaxed)).then_some(DEPRECATION_HEADER))
 }
 
 /// The deprecation ansible-core 2.22 prints where a value that reads a fact injected at the top
@@ -144,8 +151,8 @@ pub(crate) fn note_shown_deprecations(said: Vec<Value>) {
 /// `text`, deprecations the helper wrote out, with the line that says how to silence them only
 /// the first time the run shows that line: the helper writes it for each plugin's deprecations.
 pub(crate) fn deprecation_header_once(text: &str) -> std::borrow::Cow<'_, str> {
-    let line = "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.\n";
-    match text.find(line) {
+    let line = format!("{DEPRECATION_HEADER}\n");
+    match text.find(&line) {
         Some(at) if deprecation_header() == Some(None) => {
             std::borrow::Cow::Owned(format!("{}{}", &text[..at], &text[at + line.len()..]))
         }

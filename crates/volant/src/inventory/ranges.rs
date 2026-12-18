@@ -159,7 +159,7 @@ static HOSTNAME: Twin = Twin::new(|| hostname(true), || hostname(false));
 
 /// A label starts with a word character or a range and does not end with `_` or `-`; the
 /// reference says the last part with a look-behind, which this engine has no use for.
-fn hostname(ascii: bool) -> Regex {
+pub(super) fn hostname(ascii: bool) -> Regex {
     let (word, alnum, word_dash) = if ascii {
         ("[[:word:]]", "[[:alnum:]]", "[[:word:]-]")
     } else {

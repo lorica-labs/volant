@@ -338,6 +338,10 @@ fn attempt_verdict(
     // Before the conditions, which may read it, and again after them, since a condition that
     // could not be evaluated hands back a result of its own.
     let mut raw = raw;
+    // The module's keys end before `attempts`.
+    raw.0
+        .entry(volant_protocol::MODULE_END.into())
+        .or_insert(Value::Bool(false));
     raw.0.insert("attempts".into(), json!(attempt));
     let mut r = apply_conditions(task, item, raw, templar);
     r.0.insert("attempts".into(), json!(attempt));

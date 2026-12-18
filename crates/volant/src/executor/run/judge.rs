@@ -81,15 +81,12 @@ pub(super) fn apply_conditions(
     if result.0.shift_remove(RAISED_SKIP).is_some() {
         return result;
     }
-    // `_execute` fills in a missing `failed`, then a missing `changed`: the agent's `changed`
-    // follows the `failed` added here.
-    let agent_changed = result.0.contains_key(MODULE_END);
-    result
-        .0
-        .entry(MODULE_END.into())
-        .or_insert(Value::Bool(true));
+    // `_execute` fills in a missing `failed`, then a missing `changed`: a `true` marker, the
+    // agent's or the helper's, stands before the `changed` they added, which follows `failed`.
+    let added = result.0.get(MODULE_END) == Some(&Value::Bool(true));
+    result.0.insert(MODULE_END.into(), Value::Bool(false));
     result.settle_failed();
-    if agent_changed && let Some(changed) = result.0.shift_remove("changed") {
+    if added && let Some(changed) = result.0.shift_remove("changed") {
         result.0.insert("changed".into(), changed);
     }
     // `_execute` judges a result with the conditions only when it is not a skip, as check mode
@@ -280,10 +277,13 @@ pub(super) fn condition_vars(
     if !reads {
         return vars;
     }
+    // Without the marker, which only orders the result's keys.
+    let mut read = result.0.clone();
+    read.shift_remove(MODULE_END);
     if let Some(reg) = &task.register {
-        vars.insert_from_host(reg.clone(), Value::from(result.0.clone()));
+        vars.insert_from_host(reg.clone(), Value::from(read.clone()));
     }
-    vars.insert_from_host("result".into(), Value::from(result.0.clone()));
+    vars.insert_from_host("result".into(), Value::from(read));
     vars
 }
 

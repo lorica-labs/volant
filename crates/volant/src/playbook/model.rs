@@ -149,18 +149,16 @@ pub enum TaskOrBlock {
     Block(Block),
 }
 
-/// A block: three task lists and the keywords its tasks inherit.
+/// A block: three task lists, the keywords its tasks inherit, and where it is written.
 ///
-/// `keywords` is a [`PlayTask`] with an empty `module`, because a block carries a subset of the
-/// task keywords and reading them twice is how the two would drift apart. Nothing runs it; the
-/// compiler merges it into every task underneath.
+/// `keywords` is a [`PlayTask`] with an empty `module`: a block carries a subset of the task
+/// keywords, and reading them twice would let them drift. The compiler merges it into every task.
 #[derive(Debug, Clone)]
 pub struct Block {
     pub body: Vec<TaskOrBlock>,
     pub rescue: Vec<TaskOrBlock>,
     pub always: Vec<TaskOrBlock>,
     pub keywords: PlayTask,
-    /// Where the block is written.
     pub origin: Option<Origin>,
 }
 

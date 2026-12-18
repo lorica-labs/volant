@@ -387,6 +387,18 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
   Make `volant inventory` keep each variable where it is set, as `--export` does. `--export` turns it on for one run; nothing turns it off from the command line, as in `ansible-inventory`. See [the inventory command](/docs/reference/cli/inventory/).
 </Option>
 
+## [inventory_plugins]
+
+<Option name="use_extra_vars" id="inventory-plugins-use-extra-vars" default="false" env="ANSIBLE_INVENTORY_USE_EXTRA_VARS">
+  Whether the inventory plugins that have a `use_extra_vars` option read the `-e` variables, for a source that does not set it.
+</Option>
+
+## [inventory_plugin_generator]
+
+<Option name="use_extra_vars" id="inventory-plugin-generator-use-extra-vars" env="ANSIBLE_GENERATOR_USE_EXTRA_VARS">
+  The same for `generator` alone, which reads this setting before the one of `[inventory_plugins]`.
+</Option>
+
 ## [inventory_plugin_script]
 
 <Option name="always_show_stderr" id="inventory-plugin-script-always-show-stderr" default="true" env="ANSIBLE_INVENTORY_PLUGIN_SCRIPT_STDERR">

@@ -1024,18 +1024,20 @@ def marked(value):
     return plain(value)
 
 
-def inventory(path, plugin=None):
+def inventory(path, plugin=None, extra=None):
     """One collection inventory plugin reading `path`, as the reference's `auto` plugin runs it,
     inside the same `_InventoryDataWrapper` the inventory manager gives it (so a plugin's trust
     and origins are the reference's) and with its cache: the groups, children, hosts and host
     variables it made as plain JSON, and the lines it said. A failure is answered as data, so
     the warnings said before it are kept. `plugin` names an enabled plugin to run in place of
-    `auto`, which answers `declined` when its `verify_file` refuses the source."""
+    `auto`, which answers `declined` when its `verify_file` refuses the source. `extra` is the
+    run's `-e`, which a plugin reads for its `use_extra_vars`."""
     from ansible._internal._datatag._tags import Origin
     from ansible.inventory.manager import InventoryManager, _InventoryDataWrapper
     from ansible.parsing.dataloader import DataLoader
     from ansible.plugins.loader import inventory_loader
     from ansible.utils import display as display_module
+    from ansible.utils.vars import load_extra_vars
     from ansible.vars.manager import VariableManager
 
     warnings = []
@@ -1057,7 +1059,11 @@ def inventory(path, plugin=None):
             description="<inventory plugin %r with source %r>" % (plugin or "auto", path)
         )
         wrapper = _InventoryDataWrapper(manager._inventory, target_plugin=target, origin=origin)
-        target.parse(wrapper, loader, path, cache=True)
+        load_extra_vars.extra_vars = unmarked(extra or {})
+        try:
+            target.parse(wrapper, loader, path, cache=True)
+        finally:
+            load_extra_vars.extra_vars = {}
         if hasattr(target, "update_cache_if_changed"):
             target.update_cache_if_changed()
         data = manager._inventory
@@ -1303,7 +1309,7 @@ def call(request):
     loaders()
     kind, name = request["kind"], request["name"]
     if kind == "inventory":
-        return {"value": inventory(request["args"][0], request["kwargs"].get("plugin"))}
+        return {"value": inventory(request["args"][0], **request["kwargs"])}
     if kind == "cache":
         return {"value": cache_plugin(name, *request["args"])}
     if kind == "vars_plugins":

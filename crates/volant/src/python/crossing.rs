@@ -118,6 +118,17 @@ pub(crate) fn templates_in(
     marked
 }
 
+/// The run's `-e` as an inventory plugin of the helper reads them, each template marked.
+pub(crate) fn extra_in(vars: &crate::tags::Tagged) -> Value {
+    let mut out = vars.as_map().clone();
+    for (name, value) in out.iter_mut() {
+        if let Some(tree) = vars.tree(name) {
+            mark(value, tree);
+        }
+    }
+    Value::from(out)
+}
+
 /// [`templates_in`] for one value and its tags.
 fn mark(value: &mut Value, tree: &crate::tags::TagTree) {
     match value {

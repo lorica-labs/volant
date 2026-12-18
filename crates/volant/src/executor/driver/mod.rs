@@ -69,7 +69,7 @@ use plugin::{PluginBatch, PluginItems, plugin_step, run_plugin_items};
 use rendered::{NO_WHEN, Rendered, read_as, render_keywords, step_at};
 pub(in crate::executor) use throttle::Turn as ThrottleTurn;
 use timings::file_timings;
-use unreachable::{ignore_the_batch, ignore_unreachable, lost_items};
+use unreachable::{ignore_the_batch, ignore_unreachable, lost_items, register_gone};
 use waits::{Halt, RunOnce};
 
 #[expect(
@@ -180,8 +180,7 @@ pub(super) async fn drive_host(
     let mut edited: Option<(usize, debugger::Edits)> = None;
 
     'run: loop {
-        // A host that could not be reached leaves the play, unless the operator asks at the
-        // debugger prompt to run the step again.
+        // An unreachable host leaves the play, unless the operator asks to run the step again.
         if let Some(msg) = unreachable.take() {
             // Whatever went wrong, none of these connections is one to hand to anyone.
             for (_, link) in links.drain() {
@@ -199,6 +198,7 @@ pub(super) async fn drive_host(
                 index: unreachable_index,
                 items: std::mem::take(&mut unreachable_items),
             };
+            register_gone(&driver, &store, &plan, &gone);
             let Some((at, edits)) = redo::unreachable(&tx, &plan, gone).await else {
                 failed = true;
                 break 'run;

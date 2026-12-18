@@ -20,6 +20,11 @@
     "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [include_role : r] ********************************************************\n"
   },
   {
+    "code": 2,
+    "stderr": "",
+    "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [include_role : notasks] **************************************************\n[ERROR]: Could not find specified file in role, its 'tasks/' is not usable.\nfatal: [localhost]: FAILED! => {\"changed\": false, \"msg\": \"Could not find specified file in role, its 'tasks/' is not usable.\"}\n\nTASK [debug] *******************************************************************\n[ERROR]: Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': 'ansible_failed_result' is undefined\n\nTask failed: Finalization of task args for 'ansible.builtin.debug' failed.\nOrigin: <golden-tmp>/no-tasks-dir.yml:8:11\n\n6         - include_role: {name: notasks, tasks_from: nope}\n7       rescue:\n8         - debug: msg=\"{{ ansible_failed_result.msg }}\"\n            ^ column 11\n\n<<< caused by >>>\n\nError while resolving value for 'msg': 'ansible_failed_result' is undefined\nOrigin: <golden-tmp>/no-tasks-dir.yml:8:18\n\n6         - include_role: {name: notasks, tasks_from: nope}\n7       rescue:\n8         - debug: msg=\"{{ ansible_failed_result.msg }}\"\n                   ^ column 18\n\nfatal: [localhost]: FAILED! => {\"msg\": \"Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': 'ansible_failed_result' is undefined\"}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=0    changed=0    unreachable=0    failed=2    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
     "code": 4,
     "stderr": "[ERROR]: Invalid options for import_role: rescuable\nOrigin: <golden-tmp>/import-true.yml:5:7\n\n3   gather_facts: false\n4   tasks:\n5     - import_role: {name: r, rescuable: true}\n        ^ column 7\n\n",
     "stdout": ""

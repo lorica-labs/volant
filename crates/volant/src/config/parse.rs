@@ -173,6 +173,13 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             ("inventory_plugin_script", "always_show_stderr") => {
                 plugins.script_stderr = boolean("always_show_stderr", origin, value.trim())?;
             }
+            ("inventory_plugins", "use_extra_vars") => {
+                plugins.use_extra_vars = boolean("use_extra_vars", origin, value.trim())?;
+            }
+            ("inventory_plugin_generator", "use_extra_vars") => {
+                plugins.generator_use_extra_vars =
+                    Some(boolean("use_extra_vars", origin, value.trim())?);
+            }
             _ => {}
         }
         if section == "vars_host_group_vars" && key.trim() == "stage" {

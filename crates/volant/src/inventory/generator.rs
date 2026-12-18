@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `generator` inventory plugin of ansible-core 2.19.12: one host for each combination of
+//! The `generator` inventory plugin of ansible-core 2.22.1: one host for each combination of
 //! its layers, named by a template, under the chain of parent groups the config describes.
 
 use crate::value::{Map, Value};
@@ -57,6 +57,20 @@ impl InventoryPlugin for Generator {
             .get("parents")
             .cloned()
             .unwrap_or(Value::Array(Arc::default()));
+        let settings = cx.config;
+        let use_extra_vars = super::constructed::flag(
+            &config,
+            "use_extra_vars",
+            settings
+                .generator_use_extra_vars
+                .unwrap_or(settings.use_extra_vars),
+        )
+        .map_err(failed)?;
+        let extra = if use_extra_vars {
+            settings.extra_vars.as_map().clone()
+        } else {
+            Map::new()
+        };
         let run = Run {
             templar: cx.templar_for(
                 source.path().parent().map(Into::into).unwrap_or_default(),
@@ -71,7 +85,9 @@ impl InventoryPlugin for Generator {
             lists.push(items(values).map_err(failed)?);
         }
         for combination in product(&lists) {
-            let vars: Map<String, Value> = layers.keys().cloned().zip(combination).collect();
+            // A layer wins over an extra variable of the same name.
+            let mut vars = extra.clone();
+            vars.extend(layers.keys().cloned().zip(combination));
             let at = ["hosts".to_string(), "name".to_string()];
             let host = py_str(&run.template(&name, &vars, &at)?);
             into.add_source_host(&host, None, crate::tags::Tagged::default(), Some(run.file));

@@ -101,9 +101,15 @@ impl Builder<'_> {
         };
         match &asked.value {
             Value::String(text) if Templar::is_template(text) => {
+                let omit = crate::vars::omit_token();
+                let mut vars = self.compile_vars();
+                vars.insert("omit".into(), Value::from(omit), None);
                 let value = Templar::new(self.file_dir.clone())
-                    .render(text, &self.compile_vars())
+                    .render(text, &vars)
                     .map_err(|err| asked.refused(&err.0))?;
+                if value.as_str() == Some(omit) {
+                    return Ok(None);
+                }
                 asked.resolve(&value)
             }
             value => asked.resolve(value),

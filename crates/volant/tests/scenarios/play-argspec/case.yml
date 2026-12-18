@@ -6,6 +6,7 @@ runs:
   - args: [-i, inv.ini, named.yml]
   - args: [-i, inv.ini, tmpl.yml]
   - args: [-i, inv.ini, off.yml]
+  - args: [-i, inv.ini, omit.yml]
   - args: [-i, inv.ini, nometa.yml]
   - args: [-i, inv.ini, nospec.yml]
   - args: [-i, inv.ini, noopt.yml]

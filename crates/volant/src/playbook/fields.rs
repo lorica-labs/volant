@@ -421,6 +421,13 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
         Yaml::Sequence(_) => bail!(
             "unexpected parameter type in action: <class 'ansible.module_utils._internal._datatag._AnsibleTaggedList'>"
         ),
+        // A free-form line under `!unsafe` splits the same way, and nothing in it is a template.
+        Yaml::Tagged(tag, inner) if tag.handle == "!" && tag.suffix == "unsafe" => {
+            args = module_args(module, inner)?;
+            for value in args.values_mut() {
+                *value = crate::yaml::unsafe_data(std::mem::take(value));
+            }
+        }
         other => bail!("module arguments must be a mapping or a string, found {other:?}"),
     }
     Ok(args)

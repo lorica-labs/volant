@@ -1,5 +1,5 @@
 ---
-sourceHash: 2cfafe3397b1
+sourceHash: 6b762320b6bb
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -350,6 +350,10 @@ Eine Liste von Verzeichnissen (`roles_path`, `collections_path`, `ANSIBLE_LIBRAR
 
 <Option name="no_target_syslog" id="defaults-no-target-syslog" default="false" env="ANSIBLE_NO_TARGET_SYSLOG">
   Führt jedes Modul für das Systemprotokoll wie unter `no_log` aus, sodass keines dort seine Argumente schreibt. `ansible_no_target_syslog` überschreibt die Einstellung.
+</Option>
+
+<Option name="worker_session_isolation" id="defaults-worker-session-isolation" default="true" env="ANSIBLE_WORKER_SESSION_ISOLATION">
+  Führt jeden Befehl in einer eigenen Sitzung aus, sodass eine Task auf dem Controller ihr Terminal nicht über `/dev/tty` öffnen kann. Mit `false` behält ein Befehl die Sitzung, aus der er gestartet wurde. `ansible_worker_session_isolation` überschreibt die Einstellung für eine Task, einen Block, ein Play, eine Rolle oder einen Host.
 </Option>
 
 ## [diff]

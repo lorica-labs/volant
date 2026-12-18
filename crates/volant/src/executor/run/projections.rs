@@ -71,7 +71,7 @@ pub(in crate::executor) fn settle_over(
             Ok(value) => {
                 // What a later name reads of this one holds the objects ansible-core keeps in a
                 // result, which a template would turn into plain values.
-                if let Some(tree) = super::register::with_masks(&value, None) {
+                if let Some(tree) = super::register::with_masks(&value, None, true) {
                     vars.insert_tagged(projection.name.clone(), value.clone(), Some(tree));
                 }
                 json!({"value": value})

@@ -1,5 +1,5 @@
 ---
-sourceHash: e74363ade866
+sourceHash: c49922bc100e
 title: Inventarios y caché de facts
 description: El formato de inventario que lee Volant, de dónde salen las variables de grupo y de host, la gramática de los patrones de hosts y cómo se conservan los facts entre ejecuciones.
 ---
@@ -143,7 +143,7 @@ fact_caching_timeout = 3600
 | `fact_caching_prefix` | `ANSIBLE_CACHE_PLUGIN_PREFIX` | Se antepone al nombre de cada archivo. Vacío por defecto. |
 | `gathering` | `ANSIBLE_GATHERING` | `implicit` (por defecto), `explicit` o `smart`. |
 
-Cada host tiene un archivo, llamado `<prefix>s1_<host>`.
+Cada host tiene un archivo, llamado `<prefix>s1_<host>`. Guarda dónde se escribió cada valor y si se confía en él como plantilla. Con `persist_metadata = false` en `[jsonfile_cache]`, o `ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA=false`, el archivo se llama `<prefix><host>` y solo contiene los facts, y un valor leído de él no se trata como plantilla de confianza.
 
 Cualquier otro nombre, como un plugin en `cache_plugins/` o de una colección, se carga mediante el ansible-core del controlador, que lee las opciones del propio plugin. Uno que no puede cargar imprime un aviso como `[WARNING]: Unable to load the cache plugin '<name>'.` y la ejecución guarda los facts en memoria.
 

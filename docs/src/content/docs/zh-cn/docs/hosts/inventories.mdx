@@ -1,5 +1,5 @@
 ---
-sourceHash: e74363ade866
+sourceHash: c49922bc100e
 title: Inventory 与 facts 缓存
 description: Volant 读取的 inventory 格式、组变量和主机变量的来源、主机模式的语法，以及 facts 如何在多次运行之间保留。
 ---
@@ -143,7 +143,7 @@ fact_caching_timeout = 3600
 | `fact_caching_prefix` | `ANSIBLE_CACHE_PLUGIN_PREFIX` | 加在每个文件名前面。默认为空。 |
 | `gathering` | `ANSIBLE_GATHERING` | `implicit`（默认）、`explicit` 或 `smart`。 |
 
-每台主机有一个文件，名为 `<prefix>s1_<host>`。
+每台主机有一个文件，名为 `<prefix>s1_<host>`。文件记录每个值写在哪里，以及它是否被信任为模板。在 `[jsonfile_cache]` 中设置 `persist_metadata = false`，或设置 `ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA=false` 时，文件名为 `<prefix><host>`，只保存 facts，从中读回的值不被信任为模板。
 
 其他任何名字，例如 `cache_plugins/` 中的插件或 collection 的插件，都通过控制端的 ansible-core 加载，插件自己的选项由它读取。无法加载的插件会打印警告，例如 `[WARNING]: Unable to load the cache plugin '<name>'.`，运行把 facts 保留在内存中。
 

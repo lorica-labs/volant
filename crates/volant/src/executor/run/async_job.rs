@@ -208,6 +208,11 @@ pub(in crate::executor) async fn poll_job(
         args.insert("jid".into(), Value::from(jid.clone()));
         args.insert("mode".into(), Value::from(mode));
         args.insert("_async_dir".into(), Value::from(async_dir(&item.vars)));
+        // The job's own result keeps its `invocation` under `INJECT_INVOCATION`.
+        if crate::config::injects_invocation(&item.vars) {
+            let key = volant_protocol::modules::INJECT_INVOCATION_ARG;
+            args.insert(key.into(), Value::Bool(true));
+        }
         Task {
             module: "async_status".into(),
             args: crate::value::to_wire(&args),

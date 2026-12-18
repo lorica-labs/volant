@@ -329,7 +329,7 @@ pub(super) fn realpath(name: &str) -> String {
 }
 
 /// An OS error the way Python words it: `[Errno 2] No such file or directory: 'path'`.
-pub(super) fn os_error(path: &str, error: &std::io::Error) -> String {
+pub(crate) fn os_error(path: &str, error: &std::io::Error) -> String {
     let text = error.to_string();
     match error.raw_os_error() {
         Some(errno) => {

@@ -1235,6 +1235,8 @@ def lookup_needs(name):
         return everything
     names = set()
     try:
+        # The options a plugin documents are known once it is loaded.
+        lookup_loader.get(name, class_only=True)
         names.update(constants.config.get_plugin_vars("lookup", context.plugin_resolved_name))
     except Exception:
         pass
@@ -1402,9 +1404,17 @@ def call(request):
         # What the plugin says through `Display` is shown as it would be, and its deprecations
         # also go back with the answer: ansible-core registers them in the result of the task
         # whose templating raised them.
+        template = trust_as_template(expression)
+        # Tagged with where the value being rendered was written, as the reference's template is:
+        # a deprecation the plugin's value raises is shown there.
+        if request.get("origin"):
+            from ansible._internal._datatag._tags import Origin
+
+            path, line, col = request["origin"]
+            template = Origin(path=path, line_num=line, col_num=col).tag(template)
         with plugin_messages(variables) as said:
             value = templar.evaluate_expression(
-                trust_as_template(expression),
+                template,
                 local_variables={
                     "volant_args__": args,
                     "volant_kwargs__": kwargs,
@@ -1422,10 +1432,30 @@ def call(request):
         if type(failure).__name__ == "AnsibleTemplatePluginNotFoundError":
             return {"error": missing}
         error = {"kind": "plugin", "message": str(failure)}
+        if hides_content(failure):
+            error["redacted"] = True
         chain = blocks(failure)
         if len(chain) > 1:
             error["chain"] = chain
         return {"error": error}
+
+
+def hides_content(failure):
+    """Whether an error of the chain of `failure` was raised with `show_content=False`, which
+    keeps every source excerpt of the error it ends in from being shown."""
+    from ansible.errors import AnsibleError
+
+    seen = set()
+    todo = [failure]
+    while todo:
+        error = todo.pop()
+        if error is None or id(error) in seen:
+            continue
+        seen.add(id(error))
+        if isinstance(error, AnsibleError) and not error._show_content:
+            return True
+        todo.extend([error.__cause__, error.__context__, getattr(error, "orig_exc", None)])
+    return False
 
 
 def blocks(failure):

@@ -1255,7 +1255,7 @@ pub(super) async fn drive_host(
                         }
                     };
                     let saved = saved_lines(verbosity, &to_notify, &items);
-                    let warnings = take_warnings(&mut results);
+                    let warnings = take_warnings(&mut results, task.censors());
                     for message in &warnings {
                         let _ = tx
                             .send(Event::Warning {
@@ -2238,7 +2238,7 @@ pub(super) async fn drive_host(
                     }
                     _ => None,
                 };
-                let mut warnings = take_warnings(&mut results);
+                let mut warnings = take_warnings(&mut results, task.censors());
                 let mut said: Vec<(String, bool)> = warnings
                     .iter()
                     .map(|m| found.said(m, task.censors()))

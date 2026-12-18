@@ -538,3 +538,46 @@ fn a_large_body_is_dumped_into_a_buffer_its_size() {
         );
     }
 }
+
+/// An error a plugin raised with `show_content=False` shows no excerpt, its causes' included.
+#[test]
+fn a_redacted_error_shows_no_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("play.yml");
+    std::fs::write(
+        &path,
+        "- hosts: all\n  tasks:\n    - x: \"{{ 'Hush0042' | f }}\"\n",
+    )
+    .unwrap();
+    let origin = crate::playbook::Origin {
+        path: path.display().to_string().into(),
+        line: 3,
+        col: 7,
+    };
+    let message = "The filter plugin 'f' failed: redacted in a_redacted_error_shows_no_source";
+    let block = |redacted: bool| {
+        if redacted {
+            redact_message(message);
+        }
+        block_text(&ErrorBlock {
+            message: format!("Task failed: {message}"),
+            origin: Some(origin.clone()),
+            unknown: None,
+            causes: vec![Cause {
+                msg: message.into(),
+                origin: Some(origin.clone()),
+                help: None,
+            }],
+            lead: None,
+            help: None,
+            on_stderr: false,
+        })
+    };
+    assert!(block(false).contains("Hush0042"));
+    let text = block(true);
+    assert!(!text.contains("Hush0042"), "{text}");
+    assert!(
+        text.contains("(source not shown: content redacted)"),
+        "{text}"
+    );
+}

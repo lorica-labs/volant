@@ -1,5 +1,5 @@
 ---
-sourceHash: 03aaa698791f
+sourceHash: c11bd5dcae9b
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -145,7 +145,11 @@ Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, 
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
-  Les événements qui affichent un traceback, en liste séparée par des virgules. Avec `error` ou `always`, un plugin d'action Python en échec qui regroupe des erreurs, comme `gather_facts` avec ses modules de facts, affiche son traceback et ceux de ses modules, et l'enregistre comme `exception`. Tout autre échec garde `(traceback unavailable)`.
+  Les événements qui affichent un traceback, en liste séparée par des virgules parmi `error`, `warning`, `deprecated`, `always` et `never`. Un avertissement ou une dépréciation qu'envoie un module Python s'affiche avec le traceback du module. Avec `error` ou `always`, un plugin d'action Python en échec qui regroupe des erreurs, comme `gather_facts` avec ses modules de facts, affiche son traceback et ceux de ses modules, et l'enregistre comme `exception`. Tout autre échec garde `(traceback unavailable)`.
+</Option>
+
+<Option name="inject_invocation" id="defaults-inject-invocation" default="false" env="ANSIBLE_INJECT_INVOCATION">
+  Ajoute `invocation`, les arguments que le module a reçus, à chaque résultat de module, comme ansible-core 2.21 et suivants. La variable d'hôte `ansible_inject_invocation` le règle pour un hôte. Tant qu'il est actif, un module qui a une version native lance son module Python, qui rend les arguments de la même façon.
 </Option>
 
 <Option name="deprecation_warnings" id="defaults-deprecation-warnings" default="true" env="ANSIBLE_DEPRECATION_WARNINGS">

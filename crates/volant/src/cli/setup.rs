@@ -31,6 +31,11 @@ pub(super) fn set_up(
     out: &mut Renderer,
 ) -> anyhow::Result<Result<SetUp, i32>> {
     let config = crate::runtime::resolve::configured(Config::load()?);
+    // Before anything is said, so that nothing said shows one. A pipe is read once: a console
+    // reads them when it starts.
+    if args.carried.is_none() {
+        crate::secrets::input::load()?;
+    }
     out.set_path_on_failure(config.show_task_path_on_failure);
     let shows = &config.display;
     out.set_display(shows, args.check);

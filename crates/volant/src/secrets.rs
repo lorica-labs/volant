@@ -9,6 +9,8 @@
 //! forms (Python's `encode_basestring_ascii` and `encode_basestring`, without quotes) are found
 //! too. Occurrences that overlap or touch become one placeholder. Nothing is ever unregistered.
 
+pub(crate) mod input;
+
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 #[cfg(not(test))]

@@ -24,7 +24,7 @@ mod paths;
 mod run;
 mod settings;
 mod target;
-pub(crate) use target::target_args;
+pub(crate) use target::{injects_invocation, target_args};
 mod vars_plugins;
 
 pub use callbacks::Callbacks;
@@ -32,7 +32,7 @@ pub use display::Display;
 pub(crate) use display::cli_defaults;
 pub(crate) use locate::{defaults_value, interpreter_python, is_world_writable};
 use parse::parse;
-pub(crate) use parse::{error_tracebacks, strict_utf8};
+pub(crate) use parse::{error_tracebacks, strict_utf8, tracebacks};
 pub(crate) use paths::{configured_async_dir, expand_home};
 use paths::{default_collections_path, default_roles_path};
 pub(crate) use run::run;

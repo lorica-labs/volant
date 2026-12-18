@@ -56,6 +56,7 @@ pub use pull::{PullArgs, pull};
 pub use runtime::{RuntimeCommand, runtime};
 pub use shims::{ShimsCommand, shims};
 pub use tool::{ToolArgs, config, doc};
+pub(crate) use vault::os_error;
 pub use vault::{VaultArgs, vault};
 
 #[cfg(test)]

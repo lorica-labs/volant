@@ -1,5 +1,5 @@
 ---
-sourceHash: 3d4906f58c11
+sourceHash: 946227ca345e
 title: Vault
 description: Volant 如何读取 Ansible Vault 数据，从哪里获取密码，以及为什么密码永远不会离开控制节点进程。
 ---
@@ -46,7 +46,9 @@ vault 密码以内存形式存在于控制节点进程中。它永远不会被�
 - `!vault` 值解密后的文本，以及加密文件（变量文件、`include_vars`、任务文件）中的每个字符串和数字；
 - vault 密码、连接和提权密码（`-k`、`-K`、`ansible_password`、`ansible_become_password`），私有 `vars_prompt` 的回答，以及 `echo: false` 的 `pause` 的回答；
 - 传给 `register_secret` 过滤器的值，`vault` 和 `unvault` 过滤器的密码和文本，以及 `unvault` 和 `password` 查找返回的内容；
-- 标记为 `no_log` 的模块选项的值，在模块运行之后。结果保留这个值。
+- 标记为 `no_log` 的模块选项的值，在模块运行之后。结果保留这个值；
+- 角色 `meta/argument_specs.yml` 中标记为 `no_log` 的选项的值，在检查角色参数之后；
+- `_ANSIBLE_SECRETS_INPUT_FILES` 列出的文件（用逗号分隔）中 `secrets` 下的每个字符串。文件以 YAML 或 JSON 写成 `{version: 1, secrets: [...]}`；可执行文件会被运行，读取的是它的输出。`volant playbook`、`volant adhoc` 和 `volant console` 在打印任何内容之前读取它们，无法读取的文件会以 ansible-core 的错误结束运行，该错误从不显示任何值。
 
 `mask_secrets` 过滤器遮蔽手工拼出的文本中的机密：`{{ message | mask_secrets }}`，或用 `mask_secrets(mask_placeholder='***')` 换一个占位符。
 

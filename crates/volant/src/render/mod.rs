@@ -20,6 +20,7 @@ mod lines;
 pub mod log;
 mod names;
 mod oneline;
+mod plugin_data;
 mod python;
 mod recap;
 mod recap_json;
@@ -38,9 +39,11 @@ pub use error::{
     UNLOADED_KEY, WHOLE_KEY, block_text, cause, concat_message, lead, task_failed,
 };
 pub(crate) use error::{censor, source_context, warn_once};
+pub(crate) use excerpt::{redact_message, redact_source, redacted_context, says_redacted};
 pub use junit::Junit;
 pub(crate) use lines::{print_verbose, verbose_to_stderr};
 pub(crate) use names::{marked, placed as placed_warning, warning as name_warning};
+pub(crate) use plugin_data::HIDDEN_ITEMS;
 pub use python::{PluginVars, PythonCallbacks, PythonTask};
 pub(crate) use recap_json::{ansible_json, ansible_json_indented};
 pub(crate) use result::UNREAD;
@@ -382,7 +385,12 @@ impl Renderer {
             return;
         };
         if self.include_shown.insert(host.to_string()) {
-            let line = format!("{host} | SUCCESS => {}", self.minimal_dump(result));
+            let shown = if self.oneline {
+                self.oneline_dump(result, false)
+            } else {
+                self.minimal_dump(result)
+            };
+            let line = format!("{host} | SUCCESS => {shown}");
             let _ = writeln!(self.out, "{}", self.paint(OK, &line));
         }
     }

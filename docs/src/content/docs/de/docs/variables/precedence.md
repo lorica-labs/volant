@@ -1,12 +1,12 @@
 ---
-sourceHash: 764762256aa7
+sourceHash: 8e6d15f4c7e0
 title: Rangfolge und Facts
 description: Welche Quelle gewinnt, wenn zwei dieselbe Variable definieren, die magischen Variablen und wie Facts gesammelt, benannt und zwischengespeichert werden.
 ---
 
 Diese Seite beantwortet zwei Fragen: welchen Wert eine Variable hat, wenn mehrere Quellen sie setzen, und woher die Facts über einen Host stammen.
 
-Definieren zwei Quellen dieselbe Variable, gewinnt die, die in dieser Liste weiter unten steht. Die Reihenfolge ist die von ansible-core 2.19, wobei jede Rollenschicht gegen ihre Nachbarn gemessen wurde.
+Definieren zwei Quellen dieselbe Variable, gewinnt die, die in dieser Liste weiter unten steht. Die Reihenfolge ist die von ansible-core 2.22, wobei jede Rollenschicht gegen ihre Nachbarn gemessen wurde.
 
 1. Das `defaults/main.yml` einer Rolle
 2. `group_vars/all`, aus dem Inventory-Verzeichnis, dann aus dem Playbook-Verzeichnis
@@ -102,7 +102,7 @@ Ein Play sammelt Facts, es sei denn, es setzt `gather_facts: false`. Mit `gather
 
 Volant führt entweder das eigene Modul `setup` von ansible-core über den [warmen Python-Pfad](/de/docs/internals/python/) aus oder lässt den Agent (das kleine Programm, das Volant auf jeden Host legt) die Facts selbst sammeln, wenn das Playbook nachweislich nichts anderes liest. Siehe [Native Facts](#native-facts).
 
-Weil `setup` immer auf sein Python-Modul zurückfallen kann, braucht der Controller ansible-core und der Host einen Python-3-Interpreter. Ein Lauf, der Python nur zum Sammeln von Facts braucht, installiert die [verwaltete Runtime](/de/docs/reference/runtime/) nicht. Ein Controller ohne nutzbares ansible-core hält daher ein Play, das Facts sammelt, vor der ersten Verbindung an, statt ohne sie weiterzumachen. Setzen Sie `gather_facts: false` bei Plays, die keine Facts brauchen.
+Weil `setup` immer auf sein Python-Modul zurückfallen kann, braucht der Controller ansible-core und der Host Python 3.9 oder neuer. Ein Lauf, der Python nur zum Sammeln von Facts braucht, installiert die [verwaltete Runtime](/de/docs/reference/runtime/) nicht. Ein Controller ohne nutzbares ansible-core hält daher ein Play, das Facts sammelt, vor der ersten Verbindung an, statt ohne sie weiterzumachen. Setzen Sie `gather_facts: false` bei Plays, die keine Facts brauchen.
 
 `gather_subset` und `gather_timeout` funktionieren an einem Play und am Modul `setup` mit `filter`, wie in ansible-core.
 

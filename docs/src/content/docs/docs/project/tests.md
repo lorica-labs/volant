@@ -3,7 +3,7 @@ title: Tests
 description: How Volant is checked against ansible-core, the kinds of recorded answer, and how to add a scenario.
 ---
 
-Volant must behave like ansible-core 2.19.12. Most of the test suite is therefore a comparison: ansible-core ran something once, its answer was recorded in the repository, and the test runs Volant on the same input and compares.
+Volant must behave like ansible-core 2.22.1. Most of the test suite is therefore a comparison: ansible-core ran something once, its answer was recorded in the repository, and the test runs Volant on the same input and compares.
 
 ## The kinds
 
@@ -19,13 +19,13 @@ Each kind of recording has a name, and `just golden <kind>` regenerates it.
 | `module` | What each native module answered on a real machine | The `ssh` job and `just test-reference`, with `reference_modules.rs` |
 | `galaxy` | An `ansible-galaxy` command run against a fake Galaxy server (`golden/reference/galaxy_server.py`): the exit code, standard output and error, the requests the server saw, and the files left behind with their SHA-256, in `crates/volant/tests/golden/galaxy/<case>/expected.json` | Every job, with `galaxy_golden.rs`, which needs Python 3 for the server |
 
-Nothing in a recording is edited by hand. Change the input, run `just golden <kind>` with ansible-core 2.19.12 installed, and read the diff. Running it on an unchanged tree leaves the files exactly as they were. The `module` kind also needs `sudo`, systemd, apt and cron, because it creates an account and a unit on the machine.
+Nothing in a recording is edited by hand. Change the input, run `just golden <kind>` with ansible-core 2.22.1 installed, and read the diff. Running it on an unchanged tree leaves the files exactly as they were. The `module` kind also needs `sudo`, systemd, apt and cron, because it creates an account and a unit on the machine.
 
 A `galaxy` case is a `case.yml` holding `args`, the arguments after `ansible-galaxy`, where `<golden-server>` stands for the server's URL and `<golden-tmp>` for the scratch directory of the run. The server builds its collections and roles itself, with fixed times and owners, so an archive has the same SHA-256 everywhere. In a recording the scratch directory reads `<golden-tmp>` and the port `<golden-port>`. Every other file in the case's directory is copied into the scratch directory, where the command runs, so `-r requirements.yml` can name one. `galaxy_golden.rs` replays each recorded request against the server, and runs `volant galaxy` on every case whose subcommand is native.
 
 ## The command-names checks
 
-The `runtime-binary` job runs these checks in a `debian:stable-slim` container with no `ansible` and no Python. It links the `ansible-*` names to the static `volant` with `volant shims install`, then runs the scripts of `tests/command-names` exactly as a user would write them for ansible. Each script writes its output to a file and compares it with `tests/command-names/expected/<script>.out`, a recording of ansible-core 2.19.12 made by `just golden command-names`. The job uploads the output files when a script fails.
+The `runtime-binary` job runs these checks in a `debian:stable-slim` container with no `ansible` and no Python. It links the `ansible-*` names to the static `volant` with `volant shims install`, then runs the scripts of `tests/command-names` exactly as a user would write them for ansible. Each script writes its output to a file and compares it with `tests/command-names/expected/<script>.out`, a recording of ansible-core 2.22.1 made by `just golden command-names`. The job uploads the output files when a script fails.
 
 ## Add a scenario
 
@@ -65,7 +65,7 @@ To check the skips, set `VOLANT_WSL_DISTRO` to a name no distribution has. Every
 
 ## The parity matrix
 
-`crates/volant/tests/parity.rs` compares every name that ansible-core 2.19.12 and the collections of the pinned `ansible` package know (keywords, modules, filters, tests, lookups and the other plugin kinds) with what the engine does with it. `just parity-reference` regenerates the reference side, `crates/volant/tests/parity/reference.json`. The [Parity](/docs/reference/parity/), [Keywords](/docs/reference/keywords/) and [Modules](/docs/reference/modules/) pages are generated from the engine's own tables by `just docs-parity`, `just docs-keywords` and `just docs-modules`, and a test fails when one of them is out of date.
+`crates/volant/tests/parity.rs` compares every name that ansible-core 2.22.1 and the collections of the pinned `ansible` package know (keywords, modules, filters, tests, lookups and the other plugin kinds) with what the engine does with it. `just parity-reference` regenerates the reference side, `crates/volant/tests/parity/reference.json`. The [Parity](/docs/reference/parity/), [Keywords](/docs/reference/keywords/) and [Modules](/docs/reference/modules/) pages are generated from the engine's own tables by `just docs-parity`, `just docs-keywords` and `just docs-modules`, and a test fails when one of them is out of date.
 
 ## The YAML corpus
 

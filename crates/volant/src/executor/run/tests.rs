@@ -1137,11 +1137,11 @@ fn a_condition_that_cannot_be_evaluated_keeps_the_result() {
     assert_eq!(
         r.0["msg"],
         json!(
-            "Task failed: Action failed: A 'failed_when' expression failed: Syntax error in template: unexpected `*` (in <expression>:1)"
+            "Task failed: Action failed: A 'failed_when' expression failed: Syntax error in expression: unexpected '*'"
         )
     );
     let why = r.0["failed_when_result"].as_str().unwrap_or_default();
-    assert!(why.starts_with("Syntax error in template: "), "{why}");
+    assert!(why.starts_with("Syntax error in expression: "), "{why}");
 }
 
 /// A `failed_when` that holds fails with the reference's sentence for it, put in a `msg` the
@@ -4137,10 +4137,10 @@ fn registered(store: &mut VarStore, value: Value) {
     record_registered(store, &t, &["h1".to_string()], &results, &[]);
 }
 
-/// A registered result carries no `invocation`, as the reference registers it, while `-vvv`
-/// still shows it on the task's line.
+/// A registered result keeps the `invocation` its module returned, as ansible-core 2.22.1 registers
+/// it, and `-vvv` shows it on the task's line.
 #[test]
-fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
+fn a_registered_result_and_its_line_keep_the_invocation() {
     struct Sink(Arc<Mutex<Vec<u8>>>);
     impl std::io::Write for Sink {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -4169,7 +4169,12 @@ fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
     let seen = store.for_host("h1", &crate::vars::Scope::default());
     assert_eq!(
         seen["s"],
-        json!({"changed": false, "failed": false, "stat": {"exists": true}})
+        json!({
+            "changed": false,
+            "failed": false,
+            "invocation": {"module_args": {"path": "/etc/hostname"}},
+            "stat": {"exists": true},
+        })
     );
     let buf = Arc::new(Mutex::new(Vec::new()));
     let mut out = crate::render::Renderer::with_writer(Box::new(Sink(buf.clone())), false, 79, 3);
@@ -4220,7 +4225,7 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
     let seen =
         |store: &mut VarStore| store.for_host("h1", &crate::vars::Scope::default())["w"].clone();
     let mut results = vec![(None, warned())];
-    let warnings = take_warnings(&mut results);
+    let warnings = take_warnings(&mut results, false);
     record_registered(&mut store, &t, &["h1".to_string()], &results, &warnings);
     assert_eq!(
         seen(&mut store),
@@ -4233,7 +4238,7 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
 
     t.loop_items = Some(json!([1, 2]));
     let mut results = vec![(Some(json!(1)), warned()), (Some(json!(2)), warned())];
-    let warnings = take_warnings(&mut results);
+    let warnings = take_warnings(&mut results, false);
     record_registered(&mut store, &t, &["h1".to_string()], &results, &warnings);
     let w = seen(&mut store);
     assert_eq!(

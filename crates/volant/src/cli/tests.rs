@@ -73,6 +73,7 @@ fn the_native_switch_and_facts_reach_the_payloads() {
         extensions: crate::value::Map::new(),
         core: true,
         deprecations: Vec::new(),
+        registered: Vec::new(),
     };
     let union = python::Union {
         hash: "ab".into(),

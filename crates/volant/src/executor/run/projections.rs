@@ -68,7 +68,14 @@ pub(in crate::executor) fn settle_over(
             continue;
         };
         let outcome = match templar.expression(text, &vars) {
-            Ok(value) => json!({"value": value}),
+            Ok(value) => {
+                // What a later name reads of this one holds the objects ansible-core keeps in a
+                // result, which a template would turn into plain values.
+                if let Some(tree) = super::register::with_masks(&value, None) {
+                    vars.insert_tagged(projection.name.clone(), value.clone(), Some(tree));
+                }
+                json!({"value": value})
+            }
             Err(why) => {
                 // Without the host's variables only an expression that reads none can be judged:
                 // `record` evaluates the others.
@@ -288,13 +295,12 @@ fn over(task: &PlayTask, results: &[(Option<Value>, TaskResult)], is_loop: bool)
     Value::from(held)
 }
 
-/// `whole` as it is registered: without `invocation`, and with the warnings of every result.
+/// `whole` as it is registered, with the warnings of every result.
 fn gathered(whole: Value, results: &[(Option<Value>, TaskResult)]) -> Value {
     let Value::Object(map) = whole else {
         return whole;
     };
     let mut map = std::sync::Arc::unwrap_or_clone(map);
-    map.swap_remove("invocation");
     let warnings: Vec<String> = results
         .iter()
         .filter_map(|(_, r)| r.0.get("warnings")?.as_array())

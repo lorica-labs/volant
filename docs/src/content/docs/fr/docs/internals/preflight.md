@@ -1,16 +1,16 @@
 ---
-sourceHash: 33d0f547ba84
+sourceHash: f20c6fdcfaf2
 title: La vérification préalable
 description: Comment fonctionne la vérification qui nomme ce que cette version ne prend pas encore en charge, quand elle s'exécute et en quoi elle diffère d'ansible-core.
 ---
 
-Volant lit toute la grammaire d'ansible-core 2.19 : un playbook s'analyse donc ici comme sous Ansible. Une seconde vérification, la vérification préalable, cherche ensuite tout ce que le chargeur a accepté et que cette version ne prend pas encore en charge. Si elle en trouve, elle nomme chaque élément et arrête l'exécution avant la première connexion, avant toute bannière et avant tout récapitulatif.
+Volant lit toute la grammaire d'ansible-core 2.22 : un playbook s'analyse donc ici comme sous Ansible. Une seconde vérification, la vérification préalable, cherche ensuite tout ce que le chargeur a accepté et que cette version ne prend pas encore en charge. Si elle en trouve, elle nomme chaque élément et arrête l'exécution avant la première connexion, avant toute bannière et avant tout récapitulatif.
 
 Sans elle, un mot-clé qui aurait échappé aux deux contrôles serait ignoré en silence, et l'exécution se terminerait avec succès après avoir sauté ce que vous demandiez.
 
 ```mermaid
 flowchart TB
-  L[charger le playbook, grammaire 2.19 complète] --> P1[vérification préalable du playbook tel qu'écrit]
+  L[charger le playbook, grammaire 2.22 complète] --> P1[vérification préalable du playbook tel qu'écrit]
   P1 --> C[compiler les rôles et les imports]
   C --> P2[vérification préalable des étapes compilées]
   P2 --> R[se connecter et exécuter]

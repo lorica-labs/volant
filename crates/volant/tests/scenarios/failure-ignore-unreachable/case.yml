@@ -1,4 +1,4 @@
-# An unreachable host the keyword covers stays in the play, and the play's ignore_errors does not cover it; each item of a loop reports its own unreachable result, and the host stays when one item's keyword holds.
+# An unreachable host the keyword covers stays in the play, and the play's ignore_errors does not cover it; each item of a loop reports its own unreachable result, and the host stays when one item's keyword holds. An unreachable host registers its result too.
 runs:
   - args: [-i, inv.ini, none.yml]
   - args: [-i, inv.ini, task.yml]
@@ -9,3 +9,5 @@ runs:
   - args: [-i, inv.ini, register.yml]
   - args: [-i, inv.ini, rescue-block.yml]
   - args: [-i, inv.ini, loop.yml]
+  - args: [-i, inv.ini, registered.yml]
+  - args: [-i, inv.ini, registered-loop.yml]

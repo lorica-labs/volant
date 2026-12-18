@@ -1,0 +1,2 @@
+# The magic `vars` wins over a variable of that name, and `hostvars[name]` has no `vars`.
+args: [-i, inv.ini, play.yml]

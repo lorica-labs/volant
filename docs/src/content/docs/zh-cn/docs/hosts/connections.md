@@ -1,5 +1,5 @@
 ---
-sourceHash: 6480acb5fb78
+sourceHash: 864df178bd0a
 title: 连接与 become
 description: Volant 如何连接到主机、它读取的主机变量和 ansible.cfg 设置，以及 become 如何通过 sudo 和 su 工作。
 ---
@@ -27,7 +27,7 @@ Volant 连接到受管主机，在那里放置一个小型静态 agent（运行�
 
 其他任何名字都由控制节点上的 ansible-core 解析，与 `ansible-playbook` 的解析方式相同，每个名字每次运行只解析一次。`ansible.builtin.ssh` 和 `ansible.builtin.local` 解析为上面的两个插件并运行。collection 从 ansible-core 手中接管的短名字，在该 collection 已安装时被转到那个 collection：
 
-| 短名字 | 解析为 | `ansible` 12.3.0 包中的 collection |
+| 短名字 | 解析为 | `ansible` 15.1.0 包中的 collection |
 |---|---|---|
 | `docker` | `community.docker.docker` | community.docker 4.8.5 |
 | `podman` | `containers.podman.podman` | containers.podman 1.18.0 |
@@ -42,7 +42,7 @@ Volant 连接到受管主机，在那里放置一个小型静态 agent（运行�
 
 解析为 Volant 自己不驱动的插件的名字，例如 `winrm`、`psrp`、`community.general.jail`，或 playbook 旁 `connection_plugins/` 目录中的插件，会走第二条路线：见[只有 ansible-core 才有的连接](#只有-ansible-core-才有的连接)。如果没有控制器的 ansible-core 可问，这样的名字会让该主机不可达，消息为 `connection '<full name>' is not supported`，其余的运行继续。[支持矩阵](/zh-cn/docs/reference/parity/#collection-connection)列出了包中各个 collection 的全部连接插件。
 
-什么都解析不到的名字会让 task 失败，并给出 `the connection plugin '<name>' was not found`，与 Ansible 一样。这包括被转到未安装 collection 的短名字，例如没有 community.docker 时的 `docker`（在 ansible-core 为它打印的警告之后），以及 `ansible.builtin.paramiko`，ansible-core 2.19.12 不以这个名字提供它。不论这个值是主机自己的连接、`delegate_to` 目标的连接，还是运行 `run_once` task 的那台主机的连接，都是如此。
+什么都解析不到的名字会让 task 失败，并给出 `the connection plugin '<name>' was not found`，与 Ansible 一样。这包括被转到未安装 collection 的短名字，例如没有 community.docker 时的 `docker`（在 ansible-core 为它打印的警告之后），以及 `ansible.builtin.paramiko`，ansible-core 2.22.1 不以这个名字提供它。不论这个值是主机自己的连接、`delegate_to` 目标的连接，还是运行 `run_once` task 的那台主机的连接，都是如此。
 
 密码来自 `-k`、`--connection-password-file` 或 `ansible_password` 变量。Volant 通过 `SSH_ASKPASS` 和一个运行结束时会删除的私有临时文件把它交给 `ssh`，这需要 OpenSSH 8.4 或更高版本。随后 `ssh` 以 `BatchMode=no` 和 `NumberOfPasswordPrompts=1` 运行，所以一次错误的回答就会结束这次尝试。密码绝不会出现在命令行、程序的环境或输出中，`-vvvv` 也不例外。用 vault 加密的 `ansible_password` 与任何 vault 加密的变量一样工作。没有密码时，`ssh` 以 `BatchMode=yes` 运行，从不提示，所以需要密码或口令的主机会被报告为不可达，而不是让运行卡住。
 
@@ -239,7 +239,7 @@ Windows collection 的 action 插件在 helper 中使用主机的连接运行，
 
 ### CI 在 Windows 主机上检查什么
 
-每当 Python helper、某个传输层、某个 action 插件或运行时发生变化，CI 都会对 GitHub 的 `windows-latest` runner 运行一个 play 来检查 Windows 主机。`volant.exe` 分别通过端口 5985 上使用 NTLM 的 `winrm`、端口 5986 上使用 `ssl` 的 `winrm`，以及使用 Negotiate 的 `psrp` 运行它，输出必须与 ansible-core 2.19.12 对同一个 play 的输出一致。这个 play 涵盖 `ansible.windows` 的常用模块、`win_copy` 和 `win_template`、facts、`async`、`runas`、check 模式、`diff`、`no_log`，以及两个无法连接的主机。它不运行 `win_reboot` 和 `win_updates`，因为它们会重启 runner。
+每当 Python helper、某个传输层、某个 action 插件或运行时发生变化，CI 都会对 GitHub 的 `windows-latest` runner 运行一个 play 来检查 Windows 主机。`volant.exe` 分别通过端口 5985 上使用 NTLM 的 `winrm`、端口 5986 上使用 `ssl` 的 `winrm`，以及使用 Negotiate 的 `psrp` 运行它，输出必须与 ansible-core 2.22.1 对同一个 play 的输出一致。这个 play 涵盖 `ansible.windows` 的常用模块、`win_copy` 和 `win_template`、facts、`async`、`runas`、check 模式、`diff`、`no_log`，以及两个无法连接的主机。它不运行 `win_reboot` 和 `win_updates`，因为它们会重启 runner。
 
 在托管运行时中，`winrm` 支持 `basic`、`plaintext`、`ssl`、`certificate` 和 `ntlm` 传输方式，`psrp` 支持 `basic`、`certificate`、`ntlm` 和 `negotiate` 认证。Kerberos 和 CredSSP 需要你自己的 Python 及其系统库，用 `VOLANT_PYTHON` 指定。见[托管运行时](/zh-cn/docs/reference/runtime/)。
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 480e3fd3df2d
+sourceHash: 880330bd6694
 title: volant adhoc
 description: 在每台匹配模式的主机上运行一个模块，选项和输出与 ansible 一致。
 ---
@@ -32,11 +32,11 @@ volant adhoc <PATTERN> [-m MODULE] [-a ARGS] [-i INV] [-e VARS] [-l SUBSET] [-f 
 </Option>
 
 <Option name="-o, --one-line">
-  每台主机打印一行，与 ansible 的 `oneline` callback 的做法相同。ansible-core 2.19.12 已弃用此选项，并在标准错误输出给出警告；见下文。
+  每台主机打印一行，与 ansible 的 `oneline` callback 的做法相同。ansible-core 2.22.1 已弃用此选项，并在标准错误输出给出警告；见下文。
 </Option>
 
 <Option name="-t, --tree" arg="DIR">
-  同时把每台主机的结果写入 `DIR` 中以主机命名的文件，与 ansible 的 `tree` callback 的做法相同。ansible-core 2.19.12 已弃用此选项，并在标准错误输出给出警告；见下文。
+  同时把每台主机的结果写入 `DIR` 中以主机命名的文件，与 ansible 的 `tree` callback 的做法相同。ansible-core 2.22.1 已弃用此选项，并在标准错误输出给出警告；见下文。
 </Option>
 
 <Option name="-B, --background" arg="SECONDS">
@@ -52,7 +52,7 @@ volant adhoc <PATTERN> [-m MODULE] [-a ARGS] [-i INV] [-e VARS] [-l SUBSET] [-f 
 </Option>
 
 <Option name="--version">
-  打印 `ansible [core 2.19.12]`、配置文件、模块搜索路径、collection 位置和可执行文件位置，然后停止。可执行文件位置跟随 `argv[0]`：相对的 `argv[0]`，或用 `exec -a` 设置的 `argv[0]`，可能指向与实际运行的文件不同的文件。当 Volant 找到带 ansible-core 的解释器时，后面会接上模块位置以及 Python、Jinja 和 PyYAML 的版本，沿用参考实现的行。没有时这些行会省略：`--version` 不安装任何东西。搜索路径读取环境变量和默认值，而不是 `ansible.cfg` 里的 `library` 或 `collections_path`。
+  打印 `ansible [core 2.22.1]`、配置文件、模块搜索路径、collection 位置和可执行文件位置，然后停止。可执行文件位置跟随 `argv[0]`：相对的 `argv[0]`，或用 `exec -a` 设置的 `argv[0]`，可能指向与实际运行的文件不同的文件。当 Volant 找到带 ansible-core 的解释器时，后面会接上模块位置以及 Python、Jinja 和 PyYAML 的版本，沿用参考实现的行。没有时这些行会省略：`--version` 不安装任何东西。搜索路径读取环境变量和默认值，而不是 `ansible.cfg` 里的 `library` 或 `collections_path`。
 </Option>
 
 <Option name="--list-hosts">
@@ -83,11 +83,10 @@ volant adhoc <PATTERN> [-m MODULE] [-a ARGS] [-i INV] [-e VARS] [-l SUBSET] [-f 
 
 ## 不是模块的动作
 
-`set_fact` 像任何模块结果一样打印它的 `ansible_facts`。`meta` 带 `noop`、`flush_handlers`、`clear_facts`、`refresh_inventory`、`reset_connection`、`end_host` 或 `end_play` 时不打印任何内容，退出码为 0。与 ansible-core 2.19.12 相比，这些差异仍然存在：
+`set_fact` 像任何模块结果一样打印它的 `ansible_facts`。`meta` 带 `noop`、`flush_handlers`、`clear_facts`、`refresh_inventory`、`reset_connection`、`end_host` 或 `end_play` 时不打印任何内容，退出码为 0。与 ansible-core 2.22.1 相比，这些差异仍然存在：
 
 - `meta` 带未知动作，或没有 `-a` 时，与参考实现一样以退出码 1 停止，但它的 `[ERROR]` 块末尾没有参考实现打印的那个空行，而且没有 `-a` 时对参数的称呼不同。
-- 无法加载其 role 或文件的 `include_role` 或 `include_tasks`，其 `[ERROR]` 措辞不同。退出码一致：这两个是 2，`import_role` 和 `import_tasks` 是 1。
-- `group_by` 报告 `SUCCESS` 且 `"changed": false`，而参考实现报告 `CHANGED`。
+- 找不到 role 的 `include_role` 或 `import_role`，其 `[ERROR]` 不含 `Origin: <CLI option '-a'>` 这几行。退出码一致：`include_role` 为 2，`import_role` 为 1。
 
 ## 详细输出
 

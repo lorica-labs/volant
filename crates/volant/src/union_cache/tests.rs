@@ -35,6 +35,9 @@ fn entry(root: &Path, bytes: &[u8]) -> Entry {
             extensions: Map::new(),
             core: false,
             deprecations: vec!["ns.c.m has been deprecated.".into()],
+            registered: vec![
+                crate::value::json!({"msg": "ns.c.m has been deprecated.", "version": "2.0"}),
+            ],
         },
     )]);
     let resolved = BTreeMap::from([

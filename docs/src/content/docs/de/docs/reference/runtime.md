@@ -1,19 +1,19 @@
 ---
-sourceHash: da71623b40cb
+sourceHash: e9e34b3a3b27
 title: Die verwaltete Runtime
 description: Das Python und ansible-core, die Volant für sich selbst installiert, wo sie liegen, was sie herunterladen und wie Sie sie verwalten.
 ---
 
 Volant braucht auf dem Controller ein Python 3 mit `ansible-core` für Python-Module, das Sammeln von Facts und die Filter und Lookups, die es nicht selbst umsetzt. Hat der Rechner keines, installiert Volant sein eigenes, einmal, und verwendet es von da an. Sie müssen ansible nicht installiert haben, um ein Playbook auszuführen, und auch nicht für `volant doc`, `config`, `galaxy`, `pull` und `console`, die die eigenen Werkzeuge von ansible-core aus dieser Runtime ausführen.
 
-Die Runtime ist CPython 3.13 und ansible-core 2.19.12, die Version, der Volant entspricht. Sie liegt in einem einzigen Verzeichnis, das Volant gehört, sodass sie weder ein System-Python noch eine virtuelle Umgebung von Ihnen berührt.
+Die Runtime ist CPython 3.13 und ansible-core 2.22.1, die Version, der Volant entspricht. Sie liegt in einem einzigen Verzeichnis, das Volant gehört, sodass sie weder ein System-Python noch eine virtuelle Umgebung von Ihnen berührt.
 
 ## Wann sie installiert wird
 
 Ein Lauf installiert die Runtime, wenn er den Python-Helfer braucht und keinen verwendbaren Interpreter findet. Er gibt eine Zeile auf der Standardfehlerausgabe aus und macht weiter:
 
 ```text
-Installing Volant's Python runtime (cpython-3.13.16-ansible-core-2.19.12-98a5d8b2) ...
+Installing Volant's Python runtime (cpython-3.13.16-ansible-core-2.22.1-ce606c6c) ...
 ```
 
 Ein Lauf, der nur Facts sammelt, installiert nie etwas. Sie können die Runtime auch vorab installieren, zum Beispiel in einem Image:
@@ -33,9 +33,9 @@ Der erste, der zutrifft:
 3. Die aktive virtuelle Umgebung, dann `python3` in Ihrem `PATH`, wenn sie ansible-core haben.
 4. Eine neue verwaltete Runtime, jetzt installiert.
 
-Volant startet den Interpreter mit `-P`, sodass eine Datei im Arbeitsverzeichnis, etwa `ansible.py` oder `json.py`, nie anstelle des echten Moduls importiert wird. `-P` braucht Python 3.11 oder neuer, was auch ansible-core 2.19 verlangt. Ein eigener Interpreter behält `PYTHONPATH` und seine User-Site. [`volant doc`](/de/docs/reference/cli/doc/) wählt seinen Interpreter ebenfalls nach dieser Regel und führt darin das eigene `ansible-doc` von ansible-core aus.
+Volant startet den Interpreter mit `-P`, sodass eine Datei im Arbeitsverzeichnis, etwa `ansible.py` oder `json.py`, nie anstelle des echten Moduls importiert wird. `-P` braucht Python 3.11 oder neuer, ansible-core 2.22 braucht 3.13. Ein eigener Interpreter behält `PYTHONPATH` und seine User-Site. [`volant doc`](/de/docs/reference/cli/doc/) wählt seinen Interpreter ebenfalls nach dieser Regel und führt darin das eigene `ansible-doc` von ansible-core aus.
 
-Volant unterstützt nur ansible-core 2.19. Spätere Reihen benennen um, was Volant in ansible-core aufruft. Ein eigener Interpreter mit einer anderen Reihe, etwa 2.20, hält den Lauf daher vor seinem ersten Task an. Die Meldung nennt die gefundene Version. Um stattdessen die verwaltete Runtime zu nutzen, entfernen Sie `VOLANT_PYTHON` und setzen `VOLANT_RUNTIME=managed`.
+Volant unterstützt nur ansible-core 2.22. Andere Reihen benennen einen Teil dessen, was Volant in ansible-core aufruft, anders. Ein eigener Interpreter mit einer anderen Reihe, etwa 2.19, hält den Lauf daher vor seinem ersten Task an. Die Meldung nennt die gefundene Version. Um stattdessen die verwaltete Runtime zu nutzen, entfernen Sie `VOLANT_PYTHON` und setzen `VOLANT_RUNTIME=managed`.
 
 Auf einem Windows-Controller ist jeder Kandidat ein Interpreter in WSL: `VOLANT_PYTHON` ist ein Linux-Pfad oder `wsl:<distro>:<path>`, und `python3` ist das aus dem `PATH` der Distribution. [Python-Module](/de/docs/start/windows/#python-module) beschreibt es.
 

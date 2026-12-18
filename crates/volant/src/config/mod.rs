@@ -24,7 +24,7 @@ mod paths;
 mod run;
 mod settings;
 mod target;
-pub(crate) use target::target_args;
+pub(crate) use target::{injects_invocation, target_args};
 mod vars_plugins;
 
 pub use callbacks::Callbacks;
@@ -32,7 +32,7 @@ pub use display::Display;
 pub(crate) use display::cli_defaults;
 pub(crate) use locate::{defaults_value, interpreter_python, is_world_writable};
 use parse::parse;
-pub(crate) use parse::{error_tracebacks, strict_utf8};
+pub(crate) use parse::{error_tracebacks, strict_utf8, tracebacks};
 pub(crate) use paths::{configured_async_dir, expand_home};
 use paths::{default_collections_path, default_roles_path};
 pub(crate) use run::run;
@@ -54,7 +54,7 @@ pub const DEFAULT_FORKS: usize = 5;
 pub const DEFAULT_BECOME_USER: &str = "root";
 pub const DEFAULT_BECOME_METHOD: &str = "sudo";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     /// `[defaults] inventory` or `ANSIBLE_INVENTORY`: every source, in order.
     pub inventory: Vec<PathBuf>,
@@ -309,10 +309,23 @@ impl Config {
                 "INVENTORY_EXPORT",
                 &mut plugins.export,
             ),
+            (
+                "ANSIBLE_INVENTORY_USE_EXTRA_VARS",
+                "use_extra_vars",
+                &mut plugins.use_extra_vars,
+            ),
         ] {
             if let Ok(value) = std::env::var(env) {
                 *flag = boolean(setting, &format!("env: {env}"), &value)?;
             }
+        }
+        // Either variable wins over both sections, and the plugin's own over the shared one.
+        if std::env::var_os("ANSIBLE_INVENTORY_USE_EXTRA_VARS").is_some() {
+            plugins.generator_use_extra_vars = Some(plugins.use_extra_vars);
+        }
+        if let Ok(value) = std::env::var("ANSIBLE_GENERATOR_USE_EXTRA_VARS") {
+            let origin = "env: ANSIBLE_GENERATOR_USE_EXTRA_VARS";
+            plugins.generator_use_extra_vars = Some(boolean("use_extra_vars", origin, &value)?);
         }
         if let Ok(t) = std::env::var("ANSIBLE_TIMEOUT") {
             let origin = "env: ANSIBLE_TIMEOUT";

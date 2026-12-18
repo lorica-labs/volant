@@ -93,6 +93,7 @@ fn assert_like_recording(recording: &str, answer: &Map<String, Value>) {
         want.remove(key);
     }
     let mut ours = crate::modules::module_result(answer.clone()).0;
+    ours.remove(volant_protocol::MODULE_END);
     ours.remove("status");
     ours.remove("invocation");
     assert_eq!(Value::Object(ours), Value::Object(want));

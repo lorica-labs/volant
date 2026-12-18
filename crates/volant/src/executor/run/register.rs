@@ -254,13 +254,19 @@ pub(super) fn warn_raw_environment(task: &PlayTask, results: &mut [(Option<Value
 /// `[WARNING]:` lines under it and for [`super::record::record_registered`] to put back where the reference
 /// registers them. Off the results, because no line the reference prints shows the key: its
 /// callback pops it before it dumps a result.
+///
+/// A warning a module sent with its traceback is shown with it, unless the task is `censored`.
 pub(in crate::executor) fn take_warnings(
     results: &mut [(Option<Value>, TaskResult)],
+    censored: bool,
 ) -> Vec<String> {
     let mut out = Vec::new();
     for (_, result) in results.iter_mut() {
-        if let Some(Value::Array(list)) = result.0.swap_remove("warnings") {
-            let said: Vec<String> = list.iter().map(warning_text).collect();
+        if let Some(Value::Array(list)) = result.0.shift_remove("warnings") {
+            let said: Vec<String> = list
+                .iter()
+                .map(|warning| shown_warning(warning, censored))
+                .collect();
             let kept = registered_warnings(&said);
             if !kept.is_empty() {
                 result.0.insert(super::WARNINGS_KEY.into(), json!(kept));
@@ -269,11 +275,13 @@ pub(in crate::executor) fn take_warnings(
         }
         // A bridged plugin's deprecation, after its warnings: measured on ansible-core 2.19.12.
         // A module's own are drawn from its result, one line each, unless deprecations are off.
-        if let Some(Value::String(text)) = result.0.swap_remove(super::DEPRECATION_TEXT) {
+        if let Some(Value::String(text)) = result.0.shift_remove(super::DEPRECATION_TEXT) {
             let text = crate::playbook::deprecation_header_once(&text);
             out.push(format!("{}{text}", crate::render::RAW_WARNING));
         } else {
-            out.extend(super::deprecation::module_deprecation_warnings(result));
+            out.extend(super::deprecation::module_deprecation_warnings(
+                result, censored,
+            ));
         }
     }
     out
@@ -289,6 +297,39 @@ pub(super) fn registered_warnings(warnings: &[String]) -> Vec<&str> {
             None => Some(w.as_str()),
         })
         .collect()
+}
+
+/// What is printed for a warning of a result.
+fn shown_warning(warning: &Value, censored: bool) -> String {
+    let text = warning_text(warning);
+    match warning.get("event").and_then(event_traceback) {
+        Some(traceback) if !censored => {
+            let raw = crate::render::RAW_WARNING;
+            format!("{raw}[WARNING]: {text}\n\n{traceback}\n\n\0{text}")
+        }
+        _ => text,
+    }
+}
+
+/// `format_event_traceback`: the traceback of `event` behind those of its causes, the deepest
+/// first, or `None` when the module sent none.
+pub(super) fn event_traceback(event: &Value) -> Option<String> {
+    let text = |value: &Value, key: &str| Some(value.get(key)?.as_str()?.to_string());
+    text(event, "formatted_traceback")?;
+    let mut segments = Vec::new();
+    let mut next = Some(event);
+    while let Some(event) = next {
+        let own = text(event, "formatted_traceback");
+        segments.push(own.unwrap_or_else(|| "(traceback missing)\n".into()));
+        let chain = event.get("chain").filter(|chain| !chain.is_null());
+        if let Some(chain) = chain {
+            let reason = text(chain, "traceback_reason").unwrap_or_default();
+            segments.push(format!("\n{reason}\n\n"));
+        }
+        next = chain.and_then(|chain| chain.get("event"));
+    }
+    segments.reverse();
+    Some(segments.concat().trim().to_string())
 }
 
 /// A warning as the reference registers and shows it. A string is kept as it is. A module of

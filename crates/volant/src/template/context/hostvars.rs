@@ -139,6 +139,12 @@ impl Object for HostView {
         if key.as_str().is_some_and(|k| NOT_IN_HOSTVARS.contains(&k)) {
             return None;
         }
+        // Measured on ansible-core 2.22.1: `hostvars[name]` has no magic `vars`, only a variable
+        // the host holds under that name.
+        if key.as_str() == Some("vars") {
+            let own = self.written.get("vars")?;
+            return Some(crate::template::bigint::to_template(own));
+        }
         let found = self.ctx.as_object()?.get_value(key);
         if self.tainted.load(Ordering::Relaxed) {
             self.reader.store(true, Ordering::Relaxed);

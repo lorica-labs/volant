@@ -13,3 +13,6 @@ pub mod modules;
 pub mod shape;
 
 pub use messages::*;
+
+/// Where a module's own keys end, before the defaults: a discovered interpreter's fact goes there.
+pub const MODULE_END: &str = "_volant_module_end";

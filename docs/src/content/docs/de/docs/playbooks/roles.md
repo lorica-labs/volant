@@ -1,5 +1,5 @@
 ---
-sourceHash: e76f5c31ee24
+sourceHash: 77501303b039
 title: Rollen, Includes und Imports
 description: Wo Volant nach Rollen sucht, wie Abhängigkeiten, Argument-Specs und Rollenvariablen funktionieren und wie Imports und Includes andere Dateien in ein Play holen.
 ---
@@ -25,7 +25,7 @@ Eine Rolle, die niemand findet, bricht den Lauf mit Exit-Code 1 ab, und die Meld
 
 ## Im Inneren einer Rolle
 
-`defaults/` und `vars/` werden zuerst als Datei gelesen, dann als Verzeichnis: `vars/main.yml`, wenn es existiert, sonst jede Datei von `vars/main/` in Namensreihenfolge. `tasks/`, `handlers/` und `meta/` nehmen eine einzelne Datei und nie ein Verzeichnis. An einem Rolleneintrag wählen `tasks_from`, `vars_from`, `defaults_from` und `handlers_from` eine andere Datei als `main`.
+`defaults/` und `vars/` werden zuerst als Datei gelesen, dann als Verzeichnis: `vars/main.yml`, wenn es existiert, sonst jede Datei von `vars/main/` in Namensreihenfolge. `tasks/`, `handlers/` und `meta/` nehmen eine einzelne Datei und nie ein Verzeichnis. Bei `include_role` und `import_role` wählen `tasks_from`, `vars_from`, `defaults_from` und `handlers_from` eine andere Datei als `main`. An einem Eintrag von `roles:` oder `dependencies:` wählen sie nichts aus, wie in ansible-core 2.22: Die Rolle liest sie als Parameter.
 
 Der Name ist ein Pfad unter dem passenden Verzeichnis, mit oder ohne Endung (`install`, `install.yml`, `sub/install`). Ein Name, der dieses Verzeichnis verlässt, etwa `../../../x` oder ein absoluter Pfad außerhalb davon, bricht den Lauf mit `Failed loading ''...'' for role (name) as it is not inside the expected role path` ab. Volant folgt einem symbolischen Link innerhalb des Verzeichnisses, wohin er auch zeigt, wie ansible-core.
 
@@ -104,13 +104,13 @@ Drei Keywords des Eintrags `import_playbook` erreichen jedes Play der Datei:
 - `vars` werden zu den Variablen jedes importierten Plays hinzugefügt und schlagen die eigenen des Plays.
 - `when` wird vor die Bedingungen jedes Tasks, jeder Rolle und jedes Blocks jedes importierten Plays gesetzt, ebenso vor sein Sammeln von Facts. Es wird nicht einmal für den gesamten Import ausgewertet. Eine falsche Bedingung öffnet trotzdem jedes Play und gibt trotzdem für jeden Task und Host ein Überspringen aus. Handler sind nicht bedingt.
 
-Die übrigen Keywords, die ansible-core 2.19 am Eintrag akzeptiert, etwa `ignore_errors`, `become` und `environment`, bewirken dort nichts, und Volant ignoriert sie genauso. Jeder andere Schlüssel wird abgelehnt. Ein `tags` oder `when`, das ein Template enthält, wird ebenfalls abgelehnt, weil Volant beim Laden des Playbooks keine Variablen hat.
+Die übrigen Keywords, die ansible-core 2.22 am Eintrag akzeptiert, etwa `ignore_errors`, `become` und `environment`, bewirken dort nichts, und Volant ignoriert sie genauso. Jeder andere Schlüssel wird abgelehnt. Ein `tags` oder `when`, das ein Template enthält, wird ebenfalls abgelehnt, weil Volant beim Laden des Playbooks keine Variablen hat.
 
 ### Dynamische Includes
 
 Von dem, was die Anweisung selbst sagt, gelangen nur ihre `vars:` in die eingebundene Datei. Diese Variablen treten auf der Ebene der Rollenparameter in die [Rangfolge](/de/docs/variables/precedence/) ein, über den Facts und unter `--extra-vars`, und sie sammeln sich über verschachtelte Includes an. Ein Wert, der einen noch nicht definierten Namen liest, geht so hinunter, wie er geschrieben ist, und wird gerendert, wenn ein Task darunter ihn liest, wie in Ansible. Die eigenen `tags` der Anweisung enden an der Anweisung, und ihr `when` wird nur für die Anweisung ausgewertet.
 
-Was die Schichten um die Anweisung herum sagen, erreicht dagegen die eingebundenen Tasks: das Play, der Rolleneintrag, der die Datei eingebracht hat, und die Blöcke darum. Ihre `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` und `vars` gelten für jeden eingebundenen Task, und der eigene Wert eines Tasks schlägt einen geerbten. Das ist die Regel von ansible-core 2.19, die ein dynamisch geladenes Elternelement überspringt und das Großelternelement fragt. Ein geerbtes `check_mode: true` wird in der eingebundenen Datei abgelehnt statt verworfen.
+Was die Schichten um die Anweisung herum sagen, erreicht dagegen die eingebundenen Tasks: das Play, der Rolleneintrag, der die Datei eingebracht hat, und die Blöcke darum. Ihre `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` und `vars` gelten für jeden eingebundenen Task, und der eigene Wert eines Tasks schlägt einen geerbten. Das ist die Regel von ansible-core 2.22, die ein dynamisch geladenes Elternelement überspringt und das Großelternelement fragt. Ein geerbtes `check_mode: true` wird in der eingebundenen Datei abgelehnt statt verworfen.
 
 Ein eingebundener Task landet in dem Block und Abschnitt, in dem die Anweisung geschrieben wurde, sodass ein fehlschlagendes Include im Rumpf eines Blocks vom `rescue` dieses Blocks aufgefangen wird.
 
@@ -143,7 +143,7 @@ Mit `public: true` sind die `defaults` und `vars` eines `include_role` für alle
 
 Mit `allow_duplicates: false` zeigt die Anweisung ihre Zeile `included:` und führt für einen Host nichts aus, dem bereits eine identische Rolle eingebracht wurde. Zwei Anweisungen sind identisch, wenn sie dieselbe Rolle, dieselben Dateien und dieselben `vars:` nennen, und bei einer Schleife dasselbe Element unter derselben Schleifenvariable. `rolespec_validate: false` lässt die Prüfung des Argument-Specs aus. Ein früheres `import_role` oder `include_role` dieser Rolle zählt. Eine Rolle aus `roles:` zählt nicht, wie in Ansible.
 
-Jede Option der vier Anweisungen, wie Volant und ansible-core 2.19.12 sie lesen:
+Jede Option der vier Anweisungen, wie Volant und ansible-core 2.22.1 sie lesen:
 
 | Anweisung | Option | Standard | Volant |
 |---|---|---|---|

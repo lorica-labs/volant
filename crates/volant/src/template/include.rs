@@ -51,11 +51,14 @@ pub(super) fn innermost(err: &Error) -> &Error {
     err
 }
 
-/// The text of the included or imported file `err` failed in, found under the search path of
-/// the file render in progress: the read an undefined failure names is in that text.
-pub(super) fn failed_in(err: &Error) -> Option<String> {
+/// The text of the included or imported file `err` failed in, when that is not `outer`, the
+/// template rendered, found under the search path of the file render in progress: the read an
+/// undefined failure names is in that text.
+pub(super) fn failed_in(err: &Error, outer: &str) -> Option<String> {
     let inner = innermost(err);
-    if std::ptr::eq(inner, err) {
+    // A file that does not compile fails as it is, with nothing around it.
+    let uncompiled = err.kind() == ErrorKind::SyntaxError && err.name() != Some(outer);
+    if std::ptr::eq(inner, err) && !uncompiled {
         return None;
     }
     let paths = SEARCH.with_borrow(Clone::clone)?;

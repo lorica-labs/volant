@@ -1,5 +1,5 @@
 ---
-sourceHash: a9a50a7c4f07
+sourceHash: c6cd2733d91c
 title: 无风险切换
 description: 记录真实的 ansible-playbook 运行，在 Volant 中重放，在重放结果一致后再切换。
 ---
@@ -22,12 +22,13 @@ ansible-galaxy collection install \
 ```ini
 [defaults]
 callbacks_enabled = volant.compat.record
+inject_invocation = True
 
 [callback_volant_record]
 path = shadow/run-{{ timestamp }}.jsonl.gz
 ```
 
-此后每次 `ansible-playbook` 运行都会写下一份记录。`{{ timestamp }}` 会替换为运行开始的时间，以 `.gz` 结尾的文件名会被压缩。`VOLANT_RECORD_PATH` 可以通过环境变量设置路径。[运行记录](/zh-cn/docs/reference/recording/)描述了其格式。
+此后每次 `ansible-playbook` 运行都会写下一份记录。`{{ timestamp }}` 会替换为运行开始的时间，以 `.gz` 结尾的文件名会被压缩。`inject_invocation` 让 ansible-core 2.21 及更高版本把任务参数交给回调，重放时会比较它们。`VOLANT_RECORD_PATH` 可以通过环境变量设置路径。[运行记录](/zh-cn/docs/reference/recording/)描述了其格式。
 
 记录保存的是 ansible-core 看到的任务结果，因此可能包含解密后的 vault 值和本次运行的 extra 变量。文件以 `0600` 模式创建。不要把记录纳入版本控制或放进公开制品，CI 制品应设置较短的保留期。
 
@@ -86,12 +87,14 @@ jobs:
           persist-credentials: false
       - name: Install ansible-core and the recording callback
         run: |
-          pipx install ansible-core==2.19.12
+          pipx install uv
+          uv tool install --python 3.13 ansible-core==2.22.1
           ansible-galaxy collection install \
             "git+https://github.com/lorica-labs/volant.git#/collections/ansible_collections/volant/compat/,main"
       - name: Run the playbook as usual, recorded
         env:
           ANSIBLE_CALLBACKS_ENABLED: volant.compat.record
+          ANSIBLE_INJECT_INVOCATION: "true"
           VOLANT_RECORD_PATH: shadow/run.jsonl.gz
         run: ansible-playbook -i inventory.ini site.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

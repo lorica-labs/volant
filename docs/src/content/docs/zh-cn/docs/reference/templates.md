@@ -1,5 +1,5 @@
 ---
-sourceHash: db80965f903d
+sourceHash: 27149b891347
 title: 模板语言参考
 description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、正则表达式和限制，以及与 ansible-core 的每一处差异。
 ---
@@ -38,7 +38,6 @@ description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、�
 - 格式字段可以读取一个条目（`{0[a]}`、`{a[0]}`）。属性方面，只读取数字的 `real`、`imag`、`numerator` 和 `denominator`（`{0.real}`），以及任何值的 `__class__`。
 - 会让方法构建出超过 256 MiB 文本的宽度、计数或精度（`'a'.ljust(10000000000)`、`'{:.300000000f}'.format(x)`），会让 task 以点名该限制的错误停止。Python 会一直构建文本，直到机器耗尽内存。对索引来说过大的数字，会得到 Python 自己的错误 `Python int too large to convert to C ssize_t`。
 - `encode` 生成 bytes 值，而 Volant 只运行 bytes 的少数几个方法。见[字节](#字节)。
-- 模板字符串中的反斜杠转义（例如 `'\n'`）由模板引擎解释。ansible-core 2.19 则保留这两个字符。当文本必须包含真正的换行符时，请通过变量传入。
 
 ### 列表与映射
 
@@ -53,24 +52,24 @@ description: Volant 的 Jinja2 所支持的 Python 方法、字符串规则、�
 {{ seen }}   {# every web host, then db #}
 ```
 
-这遵循 Python 和 ansible-core 2.19，它们在这些情形上一致（每种情形都对照 ansible-core 测试过）：
+这遵循 Python 和 ansible-core 2.22，它们在这些情形上一致（每种情形都对照 ansible-core 测试过）：
 
 - 从变量读到的值，对正在渲染的字符串而言是一份副本。模板用 `x.append(1)` 修改的 play 变量 `x`，只对该模板有改动。下一个 task、同一个 task 的下一个字段和下一个模板读到的都是它原来的样子。不存在比这次渲染活得更久的变量修改。
 - 在同一个模板内部，`b = a` 指向同一个列表，通过 `b` 的修改会在 `a` 中显示。`b = a | list` 和 `b = a.copy()` 会生成新列表。
 - 嵌套在另一个里面的列表或映射，通过 `x[0]`、`x.key` 和 `for item in x` 访问到的是同一个对象，所以 `d.a.append(1)` 会修改 `d`。由 `append`、`extend`、`insert`、`update` 或 `setdefault` 存入的值是副本，`get`、`items`、`values` 和 `copy` 返回的值也是副本。
-- `d.setdefault('k', []).append(1)` 会修改 `d`。`v = d.setdefault('k', [])` 后接 `v.append(1)`，在这里会修改 `d`，在 ansible-core 中则不会。
+- `d.setdefault('k', []).append(1)` 会修改 `d`，`v = d.setdefault('k', [])` 后接 `v.append(1)` 也会。
 
 与 ansible-core 的差异：
 
-- 模板传给宏、`namespace()` 或其他调用的列表或映射，在 Volant 中是同一个对象。ansible-core 传递的是副本，所以修改自己参数的宏，只有在这里才会修改调用方的列表。
-- ansible-core 2.19 会保留结果从未被读取的调用所产生的错误。`{% set _ = [1].remove(5) %}` 在那里不是错误，在这里是。
+- 模板自己构建并传给宏的列表或映射，在 Volant 中是同一个对象。ansible-core 传递的是副本，所以修改自己参数的宏，只有在这里才会修改调用方的列表。如果列表来自变量，两者都会修改它。
+- ansible-core 2.22 会保留结果从未被读取的调用所产生的错误。`{% set _ = [1].remove(5) %}` 在那里不是错误，在这里是。
 - 由 `a + b` 或切片 `a[1:]` 构建的列表不能被修改：请写 `(a + b) | list`。错误消息会这样提示。
 - 刚由调用构建、没有任何变量持有的列表，例如 `(x | list).append(1)`，是作为副本被修改的：调用像 Python 那样应答，其他东西都不会改变。
 - 在对自身进行的 `{% for %}` 内部增长的列表，只会读到循环开始时的长度。在这样的循环内部被 `remove` 或 `pop` 缩短的列表，会因未定义的值而失败，而 ansible-core 会继续。
 - 过滤器返回的列表是副本，与 ansible-core 一致，所以 `(items | first).append(1)` 不会修改 `items`。切片（`a[1:]`）与 `a` 共享其中的列表。
 - 作为自身方法的条目或键的列表或映射，会被读成它自己的副本，用作键的映射是错误（`unhashable type: 'dict'`），与 Python 一致。
 - 对含有 `nan` 的列表调用 `sort()`，在这里是错误。ansible-core 则会排序。
-- `{% do %}` 在这里被接受，而 ansible-core 2.19 拒绝它，因为它没有启用 `jinja2.ext.do`。在必须同时在两个引擎上运行的模板中，请使用 `{% set _ = ... %}`。
+- `{% do %}` 在这里被接受，而 ansible-core 2.22 拒绝它，因为它没有启用 `jinja2.ext.do`。在必须同时在两个引擎上运行的模板中，请使用 `{% set _ = ... %}`。
 - `items()` 和 `popitem()` 返回列表，而 Python 返回元组，所以它们打印为 `['a', 1]`，而不是 `('a', 1)`。
 - 带函数的 `sort(key=...)` 不可用。
 
@@ -168,7 +167,7 @@ Volant 会先渲染每个参数，并把结果作为数据发送。Python 不会
 
 ## 可信值与不可信值
 
-你写的模板是代码。受管主机送回的值是数据。Volant 像 ansible-core 2.19 那样把这两者分开，所以主机能控制的字符串永远不会作为模板在控制节点上运行。
+你写的模板是代码。受管主机送回的值是数据。Volant 像 ansible-core 2.22 那样把这两者分开，所以主机能控制的字符串永远不会作为模板在控制节点上运行。
 
 :::caution
 这是一条安全边界。如果你发现了让主机数据在控制节点上被当作模板求值的办法，请按[安全策略](https://github.com/lorica-labs/volant/blob/main/SECURITY.md)中的说明私下报告。
@@ -204,7 +203,7 @@ Volant 会先渲染每个参数，并把结果作为数据发送。Python 不会
 Task failed: Error while resolving `var` expression: Encountered untrusted template or expression.
 ```
 
-像 `debug: var: result.stdout` 这样由你自己写出名字则照常工作。会被拦下的是 `debug: var: "{{ from_a_host }}"`。`debug: var: "{{ 'name' }}"` 同样会被拦下：与 ansible-core 2.19 一致，模板里的字符串字面量不受信任。从你自己写的循环里读出的名字，例如 `debug: var: "{{ item }}"`，仍然可用。不是文本的 `var`（包括数字）会让 task 失败，并给出参数规范的报错。
+像 `debug: var: result.stdout` 这样由你自己写出名字则照常工作。会被拦下的是 `debug: var: "{{ from_a_host }}"`。`debug: var: "{{ 'name' }}"` 同样会被拦下：与 ansible-core 2.22 一致，模板里的字符串字面量不受信任。从你自己写的循环里读出的名字，例如 `debug: var: "{{ item }}"`，仍然可用。不是文本的 `var`（包括数字）会让 task 失败，并给出参数规范的报错。
 
 条件遵循同样的规则。渲染为你自己写的字符串（例如 `"1 == 1"`）的 `when: "{{ ... }}"`，会被再作为条件求值一次。如果这次渲染读取了主机发来的内容，这个字符串就绝不会被编译，task 会失败，并给出同样的 `Encountered untrusted template or expression.`。`that` 经过模板处理的 `assert` 也以同样的方式工作。
 

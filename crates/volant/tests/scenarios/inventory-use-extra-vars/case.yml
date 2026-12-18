@@ -1,0 +1,5 @@
+# `use_extra_vars` of the `generator` and `constructed` inventory plugins: a layer wins over `-e`,
+# `-e` wins over a host's variables in `compose` and `keyed_groups`, and `groups` does not see it.
+runs:
+  - args: [-i, generator.yml, -i, hosts.ini, -i, constructed.yml, -e, region=pune, -e, machine=ignored, play.yml]
+  - args: [-i, generator_off.yml, -e, region=pune, play.yml]

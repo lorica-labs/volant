@@ -201,6 +201,10 @@ def scan_once():
         kept_init(getattr(module_common, name))
 
 
+# What the controller answers for a module it carries no payload for (`bridged/asks.rs`).
+NOT_CARRIED = "\x00not carried"
+
+
 class ShippedAsItself(RuntimeError):
     """A module ansible-core builds with no zip: one in another language that reads its arguments
     from the file named on its command line (`WANT_JSON`), a compiled `binary` one that reads them
@@ -293,6 +297,15 @@ def build(name):
     return base64.b64decode(zip_data, validate=True), found
 
 
+class KeptDeprecations(list):
+    """The texts of the deprecations kept, and in `registered` the same as a registered result
+    holds them."""
+
+    def __init__(self):
+        super().__init__()
+        self.registered = []
+
+
 @contextlib.contextmanager
 def deprecations_kept():
     """The deprecations `Display` would print while a module is found and built,
@@ -301,12 +314,15 @@ def deprecations_kept():
     import ansible.utils.display as shown
     from ansible.utils.display import Display
 
-    said = []
+    said = KeptDeprecations()
     original = Display._deprecated
 
     def deprecated(self, warning):
         tracing = shown._traceback.is_traceback_enabled(shown._traceback.TracebackEvent.DEPRECATED)
         said.append(shown._display_utils.format_message(warning, tracing))
+        # Found twice while it builds, the module registers each deprecation once.
+        if summary_shown(warning) not in said.registered:
+            said.registered.append(summary_shown(warning))
 
     Display._deprecated = deprecated
     try:
@@ -328,6 +344,7 @@ def union(modules):
             with deprecations_kept() as said:
                 raw, found = build(name)
             found["deprecations"] = said
+            found["registered"] = said.registered
         except ShippedAsItself:
             raise RuntimeError(
                 "module %r at %s is a script ansible-core copies to the host as it is, which "
@@ -797,7 +814,10 @@ def connections(names):
         for name in names:
             del caught[:]
             try:
-                found = connection_loader.find_plugin_with_context(name)
+                # A deprecated plugin's warning is the task's: the plugin loaded for it shows it
+                # and registers it, as `TaskExecutor._get_connection` does, once.
+                with deprecations_kept():
+                    found = connection_loader.find_plugin_with_context(name)
             except Exception as failure:
                 answers[name] = {"unusable": "%s: %s" % (type(failure).__name__, failure)}
                 continue
@@ -1020,18 +1040,20 @@ def marked(value):
     return plain(value)
 
 
-def inventory(path, plugin=None):
+def inventory(path, plugin=None, extra=None):
     """One collection inventory plugin reading `path`, as the reference's `auto` plugin runs it,
     inside the same `_InventoryDataWrapper` the inventory manager gives it (so a plugin's trust
     and origins are the reference's) and with its cache: the groups, children, hosts and host
     variables it made as plain JSON, and the lines it said. A failure is answered as data, so
     the warnings said before it are kept. `plugin` names an enabled plugin to run in place of
-    `auto`, which answers `declined` when its `verify_file` refuses the source."""
+    `auto`, which answers `declined` when its `verify_file` refuses the source. `extra` is the
+    run's `-e`, which a plugin reads for its `use_extra_vars`."""
     from ansible._internal._datatag._tags import Origin
     from ansible.inventory.manager import InventoryManager, _InventoryDataWrapper
     from ansible.parsing.dataloader import DataLoader
     from ansible.plugins.loader import inventory_loader
     from ansible.utils import display as display_module
+    from ansible.utils.vars import load_extra_vars
     from ansible.vars.manager import VariableManager
 
     warnings = []
@@ -1053,7 +1075,11 @@ def inventory(path, plugin=None):
             description="<inventory plugin %r with source %r>" % (plugin or "auto", path)
         )
         wrapper = _InventoryDataWrapper(manager._inventory, target_plugin=target, origin=origin)
-        target.parse(wrapper, loader, path, cache=True)
+        load_extra_vars.extra_vars = unmarked(extra or {})
+        try:
+            target.parse(wrapper, loader, path, cache=True)
+        finally:
+            load_extra_vars.extra_vars = {}
         if hasattr(target, "update_cache_if_changed"):
             target.update_cache_if_changed()
         data = manager._inventory
@@ -1225,6 +1251,8 @@ def lookup_needs(name):
         return everything
     names = set()
     try:
+        # The options a plugin documents are known once it is loaded.
+        lookup_loader.get(name, class_only=True)
         names.update(constants.config.get_plugin_vars("lookup", context.plugin_resolved_name))
     except Exception:
         pass
@@ -1299,7 +1327,7 @@ def call(request):
     loaders()
     kind, name = request["kind"], request["name"]
     if kind == "inventory":
-        return {"value": inventory(request["args"][0], request["kwargs"].get("plugin"))}
+        return {"value": inventory(request["args"][0], **request["kwargs"])}
     if kind == "cache":
         return {"value": cache_plugin(name, *request["args"])}
     if kind == "vars_plugins":
@@ -1392,9 +1420,17 @@ def call(request):
         # What the plugin says through `Display` is shown as it would be, and its deprecations
         # also go back with the answer: ansible-core registers them in the result of the task
         # whose templating raised them.
+        template = trust_as_template(expression)
+        # Tagged with where the value being rendered was written, as the reference's template is:
+        # a deprecation the plugin's value raises is shown there.
+        if request.get("origin"):
+            from ansible._internal._datatag._tags import Origin
+
+            path, line, col = request["origin"]
+            template = Origin(path=path, line_num=line, col_num=col).tag(template)
         with plugin_messages(variables) as said:
             value = templar.evaluate_expression(
-                trust_as_template(expression),
+                template,
                 local_variables={
                     "volant_args__": args,
                     "volant_kwargs__": kwargs,
@@ -1412,10 +1448,30 @@ def call(request):
         if type(failure).__name__ == "AnsibleTemplatePluginNotFoundError":
             return {"error": missing}
         error = {"kind": "plugin", "message": str(failure)}
+        if hides_content(failure):
+            error["redacted"] = True
         chain = blocks(failure)
         if len(chain) > 1:
             error["chain"] = chain
         return {"error": error}
+
+
+def hides_content(failure):
+    """Whether an error of the chain of `failure` was raised with `show_content=False`, which
+    keeps every source excerpt of the error it ends in from being shown."""
+    from ansible.errors import AnsibleError
+
+    seen = set()
+    todo = [failure]
+    while todo:
+        error = todo.pop()
+        if error is None or id(error) in seen:
+            continue
+        seen.add(id(error))
+        if isinstance(error, AnsibleError) and not error._show_content:
+            return True
+        todo.extend([error.__cause__, error.__context__, getattr(error, "orig_exc", None)])
+    return False
 
 
 def blocks(failure):
@@ -1608,12 +1664,16 @@ def shim():
         # `tmp` and `delete_remote_tmp` are ignored as ansible-core ignores them; `persist_files`
         # and `task_vars` shape the module's upload and interpreter, which the controller owns.
         name = self._task.action if module_name is None else module_name
-        if shipped_as_itself(name):
-            # Copied with its arguments file and run over the link, by ansible-core's own code.
+
+        def over_link():
+            # Copied to the host and run over the link, by ansible-core's own code.
             return original[0](
                 self, module_name, module_args, tmp, task_vars, persist_files,
                 delete_remote_tmp, wrap_async, ignore_unknown_opts,
             )
+
+        if shipped_as_itself(name):
+            return over_link()
         args = plain(self._task.args if module_args is None else module_args)
         # What `_update_module_args` adds: the name the module's own messages call it by.
         args = dict(args, _ansible_module_name=name)
@@ -1631,7 +1691,10 @@ def shim():
             # with the job's first status, and the plugin polls `async_status` as it would the
             # reference's `async_wrapper`.
             fields["job"] = int(self._task.async_val or 0)
-        result = answered(self._connection._ask("module", **fields))
+        reply = self._connection._ask("module", **fields)
+        if reply.get("error") == NOT_CARRIED:
+            return over_link()
+        result = answered(reply)
         if not isinstance(result, dict):
             raise AnsibleError("the controller answered the module %s with %r" % (name, result))
         # As `_parse_returned_data` reads a module's output: what the module wrote as a tagged
@@ -1966,8 +2029,11 @@ def owned_connection(link, context, task, task_vars, templar, kept=None, options
     else:
         if kept is not None:
             kept.close()
+        # Loaded under the name the task wrote, as the reference loads it: a deprecated plugin's
+        # warning names it so, which it registers in the task's result.
+        loaded = context.connection if isinstance(context.connection, str) else name
         connection = plugin_loader.connection_loader.get(
-            name, context, new_stdin=None, task_uuid=task._uuid,
+            loaded or name, context, new_stdin=None, task_uuid=task._uuid,
             ansible_playbook_pid=str(os.getppid()),
         )
     if not connection:
@@ -2382,6 +2448,11 @@ def run_action(ident, request):
     name = request["name"]
     fields = dict(request.get("task") or {})
     written = fields.pop("_volant_action", None) or name
+    # The arguments no managed host gave, trusted as the reference's loader trusts them.
+    args = dict(fields.get("args") or {})
+    for key in fields.pop("_volant_trusted_args", None) or []:
+        args[key] = trusted_as_template(args[key])
+    fields["args"] = args
     # The action is `name`, and the controller has merged its module defaults into the arguments:
     # the task's `module_defaults` are for the modules the plugin picks itself.
     for keyword in ("action", "local_action"):
@@ -2655,6 +2726,12 @@ def main():
     # with, and the working directory is no file a kept union should depend on.
     sys.path[:] = [entry for entry in sys.path if entry]
     PIPES.update(requests=requests, frames=frames)
+    # SIGUSR1 has ansible-playbook write its stacks to a file and go on: here it changes nothing.
+    # A handler, not SIG_IGN, which a plugin's subprocess would inherit.
+    import signal
+
+    if hasattr(signal, "SIGUSR1"):
+        signal.signal(signal.SIGUSR1, lambda signum, frame: None)
     # Read once, here: the controller refuses an ansible-core outside the series it follows
     # before it asks anything else.
     try:

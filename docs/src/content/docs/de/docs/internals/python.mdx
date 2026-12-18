@@ -1,5 +1,5 @@
 ---
-sourceHash: d385b29a82ee
+sourceHash: 990dba84e1e1
 title: Der warme Python-Pfad
 description: Wie Volant die Python-Module von ansible-core ausführt, ohne pro Task einen Interpreter zu starten.
 ---
@@ -38,7 +38,7 @@ Der Controller braucht Python 3 mit `ansible-core`. Ist `VOLANT_PYTHON` gesetzt,
 
 Auf einem Windows-Controller läuft der Helfer in WSL, unter einem Linux-Interpreter: [Python-Module](/de/docs/start/windows/#python-module) beschreibt, wie er startet und welche Pfade übersetzt werden.
 
-Der Host braucht einen Python-3-Interpreter, aber nicht ansible-core: Der Blob trägt das Modul und jede Datei, die es importiert. Der Agent meldet beim Start die Interpreter, die er findet.
+Der Host braucht Python 3.9 oder neuer, aber nicht ansible-core: Der Blob trägt das Modul und jede Datei, die es importiert. Der Agent meldet beim Start die Interpreter, die er findet.
 
 ## Gemessene Kosten
 

@@ -8,3 +8,4 @@ runs:
   - args: [-i, inv.ini, unignored.yml]
   - args: [-i, inv.ini, name.yml]
   - args: [-i, inv.ini, list.yml]
+  - args: [-i, inv.ini, loop-conditions.yml]

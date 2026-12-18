@@ -31,6 +31,11 @@ pub(super) fn set_up(
     out: &mut Renderer,
 ) -> anyhow::Result<Result<SetUp, i32>> {
     let config = crate::runtime::resolve::configured(Config::load()?);
+    // Before anything is said, so that nothing said shows one. A pipe is read once: a console
+    // reads them when it starts.
+    if args.carried.is_none() {
+        crate::secrets::input::load()?;
+    }
     out.set_path_on_failure(config.show_task_path_on_failure);
     let shows = &config.display;
     out.set_display(shows, args.check);
@@ -126,8 +131,9 @@ fn load_inventory(
     bridge.set_plugin_dirs(playbook_dirs)?;
     // Each inventory plugin reads `-e` before its source, so one that cannot be read fails them
     // all and then ends the run.
-    let unreadable =
-        super::inventory::extra::unreadable(&args.extra_vars, &std::env::current_dir()?);
+    let (extra, unreadable) =
+        super::inventory::extra::read(&args.extra_vars, &std::env::current_dir()?)?;
+    config.inventory_plugins.extra_vars = extra;
     config.inventory_plugins.extra_vars_error = unreadable
         .as_ref()
         .map(|u| (u.message.clone(), u.origin.clone()));

@@ -1,5 +1,5 @@
 ---
-sourceHash: ba95db4df203
+sourceHash: b864e65d8f9a
 title: Bucles y reintentos
 description: loop, with_items y loop_control, y cómo until, retries y delay repiten una tarea.
 ---

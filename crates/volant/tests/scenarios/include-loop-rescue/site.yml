@@ -1,0 +1,18 @@
+- name: a looped include with a file that cannot be loaded
+  hosts: h1,h2
+  gather_facts: false
+  tasks:
+    - name: rescued
+      block:
+        - name: include in a body
+          include_tasks: "{{ item }}"
+          loop: [good.yml, missing.yml, again.yml]
+          when: inventory_hostname == 'h1'
+        - name: rest of the body
+          debug: {msg: "{{ inventory_hostname }}"}
+      rescue:
+        - name: rescue
+          debug: {msg: rescued}
+      always:
+        - name: always
+          debug: {msg: always}

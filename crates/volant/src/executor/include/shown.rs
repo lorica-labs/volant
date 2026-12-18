@@ -23,6 +23,9 @@ pub(in crate::executor) struct Shown {
     /// A file that could not be loaded: the reference prints its reason in an `[ERROR]` block,
     /// and in a loop prints no line of its own for the item.
     pub(super) load_failed: bool,
+    /// Whether that block is printed behind the `included:` line of an earlier item, see
+    /// [`super::IncludeGroup::refused`].
+    pub(super) late: bool,
     /// The statement's `ignore_errors` as `prepare` rendered it for this item, when it is a
     /// template; `None` reads the keyword as written.
     pub(super) ignored: Option<bool>,
@@ -68,8 +71,14 @@ pub(super) fn loop_keys(
 
 /// The label of an `included:` line. Measured on ansible-core 2.22.1: in a loop `no_log` hides
 /// every item's, a template whatever it renders to, and an include with no loop whose `no_log` is
-/// true shows the same label.
-pub(super) fn included_label(task: &PlayTask, label: Option<String>) -> Option<String> {
+/// true shows the same label. A label Python holds false, as the items `0` and `""` are, is left
+/// out of the line.
+pub(super) fn included_label(
+    task: &PlayTask,
+    label: Option<String>,
+    item: &crate::executor::prepare::Item,
+    templar: &crate::template::Templar,
+) -> Option<String> {
     let hidden = match label {
         Some(_) => crate::executor::report::hides_whole(task),
         None => task.censors(),
@@ -77,7 +86,18 @@ pub(super) fn included_label(task: &PlayTask, label: Option<String>) -> Option<S
     if hidden {
         return Some(crate::render::CENSORED_ITEM.into());
     }
-    label
+    label.filter(|label| {
+        // The text of a label no longer says whether it was the number `0` or the string.
+        let written = match &task.loop_label {
+            Some(template) if ["0", "0.0", "False", "[]", "{}"].contains(&label.as_str()) => {
+                templar.render(template, &item.vars).ok()
+            }
+            Some(_) => return !label.is_empty(),
+            None => None,
+        };
+        let value = written.filter(|value| !value.is_null());
+        (value.as_ref().or(item.element.as_ref())).is_none_or(crate::template::truthy)
+    })
 }
 
 /// The `[ERROR]` block of one item's line, when it has one.
@@ -87,7 +107,7 @@ pub(super) fn item_error(
     censored: bool,
 ) -> Option<crate::render::ErrorBlock> {
     if item.load_failed {
-        return Some(load_error(&item.result));
+        return (!item.late).then(|| load_error(&item.result));
     }
     let placed = [crate::render::CHAIN_KEY, crate::render::ERROR_KEY]
         .iter()
@@ -108,7 +128,7 @@ pub(super) fn not_loaded(result: &TaskResult) -> bool {
 /// The `[ERROR]` block of a file or a role an include could not load: its message at the place it
 /// has, or behind it the help of a file that is not there. On the run's own output, measured on
 /// ansible-core 2.22.1.
-fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
+pub(super) fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
     if [crate::render::CHAIN_KEY, crate::render::AT_KEY]
         .iter()
         .any(|key| result.0.contains_key(*key))
@@ -204,4 +224,17 @@ fn load_reason(text: &str) -> String {
         }
         None => text.to_string(),
     }
+}
+
+/// Whether a loop's result is hidden. When it is, the result says which items hide by their own
+/// `no_log`: `UNREAD` is false on one whose template renders to true.
+pub(super) fn hide_items(task: &PlayTask, shown: &[Shown], aggregate: &mut TaskResult) -> bool {
+    let hidden = crate::executor::report::hides_whole(task);
+    if hidden {
+        let hides = |s: &Shown| s.result.0.get(crate::render::UNREAD) == Some(&Value::Bool(false));
+        let own = shown.iter().map(|s| json!(task.censors() || hides(s)));
+        let own = Value::Array(own.collect::<Vec<_>>().into());
+        aggregate.0.insert(crate::render::HIDDEN_ITEMS.into(), own);
+    }
+    hidden
 }

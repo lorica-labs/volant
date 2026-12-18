@@ -1,2 +1,5 @@
-# A value under !unsafe is data in every position: shown as written, never rendered, never run.
-args: [-i, inv.ini, -e, "@extra.yml", unsafe.yml]
+# A value under !unsafe is data in every position: shown as written, never rendered, never run. A
+# free-form line under it still splits into its options.
+runs:
+  - args: [-i, inv.ini, -e, "@extra.yml", unsafe.yml]
+  - args: [-i, inv.ini, free_form.yml]

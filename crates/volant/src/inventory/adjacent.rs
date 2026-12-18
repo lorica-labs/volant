@@ -29,7 +29,7 @@ impl InventoryPlugin for Adjacent {
     ) -> Result<(), PluginError> {
         let answer = cx
             .helper()
-            .inventory_plugin(self.0, source.text())
+            .inventory(self.0, source.text(), true, &cx.config.extra_vars)
             .map_err(|e| super::auto::failed(e.to_string()))?;
         if answer
             .get("declined")

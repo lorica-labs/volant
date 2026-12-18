@@ -23,7 +23,9 @@ mod raw;
 pub(super) mod statements;
 mod syntax;
 mod unary;
-pub(super) use syntax::{apart, as_expression, as_template, jinja as jinja_syntax};
+pub(super) use syntax::{
+    apart, as_expression, as_template, in_file as syntax_in_file, jinja as jinja_syntax,
+};
 
 pub(super) use embedded::inline_conditional;
 pub(crate) use embedded::{HELP as EMBEDDED_HELP, WARNING as EMBEDDED_WARNING, embeds};
@@ -402,6 +404,10 @@ pub(super) fn convert_error(err: minijinja::Error) -> TemplateError {
 /// `err` in ansible-core's words. A failure inside an included or imported file is that
 /// failure: the reference reports it as it is, with no word about the include around it.
 fn convert(err: &minijinja::Error) -> TemplateError {
+    // A bridged call's failure is worded in full where it is raised, as the reference words it.
+    if let Some(said) = bridged::said(err) {
+        return TemplateError(said.to_string());
+    }
     // An operator given an undefined operand is an undefined read (`nope | int + 1` fails
     // `'nope' is undefined`, measured on ansible-core 2.19.12), worded as any other; minijinja
     // names the operand's kind in its message and has no other way to tell it.
@@ -429,10 +435,6 @@ fn convert(err: &minijinja::Error) -> TemplateError {
         && let Some(said) = super::include::take_missed()
     {
         return TemplateError(format!("Error rendering template: {said}"));
-    }
-    // A bridged call's failure is worded in full where it is raised, as the reference words it.
-    if let Some(said) = bridged::said(err) {
-        return TemplateError(said.to_string());
     }
     let text = err.to_string() + super::bigint::refusal_note(err);
     if err.kind() == ErrorKind::UndefinedError {

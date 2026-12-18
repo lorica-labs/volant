@@ -5,13 +5,26 @@
 //! a task's arguments.
 
 use std::borrow::Cow;
+use std::cell::Cell;
 
 use minijinja::syntax::SyntaxConfig;
 
-use super::vm::{Node, render_counted};
+use super::vm::{Node, render_counted, syntax_in_file};
 use super::{Templar, TemplateError, Vars, context_of, convert_error, take_failure};
 
 pub(super) mod overrides;
+
+thread_local! {
+    /// The line of the file the last failed file render on this thread stopped at, `0` for a
+    /// failure the reference gives no line.
+    static FAILED_LINE: Cell<usize> = const { Cell::new(0) };
+}
+
+/// The line of the template file its failed render names, or `0`: the reference gives a syntax
+/// error a line, and any other failure the file alone.
+pub(crate) fn failed_line() -> usize {
+    FAILED_LINE.get()
+}
 
 /// The tokens that open and close a template's tags, as Jinja2 reads them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -207,6 +220,8 @@ impl Templar {
         vars: impl Into<Vars<'a>>,
         options: &FileRender,
     ) -> Result<(String, Option<minijinja::Value>), TemplateError> {
+        FAILED_LINE.set(0);
+        super::written::set_inner(None);
         // Before anything reads the text for a start string, so a long one costs nothing.
         options
             .syntax
@@ -242,8 +257,19 @@ impl Templar {
         let name = options.name.as_deref().unwrap_or("<string>");
         // The text a failure was raised in is read while the search path still finds it.
         let render = || {
-            render_counted(self, name, &normalized, &ctx, syntax)
-                .map_err(|e| (super::include::failed_in(&e), convert_error(e)))
+            render_counted(self, name, &normalized, &ctx, syntax).map_err(|e| {
+                let inside = super::include::failed_in(&e, name);
+                let source = inside.as_deref().unwrap_or(&normalized);
+                let inner = super::include::innermost(&e);
+                let worded = syntax_in_file(inner, source, &effective.syntax);
+                // Measured on ansible-core 2.22.1: a syntax error of an included file has the
+                // included file's line behind the name of the file rendered.
+                let line = worded
+                    .as_ref()
+                    .map_or(e.line().unwrap_or(0), |(_, line)| *line);
+                let said = worded.map_or_else(|| convert_error(e), |(said, _)| TemplateError(said));
+                (inside, line, said)
+            })
         };
         let rendered = if options.include_path.is_empty() {
             render()
@@ -251,8 +277,15 @@ impl Templar {
             super::include::with_search_path(options.include_path.clone(), render)
         };
         let (mut rendered, emitted) = match take_failure(&ctx) {
-            Some(error) => return Err(error),
-            None => rendered.map_err(|(inside, e)| {
+            Some(error) => {
+                FAILED_LINE.set(0);
+                return Err(error);
+            }
+            None => rendered.map_err(|(inside, line, e)| {
+                // A failure of a variable or of a file a lookup rendered has its own place.
+                let own = e.0.starts_with("Syntax error in template: ")
+                    && super::written::inner_origin(&e.0).is_none();
+                FAILED_LINE.set(if own { line } else { 0 });
                 super::missing::named(e, inside.as_deref().unwrap_or(&normalized), &ctx)
             })?,
         };

@@ -1,10 +1,10 @@
 ---
-sourceHash: 4d16aa978581
+sourceHash: 946227ca345e
 title: Vault
 description: Wie Volant Ansible-Vault-Daten liest, woher es die Passwörter bekommt und warum sie den Controller-Prozess nie verlassen.
 ---
 
-Volant liest und schreibt die Vault-Formate 1.1 und 1.2 von ansible-core 2.19.12. Ergebnisse, Fehlermeldungen und Exit-Codes stimmen mit ansible-core überein.
+Volant liest und schreibt die Vault-Formate 1.1 und 1.2 von ansible-core 2.22.1. Ergebnisse, Fehlermeldungen und Exit-Codes stimmen mit ansible-core überein.
 
 ## Woher die Passwörter kommen
 
@@ -46,7 +46,9 @@ Diese Werte sind Geheimnisse:
 - der Text eines `!vault`-Werts, sobald er entschlüsselt ist, und jeder String und jede Zahl einer verschlüsselten Datei (Variablendateien, `include_vars`, Taskdateien);
 - die Vault-Passwörter, die Verbindungs- und Eskalationspasswörter (`-k`, `-K`, `ansible_password`, `ansible_become_password`), die Antwort auf einen privaten `vars_prompt` und auf ein `pause` mit `echo: false`;
 - der Wert, den der Filter `register_secret` erhält, das Geheimnis und der Text der Filter `vault` und `unvault`, und was die Lookups `unvault` und `password` zurückgeben;
-- der Wert einer Moduloption mit `no_log`, sobald das Modul gelaufen ist. Das Ergebnis behält diesen Wert.
+- der Wert einer Moduloption mit `no_log`, sobald das Modul gelaufen ist. Das Ergebnis behält diesen Wert;
+- der Wert einer Option mit `no_log` in der `meta/argument_specs.yml` einer Rolle, sobald die Argumente der Rolle geprüft sind;
+- jeder String unter `secrets` in den Dateien, die `_ANSIBLE_SECRETS_INPUT_FILES` kommagetrennt nennt. Eine Datei enthält `{version: 1, secrets: [...]}` als YAML oder JSON; eine ausführbare Datei wird ausgeführt und ihre Ausgabe gelesen. `volant playbook`, `volant adhoc` und `volant console` lesen sie, bevor sie etwas ausgeben, und eine Datei, die sie nicht lesen können, beendet den Lauf mit dem Fehler von ansible-core, der nie einen Wert zeigt.
 
 Der Filter `mask_secrets` maskiert die Geheimnisse in einem selbst gebauten Text: `{{ message | mask_secrets }}`, oder `mask_secrets(mask_placeholder='***')` für einen anderen Platzhalter.
 

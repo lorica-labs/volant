@@ -189,6 +189,7 @@ pub(in crate::executor) async fn poll_job(
             index,
             method,
             result: result.clone(),
+            censored: task.censors(),
         })
     };
     let Some(jid) = started
@@ -207,6 +208,11 @@ pub(in crate::executor) async fn poll_job(
         args.insert("jid".into(), Value::from(jid.clone()));
         args.insert("mode".into(), Value::from(mode));
         args.insert("_async_dir".into(), Value::from(async_dir(&item.vars)));
+        // The job's own result keeps its `invocation` under `INJECT_INVOCATION`.
+        if crate::config::injects_invocation(&item.vars) {
+            let key = volant_protocol::modules::INJECT_INVOCATION_ARG;
+            args.insert(key.into(), Value::Bool(true));
+        }
         Task {
             module: "async_status".into(),
             args: crate::value::to_wire(&args),
@@ -267,7 +273,8 @@ pub(in crate::executor) async fn poll_job(
             // The status as ansible-core 2.22 hands it on, whole: its own fields set, and
             // `ansible_parsed` taken off.
             let mut status = last.map(|status| status.0).unwrap_or_default();
-            status.swap_remove(super::PARSED_KEY);
+            status.shift_remove(super::PARSED_KEY);
+            status.shift_remove(volant_protocol::MODULE_END);
             for (key, value) in [
                 ("changed", Value::Bool(false)),
                 ("failed", Value::Bool(false)),

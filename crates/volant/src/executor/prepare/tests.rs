@@ -90,17 +90,19 @@ fn omit_leaves_containers_behind_but_never_its_own_value() {
 /// half; a native task is prepared with none.
 #[test]
 fn a_task_is_prepared_with_the_payload_built_for_its_module() {
+    let built = |fqn: &str| crate::python::ModuleFacts {
+        module_fqn: fqn.into(),
+        profile: "legacy".into(),
+        rlimit_nofile: 0,
+        extensions: Map::new(),
+        core: true,
+        deprecations: Vec::new(),
+        registered: Vec::new(),
+    };
     let mut facts = BTreeMap::new();
     facts.insert(
         "lineinfile".to_string(),
-        crate::python::ModuleFacts {
-            module_fqn: "ansible.modules.lineinfile".into(),
-            profile: "legacy".into(),
-            rlimit_nofile: 0,
-            extensions: Map::new(),
-            core: true,
-            deprecations: Vec::new(),
-        },
+        built("ansible.modules.lineinfile"),
     );
     // A collection's module beside one of the same short name: each task gets its own.
     for (key, fqn) in [
@@ -110,17 +112,7 @@ fn a_task_is_prepared_with_the_payload_built_for_its_module() {
             "ansible_collections.ansible.posix.plugins.modules.sysctl",
         ),
     ] {
-        facts.insert(
-            key.to_string(),
-            crate::python::ModuleFacts {
-                module_fqn: fqn.into(),
-                profile: "legacy".into(),
-                rlimit_nofile: 0,
-                extensions: Map::new(),
-                core: true,
-                deprecations: Vec::new(),
-            },
-        );
+        facts.insert(key.to_string(), built(fqn));
     }
     let union = Arc::new(crate::python::Union {
         hash: "ab".into(),
@@ -206,6 +198,7 @@ fn a_task_is_sent_to_python_where_a_native_must_not_answer() {
         extensions: Map::new(),
         core,
         deprecations: Vec::new(),
+        registered: Vec::new(),
     };
     let modules = BTreeMap::from([
         ("stat".to_string(), facts("stat", true)),

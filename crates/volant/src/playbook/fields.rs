@@ -14,8 +14,38 @@ use crate::yaml::{field, to_json};
 use super::deferred::{Deferred, seconds_or_template};
 use super::keywords::{is_command_line, is_free_form};
 use super::model::{HandlerTask, Throttle};
-use super::origin::{Origin, value_origin};
+use super::origin::{Located, Origin, value_origin};
 use super::task::parse_task;
+
+/// A `loop_control.label`. Measured on ansible-core 2.22.1: a value Python holds false (`""`,
+/// `0`, `false`) is no label and the item is shown, any other scalar is its text, and a list or
+/// a mapping is refused at its place.
+pub(super) fn loop_label(node: &Yaml) -> anyhow::Result<Option<String>> {
+    let kind = match node {
+        Yaml::Sequence(_) => "List",
+        Yaml::Mapping(_) => "Dict",
+        _ => {
+            let value = to_json(node)?;
+            return Ok(crate::template::truthy(&value).then(|| match &value {
+                Value::String(text) => text.to_string(),
+                other => super::python_repr(other),
+            }));
+        }
+    };
+    let message = format!(
+        "The field 'label' is supposed to be a string type, however the incoming data structure \
+         is a <class 'ansible.module_utils._internal._datatag._AnsibleTagged{kind}'>"
+    );
+    Err(match value_origin(node) {
+        Some(origin) => anyhow::Error::new(Located {
+            message,
+            origin,
+            help: None,
+        }),
+        None => anyhow!(message),
+    })
+}
+
 /// `tags`, wherever they are written: on a play, on a block, on a role entry or on a task.
 ///
 /// Read the way the reference reads them, measured on ansible-core 2.19.12: a string is split
@@ -391,6 +421,13 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
         Yaml::Sequence(_) => bail!(
             "unexpected parameter type in action: <class 'ansible.module_utils._internal._datatag._AnsibleTaggedList'>"
         ),
+        // A free-form line under `!unsafe` splits the same way, and nothing in it is a template.
+        Yaml::Tagged(tag, inner) if tag.handle == "!" && tag.suffix == "unsafe" => {
+            args = module_args(module, inner)?;
+            for value in args.values_mut() {
+                *value = crate::yaml::unsafe_data(std::mem::take(value));
+            }
+        }
         other => bail!("module arguments must be a mapping or a string, found {other:?}"),
     }
     Ok(args)

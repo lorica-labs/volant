@@ -433,3 +433,103 @@ fn a_delimiter_has_a_bound() {
     }
     assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
 }
+
+/// What ansible-core 2.22.1 says of a broken template file, behind `Syntax error in template: `,
+/// and the line it names.
+#[rstest::rstest]
+#[case("a\n{{ 1 + }}\n", "unexpected 'end of print statement'", 2)]
+#[case(
+    "ok\n{% if x %}\nno end\n",
+    "Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'.",
+    3
+)]
+#[case(
+    "{% for i in x %}\n{% if i %}\n{% endfor %}\n",
+    "Encountered unknown tag 'endfor'. You probably made a nesting mistake. Jinja is expecting this tag, but currently looking for 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'.",
+    3
+)]
+#[case(
+    "{% if 1 %}x{% else %}y{% else %}z{% endif %}",
+    "Encountered unknown tag 'else'. Jinja was looking for the following tags: 'endif'. The innermost block that needs to be closed is 'if'.",
+    1
+)]
+#[case("x\n\n{% nosuchtag %}\n", "Encountered unknown tag 'nosuchtag'.", 3)]
+#[case(
+    "{{ foo bar }}",
+    "expected token 'end of print statement', got 'bar'",
+    1
+)]
+#[case(
+    "{{ 1 2 }}",
+    "expected token 'end of print statement', got 'integer'",
+    1
+)]
+#[case("{{ }}", "Expected an expression, got 'end of print statement'", 1)]
+#[case(
+    "{% for x in %}{% endfor %}",
+    "Expected an expression, got 'end of statement block'",
+    1
+)]
+#[case("{% if 1 + %}{% endif %}", "unexpected 'end of statement block'", 1)]
+#[case("{% for x on y %}{% endfor %}", "expected token 'in', got 'on'", 1)]
+#[case(
+    "{% set x 1 %}",
+    "expected token 'end of statement block', got 'integer'",
+    1
+)]
+#[case(
+    "{% with x %}{% endwith %}",
+    "expected token '=', got 'end of statement block'",
+    1
+)]
+#[case(
+    "{% import \"x\" %}",
+    "expected token 'as', got 'end of statement block'",
+    1
+)]
+#[case("{% 1 %}", "tag name expected", 1)]
+#[case("{% if 1) %}x{% endif %}", "unexpected ')'", 1)]
+#[case("a\n{{ [1, 2 }}\n", "unexpected '}', expected ']'", 2)]
+#[case("{{ ~ }}", "unexpected '~'", 1)]
+#[case("{{ a. }}", "expected name or number", 1)]
+#[case("{{ 1 $ 2 }}", "unexpected char '$' at 5", 1)]
+#[case("a\n{{ \"x\ny\n", "unexpected char '\"' at 5", 2)]
+#[case("{{ 'x }}", "unexpected char \"'\" at 3", 1)]
+#[case("a\n{# x\ny\nz\n", "Missing end of comment tag", 2)]
+#[case("a\n{% raw %}\nx\ny\n", "Missing end of raw directive", 2)]
+#[case(
+    "a\n{{ x\n",
+    "unexpected end of template, expected 'end of print statement'.",
+    2
+)]
+#[case(
+    "a\n{% if x\n",
+    "unexpected end of template, expected 'end of statement block'.",
+    2
+)]
+fn a_broken_file_is_worded_as_jinja_words_it(
+    #[case] text: &str,
+    #[case] said: &str,
+    #[case] line: usize,
+) {
+    let got = templar().render_file(text, &Map::new(), &FileRender::default());
+    assert_eq!(
+        (got.unwrap_err().0, failed_line()),
+        (format!("Syntax error in template: {said}"), line)
+    );
+}
+
+/// The delimiters of the task are the ones the sentence is read with.
+#[test]
+fn a_broken_file_is_worded_by_its_own_delimiters() {
+    let options = FileRender {
+        syntax: syntax(["[%", "%]", "<%", "%>", "<#", "#>"]),
+        ..Default::default()
+    };
+    let got = templar().render_file("<% if x %>\n", &Map::new(), &options);
+    assert!(
+        got.unwrap_err()
+            .0
+            .ends_with("The innermost block that needs to be closed is 'if'.")
+    );
+}

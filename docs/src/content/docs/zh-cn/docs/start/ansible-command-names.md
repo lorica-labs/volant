@@ -1,10 +1,10 @@
 ---
-sourceHash: b638cbf2bfa7
+sourceHash: 48cb9100b849
 title: ansible 命令名
 description: Volant 的哪个命令取代 ansible-core 的哪个程序，哪些相同，哪些不同，以及如何保留你的命令行。
 ---
 
-Volant 运行 ansible-core 2.19.12 的九个程序。每一个都是 `volant` 的子命令，在 Linux 和 macOS 上也可以用它的 ansible 名字启动。无论是程序名还是链接，都不支持 Windows。
+Volant 运行 ansible-core 2.22.1 的九个程序。每一个都是 `volant` 的子命令，在 Linux 和 macOS 上也可以用它的 ansible 名字启动。无论是程序名还是链接，都不支持 Windows。
 
 ## 什么取代什么
 
@@ -51,7 +51,7 @@ ansible-playbook -i hosts.ini site.yml
 
 ## 哪些相同
 
-对于 `ansible`、`ansible-vault` 和 `ansible-inventory`，输出、各命令页面上列出的选项以及退出码都已与 ansible-core 2.19.12 对照测量。每个说法背后都有测试。
+对于 `ansible`、`ansible-vault` 和 `ansible-inventory`，输出、各命令页面上列出的选项以及退出码都已与 ansible-core 2.22.1 对照测量。每个说法背后都有测试。
 
 | 说法 | 在哪里检查 |
 |---|---|
@@ -73,7 +73,7 @@ ansible-playbook -i hosts.ini site.yml
 ## 哪些不同
 
 - 帮助文本是 Volant 自己的，从不与参考实现比较。
-- `--version` 打印 `ansible [core 2.19.12]`（或程序名）和各路径。当 Volant 找不到带 ansible-core 的解释器时，Python、Jinja 和 PyYAML 的行会省略，因为 `--version` 不安装任何东西。见 [`volant adhoc`](/zh-cn/docs/reference/cli/adhoc/)。
+- `--version` 打印 `ansible [core 2.22.1]`（或程序名）和各路径。当 Volant 找不到带 ansible-core 的解释器时，Python、Jinja 和 PyYAML 的行会省略，因为 `--version` 不安装任何东西。见 [`volant adhoc`](/zh-cn/docs/reference/cli/adhoc/)。
 - `--version` 中的 `executable location` 是程序被启动时的样子：`volant`，或那个链接。见 [`volant doc`](/zh-cn/docs/reference/cli/doc/#终端退出码和---version)。
 - `ansible-inventory --toml` 不需要任何 Python 包（参考实现需要 `tomli-w`），遇到 `null` 值时只输出一行 `[ERROR]`，而不是回溯信息（两者都以 250 退出）。见 [`volant inventory`](/zh-cn/docs/reference/cli/inventory/)。
 - `volant pull` 先打印它的前两行，再打印各步骤的输出，它的检出也不启动 Python。见 [`volant pull`](/zh-cn/docs/reference/cli/pull/#与-ansible-pull-的不同)。

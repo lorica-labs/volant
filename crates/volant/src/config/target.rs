@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What ansible-core's `_update_module_args` hands a module about the host it runs on: whether it
-//! logs to the system log, under which facility, and which file systems it treats as unable to
-//! keep an SELinux context.
+//! logs to the system log, under which facility, which file systems it treats as unable to keep an
+//! SELinux context, and whether it returns its arguments.
 
 use std::sync::LazyLock;
 
 use crate::value::{Map, Value};
-use volant_protocol::modules::{NO_LOG_ARG, SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG};
+use volant_protocol::modules::{
+    INJECT_INVOCATION_ARG, NO_LOG_ARG, SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG, TRACEBACKS_ARG,
+};
 
 use super::callback_flag;
 use super::locate::file_value;
@@ -21,6 +23,26 @@ static NO_TARGET_SYSLOG: LazyLock<bool> = LazyLock::new(|| {
     setting("ANSIBLE_NO_TARGET_SYSLOG", "defaults", "no_target_syslog")
         .is_some_and(|value| callback_flag(&value))
 });
+
+static INJECT_INVOCATION: LazyLock<bool> = LazyLock::new(|| {
+    setting("ANSIBLE_INJECT_INVOCATION", "defaults", "inject_invocation")
+        .is_some_and(|value| callback_flag(&value))
+});
+
+/// The host's variable `name` as a boolean, else `configured`.
+fn flag<V: HostSettings + ?Sized>(vars: &V, name: &str, configured: bool) -> bool {
+    match host_setting(vars, name) {
+        Some(Value::Bool(on)) => *on,
+        Some(Value::String(text)) => callback_flag(text),
+        Some(other) => callback_flag(&other.to_string()),
+        None => configured,
+    }
+}
+
+/// Whether the modules of the host return their arguments under `invocation`.
+pub(crate) fn injects_invocation<V: HostSettings + ?Sized>(vars: &V) -> bool {
+    flag(vars, "ansible_inject_invocation", *INJECT_INVOCATION)
+}
 
 static SYSLOG_FACILITY: LazyLock<Option<String>> =
     LazyLock::new(|| setting("ANSIBLE_SYSLOG_FACILITY", "defaults", "syslog_facility"));
@@ -41,15 +63,23 @@ pub(crate) fn target_args<V: HostSettings + ?Sized>(
     no_log: bool,
     args: &mut Map<String, Value>,
 ) {
-    for key in [NO_LOG_ARG, SYSLOG_FACILITY_ARG, SELINUX_SPECIAL_FS_ARG] {
+    for key in [
+        NO_LOG_ARG,
+        INJECT_INVOCATION_ARG,
+        SYSLOG_FACILITY_ARG,
+        SELINUX_SPECIAL_FS_ARG,
+        TRACEBACKS_ARG,
+    ] {
         args.swap_remove(key);
     }
-    let no_syslog = match host_setting(vars, "ansible_no_target_syslog") {
-        Some(Value::Bool(on)) => *on,
-        Some(Value::String(text)) => callback_flag(text),
-        Some(other) => callback_flag(&other.to_string()),
-        None => *NO_TARGET_SYSLOG,
-    };
+    let tracebacks = super::tracebacks();
+    if !tracebacks.is_empty() {
+        args.insert(TRACEBACKS_ARG.into(), tracebacks.into());
+    }
+    if injects_invocation(vars) {
+        args.insert(INJECT_INVOCATION_ARG.into(), Value::Bool(true));
+    }
+    let no_syslog = flag(vars, "ansible_no_target_syslog", *NO_TARGET_SYSLOG);
     if no_log || no_syslog {
         args.insert(NO_LOG_ARG.into(), Value::Bool(true));
     }

@@ -186,9 +186,9 @@ export const de: Deep<Strings> = {
   compatibility: {
     title: 'Ansible-Kompatibilität: was Volant heute ausführt',
     description:
-      'Wie viel von ansible-core 2.19.12 und vom ansible-Paket Volant heute ausführt, Name für Name von der Testsuite gemessen.',
-    heading: 'Kompatibel mit ansible-core 2.19, Name für Name.',
-    lede: 'Volant lädt die gesamte Grammatik von ansible-core 2.19 und reproduziert dessen Verhalten, daher ist jede Abweichung ein Bug. Die Testsuite listet jedes Keyword, jede Option und jedes Plugin auf, das ansible-core mitbringt, und prüft, was diese Version damit tut.',
+      'Wie viel von ansible-core 2.22.1 und vom ansible-Paket Volant heute ausführt, Name für Name von der Testsuite gemessen.',
+    heading: 'Kompatibel mit ansible-core 2.22, Name für Name.',
+    lede: 'Volant lädt die gesamte Grammatik von ansible-core 2.22 und reproduziert dessen Verhalten, daher ist jede Abweichung ein Bug. Die Testsuite listet jedes Keyword, jede Option und jedes Plugin auf, das ansible-core mitbringt, und prüft, was diese Version damit tut.',
     coreRuns: 'von ansible-core laufen: {runs} von {total} Namen, {partial} weitere teilweise',
     collectionsRun:
       'der Module und Plugins der Collections: {runs} von {total}.',

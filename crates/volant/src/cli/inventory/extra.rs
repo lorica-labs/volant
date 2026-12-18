@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use crate::tags::Tagged;
 use crate::value::Value;
 
 /// Why `-e` cannot be read, worded as the reference words it: the message, its `Origin:` when it
@@ -27,9 +28,20 @@ impl Unreadable {
     }
 }
 
+/// What `-e` holds, for the plugins that ask for `use_extra_vars`, or why it cannot be read.
+pub(in crate::cli) fn read(
+    items: &[String],
+    base: &Path,
+) -> anyhow::Result<(Tagged, Option<Unreadable>)> {
+    Ok(match unreadable(items, base) {
+        Some(unreadable) => (Tagged::default(), Some(unreadable)),
+        None => (crate::vars::parse_extra_vars(items, base)?, None),
+    })
+}
+
 /// The first `-e` item the reference cannot read, measured on ansible-core 2.19.12: invalid YAML
 /// exits 4, a missing file 1, and a value that is no mapping or a path without `@` exit 5.
-pub(in crate::cli) fn unreadable(items: &[String], base: &Path) -> Option<Unreadable> {
+fn unreadable(items: &[String], base: &Path) -> Option<Unreadable> {
     let refused = |message: String| Unreadable {
         message,
         origin: None,

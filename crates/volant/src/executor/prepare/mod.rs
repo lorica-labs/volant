@@ -41,7 +41,7 @@ pub(in crate::executor) use keyword::strict_boolean;
 pub(in crate::executor) use label::*;
 pub(in crate::executor) use late::{
     hide_after_failure, item_ignores_unreachable, item_no_log, mark_unread, resolve,
-    strategy_reads_as_true,
+    strategy_reads_as_true, warn_of_skipped,
 };
 pub(in crate::executor) use plan::{Gate, Kept, PlayPlan, Strategy};
 pub(in crate::executor) use plugin_vars::{before_batch, hear_vars};
@@ -443,7 +443,7 @@ pub(super) fn prepare(
 /// The `(item=...)` label: Python's `str` of the item, which is a string as it is and anything
 /// else as its `repr`. Measured on ansible-core 2.19.12: `(item={'r': 1, 'd': 'nan'})` in the
 /// playbook's key order, `(item=[1, 'a', True, None])`, and bytes as `(item=b'abc')`.
-pub(super) fn display(v: &Value) -> String {
+pub(crate) fn display(v: &Value) -> String {
     match v {
         Value::String(s) => crate::template::kept_repr(s).unwrap_or_else(|| s.to_string()),
         other => python_repr(other),

@@ -3,7 +3,7 @@ title: volant pull
 description: Check a repository out with git and run its playbook on this machine, as ansible-pull does, with no Python for the checkout.
 ---
 
-`volant pull` is the `ansible-pull` of ansible-core 2.19.12, written in Rust. It checks a repository out on the machine it runs on, then runs a playbook from it against that same machine. It is meant to run from cron. The checkout needs `git` and no Python. The playbook runs with Volant's engine, as [`volant playbook`](/docs/reference/cli/) runs it, and installs the managed runtime only if the playbook needs Python.
+`volant pull` is the `ansible-pull` of ansible-core 2.22.1, written in Rust. It checks a repository out on the machine it runs on, then runs a playbook from it against that same machine. It is meant to run from cron. The checkout needs `git` and no Python. The playbook runs with Volant's engine, as [`volant playbook`](/docs/reference/cli/) runs it, and installs the managed runtime only if the playbook needs Python.
 
 ```sh
 volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-tags TAGS] [-l SUBSET]

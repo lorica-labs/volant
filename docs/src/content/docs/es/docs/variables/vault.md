@@ -1,10 +1,10 @@
 ---
-sourceHash: 4d16aa978581
+sourceHash: 946227ca345e
 title: Vault
 description: Cómo lee Volant los datos de Ansible Vault, de dónde obtiene las contraseñas y por qué nunca salen del proceso del controlador.
 ---
 
-Volant lee y escribe los formatos de vault 1.1 y 1.2 de ansible-core 2.19.12. Los resultados, los mensajes de error y los códigos de salida coinciden con los de ansible-core.
+Volant lee y escribe los formatos de vault 1.1 y 1.2 de ansible-core 2.22.1. Los resultados, los mensajes de error y los códigos de salida coinciden con los de ansible-core.
 
 ## De dónde vienen las contraseñas
 
@@ -46,7 +46,9 @@ Estos valores son secretos:
 - el texto de un valor `!vault` una vez descifrado, y cada cadena y cada número de un archivo cifrado (archivos de variables, `include_vars`, archivos de tareas);
 - las contraseñas del vault, las contraseñas de conexión y de escalada (`-k`, `-K`, `ansible_password`, `ansible_become_password`), la respuesta a un `vars_prompt` privado y a un `pause` con `echo: false`;
 - el valor que recibe el filtro `register_secret`, el secreto y el texto de los filtros `vault` y `unvault`, y lo que devuelven los lookups `unvault` y `password`;
-- el valor de una opción de módulo marcada `no_log`, una vez ejecutado el módulo. El resultado conserva ese valor.
+- el valor de una opción de módulo marcada `no_log`, una vez ejecutado el módulo. El resultado conserva ese valor;
+- el valor de una opción marcada `no_log` en el `meta/argument_specs.yml` de un rol, una vez comprobados los argumentos del rol;
+- cada cadena bajo `secrets` en los archivos que lista `_ANSIBLE_SECRETS_INPUT_FILES`, separados por comas. Un archivo contiene `{version: 1, secrets: [...]}` en YAML o JSON; un archivo ejecutable se ejecuta y se lee su salida. `volant playbook`, `volant adhoc` y `volant console` los leen antes de imprimir nada, y un archivo que no pueden leer termina la ejecución con el error de ansible-core, que nunca muestra un valor.
 
 El filtro `mask_secrets` oculta los secretos de un texto construido a mano: `{{ message | mask_secrets }}`, o `mask_secrets(mask_placeholder='***')` para otro texto de sustitución.
 

@@ -1,16 +1,16 @@
 ---
-sourceHash: 33d0f547ba84
+sourceHash: f20c6fdcfaf2
 title: La comprobación previa
 description: Cómo funciona la comprobación que nombra lo que esta versión todavía no admite, cuándo se ejecuta y en qué se diferencia de ansible-core.
 ---
 
-Volant lee toda la gramática de ansible-core 2.19, así que un playbook se interpreta aquí igual que bajo Ansible. Una segunda comprobación, la comprobación previa, busca después todo lo que el cargador aceptó y esta versión todavía no admite. Si encuentra algo, nombra cada caso y detiene la ejecución antes de la primera conexión, antes de cualquier banner y antes de cualquier recap.
+Volant lee toda la gramática de ansible-core 2.22, así que un playbook se interpreta aquí igual que bajo Ansible. Una segunda comprobación, la comprobación previa, busca después todo lo que el cargador aceptó y esta versión todavía no admite. Si encuentra algo, nombra cada caso y detiene la ejecución antes de la primera conexión, antes de cualquier banner y antes de cualquier recap.
 
 Sin ella, una palabra clave que se colara entre las dos comprobaciones se ignoraría en silencio, y la ejecución informaría de éxito tras omitir lo que pediste.
 
 ```mermaid
 flowchart TB
-  L[cargar el playbook, gramática completa de 2.19] --> P1[comprobación previa del playbook tal como está escrito]
+  L[cargar el playbook, gramática completa de 2.22] --> P1[comprobación previa del playbook tal como está escrito]
   P1 --> C[compilar roles e imports]
   C --> P2[comprobación previa de los pasos compilados]
   P2 --> R[conectar y ejecutar]

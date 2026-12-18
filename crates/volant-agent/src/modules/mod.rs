@@ -13,8 +13,9 @@ use std::time::Duration;
 
 use serde_json::{Map, Value};
 use volant_protocol::modules::{
-    ArgStatus, CHECK_MODE_ARG, DIFF_ARG, MODULE_TMP_ARG, ModuleSpec, NO_LOG_ARG, RLIMIT_NOFILE_ARG,
-    SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG, arg_bool, short_name,
+    ArgStatus, CHECK_MODE_ARG, DIFF_ARG, INJECT_INVOCATION_ARG, MODULE_TMP_ARG, ModuleSpec,
+    NO_LOG_ARG, RLIMIT_NOFILE_ARG, SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG, TRACEBACKS_ARG,
+    arg_bool, short_name,
 };
 use volant_protocol::{ExecPath, Ran, StagedFile, Task, TaskResult};
 
@@ -87,7 +88,7 @@ pub const MODULES: &[Module] = &[
 /// without it the module names its own file, `basic.py`.
 fn for_python(
     args: &Map<String, Value>,
-    [check_mode, diff, no_log]: [bool; 3],
+    [check_mode, diff, no_log, invocation]: [bool; 4],
     python_only: &[Option<(String, Value)>],
     module: &str,
 ) -> Map<String, Value> {
@@ -96,6 +97,7 @@ fn for_python(
         (CHECK_MODE_ARG, check_mode),
         (DIFF_ARG, diff),
         (NO_LOG_ARG, no_log),
+        (INJECT_INVOCATION_ARG, invocation),
     ] {
         if on {
             flagged.insert(key.into(), Value::Bool(true));
@@ -116,8 +118,9 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
     let check_mode = args.remove(CHECK_MODE_ARG) == Some(Value::Bool(true));
     let diff = args.remove(DIFF_ARG) == Some(Value::Bool(true));
     let no_log = args.remove(NO_LOG_ARG) == Some(Value::Bool(true));
+    let invocation = args.remove(INJECT_INVOCATION_ARG) == Some(Value::Bool(true));
     let pipelined = args.remove(MODULE_TMP_ARG) == Some(Value::Bool(true));
-    let python_only = [SYSLOG_FACILITY_ARG, SELINUX_SPECIAL_FS_ARG]
+    let python_only = [SYSLOG_FACILITY_ARG, SELINUX_SPECIAL_FS_ARG, TRACEBACKS_ARG]
         .map(|key| args.remove(key).map(|value| (key.to_string(), value)));
     let rlimit_nofile = args
         .remove(RLIMIT_NOFILE_ARG)
@@ -150,6 +153,8 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
             .strip_prefix("ansible.modules.")
             .and_then(natives::find)
             .filter(|native| native.enabled && !task.force_python);
+        // The Python module shows its arguments itself, without the secret ones.
+        let native = native.filter(|_| !invocation);
         // A native that changes the host hands a task in check or diff mode back to its Python
         // module, which says what it would change and how, as the reference's does.
         let native = match native.and_then(|n| natives::mode_hand_back(n, check_mode, diff)) {
@@ -167,8 +172,9 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
                 let mut own = args.clone();
                 own.remove(MODULE_NAME_ARG);
                 match natives::run(native, &own, &context, cancelled) {
-                    NativeRun::Done(result) => {
+                    NativeRun::Done(mut result) => {
                         ran.path = ExecPath::Native;
+                        result.0.shift_remove("invocation");
                         return Run::Done(module_result(result.0));
                     }
                     NativeRun::Cancelled => return Run::Cancelled,
@@ -178,7 +184,12 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
                     }
                 }
             }
-            let flagged = for_python(args, [check_mode, diff, no_log], &python_only, &task.module);
+            let flagged = for_python(
+                args,
+                [check_mode, diff, no_log, invocation],
+                &python_only,
+                &task.module,
+            );
             let (run, timing) = crate::python::run(payload, &flagged, &context, cancelled);
             ran.fork_micros = timing.fork;
             ran.import_micros = timing.import;
@@ -196,24 +207,39 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
             ran,
         );
     }
-    let run = match MODULES.iter().find(|m| m.spec.name == name) {
+    let mut run = of_the_agent(name, &args, &context, cancelled);
+    if let Run::Done(result) = &mut run
+        && !invocation
+    {
+        result.0.shift_remove("invocation");
+    }
+    (run, ran)
+}
+
+/// Runs the agent's own module `name`.
+fn of_the_agent(
+    name: &str,
+    args: &Map<String, Value>,
+    context: &Context,
+    cancelled: &dyn Fn() -> bool,
+) -> Run {
+    match MODULES.iter().find(|m| m.spec.name == name) {
         Some(module) => {
-            if let Some(msg) = unsupported_parameters(module.spec, &args) {
+            if let Some(msg) = unsupported_parameters(module.spec, args) {
                 // `AnsibleModule` fails it with `changed: false`, measured.
                 let mut failed = TaskResult::failed_with(msg);
                 failed.0.insert("changed".into(), Value::Bool(false));
                 Run::Done(failed)
-            } else if let Some(msg) = refused_argument(module.spec, &args) {
+            } else if let Some(msg) = refused_argument(module.spec, args) {
                 Run::Done(TaskResult::failed_with(msg))
             } else {
-                (module.run)(&args, &context, cancelled)
+                (module.run)(args, context, cancelled)
             }
         }
         None => Run::Done(TaskResult::failed_with(format!(
             "The module {name} is not available on the agent yet"
         ))),
-    };
-    (run, ran)
+    }
 }
 
 /// What a task the agent answered by itself reports: no Python, no time measured yet.
@@ -233,8 +259,9 @@ pub fn ran_natively() -> Ran {
 /// the native standing in for it.
 pub fn module_result(mut result: Map<String, Value>) -> TaskResult {
     result.shift_remove(crate::python::AS_TEXT);
-    if !AS_WRITTEN.load(std::sync::atomic::Ordering::Relaxed) {
-        result.entry("changed").or_insert(Value::Bool(false));
+    if !AS_WRITTEN.load(std::sync::atomic::Ordering::Relaxed) && !result.contains_key("changed") {
+        result.insert(volant_protocol::MODULE_END.into(), Value::Bool(true));
+        result.insert("changed".into(), Value::Bool(false));
     }
     TaskResult(result)
 }

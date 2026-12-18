@@ -1,5 +1,5 @@
 ---
-sourceHash: 3bea48a466ba
+sourceHash: 71faf04ccd46
 title: 安装
 description: 用一条命令安装 Volant，了解控制节点和主机各自需要什么，以及如何保持更新。
 ---
@@ -173,7 +173,7 @@ scratch 镜像里没有 `ssh`、没有 Python、没有 shell，也没有 `/etc/p
   <TabItem label="受管主机">
     - Linux，x86_64 或 arm64。
     - 一个 SSH 服务和一个可以用密钥或 ssh-agent 登录的账户。
-    - 一个 Python 3 解释器，用于运行 Python 模块和收集 facts。主机不需要 ansible-core：Volant 会发送模块导入的每个文件。
+    - Python 3.9 或更高版本，用于运行 Python 模块和收集 facts。主机不需要 ansible-core：Volant 会发送模块导入的每个文件。
     - 如果使用 `become`，需要 `sudo`。
 
     不需要手动安装任何东西。控制节点随第一个 task 上传 agent，并缓存在 `~/.ansible/tmp` 下。

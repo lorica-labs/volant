@@ -1,0 +1,4 @@
+# A local action plugin built on `debug` reads `var` as an expression: what the play wrote is
+# trusted as a template, what a host gave stays data, and its body shows at every verbosity.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

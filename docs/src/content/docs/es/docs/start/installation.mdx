@@ -1,5 +1,5 @@
 ---
-sourceHash: 3bea48a466ba
+sourceHash: 71faf04ccd46
 title: Instalación
 description: Instala Volant con un solo comando, comprueba qué necesitan el controlador y los hosts, y mantenlo al día.
 ---
@@ -173,7 +173,7 @@ Una imagen scratch no tiene `ssh`, ni Python, ni shell, ni `/etc/passwd`. Con so
   <TabItem label="Hosts administrados">
     - Linux, x86_64 o arm64.
     - Un servidor SSH y una cuenta en la que puedas iniciar sesión con una clave o un ssh-agent.
-    - Un intérprete de Python 3 para los módulos de Python y la recopilación de facts. El host no necesita ansible-core: Volant envía cada archivo que importa un módulo.
+    - Python 3.9 o posterior para los módulos de Python y la recopilación de facts. El host no necesita ansible-core: Volant envía cada archivo que importa un módulo.
     - `sudo` si usas `become`.
 
     No hay que instalar nada a mano. El controlador sube el agente con la primera tarea y lo guarda en caché en `~/.ansible/tmp`.

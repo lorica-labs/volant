@@ -8,7 +8,7 @@ sidebar:
 
 | Status | Date |
 |---|---|
-| accepted | 2026-09-05 |
+| superseded by [0013](/docs/decisions/0013-ansible-core-2-22-as-reference/) | 2026-09-05 |
 
 ## Context
 

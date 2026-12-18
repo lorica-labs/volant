@@ -129,7 +129,8 @@ pub(super) async fn report_task(
     let delegate = delegate.filter(|to| *to != host);
     let is_loop = loops(task, results.first().map(|(element, _)| element));
     let censored = task.censors();
-    let whole_hidden = hides_whole(task);
+    let whole_hidden = hides_whole(task) || results.iter().any(|(_, r)| asks_to_be_hidden(r));
+    let mut own_hidden = Vec::new();
     let own = |i: usize| {
         ignored
             .get(i)
@@ -161,7 +162,7 @@ pub(super) async fn report_task(
     if broken && let Some((aggregate, show)) = &mut aggregate {
         // The block is the loop's, and an item's line has none of it.
         let last = results.last_mut().map(|(_, r)| &mut r.0);
-        if let Some(whole) = last.and_then(|r| r.swap_remove(crate::render::WHOLE_KEY)) {
+        if let Some(whole) = last.and_then(|r| r.shift_remove(crate::render::WHOLE_KEY)) {
             aggregate.0.insert(crate::render::WHOLE_KEY.into(), whole);
         }
         aggregate.0.insert("failed".into(), Value::Bool(true));
@@ -246,6 +247,7 @@ pub(super) async fn report_task(
             r.0.get(NO_LOG_KEY)
                 .and_then(Value::as_bool)
                 .unwrap_or(censored);
+        own_hidden.push(Value::Bool(censored || asks_to_be_hidden(&r)));
         let unsent = |(_, attempt): &&RetryLine| !attempt.0.contains_key(super::run::SHOWN);
         for (left, attempt) in retries.get(i).into_iter().flatten().filter(unsent) {
             let _ = tx
@@ -293,9 +295,9 @@ pub(super) async fn report_task(
         } else {
             r
         };
-        shown.0.swap_remove(ERROR_KEY);
+        shown.0.shift_remove(ERROR_KEY);
         if censored {
-            shown.0.swap_remove(UNREAD);
+            shown.0.shift_remove(UNREAD);
         }
         if is_loop && let Some(element) = &element {
             item_keys(task, &mut shown.0, element);
@@ -351,13 +353,17 @@ pub(super) async fn report_task(
         }
         let outcome = classify_as(&aggregate, any_failed, !failure_stands, rescuable);
         let error = broken.then(|| Box::new(ErrorBlock::of(&aggregate, None, whole_hidden)));
-        aggregate.0.swap_remove(crate::render::WHOLE_KEY);
+        aggregate.0.shift_remove(crate::render::WHOLE_KEY);
         // Measured on ansible-core 2.19.12: a rescue reading `ansible_failed_result.results`
         // after a loop whose second item failed sees all three items. The aggregate is the
         // whole task's result, which is what the reference hands over - an item's own result
         // would lose the ones behind it.
         if any_failed {
             failure = Some(aggregate.clone());
+        }
+        if whole_hidden {
+            let own = Value::Array(own_hidden.into());
+            aggregate.0.insert(crate::render::HIDDEN_ITEMS.into(), own);
         }
         let _ = tx
             .send(Event::Result {
@@ -396,13 +402,6 @@ pub(super) async fn report_task(
     }
 }
 
-/// Whether the result of a whole loop is hidden. Measured on ansible-core 2.22.1: each item renders
-/// its own `no_log` and the loop never does, so a template hides the loop's result whatever its
-/// items rendered it to.
-pub(super) fn hides_whole(task: &PlayTask) -> bool {
-    task.censors() || task.deferred.no_log.is_some()
-}
-
 /// A loop's aggregate result and whether it shows a line of its own. A loop over an empty list
 /// has no item lines to carry it, so the aggregate is the whole display: one `skipping` line for
 /// the task.
@@ -421,7 +420,7 @@ fn aggregate(
         // `oneline` show them, and read them back from here.
         Value::Object(m) => {
             let mut m = Arc::unwrap_or_clone(m);
-            if let Some(items) = m.swap_remove("results") {
+            if let Some(items) = m.shift_remove("results") {
                 m.insert(crate::render::LOOP_RESULTS.into(), items);
             }
             TaskResult(m)
@@ -456,13 +455,13 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
 
 /// [`without_error`] in place.
 pub(super) fn strip_error(r: &mut TaskResult) {
-    r.0.swap_remove(ERROR_KEY);
+    r.0.shift_remove(ERROR_KEY);
     // A module's result is registered with `ansible_parsed` and shown without it: ansible-core
     // 2.22 exports the key everywhere but to the callbacks.
-    if let Some(parsed) = r.0.swap_remove(crate::executor::run::PARSED_KEY) {
+    if let Some(parsed) = r.0.shift_remove(crate::executor::run::PARSED_KEY) {
         r.0.insert("ansible_parsed".into(), parsed);
     }
-    if let Some(warnings) = r.0.swap_remove(crate::executor::run::WARNINGS_KEY) {
+    if let Some(warnings) = r.0.shift_remove(crate::executor::run::WARNINGS_KEY) {
         r.0.insert("warnings".into(), warnings);
     }
     // `changed` and `failed` are always exported to what is registered, a skip's included.
@@ -474,27 +473,12 @@ pub(super) fn strip_error(r: &mut TaskResult) {
     });
 }
 
-/// The keys the reference adds to a loop item's result: the item under the loop's variable name,
-/// and that name under `ansible_loop_var`.
-pub(super) fn item_keys(
-    task: &PlayTask,
-    result: &mut crate::value::Map<String, Value>,
-    element: &Value,
-) {
-    // An item a loop kept as bytes shows as its text, as the result of a template does. Measured on
-    // ansible-core 2.22.1: an item that is null has no key.
-    if !element.is_null() {
-        result.insert(task.loop_var.clone(), crate::template::kept_text(element));
-    }
-    result.insert(
-        "ansible_loop_var".into(),
-        Value::from(task.loop_var.clone()),
-    );
-    if let Some(name) = &task.index_var {
-        result.insert("ansible_index_var".into(), Value::from(name.clone()));
-    }
-}
-
 mod generated;
+mod hidden;
+mod keys;
+
+pub(super) use hidden::{hides_whole, no_log_as_read, written_args};
+pub(super) use keys::item_keys;
+
 #[cfg(test)]
 mod tests;

@@ -1005,6 +1005,7 @@ fn a_graft_puts_in_the_expansion_s_own_steps() {
             expanded: Box::new(expanded),
             params,
             hosts,
+            section: None,
         }],
     );
     let put: Vec<*const Step> = base.steps[1..=own.len()].iter().map(Arc::as_ptr).collect();

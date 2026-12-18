@@ -29,10 +29,16 @@ pub(super) fn label_for(
             (Some(display(el)), None)
         }
         (Some(el), Some(template)) => match templar.render(template, vars) {
-            Ok(label) => (Some(display(&label)), None),
+            Ok(label) => (Some(shown(&label, el)), None),
             Err(e) => (Some(display(el)), Some(not_templated(&e))),
         },
     }
+}
+
+/// A rendered label as the line shows it. Measured on ansible-core 2.22.1: one that renders to
+/// null shows the item.
+fn shown(label: &Value, element: &Value) -> String {
+    display(if label.is_null() { element } else { label })
 }
 
 /// The warning of a label that failed to render, without its origin.
@@ -68,7 +74,7 @@ pub(in crate::executor) fn label_after(
     let mut vars = item.vars.clone();
     crate::executor::run::lay_registered(&mut vars, task, Some(element), result, None);
     match templar.render(template, &vars) {
-        Ok(label) => Some(display(&label)),
+        Ok(label) => Some(shown(&label, element)),
         Err(e) => {
             label_warned(task, &not_templated(&e), result);
             Some(display(element))
@@ -82,7 +88,14 @@ pub(in crate::executor) fn label_warned(task: &PlayTask, message: &str, result: 
     let place = task
         .value_origins
         .get("loop_control.label")
-        .map(|at| format!("\n{}\n", crate::render::source_context(at)))
+        .map(|at| {
+            let place = if crate::render::says_redacted(message) {
+                crate::render::redacted_context(at)
+            } else {
+                crate::render::source_context(at)
+            };
+            format!("\n{place}\n")
+        })
         .unwrap_or_default();
     let raw = crate::render::RAW_WARNING;
     let warning = format!("{raw}[WARNING]: {message}{place}\n\0{message}");

@@ -1,5 +1,5 @@
 ---
-sourceHash: 65506ddc8a04
+sourceHash: a89627a63cae
 title: 跨主机批处理
 description: 一个需要主动开启的设置，让每台主机在不依赖其他主机的 task 之间向前推进。
 ---
@@ -63,7 +63,7 @@ import HostTimeline from '../../../../../components/HostTimeline.astro';
   </TabItem>
 </Tabs>
 
-Ansible 会忽略它不认识的段。在 ansible-core 2.19.12 上用上面的配置测得：`ansible-playbook` 运行该 play 并以 0 退出，没有任何警告，`ansible-config dump` 也不会列出这个段。同一个 `ansible.cfg` 可以包含 `[volant]`，并同时驱动两个引擎。
+Ansible 会忽略它不认识的段。在 ansible-core 2.22.1 上用上面的配置测得：`ansible-playbook` 运行该 play 并以 0 退出，没有任何警告，`ansible-config dump` 也不会列出这个段。同一个 `ansible.cfg` 可以包含 `[volant]`，并同时驱动两个引擎。
 
 <Aside type="caution">
 `ansible-config validate` 会发现它：它拒绝这个文件，提示 `Found unknown section 'volant'`，并以 1 退出。如果你要校验共享的 `ansible.cfg`，请改为通过环境变量设置这个选项。

@@ -1,5 +1,5 @@
 ---
-sourceHash: 833b041c1322
+sourceHash: 4804bc7a6b67
 title: Cuando una ejecución falla
 description: Encuentra la tarea que falló y por qué, comprueba el mismo playbook con ansible-playbook e informa de lo que encontraste.
 ---

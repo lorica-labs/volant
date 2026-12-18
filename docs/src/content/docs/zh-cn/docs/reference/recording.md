@@ -1,10 +1,10 @@
 ---
-sourceHash: 5d6232c333d5
+sourceHash: 94c465b77eb0
 title: 运行记录
 description: ansible-playbook 运行时 volant.compat.record 回调写入的文件，逐行说明。
 ---
 
-团队在切换之前，可以记录 `ansible-playbook` 在真实运行中做了什么，之后再让 Volant 重放这些运行。记录由 `volant.compat.record` 回调写入。它随 `volant.compat` collection 一起发布，只需要 Python 标准库，可在 ansible-core 2.19 及更高版本上运行。
+团队在切换之前，可以记录 `ansible-playbook` 在真实运行中做了什么，之后再让 Volant 重放这些运行。记录由 `volant.compat.record` 回调写入。它随 `volant.compat` collection 一起发布，只需要 Python 标准库，可在 ansible-core 2.22 及更高版本上运行。
 
 ## 启用
 
@@ -62,7 +62,7 @@ path = shadow/run-{{ timestamp }}.jsonl.gz
 - `status` 取值为 `ok`、`changed`、`failed`、`skipped` 或 `unreachable`。被 `ignore_errors` 放过的失败仍记为 `failed`。
 - 在循环中，每个元素都有一行 `result`，其 `item` 为从 0 开始的索引。随后 `item` 为 `null` 的那一行是整个任务，各元素位于 `results` 下。
 - `delegated_to` 是 `delegate_to` 指定的主机，没有则为 `null`。
-- `result` 是回调收到的任务结果，包括 ansible-core 添加的键，例如 `invocation`、`false_condition`、`skip_reason` 和 `attempts`。这些键是否存在取决于版本：ansible-core 2.21 不再把 `invocation` 传给回调。
+- `result` 是回调收到的任务结果，包括 ansible-core 添加的键，例如 `invocation`、`false_condition`、`skip_reason` 和 `attempts`。这些键是否存在取决于版本：从 2.21 起，ansible-core 只在启用 `inject_invocation`（`ANSIBLE_INJECT_INVOCATION=true`）时才传递 `invocation`。不启用时，重放没有任务参数可以比较。
 - 收集 facts 的结果会完整记录，因为重放时要用它渲染模板。每台主机约 50 到 100 KB，所以默认使用 gzip。
 - `include_tasks` 自身会产生一行 `task` 和每台主机一个 `result`，然后每个文件一行 `include`。`import_tasks` 两者都不产生，只产生被导入的任务。
 - `notify` 行在 handler 运行时写入，位于通知它们的任务之后。

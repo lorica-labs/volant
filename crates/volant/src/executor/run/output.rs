@@ -11,6 +11,26 @@ use crate::stats::Outcome;
 /// it, a playbook cannot, and the agent never reports it.
 pub(super) const TTY_KEY: &str = "_volant_tty";
 
+/// The argument that asks the agent to run a command in the agent's own session, where it can
+/// reach the controller's terminal when the agent runs on the controller. Internal, as above.
+const SHARED_SESSION_KEY: &str = "_volant_shared_session";
+
+/// Marks `args` for the agent's session when the task's `ansible_worker_session_isolation`, or
+/// the configuration, turns isolation off: a command runs in a session of its own otherwise.
+pub(super) fn shared_session(
+    args: &mut crate::value::Map<String, Value>,
+    vars: &crate::vars::HostVars,
+) {
+    args.swap_remove(SHARED_SESSION_KEY);
+    let isolated = crate::vars::host_setting(vars, "ansible_worker_session_isolation").map_or_else(
+        || crate::config::run().session_isolation,
+        crate::action_plugins::files::ansible_bool,
+    );
+    if !isolated {
+        args.insert(SHARED_SESSION_KEY.into(), Value::Bool(true));
+    }
+}
+
 /// Settles which tasks of a batch run on a terminal. A task marks itself with `true` when the
 /// reference would run it through `ssh -tt`; the marker becomes the line that ends its stderr when
 /// this link gives commands a terminal, and is dropped on any other link. Any other value is not
@@ -44,8 +64,9 @@ pub(crate) const DEPRECATION_TEXT: &str = "_volant_deprecation_text";
 /// module result that lacks them, so a Python module's result has them there; here the agent
 /// writes them for `command` and `raw` alone, and every result an agent sends passes through
 /// [`super::batch::run_agent_batch`], plugin sub-tasks included.
-/// A result a host sent, without the keys only the controller may set: every `_volant_` key,
-/// which the renderer reads (an error chain names files on the controller), and every
+/// A result a host sent, without the keys only the controller may set: every `_volant_` key but
+/// the agent's [`volant_protocol::MODULE_END`], which only orders keys, as the renderer reads the
+/// others (an error chain names files on the controller), and every
 /// `_ansible_` key but `_ansible_parsed`, as the reference's `remove_internal_keys` drops them
 /// from a module's return. Measured on ansible-core 2.19.12: a module returning
 /// `_ansible_verbose_always` gets a warning and its result printed on one line.
@@ -60,7 +81,8 @@ pub(crate) fn drop_internal_keys(result: &mut TaskResult) {
         crate::secrets::register_all(new.iter().filter_map(Value::as_str));
     }
     result.0.retain(|key, _| {
-        !key.starts_with("_volant_") && (!key.starts_with("_ansible_") || key == "_ansible_parsed")
+        (!key.starts_with("_volant_") || key == volant_protocol::MODULE_END)
+            && (!key.starts_with("_ansible_") || key == "_ansible_parsed")
     });
     if let Some(Value::Object(facts)) = result.0.get_mut("ansible_facts") {
         Arc::make_mut(facts).retain(|key, _| {
@@ -136,7 +158,7 @@ pub(super) fn add_output_lines(result: &mut TaskResult) {
 /// does a failed `raw`, which never goes through `_parse_returned_data`: `TaskExecutor._execute`
 /// normalises every task's final result the same way (`maybe_raise_on_result`).
 pub(super) fn summarise_exception(result: &mut TaskResult) {
-    let sent = result.0.swap_remove("exception");
+    let sent = result.0.shift_remove("exception");
     let traceback = sent
         .clone()
         .filter(|sent| !python_falsy(sent) && sent.is_string())

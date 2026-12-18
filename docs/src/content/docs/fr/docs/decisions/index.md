@@ -1,5 +1,5 @@
 ---
-sourceHash: 0530d307d885
+sourceHash: 5cf4575a7610
 title: Fiches de décision
 description: Les décisions qui déterminent ce que voient les utilisateurs de Volant, et pourquoi elles ont été prises.
 sidebar:
@@ -14,7 +14,7 @@ Une fiche n'est pas réécrite une fois acceptée. Quand une décision ultérieu
 | Fiche | Décision |
 |---|---|
 | [0001](/fr/docs/decisions/0001-gpl-3-0-or-later-license/) | Placer le dépôt sous licence GPL-3.0-or-later. Les crates d'interface font exception, voir 0009. |
-| [0002](/fr/docs/decisions/0002-ansible-core-2-19-as-reference/) | Reproduire ansible-core 2.19, et traiter toute différence comme un bug. |
+| [0002](/fr/docs/decisions/0002-ansible-core-2-19-as-reference/) | Reproduire ansible-core 2.19, et traiter toute différence comme un bug. Remplacée par la 0013. |
 | [0003](/fr/docs/decisions/0003-ansible-version-reports-the-reference-release/) | `ansible_version` rapporte la version de référence ; `volant_version` rapporte celle de Volant. |
 | [0004](/fr/docs/decisions/0004-become-runs-a-second-agent-under-sudo/) | `become` démarre un second agent sous `sudo`. |
 | [0005](/fr/docs/decisions/0005-fork-permits-span-host-local-batches/) | Un hôte garde son jeton de fork pendant les étapes locales à l'hôte, derrière l'option `batching`. |
@@ -25,3 +25,4 @@ Une fiche n'est pas réécrite une fois acceptée. Quand une décision ultérieu
 | [0010](/fr/docs/decisions/0010-core-version-profiles/) | Laisser chaque projet choisir la version d'ansible-core que Volant reproduit (`2.19` ou `latest`), garder avec un avertissement ce qu'Ansible a retiré, et lister ce que change une montée de version (`volant upgrade-plan`). |
 | [0011](/fr/docs/decisions/0011-extensions-and-eject/) | N'étendre Ansible que par des clés qu'une commande sait réécrire en Ansible simple (`volant eject`, `volant check --portable`). |
 | [0012](/fr/docs/decisions/0012-galaxy-http-and-archives/) | `volant galaxy` télécharge en HTTP dans son propre processus (`ureq`, `rustls`, le magasin de certificats du système) et décompresse avec les crates `tar` et `flate2` ; `git` et `gpg` restent des programmes externes. |
+| [0013](/fr/docs/decisions/0013-ansible-core-2-22-as-reference/) | Reproduire ansible-core 2.22.1, une seule version de référence à la fois. |

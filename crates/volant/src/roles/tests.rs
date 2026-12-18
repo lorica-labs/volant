@@ -459,18 +459,30 @@ fn a_link_inside_the_directory_is_followed(
     check_from(sub, from, want);
 }
 
-/// A role with no directory of a kind has nothing to read there, whatever the entry names: the
-/// reference does not look, and so does not refuse. Measured on ansible-core 2.19.12.
-#[test]
-fn a_missing_directory_is_not_looked_into() {
+/// A role with no directory of a kind refuses an entry that names a file there, whatever the name:
+/// measured on ansible-core 2.22.1, the reference does not look and says the directory is not usable.
+/// Without a name, there is nothing to read.
+#[rstest]
+#[case::named(
+    "nosuch",
+    Some("Could not find specified file in role, its 'handlers/' is not usable.")
+)]
+#[case::escaping(
+    "../../../outside_vars",
+    Some("Could not find specified file in role, its 'handlers/' is not usable.")
+)]
+#[case::main("main", None)]
+fn a_missing_directory_is_not_looked_into(#[case] from: &str, #[case] refused: Option<&str>) {
     let tmp = escape_tree();
     let selector = RoleFrom {
-        defaults: "../../../outside_vars".to_string(),
-        handlers: "nosuch".to_string(),
+        handlers: from.to_string(),
         ..RoleFrom::default()
     };
-    let role = load(&tmp.path().join("roles/bare"), "bare", &selector).unwrap();
-    assert!(role.defaults.is_empty() && role.handlers.is_empty());
+    let loaded = load(&tmp.path().join("roles/bare"), "bare", &selector);
+    match refused {
+        Some(message) => assert_eq!(format!("{:#}", loaded.err().unwrap()), message),
+        None => assert!(loaded.unwrap().handlers.is_empty()),
+    }
 }
 
 /// `meta/argument_specs` with no extension is read only beside a `.yml`, `.yaml` or `.json`

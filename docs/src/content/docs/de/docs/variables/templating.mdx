@@ -1,5 +1,5 @@
 ---
-sourceHash: 4a226e9a160f
+sourceHash: ca7d4403448c
 title: Templating
 description: Jinja2 auf dem Controller, der strikte Modus, Bedingungen, die Filter, Tests und Lookups von Volant und wie Template-Dateien gerendert werden.
 ---
@@ -42,7 +42,7 @@ Eine undefinierte Variable oder ein undefiniertes Attribut wird so formuliert un
 
 Ein Fehler, den die Action auslöst, bevor sie ein Ergebnis hat, beendet den Task, ohne dass `changed_when`, `failed_when` oder `until` gelesen werden, wie in ansible-core 2.22. Ein `copy`, dessen Quelle fehlt, schlägt auch mit `failed_when: false` fehl. Verwenden Sie für einen solchen Task `ignore_errors` oder ein `rescue`.
 
-Eine Bedingung in `{{ }}`, die zu einem String rendert, wird wie in ansible-core 2.19 noch einmal als Bedingung ausgewertet. Mit `healthy: "true"` in den `vars` des Plays lässt `when: "{{ healthy }}"` den Task laufen. Diese zweite Auswertung findet nie statt, wenn das erste Rendern einen Wert von einem verwalteten Host gelesen hat: Der Task schlägt stattdessen mit `Encountered untrusted template or expression.` fehl. Siehe [Werte von Hosts werden nie als Template gerendert](#werte-von-hosts-werden-nie-als-template-gerendert).
+Eine Bedingung in `{{ }}`, die zu einem String rendert, wird wie in ansible-core 2.22 noch einmal als Bedingung ausgewertet. Mit `healthy: "true"` in den `vars` des Plays lässt `when: "{{ healthy }}"` den Task laufen. Diese zweite Auswertung findet nie statt, wenn das erste Rendern einen Wert von einem verwalteten Host gelesen hat: Der Task schlägt stattdessen mit `Encountered untrusted template or expression.` fehl. Siehe [Werte von Hosts werden nie als Template gerendert](#werte-von-hosts-werden-nie-als-template-gerendert).
 
 ## Teile eines Ergebnisses registrieren
 
@@ -101,7 +101,7 @@ Jeder Filter, Test und Lookup in dieser Liste antwortet auch unter seinem Namen 
 
 ## Filter, Tests und Lookups, die Python brauchen
 
-Volant implementiert die gängigen Filter, Tests und Lookups selbst, in Rust. Jeder andere, den ansible-core 2.19.12 oder eine Collection mitbringt, läuft in einem Python-Prozess auf dem Controller, mit dem eigenen Code des Plugins, sodass das Ergebnis das von ansible-core ist.
+Volant implementiert die gängigen Filter, Tests und Lookups selbst, in Rust. Jeder andere, den ansible-core 2.22.1 oder eine Collection mitbringt, läuft in einem Python-Prozess auf dem Controller, mit dem eigenen Code des Plugins, sodass das Ergebnis das von ansible-core ist.
 
 Ein Play, das nur die Rust-Varianten nutzt, startet für das Templating nie Python. Der Python-Prozess startet beim ersten Aufruf, der ihn braucht, oder schon zu Beginn des Laufs, wenn eine Schleife ein Lookup nutzt, das nur ansible-core hat, und bedient dann den Rest des Laufs. Sein Start dauert etwa 0,55 s, einmal pro Lauf, gemessen mit `hash`.
 

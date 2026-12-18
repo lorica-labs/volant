@@ -113,5 +113,5 @@ The controller keeps one Python helper process for the whole run. It uses ansibl
 |---|---|
 | `docs/` | The documentation site, built with Starlight. Pages live under `docs/src/content/docs/`. |
 | `docs/src/content/docs/decisions/` | Decision records that affect users, with their reasoning. |
-| `crates/volant/tests/golden/` | Output recorded from ansible-core 2.19.12, which the tests compare against. |
+| `crates/volant/tests/golden/` | Output recorded from ansible-core 2.22.1, which the tests compare against. |
 | `crates/volant/tests/fixtures/` | Playbooks the integration tests run. |

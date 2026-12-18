@@ -10,6 +10,7 @@ use crate::playbook::Play;
 use crate::render::Renderer;
 use crate::stats::{Outcome, Stats};
 
+use super::super::report::{no_log_as_read, written_args};
 use super::publish::task_name;
 use super::types::{Event, Progress, Shade};
 use crate::executor::RunState;
@@ -125,19 +126,7 @@ fn announce(
 ) {
     out.set_action(&step.task.module);
     out.task_started(name, &step.task.module, step.task.origin.as_ref());
-    // `junit` names a task with its arguments as the task wrote them, `k=v` joined by `, `, and
-    // `display_args_to_stdout` puts the same text in the banner.
-    let args = (!step.task.censors()).then(|| {
-        step.task
-            .args
-            .iter()
-            .map(|(key, value)| match value {
-                crate::value::Value::String(text) => format!("{key}={text}"),
-                other => format!("{key}={}", crate::playbook::python_repr(other)),
-            })
-            .collect::<Vec<_>>()
-            .join(", ")
-    });
+    let args = written_args(&step.task);
     out.task_args(args.as_deref());
     out.task_check_mode(step.task.check_mode.as_ref());
     match step.kind {
@@ -199,7 +188,7 @@ fn python_task(
     }
     fields.insert("name".into(), name.into());
     fields.insert("action".into(), task.module.clone().into());
-    fields.insert("no_log".into(), task.censors().into());
+    fields.insert("no_log".into(), no_log_as_read(task));
     fields.insert("tags".into(), task.tags.clone().into());
     fields.insert("path".into(), path.clone().into());
     let handler = matches!(step.kind, StepKind::Handler(_));
@@ -352,10 +341,11 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
         host,
         method,
         result,
+        censored,
         ..
     } = &event
     {
-        out.hear_async(host, method, result);
+        out.hear_async(host, method, result, *censored);
         return;
     }
     if let Event::Warning {

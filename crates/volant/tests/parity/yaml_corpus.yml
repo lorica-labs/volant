@@ -4,7 +4,7 @@
 # The ansible package pinned in ANSIBLE_PACKAGE is read too, every file of its collections.
 - name: ansible-core
   git: https://github.com/ansible/ansible
-  ref: v2.19.12
+  ref: v2.22.1
   paths: [test]
 - name: kubespray
   git: https://github.com/kubernetes-sigs/kubespray

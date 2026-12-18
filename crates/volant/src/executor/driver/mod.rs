@@ -69,7 +69,7 @@ use plugin::{PluginBatch, PluginItems, plugin_step, run_plugin_items};
 use rendered::{NO_WHEN, Rendered, read_as, render_keywords, step_at};
 pub(in crate::executor) use throttle::Turn as ThrottleTurn;
 use timings::file_timings;
-use unreachable::{ignore_the_batch, ignore_unreachable, lost_items};
+use unreachable::{ignore_the_batch, ignore_unreachable, lost_items, register_gone};
 use waits::{Halt, RunOnce};
 
 #[expect(
@@ -180,8 +180,7 @@ pub(super) async fn drive_host(
     let mut edited: Option<(usize, debugger::Edits)> = None;
 
     'run: loop {
-        // A host that could not be reached leaves the play, unless the operator asks at the
-        // debugger prompt to run the step again.
+        // An unreachable host leaves the play, unless the operator asks to run the step again.
         if let Some(msg) = unreachable.take() {
             // Whatever went wrong, none of these connections is one to hand to anyone.
             for (_, link) in links.drain() {
@@ -199,6 +198,7 @@ pub(super) async fn drive_host(
                 index: unreachable_index,
                 items: std::mem::take(&mut unreachable_items),
             };
+            register_gone(&driver, &store, &plan, &gone);
             let Some((at, edits)) = redo::unreachable(&tx, &plan, gone).await else {
                 failed = true;
                 break 'run;
@@ -729,15 +729,15 @@ pub(super) async fn drive_host(
                             .await;
                         break 'run;
                     }
+                    if !warnings.is_empty() {
+                        let banner = Event::Banner {
+                            host: name.clone(),
+                            index: pos,
+                        };
+                        let _ = tx.send(banner).await;
+                    }
                     for message in warnings {
-                        let _ = tx
-                            .send(Event::Warning {
-                                host: name.clone(),
-                                index: pos,
-                                message,
-                                censored: false,
-                            })
-                            .await;
+                        driver.warn(pos, message).await;
                     }
                     let rescuable = !handlers_only && rescue_target(&c, pos).is_some();
                     let said = copy.as_deref().map_or(task, |c| &c.task);
@@ -1255,7 +1255,7 @@ pub(super) async fn drive_host(
                         }
                     };
                     let saved = saved_lines(verbosity, &to_notify, &items);
-                    let warnings = take_warnings(&mut results);
+                    let warnings = take_warnings(&mut results, task.censors());
                     for message in &warnings {
                         let _ = tx
                             .send(Event::Warning {
@@ -2238,10 +2238,10 @@ pub(super) async fn drive_host(
                     }
                     _ => None,
                 };
-                let mut warnings = take_warnings(&mut results);
+                let mut warnings = take_warnings(&mut results, task.censors());
                 let mut said: Vec<(String, bool)> = warnings
                     .iter()
-                    .map(|m| (m.clone(), task.censors()))
+                    .map(|m| found.said(m, task.censors()))
                     .collect();
                 // Not censored by `no_log`: measured on ansible-core 2.19.12, the line names the
                 // host and the path and nothing the task returned, and it shows on a hidden task.

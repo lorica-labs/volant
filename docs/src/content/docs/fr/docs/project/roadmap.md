@@ -1,10 +1,10 @@
 ---
-sourceHash: d9f0a35cd9f2
+sourceHash: 7afdaeecb1de
 title: Feuille de route
 description: Ce vers quoi travaille Volant, version par version, et où reprendre le travail.
 ---
 
-Volant est en bêta. Le [tableau de la feuille de route de Volant](https://github.com/orgs/lorica-labs/projects/1) contient le plan sous forme d'issues GitHub, regroupées par jalon. Chaque issue dit quoi construire, comment se comporte ansible-core 2.19.12, comment vérifier le résultat, et par où commencer dans le code : n'importe qui peut donc en prendre une. Le [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) consigne ce qui a réellement été livré.
+Volant est en bêta. Le [tableau de la feuille de route de Volant](https://github.com/orgs/lorica-labs/projects/1) contient le plan sous forme d'issues GitHub, regroupées par jalon. Chaque issue dit quoi construire, comment se comporte ansible-core, comment vérifier le résultat, et par où commencer dans le code : n'importe qui peut donc en prendre une. Le [changelog](https://github.com/lorica-labs/volant/blob/main/CHANGELOG.md) consigne ce qui a réellement été livré.
 
 ## La suite
 

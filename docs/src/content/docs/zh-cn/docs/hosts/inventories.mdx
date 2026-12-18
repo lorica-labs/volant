@@ -1,5 +1,5 @@
 ---
-sourceHash: 7e1f62389147
+sourceHash: e74363ade866
 title: Inventory 与 facts 缓存
 description: Volant 读取的 inventory 格式、组变量和主机变量的来源、主机模式的语法，以及 facts 如何在多次运行之间保留。
 ---
@@ -40,6 +40,8 @@ Volant 读取 inventory 的方式与 ansible-core 相同：可以有一个或多
 ### 动态来源
 
 脚本以 JSON 格式打印它的 inventory，格式与 `ansible-inventory --list` 的输出相同。`constructed` 和 `generator` 根据模板构建组和主机。设置 `use_vars_plugins: true` 后，`constructed` 还会读取 vars 插件为它之前各来源所在目录返回的内容：`group_vars` 和 `host_vars` 文件，以及其他任何 vars 插件，后者通过 ansible-core 运行。与 ansible-core 一样，此时 INI 文件中的主机还不属于 `all`，因此 `group_vars/all.yml` 不会进入它的表达式。
+
+设置 `use_extra_vars: true` 后，`generator` 的模板以及 `constructed` 的 `compose` 和 `keyed_groups` 表达式会读取 `-e` 变量，它们优先于主机变量。`groups` 下的条件看不到这些变量。带有该选项的 collection 插件同样会读取 `-e`。
 
 collection 的 inventory 插件（例如云服务商的插件）在 ansible-core 内部运行，通过一个 Python 进程完成，Volant 只在出现这类来源时才启动该进程，见[预热的 Python 路径](/zh-cn/docs/internals/python/)。
 

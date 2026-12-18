@@ -1,0 +1,12 @@
+[
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [the hosts] ***************************************************************\nok: [beside_pune] => {\n    \"msg\": [\n        \"beside_pune\"\n    ]\n}\n\nPLAY RECAP *********************************************************************\nbeside_pune                : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [the hosts] ***************************************************************\nok: [beside_none] => {\n    \"msg\": [\n        \"beside_none\"\n    ]\n}\n\nPLAY RECAP *********************************************************************\nbeside_none                : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  }
+]

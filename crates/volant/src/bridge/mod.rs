@@ -25,10 +25,12 @@ mod connections;
 mod conversation;
 mod own;
 mod persistent;
+mod rendering;
 mod vars_plugins;
 mod wire;
 
 use conversation::{answer, defaults_shape};
+pub(crate) use rendering::rendering_at;
 pub use wire::{Ask, BridgeError, PluginKind, Reply, TmpOp};
 pub(crate) use wire::{remember_chain, split_failure};
 
@@ -229,6 +231,7 @@ impl Bridge {
                 ("name".to_string(), json!(name)),
                 ("args".to_string(), Value::from(args.to_vec())),
                 ("kwargs".to_string(), Value::from(kwargs.clone())),
+                ("origin".to_string(), rendering::place()),
                 (
                     "vars".to_string(),
                     vars.cloned().map_or(Value::Null, |mut vars| {

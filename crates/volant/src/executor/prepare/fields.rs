@@ -306,10 +306,6 @@ fn render_written(
     raw: &Map<String, Value>,
     vars: &HostVars,
 ) -> Result<RenderedArgs, TemplateError> {
-    if short_name(&task.module) != "set_fact" {
-        let (map, untrusted) = templar.render_map_tainted(raw, vars)?;
-        return Ok((map, untrusted, crate::tags::TagMap::new()));
-    }
     let origin_of = |key: &str| {
         let at = task.value_origins.get(&format!("args.{key}"))?;
         let number = |n: usize| u32::try_from(n).unwrap_or(0);
@@ -319,6 +315,10 @@ fn render_written(
             number(at.col),
         ))
     };
+    if short_name(&task.module) != "set_fact" {
+        let (map, untrusted) = templar.render_map_placed(raw, vars, &origin_of)?;
+        return Ok((map, untrusted, crate::tags::TagMap::new()));
+    }
     templar.render_map_tagged(raw, vars, &origin_of)
 }
 

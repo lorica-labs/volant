@@ -1398,9 +1398,17 @@ def call(request):
         # What the plugin says through `Display` is shown as it would be, and its deprecations
         # also go back with the answer: ansible-core registers them in the result of the task
         # whose templating raised them.
+        template = trust_as_template(expression)
+        # Tagged with where the value being rendered was written, as the reference's template is:
+        # a deprecation the plugin's value raises is shown there.
+        if request.get("origin"):
+            from ansible._internal._datatag._tags import Origin
+
+            path, line, col = request["origin"]
+            template = Origin(path=path, line_num=line, col_num=col).tag(template)
         with plugin_messages(variables) as said:
             value = templar.evaluate_expression(
-                trust_as_template(expression),
+                template,
                 local_variables={
                     "volant_args__": args,
                     "volant_kwargs__": kwargs,

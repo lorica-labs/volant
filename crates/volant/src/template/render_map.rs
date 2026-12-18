@@ -48,7 +48,19 @@ impl Templar {
         map: &Map<String, Value>,
         vars: impl Into<Vars<'a>>,
     ) -> Result<(Map<String, Value>, BTreeSet<String>), TemplateError> {
-        let (out, untrusted, _) = self.render_map_in(map, vars.into(), None)?;
+        let (out, untrusted, _) = self.render_map_in(map, vars.into(), None, false)?;
+        Ok((out, untrusted))
+    }
+
+    /// [`Templar::render_map_tainted`], with where each key was written (`origin_of`): a bridged
+    /// call made while its value renders is placed there.
+    pub fn render_map_placed<'a>(
+        &self,
+        map: &Map<String, Value>,
+        vars: impl Into<Vars<'a>>,
+        origin_of: OriginOf<'_>,
+    ) -> Result<(Map<String, Value>, BTreeSet<String>), TemplateError> {
+        let (out, untrusted, _) = self.render_map_in(map, vars.into(), Some(origin_of), false)?;
         Ok((out, untrusted))
     }
 
@@ -61,7 +73,7 @@ impl Templar {
         vars: impl Into<Vars<'a>>,
         origin_of: OriginOf<'_>,
     ) -> Result<RenderedArgs, TemplateError> {
-        self.render_map_in(map, vars.into(), Some(origin_of))
+        self.render_map_in(map, vars.into(), Some(origin_of), true)
     }
 
     fn render_map_in(
@@ -69,6 +81,7 @@ impl Templar {
         map: &Map<String, Value>,
         vars: Vars<'_>,
         origin_of: Option<OriginOf<'_>>,
+        tag: bool,
     ) -> Result<RenderedArgs, TemplateError> {
         let (ctx, tainted) = context_of(self, vars);
         let mut out = Map::new();
@@ -76,34 +89,36 @@ impl Templar {
         let mut tags = TagMap::new();
         for (key, value) in map {
             let mut any = false;
-            let tagging = origin_of.map(|of| Tagging { origin: of(key) });
+            let origin = origin_of.and_then(|of| of(key));
+            let tagging = tag.then_some(Tagging { origin });
             super::markup::take();
             super::written::forget_path();
-            let (rendered, tree) = self
-                .render_value_in(value, &ctx, &tainted, &mut any, tagging)
-                .map_err(|err| {
-                    // Measured on ansible-core 2.19.12: a plugin's failure names the value it
-                    // was resolving, `Error while resolving value for 'msg': The lookup plugin
-                    // 'x' failed: …`.
-                    // A read with no value is worded the same way: `... for 'msg': 'x' is
-                    // undefined`.
-                    if bridged::is_plugin_failure(&err.0)
-                        || err.is_undefined()
-                        || err.0.starts_with(super::NO_FILTER)
-                        || err.0.starts_with("Error rendering template: ")
-                        || err.0.starts_with("Syntax error in template: ")
-                        || super::include::is_not_found(&err.0)
-                    {
-                        TemplateError(format!("{RESOLVING}'{key}': {}", err.0))
-                    } else if err.0.starts_with(crate::vault::UNDECRYPTABLE) {
-                        TemplateError(format!(
-                            "{RESOLVING}'{key}': Error rendering template: {}",
-                            err.0
-                        ))
-                    } else {
-                        err
-                    }
-                })?;
+            let outer = crate::bridge::rendering_at(origin);
+            let rendered = self.render_value_in(value, &ctx, &tainted, &mut any, tagging);
+            crate::bridge::rendering_at(outer);
+            let (rendered, tree) = rendered.map_err(|err| {
+                // Measured on ansible-core 2.19.12: a plugin's failure names the value it
+                // was resolving, `Error while resolving value for 'msg': The lookup plugin
+                // 'x' failed: …`.
+                // A read with no value is worded the same way: `... for 'msg': 'x' is
+                // undefined`.
+                if bridged::is_plugin_failure(&err.0)
+                    || err.is_undefined()
+                    || err.0.starts_with(super::NO_FILTER)
+                    || err.0.starts_with("Error rendering template: ")
+                    || err.0.starts_with("Syntax error in template: ")
+                    || super::include::is_not_found(&err.0)
+                {
+                    TemplateError(format!("{RESOLVING}'{key}': {}", err.0))
+                } else if err.0.starts_with(crate::vault::UNDECRYPTABLE) {
+                    TemplateError(format!(
+                        "{RESOLVING}'{key}': Error rendering template: {}",
+                        err.0
+                    ))
+                } else {
+                    err
+                }
+            })?;
             if super::markup::take() {
                 super::markup::note_key(key);
             }

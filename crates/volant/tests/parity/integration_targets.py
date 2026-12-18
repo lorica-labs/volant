@@ -32,7 +32,7 @@ TIMEOUT = 20 * 60
 SKIPPED = ("needs/ssh", "needs/httptester", "needs/privileged", "cloud/", "windows", "network/")
 UNRUN = ("disabled", "unsupported", "hidden", "unstable")
 # Targets of a deliberate difference, listed in the compatibility page's known gaps.
-DIFFERENT = ("ansiballz_debugging",)
+DIFFERENT = ("ansiballz_debugging", "stacktrace_dump")
 # Targets that write into the reference's own install, which every container mounts: run one at a
 # time after the rest, so that no other target imports what they leave there for a while.
 # `ansible-test-vendoring` puts a broken `packaging` in `ansible/_vendor/`.

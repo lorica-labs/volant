@@ -28,6 +28,8 @@ mod runtime;
 mod setup;
 mod shims;
 mod signals;
+#[cfg(unix)]
+pub use signals::shrug_usr1;
 mod stages;
 mod tool;
 mod vars_plugins;

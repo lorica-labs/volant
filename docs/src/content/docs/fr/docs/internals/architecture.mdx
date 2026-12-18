@@ -1,5 +1,5 @@
 ---
-sourceHash: dc5ebe3a533a
+sourceHash: 7c981be67142
 title: Architecture
 description: Le contrôleur, l'agent et le protocole qui les relie, et comment une exécution circule entre les trois.
 ---
@@ -46,7 +46,7 @@ Toutes les exécutions de `ssh` pour un même hôte de l'inventaire partagent un
 
 ## L'agent
 
-L'agent, `crates/volant-agent`, est un binaire statique, envoyé une fois par hôte et mis en cache. Son archive de publication pèse environ 1.2 MB. Il reçoit des lots de tâches, les exécute et renvoie les résultats au fur et à mesure. Il exécute lui-même `command`, `shell` et `raw`. Il embarque aussi des versions natives de `setup`, `stat`, `file`, `apt`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` et `group`, qui répondent à une tâche quand ses arguments le permettent et la rendent sinon. Le serveur Python préchauffé exécute tout le reste, voir [Modules natifs](/fr/docs/internals/python/#modules-natifs). L'agent lance aussi des jobs en arrière-plan pour les tâches avec `async`, et `async_status` les relit. Avec `ansible_connection: local`, l'agent est un processus fils du contrôleur et aucun `ssh` ne s'exécute. Il ne connaît ni les playbooks, ni les variables, ni l'élévation de privilèges.
+L'agent, `crates/volant-agent`, est un binaire statique, envoyé une fois par hôte et mis en cache. Son archive de publication pèse environ 1.2 MB. Il reçoit des lots de tâches, les exécute et renvoie les résultats au fur et à mesure. Il exécute lui-même `command`, `shell` et `raw`. Il embarque aussi des versions natives de `setup`, `stat`, `file`, `apt`, `dnf`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` et `group`, qui répondent à une tâche quand ses arguments le permettent et la rendent sinon. Le serveur Python préchauffé exécute tout le reste, voir [Modules natifs](/fr/docs/internals/python/#modules-natifs). L'agent lance aussi des jobs en arrière-plan pour les tâches avec `async`, et `async_status` les relit. Avec `ansible_connection: local`, l'agent est un processus fils du contrôleur et aucun `ssh` ne s'exécute. Il ne connaît ni les playbooks, ni les variables, ni l'élévation de privilèges.
 
 ## Le protocole
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: e61565118f58
+sourceHash: 83e4c8e0928b
 title: "Módulos nativos con respaldo en Python, y las demás decisiones de velocidad"
 description: "Registro de decisión 0008."
 sidebar:
@@ -27,7 +27,7 @@ El mismo perfil del playbook k3s-ansible añadió `service_facts` (3.3 s), `pack
 
 ## Decisión
 
-Los módulos comunes se ejecutan de forma nativa en el agente, con respaldo en Python. `setup`, `stat`, `file`, `apt`, `systemd` (y `systemd_service`), `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` y `group` tienen una versión en Rust en el agente. Un módulo nativo recibe los argumentos que habría recibido el módulo de Python. Responde con el resultado del módulo de referencia cuando esos argumentos entran dentro de lo que implementa y, en caso contrario, devuelve la tarea al módulo de Python. Decide leyendo, y solo después actúa, de modo que una devolución llega siempre antes de que nada haya cambiado en el host. Su resultado entra en el controlador por el mismo camino que el de un módulo de Python, como datos no fiables.
+Los módulos comunes se ejecutan de forma nativa en el agente, con respaldo en Python. `setup`, `stat`, `file`, `apt`, `dnf`, `systemd` (y `systemd_service`), `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` y `group` tienen una versión en Rust en el agente. Un módulo nativo recibe los argumentos que habría recibido el módulo de Python. Responde con el resultado del módulo de referencia cuando esos argumentos entran dentro de lo que implementa y, en caso contrario, devuelve la tarea al módulo de Python. Decide leyendo, y solo después actúa, de modo que una devolución llega siempre antes de que nada haya cambiado en el host. Su resultado entra en el controlador por el mismo camino que el de un módulo de Python, como datos no fiables.
 
 La comparación golden es la puerta de paso: un módulo nativo se activa solo en el cambio en que sus respuestas coinciden con la referencia clave por clave, `changed`, `diff` e `invocation` incluidos, en cada caso que registra el golden. La misma prueba comprueba qué camino tomó cada caso, de modo que un módulo nativo que respondió fuera de su subconjunto, o uno que devolvió todos los casos, la hace fallar.
 

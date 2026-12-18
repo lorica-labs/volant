@@ -1,5 +1,5 @@
 ---
-sourceHash: 7cd31ee17cca
+sourceHash: ce6f335c90af
 title: Modo check, diff y listados
 description: Qué hacen --check y --diff, qué módulos los atienden, cómo seleccionan tareas las etiquetas, y los comandos que describen una ejecución sin iniciarla.
 ---
@@ -22,6 +22,7 @@ Volant lleva una versión nativa de algunos módulos, escrita en Rust y ejecutad
 |---|---|
 | `command`, `shell`, `raw` | Se omiten, como en ansible-core. Un `command` o `shell` con `creates` o `removes`, en la línea o en `args:`, se comprueba: `ok` cuando la guarda lo detiene, `changed` cuando se ejecutaría. |
 | `stat`, `setup`, `package_facts`, `service_facts` | Los atiende el agente. Solo leen, así que check y diff no cambian nada. |
+| `dnf` | Lo atiende el agente cuando todos los paquetes nombrados están instalados y los metadatos del repositorio están frescos, porque entonces solo lee. Si no, el módulo de Python se ejecuta en modo check. |
 | `file`, `lineinfile`, `systemd`, `user`, `group`, `apt` | Se devuelven al código de Python del módulo en el host, que sabe qué habría cambiado y cómo expresar el diff. |
 | `copy`, `template`, `fetch`, `unarchive` y otros plugins de acción | Los ejecuta el propio plugin de ansible-core mediante el helper de Python del controlador (un proceso que ejecuta ansible-core en el controlador), que calcula por sí mismo el resultado del check y el diff. |
 | Módulos del controlador (`debug`, `set_fact`, `assert`, ...) | Se ejecutan como siempre. |

@@ -588,6 +588,11 @@ pub fn unit_after(read: &Value) -> Result<Value, String> {
 /// what each group needs of the machine.
 pub const MODULE_GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/module");
 
+/// The natives no recording can reach. The recordings are taken on a host that runs apt, where
+/// the `dnf` module has no bindings and its native can only hand the task back. What that native
+/// answers is held by the agent's own tests, against the result recorded on a Rocky Linux host.
+pub const NOT_ON_THE_RECORDING_HOST: &[&str] = &["dnf"];
+
 /// A file of `MODULE_GOLDEN`, parsed.
 pub fn module_file(name: &str) -> Value {
     let path = std::path::Path::new(MODULE_GOLDEN).join(name);

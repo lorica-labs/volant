@@ -1,5 +1,5 @@
 ---
-sourceHash: dc5ebe3a533a
+sourceHash: 7c981be67142
 title: Arquitectura
 description: El controlador, el agente y el protocolo entre ambos, y cómo fluye una ejecución a través de los tres.
 ---
@@ -46,7 +46,7 @@ Todas las ejecuciones de `ssh` de un host del inventario comparten una única co
 
 ## El agente
 
-El agente, `crates/volant-agent`, es un binario estático que se sube una vez por host y se guarda en caché. Su archivo de publicación pesa unos 1.2 MB. Recibe lotes de tareas, las ejecuta y devuelve los resultados en streaming a medida que terminan. Ejecuta `command`, `shell` y `raw` por sí mismo. También incluye versiones nativas de `setup`, `stat`, `file`, `apt`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` y `group`, que resuelven una tarea cuando sus argumentos lo permiten y se la devuelven al controlador en caso contrario. El servidor de Python en caliente ejecuta todo lo demás, consulta [Módulos nativos](/es/docs/internals/python/#módulos-nativos). También inicia trabajos en segundo plano para las tareas con `async`, y `async_status` los consulta. Con `ansible_connection: local`, el agente es un proceso hijo del controlador y no se ejecuta ningún `ssh`. No sabe nada de playbooks, variables ni escalado de privilegios.
+El agente, `crates/volant-agent`, es un binario estático que se sube una vez por host y se guarda en caché. Su archivo de publicación pesa unos 1.2 MB. Recibe lotes de tareas, las ejecuta y devuelve los resultados en streaming a medida que terminan. Ejecuta `command`, `shell` y `raw` por sí mismo. También incluye versiones nativas de `setup`, `stat`, `file`, `apt`, `dnf`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` y `group`, que resuelven una tarea cuando sus argumentos lo permiten y se la devuelven al controlador en caso contrario. El servidor de Python en caliente ejecuta todo lo demás, consulta [Módulos nativos](/es/docs/internals/python/#módulos-nativos). También inicia trabajos en segundo plano para las tareas con `async`, y `async_status` los consulta. Con `ansible_connection: local`, el agente es un proceso hijo del controlador y no se ejecuta ningún `ssh`. No sabe nada de playbooks, variables ni escalado de privilegios.
 
 ## El protocolo
 

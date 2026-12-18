@@ -143,6 +143,9 @@ fn outcome(mut reply: Value) -> Result<Value, BridgeError> {
                 if chain.len() > 1 {
                     super::wire::remember_chain(&message, chain);
                 }
+                if error.get("redacted") == Some(&Value::Bool(true)) {
+                    crate::render::redact_message(&message);
+                }
                 BridgeError::Plugin(message)
             }
             Some("not_found") => BridgeError::NotFound(message),

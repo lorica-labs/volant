@@ -1,0 +1,6 @@
+# Under `INJECT_INVOCATION` a module's result keeps the arguments it received, a native module's
+# and a loop item's included, and the secrets a `_ANSIBLE_SECRETS_INPUT_FILES` file names are
+# masked in all of it.
+args: [-i, inv.ini, play.yml]
+env: {"ANSIBLE_INJECT_INVOCATION": "1", "_ANSIBLE_SECRETS_INPUT_FILES": "secrets.yml"}
+needs: [ansible-core]

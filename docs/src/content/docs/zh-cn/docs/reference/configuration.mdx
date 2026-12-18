@@ -1,5 +1,5 @@
 ---
-sourceHash: 03aaa698791f
+sourceHash: c11bd5dcae9b
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -145,7 +145,11 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
-  哪些事件显示 traceback，用逗号分隔。设为 `error` 或 `always` 时，汇总错误的 Python action 插件失败（例如运行 fact 模块的 `gather_facts`）会显示它自己和其模块的 traceback，并注册为 `exception`。其他失败仍为 `(traceback unavailable)`。
+  哪些事件显示 traceback，取值为 `error`、`warning`、`deprecated`、`always` 和 `never`，用逗号分隔。Python 模块发出的警告或弃用信息会带着该模块的 traceback 显示。设为 `error` 或 `always` 时，汇总错误的 Python action 插件失败（例如运行 fact 模块的 `gather_facts`）会显示它自己和其模块的 traceback，并注册为 `exception`。其他失败仍为 `(traceback unavailable)`。
+</Option>
+
+<Option name="inject_invocation" id="defaults-inject-invocation" default="false" env="ANSIBLE_INJECT_INVOCATION">
+  在每个模块结果中加入 `invocation`，即模块收到的参数，与 ansible-core 2.21 及以后版本相同。主机变量 `ansible_inject_invocation` 为单个主机设置它。开启期间，有原生版本的模块改为运行其 Python 模块，参数的呈现方式相同。
 </Option>
 
 <Option name="deprecation_warnings" id="defaults-deprecation-warnings" default="true" env="ANSIBLE_DEPRECATION_WARNINGS">

@@ -21,7 +21,7 @@ pub(crate) fn source_context(origin: &crate::playbook::Origin) -> String {
 
 /// [`source_context`] of an error that must not show its source: `SourceContext.error('content
 /// redacted', origin)`.
-pub(super) fn redacted_context(origin: &crate::playbook::Origin) -> String {
+pub(crate) fn redacted_context(origin: &crate::playbook::Origin) -> String {
     format!(
         "{}\n\n(source not shown: content redacted)",
         origin_line(origin)
@@ -38,6 +38,49 @@ fn origin_line(origin: &crate::playbook::Origin) -> String {
     }
 }
 
+/// The files whose text no message may show: ansible-core loads them with `show_content=False`.
+static REDACTED: std::sync::RwLock<std::collections::BTreeSet<String>> =
+    std::sync::RwLock::new(std::collections::BTreeSet::new());
+
+/// Keeps the text of the file `path` out of every excerpt.
+pub(crate) fn redact_source(path: &str) {
+    let mut paths = REDACTED
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    paths.insert(path.to_string());
+}
+
+/// The messages of the errors whose source no excerpt may show: a plugin raised them, or an error
+/// behind them, with `show_content=False`.
+static REDACTED_MESSAGES: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
+
+/// Keeps every excerpt of an error that says `message` from being shown.
+pub(crate) fn redact_message(message: &str) {
+    let mut messages = REDACTED_MESSAGES
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !messages.iter().any(|known| known == message) {
+        messages.push(message.to_string());
+    }
+}
+
+/// Whether `text` says one of the messages [`redact_message`] was given.
+pub(crate) fn says_redacted(text: &str) -> bool {
+    let messages = REDACTED_MESSAGES
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    messages
+        .iter()
+        .any(|message| text.contains(message.as_str()))
+}
+
+fn is_redacted(path: &str) -> bool {
+    let paths = REDACTED
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    paths.contains(path)
+}
+
 pub(super) fn annotated_lines(origin: &crate::playbook::Origin) -> Vec<String> {
     const CONTEXT: usize = 2;
     const WIDTH: usize = 120;
@@ -45,6 +88,9 @@ pub(super) fn annotated_lines(origin: &crate::playbook::Origin) -> Vec<String> {
     let target = origin.line;
     if target < 1 {
         return Vec::new();
+    }
+    if is_redacted(&origin.path) {
+        return vec!["(source not shown: content redacted)".to_string()];
     }
     let start = (target - 1).saturating_sub(CONTEXT);
     // The name of what Python's `open()` and read raise, which the reference prints.

@@ -19,10 +19,14 @@ pub(super) fn register_deprecations(result: &mut TaskResult) {
         return;
     };
     let any = !list.is_empty();
+    let mut tracebacks = Vec::new();
     for item in Arc::make_mut(list).iter_mut() {
         if item.get("__ansible_type").and_then(Value::as_str) != Some("DeprecationSummary") {
+            tracebacks.push(Value::Null);
             continue;
         }
+        let event = item.get("event");
+        tracebacks.push(json!(event.and_then(super::register::event_traceback)));
         let resolved = item
             .pointer("/deprecator/resolved_name")
             .cloned()
@@ -34,7 +38,7 @@ pub(super) fn register_deprecations(result: &mut TaskResult) {
         *item = registered(msg, resolved, kind, date, version);
     }
     if any {
-        result.0.insert(SHOW_KEY.into(), Value::Bool(true));
+        result.0.insert(SHOW_KEY.into(), tracebacks.into());
     }
 }
 
@@ -234,20 +238,22 @@ fn add_read_deprecations(result: &mut TaskResult) {
         Arc::make_mut(list).extend(shown);
     }
     if !read.is_empty() {
-        result.0.insert(SHOW_KEY.into(), Value::Bool(true));
+        let shown = result.0.entry(SHOW_KEY.into());
+        shown.or_insert(Value::Bool(true));
     }
 }
 
 /// Marks a result whose deprecations a module sent through the agent, which nothing has shown
-/// yet: the helper shows a plugin's itself.
+/// yet: the helper shows a plugin's itself. A list holds the traceback of each one, or null.
 const SHOW_KEY: &str = "_volant_show_deprecations";
 
 /// [`deprecation_warnings`] for a result a module sent through the agent, taking the mark off.
-pub(super) fn module_deprecation_warnings(result: &mut TaskResult) -> Vec<String> {
-    if result.0.swap_remove(SHOW_KEY).is_some() {
-        deprecation_warnings(result)
-    } else {
-        Vec::new()
+/// Those of a `censored` task are shown without their traceback.
+pub(super) fn module_deprecation_warnings(result: &mut TaskResult, censored: bool) -> Vec<String> {
+    match result.0.swap_remove(SHOW_KEY) {
+        Some(Value::Array(tracebacks)) if !censored => shown_deprecations(result, &tracebacks),
+        Some(_) => deprecation_warnings(result),
+        None => Vec::new(),
     }
 }
 
@@ -255,8 +261,15 @@ pub(super) fn module_deprecation_warnings(result: &mut TaskResult) -> Vec<String
 /// deprecations are off: the line that says how to silence them the first time, then one
 /// `[DEPRECATION WARNING]` line each, written as they come.
 pub(in crate::executor) fn deprecation_warnings(result: &TaskResult) -> Vec<String> {
+    shown_deprecations(result, &[])
+}
+
+/// [`deprecation_warnings`], each with its traceback when `tracebacks` holds one at its place.
+fn shown_deprecations(result: &TaskResult, tracebacks: &[Value]) -> Vec<String> {
     let mut out = Vec::new();
-    for line in deprecation_lines(result) {
+    for (at, line) in deprecation_lines(result).into_iter().enumerate() {
+        let traceback = tracebacks.get(at).and_then(Value::as_str);
+        let traceback = traceback.map_or_else(String::new, |t| format!("\n\n{t}\n"));
         let Some(header) = crate::playbook::deprecation_header() else {
             break;
         };
@@ -264,7 +277,7 @@ pub(in crate::executor) fn deprecation_warnings(result: &TaskResult) -> Vec<Stri
             out.push(format!("{}{header}\n", crate::render::RAW_WARNING));
         }
         out.push(format!(
-            "{}[DEPRECATION WARNING]: {line}\n",
+            "{}[DEPRECATION WARNING]: {line}{traceback}\n",
             crate::render::RAW_WARNING
         ));
     }

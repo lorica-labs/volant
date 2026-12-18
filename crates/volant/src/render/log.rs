@@ -137,14 +137,15 @@ impl Write for Tee {
         self.0.flush()
     }
 
-    // The default loops on `write`, taking the stream's lock once for each partial write.
+    // The default loops on `write`, taking the stream's lock once for each partial write. A
+    // write of text is one message, as a `writeln!` is.
     fn write_all(&mut self, buf: &[u8]) -> std::io::Result<()> {
-        match std::str::from_utf8(buf) {
-            Ok(text) if crate::secrets::any() => {
-                self.0.write_all(crate::secrets::mask(text).as_bytes())
-            }
-            _ => self.0.write_all(buf),
-        }
+        let Ok(text) = std::str::from_utf8(buf) else {
+            return self.0.write_all(buf);
+        };
+        let text = crate::secrets::mask(text);
+        record(text.strip_suffix('\n').unwrap_or(&text));
+        self.0.write_all(text.as_bytes())
     }
 
     fn write_fmt(&mut self, args: std::fmt::Arguments<'_>) -> std::io::Result<()> {

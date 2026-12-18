@@ -48,11 +48,7 @@ pub(in crate::executor) fn record_registered(
     };
     let mut value = registered_value(task, results);
     let tree = super::register::registered_tree(task, results);
-    // The reference registers a module's result without its `invocation` (`_process_pending_results`
-    // deletes the top-level key, and only that one: a loop's items keep theirs), so a playbook
-    // reading `r.invocation` fails there. `-vvv` still shows it, from the result itself.
     if let Value::Object(map) = &mut value {
-        Arc::make_mut(map).shift_remove("invocation");
         let warnings = super::register::registered_warnings(warnings);
         if !warnings.is_empty() {
             let map = Arc::make_mut(map);

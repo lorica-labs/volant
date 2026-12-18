@@ -331,7 +331,7 @@ pub(super) fn configs(
 /// values (an unset one left as written, as `os.path.expandvars` does), then a leading `~` by
 /// `home`. `ANSIBLE_CONFIG='~/proj/ansible.cfg'` is left unexpanded by a Dockerfile `ENV`, a
 /// systemd `Environment=` or a CI variable, and ansible-core still reads the file.
-pub(super) fn expanded(
+pub(crate) fn expanded(
     text: &str,
     home: Option<&Path>,
     var: impl Fn(&str) -> Option<String>,

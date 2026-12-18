@@ -16,6 +16,7 @@ mod policy;
 
 pub use format::{decrypt, encrypt, encrypt_with_salt, label_of};
 pub use load::{Request, absolute, load, load_labelled, normalize};
+pub(crate) use load::{exit_number, is_executable};
 
 const HEADER: &[u8] = b"$ANSIBLE_VAULT";
 

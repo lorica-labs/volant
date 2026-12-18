@@ -1,0 +1,4 @@
+# A lookup option read from a variable is the variable's value the first time the lookup runs,
+# a block's own `vars` included, and a `secret: true` option is masked from then on.
+args: [-i, inv.ini, play.yml]
+needs: [ansible-core]

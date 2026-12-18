@@ -25,6 +25,7 @@ mod connections;
 mod conversation;
 mod own;
 mod persistent;
+pub(crate) mod rendering;
 mod vars_plugins;
 mod wire;
 
@@ -229,6 +230,7 @@ impl Bridge {
                 ("name".to_string(), json!(name)),
                 ("args".to_string(), Value::from(args.to_vec())),
                 ("kwargs".to_string(), Value::from(kwargs.clone())),
+                ("origin".to_string(), rendering::place()),
                 (
                     "vars".to_string(),
                     vars.cloned().map_or(Value::Null, |mut vars| {

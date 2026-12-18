@@ -106,8 +106,12 @@ const RESTRICTED_FACTS: [&str; 39] = [
 ///
 /// `ansible_no_target_syslog`, `ansible_syslog_facility` and `ansible_inject_invocation` decide
 /// where a module logs what it ran and whether it returns its arguments: no host chooses them.
-const ENGINE_RESTRICTED_FACTS: [&str; 21] = [
+///
+/// `ansible_worker_session_isolation` keeps a command off the controller's terminal: a host that
+/// turned it off could read from that terminal through a local task.
+const ENGINE_RESTRICTED_FACTS: [&str; 22] = [
     "ansible_inject_invocation",
+    "ansible_worker_session_isolation",
     "ansible_interpreter_python_fallback",
     "ansible_host_key_checking",
     "ansible_python_module_rlimit_nofile",

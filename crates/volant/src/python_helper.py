@@ -814,7 +814,10 @@ def connections(names):
         for name in names:
             del caught[:]
             try:
-                found = connection_loader.find_plugin_with_context(name)
+                # A deprecated plugin's warning is the task's: the plugin loaded for it shows it
+                # and registers it, as `TaskExecutor._get_connection` does, once.
+                with deprecations_kept():
+                    found = connection_loader.find_plugin_with_context(name)
             except Exception as failure:
                 answers[name] = {"unusable": "%s: %s" % (type(failure).__name__, failure)}
                 continue

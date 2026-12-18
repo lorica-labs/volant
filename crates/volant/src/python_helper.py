@@ -2707,6 +2707,12 @@ def main():
     # with, and the working directory is no file a kept union should depend on.
     sys.path[:] = [entry for entry in sys.path if entry]
     PIPES.update(requests=requests, frames=frames)
+    # SIGUSR1 has ansible-playbook write its stacks to a file and go on: here it changes nothing.
+    # A handler, not SIG_IGN, which a plugin's subprocess would inherit.
+    import signal
+
+    if hasattr(signal, "SIGUSR1"):
+        signal.signal(signal.SIGUSR1, lambda signum, frame: None)
     # Read once, here: the controller refuses an ansible-core outside the series it follows
     # before it asks anything else.
     try:

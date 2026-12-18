@@ -86,6 +86,18 @@ pub(super) fn spawn_signal_watcher(stop: Arc<Abort>) {
     });
 }
 
+/// Makes SIGUSR1 change nothing: ansible-playbook writes its stacks to a file on it and goes on,
+/// where the signal's default would end the run. A handler, not `SIG_IGN`, which every command a
+/// task starts would inherit.
+#[cfg(unix)]
+pub fn shrug_usr1() {
+    extern "C" fn nothing(_: libc::c_int) {}
+    // SAFETY: the handler does nothing, which is async-signal-safe.
+    unsafe {
+        libc::signal(libc::SIGUSR1, nothing as *const () as libc::sighandler_t);
+    }
+}
+
 /// Whether SIGHUP is ignored as the process starts, which is what `nohup` arranges.
 #[cfg(unix)]
 fn hangup_ignored() -> bool {

@@ -1,0 +1,30 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - name: a secret named by the input file
+      debug: {msg: "the word is HushHush42"}
+    - name: python module
+      ping: {data: HushHush42}
+      register: p
+    - name: native module
+      stat: {path: "{{ playbook_dir }}/missing"}
+      register: s
+    - name: command
+      command: echo HushHush42
+      register: c
+    - name: loop
+      ping: {data: "{{ item }}"}
+      loop: [one]
+      register: l
+    - name: what was registered
+      debug:
+        msg:
+          - "{{ p.invocation }}"
+          - "{{ s.invocation.module_args.path | basename }}"
+          - "{{ c.invocation.module_args._raw_params }}"
+          - "{{ l.results[0].invocation }}"
+    - name: off for one host
+      ping:
+      vars: {ansible_inject_invocation: false}
+      register: o
+    - debug: {msg: "{{ o.invocation is defined }}"}

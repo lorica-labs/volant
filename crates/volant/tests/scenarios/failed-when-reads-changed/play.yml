@@ -1,0 +1,16 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - debug:
+        msg: "{{ item }}"
+      loop: [1, 2, 3]
+      loop_control:
+        break_when: _task.result is failed
+      failed_when: _task.result is changed
+      changed_when: changed_here
+      register:
+        changed_here: item == 2
+        whole: _task.polymorphic_result
+      ignore_errors: true
+    - debug:
+        msg: "{{ whole.results | map(attribute='failed') | list }} {{ whole.results | map(attribute='changed') | list }} {{ whole is failed }}"

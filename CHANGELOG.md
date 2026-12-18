@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.4](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.3...v0.1.0-beta.4) - 2026-12-18
+
+### Added
+
+- *(vars)* a value type that shares lists and mappings ([#1924](https://github.com/lorica-labs/volant/pull/1924))
+
+### Changed
+
+- *(vars)* share lists and mappings between copies of a value ([#1938](https://github.com/lorica-labs/volant/pull/1938))
+
+### Fixed
+
+- log in to network devices with ansible.netcommon 8.8.0 ([#2008](https://github.com/lorica-labs/volant/pull/2008))
+- *(executor)* hand a task's arguments over sorted by name ([#1952](https://github.com/lorica-labs/volant/pull/1952))
+- *(playbook)* keep a linked directory's path in playbook_dir ([#1950](https://github.com/lorica-labs/volant/pull/1950))
+- *(executor)* warn when register names a reserved variable ([#1951](https://github.com/lorica-labs/volant/pull/1951))
+- *(python)* print module deprecations on cached runs too ([#1946](https://github.com/lorica-labs/volant/pull/1946))
+- *(executor)* keep play context variables out of the connection ([#1947](https://github.com/lorica-labs/volant/pull/1947))
+- *(executor)* compare the connection as text after the value swap ([#1945](https://github.com/lorica-labs/volant/pull/1945))
+- *(python)* stop at start under an ansible-core other than 2.19 ([#1942](https://github.com/lorica-labs/volant/pull/1942))
+- *(vars)* define the connection variables the inventory leaves unset ([#1941](https://github.com/lorica-labs/volant/pull/1941))
+- *(ssh)* keep ssh's connection notices off a run that connects ([#1944](https://github.com/lorica-labs/volant/pull/1944))
+- *(bridge)* render nested playbook templates in an action's variables ([#1939](https://github.com/lorica-labs/volant/pull/1939))
+- *(executor)* censor a skipped task whose no_log is a template ([#1937](https://github.com/lorica-labs/volant/pull/1937))
+- *(callbacks)* give plugins the task's role and a variable manager ([#1911](https://github.com/lorica-labs/volant/pull/1911))
+- *(agent)* hide a refused import-ahead from payload code ([#1943](https://github.com/lorica-labs/volant/pull/1943))
+
 ## [0.1.0-beta.3](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.2...v0.1.0-beta.3) - 2026-12-13
 
 ### Fixed

@@ -10,7 +10,7 @@ pub(crate) fn dir(runtime: &Path) -> PathBuf {
 
 /// The collections directory of the runtime this release pins, whether or not it exists yet.
 pub(crate) fn active_dir() -> Option<PathBuf> {
-    let id = super::resolve::pinned().ok()?.id();
+    let id = super::manifest::Manifest::pinned_id().ok()?;
     Some(dir(&super::runtimes_dir().ok()?.join(id)))
 }
 

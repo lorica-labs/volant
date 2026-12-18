@@ -1229,6 +1229,8 @@ def lookup_needs(name):
         return everything
     names = set()
     try:
+        # The options a plugin documents are known once it is loaded.
+        lookup_loader.get(name, class_only=True)
         names.update(constants.config.get_plugin_vars("lookup", context.plugin_resolved_name))
     except Exception:
         pass

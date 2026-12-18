@@ -1,0 +1,16 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - name: options from a block's vars
+      vars:
+        probe_word: plain
+        probe_hidden: Hidden0042
+      block:
+        - name: the values are read
+          assert:
+            that:
+              - lookup('probe', 'word') == 'plain'
+              - lookup('probe', 'hidden') == 'Hidden0042'
+        - name: the secret one is masked
+          debug:
+            msg: "{{ lookup('probe', 'word', 'hidden') }}"

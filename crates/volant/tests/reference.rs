@@ -13,7 +13,10 @@ use volant::yaml;
 mod compare;
 use compare::same;
 #[cfg(target_os = "linux")]
-use compare::{MODULE_GOLDEN, NativeProfile, check_native_path, module_file, play_tasks};
+use compare::{
+    MODULE_GOLDEN, NOT_ON_THE_RECORDING_HOST, NativeProfile, check_native_path, module_file,
+    play_tasks,
+};
 
 /// The reasons the native `setup` hands back for a host outside its subset, the agent's own list.
 #[cfg(target_os = "linux")]
@@ -1044,9 +1047,10 @@ fn every_recording_is_indexed() {
     let index = index.as_object().expect("index.json is a mapping");
     let mut failures = Vec::new();
     for module in volant_protocol::modules::NATIVE_CANDIDATES {
-        if !index
-            .values()
-            .any(|spec| spec["module"] == *module && spec["expect"] == "native")
+        if !NOT_ON_THE_RECORDING_HOST.contains(module)
+            && !index
+                .values()
+                .any(|spec| spec["module"] == *module && spec["expect"] == "native")
         {
             failures.push(format!(
                 "{module}: a native candidate with no indexed case that expects the native to \

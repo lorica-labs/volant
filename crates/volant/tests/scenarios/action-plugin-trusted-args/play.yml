@@ -1,0 +1,15 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    evil: "{{ 1 + 1 }}"
+    x: "{{ evil }}"
+    which: x
+  tasks:
+    - dbg: {var: item}
+      loop: [a/b]
+    - dbg: {var: x}
+    - dbg: {var: "{{ which }}"}
+    - command: echo "{{ '{{' }} 7 }}"
+      register: out
+    - dbg: {var: out.stdout}
+    - dbg: {msg: "{{ out.stdout }}"}

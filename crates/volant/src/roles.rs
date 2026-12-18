@@ -194,6 +194,15 @@ impl<'a> Lookup<'a> {
 fn files(look: &Lookup) -> anyhow::Result<Option<Vec<PathBuf>>> {
     let base = look.role.join(look.sub);
     if !base.is_dir() {
+        if look.required {
+            return Err(Refusal::plain(
+                1,
+                format!(
+                    "Could not find specified file in role, its '{}/' is not usable.",
+                    look.sub
+                ),
+            ));
+        }
         return Ok(None);
     }
     let mut extensions = vec![".yml", ".yaml", ".json"];

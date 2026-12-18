@@ -7,4 +7,5 @@ runs:
   - args: [-i, "localhost,", roles.yml]
   - args: [-i, "localhost,", missing-role.yml]
   - args: [-i, "localhost,", missing-file.yml]
+  - args: [-i, "localhost,", no-tasks-dir.yml]
   - args: [-i, "localhost,", import-true.yml]

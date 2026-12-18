@@ -28,5 +28,10 @@
     "code": 4,
     "stderr": "[ERROR]: Invalid 'register' specified: Invalid variable name of type 'list'.\n\nInvalid 'register' specified.\nOrigin: <golden-tmp>/list.yml:4:17\n\n2   tasks:\n3     - debug: {msg: 1}\n4       register: [a]\n                  ^ column 17\n\n<<< caused by >>>\n\nInvalid variable name of type 'list'.\nOrigin: <golden-tmp>/list.yml:4:17\n\n2   tasks:\n3     - debug: {msg: 1}\n4       register: [a]\n                  ^ column 17\n\nVariable names must be strings starting with a letter or underscore character, and contain only letters, numbers and underscores.\n\n",
     "stdout": ""
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [debug] *******************************************************************\nchanged: [h1] => (item=1) => {\n    \"msg\": \"Hello world!\"\n}\nok: [h1] => (item=2) => {\n    \"msg\": \"Hello world!\"\n}\nchanged: [h1] => (item=3) => {\n    \"msg\": \"Hello world!\"\n}\nchanged: [h2] => (item=1) => {\n    \"msg\": \"Hello world!\"\n}\nok: [h2] => (item=2) => {\n    \"msg\": \"Hello world!\"\n}\nchanged: [h2] => (item=3) => {\n    \"msg\": \"Hello world!\"\n}\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"3 [True, False, True]\"\n}\nok: [h2] => {\n    \"msg\": \"3 [True, False, True]\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \nh2                         : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
   }
 ]

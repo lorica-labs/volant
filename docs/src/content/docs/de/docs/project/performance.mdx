@@ -1,5 +1,5 @@
 ---
-sourceHash: c35647b3d740
+sourceHash: 46cd269ec63e
 title: Performance
 description: Drei gemessene Workloads, die Konfiguration dahinter, die Befehle, die sie reproduzieren, und wohin die übrige Zeit geht.
 ---
@@ -9,17 +9,17 @@ import BarChart from '../../../../../components/BarChart.astro';
 
 Volant wird an drei realen Workloads gemessen, die jeweils ein Rezept im Repository ausführt. Jeder Wert auf dieser Seite stammt aus diesen Rezepten.
 
-Bei vier Ansible-Galaxy-Rollen (`geerlingguy.security`, `nginx`, `git` und `pip`), angewendet auf zwei Ubuntu-24.04-Hosts, die bereits konvergiert waren, ist Volant in 0,481 s fertig, während ansible-core 2.19.12 mit `pipelining = True` 27,647 s braucht, ein Verhältnis von 57,48. Beim offiziellen k3s-ansible-`site.yml` gegen einen installierten Cluster braucht Volant 23,979 s und die Referenz 52,736 s, ein Verhältnis von 2,20. Gemessen am 2026-12-08 mit `just bench` und `just bench-k3s`, die diese Werte reproduzieren. Die erste Messung am 2026-09-27 ergab 0,529 s gegenüber 26,435 s und 23,477 s gegenüber 50,519 s. Der dritte Workload, ein vollständiger `molecule test` einer Galaxy-Rolle, ist unter [Molecule](#molecule) beschrieben.
+Bei vier Ansible-Galaxy-Rollen (`geerlingguy.security`, `nginx`, `git` und `pip`), angewendet auf zwei Ubuntu-24.04-Hosts, die bereits konvergiert waren, ist Volant in 0,506 s fertig, während ansible-core 2.22.1 mit `pipelining = True` 30,948 s braucht, ein Verhältnis von 61,16. Beim offiziellen k3s-ansible-`site.yml` gegen einen installierten Cluster braucht Volant 24,956 s und die Referenz 52,669 s, ein Verhältnis von 2,11. Gemessen am 2026-12-19 mit `just bench` und `just bench-k3s`, die diese Werte reproduzieren. Gegen ansible-core 2.19.12 ergaben dieselben Rezepte am 2026-12-08 0,481 s gegenüber 27,647 s und 23,979 s gegenüber 52,736 s. Die erste Messung am 2026-09-27 ergab 0,529 s gegenüber 26,435 s und 23,477 s gegenüber 50,519 s. Der dritte Workload, ein vollständiger `molecule test` einer Galaxy-Rolle, ist unter [Molecule](#molecule) beschrieben.
 
 <BarChart
   title="Zwei Workloads, zwei konvergierte Hosts"
-  subtitle="Median aus drei Messläufen, 2026-12-08. Referenz: ansible-core 2.19.12, <code>pipelining = True</code>. Kürzer ist schneller."
+  subtitle="Median aus drei Messläufen, 2026-12-19. Referenz: ansible-core 2.22.1, <code>pipelining = True</code>. Kürzer ist schneller."
   unit="s"
   decimals={3}
-  series={[{ name: 'ansible-core 2.19.12' }, { name: 'Volant', accent: true }]}
+  series={[{ name: 'ansible-core 2.22.1' }, { name: 'Volant', accent: true }]}
   rows={[
-    { label: 'Vier Galaxy-Rollen', values: [27.647, 0.481] },
-    { label: 'k3s-ansible site.yml', values: [52.736, 23.979] },
+    { label: 'Vier Galaxy-Rollen', values: [30.948, 0.506] },
+    { label: 'k3s-ansible site.yml', values: [52.669, 24.956] },
   ]}
 />
 
@@ -31,8 +31,8 @@ Die beiden Verhältnisse liegen weit auseinander, weil die Rollen auf einem konv
 |---|---|
 | Verwaltete Hosts | zwei Ubuntu-24.04-Hosts mit je 4 Kernen, in einem Overlay-Netzwerk |
 | Controller | Ubuntu 26.04, 8 Kerne |
-| Volant | Release-Build von `8b664f5a` (`v0.1.0-alpha.14-23-g8b664f5a`), Standardeinstellungen: native Module an, eine ssh-Verbindung pro Host, `--facts auto`, Batching aus |
-| Referenz | ansible-core 2.19.12, `pipelining = True`, `forks` auf dem Standardwert 5, jede andere Einstellung auf dem Standardwert |
+| Volant | Release-Build von `8fb932303` (`v0.1.0-beta.5`), Standardeinstellungen: native Module an, eine ssh-Verbindung pro Host, `--facts auto`, Batching aus |
+| Referenz | ansible-core 2.22.1 auf Python 3.13, `pipelining = True`, `forks` auf dem Standardwert 5, jede andere Einstellung auf dem Standardwert |
 | Rollen-Workload | `geerlingguy.security` 3.0.2, `geerlingguy.nginx` 3.3.1, `geerlingguy.git` 3.0.1 und `geerlingguy.pip` 3.1.2 in einem Play, `become: true`, Facts gesammelt, 56 Tasks pro Host |
 | k3s-Workload | die k3s-ansible-Playbooks an einem festgelegten Commit, k3s v1.31.12+k3s1, ein Server und ein Agent, der Cluster zuvor von einem Durchlauf der Referenz installiert |
 | Durchläufe | ein nicht gemessener Aufwärmdurchlauf pro Engine, dann drei gemessene Durchläufe jeder Engine, der Median wird berichtet |
@@ -43,12 +43,12 @@ Die einzelnen Durchläufe:
 
 | Workload | Volant (s) | ansible-core (s) |
 |---|---|---|
-| Vier Galaxy-Rollen | 0,481; 0,481; 0,466 | 27,647; 28,770; 27,460 |
-| k3s-ansible | 24,490; 23,954; 23,979 | 52,736; 53,255; 52,088 |
+| Vier Galaxy-Rollen | 0,722; 0,475; 0,506 | 31,988; 30,948; 30,458 |
+| k3s-ansible | 24,956; 24,274; 25,097 | 53,265; 52,669; 52,553 |
 
 ## Die Werte reproduzieren
 
-Beide Rezepte bauen Volant im Release-Modus, laufen gegen die Hosts, die Sie nennen, und geben die Mediane und das Verhältnis aus. Auf dem Controller muss ansible-core 2.19.12 mit `uv tool install` installiert sein, und das Konto auf den Hosts braucht `sudo` ohne Passwort.
+Beide Rezepte bauen Volant im Release-Modus, laufen gegen die Hosts, die Sie nennen, und geben die Mediane und das Verhältnis aus. Auf dem Controller muss ansible-core 2.22.1 mit `uv tool install` installiert sein, zusammen mit `netaddr` für einen Filter, den das k3s-Playbook verwendet (`uv tool install ansible-core==2.22.1 --with netaddr`), und das Konto auf den Hosts braucht `sudo` ohne Passwort.
 
 ```sh
 VOLANT_TARGET_HOST=host1 VOLANT_SECOND_HOST=host2 just bench 3
@@ -63,22 +63,22 @@ Jeder gemessene Volant-Durchlauf schreibt außerdem sein Profil über `VOLANT_PR
 
 ## Wohin die Zeit ging
 
-Die Zeiten gelten pro Host und stammen aus dem mittleren Durchlauf vom 2026-09-27. Die Aufschlüsselung wurde am 2026-12-08 nicht neu erstellt. Dieselben Workloads, am 2026-09-24 vor den nativen Modulen gemessen, brauchten 12,66 s für die Rollen (Referenz 26,23 s) und 37,53 s für k3s (Referenz 50,19 s). [Entscheidungsdokument 0008](/de/docs/decisions/0008-native-modules-and-speed/) enthält das Profil dieses Tages.
+Die Zeiten gelten pro Host und stammen aus dem mittleren Durchlauf vom 2026-12-19. Dieselben Workloads, am 2026-09-24 vor den nativen Modulen gemessen, brauchten 12,66 s für die Rollen (Referenz 26,23 s) und 37,53 s für k3s (Referenz 50,19 s). [Entscheidungsdokument 0008](/de/docs/decisions/0008-native-modules-and-speed/) enthält das Profil dieses Tages.
 
 ### Vier Galaxy-Rollen
 
 | Schritt | Zeit |
 |---|---|
-| Die Union der Python-Module auf dem Controller aufbauen | 15,3 ms, aus dem Cache gelesen |
-| `apt`, 8 Tasks, Pakete installiert, Cache frisch | 38,4 ms, nativ |
-| `setup`, Facts sammeln | 47,6 ms, nativ |
-| `systemd`, 3 Tasks | 52,4 ms, nativ |
-| `file` ×8, `lineinfile` ×8, `stat` ×5 | 52,8 ms, nativ |
-| Die Verbindungen öffnen | 172,6 ms |
-| Tasks auf dem Controller vorbereiten | 25,0 ms |
-| Frames und Blobs auf der Leitung | 27,1 ms |
-| Warten auf den anderen Host bei jedem Task | 10,6 ms |
-| Gesamtlaufzeit, zwei Hosts | 0,529 s (Referenz 26,435 s) |
+| Die Union der Python-Module auf dem Controller aufbauen | 9,1 ms, aus dem Cache gelesen |
+| `apt`, 8 Tasks, Pakete installiert, Cache frisch | 47,1 ms, nativ |
+| `setup`, Facts sammeln | 50,5 ms, nativ |
+| `systemd`, 3 Tasks | 76,0 ms, nativ |
+| `file` ×8, `lineinfile` ×8, `stat` ×5 | 7,3 ms, nativ |
+| Die Verbindungen öffnen | 146,9 ms |
+| Tasks auf dem Controller vorbereiten | 20,7 ms |
+| Frames und Blobs auf der Leitung | 37,4 ms |
+| Warten auf den anderen Host bei jedem Task | 5,2 ms |
+| Gesamtlaufzeit, zwei Hosts | 0,506 s (Referenz 30,948 s) |
 
 Alle 66 Modul-Tasks des mittleren Durchlaufs, 33 pro Host, wurden von einem nativen Modul beantwortet. Keiner wurde zurückgegeben, sodass auf keinem Host ein Python-Server startete.
 
@@ -88,54 +88,54 @@ Wo sich die beiden Hosts unterscheiden, sind die Werte die des Servers.
 
 | Schritt | Zeit |
 |---|---|
-| Die Union der Python-Module aufbauen, Collections eingeschlossen | 30,6 ms, aus dem Cache gelesen |
-| Den k3s-Dienst neu starten, Server und Agent | 8.269 + 4.763 ms, natives `systemd` |
-| `service_facts` | 2.485 ms, nativ |
-| `package_facts` | 168 ms, nativ |
-| `apt: name=policycoreutils update_cache=true` | 2.205 ms, an Python zurückgegeben |
-| Facts sammeln | 55 ms, nativ |
-| Tasks auf dem Controller vorbereiten | 185 ms |
-| Die Verbindungen öffnen | 350 ms |
-| Warten auf den anderen Host bei jedem Task (Agent) | 253 ms |
-| Gesamtlaufzeit, zwei Hosts | 23,477 s (Referenz 50,519 s) |
+| Die Union der Python-Module aufbauen, Collections eingeschlossen | 11,3 ms, aus dem Cache gelesen |
+| Den k3s-Dienst neu starten, Server und Agent | 8.322 + 4.924 ms, natives `systemd` |
+| `service_facts` | 3.084 ms, nativ |
+| `package_facts` | 202 ms, nativ |
+| `apt: name=policycoreutils update_cache=true` | 2.804 ms, nativ |
+| Facts sammeln | 53 ms, nativ |
+| Tasks auf dem Controller vorbereiten | 31 ms |
+| Die Verbindungen öffnen | 932 ms |
+| Warten auf den anderen Host bei jedem Task (Agent) | 640 ms |
+| Gesamtlaufzeit, zwei Hosts | 24,956 s (Referenz 52,669 s) |
 
-Im mittleren Durchlauf liefen 28 Tasks nativ, 11 wurden an das Python-Modul zurückgegeben, und 5 führten ein Modul ohne native Version aus (`ansible.posix.sysctl` und `wait_for`).
+Im mittleren Durchlauf liefen 30 Tasks nativ, 9 wurden an das Python-Modul zurückgegeben, und 5 führten ein Modul ohne native Version aus (`ansible.posix.sysctl` und `wait_for`). Das Öffnen der Verbindungen dauerte in den drei Durchläufen zwischen 0,25 und 1,16 Sekunden pro Host.
 
 ## Was übrig bleibt
 
-Bei k3s ist der größte Teil der 23,5 Sekunden von Volant Arbeit, die das Playbook verlangt:
+Bei k3s ist der größte Teil der 25,0 Sekunden von Volant Arbeit, die das Playbook verlangt:
 
-- die Neustarts des k3s-Dienstes, etwa 8,3 Sekunden auf dem Server und 4,8 auf dem Agent, verbracht in `systemctl` und k3s selbst;
-- das k3s-Installationsskript, etwa 1,4 bis 1,5 Sekunden pro Host;
-- 13 `command`-Tasks, etwa `k3s --version`, etwa 3,1 Sekunden über beide Hosts.
+- die Neustarts des k3s-Dienstes, etwa 8,3 Sekunden auf dem Server und 4,9 auf dem Agent, verbracht in `systemctl` und k3s selbst;
+- das k3s-Installationsskript, etwa 1,4 bis 1,8 Sekunden pro Host;
+- 13 `command`-Tasks, etwa `k3s --version`, etwa 3,4 Sekunden über beide Hosts.
 
 Beide Engines zahlen dafür gleich viel, weil es Prozesse sind, die auf dem Host laufen.
 
 Zwei Schritte werden durch das gebremst, was die Referenz selbst tut:
 
-- `service_facts` führt die Befehle aus, die ansible-core ausführt (`systemctl list-unit-files`, `service --status-all` und ein `systemctl show` pro Unit), damit seine Antwort dieselbe ist. Das native Modul führt sie nebeneinander aus, wo die Referenz sie nacheinander ausführt, und sie machen immer noch den größten Teil seiner 2,4 Sekunden aus. Darunter kommt es nicht, solange es dieselben Quellen liest.
-- Der `apt`-Task des Playbooks setzt `update_cache` ohne `cache_valid_time`, daher führt die Referenz in jedem Durchlauf `apt-get update` aus. Zum Zeitpunkt der Messung beantwortete das native `apt` nur einen Task, bei dem nichts zu tun ist, daher ging dieser an das Python-Modul, und die Aktualisierung des Caches macht den größten Teil seiner 2,2 Sekunden aus. Seit dem 2026-10-25 führt das native `apt` die Aktualisierung selbst aus ([#879](https://github.com/lorica-labs/volant/pull/879)).
+- `service_facts` führt die Befehle aus, die ansible-core ausführt (`systemctl list-unit-files`, `service --status-all` und ein `systemctl show` pro Unit), damit seine Antwort dieselbe ist. Das native Modul führt sie nebeneinander aus, wo die Referenz sie nacheinander ausführt, und sie machen immer noch den größten Teil seiner 2,5 bis 3,1 Sekunden aus. Darunter kommt es nicht, solange es dieselben Quellen liest.
+- Der `apt`-Task des Playbooks setzt `update_cache` ohne `cache_valid_time`, daher führt die Referenz in jedem Durchlauf `apt-get update` aus. Das native `apt` führt diese Aktualisierung seit dem 2026-10-25 selbst aus ([#879](https://github.com/lorica-labs/volant/pull/879)), und die Aktualisierung des Caches macht den größten Teil seiner 2,8 Sekunden aus.
 
-Diese beiden Schritte kosten zusammen 4,5 bis 4,7 Sekunden pro Host. Sie schneller zu machen hieße, andere Quellen zu lesen als die Referenz, und diese Entscheidung bleibt einem späteren Release überlassen.
+Diese beiden Schritte kosten zusammen 5,3 bis 5,9 Sekunden pro Host. Sie schneller zu machen hieße, andere Quellen zu lesen als die Referenz, und diese Entscheidung bleibt einem späteren Release überlassen.
 
 ## Molecule
 
 `molecule test` führt die ganze Testfolge einer Rolle aus. Es entfernt einen Container, den ein früherer Lauf hinterlassen hat, prüft die Syntax, erstellt einen Container, wendet die Rolle an (converge), wendet sie ein zweites Mal an, um zu prüfen, dass sich nichts ändert (idempotence), und entfernt den Container. Molecule startet für jedes dieser Playbooks `ansible-playbook`. Steht das `ansible-playbook` von Volant vorn im `PATH`, läuft also die ganze Folge unter Volant, ohne Änderung an der Rolle oder an Molecule.
 
-Bei `geerlingguy.nginx` mit dem Docker-Treiber dauert ein vollständiger `molecule test` unter Volant 60,349 s und unter ansible-core 2.19.12 96,102 s, ein Verhältnis von 1,59. Beide Engines melden in jedem Durchlauf dieselben `PLAY RECAP`-Zeilen. Gemessen am 2026-11-08 mit `just bench-molecule 5`.
+Bei `geerlingguy.nginx` mit dem Docker-Treiber dauert ein vollständiger `molecule test` unter Volant 50,731 s und unter ansible-core 2.22.1 87,703 s, ein Verhältnis von 1,73. Beide Engines melden in jedem Durchlauf dieselben `PLAY RECAP`-Zeilen. Gemessen am 2026-12-19 mit `just bench-molecule 5`. Gegen ansible-core 2.19.12 ergab dasselbe Rezept am 2026-11-08 60,349 s gegenüber 96,102 s.
 
 <BarChart
   title="molecule test auf geerlingguy.nginx, Docker-Treiber"
-  subtitle="Median von fünf gemessenen Durchläufen pro Engine, 2026-11-08. Referenz: ansible-core 2.19.12 mit der Konfiguration, die Molecule schreibt. Kürzer ist schneller."
+  subtitle="Median von fünf gemessenen Durchläufen pro Engine, 2026-12-19. Referenz: ansible-core 2.22.1 mit der Konfiguration, die Molecule schreibt. Kürzer ist schneller."
   unit="s"
   decimals={3}
-  series={[{ name: 'ansible-core 2.19.12' }, { name: 'Volant', accent: true }]}
+  series={[{ name: 'ansible-core 2.22.1' }, { name: 'Volant', accent: true }]}
   rows={[
-    { label: 'Create', values: [9.750, 5.931] },
-    { label: 'Converge', values: [51.650, 38.133] },
-    { label: 'Idempotence', values: [13.133, 3.320] },
-    { label: 'Destroy, zweimal', values: [15.801, 11.288] },
-    { label: 'Ganzer Test', values: [96.102, 60.349] },
+    { label: 'Create', values: [9.820, 5.965] },
+    { label: 'Converge', values: [42.069, 29.963] },
+    { label: 'Idempotence', values: [13.394, 1.563] },
+    { label: 'Destroy, zweimal', values: [15.793, 11.276] },
+    { label: 'Ganzer Test', values: [87.703, 50.731] },
   ]}
 />
 
@@ -145,11 +145,11 @@ Bei `geerlingguy.nginx` mit dem Docker-Treiber dauert ein vollständiger `molecu
 |---|---|
 | Rolle | `geerlingguy.nginx` am Commit `5ff0b23`, ihr Szenario `default`: ein Rocky-Linux-9-Container, 22 Tasks |
 | Image | `geerlingguy/docker-rockylinux9-ansible`, per Digest festgelegt, vor den Durchläufen geladen |
-| Molecule | Molecule 26.11.0, molecule-plugins 26.11.0 und ansible-compat 26.11.0 in einer virtuellen Python-3.12-Umgebung, mit `community.docker` 4.8.5 und `ansible.posix` 2.2.2 |
-| Referenz | ansible-core 2.19.12 aus derselben virtuellen Umgebung, mit der `ansible.cfg`, die Molecule schreibt (`forks = 50`), alle anderen Einstellungen auf ihrem Standardwert |
-| Volant | Release-Build von `da423e7` (`v0.1.0-alpha.13-265-gda423e78`), über seinen Link `ansible-playbook` gestartet, mit `VOLANT_RUNTIME=system` |
+| Molecule | Molecule 26.11.0, molecule-plugins 26.11.0 und ansible-compat 26.11.0 in einer virtuellen Python-3.13-Umgebung, mit `community.docker` 4.8.5 und `ansible.posix` 2.2.2 |
+| Referenz | ansible-core 2.22.1 aus derselben virtuellen Umgebung, mit der `ansible.cfg`, die Molecule schreibt (`forks = 50`), alle anderen Einstellungen auf ihrem Standardwert |
+| Volant | Release-Build von `04ed0cced` (`v0.1.0-beta.5-1-g04ed0cced`) mit [#2082](https://github.com/lorica-labs/volant/pull/2082), über seinen Link `ansible-playbook` gestartet, mit `VOLANT_RUNTIME=system` |
 | Maschine | der Controller der anderen Workloads (Ubuntu 26.04, 8 Kerne), auf dem auch Docker 29.1.3 und der Container laufen |
-| Last | Load Average über eine Minute zwischen 0,84 und 2,30 vor und nach jedem gemessenen Durchlauf, für beide Engines im selben Bereich |
+| Last | Load Average über eine Minute zwischen 0,75 und 1,11 vor und nach jedem gemessenen Durchlauf, für beide Engines im selben Bereich |
 | Durchläufe | ein nicht gemessener Aufwärmdurchlauf pro Engine, dann fünf gemessene Durchläufe jeder Engine im Wechsel, der Median wird berichtet |
 
 Jeder Durchlauf beginnt ohne Container und muss ohne Container enden. In jedem Durchlauf endete converge auf `ok=14 changed=8 skipped=8` und idempotence auf `ok=12 changed=0 skipped=8`, unter beiden Engines.
@@ -158,13 +158,13 @@ Ein kleines `ansible-playbook` vorn im `PATH` misst jedes Playbook, das Molecule
 
 | Schritt | ansible-core (s) | Volant (s) |
 |---|---|---|
-| Container erstellen | 9,750 | 5,931 |
-| Converge | 51,650 | 38,133 |
-| Idempotence | 13,133 | 3,320 |
-| Destroy, am Anfang und am Ende | 15,801 | 11,288 |
-| Syntaxprüfung | 0,749 | 0,027 |
-| Eigene Arbeit von Molecule | 5,167 | 1,650 |
-| Ganzer Test | 96,102 | 60,349 |
+| Container erstellen | 9,820 | 5,965 |
+| Converge | 42,069 | 29,963 |
+| Idempotence | 13,394 | 1,563 |
+| Destroy, am Anfang und am Ende | 15,793 | 11,276 |
+| Syntaxprüfung | 0,747 | 0,023 |
+| Eigene Arbeit von Molecule | 5,700 | 1,968 |
+| Ganzer Test | 87,703 | 50,731 |
 
 Jede Zeile ist ein eigener Median, daher ergeben die Zeilen zusammen nicht die letzte. Die eigene Arbeit von Molecule ist das, was vom ganzen Test bleibt, wenn man die Playbooks abzieht. Dazu gehören die Aufrufe von `ansible-playbook --version`, die Molecule macht und die unter der gemessenen Engine laufen.
 
@@ -172,14 +172,14 @@ Der ganze Test, Durchlauf für Durchlauf:
 
 | Engine | Durchläufe (s) |
 |---|---|
-| ansible-core | 100,599; 95,499; 96,675; 96,102; 95,646 |
-| Volant | 61,769; 60,048; 60,349; 60,095; 60,794 |
+| ansible-core | 86,930; 88,108; 87,124; 88,266; 87,703 |
+| Volant | 50,494; 52,631; 50,922; 50,731; 50,505 |
 
 ### Was Volant nicht ändert
 
 Der größte Teil der Zeit, die unter Volant bleibt, vergeht außerhalb der Engine:
 
-- Converge installiert nginx mit `dnf`, das Pakete von den Mirrors von Rocky Linux und EPEL lädt. Idempotence führt dieselben Tasks aus, ohne etwas zu installieren, und braucht 3,320 s. Der größte Teil der 38,133 s von converge ist also die Paketinstallation. Diese Zeit hängt von den Mirrors ab: Ein nicht gemessener Aufwärmdurchlauf der Referenz schlug fehl, als ein EPEL-Mirror nicht antwortete.
+- Converge installiert nginx mit `dnf`, das Pakete von den Mirrors von Rocky Linux und EPEL lädt. Idempotence führt dieselben Tasks aus, ohne etwas zu installieren, und braucht 1,563 s. Der größte Teil der 29,963 s von converge ist also die Paketinstallation. Am 2026-11-08 brauchte Idempotence 3,320 s: Seitdem beantwortet ein natives `dnf` einen Task, dessen Pakete bereits installiert sind ([#2057](https://github.com/lorica-labs/volant/pull/2057)). Diese Zeit hängt von den Mirrors ab: Ein nicht gemessener Aufwärmdurchlauf der Referenz schlug fehl, als ein EPEL-Mirror nicht antwortete.
 - Docker startet den Container während create und stoppt und entfernt ihn während destroy. Die Engine wartet nur darauf.
 - Ein erster `molecule test` auf einer neuen Maschine lädt außerdem das Image, 268.904.562 Bytes. Das Rezept lädt es vor den gemessenen Durchläufen, die Werte oben enthalten diesen Download also nicht. Wie lange er dauert, hängt von Ihrem Netzwerk ab.
 

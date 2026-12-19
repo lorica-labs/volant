@@ -131,7 +131,7 @@ pub fn collection(init: &Init) -> Result<i32, Failure> {
 fn inject_data(namespace: &str, name: &str) -> Map<String, Value> {
     let Value::Object(map) = json!({
         "description": "your collection description",
-        "ansible_plugin_list_dir": "https://docs.ansible.com/ansible-core/2.19/plugins/plugins.html",
+        "ansible_plugin_list_dir": "https://docs.ansible.com/ansible-core/2.22/plugins/plugins.html",
         "namespace": namespace,
         "collection_name": name,
         "version": "1.0.0",

@@ -114,6 +114,13 @@ impl Stats {
         self.unreported.insert(host.to_string());
     }
 
+    /// The hosts an earlier play left unreachable, marked again as a play starts: ansible-core's
+    /// `PlaybookExecutor` hands them to each play, whatever a `clear_host_errors` forgave, so the
+    /// exit code says 4 unless the last play cleared them.
+    pub fn still_dark<'a>(&mut self, hosts: impl IntoIterator<Item = &'a String>) {
+        self.dark.extend(hosts.into_iter().cloned());
+    }
+
     pub fn unreachable(&mut self, host: &str) {
         self.hosts.entry(host.to_string()).or_default().unreachable += 1;
         self.dark.insert(host.to_string());
@@ -121,8 +128,7 @@ impl Stats {
 
     /// `meta: clear_host_errors` for `host`: its failures stop counting for the exit code, and so
     /// does its unreachability unless `keep_dark` says the reference still holds the host
-    /// unreachable - one that went unreachable in an earlier play stays so for every play after
-    /// it, measured, and the exit code says 4 whatever a later play cleared.
+    /// unreachable.
     pub fn clear_errors(&mut self, host: &str, keep_dark: bool) {
         self.failing.remove(host);
         self.unreported.remove(host);
@@ -313,17 +319,10 @@ impl Refusal {
         }
     }
 
-    /// Prints this refusal on stderr the way the reference does: `[ERROR]: message`, behind its
-    /// warning for a module no collection holds.
+    /// Prints this refusal on stderr the way the reference does: `[ERROR]: message`.
     pub fn show(&self) {
         match &self.unresolved {
-            Some(u) => {
-                let (warning, error) = u.report();
-                if let Some(warning) = warning {
-                    say(&format!("[WARNING]: {warning}\n"));
-                }
-                say(&format!("[ERROR]: {error}\n"));
-            }
+            Some(u) => say(&format!("[ERROR]: {}\n", u.report())),
             // A stop the run already said on standard output, the debugger's `quit`.
             None if self.message.is_empty() => {}
             None => say(&format!("[ERROR]: {}\n", self.message)),
@@ -376,8 +375,7 @@ pub fn exit_code(stats: &Stats) -> i32 {
 
 /// `text` on stderr, and in the log the run keeps.
 fn say(text: &str) {
-    crate::render::log::record(text);
-    eprint!("{text}");
+    crate::render::log::say(text);
 }
 
 #[cfg(test)]

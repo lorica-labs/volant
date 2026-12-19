@@ -1,5 +1,5 @@
 ---
-sourceHash: 2b9b652f0234
+sourceHash: 124ae79cb287
 title: volant shadow
 description: Einen Lauf, den ansible-playbook aufgezeichnet hat, ohne Kontakt zu einem Host wiederholen und sehen, was Volant anders gemacht hätte.
 ---
@@ -33,7 +33,7 @@ Die Aufzeichnung nennt die Dateien, die der Lauf gelesen hat. Jede wird vom Arbe
 - ein Playbook oder eine Inventardatei von der aufgezeichneten abweicht (`site.yml changed since the recording`);
 - sich eine Datei geändert hat, die ein `-e @datei`-Argument nennt.
 
-Eine Aufzeichnung einer ansible-core-Version außerhalb der Reihe 2.19 wird mit einer `out-of-profile`-Warnung wiederholt. Eine Aufzeichnung, die ein abgebrochener Lauf unvollständig hinterlassen hat, wird bis zu ihrer letzten vollständigen Zeile wiederholt, und die Hosts halten dort an, wo sie endet.
+Eine Aufzeichnung einer ansible-core-Version außerhalb der Reihe 2.22 wird mit einer `out-of-profile`-Warnung wiederholt. Eine Aufzeichnung, die ein abgebrochener Lauf unvollständig hinterlassen hat, wird bis zu ihrer letzten vollständigen Zeile wiederholt, und die Hosts halten dort an, wo sie endet.
 
 ## Was die Wiederholung ausführt
 
@@ -87,7 +87,7 @@ Die letzte Zeile ist die Zusammenfassung:
 {"summary":{"compared":23,"hosts":2,"divergences":{"judgment":1},"not_compared":{"no_log":2},"arguments_not_compared":{"no_log":2,"not_recorded":8},"truncated":false}}
 ```
 
-Die Gründe in `not_compared` sind `after_flow` (nach einer `flow`-Abweichung auf diesem Host), `no_log` (nur nach dem Status verglichen) und `unknown: <Grund>` (ein unbekanntes Schleifenelement). Die Gründe in `arguments_not_compared` sind `no_log`, `not_recorded` (ansible-core hat dem Callback kein `invocation` übergeben, wie bei `debug` oder wie ansible-core 2.21 bei jedem Task) `controller` (Volant hat den Task auf dem Controller ausgeführt und nichts gesendet) und `unknown: <Grund>`, pro Argument gezählt.
+Die Gründe in `not_compared` sind `after_flow` (nach einer `flow`-Abweichung auf diesem Host), `no_log` (nur nach dem Status verglichen) und `unknown: <Grund>` (ein unbekanntes Schleifenelement). Die Gründe in `arguments_not_compared` sind `no_log`, `not_recorded` (ansible-core hat dem Callback kein `invocation` übergeben, wie bei `debug` oder bei jedem Task, wenn ansible-core ab 2.21 ohne `inject_invocation` aufgezeichnet hat), `controller` (Volant hat den Task auf dem Controller ausgeführt und nichts gesendet) und `unknown: <Grund>`, pro Argument gezählt.
 
 ## Das Register und das Urteil
 

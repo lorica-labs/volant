@@ -118,10 +118,27 @@ impl Unarchive {
         })
     }
 
-    /// The controller file `src` names, or the refusal. The reference looks for it before it asks
-    /// the host anything, so a missing one fails with no module sent.
+    /// The `stat` of `dest`, once the source is known to be there: the reference looks for it after
+    /// `creates` and before it asks the host about `dest`.
+    fn ask_dest(&mut self) -> Step {
+        if !self.remote_src
+            && let Err(failure) = self.locate()
+        {
+            return Step::Done(failure);
+        }
+        self.state = State::Dest;
+        stat(&self.dest, true, true)
+    }
+
+    /// The controller file `src` names, or the refusal.
     fn locate(&self) -> Result<std::path::PathBuf, TaskResult> {
         let src = self.args.get("src").and_then(Value::as_str).unwrap_or("");
+        if src.contains("://") {
+            return Err(raised(format!(
+                "Unsupported option, an URI src ({}) is only supported when remote_src is True",
+                mask_url(src)
+            )));
+        }
         check_host_named(
             self.host_named_paths,
             &self.untrusted,
@@ -138,7 +155,21 @@ impl Unarchive {
             .find(|p| p.exists())
             .cloned()
             .ok_or_else(|| {
-                TaskResult::failed_with(format!("Task failed: {}", not_found(src, &searched)))
+                // Measured on ansible-core 2.22.1: the sentence, then a chain to it with its help.
+                let why = not_found(src, &searched);
+                let mut failed = TaskResult::failed_with(format!("Task failed: {why}"));
+                failed.0.insert(
+                    crate::render::CHAIN_KEY.into(),
+                    crate::value::json!([crate::render::cause(
+                        &why,
+                        None,
+                        Some(super::files::NOT_FOUND_HELP)
+                    )]),
+                );
+                failed
+                    .0
+                    .insert(crate::executor::RAISED_KEY.into(), Value::Bool(true));
+                failed
             })
     }
 
@@ -198,6 +229,22 @@ impl Unarchive {
     }
 }
 
+/// `url` with its user and password hidden, as ansible-core's `mask_url` prints it.
+fn mask_url(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_string();
+    };
+    let (host, path) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    let Some((login, host)) = host.rsplit_once('@') else {
+        return url.to_string();
+    };
+    let hidden = match login.split_once(':') {
+        Some(_) => "****:****",
+        None => "****",
+    };
+    format!("{}://{hidden}@{host}{path}", scheme.to_lowercase())
+}
+
 /// `{"changed": false, "msg": ..., "skipped": true}`, measured: the reference's
 /// `AnsibleActionSkip` registers exactly these three keys.
 fn skip(msg: String) -> TaskResult {
@@ -212,19 +259,13 @@ impl Plugin for Unarchive {
     fn next(&mut self, last: Option<TaskResult>) -> Step {
         match self.state {
             State::Start => {
-                if !self.remote_src
-                    && let Err(failure) = self.locate()
-                {
-                    return Step::Done(failure);
-                }
                 if let Some(creates) = self.creates.clone() {
                     self.state = State::Creates;
                     // Existence only: no sum, no size, the way a shell "does this exist" would
                     // ask for none either.
                     stat(&creates, true, false)
                 } else {
-                    self.state = State::Dest;
-                    stat(&self.dest, true, true)
+                    self.ask_dest()
                 }
             }
             State::Creates => {
@@ -242,8 +283,7 @@ impl Plugin for Unarchive {
                     let creates = self.creates.clone().unwrap_or_default();
                     return Step::Done(skip(format!("skipped, since {creates} exists")));
                 }
-                self.state = State::Dest;
-                stat(&self.dest, true, true)
+                self.ask_dest()
             }
             State::Dest => {
                 let Some(result) = last else {

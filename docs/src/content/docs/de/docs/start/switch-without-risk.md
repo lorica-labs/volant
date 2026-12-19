@@ -1,5 +1,5 @@
 ---
-sourceHash: a9a50a7c4f07
+sourceHash: c6cd2733d91c
 title: Ohne Risiko umsteigen
 description: Echte Läufe von ansible-playbook aufzeichnen, in Volant wiederholen und umsteigen, sobald die Wiederholungen übereinstimmen.
 ---
@@ -22,12 +22,13 @@ Aktivieren Sie ihn dann in `ansible.cfg`:
 ```ini
 [defaults]
 callbacks_enabled = volant.compat.record
+inject_invocation = True
 
 [callback_volant_record]
 path = shadow/run-{{ timestamp }}.jsonl.gz
 ```
 
-Jeder Lauf von `ansible-playbook` schreibt nun eine Aufzeichnung. `{{ timestamp }}` wird zur Startzeit des Laufs, und ein Name, der auf `.gz` endet, wird komprimiert. `VOLANT_RECORD_PATH` setzt den Pfad aus der Umgebung. [Aufzeichnungen von Läufen](/de/docs/reference/recording/) beschreibt das Format.
+Jeder Lauf von `ansible-playbook` schreibt nun eine Aufzeichnung. `{{ timestamp }}` wird zur Startzeit des Laufs, und ein Name, der auf `.gz` endet, wird komprimiert. `inject_invocation` lässt ansible-core ab 2.21 die Task-Argumente an das Callback übergeben, und die Wiedergabe vergleicht sie. `VOLANT_RECORD_PATH` setzt den Pfad aus der Umgebung. [Aufzeichnungen von Läufen](/de/docs/reference/recording/) beschreibt das Format.
 
 Eine Aufzeichnung enthält die Task-Ergebnisse so, wie ansible-core sie gesehen hat, also auch entschlüsselte Vault-Werte und die Extra-Variablen des Laufs. Sie wird mit Modus `0600` angelegt. Halten Sie Aufzeichnungen aus der Versionsverwaltung und aus öffentlichen Artefakten heraus, und geben Sie einem CI-Artefakt eine kurze Aufbewahrungsdauer.
 
@@ -86,12 +87,14 @@ jobs:
           persist-credentials: false
       - name: Install ansible-core and the recording callback
         run: |
-          pipx install ansible-core==2.19.12
+          pipx install uv
+          uv tool install --python 3.13 ansible-core==2.22.1
           ansible-galaxy collection install \
             "git+https://github.com/lorica-labs/volant.git#/collections/ansible_collections/volant/compat/,main"
       - name: Run the playbook as usual, recorded
         env:
           ANSIBLE_CALLBACKS_ENABLED: volant.compat.record
+          ANSIBLE_INJECT_INVOCATION: "true"
           VOLANT_RECORD_PATH: shadow/run.jsonl.gz
         run: ansible-playbook -i inventory.ini site.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

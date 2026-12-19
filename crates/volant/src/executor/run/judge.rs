@@ -5,17 +5,21 @@ use crate::value::{TaskResult, failed_when_decides};
 use volant_protocol::MODULE_END;
 use volant_protocol::modules::short_name;
 
-use crate::executor::prepare::{Item, label_failed, label_raised_result};
+use super::conditions::all_hold;
+use crate::executor::prepare::{Item, label_warned};
 use crate::playbook::PlayTask;
-use crate::template::{Templar, TemplateError};
+use crate::template::Templar;
 use crate::vars::HostVars;
 
 use super::argspec::refusal;
+use super::conditions::{CONDITION_KEY, condition_failure, unevaluable};
 use super::local::set_fact_data;
 use super::output::{
     CAUSE_KEY, RAISED_SKIP, brief_message, chain_cause, grouped_segment, python_falsy,
     shown_traceback,
 };
+use super::projections::{lay_registered, reads_loop, results_before};
+use super::raise::{settled_raise, was_raised};
 
 /// One module result, ready to report: `changed_when` and `failed_when` decide its outcome
 /// wherever the module ran, controller side as well as on the agent.
@@ -31,17 +35,17 @@ pub(in crate::executor) fn finish(
     // argument is raised before the handler runs, and stands the same way.
     let mut r = if timed_out(&result) || refusal(task).is_some() {
         result
+    } else if was_raised(&result) {
+        settled_raise(result, task)
     } else {
         let mut r = apply_conditions(task, item, result, templar);
         settle_failure(&mut r, task);
         r
     };
     if let Some(message) = &item.label_error {
-        label_failed(message, &mut r);
+        label_warned(task, message, &mut r);
     }
-    if let Some(message) = &item.label_raised {
-        r = label_raised_result(task, message);
-    }
+    super::exported::drop_unset(&mut r);
     r
 }
 
@@ -50,7 +54,10 @@ pub(in crate::executor) fn finish(
 /// a task whose retries ran out under `failed_when: false` passes.
 pub(in crate::executor) fn task_fails(results: &[(Option<Value>, TaskResult)]) -> bool {
     let decided = failed_when_decides(results.iter().map(|(_, r)| r));
-    results.iter().any(|(_, r)| r.is_failed_among(decided))
+    let broken = |r: &TaskResult| r.0.contains_key(crate::render::WHOLE_KEY);
+    results
+        .iter()
+        .any(|(_, r)| r.is_failed_among(decided) || broken(r))
 }
 
 /// Whether a result is the one [`TaskResult::timed_out`] builds: a failure carrying the period
@@ -81,6 +88,7 @@ pub(super) fn apply_conditions(
     if result.0.shift_remove(RAISED_SKIP).is_some() {
         return result;
     }
+    super::deprecation::rc_inferred(&mut result);
     // `_execute` fills in a missing `failed`, then a missing `changed`: a `true` marker, the
     // agent's or the helper's, stands before the `changed` they added, which follows `failed`.
     let added = result.0.get(MODULE_END) == Some(&Value::Bool(true));
@@ -96,60 +104,47 @@ pub(super) fn apply_conditions(
     {
         return result;
     }
-    let vars = condition_vars(
-        task,
-        item,
-        &result,
-        templar,
-        &[&task.changed_when, &task.failed_when],
-    );
     if !task.changed_when.is_empty() {
+        let vars = condition_vars(task, item, &result, templar, &[&task.changed_when]);
         match all_hold(&task.changed_when, &vars, templar) {
-            Ok(changed) => result.0.insert("changed".into(), json!(changed)),
+            Ok(changed) => {
+                result.0.insert("changed".into(), json!(changed));
+                result
+                    .0
+                    .insert("changed_when_result".into(), json!(changed));
+            }
             // A condition that reads an unknown value keeps the recorded decision.
-            Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => None,
-            Err(e) => return unevaluable(result, "changed", &e),
+            Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => {}
+            Err(e) => return unevaluable(result, task, "changed", &e),
         };
     }
     if !task.failed_when.is_empty() {
-        let failed = match all_hold(&task.failed_when, &vars, templar) {
-            Ok(failed) => failed,
-            Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => result.failed(),
-            Err(e) => return unevaluable(result, "failed", &e),
-        };
-        result.0.insert("failed_when_result".into(), json!(failed));
-        // Over a non-zero rc too: the condition has spoken.
-        result.0.insert("failed".into(), json!(failed));
-        // Measured on ansible-core 2.19.12: `command: "false"` under `failed_when: false`
-        // registers `failed_when_suppressed_exception: "(traceback unavailable)"` and no
-        // `exception`.
-        if !failed && let Some(exception) = result.0.shift_remove("exception") {
+        // Read as `changed_when` left the result.
+        let vars = condition_vars(task, item, &result, templar, &[&task.failed_when]);
+        // ansible-core 2.22 sets the module's `exception` aside whatever the condition says, and
+        // a condition that holds raises one of its own. An action that returned a failure has one
+        // too.
+        let returned = result.failed().then(|| json!("(traceback unavailable)"));
+        if let Some(exception) = result.0.shift_remove("exception").or(returned) {
             result
                 .0
                 .insert("failed_when_suppressed_exception".into(), exception);
         }
+        let failed = match all_hold(&task.failed_when, &vars, templar) {
+            Ok(failed) => failed,
+            Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => result.failed(),
+            Err(e) => return unevaluable(result, task, "failed", &e),
+        };
+        result.0.insert("failed_when_result".into(), json!(failed));
+        // Over a non-zero rc too: the condition has spoken.
+        result.0.insert("failed".into(), json!(failed));
+        if failed {
+            result.0.insert(
+                CONDITION_KEY.into(),
+                json!({"brief": "A 'failed_when' expression evaluated to 'True'."}),
+            );
+        }
     }
-    result
-}
-
-/// A result whose `changed_when` or `failed_when` could not be evaluated, as ansible-core's
-/// `_execute` leaves it: every key the module returned kept, `failed` set, and the error under
-/// `changed_when_result` or `failed_when_result`, the conditions after it not evaluated. Its `msg`
-/// is then [`settle_failure`]'s. Measured on ansible-core 2.19.12: `command: "true"` under
-/// `failed_when: nosuch == 1` registers `failed_when_result: "Error while evaluating conditional:
-/// 'nosuch' is undefined"` beside its `rc` and its empty `msg`; `changed_when: a.nokey` registers
-/// `changed_when_result` and never reads a `failed_when: true` behind it; a syntax error reads
-/// `Syntax error in template: unexpected '*'`. The prefixes are the reference's; what follows them
-/// is this engine's wording of the same fault.
-fn unevaluable(mut result: TaskResult, condition: &str, err: &TemplateError) -> TaskResult {
-    let text = match err.0.strip_prefix("syntax error: ") {
-        Some(rest) => format!("Syntax error in template: {rest}"),
-        None => super::retry::conditional_sentence(err),
-    };
-    result.0.insert("failed".into(), json!(true));
-    result
-        .0
-        .insert(format!("{condition}_when_result"), json!(text));
     result
 }
 
@@ -161,6 +156,7 @@ pub(in crate::executor) fn break_after(
     task: &PlayTask,
     item: &Item,
     result: &mut TaskResult,
+    before: &[(Option<Value>, TaskResult)],
     templar: &Templar,
 ) -> bool {
     if task.break_when.is_empty() {
@@ -170,13 +166,10 @@ pub(in crate::executor) fn break_after(
     // The reference evaluates `break_when` against the loop's variables once the item's facts
     // are in them, `delegate_facts` or not.
     lay_returned_facts(&mut vars, task, item, result, templar, false);
-    if let Some(name) = &task.register {
-        // What the host returned: data, never templated again.
-        vars.insert_from_host(name.clone(), Value::from(result.0.clone()));
-    }
+    let before = reads_loop(task).then_some(before);
+    lay_registered(&mut vars, task, item.element.as_ref(), result, before);
     for condition in &task.break_when {
-        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        let held = templar.condition(condition, &vars);
+        let held = all_hold(std::slice::from_ref(condition), &vars, templar);
         // As for `when`: a condition that is one template is deprecated when it renders to
         // anything but an expression.
         if held.is_ok()
@@ -191,13 +184,20 @@ pub(in crate::executor) fn break_after(
         }
         match held {
             Ok(true) => {}
-            Ok(false) => return false,
+            Ok(false) => {
+                result.0.insert("break_when_result".into(), json!(false));
+                return false;
+            }
             Err(err) => {
-                *result = unevaluable(std::mem::take(result), "break", &err);
+                *result = unevaluable(std::mem::take(result), task, "break", &err);
+                settle_failure(result, task);
                 return true;
             }
         }
     }
+    // Measured on ansible-core 2.22.1: every item a `break_when` was evaluated after carries
+    // its verdict.
+    result.0.insert("break_when_result".into(), json!(true));
     true
 }
 
@@ -226,7 +226,8 @@ pub(in crate::executor) fn broke_before(
                 continue;
             }
         };
-        if break_after(task, &items[ii], &mut result, templar) {
+        let before = results_before(task, &items[..ii], received);
+        if break_after(task, &items[ii], &mut result, &before, templar) {
             received[ii] = Some(result);
             return (Some(ii), passed);
         }
@@ -259,12 +260,10 @@ pub(super) fn condition_vars(
     lay_returned_facts(&mut vars, task, item, result, templar, delegated);
     // A result can hold megabytes of output: it is copied in only for a condition that may read
     // it, which `changed_when: false` never does.
-    let names = [
-        "result",
-        "vars",
-        "hostvars",
-        task.register.as_deref().unwrap_or("result"),
-    ];
+    let names: Vec<&str> = ["result", "vars", "hostvars", crate::template::TASK_KEY]
+        .into_iter()
+        .chain(task.register.names())
+        .collect();
     let renders = |name: &str| vars.get(name).is_some_and(crate::template::holds_template);
     let reads = conditions.iter().flat_map(|c| c.iter()).any(|c| {
         let text = if Templar::is_template(c) {
@@ -278,12 +277,10 @@ pub(super) fn condition_vars(
         return vars;
     }
     // Without the marker, which only orders the result's keys.
-    let mut read = result.0.clone();
-    read.shift_remove(MODULE_END);
-    if let Some(reg) = &task.register {
-        vars.insert_from_host(reg.clone(), Value::from(read.clone()));
-    }
-    vars.insert_from_host("result".into(), Value::from(read));
+    let mut read = result.clone();
+    read.0.shift_remove(MODULE_END);
+    lay_registered(&mut vars, task, item.element.as_ref(), &read, None);
+    vars.insert_from_host("result".into(), Value::from(read.0));
     vars
 }
 
@@ -331,10 +328,15 @@ fn lay_returned_facts(
 pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
     let cause = result.0.shift_remove(CAUSE_KEY);
     let raised_fail = result.0.shift_remove(super::RAISED_FAIL).is_some();
-    if result.failed() {
-        // `raw` is the reference's action plugin, whose failure is the action's own.
+    let condition = result.0.shift_remove(CONDITION_KEY);
+    if result.failed()
+        && let Some(condition) = condition
+    {
+        condition_failure(result, task, &condition);
+    } else if result.failed() {
+        // These are the reference's action plugins, whose failure is the action's own.
         let local = volant_protocol::modules::local(&task.module).is_some()
-            || short_name(&task.module) == "raw";
+            || ["raw", "add_host", "group_by", "set_stats"].contains(&short_name(&task.module));
         // An error that gathers others is the action's own, measured with `gather_facts`.
         let grouped = cause
             .as_ref()
@@ -369,6 +371,7 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
             None => String::new(),
         };
         let detail = brief.unwrap_or_else(|| msg.clone());
+        chain_not_found(result, &msg);
         // `AnsibleError`: an empty message is the default one alone, `Action failed.`.
         // `Unexpected AnsibleActionFail error: ...` is the sentence the reference's own `copy`
         // fails with for a source that is not there, and its block carries it as it is. Any
@@ -376,9 +379,7 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
         // does an `AnsibleActionFail` the plugin raised: only a failure it returned is `Action`.
         let message = if msg.starts_with("Task failed: ") {
             msg
-        } else if (raised_fail && grouped.is_none())
-            || msg.starts_with("Unexpected AnsibleActionFail error: ")
-        {
+        } else if (raised_fail && grouped.is_none()) || msg.starts_with(UNEXPECTED_ACTION_FAIL) {
             crate::render::task_failed(&msg)
         } else if detail.is_empty() {
             crate::render::task_failed(&by_failed)
@@ -429,6 +430,30 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
     }
 }
 
+/// What the reference's `copy` puts before an error it did not expect.
+pub(super) const UNEXPECTED_ACTION_FAIL: &str = "Unexpected AnsibleActionFail error: ";
+
+/// `copy`'s `AnsibleFileNotFound` behind its `Unexpected AnsibleActionFail error.`, measured on
+/// ansible-core 2.22.1: the sentence and its help as the link behind the action's.
+fn chain_not_found(result: &mut TaskResult, msg: &str) {
+    if let Some(why) = msg.strip_prefix(UNEXPECTED_ACTION_FAIL)
+        && why.starts_with("Could not find or access '")
+        && !result.0.contains_key(crate::render::CHAIN_KEY)
+    {
+        result.0.insert(
+            crate::render::CHAIN_KEY.into(),
+            json!([
+                crate::render::lead("Task failed: Unexpected AnsibleActionFail error."),
+                crate::render::cause(
+                    why,
+                    None,
+                    Some(crate::action_plugins::files::NOT_FOUND_HELP)
+                )
+            ]),
+        );
+    }
+}
+
 /// Whether `result` is the agent's report of a module whose interpreter is not there: the shell's
 /// rc 127, no output, and the reference's sentence, which its action raises rather than the
 /// module returning it.
@@ -442,23 +467,6 @@ fn missing_interpreter(result: &TaskResult) -> bool {
             .is_some_and(|msg| {
                 msg.starts_with("The module interpreter '") && msg.ends_with("' was not found.")
             })
-}
-
-pub(super) fn all_hold(
-    conditions: &[String],
-    vars: &HostVars,
-    templar: &Templar,
-) -> Result<bool, TemplateError> {
-    for c in conditions {
-        if c.starts_with(crate::playbook::NOT_A_CONDITION) {
-            return Err(TemplateError(crate::playbook::MUST_BE_STRINGS.into()));
-        }
-        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        if !templar.condition(c, vars)? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 /// What a loop over an empty list reports and registers. The reference shows the task as

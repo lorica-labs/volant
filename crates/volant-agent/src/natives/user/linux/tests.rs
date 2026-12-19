@@ -85,7 +85,7 @@ fn useradd_usermod_and_userdel_follow_the_module() {
             Value::Object(same),
             json!({"name": "root", "state": "present", "changed": false, "append": false,
                "move_home": false, "uid": 0, "group": 0, "comment": "root",
-               "home": "/root", "shell": shell})
+               "home": "/root", "shell": shell, "groups": ""})
         );
 
         let changed = ask(
@@ -114,7 +114,8 @@ fn useradd_usermod_and_userdel_follow_the_module() {
             ]
         );
         assert_eq!(changed["changed"], true);
-        assert_eq!(changed["groups"], "root");
+        // The groups it is in, not the ones asked for: the fake `usermod` changed nothing.
+        assert_eq!(changed["groups"], "");
 
         ask(
             &args(
@@ -151,6 +152,7 @@ fn useradd_usermod_and_userdel_follow_the_module() {
                 "groups {groups}, append {append}"
             );
             assert_eq!(answer["changed"], argv.is_some());
+            assert_eq!(answer["groups"], "daemon", "the primary group is left out");
         }
     }
     {
@@ -374,23 +376,9 @@ fn a_missing_home_is_made_from_the_skeleton() {
     assert!(setting("HOME_MODES 0700", "HOME_MODE").is_none());
 }
 
-/// `invocation` holds every argument of the module with its default, as recorded.
+/// A path's directory and a comma-separated list read as the module reads them.
 #[test]
-fn the_invocation_is_the_module_s() {
-    let recorded: Value = serde_json::from_str(include_str!(
-        "../../../../../volant/tests/golden/module/user-absent-missing.json"
-    ))
-    .unwrap();
-    let mut want = recorded["invocation"].clone();
-    want["module_args"]["ssh_key_comment"] =
-        Value::from(format!("ansible-generated on {}", hostname()));
-    assert_eq!(
-        invocation(
-            SPEC,
-            &args(json!({"name": "volantshape", "state": "absent"}))
-        ),
-        want
-    );
+fn paths_and_lists_read_like_the_module_s() {
     assert_eq!(dirname("/a/b"), "/a");
     assert_eq!(dirname("/a"), "/");
     assert_eq!(dirname("//a//b"), "//a");

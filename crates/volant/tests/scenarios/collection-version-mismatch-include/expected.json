@@ -1,6 +1,6 @@
 [
   {
     "code": 2,
-    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [include_tasks] ***********************************************************\nfatal: [localhost]: FAILED! => {\"changed\": false, \"include\": \"tasks.yml\", \"reason\": \"Collection n.c does not support Ansible version 2.19.12\"}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [include_tasks] ***********************************************************\n[ERROR]: Collection n.c does not support Ansible version 2.22.1\nOrigin: <golden-tmp>/tasks.yml:1:3\n\n1 - n.c.warny:\n    ^ column 3\n\nfatal: [localhost]: FAILED! => {\"changed\": false, \"msg\": \"Collection n.c does not support Ansible version 2.22.1\"}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
   }
 ]

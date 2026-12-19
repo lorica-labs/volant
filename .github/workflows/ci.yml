@@ -232,6 +232,12 @@ jobs:
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: nextest,cargo-llvm-cov,just
+      # The Ubuntu image brings an ansible-core of its own. When its version is the recorded one, the
+      # comparisons that need ansible-core run here too, without the packages and the collections the
+      # `ssh` jobs install for them.
+      - if: matrix.os == 'ubuntu-latest'
+        name: Remove the runner's ansible-core
+        run: if command -v ansible-playbook; then pipx uninstall ansible-core; fi
       # Debian 13 has Python 3.13: the helper needs 3.11 or newer.
       - if: matrix.os == 'windows-latest'
         uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
@@ -591,7 +597,7 @@ jobs:
             echo "::warning::Galaxy failed; installing community.general from its release tag"
             apt-get install -y --no-install-recommends git
             ./volant runtime install --collections \
-              git+https://github.com/ansible-collections/community.general.git,13.4.0 \
+              git+https://github.com/ansible-collections/community.general.git,14.1.0 \
               git+https://github.com/ansible-collections/community.library_inventory_filtering.git,1.1.5
           fi
           ./volant playbook -i runtime-clean/inventory.yml runtime-clean/collection.yml
@@ -786,7 +792,7 @@ jobs:
           persist-credentials: false
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
-          tool: nextest,just
+          tool: nextest,just,uv
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tests
@@ -824,10 +830,11 @@ jobs:
       - name: Install the controller Python
         run: |
           set -euo pipefail
-          python3 -m venv .venv
+          # ansible-core 2.22 needs Python 3.13 or later.
+          uv venv --seed --python 3.13 .venv
           # cryptography 51 makes ansible-core warn that DSA is deprecated, and the tests that compare
           # with ansible-playbook's output fail on that line: stay on the release before it.
-          .venv/bin/python -m pip install ansible-core==2.19.12 cryptography==50.0.2
+          .venv/bin/python -m pip install ansible-core==2.22.1 cryptography==50.0.2
           echo "VOLANT_PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
       # The pinned versions are written in this file, so its hash names the set.
       - id: collections
@@ -843,14 +850,14 @@ jobs:
           .venv/bin/python -m pip install -r crates/volant/tests/golden/requirements.txt
           # Galaxy first. When its downloads fail, the same versions are built from their release tags.
           if [ "$CACHED" != true ] && ! .venv/bin/ansible-galaxy collection install -p "$PWD/.collections" \
-            ansible.posix==2.2.2 community.general==13.4.0 ansible.utils==6.1.1 \
-            ansible.netcommon==8.2.0 community.library_inventory_filtering_v1==1.1.5; then
+            ansible.posix==2.2.2 community.general==14.1.0 ansible.utils==6.1.1 \
+            ansible.netcommon==8.8.0 community.library_inventory_filtering_v1==1.1.5; then
             echo "::warning::Galaxy failed; installing the pinned collections from their release tags"
             .venv/bin/ansible-galaxy collection install --force --no-deps -p "$PWD/.collections" \
               git+https://github.com/ansible-collections/ansible.posix.git,2.2.2 \
-              git+https://github.com/ansible-collections/community.general.git,13.4.0 \
+              git+https://github.com/ansible-collections/community.general.git,14.1.0 \
               git+https://github.com/ansible-collections/ansible.utils.git,v6.1.1 \
-              git+https://github.com/ansible-collections/ansible.netcommon.git,v8.2.0 \
+              git+https://github.com/ansible-collections/ansible.netcommon.git,v8.8.0 \
               git+https://github.com/ansible-collections/community.library_inventory_filtering.git,1.1.5
           fi
           echo "ANSIBLE_COLLECTIONS_PATH=$PWD/.collections" >> "$GITHUB_ENV"
@@ -905,7 +912,7 @@ jobs:
           persist-credentials: false
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
-          tool: nextest,just
+          tool: nextest,just,uv
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tests
@@ -917,10 +924,11 @@ jobs:
           COLLECTIONS: ${{ matrix.collections }}
         run: |
           set -euo pipefail
-          python3 -m venv .venv
+          # ansible-core 2.22 needs Python 3.13 or later.
+          uv venv --seed --python 3.13 .venv
           # cryptography 51 makes ansible-core warn that DSA is deprecated, and the tests that compare
           # with ansible-playbook's output fail on that line: stay on the release before it.
-          .venv/bin/python -m pip install ansible-core==2.19.12 cryptography==50.0.2
+          .venv/bin/python -m pip install ansible-core==2.22.1 cryptography==50.0.2
           read -ra collections <<<"$COLLECTIONS"
           # With its response cache, ansible-galaxy cannot retry a request Galaxy refused: it reads
           # back the empty entry the first try left, and stops on `KeyError: 'results'`.

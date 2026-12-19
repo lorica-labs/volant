@@ -14,7 +14,8 @@ use crate::yaml::{field, to_json};
 use super::action::action_statement;
 use super::deferred::{Deferred, boolean_or_template, seconds_or_template};
 use super::fields::{
-    condition, conditions, debugger, mapping, names, register, tags, task_args, throttle, timeout,
+    condition, conditions, debugger, loop_label as label_of, mapping, names, tags, task_args,
+    throttle, timeout,
 };
 use super::keywords::{META, connect_keywords, delegation, escalation, flag, kv_args};
 use super::load::task_list;
@@ -43,6 +44,7 @@ pub(super) fn parse_block(yaml: &Yaml) -> anyhow::Result<Block> {
         rescue: task_list(field(yaml, "rescue"), "rescue")?,
         always: task_list(field(yaml, "always"), "always")?,
         keywords,
+        origin: yaml.as_mapping().and_then(task_origin),
     })
 }
 
@@ -221,7 +223,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
             };
             match k.name {
                 "loop_var" => loop_var = name()?,
-                "label" => loop_label = Some(name()?),
+                "label" => loop_label = label_of(value)?,
                 "index_var" => index_var = Some(name()?),
                 "extended" => loop_extended = Some(to_json(value)?),
                 "extended_allitems" => loop_allitems = Some(to_json(value)?),
@@ -321,7 +323,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
     let when = conditions(yaml, "when", &context)?;
     let changed_when = conditions(yaml, "changed_when", &context)?;
     let failed_when = conditions(yaml, "failed_when", &context)?;
-    let register = register(yaml, &label)?;
+    let register = super::register::register(yaml, &label)?;
     // `loop` and every `with_<lookup>`, read in the order the reference's `preprocess_data` reads
     // them. A `with_` key is a loop whatever follows the prefix: whether that is a lookup plugin
     // is asked of the controller's ansible-core before the first connection, because collections
@@ -392,6 +394,14 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
         (
             "when",
             field(yaml, "when").filter(|n| !matches!(n, Yaml::Sequence(_))),
+        ),
+        (
+            "changed_when",
+            field(yaml, "changed_when").filter(|n| !matches!(n, Yaml::Sequence(_))),
+        ),
+        (
+            "failed_when",
+            field(yaml, "failed_when").filter(|n| !matches!(n, Yaml::Sequence(_))),
         ),
     ] {
         if let Some(origin) = node.and_then(value_origin) {

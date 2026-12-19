@@ -73,7 +73,7 @@ impl Templar {
             // the source. A `{#` only counts for that when it opens one, which is why the render
             // is tried first: `{{#` is a syntax error.
             Err(err)
-                if err.0.contains("unexpected end of comment") || err.0.contains(LONG_LINE) =>
+                if err.0.contains("Missing end of comment tag") || err.0.contains(LONG_LINE) =>
             {
                 let cut = without_open_comment(body);
                 if cut.len() == body.len() {
@@ -104,7 +104,7 @@ impl Templar {
             .build()
             .map_err(|err| TemplateError(err.to_string()))?;
         let counted = render_kept(self, body, ctx, syntax).map_err(|e| {
-            let inside = super::include::failed_in(&e);
+            let inside = super::include::failed_in(&e, "<string>");
             let error =
                 super::jinja_syntax(&e, body).map_or_else(|| convert_error(e), TemplateError);
             (error, inside)

@@ -55,6 +55,7 @@ fn line(text: &str) {
 /// `text`, on the screen from `level` `-v`s up and in the log the way the screen's lines go there.
 pub(crate) fn line_from(level: u8, text: &str) {
     let shown = verbosity() >= level;
+    let text = &*crate::secrets::mask(text);
     if shown {
         let choice = *COLOR
             .lock()

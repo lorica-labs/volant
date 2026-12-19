@@ -8,9 +8,9 @@ use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use tokio::sync::mpsc;
 
-use crate::compile::{Compiled, IncludeKind, IncludeParams, IncludeTarget, Step};
+use crate::compile::{Compiled, IncludeKind, IncludeTarget, Step};
 use crate::playbook::PlayTask;
-use crate::render::Dump;
+use crate::render::{Dump, UNREAD};
 use crate::stats::Outcome;
 use crate::template::Templar;
 use crate::transport::ConnectionDefaults;
@@ -19,36 +19,17 @@ use crate::vars::VarStore;
 use super::coordinator::{Event, Progress};
 use super::prepare::{
     PlayPlan, Prepared, hide_after_failure, pause_of, prepare, render_deferred, resolve,
+    warn_of_skipped,
 };
 use super::run::{break_after, classify, empty_loop_result, loops, registered_value};
 
+mod group;
 mod request;
 mod shown;
+pub(super) use group::IncludeGroup;
 use request::include_request;
 pub(super) use shown::NO_FAILED_VARS;
 use shown::{Shown, item_error};
-
-/// One expansion a host asked for at an include step.
-pub(super) struct IncludeGroup {
-    /// What two hosts have to agree on to share one `included:` line. See
-    /// [`crate::compile::IncludeRequest::key`].
-    pub(super) key: String,
-    /// What that line names: the file's absolute path, or the role's bare name.
-    pub(super) what: String,
-    /// The loop item's label, for the `=> (item=...)` the line carries.
-    pub(super) label: Option<String>,
-    /// What the statement hands down to everything it brought in.
-    pub(super) params: IncludeParams,
-    /// The steps, blocks, roles and handlers the statement brought in, numbered from zero.
-    /// Boxed: a `Compiled` is a few kilobytes, and a looped include holds one group per item in
-    /// every list and map the coordinator sorts them through.
-    pub(super) expanded: Box<Compiled>,
-    /// For a role, which instance it is, and whether the statement said `allow_duplicates:
-    /// false`. The coordinator keeps what each host has run, so it decides which hosts the
-    /// expansion is spliced in for.
-    pub(super) role_id: Option<String>,
-    pub(super) unique: bool,
-}
 
 /// What one host asks for at an include step, and the lines it has to show for the items that
 /// asked for nothing.
@@ -85,7 +66,6 @@ pub(super) fn resolve_include(
     std::time::Duration,
     Option<Box<Step>>,
 ) {
-    warnings.extend(crate::collection::reached(&step.task, &compiled.search));
     let items = match prepare(step, host, plan, live, templar, store, defaults, warnings) {
         Ok(
             Prepared::Skipped(items)
@@ -97,7 +77,7 @@ pub(super) fn resolve_include(
         // ordinary task's is: this arm is reached with the batch empty, so there is nothing to
         // send out first.
         Err(err) => {
-            let mut result = super::prepare::failed_result(&err);
+            let mut result = super::prepare::failed_result(&step.task, &err);
             // Measured: a condition's failure is an unchanged one with no traceback, and carries
             // the chain a task's own does.
             if let Some(causes) = super::prepare::undefined::conditional_causes(&step.task, &err.0)
@@ -125,10 +105,11 @@ pub(super) fn resolve_include(
                     result,
                     failed: true,
                     load_failed: false,
+                    late: false,
                     ignored: None,
                 }],
                 std::time::Duration::ZERO,
-                hide_after_failure(step, host, plan, live, templar, store),
+                hide_after_failure(step, host, plan, live, templar, store, warnings),
             );
         }
     };
@@ -139,6 +120,7 @@ pub(super) fn resolve_include(
         .filter(|i| i.skipped.is_none())
         .map(|i| &i.vars)
         .collect();
+    warn_of_skipped(&step.task, &items, templar, warnings);
     let resolution = resolve(step, &ready, templar);
     warnings.extend(resolution.warnings);
     let copy = resolution.step;
@@ -149,6 +131,7 @@ pub(super) fn resolve_include(
             result: TaskResult::failed_with(super::prepare::failure_text(&err)),
             failed: true,
             load_failed: false,
+            late: false,
             ignored: None,
         }];
         return (Vec::new(), shown, std::time::Duration::ZERO, copy);
@@ -158,6 +141,7 @@ pub(super) fn resolve_include(
     // What `register` holds: an entry per item, the loop's keys added later, whether the file
     // could be loaded or not. Measured on ansible-core 2.19.12.
     let mut registered = Vec::new();
+    let mut last_vars = None;
     // `break_when` ends an include loop after the item it holds for, a skipped one included, and
     // `pause` waits after every other item that has another behind it: measured on ansible-core
     // 2.19.12, `include_tasks` over `[1, 2, 3]` with `break_when: item == 2` includes 1 and 2.
@@ -169,13 +153,22 @@ pub(super) fn resolve_include(
     let mut groups = Vec::new();
     let mut shown = Vec::new();
     for (ii, mut item) in items.into_iter().enumerate() {
+        if let Some(previous) = item.previous.clone() {
+            previous.lay(&step.task, &mut item.vars, &registered, templar);
+        }
         warnings.extend(render_deferred(
             &step.task, plan, templar, host, &mut item, ii,
         ));
+        if !step.task.register.projections().is_empty() {
+            last_vars = Some(item.vars.clone());
+        }
         if let Some(skipped) = &item.skipped {
             let mut result = skipped.clone();
             shown::loop_keys(&step.task, &item, &mut result);
-            broke = break_after(&step.task, &item, &mut result, templar);
+            if super::prepare::item_no_log(&step.task, &item, templar) == Some(true) {
+                result.0.insert(UNREAD.into(), json!(false));
+            }
+            broke = break_after(&step.task, &item, &mut result, &registered, templar);
             registered.push((item.element.clone(), result.clone()));
             let failed = result.failed();
             shown.push(Shown {
@@ -184,6 +177,7 @@ pub(super) fn resolve_include(
                 result,
                 failed,
                 load_failed: false,
+                late: false,
                 ignored: failed.then_some(false),
             });
             if broke {
@@ -192,8 +186,9 @@ pub(super) fn resolve_include(
             passed += 1;
             continue;
         }
-        let entry = registered_entry(&item, matches!(kind, IncludeKind::Role), is_loop);
+        let entry = registered_entry();
         let load_failed;
+        let mut no_role = true;
         let result = match include_request(compiled, step, kind, &item, templar) {
             // The file is there and cannot be used: it holds a mapping rather than a list of
             // tasks, its YAML does not parse, or something inside it names a module, an option
@@ -213,7 +208,6 @@ pub(super) fn resolve_include(
                             templar.bridge().map(|bridge| &**bridge),
                         )
                         .map_err(|e| anyhow::anyhow!(e))?;
-                    warnings.append(&mut expanded.warnings);
                     if plan.strategy.free() {
                         warnings.extend(super::free::loosen(&mut expanded));
                     }
@@ -221,12 +215,12 @@ pub(super) fn resolve_include(
                 },
             ) {
                 Ok(expanded) => {
-                    registered.push((item.element.clone(), entry.clone()));
                     let mut included = TaskResult(Map::from_iter([
                         ("changed".to_string(), json!(false)),
                         ("include".to_string(), json!(request.what)),
                     ]));
-                    broke = break_after(&step.task, &item, &mut included, templar);
+                    broke = break_after(&step.task, &item, &mut included, &registered, templar);
+                    registered.push((item.element.clone(), entry.clone()));
                     if included.failed() {
                         // A `break_when` that cannot be evaluated fails the item.
                         shown.push(Shown {
@@ -235,6 +229,7 @@ pub(super) fn resolve_include(
                             result: included,
                             failed: true,
                             load_failed: false,
+                            late: false,
                             ignored: Some(false),
                         });
                         break;
@@ -244,9 +239,11 @@ pub(super) fn resolve_include(
                         unique: matches!(&request.target, IncludeTarget::Role(e) if e.unique),
                         role_id: request.role_id,
                         what: request.what,
-                        label: request.label,
+                        label: shown::included_label(&step.task, request.label, &item, templar),
                         params: request.vars,
                         expanded: Box::new(expanded),
+                        failed: false,
+                        refused: Vec::new(),
                     });
                     if broke {
                         break;
@@ -274,23 +271,12 @@ pub(super) fn resolve_include(
                 Err(err) => {
                     registered.push((item.element.clone(), entry.clone()));
                     load_failed = true;
-                    let mut body = Map::new();
-                    body.insert("changed".into(), json!(false));
-                    // As the statement wrote it, not the path the file was found at.
-                    let written = entry.0.get("include").cloned();
-                    body.insert("include".into(), written.unwrap_or(json!(request.what)));
-                    let reason = match err.downcast_ref::<crate::stats::Refusal>() {
-                        Some(refused) => load_reason(&refused.message),
-                        None => load_reason(&format!("{err:#}")),
-                    };
-                    body.insert("reason".into(), json!(reason));
-                    shown::chain_unsupported(&err, &mut body);
-                    TaskResult(body)
+                    no_role = false;
+                    shown::unloaded(err)
                 }
             },
             Err(result) => {
-                // A file that is not there is a file that could not be loaded.
-                load_failed = result.0.contains_key("reason");
+                load_failed = shown::not_loaded(&result);
                 registered.push((
                     item.element.clone(),
                     if load_failed { entry } else { result.clone() },
@@ -298,11 +284,21 @@ pub(super) fn resolve_include(
                 result
             }
         };
+        if load_failed && shown::stops_the_run(kind, &item.args) {
+            abort.raise_plain_with(4, shown::fatal_text(&result, no_role));
+            return (Vec::new(), Vec::new(), std::time::Duration::ZERO, copy);
+        }
+        let before = groups.last_mut().filter(|_| load_failed && is_loop);
+        let late = before.is_some();
+        if let Some(group) = before {
+            group.refused.push(shown::load_error(&result));
+        }
         shown.push(Shown {
             element: item.element,
             label: item.label,
             result,
             failed: true,
+            late,
             // The strategy fails the host when the file cannot be loaded, and `ignore_errors`
             // belongs to the executor: measured on ansible-core 2.19.12, a missing file or a
             // mapping instead of a list ends the host at exit 2 whatever the keyword says.
@@ -321,6 +317,27 @@ pub(super) fn resolve_include(
             entry.0.insert(name.clone(), json!(index));
         }
     }
+    super::run::settle_over(&step.task, last_vars.as_ref(), &mut registered, templar);
+    if let Some((_, last)) = registered.last()
+        && last.0.contains_key(crate::render::WHOLE_KEY)
+    {
+        groups.clear();
+        shown.push(Shown {
+            element: None,
+            label: None,
+            result: last.clone(),
+            failed: true,
+            load_failed: false,
+            late: false,
+            ignored: None,
+        });
+    }
+    let failed = shown
+        .iter()
+        .any(|s| s.failed && !s.ignored.unwrap_or_else(|| step.task.ignores_errors()));
+    for group in &mut groups {
+        group.failed = failed;
+    }
     super::run::record_registered(
         &mut store.lock().expect("vars lock"),
         &step.task,
@@ -331,26 +348,11 @@ pub(super) fn resolve_include(
     (groups, shown, pause.unwrap_or_default() * owed, copy)
 }
 
-/// One item's entry in what `register` holds. Measured on ansible-core 2.19.12: `include` names
-/// the file as written (a role has none), `include_args` holds the statement's other arguments,
-/// and a statement with no loop adds `changed: false`.
-fn registered_entry(item: &super::prepare::Item, role: bool, is_loop: bool) -> TaskResult {
-    let mut args = item.args.clone();
-    let written = if role {
-        None
-    } else {
-        let raw = args.swap_remove("_raw_params");
-        args.swap_remove("file").or(raw)
-    };
-    let mut entry = Map::new();
-    if !is_loop {
-        entry.insert("changed".into(), json!(false));
-    }
-    if let Some(written) = written {
-        entry.insert("include".into(), written);
-    }
-    entry.insert("include_args".into(), Value::from(args));
-    TaskResult(entry)
+/// One item's entry in what `register` holds. Measured on ansible-core 2.22.1: `changed: false`
+/// alone (and `failed`, which every registered result carries), a loop's item as well; the
+/// `include` and `include_args` of 2.19 are gone.
+fn registered_entry() -> TaskResult {
+    TaskResult(Map::from_iter([("changed".to_string(), json!(false))]))
 }
 
 /// Sends the lines an include step shows and its `TaskDone`, and answers with the result a rescue
@@ -397,17 +399,17 @@ pub(super) async fn report_include(
         }
         let _ = tx
             .send(Event::Result {
+                secrets: crate::secrets::generation(),
                 host: host.to_string(),
                 index,
                 label: item.label.clone(),
                 outcome,
                 result,
                 dump: Dump::No,
-                // Measured on ansible-core 2.19.12: a file a loop item could not load prints its
-                // `[ERROR]` block and no line, and the host fails all the same.
+                // A loop item's unloadable file prints its `[ERROR]` block and no line (2.19.12).
                 show: !(item.load_failed && is_loop),
                 counts: !is_loop || item.load_failed,
-                censored,
+                censored: censored || item.result.0.contains_key(UNREAD),
                 delegate: None,
                 error: item_error(item, task, censored).map(Box::new),
                 task_origin: task.origin.clone(),
@@ -416,10 +418,9 @@ pub(super) async fn report_include(
     }
     if is_loop {
         let empty = shown.is_empty() && nothing_asked;
-        // Every item skipped, including the case of no item at all. Measured on ansible-core
-        // 2.19.12: the strategy counts a result `is_skipped()` before it looks at what the task
-        // was, and a loop's result is skipped when every item's is, so a looped include whose
-        // items all skip shows `skipping: [h]` after its item lines and counts `skipped=1`.
+        // Every item skipped, or no item at all. Measured on ansible-core 2.19.12: a loop's
+        // result is skipped when every item's is, and the strategy counts `is_skipped()` first,
+        // so a looped include whose items all skip shows `skipping: [h]` and `skipped=1`.
         let skipped = nothing_asked && !any_failed;
         if skipped || any_failed {
             let results: Vec<(Option<Value>, TaskResult)> = shown
@@ -444,21 +445,21 @@ pub(super) async fn report_include(
             let unloaded = shown.iter().any(|s| s.load_failed);
             if any_failed {
                 aggregate.0.insert("failed".into(), json!(true));
-            }
-            let outcome = if unloaded && unignored {
-                Outcome::Failed
-            } else {
-                classify(&aggregate, !unignored, rescuable)
-            };
-            if any_failed {
                 let mut failed = aggregate.clone();
                 if unloaded {
                     failed.0.insert(NO_FAILED_VARS.into(), json!(true));
                 }
                 failure = Some(failed);
             }
+            let outcome = if unloaded && unignored {
+                Outcome::Failed
+            } else {
+                classify(&aggregate, !unignored, rescuable)
+            };
+            let whole_hidden = shown::hide_items(task, shown, &mut aggregate);
             let _ = tx
                 .send(Event::Result {
+                    secrets: crate::secrets::generation(),
                     host: host.to_string(),
                     index,
                     label: None,
@@ -467,7 +468,7 @@ pub(super) async fn report_include(
                     dump: Dump::No,
                     show: skipped,
                     counts: !unloaded,
-                    censored,
+                    censored: whole_hidden,
                     delegate: None,
                     error: None,
                     task_origin: None,
@@ -479,22 +480,5 @@ pub(super) async fn report_include(
         failure.or_else(|| Some(TaskResult::default()))
     } else {
         None
-    }
-}
-
-/// Why a file an include brings in could not be loaded. A file it imports that is not there is
-/// named once more in front, as the reference's loader wraps it: measured on ansible-core 2.19.12,
-/// `Could not find or access '<path>' on the Ansible Controller: Unable to retrieve file
-/// contents.` and the rest.
-fn load_reason(text: &str) -> String {
-    let text = text.trim_end();
-    let missing = text
-        .strip_prefix("Unable to retrieve file contents.\nCould not find or access '")
-        .and_then(|rest| rest.split_once("' on the Ansible Controller."));
-    match missing {
-        Some((path, _)) => {
-            format!("Could not find or access '{path}' on the Ansible Controller: {text}")
-        }
-        None => text.to_string(),
     }
 }

@@ -1,5 +1,5 @@
 ---
-sourceHash: d385b29a82ee
+sourceHash: 3fb85a9b6fd7
 title: Le chemin Python préchauffé
 description: Comment Volant exécute les modules Python d'ansible-core sans démarrer un interpréteur par tâche.
 ---
@@ -38,7 +38,7 @@ Le contrôleur a besoin de Python 3 avec `ansible-core`. Quand `VOLANT_PYTHON` e
 
 Sur un contrôleur Windows, l'assistant tourne dans WSL, sous un interpréteur Linux : [Modules Python](/fr/docs/start/windows/#modules-python) décrit comment il démarre et quels chemins sont traduits.
 
-L'hôte a besoin d'un interpréteur Python 3, mais pas d'ansible-core : le blob contient le module et tous les fichiers qu'il importe. L'agent signale les interpréteurs qu'il trouve quand il démarre.
+L'hôte a besoin de Python 3.9 ou plus récent, mais pas d'ansible-core : le blob contient le module et tous les fichiers qu'il importe. L'agent signale les interpréteurs qu'il trouve quand il démarre.
 
 ## Coût mesuré
 
@@ -129,6 +129,7 @@ L'agent embarque des versions Rust de ces modules :
 | `stat` | le chemin est simple et absolu, et la somme de contrôle est SHA-1 |
 | `file` | `state` vaut `file`, `directory` ou `absent`, ou n'est pas défini, et `link` quand rien n'est encore au chemin, ou que le lien existe déjà et pointe vers `src` |
 | `apt` | les paquets sont nommés exactement, sans version : un cache à jour et des paquets déjà installés ou absents sont seulement lus ; un cache périmé est mis à jour et les paquets manquants sont installés avec les mêmes commandes `apt-get` que le module, sous `policy_rc_d` quand la tâche le donne ; un paquet marqué comme installé automatiquement est marqué manuel, comme le fait le module |
+| `dnf` | paquets nommés exactement, déjà installés, avec des métadonnées de dépôt encore fraîches : lecture seule ; tout le reste revient au module Python |
 | `systemd`, `systemd_service` | `name`, `state`, `enabled` et `daemon_reload` sur la portée système |
 | `lineinfile` | l'expression régulière a le même sens en Rust qu'en Python, et `backrefs` est désactivé |
 | `copy` | le module qu'exécute le plugin d'action `copy`, pour un fichier déposé depuis le contrôleur |
@@ -136,7 +137,7 @@ L'agent embarque des versions Rust de ces modules :
 | `service_facts` | l'hôte exécute systemd |
 | `user`, `group` | sur Debian et Ubuntu, pour les arguments courants |
 
-Tout ce qui sort de là va au module Python d'ansible-core. Un `environment` de tâche, SELinux, les attributs étendus, `remote_src`, une expression régulière que seul Python comprend ou un paquet à moitié installé rendent tous la main, entre autres cas. `dnf` et tous les autres modules s'exécutent toujours en Python.
+Tout ce qui sort de là va au module Python d'ansible-core. Un `environment` de tâche, SELinux, les attributs étendus, `remote_src`, une expression régulière que seul Python comprend ou un paquet à moitié installé rendent tous la main, entre autres cas. Tous les autres modules s'exécutent toujours en Python.
 
 Un module natif reçoit les arguments que le module Python aurait reçus. Il décide d'abord, en lisant seulement, s'il peut donner la réponse que donnerait la référence. S'il ne le peut pas, il rend la tâche avant de toucher à l'hôte, et le module Python fait le vrai travail. Son résultat, `invocation` compris, est celui que renvoie le module de référence, clé pour clé, et un test les compare pour chaque cas que le module couvre. Le résultat revient comme donnée non fiable, par le même chemin que celui d'un module Python.
 

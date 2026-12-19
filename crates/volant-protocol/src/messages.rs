@@ -280,9 +280,6 @@ pub struct OnlyIf {
 /// The key of the result a task with [`Task::only_if`] answers when the condition did not hold.
 pub const NOT_RUN: &str = "_volant_not_run";
 
-/// Where a module's own keys end, before the defaults: a discovered interpreter's fact goes there.
-pub const MODULE_END: &str = "_volant_module_end";
-
 /// How a task runs in the background: what ansible-core hands its `async_wrapper`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AsyncJob {
@@ -352,6 +349,9 @@ pub struct PythonPayload {
     /// The wrapper's `extensions`; `{}` on 2.19.12.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub extensions: Map<String, Value>,
+    /// The run's secrets the arguments hold, for `run_module(secrets=)` (`secrets_in_json`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secrets: Vec<String>,
     /// Absolute path of the interpreter the agent must run this under.
     pub interpreter: String,
 }

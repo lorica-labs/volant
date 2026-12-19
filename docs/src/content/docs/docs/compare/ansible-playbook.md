@@ -14,7 +14,7 @@ Volant is not a new automation language. It runs the playbooks, roles, inventori
 | Controller | Python with ansible-core installed | One static binary; Python and ansible-core are downloaded on first use, only when a playbook needs a Python module |
 | Per task on a host | Build the payload, send it, start Python, import, run | Send the task over the open link; answer it in Rust or fork a Python process that has its imports loaded |
 | Managed hosts | Linux, Windows, network devices | Linux over SSH and local connections; Windows over WinRM and PSRP; network devices through ansible.netcommon |
-| Reference behaviour | Itself | ansible-core 2.19.12: any difference is a bug |
+| Reference behaviour | Itself | ansible-core 2.22.1: any difference is a bug |
 | Licence | GPL-3.0-or-later | GPL-3.0-or-later |
 
 ## Speed
@@ -23,7 +23,7 @@ On four Galaxy roles applied to two converged Ubuntu hosts, Volant took 0.481 s 
 
 ## Compatibility
 
-Volant's test suite lists every keyword, option and plugin of ansible-core 2.19.12 and checks what Volant does with each. 551 of the 556 run today, and the five others are marked for later, mostly Windows parts. Recorded runs of ansible-core are replayed under Volant and compared byte for byte. The [support matrix](/docs/reference/parity/) has every row.
+Volant's test suite lists every keyword, option and plugin of ansible-core 2.22.1 and checks what Volant does with each. All 557 run today. Recorded runs of ansible-core are replayed under Volant and compared byte for byte. The [support matrix](/docs/reference/parity/) has every row.
 
 Most of what Volant does not support is named before it connects to a host, and the run stops with exit code 4 before anything changes. A few gaps are not caught that way; [Will my playbook run?](/docs/start/compatibility/) lists them.
 

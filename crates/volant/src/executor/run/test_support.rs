@@ -23,6 +23,7 @@ pub(super) fn local_item(args: Value) -> Item {
     Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         element: None,
         label: None,
@@ -37,7 +38,6 @@ pub(super) fn local_item(args: Value) -> Item {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     }
 }
@@ -350,6 +350,7 @@ pub(super) fn bare_item() -> Item {
     Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         element: None,
         label: None,
@@ -364,7 +365,6 @@ pub(super) fn bare_item() -> Item {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     }
 }
@@ -379,6 +379,7 @@ pub(super) fn module_payload(blob: &str) -> ModulePayload {
             extensions: Map::new(),
             core: true,
             deprecations: Vec::new(),
+            registered: Vec::new(),
         },
         force_python: false,
     }

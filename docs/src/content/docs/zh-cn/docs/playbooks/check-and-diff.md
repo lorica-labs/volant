@@ -1,12 +1,12 @@
 ---
-sourceHash: 4a0054ff06cb
+sourceHash: ce6f335c90af
 title: 检查模式、diff 与列表输出
 description: --check 和 --diff 做什么，哪些模块能应答它们，tag 如何选择 task，以及不启动运行就描述运行的命令。
 ---
 
 本页回答如何在运行改动任何东西之前先预览：用 `--check` 试运行，用 `--diff` 查看文件改动，用 tag 选择 task，以及不连接任何主机的列表输出。
 
-`--check` 报告每个 task 会改动什么，但不真正改动。`--diff` 打印模块对文件所做的改动。两者的工作方式都与 `ansible-playbook` 2.19.12 一样，汇总和退出码也一致。
+`--check` 报告每个 task 会改动什么，但不真正改动。`--diff` 打印模块对文件所做的改动。两者的工作方式都与 `ansible-playbook` 2.22.1 一样，汇总和退出码也一致。
 
 task 关键字优先于命令行选项。`check_mode: false` 让 task 在 `--check` 下真正运行。`check_mode: true` 让正常 play 里的某个 task 成为试运行。`diff: false` 让某个 task 的改动在 `--diff` 下不显示在屏幕上。
 
@@ -22,6 +22,7 @@ Volant 为一部分模块带有原生版本，用 Rust 编写，在 agent 内部
 |---|---|
 | `command`、`shell`、`raw` | 被跳过，与 ansible-core 一致。带有 `creates` 或 `removes`（写在命令行里或 `args:` 中）的 `command` 或 `shell` 会被检查：保护条件拦住它时为 `ok`，它会运行时为 `changed`。 |
 | `stat`、`setup`、`package_facts`、`service_facts` | 由 agent 应答。它们只读取，所以检查和 diff 都不改动任何东西。 |
+| `dnf` | 当所列的包都已安装且仓库元数据新鲜时由 agent 应答，因为这时只需读取。否则 Python 模块在检查模式下运行。 |
 | `file`、`lineinfile`、`systemd`、`user`、`group`、`apt` | 交还给主机上模块自己的 Python 代码，它知道自己会改动什么，也知道如何措辞 diff。 |
 | `copy`、`template`、`fetch`、`unarchive` 和其他 action 插件 | 由 ansible-core 自己的插件，通过控制节点的 Python 辅助进程（在控制节点上运行 ansible-core 的进程）运行，由它自己计算检查结果和 diff。 |
 | 控制节点端模块（`debug`、`set_fact`、`assert`……） | 照常运行。 |

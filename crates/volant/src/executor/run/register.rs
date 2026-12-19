@@ -20,7 +20,7 @@ const ITEM_TAGS_KEY: &str = "_volant_item_tags";
 
 /// Keeps the tags of the item in `r`, its result, for what the task registers.
 pub(in crate::executor) fn keep_item_tags(task: &PlayTask, item: &Item, r: &mut TaskResult) {
-    if task.register.is_some()
+    if task.register.name().is_some()
         && item.element.is_some()
         && let Some(tree) = item.vars.tree(&task.loop_var)
     {
@@ -45,9 +45,6 @@ pub(in crate::executor) fn registered_tree(
         let tree = serde_json::from_value::<TagTree>(serde_json::Value::from(kept.clone())).ok()?;
         tree.is_known().then(|| (task.loop_var.clone(), tree))
     };
-    if crate::executor::prepare::raised_by_label(results).is_some() {
-        return None;
-    }
     if !loops(task, results.first().map(|(element, _)| element)) {
         let r = &results.first()?.1;
         let children = facts(r)
@@ -99,14 +96,11 @@ pub(in crate::executor) fn registered_item(
     if let Some(el) = element {
         crate::executor::report::item_keys(task, &mut r.0, el);
     }
+    super::export_order(&mut r.0, Some(task));
     Value::from(r.0)
 }
 
 fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: bool) -> Value {
-    // A label that raised fails the whole task: its failure is what is registered.
-    if let Some(r) = crate::executor::prepare::raised_by_label(results) {
-        return Value::from(crate::executor::report::without_error(r).0);
-    }
     if !loops(task, results.first().map(|(element, _)| element)) {
         return results.first().map_or(Value::Null, |(_, r)| {
             Value::from(crate::executor::report::without_error(r).0)
@@ -114,6 +108,9 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
     }
     if results.is_empty() {
         let mut agg = empty_loop_result().0;
+        // Measured on ansible-core 2.22.1: the reason under both names.
+        agg.insert("failed".into(), json!(false));
+        agg.insert("skip_reason".into(), json!("No items in the list"));
         agg.insert("results".into(), Value::Array(Arc::default()));
         return Value::from(agg);
     }
@@ -131,12 +128,13 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
     );
     // Measured on ansible-core 2.19.12: a loop with a failed item registers `One or more items
     // failed`, `ignore_errors` or not, and one whose every item was skipped `All items skipped`.
+    // Measured on ansible-core 2.22.1: `failed` is always there, `skipped` only when it is true.
     let failed = results.iter().any(|(_, r)| r.failed());
-    if failed {
-        agg.insert("failed".into(), json!(true));
-    }
+    agg.insert("failed".into(), json!(failed));
     let skipped = results.iter().all(|(_, r)| r.skipped());
-    agg.insert("skipped".into(), json!(skipped));
+    if skipped {
+        agg.insert("skipped".into(), json!(true));
+    }
     let msg = if skipped {
         "All items skipped"
     } else if failed {
@@ -145,6 +143,16 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
         "All items completed"
     };
     agg.insert("msg".into(), json!(msg));
+    let deprecations: Vec<Value> = results
+        .iter()
+        .filter_map(|(_, r)| r.0.get("deprecations")?.as_array())
+        .flatten()
+        .cloned()
+        .collect();
+    if !deprecations.is_empty() {
+        agg.insert("deprecations".into(), Value::from(deprecations));
+    }
+    super::export_order(&mut agg, None);
     Value::from(agg)
 }
 
@@ -227,10 +235,7 @@ pub(in crate::executor) fn notified_handlers(
 
 /// What the reference's `raw` action warns of a task that sets `environment`, which it does not
 /// read: one warning on each result that ran.
-pub(in crate::executor) fn warn_raw_environment(
-    task: &PlayTask,
-    results: &mut [(Option<Value>, TaskResult)],
-) {
+pub(super) fn warn_raw_environment(task: &PlayTask, results: &mut [(Option<Value>, TaskResult)]) {
     if short_name(&task.module) != "raw" || task.environment.iter().all(python_falsy) {
         return;
     }
@@ -249,24 +254,83 @@ pub(in crate::executor) fn warn_raw_environment(
 /// `[WARNING]:` lines under it and for [`super::record::record_registered`] to put back where the reference
 /// registers them. Off the results, because no line the reference prints shows the key: its
 /// callback pops it before it dumps a result.
+///
+/// A warning a module sent with its traceback is shown with it, unless the task is `censored`.
 pub(in crate::executor) fn take_warnings(
     results: &mut [(Option<Value>, TaskResult)],
+    censored: bool,
 ) -> Vec<String> {
     let mut out = Vec::new();
     for (_, result) in results.iter_mut() {
         if let Some(Value::Array(list)) = result.0.shift_remove("warnings") {
-            out.extend(list.iter().map(warning_text));
+            let said: Vec<String> = list
+                .iter()
+                .map(|warning| shown_warning(warning, censored))
+                .collect();
+            let kept = registered_warnings(&said);
+            if !kept.is_empty() {
+                result.0.insert(super::WARNINGS_KEY.into(), json!(kept));
+            }
+            out.extend(said);
         }
         // A bridged plugin's deprecation, after its warnings: measured on ansible-core 2.19.12.
         // A module's own are drawn from its result, one line each, unless deprecations are off.
         if let Some(Value::String(text)) = result.0.shift_remove(super::DEPRECATION_TEXT) {
+            let text = super::deprecation::rc_once(&text);
             let text = crate::playbook::deprecation_header_once(&text);
             out.push(format!("{}{text}", crate::render::RAW_WARNING));
         } else {
-            out.extend(super::deprecation::module_deprecation_warnings(result));
+            out.extend(super::deprecation::module_deprecation_warnings(
+                result, censored,
+            ));
         }
     }
     out
+}
+
+/// What the shown `warnings` are registered as. A deprecation's text is only shown: the result
+/// keeps it in `deprecations`. A shown text with a NUL in it registers what follows the NUL.
+pub(super) fn registered_warnings(warnings: &[String]) -> Vec<&str> {
+    warnings
+        .iter()
+        .filter_map(|w| match w.strip_prefix(crate::render::RAW_WARNING) {
+            Some(raw) => raw.split_once('\0').map(|(_, kept)| kept),
+            None => Some(w.as_str()),
+        })
+        .collect()
+}
+
+/// What is printed for a warning of a result.
+fn shown_warning(warning: &Value, censored: bool) -> String {
+    let text = warning_text(warning);
+    match warning.get("event").and_then(event_traceback) {
+        Some(traceback) if !censored => {
+            let raw = crate::render::RAW_WARNING;
+            format!("{raw}[WARNING]: {text}\n\n{traceback}\n\n\0{text}")
+        }
+        _ => text,
+    }
+}
+
+/// `format_event_traceback`: the traceback of `event` behind those of its causes, the deepest
+/// first, or `None` when the module sent none.
+pub(super) fn event_traceback(event: &Value) -> Option<String> {
+    let text = |value: &Value, key: &str| Some(value.get(key)?.as_str()?.to_string());
+    text(event, "formatted_traceback")?;
+    let mut segments = Vec::new();
+    let mut next = Some(event);
+    while let Some(event) = next {
+        let own = text(event, "formatted_traceback");
+        segments.push(own.unwrap_or_else(|| "(traceback missing)\n".into()));
+        let chain = event.get("chain").filter(|chain| !chain.is_null());
+        if let Some(chain) = chain {
+            let reason = text(chain, "traceback_reason").unwrap_or_default();
+            segments.push(format!("\n{reason}\n\n"));
+        }
+        next = chain.and_then(|chain| chain.get("event"));
+    }
+    segments.reverse();
+    Some(segments.concat().trim().to_string())
 }
 
 /// A warning as the reference registers and shows it. A string is kept as it is. A module of
@@ -302,9 +366,16 @@ pub(super) fn warning_text(warning: &Value) -> String {
 }
 
 /// `tree` with the masks of the objects ansible-core keeps in a registered result: each item of
-/// `warnings` is a `WarningSummary` and each of `deprecations` a `DeprecationSummary` with a
-/// `PluginInfo` as its `deprecator`, which a template reads as a string and as mappings.
-pub(in crate::executor) fn with_masks(value: &Value, tree: Option<TagTree>) -> Option<TagTree> {
+/// `deprecations` is a `DeprecationSummary` with a `PluginInfo` as its `deprecator`, which a
+/// template reads as mappings. Measured on ansible-core 2.22.1: each item of `warnings` is a plain
+/// string, which `ansible._protomatter.unmask(['WarningSummary'])` leaves a string, unless
+/// `warnings` says the value is the task's own result (`_task.result`), where each is a
+/// `WarningSummary`.
+pub(in crate::executor) fn with_masks(
+    value: &Value,
+    tree: Option<TagTree>,
+    warnings: bool,
+) -> Option<TagTree> {
     let mask = |class| {
         crate::tags::intern(TagSet {
             masked: Some(class),
@@ -313,13 +384,6 @@ pub(in crate::executor) fn with_masks(value: &Value, tree: Option<TagTree>) -> O
     };
     let list = |key| value.get(key).and_then(Value::as_array);
     let mut masks = Vec::new();
-    if let Some(warnings) = list("warnings") {
-        let items = (0..warnings.len())
-            .filter(|i| warnings[*i].is_string())
-            .map(|i| (i, TagTree::Leaf(mask("WarningSummary"))))
-            .collect();
-        masks.extend(TagTree::node(TagSetId::NONE, Children::Seq(items)).map(|t| ("warnings", t)));
-    }
     if let Some(deprecations) = list("deprecations") {
         let items = deprecations
             .iter()
@@ -338,6 +402,13 @@ pub(in crate::executor) fn with_masks(value: &Value, tree: Option<TagTree>) -> O
         masks.extend(
             TagTree::node(TagSetId::NONE, Children::Seq(items)).map(|t| ("deprecations", t)),
         );
+    }
+    if warnings && let Some(list) = list("warnings") {
+        let items = (0..list.len())
+            .filter(|&i| list[i].as_str().is_some())
+            .map(|i| (i, TagTree::Leaf(mask("WarningSummary"))))
+            .collect();
+        masks.extend(TagTree::node(TagSetId::NONE, Children::Seq(items)).map(|t| ("warnings", t)));
     }
     if masks.is_empty() {
         return tree;

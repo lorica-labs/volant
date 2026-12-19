@@ -5,7 +5,7 @@ description: What --check and --diff do, which modules answer them, how tags sel
 
 This page answers how to preview a run before it changes anything: dry runs with `--check`, file changes with `--diff`, task selection with tags, and listings that connect to nothing.
 
-`--check` reports what each task would change without changing it. `--diff` prints the changes a module makes to files. Both work like `ansible-playbook` 2.19.12, and the recap and exit code match.
+`--check` reports what each task would change without changing it. `--diff` prints the changes a module makes to files. Both work like `ansible-playbook` 2.22.1, and the recap and exit code match.
 
 The task keywords win over the options. `check_mode: false` runs the task for real under `--check`. `check_mode: true` makes one task a dry run in a normal play. `diff: false` keeps one task's changes off the screen under `--diff`.
 
@@ -21,6 +21,7 @@ Volant carries a native version of some modules, written in Rust and run inside 
 |---|---|
 | `command`, `shell`, `raw` | Skipped, as in ansible-core. A `command` or `shell` with `creates` or `removes`, in the line or in `args:`, is checked: `ok` when the guard stops it, `changed` when it would run. |
 | `stat`, `setup`, `package_facts`, `service_facts` | Answered by the agent. They only read, so check and diff change nothing. |
+| `dnf` | Answered by the agent when every package named is installed and the repository metadata is fresh, since that only reads. Otherwise the Python module runs in check mode. |
 | `file`, `lineinfile`, `systemd`, `user`, `group`, `apt` | Handed back to the module's Python code on the host, which knows what it would have changed and how to word the diff. |
 | `copy`, `template`, `fetch`, `unarchive` and other action plugins | Run by ansible-core's own plugin through the controller's Python helper (a process running ansible-core on the controller), which computes the check result and the diff itself. |
 | Controller modules (`debug`, `set_fact`, `assert`, ...) | Run as usual. |

@@ -1,5 +1,5 @@
 ---
-sourceHash: 833100c102c9
+sourceHash: 9f529d6ec6d1
 title: "ansible-core 2.19 als Kompatibilitätsreferenz verwenden"
 description: "Entscheidungsdokument 0002."
 sidebar:
@@ -9,7 +9,7 @@ sidebar:
 
 | Status | Datum |
 |---|---|
-| akzeptiert | 2026-09-05 |
+| ersetzt durch [0013](/de/docs/decisions/0013-ansible-core-2-22-as-reference/) | 2026-09-05 |
 
 ## Kontext
 

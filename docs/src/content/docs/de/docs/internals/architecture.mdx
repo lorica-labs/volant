@@ -1,5 +1,5 @@
 ---
-sourceHash: 6eff8abcccef
+sourceHash: 7c981be67142
 title: Architektur
 description: Der Controller, der Agent und das Protokoll zwischen beiden, und wie ein Lauf durch alle drei fließt.
 ---
@@ -46,7 +46,7 @@ Alle `ssh`-Aufrufe für einen Inventory-Host teilen sich eine OpenSSH-Verbindung
 
 ## Der Agent
 
-Der Agent, `crates/volant-agent`, ist eine statische Binärdatei, die einmal pro Host hochgeladen und im Cache gehalten wird. Sein Release-Archiv ist etwa 1,2 MB groß. Er empfängt Batches von Tasks, führt sie aus und streamt die Ergebnisse zurück, sobald sie fertig sind. `command`, `shell` und `raw` führt er selbst aus. Er bringt außerdem native Versionen von `setup`, `stat`, `file`, `apt`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` und `group` mit, die einen Task beantworten, wenn seine Argumente es erlauben, und ihn sonst zurückgeben. Alles andere führt der warme Python-Server aus, siehe [Native Module](/de/docs/internals/python/#native-module). Für Tasks mit `async` startet er außerdem Hintergrundjobs, und `async_status` liest sie zurück. Mit `ansible_connection: local` ist der Agent ein Kindprozess des Controllers, und es läuft kein `ssh`. Er weiß nichts über Playbooks, Variablen oder Rechteausweitung.
+Der Agent, `crates/volant-agent`, ist eine statische Binärdatei, die einmal pro Host hochgeladen und im Cache gehalten wird. Sein Release-Archiv ist etwa 1,2 MB groß. Er empfängt Batches von Tasks, führt sie aus und streamt die Ergebnisse zurück, sobald sie fertig sind. `command`, `shell` und `raw` führt er selbst aus. Er bringt außerdem native Versionen von `setup`, `stat`, `file`, `apt`, `dnf`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` und `group` mit, die einen Task beantworten, wenn seine Argumente es erlauben, und ihn sonst zurückgeben. Alles andere führt der warme Python-Server aus, siehe [Native Module](/de/docs/internals/python/#native-module). Für Tasks mit `async` startet er außerdem Hintergrundjobs, und `async_status` liest sie zurück. Mit `ansible_connection: local` ist der Agent ein Kindprozess des Controllers, und es läuft kein `ssh`. Er weiß nichts über Playbooks, Variablen oder Rechteausweitung.
 
 ## Das Protokoll
 
@@ -109,12 +109,12 @@ Ein Task, der als `action: module=ping` geschrieben ist, benennt keine Action. E
 
 Eine Schleife rendert jedes Element, wenn sie es erreicht, sodass ein Element, das sich nicht rendern lässt, allein fehlschlägt. Siehe [Schleifen und Wiederholungen](/de/docs/playbooks/loops/#jedes-element-rendern).
 
-Die Ergebniszeile folgt dem Format von ansible-core 2.19. `failed` und `skipped` werden vom Ergebnis weggelassen, auch auf `fatal:`-Zeilen und bei Schleifenelementen, weil das Präfix der Zeile es schon sagt. Die `warnings` eines Moduls werden als `[WARNING]:`-Zeilen ausgegeben und aus dem registrierten Wert herausgehalten. Ein fehlgeschlagener Task registriert `exception: "(traceback unavailable)"`, was die Zeile nie zeigt. Überspringt `when` jedes Element einer Schleife, folgt auf die `skipping:`-Zeile jedes Elements eine `skipping: [host]`-Zeile für den Task, und der Recap zählt den Task einmal.
+Die Ergebniszeile folgt dem Format von ansible-core 2.22. `failed` und `skipped` werden vom Ergebnis weggelassen, auch auf `fatal:`-Zeilen und bei Schleifenelementen, weil das Präfix der Zeile es schon sagt. Die `warnings` eines Moduls werden als `[WARNING]:`-Zeilen ausgegeben und aus dem registrierten Wert herausgehalten. Ein fehlgeschlagener Task registriert `exception: "(traceback unavailable)"`, was die Zeile nie zeigt. Überspringt `when` jedes Element einer Schleife, folgt auf die `skipping:`-Zeile jedes Elements eine `skipping: [host]`-Zeile für den Task, und der Recap zählt den Task einmal.
 
 ## Designentscheidungen
 
 Jede Entscheidung, die ändert, was Benutzer sehen, ist mit ihrer Begründung als Entscheidungsdokument festgehalten:
 
-<LinkCard title="Entscheidungsdokumente" description="Warum GPL und welche Crates permissiv lizenziert sind, warum ansible-core 2.19, wie become und Batching funktionieren, warum der Python-Pfad ein Archiv pro Lauf verwendet, wie Action-Plugins laufen und warum gängige Module nativ laufen." href="/de/docs/decisions/" />
+<LinkCard title="Entscheidungsdokumente" description="Warum GPL und welche Crates permissiv lizenziert sind, warum ansible-core 2.22, wie become und Batching funktionieren, warum der Python-Pfad ein Archiv pro Lauf verwendet, wie Action-Plugins laufen und warum gängige Module nativ laufen." href="/de/docs/decisions/" />
 
 <LinkCard title="Code-Karte" description="Wo jeder Teil der Engine im Quellbaum liegt, für Mitwirkende." href="https://github.com/lorica-labs/volant/blob/main/ARCHITECTURE.md" />

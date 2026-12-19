@@ -57,6 +57,16 @@ pub(super) async fn send_batch<C: AgentChannel>(
     stop_broken: &mut bool,
     logs: &mut Vec<String>,
 ) -> (Vec<Option<TaskResult>>, Result<BatchOutcome, String>) {
+    // A Python module registers the run's secrets its arguments hold before it runs, through
+    // `run_module(secrets=)`, as `module_common` finds them in the arguments' JSON.
+    if crate::secrets::any() {
+        for task in &mut tasks {
+            if let Some(payload) = &mut task.payload {
+                let args = serde_json::to_string(&task.args).unwrap_or_default();
+                payload.secrets = crate::secrets::in_json(&args);
+            }
+        }
+    }
     // Asked for only when a task wants a terminal: working the line out can cost an `ssh -G`.
     let wants =
         |t: &Task| t.args.get(TTY_KEY) == Some(&serde_json::Value::from(&Value::Bool(true)));
@@ -107,11 +117,7 @@ pub(super) async fn send_batch<C: AgentChannel>(
                     ledger.ran.push((index, module, ran));
                 }
                 if let Some(slot) = received.get_mut(index) {
-                    drop_internal_keys(&mut result);
-                    add_output_lines(&mut result);
-                    summarise_exception(&mut result);
-                    super::deprecation::register_deprecations(&mut result);
-                    super::deprecation::keep_value_tags(&mut result);
+                    received_result(&mut result, modules.get(index).map_or("", String::as_str));
                     *slot = Some(result);
                 }
             }
@@ -199,4 +205,15 @@ async fn died<C: AgentChannel>(link: &mut C, received: &mut [Option<TaskResult>]
 pub(in crate::executor) fn first_batch_id() -> u64 {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     NEXT.fetch_add(1 << 32, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A result as the agent sent it, made into the one the run reads.
+fn received_result(result: &mut TaskResult, module: &str) {
+    drop_internal_keys(result);
+    super::exported::mark_parsed(result, module);
+    add_output_lines(result);
+    summarise_exception(result);
+    super::deprecation::register_deprecations(result);
+    crate::python::add_registered(result, module);
+    super::deprecation::keep_value_tags(result);
 }

@@ -1,5 +1,5 @@
 ---
-sourceHash: 6eff8abcccef
+sourceHash: 7c981be67142
 title: Arquitectura
 description: El controlador, el agente y el protocolo entre ambos, y cómo fluye una ejecución a través de los tres.
 ---
@@ -46,7 +46,7 @@ Todas las ejecuciones de `ssh` de un host del inventario comparten una única co
 
 ## El agente
 
-El agente, `crates/volant-agent`, es un binario estático que se sube una vez por host y se guarda en caché. Su archivo de publicación pesa unos 1.2 MB. Recibe lotes de tareas, las ejecuta y devuelve los resultados en streaming a medida que terminan. Ejecuta `command`, `shell` y `raw` por sí mismo. También incluye versiones nativas de `setup`, `stat`, `file`, `apt`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` y `group`, que resuelven una tarea cuando sus argumentos lo permiten y se la devuelven al controlador en caso contrario. El servidor de Python en caliente ejecuta todo lo demás, consulta [Módulos nativos](/es/docs/internals/python/#módulos-nativos). También inicia trabajos en segundo plano para las tareas con `async`, y `async_status` los consulta. Con `ansible_connection: local`, el agente es un proceso hijo del controlador y no se ejecuta ningún `ssh`. No sabe nada de playbooks, variables ni escalado de privilegios.
+El agente, `crates/volant-agent`, es un binario estático que se sube una vez por host y se guarda en caché. Su archivo de publicación pesa unos 1.2 MB. Recibe lotes de tareas, las ejecuta y devuelve los resultados en streaming a medida que terminan. Ejecuta `command`, `shell` y `raw` por sí mismo. También incluye versiones nativas de `setup`, `stat`, `file`, `apt`, `dnf`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` y `group`, que resuelven una tarea cuando sus argumentos lo permiten y se la devuelven al controlador en caso contrario. El servidor de Python en caliente ejecuta todo lo demás, consulta [Módulos nativos](/es/docs/internals/python/#módulos-nativos). También inicia trabajos en segundo plano para las tareas con `async`, y `async_status` los consulta. Con `ansible_connection: local`, el agente es un proceso hijo del controlador y no se ejecuta ningún `ssh`. No sabe nada de playbooks, variables ni escalado de privilegios.
 
 ## El protocolo
 
@@ -109,12 +109,12 @@ Una tarea escrita como `action: module=ping` no nombra ninguna acción. Falla en
 
 Un bucle renderiza cada elemento cuando llega a él, así que un elemento que no se puede renderizar falla solo. Consulta [Bucles y reintentos](/es/docs/playbooks/loops/#renderizado-de-cada-elemento).
 
-La línea de resultado sigue el formato de ansible-core 2.19. `failed` y `skipped` se omiten del resultado, también en las líneas `fatal:` y en los elementos de un bucle, porque el prefijo de la línea ya lo indica. Los `warnings` de un módulo se imprimen como líneas `[WARNING]:` y no entran en el valor registrado. Una tarea fallida registra `exception: "(traceback unavailable)"`, que la línea nunca muestra. Cuando `when` omite todos los elementos de un bucle, a la línea `skipping:` de cada elemento le sigue una línea `skipping: [host]` para la tarea, y el recap cuenta la tarea una sola vez.
+La línea de resultado sigue el formato de ansible-core 2.22. `failed` y `skipped` se omiten del resultado, también en las líneas `fatal:` y en los elementos de un bucle, porque el prefijo de la línea ya lo indica. Los `warnings` de un módulo se imprimen como líneas `[WARNING]:` y no entran en el valor registrado. Una tarea fallida registra `exception: "(traceback unavailable)"`, que la línea nunca muestra. Cuando `when` omite todos los elementos de un bucle, a la línea `skipping:` de cada elemento le sigue una línea `skipping: [host]` para la tarea, y el recap cuenta la tarea una sola vez.
 
 ## Decisiones de diseño
 
 Cada decisión que cambia lo que ven los usuarios queda registrada, con su razonamiento, como un registro de decisión:
 
-<LinkCard title="Registros de decisión" description="Por qué GPL y qué crates son permisivos, por qué ansible-core 2.19, cómo funcionan become y el procesamiento por lotes, por qué la ruta de Python usa un archivo por ejecución, cómo se ejecutan los plugins de acción y por qué los módulos comunes se ejecutan de forma nativa." href="/es/docs/decisions/" />
+<LinkCard title="Registros de decisión" description="Por qué GPL y qué crates son permisivos, por qué ansible-core 2.22, cómo funcionan become y el procesamiento por lotes, por qué la ruta de Python usa un archivo por ejecución, cómo se ejecutan los plugins de acción y por qué los módulos comunes se ejecutan de forma nativa." href="/es/docs/decisions/" />
 
 <LinkCard title="Mapa del código" description="Dónde vive cada parte del motor en el árbol de fuentes, para quienes contribuyen." href="https://github.com/lorica-labs/volant/blob/main/ARCHITECTURE.md" />

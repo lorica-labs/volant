@@ -28,8 +28,9 @@ pub struct Options {
     pub pre: bool,
 }
 
-/// The version and dependencies of each local collection, by `namespace.name`.
-pub(super) type Versions = HashMap<String, (String, Vec<(String, String)>)>;
+/// The version, dependencies and `requires_ansible` of each local collection, by
+/// `namespace.name`.
+pub(super) type Versions = HashMap<String, (String, Vec<(String, String)>, Option<String>)>;
 
 /// A collection given on the command line or in a file rather than found on a server.
 pub(super) enum Local {
@@ -45,18 +46,34 @@ pub(super) fn locals(wanted: Vec<Wanted>) -> (HashMap<String, Local>, Versions) 
     for item in wanted {
         match item {
             Wanted::Tarball(tarball, meta) => {
+                let runtime = tarball.member("meta/runtime.yml");
                 index.insert(
                     meta.fqcn(),
-                    (meta.version.clone(), meta.dependencies.clone()),
+                    (
+                        meta.version.clone(),
+                        meta.dependencies.clone(),
+                        requires_ansible(runtime),
+                    ),
                 );
                 given.insert(meta.fqcn(), Local::Tarball(tarball));
             }
             Wanted::Dir(source) | Wanted::Git(source) => {
-                index.insert(source.fqcn(), (source.version(), source.dependencies()));
+                let runtime = std::fs::read(source.path().join("meta/runtime.yml")).ok();
+                let versions = (
+                    source.version(),
+                    source.dependencies(),
+                    requires_ansible(runtime),
+                );
+                index.insert(source.fqcn(), versions);
                 given.insert(source.fqcn(), Local::Dir(source));
             }
             Wanted::GitDependency(source) => {
-                let versions = (source.version(), source.dependencies());
+                let runtime = std::fs::read(source.path().join("meta/runtime.yml")).ok();
+                let versions = (
+                    source.version(),
+                    source.dependencies(),
+                    requires_ansible(runtime),
+                );
                 index.entry(source.fqcn()).or_insert(versions);
                 given
                     .entry(source.fqcn())
@@ -68,9 +85,17 @@ pub(super) fn locals(wanted: Vec<Wanted>) -> (HashMap<String, Local>, Versions) 
     (given, index)
 }
 
+/// The `requires_ansible` of a collection's `meta/runtime.yml` (`get_direct_requires_ansible`).
+fn requires_ansible(runtime: Option<Vec<u8>>) -> Option<String> {
+    let text = String::from_utf8(runtime?).ok()?;
+    let docs = crate::yaml::load(&text, "meta/runtime.yml").ok()?;
+    let runtime = crate::yaml::to_data_json(docs.first()?).ok()?;
+    runtime["requires_ansible"].as_str().map(str::to_string)
+}
+
 /// Where the versions and the dependencies come from: the tarballs given, then the servers.
 pub(super) struct Mixed<'a> {
-    tarballs: HashMap<String, (String, Vec<(String, String)>)>,
+    tarballs: Versions,
     servers: &'a mut Servers,
     /// The server each version was found on, the first that lists it.
     found: HashMap<(String, String), usize>,
@@ -127,7 +152,7 @@ impl<'a> Mixed<'a> {
 
 impl Index for Mixed<'_> {
     fn versions(&mut self, fqcn: &str) -> Result<Vec<String>, Failure> {
-        if let Some((version, _)) = self.tarballs.get(fqcn) {
+        if let Some((version, ..)) = self.tarballs.get(fqcn) {
             return Ok(vec![version.clone()]);
         }
         let listed = self.servers.versions(fqcn)?;
@@ -148,10 +173,17 @@ impl Index for Mixed<'_> {
         fqcn: &str,
         version: &str,
     ) -> Result<Vec<(String, String)>, Failure> {
-        if let Some((_, dependencies)) = self.tarballs.get(fqcn) {
+        if let Some((_, dependencies, _)) = self.tarballs.get(fqcn) {
             return Ok(dependencies.clone());
         }
         Ok(self.record(fqcn, version)?.dependencies)
+    }
+
+    fn requires_ansible(&mut self, fqcn: &str, version: &str) -> Result<Option<String>, Failure> {
+        if let Some((.., requires)) = self.tarballs.get(fqcn) {
+            return Ok(requires.clone());
+        }
+        Ok(self.record(fqcn, version)?.requires_ansible)
     }
 }
 
@@ -217,6 +249,7 @@ pub fn collections(
             upgrade: options.upgrade,
             no_deps: options.no_deps,
             preferred: preferred.clone(),
+            requires_ansible: !crate::config::run().collections_mismatch_ignore,
         },
     )?;
     println!("Starting collection install process");

@@ -90,6 +90,50 @@ impl Builder<'_> {
         task
     }
 
+    /// The argument spec the play's `validate_argspec` names, its template rendered against the
+    /// same variables as an import's path.
+    pub(super) fn play_spec(
+        &self,
+        play: &crate::playbook::Play,
+    ) -> anyhow::Result<Option<crate::playbook::PlaySpec>> {
+        let Some(asked) = &play.validate_argspec else {
+            return Ok(None);
+        };
+        // `omit` renders, to the keyword left out.
+        let render = |text: &str| {
+            let mut vars = self.compile_vars();
+            let omit = crate::vars::omit_token();
+            vars.insert("omit".into(), omit.into(), None);
+            let value = Templar::new(self.file_dir.clone()).render(text, &vars)?;
+            Ok::<_, crate::template::TemplateError>(
+                Some(value).filter(|value| value.as_str() != Some(omit)),
+            )
+        };
+        let value = match &asked.value {
+            Value::String(text) if Templar::is_template(text) => {
+                match render(text).map_err(|err| asked.refused(&err.0))? {
+                    Some(value) => value,
+                    None => return Ok(None),
+                }
+            }
+            value => value.clone(),
+        };
+        // `true` stands for the play's name, rendered as well. One that does not render is refused
+        // when the play starts.
+        let name = match &asked.play {
+            Some(name) if Templar::is_template(name) => match render(name) {
+                Ok(name) => name.map(|name| {
+                    name.as_str()
+                        .map_or_else(|| name.to_string(), str::to_string)
+                }),
+                Err(_) if value == Value::Bool(true) => return Ok(None),
+                Err(_) => None,
+            },
+            name => name.clone(),
+        };
+        asked.resolve(&value, name.filter(|name| !name.is_empty()))
+    }
+
     /// What a template renders against while the play compiles, before any host: the roles'
     /// `defaults`, the play's `vars:`, the extra variables and `playbook_dir`, the roles' `vars`,
     /// and `role_path`.

@@ -1,0 +1,10 @@
+plugin: ansible.builtin.generator
+use_extra_vars: true
+hosts:
+  name: "{{ region }}_{{ machine }}"
+  parents:
+    - name: "in_{{ region }}"
+layers:
+  machine:
+    - web
+    - db

@@ -979,6 +979,8 @@ fn the_published_host_variables_are_the_ones_this_module_reads() {
                     .chars()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         })
+        // The options of the paramiko connection ansible-core 2.21 removed: no name reaches it.
+        .filter(|name| !name.contains("paramiko") && !name.ends_with("host_key_checking"))
         .collect();
     read.sort_unstable();
     read.dedup();

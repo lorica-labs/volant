@@ -1,10 +1,10 @@
 ---
-sourceHash: 45a0f89e46bd
+sourceHash: dd31a83faccb
 title: volant pull
 description: 用 git 检出仓库，并像 ansible-pull 一样在本机运行其中的 playbook，检出时不用 Python。
 ---
 
-`volant pull` 是用 Rust 编写的 ansible-core 2.19.12 的 `ansible-pull`。它在自己运行的机器上检出一个仓库，然后针对同一台机器运行仓库里的一个 playbook。它适合从 cron 运行。检出需要 `git`，不需要 Python。playbook 用 Volant 的引擎运行，与 [`volant playbook`](/zh-cn/docs/reference/cli/) 的运行方式相同，只有 playbook 需要 Python 时才会安装托管运行时。
+`volant pull` 是用 Rust 编写的 ansible-core 2.22.1 的 `ansible-pull`。它在自己运行的机器上检出一个仓库，然后针对同一台机器运行仓库里的一个 playbook。它适合从 cron 运行。检出需要 `git`，不需要 Python。playbook 用 Volant 的引擎运行，与 [`volant playbook`](/zh-cn/docs/reference/cli/) 的运行方式相同，只有 playbook 需要 Python 时才会安装托管运行时。
 
 ```sh
 volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-tags TAGS] [-l SUBSET]
@@ -17,11 +17,11 @@ volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-
 
 1. `-U` 指定仓库，`-d` 指定检出到的目录。默认目录是 `~/.ansible/pull/<fqdn>`（`$ANSIBLE_HOME/pull/<fqdn>`），其中 `<fqdn>` 是本机的完整域名。相对的 `-d` 会变成绝对路径。
 2. 命令打印 `Starting Ansible Pull at <日期和时间>`，然后打印它自己的命令行。
-3. 检出会克隆仓库，或者获取仓库并更新工作树，做法与 `git` 模块在 `depth=1` 下相同。除非指定 `--full`，克隆是浅克隆，最后停在 `-C` 指定的分支、标签或提交上。结果按 `ansible -m git` 的方式打印：带 `before` 和 `after` 的 `localhost | CHANGED => {...}`，没有变化时为 `SUCCESS`。失败时打印 `[ERROR]` 块和 `FAILED!`，命令以 2 退出。已跟踪文件有本地修改时检出会失败，除非指定 `--clean`。
+3. 检出会克隆仓库，或者获取仓库并更新工作树，做法与 `git` 模块在 `depth=1` 下相同。除非指定 `--full`，克隆是浅克隆，最后停在 `-C` 指定的分支、标签或提交上。结果按 `ansible -m git` 的方式打印：带 `before` 和 `after` 的 `localhost | CHANGED => {...}`，没有变化时为 `SUCCESS`。失败时打印 `[ERROR]` 块和 `FAILED!`，命令以 2 退出。已跟踪文件有本地修改时检出会失败，除非指定 `--clean`。当 `-C` 指定的分支在远程没有本地的提交时也是如此。
 4. 选择 playbook。命令行上给出的每个 playbook 都在检出目录中查找。没有给出时，使用 `<fqdn>.yml`、`<hostname>.yml` 和 `local.yml` 中第一个存在的。什么都没找到时，命令为每个缺失的文件给出警告，并以 5 退出，打印 `Could not find a playbook to run.`
 5. playbook 在检出目录中以 `ansible-playbook -c local` 运行。它被限制在 `localhost`、本机的名字和 `127.0.0.1`，给出 `-l` 时则限制在 `-l`。每个在检出目录中存在、或含有逗号的 `-i` 来源都会传下去。退出码是 playbook 的退出码。
 
-两个步骤都写到标准输出，警告和错误也一样，因为 `ansible-pull` 把它们复制到那里。命令自身的警告（`-f` 的警告和 playbook 缺失的警告）写到标准错误。
+结果和错误块写到标准输出。两个步骤的警告写到标准错误，命令自身的警告（`-f` 的警告和 playbook 缺失的警告）也写到那里。
 
 ## 选项
 
@@ -49,5 +49,4 @@ volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-
 - 检出只运行一次，在 `localhost` 上。如果检出前已经存在一个 `-i` 文件，并且用本机自己的名字列出了本机，`ansible-pull` 也会在那个主机上检出。
 - 带 `-i` 时，参照实现的检出结果还包含 `ansible_facts.discovered_interpreter_python`，并给出一条关于所找到解释器的警告。原生检出不启动 Python，所以两者都不打印。
 - 完整域名来自先解析本机名字、再反查它的地址。当规范名没有点而它的某个别名有点时，Python 的 `socket.getfqdn()` 取这个别名，Volant 不取。
-- 带 `-v` 时，关于配置文件的那一行在检出的警告之前。在管道上，参照实现的顺序取决于时机。
 - `--purge` 无法删除目录时，用操作系统的错误措辞报告。

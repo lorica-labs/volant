@@ -63,6 +63,9 @@ mod copy {
     };
 }
 #[cfg(unix)]
+mod dnf;
+linux_only!(dnf, "dnf", &[]);
+#[cfg(unix)]
 mod file;
 linux_only!(file, "file", &[]);
 mod group;
@@ -146,6 +149,7 @@ pub const NATIVES: &[Native] = &[
     lineinfile::NATIVE,
     systemd::NATIVE,
     apt::NATIVE,
+    dnf::NATIVE,
     user::NATIVE,
     group::NATIVE,
     package_facts::NATIVE,
@@ -176,7 +180,7 @@ pub fn enabled_names() -> Vec<String> {
 
 /// The natives that only read the host. The reference's own modules run unchanged in check mode
 /// and show no diff, so these answer a task in either mode as they answer any other.
-const READ_ONLY: [&str; 4] = ["package_facts", "service_facts", "setup", "stat"];
+const READ_ONLY: [&str; 5] = ["dnf", "package_facts", "service_facts", "setup", "stat"];
 
 /// Why `native` hands a task in check or diff mode back to its Python module, or `None` when it
 /// answers it. A native that changes the host knows neither what it would have changed without

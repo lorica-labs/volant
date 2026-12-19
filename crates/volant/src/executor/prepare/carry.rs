@@ -29,9 +29,8 @@ pub(super) fn paced(task: &crate::playbook::PlayTask, options: &super::LoopOptio
 
 /// Whether the items after the first render as the loop reaches them rather than all at once: a
 /// paced loop's, a `break_when` loop's, and a looped `set_fact`'s, whose items then each hold
-/// their copy of the facts they read only while they run (see [`Carry::shed`]). A
-/// `loop_control.label` is rendered after its item ran, from the facts it set, which only the
-/// items rendered at once have in hand.
+/// their copy of the facts they read only while they run (see [`Carry::shed`]). A loop with a
+/// `loop_control.label` renders its items at once.
 pub(super) fn defers(
     task: &crate::playbook::PlayTask,
     options: &super::LoopOptions,
@@ -80,6 +79,14 @@ pub(in crate::executor) struct Carry {
 }
 
 impl Carry {
+    /// The variables of `merged` built from one of `names`, as they were written.
+    pub(super) fn built_from(names: &[&str], merged: &HostVars) -> crate::tags::Tagged {
+        let mut carry = Self::new(merged.clone());
+        carry.reach.extend(names.iter().map(ToString::to_string));
+        carry.follow();
+        carry.rebuilt
+    }
+
     pub(super) fn new(merged: HostVars) -> Self {
         Self {
             merged,
@@ -205,7 +212,7 @@ fn mentions(value: &Value, name: &str) -> bool {
     }
 }
 
-fn spells(text: &str, name: &str) -> bool {
+pub(super) fn spells(text: &str, name: &str) -> bool {
     let word = |c: char| c == '_' || c.is_ascii_alphanumeric();
     text.match_indices(name).any(|(at, _)| {
         let before = text[..at].chars().next_back();
@@ -326,6 +333,7 @@ mod tests {
         crate::executor::prepare::Item {
             deferred: false,
             escalation: None,
+            previous: None,
             delegate: None,
             element: Some(json!(0)),
             label: None,
@@ -343,7 +351,6 @@ mod tests {
             skipped: None,
             set_fact_names: std::sync::OnceLock::new(),
             label_error: None,
-            label_raised: None,
             notify: Vec::new(),
         }
     }

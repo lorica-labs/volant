@@ -85,8 +85,8 @@ pub(super) fn value_origin(value: &Yaml<'_>) -> Option<Origin> {
 }
 
 /// Where each value of the mapping `node` was written, under `prefix.key`, each key of the
-/// arguments under `args.key:key`, and each condition of a `that` list, which the reference
-/// points at when that condition fails.
+/// arguments under `args.key:key`, and each item of a `that` or `ignore_files` list, which the
+/// reference points at when that item fails.
 pub(super) fn entry_origins(
     node: &Yaml<'_>,
     prefix: &str,
@@ -104,13 +104,52 @@ pub(super) fn entry_origins(
         {
             out.insert(format!("args.{k}:key"), origin);
         }
-        if let ("that", Yaml::Sequence(items)) = (k, v) {
+        if prefix == "args" {
+            nested_origins(v, &format!("args.{k}"), out);
+        }
+        if let ("that" | "ignore_files", Yaml::Sequence(items)) = (k, v) {
             for (i, item) in items.iter().enumerate() {
                 if let Some(origin) = value_origin(item) {
-                    out.insert(format!("{prefix}.that.{i}"), origin);
+                    out.insert(format!("{prefix}.{k}.{i}"), origin);
                 }
             }
         }
+    }
+}
+
+/// Where each template inside the list or mapping `node` was written, under the path of
+/// [`crate::template::nested_path`] after `path`.
+fn nested_origins(
+    node: &Yaml<'_>,
+    path: &str,
+    out: &mut std::collections::BTreeMap<String, Origin>,
+) {
+    let mut entry = |step: String, child: &Yaml<'_>| {
+        let path = format!("{path}[{step}]");
+        if let Some(text) = child.as_str() {
+            if crate::template::Templar::is_template(text)
+                && let Some(origin) = value_origin(child)
+            {
+                out.insert(path, origin);
+            }
+        } else {
+            nested_origins(child, &path, out);
+        }
+    };
+    match node {
+        Yaml::Sequence(items) => {
+            for (i, item) in items.iter().enumerate() {
+                entry(i.to_string(), item);
+            }
+        }
+        Yaml::Mapping(map) => {
+            for (k, v) in map {
+                if let Some(k) = k.as_str() {
+                    entry(k.to_string(), v);
+                }
+            }
+        }
+        _ => {}
     }
 }
 
@@ -196,26 +235,26 @@ pub(super) fn keyword_refusal(yaml: &Yaml<'_>, err: anyhow::Error) -> anyhow::Er
         return err;
     };
     let lead = format!("Error processing keyword '{key}'.");
-    chained_refusal(&message, &lead, why, None, origin)
+    chained_refusal(&message, &lead, why, None, origin.clone(), origin)
 }
 
-/// A load error the reference raises from another one, both about the value written at
-/// `origin`: exit 4, `[ERROR]: message`, then `lead` and `cause` each at that place, `help`
-/// under the cause.
+/// A load error the reference raises from another one, about the value written at `origin`: exit
+/// 4, `[ERROR]: message`, then `lead` there and `cause` at `at`, `help` under the cause.
 pub(super) fn chained_refusal(
     message: &str,
     lead: &str,
     cause: &str,
     help: Option<&str>,
     origin: Origin,
+    at: Origin,
 ) -> anyhow::Error {
     let block = crate::render::ErrorBlock {
         message: message.to_string(),
-        origin: Some(origin.clone()),
+        origin: Some(origin),
         unknown: None,
         causes: vec![crate::render::Cause {
             msg: cause.to_string(),
-            origin: Some(origin),
+            origin: Some(at),
             help: help.map(str::to_string),
         }],
         lead: Some(lead.to_string()),

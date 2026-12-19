@@ -251,7 +251,7 @@ pub(crate) fn python_repr(value: &Value) -> String {
 /// the chosen quote and the backslash escaped, control characters as `\n`, `\t`, `\r` or `\xNN`.
 // Other characters Python finds unprintable (` `, format characters) go through
 // as they are; escape them by Unicode category if a label ever needs it.
-fn python_str_repr(s: &str) -> String {
+pub(crate) fn python_str_repr(s: &str) -> String {
     use std::fmt::Write as _;
     let quote = if s.contains('\'') && !s.contains('"') {
         '"'

@@ -10,6 +10,7 @@ use crate::playbook::Play;
 use crate::render::Renderer;
 use crate::stats::{Outcome, Stats};
 
+use super::super::report::{no_log_as_read, written_args};
 use super::publish::task_name;
 use super::types::{Event, Progress, Shade};
 use crate::executor::RunState;
@@ -125,19 +126,7 @@ fn announce(
 ) {
     out.set_action(&step.task.module);
     out.task_started(name, &step.task.module, step.task.origin.as_ref());
-    // `junit` names a task with its arguments as the task wrote them, `k=v` joined by `, `, and
-    // `display_args_to_stdout` puts the same text in the banner.
-    let args = (!step.task.censors()).then(|| {
-        step.task
-            .args
-            .iter()
-            .map(|(key, value)| match value {
-                crate::value::Value::String(text) => format!("{key}={text}"),
-                other => format!("{key}={}", crate::playbook::python_repr(other)),
-            })
-            .collect::<Vec<_>>()
-            .join(", ")
-    });
+    let args = written_args(&step.task);
     out.task_args(args.as_deref());
     out.task_check_mode(step.task.check_mode.as_ref());
     match step.kind {
@@ -199,7 +188,7 @@ fn python_task(
     }
     fields.insert("name".into(), name.into());
     fields.insert("action".into(), task.module.clone().into());
-    fields.insert("no_log".into(), task.censors().into());
+    fields.insert("no_log".into(), no_log_as_read(task));
     fields.insert("tags".into(), task.tags.clone().into());
     fields.insert("path".into(), path.clone().into());
     let handler = matches!(step.kind, StepKind::Handler(_));
@@ -210,8 +199,8 @@ fn python_task(
     if let Some(connection) = &task.connect.connection {
         fields.insert("connection".into(), connection.clone().into());
     }
-    if let Some(register) = &task.register {
-        fields.insert("register".into(), register.clone().into());
+    if task.register.is_some() {
+        fields.insert("register".into(), task.register.to_value());
     }
     crate::render::PythonTask {
         uuid: path.unwrap_or_else(|| name.to_string()),
@@ -329,11 +318,20 @@ fn display(line: &str, shade: Shade, banner: bool, out: &mut Renderer) {
 
 /// Puts one result line in the recap and on the terminal. Anything but an `Event::Result` is
 /// ignored, so both event loops can hand it whatever they hold.
+pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer) {
+    // Masked with the secrets known when the result was made: the driver may have run ahead.
+    let known = match &event {
+        Event::Result { secrets, .. } => *secrets,
+        _ => usize::MAX,
+    };
+    crate::secrets::as_of(known, || shown(event, stats, out));
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "one result's whole path to the recap, the callbacks and the terminal, in order"
 )]
-pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer) {
+fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
     if let Event::Retrying {
         host,
         name,
@@ -343,7 +341,8 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
         ..
     } = &event
     {
-        out.retrying(host, name, *left, result, *censored);
+        let shown = crate::secrets::mask_result(result);
+        out.retrying(host, name, *left, &shown, *censored);
         out.hear_retry(host, result, *censored);
         return;
     }
@@ -351,10 +350,11 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
         host,
         method,
         result,
+        censored,
         ..
     } = &event
     {
-        out.hear_async(host, method, result);
+        out.hear_async(host, method, result, *censored);
         return;
     }
     if let Event::Warning {
@@ -426,19 +426,25 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
     if counts {
         stats.tally(&host, outcome, result.changed());
     }
+    let shown = crate::secrets::mask_result(&result);
     out.result_heard(
         &host,
         outcome,
-        &result,
+        &shown,
         censored,
         error.as_deref(),
         label.is_some(),
     );
     // `minimal` and `oneline` print every result the task hands over, a loop's aggregate too.
-    if show || (label.is_none() && out.shows_every_result()) {
-        if let Some(error) = &error {
-            out.error(error);
-        }
+    let line = show || (label.is_none() && out.shows_every_result());
+    if line {
+        out.show_include(&host);
+    }
+    // A failure with no line of its own can still have its block.
+    if let Some(error) = &error {
+        out.error(error);
+    }
+    if line {
         // A loop item has its own `failed:` line and the reference gives it no path.
         if label.is_none()
             && matches!(
@@ -451,19 +457,14 @@ pub(super) fn report_result(event: Event, stats: &mut Stats, out: &mut Renderer)
         out.result(
             &host,
             outcome,
-            &result,
+            &shown,
             label.as_deref(),
             dump,
             censored,
             delegate.as_deref(),
         );
     } else {
-        // A failure with no line of its own can still have its block.
-        if let Some(error) = &error {
-            out.error(error);
-        }
-        // A loop's aggregate prints no line of its own, but the failure it swallowed still has
-        // to say so.
+        // A loop's aggregate prints no line of its own, but says the failure it swallowed.
         if outcome == Outcome::Ignored {
             out.ignoring();
         }

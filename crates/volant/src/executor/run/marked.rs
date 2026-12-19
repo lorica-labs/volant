@@ -5,7 +5,7 @@ use crate::value::TaskResult;
 use crate::value::Value;
 use std::sync::Arc;
 
-use super::argspec::action_name;
+use super::argspec::{action_name, int_argument, mistyped};
 use crate::executor::prepare::Item;
 use crate::playbook::PlayTask;
 use crate::tags::TagTree;
@@ -101,8 +101,8 @@ pub(super) fn placed_warning(text: &str, origin: Option<&crate::playbook::Origin
 
 /// The failure of a `debug` whose arguments its argument spec refuses.
 pub(super) fn debug_refusal(task: &PlayTask, item: &Item) -> Option<TaskResult> {
-    // An argument the action does not have is refused, as its argument spec does, after
-    // the conflict below: measured on ansible-core 2.19.12, a task with both says only that.
+    // The argument spec says the first thing it finds wrong: a conflict, then a value of the
+    // wrong type, then an argument the action does not have.
     let mut unknown: Vec<&str> = item
         .args
         .keys()
@@ -114,20 +114,26 @@ pub(super) fn debug_refusal(task: &PlayTask, item: &Item) -> Option<TaskResult> 
     // The action refuses both before it looks at either, which is how a `module_defaults`
     // `msg` turns a task's own `var` into a failure.
     let mutually_exclusive = item.args.contains_key("msg") && item.args.contains_key("var");
-    // Measured: `var` takes text alone, a number included.
+    // Measured: `var` takes text alone, a number is refused.
     let not_text = item
         .args
         .get("var")
-        .filter(|v| !v.is_null() && !v.is_string());
-    if !unknown.is_empty() || mutually_exclusive || not_text.is_some() {
+        .filter(|v| !v.is_null() && !v.is_string())
+        .map(|v| {
+            let why = format!(
+                "'{}' is not a string and conversion is not allowed",
+                crate::playbook::python_repr(v)
+            );
+            mistyped("var", v, "_check_type_str_no_conversion", &why)
+        });
+    let verbosity = item.args.get("verbosity");
+    let wrong_type =
+        not_text.or_else(|| verbosity.and_then(|v| int_argument("verbosity", v).err()));
+    if !unknown.is_empty() || mutually_exclusive || wrong_type.is_some() {
         let msg = if mutually_exclusive {
             "parameters are mutually exclusive: msg|var".to_string()
-        } else if let (true, Some(v)) = (unknown.is_empty(), not_text) {
-            format!(
-                "argument 'var' is of type {} and we were unable to convert to _check_type_str_no_conversion: '{}' is not a string and conversion is not allowed",
-                super::super::python_type(v),
-                crate::playbook::python_repr(v)
-            )
+        } else if let Some(wrong_type) = wrong_type {
+            wrong_type
         } else {
             format!(
                 "Unsupported parameters for ({}) module: {}. Supported parameters include: msg, var, verbosity.",

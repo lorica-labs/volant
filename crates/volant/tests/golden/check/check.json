@@ -29,7 +29,7 @@
         {
           "kind": "invalid",
           "code": 1,
-          "message": "the role 'nosuchrole' was not found in <fixture>/roles:/nonexistent:<fixture>",
+          "message": "The role 'nosuchrole' was not found in: <fixture>/roles:/nonexistent:<fixture>",
           "file": "invalid.yml",
           "line": 4
         }

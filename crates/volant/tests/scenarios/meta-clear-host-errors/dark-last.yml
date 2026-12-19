@@ -1,0 +1,10 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - command: "true"
+      changed_when: false
+- hosts: all
+  gather_facts: false
+  tasks:
+    - meta: clear_host_errors
+    - debug: msg=b

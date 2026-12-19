@@ -1,5 +1,5 @@
 ---
-sourceHash: a03538f3cd66
+sourceHash: 77501303b039
 title: Role、include 与 import
 description: Volant 在哪里查找 role，依赖、参数规范和 role 变量如何工作，以及 import 和 include 如何把其他文件带入 play。
 ---
@@ -25,9 +25,9 @@ description: Volant 在哪里查找 role，依赖、参数规范和 role 变量�
 
 ## role 内部
 
-`defaults/` 和 `vars/` 先按文件读取，再按目录读取：如果 `vars/main.yml` 存在就读它，否则按名称顺序读取 `vars/main/` 里的每个文件。`tasks/`、`handlers/` 和 `meta/` 只接受单个文件，不接受目录。在 role 条目上，`tasks_from`、`vars_from`、`defaults_from` 和 `handlers_from` 可以选择 `main` 以外的文件。
+`defaults/` 和 `vars/` 先按文件读取，再按目录读取：如果 `vars/main.yml` 存在就读它，否则按名称顺序读取 `vars/main/` 里的每个文件。`tasks/`、`handlers/` 和 `meta/` 只接受单个文件，不接受目录。在 `include_role` 和 `import_role` 上，`tasks_from`、`vars_from`、`defaults_from` 和 `handlers_from` 可以选择 `main` 以外的文件。在 `roles:` 或 `dependencies:` 的条目上，它们不选择任何文件，与 ansible-core 2.22 一致：role 把它们当作参数读取。
 
-名字是对应目录下的路径，可以带扩展名，也可以不带（`install`、`install.yml`、`sub/install`）。离开该目录的名字，例如 `../../../x` 或目录之外的绝对路径，会让运行停止，并给出 `Failed loading '...' for role (name) as it is not inside the expected role path`。目录内的符号链接无论指向哪里，Volant 都会跟随，与 ansible-core 一致。
+名字是对应目录下的路径，可以带扩展名，也可以不带（`install`、`install.yml`、`sub/install`）。离开该目录的名字，例如 `../../../x` 或目录之外的绝对路径，会让运行停止，并给出 `Failed loading ''...'' for role (name) as it is not inside the expected role path`。目录内的符号链接无论指向哪里，Volant 都会跟随，与 ansible-core 一致。
 
 role 的 `handlers/` 目录与它的 task 一起读取。在刷新时，role 的 handler 先于 play 自己的 handler 运行。
 
@@ -51,6 +51,8 @@ roles:
 这个 task 在破折号之后带有 role 的 `short_description`，所以 `--list-tasks` 显示 `Validating arguments against arg spec 'main' - The spec role`。它带有 `always` tag，所以任何 `--tags` 选择都不会丢掉它。
 
 检查按 Ansible 的顺序进行，并使用它的消息：缺少必需参数、类型（`bytes`、`bits`、`json` 等）、超出 `choices` 的值，然后是任意深度的子选项，每一层都有自己的 `required`、`aliases`、`mutually_exclusive` 和 `required_*` 规则。规范中没有出现的参数放在最后，合成一条消息。为 `dict` 选项提供的字符串按 JSON 或 `key=value` 解析；Volant 不会像 Ansible 那样把它当作 Python 字面量求值。
+
+play 用 `validate_argspec` 检查自己的变量，这是 ansible-core 2.20 加入的技术预览功能。`true` 使用与 play 同名的规范条目，字符串则指定条目名。条目写在 playbook 旁边文件的 `argument_specs` 下，`site.yml` 对应 `site.meta.yml`。检查在 `Gathering Facts` 之后、`pre_tasks` 之前运行，`--list-tasks` 不显示它。缺少文件或条目时，运行在第一个 play 之前以退出码 4 停止。
 
 ## Role 变量
 
@@ -102,13 +104,13 @@ role 的 `defaults` 和 `vars` 对整个 play 可见，所以 `pre_tasks` 和之
 - `vars` 被加到每个被导入的 play 的变量上，并且优先于 play 自己的变量。
 - `when` 被放到每个被导入的 play 的每个 task、role 和块的条件之前，也放在它收集 facts 的条件之前。它不会对整个 import 只求值一次。条件为假时，仍然会进入每个 play，仍然会为每个 task 和每台主机打印一条跳过信息。Handler 不受条件影响。
 
-ansible-core 2.19 在这个条目上接受的其他关键字，例如 `ignore_errors`、`become` 和 `environment`，在这里不起作用，Volant 以同样的方式忽略它们。任何其他键都会被拒绝。包含模板的 `tags` 或 `when` 也会被拒绝，因为 Volant 在加载 playbook 时还没有变量。
+ansible-core 2.22 在这个条目上接受的其他关键字，例如 `ignore_errors`、`become` 和 `environment`，在这里不起作用，Volant 以同样的方式忽略它们。任何其他键都会被拒绝。包含模板的 `tags` 或 `when` 也会被拒绝，因为 Volant 在加载 playbook 时还没有变量。
 
 ### 动态 include
 
 这条语句自己说的内容里，只有它的 `vars:` 会传入被 include 的文件。这些变量进入[优先级顺序](/zh-cn/docs/variables/precedence/)中 role 参数的那一层，高于 facts、低于 `--extra-vars`，并且会在嵌套 include 中累积。如果某个值读取了尚未定义的名字，它会按原样传下去，等下面的 task 读取它时再渲染，与 Ansible 一致。语句自己的 `tags` 到语句为止，它的 `when` 只对这条语句本身求值。
 
-语句周围各层所说的内容，确实会传到被 include 的 task：play、引入该文件的 role 条目，以及它外面的块。它们的 `tags`、`become`、`become_user`、`no_log`、`when`、`environment`、`delegate_to`、`ignore_errors`、`notify` 和 `vars` 适用于每个被 include 的 task，task 自己的值优先于继承的值。这是 ansible-core 2.19 的规则：它跳过动态加载的父级，去问祖父级。继承来的 `check_mode: true` 在被 include 的文件中会被拒绝，而不是被丢弃。
+语句周围各层所说的内容，确实会传到被 include 的 task：play、引入该文件的 role 条目，以及它外面的块。它们的 `tags`、`become`、`become_user`、`no_log`、`when`、`environment`、`delegate_to`、`ignore_errors`、`notify` 和 `vars` 适用于每个被 include 的 task，task 自己的值优先于继承的值。这是 ansible-core 2.22 的规则：它跳过动态加载的父级，去问祖父级。继承来的 `check_mode: true` 在被 include 的文件中会被拒绝，而不是被丢弃。
 
 被 include 的 task 落在写下这条语句的那个块和那个部分里，所以块主体里失败的 include 会被该块的 `rescue` 捕获。
 
@@ -141,7 +143,7 @@ Volant 会在运行之前检查 include 带来的内容。到那时，主机已�
 
 使用 `allow_duplicates: false` 时，对于已经引入过相同 role 的主机，这条语句会显示它的 `included:` 行，但不运行任何东西。当两条语句指定了相同的 role、相同的文件和相同的 `vars:` 时，它们就是相同的；在循环中，还要求相同的循环变量下有相同的 item。`rolespec_validate: false` 会跳过参数规范检查。 之前对该 role 的 `import_role` 或 `include_role` 会计算在内，`roles:` 中的 role 不算，与 Ansible 一致。
 
-这四条语句的每个选项，在 Volant 和 ansible-core 2.19.12 中的读法：
+这四条语句的每个选项，在 Volant 和 ansible-core 2.22.1 中的读法：
 
 | 语句 | 选项 | 默认值 | Volant |
 |---|---|---|---|

@@ -1,0 +1,127 @@
+[
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec my play] ***************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"pre\"\n}\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"task\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 2,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec bad] *******************************\n[ERROR]: Task failed: Action failed: Validation of arguments failed:\nmissing required arguments: miss\nElements value for option 'n' is of type str and we were unable to convert to dict: dictionary requested, could not parse JSON or key=value\nOrigin: <unknown>\n\n{'name': 'Validating arguments against arg spec bad', 'action': 'ansible.builtin.validate_argument_spec', 'args': [...]\n\nfatal: [h1]: FAILED! => {\"argument_errors\": [\"missing required arguments: miss\", \"Elements value for option 'n' is of type str and we were unable to convert to dict: dictionary requested, could not parse JSON or key=value\"], \"argument_spec_data\": {\"miss\": {\"required\": true, \"type\": \"int\"}, \"n\": {\"elements\": \"dict\", \"type\": \"list\"}}, \"changed\": false, \"msg\": \"Validation of arguments failed:\\nmissing required arguments: miss\\nElements value for option 'n' is of type str and we were unable to convert to dict: dictionary requested, could not parse JSON or key=value\", \"validate_args_context\": {\"argument_spec_name\": \"bad\", \"name\": \"bad\", \"path\": \"<golden-tmp>/named.meta.yml\", \"type\": \"play\"}}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 2,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec bad] *******************************\n[ERROR]: Task failed: Action failed: Validation of arguments failed:\nmissing required arguments: miss\nElements value for option 'n' is of type str and we were unable to convert to dict: dictionary requested, could not parse JSON or key=value\nOrigin: <unknown>\n\n{'name': 'Validating arguments against arg spec bad', 'action': 'ansible.builtin.validate_argument_spec', 'args': [...]\n\nfatal: [h1]: FAILED! => {\"argument_errors\": [\"missing required arguments: miss\", \"Elements value for option 'n' is of type str and we were unable to convert to dict: dictionary requested, could not parse JSON or key=value\"], \"argument_spec_data\": {\"miss\": {\"required\": true, \"type\": \"int\"}, \"n\": {\"elements\": \"dict\", \"type\": \"list\"}}, \"changed\": false, \"msg\": \"Validation of arguments failed:\\nmissing required arguments: miss\\nElements value for option 'n' is of type str and we were unable to convert to dict: dictionary requested, could not parse JSON or key=value\", \"validate_args_context\": {\"argument_spec_name\": \"bad\", \"name\": \"bad\", \"path\": \"<golden-tmp>/tmpl.meta.yml\", \"type\": \"play\"}}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"pre\"\n}\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"task\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [omitted] *****************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"runs\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': A playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\n\nError processing keyword 'validate_argspec'.\nOrigin: <unknown>\n\nTrue\n\n<<< caused by >>>\n\nA playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\nOrigin: <golden-tmp>/nometa.yml:1:3\n\n1 - name: my play\n    ^ column 3\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': No argument spec named 'nospec' in <golden-tmp>/nospec.meta.yml. Minimally expected:\nargument_specs:\n  nospec:\n    options: {}\n\nError processing keyword 'validate_argspec'.\nOrigin: <golden-tmp>/nospec.yml:4:21\n\n2   hosts: h1\n3   gather_facts: false\n4   validate_argspec: nospec\n                      ^ column 21\n\n<<< caused by >>>\n\nNo argument spec named 'nospec' in <golden-tmp>/nospec.meta.yml. Minimally expected:\nargument_specs:\n  nospec:\n    options: {}\nOrigin: <golden-tmp>/nospec.meta.yml:2:3\n\n1 argument_specs:\n2   my play:\n    ^ column 3\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': No argument spec named 'noopt' in <golden-tmp>/noopt.meta.yml. Minimally expected:\nargument_specs:\n  noopt:\n    options: {}\n\nError processing keyword 'validate_argspec'.\nOrigin: <golden-tmp>/noopt.yml:4:21\n\n2   hosts: h1\n3   gather_facts: false\n4   validate_argspec: noopt\n                      ^ column 21\n\n<<< caused by >>>\n\nNo argument spec named 'noopt' in <golden-tmp>/noopt.meta.yml. Minimally expected:\nargument_specs:\n  noopt:\n    options: {}\nOrigin: <golden-tmp>/noopt.meta.yml:10:10\n\n 8       miss: {type: int, required: true}\n 9       n: {type: list, elements: dict}\n10   noopt: {}\n            ^ column 10\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': No argument spec named 'x' in <golden-tmp>/nokey.meta.yml. Minimally expected:\nargument_specs:\n  x:\n    options: {}\n\nError processing keyword 'validate_argspec'.\nOrigin: <golden-tmp>/nokey.yml:4:21\n\n2   hosts: h1\n3   gather_facts: false\n4   validate_argspec: x\n                      ^ column 21\n\n<<< caused by >>>\n\nNo argument spec named 'x' in <golden-tmp>/nokey.meta.yml. Minimally expected:\nargument_specs:\n  x:\n    options: {}\nOrigin: <golden-tmp>/nokey.meta.yml:1:1\n\n1 other: 1\n  ^ column 1\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': validate_argspec must be a boolean or string, not <class 'ansible.module_utils._internal._datatag._AnsibleTaggedInt'>\nOrigin: <golden-tmp>/num.yml:4:21\n\n2   hosts: h1\n3   gather_facts: false\n4   validate_argspec: 3\n                      ^ column 21\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: The field 'validate_argspec' is supposed to be a string type, however the incoming data structure is a <class 'ansible.module_utils._internal._datatag._AnsibleTaggedList'>\nOrigin: <golden-tmp>/list.yml:4:21\n\n2   hosts: h1\n3   gather_facts: false\n4   validate_argspec: [a]\n                      ^ column 21\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': 'nope' is undefined\nOrigin: <golden-tmp>/undef.yml:4:21\n\n2   hosts: h1\n3   gather_facts: false\n4   validate_argspec: \"{{ nope }}\"\n                      ^ column 21\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': A play name is required when validate_argspec is True. Alternatively, set validate_argspec to the name of an argument spec.\n\nError processing keyword 'validate_argspec'.\nOrigin: <unknown>\n\nTrue\n\n<<< caused by >>>\n\nA play name is required when validate_argspec is True. Alternatively, set validate_argspec to the name of an argument spec.\nOrigin: <golden-tmp>/noname.yml:1:3\n\n1 - hosts: h1\n    ^ column 3\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec my play] ***************************\nok: [h1]\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nPLAY RECAP *********************************************************************\n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec my play] ***************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"pre\"\n}\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"task\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nplaybook: ok.yml\n\n  play #1 (h1): my play\tTAGS: []\n    tasks:\n      debug\tTAGS: []\n      debug\tTAGS: []\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': A playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\n\nError processing keyword 'validate_argspec'.\nOrigin: <unknown>\n\nTrue\n\n<<< caused by >>>\n\nA playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\nOrigin: <golden-tmp>/nometa.yml:1:3\n\n1 - name: my play\n    ^ column 3\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': A playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\n\nError processing keyword 'validate_argspec'.\nOrigin: <unknown>\n\nTrue\n\n<<< caused by >>>\n\nA playbook meta file is required. Considered:\n  - <golden-tmp>/nometa.meta.yml\n  - <golden-tmp>/nometa.meta.yaml\n  - <golden-tmp>/nometa.meta.json\n  - <golden-tmp>/nometa.meta\nOrigin: <golden-tmp>/nometa.yml:1:3\n\n1 - name: my play\n    ^ column 3\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec my play] ***************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"pre\"\n}\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"task\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 2,
+    "stderr": "",
+    "stdout": "<golden-version>\nUsing <golden-tmp>/ansible.cfg as config file\nSkipping callback 'minimal', as we already have a stdout callback.\nSkipping callback 'oneline', as we already have a stdout callback.\n\nPLAYBOOK: named.yml ************************************************************\n1 plays in named.yml\n\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec bad] *******************************\ntask path: <golden-tmp>/named.yml:1\n[ERROR]: Task failed: Action failed: Validation of arguments failed:\nmissing required arguments: miss\nElements value for option 'n' is of type str and we were unable to convert to dict: dictionary requested, could not parse JSON or key=value\nOrigin: <unknown>\n\n{'name': 'Validating arguments against arg spec bad', 'action': 'ansible.builtin.validate_argument_spec', 'args': [...]\n\nfatal: [h1]: FAILED! => {\"argument_errors\": [\"missing required arguments: miss\", \"Elements value for option 'n' is of type str and we were unable to convert to dict: dictionary requested, could not parse JSON or key=value\"], \"argument_spec_data\": {\"miss\": {\"required\": true, \"type\": \"int\"}, \"n\": {\"elements\": \"dict\", \"type\": \"list\"}}, \"changed\": false, \"msg\": \"Validation of arguments failed:\\nmissing required arguments: miss\\nElements value for option 'n' is of type str and we were unable to convert to dict: dictionary requested, could not parse JSON or key=value\", \"validate_args_context\": {\"argument_spec_name\": \"bad\", \"name\": \"bad\", \"path\": \"<golden-tmp>/named.meta.yml\", \"type\": \"play\"}}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec my play] ***************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"pre\"\n}\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"task\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [my play] *****************************************************************\n\nTASK [Validating arguments against arg spec my play] ***************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"task\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'validate_argspec': A play name is required when validate_argspec is True. Alternatively, set validate_argspec to the name of an argument spec.\n\nError processing keyword 'validate_argspec'.\nOrigin: <unknown>\n\nTrue\n\n<<< caused by >>>\n\nA play name is required when validate_argspec is True. Alternatively, set validate_argspec to the name of an argument spec.\nOrigin: <golden-tmp>/tname.yml:1:3\n\n1 - name: \"{{ who }}\"\n    ^ column 3\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Error processing keyword 'name': 'who' is undefined\nOrigin: <golden-tmp>/tname.yml:1:9\n\n1 - name: \"{{ who }}\"\n          ^ column 9\n\n",
+    "stdout": ""
+  }
+]

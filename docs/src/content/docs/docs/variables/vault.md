@@ -3,7 +3,7 @@ title: Vault
 description: How Volant reads Ansible Vault data, where it gets the passwords, and why they never leave the controller process.
 ---
 
-Volant reads and writes the vault 1.1 and 1.2 formats of ansible-core 2.19.12. The results, error messages and exit codes match ansible-core.
+Volant reads and writes the vault 1.1 and 1.2 formats of ansible-core 2.22.1. The results, error messages and exit codes match ansible-core.
 
 ## Where the passwords come from
 
@@ -35,6 +35,23 @@ A vault password lives in memory in the controller process. It is never written 
 Filters, tests and lookups that run in Python never see the vault password. The vault ones run in the controller process for that reason. See [Filters, tests and lookups that need Python](/docs/variables/templating/#filters-tests-and-lookups-that-need-python).
 
 A value that came back from a managed host is never decrypted with the run's secrets, and never templated again. See [Values from hosts are never templated](/docs/variables/templating/#values-from-hosts-are-never-templated).
+
+## Secrets are masked in the output
+
+Like ansible-core 2.22, Volant replaces every secret it knows with `$REDACTED$` in everything the run prints: task lines, warnings, errors, `-v` lines, the `log_path` file and the results callback plugins receive. A secret is masked wherever it appears, inside a longer word as well, whatever its length. Variables keep the real value: a registered result, a `when` or an `assert` sees it unchanged.
+
+These values are secrets:
+
+- the text of a `!vault` value once it is decrypted, and every string and number of a vaulted file (vars files, `include_vars`, tasks files);
+- the vault passwords, the connection and escalation passwords (`-k`, `-K`, `ansible_password`, `ansible_become_password`), the answer to a private `vars_prompt` and to a `pause` with `echo: false`;
+- the value given to the `register_secret` filter, the secret and the text of the `vault` and `unvault` filters, and what the `unvault` and `password` lookups return;
+- the value of a module option marked `no_log`, once the module has run. The result keeps that value;
+- the value of an option marked `no_log` in a role's `meta/argument_specs.yml`, once the role's arguments are checked;
+- each string under `secrets` in the files that `_ANSIBLE_SECRETS_INPUT_FILES` lists, separated by commas. A file holds `{version: 1, secrets: [...]}` in YAML or JSON, and an executable file is run and its output read instead. `volant playbook`, `volant adhoc` and `volant console` read them before they print anything, and a file they cannot read ends the run with ansible-core's error, which never shows a value.
+
+The `mask_secrets` filter masks the secrets in a text built by hand: `{{ message | mask_secrets }}`, or `mask_secrets(mask_placeholder='***')` for another placeholder.
+
+A value is masked from the moment it becomes a secret: a task name that shows a `no_log` option before its module runs prints it. A value derived from a secret, such as its base64 form, a hash or a part of it, is not masked. A short or common secret masks every place it appears: a vaulted `yes` turns every `yes` in the output into `$REDACTED$`.
 
 ## Encrypting and viewing files
 

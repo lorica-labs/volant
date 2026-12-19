@@ -1105,8 +1105,9 @@ fn a_document_at_the_limit_converts_on_a_small_stack() {
     }
 }
 
-/// Each row is a document and the JSON ansible-core 2.19.12 loads it as, keys in its order: the
-/// merged pairs first, an explicit key taking the place of the merged key it overrides.
+/// Each row is a document and the JSON ansible-core 2.22.1 (PyYAML 6.0.4) loads it as, keys in
+/// its order: the merged pairs first, an explicit key taking the place of the merged key it
+/// overrides.
 #[test]
 fn a_merge_key_merges_as_pyyaml_does() {
     let rows: &[(&str, &str)] = &[
@@ -1128,11 +1129,11 @@ fn a_merge_key_merges_as_pyyaml_does() {
         ),
         (
             "x: &x {a: 1, k: x}\ny: &y {a: 2, b: 2, k: y}\nd: {<<: [*x, *y], z: 0}\n",
-            r#"{"x":{"a":1,"k":"x"},"y":{"a":2,"b":2,"k":"y"},"d":{"a":1,"b":2,"k":"x","z":0}}"#,
+            r#"{"x":{"a":1,"k":"x"},"y":{"a":2,"b":2,"k":"y"},"d":{"a":1,"k":"x","b":2,"z":0}}"#,
         ),
         (
             "x: &x {a: 1, k: x}\ny: &y {a: 2, b: 2, k: y}\nd: {<<: [*y, *x], z: 0}\n",
-            r#"{"x":{"a":1,"k":"x"},"y":{"a":2,"b":2,"k":"y"},"d":{"a":2,"k":"y","b":2,"z":0}}"#,
+            r#"{"x":{"a":1,"k":"x"},"y":{"a":2,"b":2,"k":"y"},"d":{"a":2,"b":2,"k":"y","z":0}}"#,
         ),
         (
             "a: &a {p: 1}\nb: &b {<<: *a, q: 2}\nd: {<<: *b, r: 3}\n",
@@ -1142,15 +1143,22 @@ fn a_merge_key_merges_as_pyyaml_does() {
             "x: &x {a: 1}\ny: &y {<<: *x, b: 2}\nd: {<<: [*y], c: 1}\n",
             r#"{"x":{"a":1},"y":{"a":1,"b":2},"d":{"a":1,"b":2,"c":1}}"#,
         ),
-        // Two merge keys in one mapping: the later one wins.
+        // Two merge keys in one mapping: a key merged twice keeps its first value when CPython
+        // holds its text once (one character), else the last.
         (
             "x: &x {a: 1}\ny: &y {b: 2}\nd:\n  <<: *x\n  <<: *y\n  c: 3\n",
             r#"{"x":{"a":1},"y":{"b":2},"d":{"a":1,"b":2,"c":3}}"#,
         ),
         (
             "x: &x {a: 1, b: 2}\nd: {<<: *x, <<: {b: 3, c: 4}}\n",
-            r#"{"x":{"a":1,"b":2},"d":{"a":1,"b":3,"c":4}}"#,
+            r#"{"x":{"a":1,"b":2},"d":{"a":1,"b":2,"c":4}}"#,
         ),
+        (
+            "x: &x {a: 1, bb: 2}\nd: {<<: *x, <<: {bb: 3, c: 4}}\n",
+            r#"{"x":{"a":1,"bb":2},"d":{"a":1,"bb":3,"c":4}}"#,
+        ),
+        ("d: {<<: {a: 1, a: 2}}\n", r#"{"d":{"a":1}}"#),
+        ("d: {<<: {aa: 1, aa: 2}}\n", r#"{"d":{"aa":2}}"#),
         // A key written twice keeps its last value, also next to a merge key.
         ("d: {a: 1, a: 2}\n", r#"{"d":{"a":2}}"#),
         (
@@ -1166,7 +1174,7 @@ fn a_merge_key_merges_as_pyyaml_does() {
         ("d: {<<: !!map {b: 2}}\n", r#"{"d":{"b":2}}"#),
         (
             "x: &x [{a: 1}, {b: 2}]\nd: {<<: *x, c: 3}\n",
-            r#"{"x":[{"a":1},{"b":2}],"d":{"b":2,"a":1,"c":3}}"#,
+            r#"{"x":[{"a":1},{"b":2}],"d":{"a":1,"b":2,"c":3}}"#,
         ),
         // Nothing to merge, and a merge key at the top of the document.
         ("x: &x {}\nd: {<<: *x}\n", r#"{"x":{},"d":{}}"#),
@@ -1388,7 +1396,8 @@ fn duplicates(text: &str) -> Vec<String> {
 }
 
 /// A key a merge `<<` brought in counts as written before the mapping's own keys, wherever `<<`
-/// sits, and mappings warn level by level, as ansible-core 2.19.12 does.
+/// sits, and mappings warn level by level, as ansible-core 2.22.1 does. A merge leaves out a
+/// key it already merged when CPython holds one copy of its text, or when it is the same node.
 #[test]
 fn a_key_merged_with_a_merge_key_is_a_duplicate() {
     let cases: &[(&str, &[&str])] = &[
@@ -1403,8 +1412,13 @@ fn a_key_merged_with_a_merge_key_is_a_duplicate() {
         ("m:\n  <<: {x: 1}\n  x: 2\n", &["'x' 3:3"]),
         (
             "a: &a {x: 1}\nb: &b {x: 2, z: 0}\nm:\n  <<: [*a, *b]\n  z: 5\n",
-            &["'x' 1:8", "'z' 5:3"],
+            &["'z' 5:3"],
         ),
+        (
+            "a: &a {xx: 1}\nb: &b {xx: 2, z: 0}\nm:\n  <<: [*a, *b]\n  z: 5\n",
+            &["'xx' 2:8", "'z' 5:3"],
+        ),
+        ("a: &a {xx: 1}\nm:\n  <<: [*a, *a]\n", &[]),
         (
             "a: &a {x: 1}\nb: &b\n  <<: *a\n  y: 2\nm:\n  <<: *b\n  x: 3\n  y: 4\n",
             &["'x' 7:3", "'y' 8:3"],
@@ -1423,7 +1437,7 @@ fn a_key_merged_with_a_merge_key_is_a_duplicate() {
         ),
         (
             "a: &a {x: 1}\nm:\n  <<: [*a, *a]\nn:\n  <<: [*a, *a]\n",
-            &["'x' 1:8"],
+            &[],
         ),
     ];
     for (text, want) in cases {

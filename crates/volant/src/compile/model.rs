@@ -246,6 +246,8 @@ pub(crate) struct BlockSpan {
     /// the indices: reading it off the step before the one being left is the kind of arithmetic
     /// that quietly points one past a span.
     pub section: Section,
+    /// The file the block is written in.
+    pub file: Option<Arc<str>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -293,9 +295,13 @@ pub(crate) struct Compiled {
     /// in the recap and lets `--skip-tags always` drop it - and it is left out of the four
     /// listings alone, which is where the reference leaves it out too.
     pub gathers: bool,
-    /// The `Gathering Facts` step of a play whose `gather_facts` is off. Measured on ansible-core
-    /// 2.19.12: `--start-at-task` runs it once before the task it found, whatever the play says.
-    pub idle_gather: Option<Box<Step>>,
+    /// Whether the play's `validate_argspec` put its check in `steps`, behind `Gathering Facts`.
+    pub validates: bool,
+    /// The two steps in front of every play, whether they run or not: `Gathering Facts` and the
+    /// argument check. `--start-at-task` can run them again, see [`start_at_task`].
+    ///
+    /// [`start_at_task`]: super::nav::start_at_task
+    pub setup: Vec<Step>,
     /// Per step, whether it reads what another host did, so the hosts meet in front of it under
     /// `[volant] batching`. Filled by the executor's `mark_boundaries` once the list is laid out,
     /// and again behind every splice, because a role an include brings in brings its own
@@ -306,8 +312,6 @@ pub(crate) struct Compiled {
     /// of a run and by the includes read while one runs. The run fills it before the first
     /// connection; a name an include brings in later is asked about when its task is prepared.
     pub resolved: Arc<crate::collection::Resolved>,
-    /// What compiling the play had to say, for the run to print before the first banner.
-    pub warnings: Vec<String>,
     /// `--start-at-task`: the step every host starts at, the steps in front of it being left out
     /// as the reference's iterator leaves them. The length of the list when the task is in a
     /// later play, so this one runs nothing. The `Gathering Facts` step still runs.

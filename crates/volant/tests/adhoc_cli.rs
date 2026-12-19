@@ -51,7 +51,8 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-const FALSE_BLOCK: &str = "[ERROR]: Task failed: Module failed: non-zero return code
+const FALSE_BLOCK: &str =
+    "[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
 Origin: <adhoc 'command' task>
 
 {'action': 'command', 'args': {'_raw_params': 'false'}, 'timeout': 0, 'async_val': 0, 'poll': 15}
@@ -94,20 +95,20 @@ Origin: <adhoc 'command' task>
     &["h1", "-i", "inv.ini", "-m", "command", "-a", "false"],
     &[],
     2,
-    "[ERROR]: Task failed: Module failed: non-zero return code
+    "[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
 Origin: <adhoc 'command' task>
 
 {'action': 'command', 'args': {'_raw_params': 'false'}, 'timeout': 0, 'async_val': 0, 'poll': 15}
 
 h1 | FAILED | rc=1 >>
-non-zero return code
+The command exited with a non-zero return code.
 "
 )]
 #[case::one_block_for_hosts_failing_alike(
     &["web", "-i", "inv.ini", "-a", "false", "-f", "1"],
     &[],
     2,
-    "BLOCKh1 | FAILED | rc=1 >>\nnon-zero return code\nh2 | FAILED | rc=1 >>\nnon-zero return code\n"
+    "BLOCKh1 | FAILED | rc=1 >>\nThe command exited with a non-zero return code.\nh2 | FAILED | rc=1 >>\nThe command exited with a non-zero return code.\n"
 )]
 #[case::failed_json_form(
     &["h1", "-i", "inv.ini", "-m", "fail", "-a", "msg=boom"],
@@ -174,13 +175,25 @@ fn an_unreachable_host_exits_4(#[case] args: &[&str]) {
     &["h1", "-i", "inv.ini", "-a", "true"],
     &[("ANSIBLE_CALLBACK_RESULT_FORMAT", "xml")],
     5,
-    "[ERROR]: Invalid value 'xml' for config 'result_format' for 'minimal' callback plugin. Valid values are: json, yaml\n"
+    "[ERROR]: Config 'result_format' for 'minimal' callback plugin from 'env: ANSIBLE_CALLBACK_RESULT_FORMAT' has an invalid value 'xml'. Valid values are: json, yaml.\n"
 )]
 #[case::empty_result_format(
     &["h1", "-i", "inv.ini", "-a", "true"],
     &[("ANSIBLE_CALLBACK_RESULT_FORMAT", "")],
     5,
-    "[ERROR]: Invalid value '' for config 'result_format' for 'minimal' callback plugin. Valid values are: json, yaml\n"
+    "[ERROR]: Config 'result_format' for 'minimal' callback plugin from 'env: ANSIBLE_CALLBACK_RESULT_FORMAT' has an invalid value ''. Valid values are: json, yaml.\n"
+)]
+#[case::indentation_not_a_number(
+    &["h1", "-i", "inv.ini", "-a", "true"],
+    &[("ANSIBLE_CALLBACK_RESULT_INDENTATION", "abc")],
+    5,
+    "[ERROR]: Config 'result_indentation' for 'minimal' callback plugin from 'env: ANSIBLE_CALLBACK_RESULT_INDENTATION' has an invalid value: Invalid value provided for 'int': 'abc'. Value must be of type 'int'.\n"
+)]
+#[case::unknown_yaml_line_width(
+    &["h1", "-i", "inv.ini", "-a", "true"],
+    &[("ANSIBLE_CALLBACK_YAML_LINE_WIDTH", "bogus")],
+    5,
+    "[ERROR]: Config 'result_yaml_line_width' for 'minimal' callback plugin from 'env: ANSIBLE_CALLBACK_YAML_LINE_WIDTH' has an invalid value 'bogus'. Valid values are: default, no-break, terminal-width.\n"
 )]
 #[case::unbalanced_quote(
     &["h1", "-i", "inv.ini", "-m", "debug", "-a", "x=\"a"],
@@ -424,7 +437,7 @@ fn the_version_block_is_printed_for_version_and_vv() {
     let block = text(&version.stdout);
     let lines: Vec<&str> = block.lines().collect();
     assert_eq!(lines.len(), 5, "{block}");
-    assert_eq!(lines[0], "ansible [core 2.19.12]");
+    assert_eq!(lines[0], "ansible [core 2.22.1]");
     assert!(lines[1].starts_with("  config file = "), "{block}");
     assert!(
         lines[2].starts_with("  configured module search path = ['"),
@@ -459,7 +472,7 @@ fn version_comes_before_the_forks_check() {
         &[("VOLANT_PYTHON", "/nonexistent/python")],
     );
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
-    assert!(text(&out.stdout).starts_with("ansible [core 2.19.12]\n"));
+    assert!(text(&out.stdout).starts_with("ansible [core 2.22.1]\n"));
 }
 
 const SILENCE: &str = "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.\n";
@@ -485,13 +498,17 @@ fn deprecations(options: &[&str], between: &str) -> String {
     out += between;
     for (shown, callback) in [(oneline, "oneline"), (tree, "tree")] {
         if shown {
-            let _ = writeln!(
-                out,
-                "[DEPRECATION WARNING]: The {callback} callback plugin is deprecated. This feature will be removed from ansible-core version 2.23."
-            );
+            out += &callback_notice(callback);
         }
     }
     out
+}
+
+/// The notice of a deprecated callback an option asked for, which has no place to name.
+fn callback_notice(callback: &str) -> String {
+    format!(
+        "[DEPRECATION WARNING]: {callback} has been deprecated. Use another callback plugin, or vendor and/or move the {callback} callback to a collection. This feature will be removed from ansible-core version 2.23.\nOrigin: <unknown>\n\n{callback}\n\n"
+    )
 }
 
 /// `-o`, with the reference's lines on stdout and its notices on stderr.
@@ -515,6 +532,20 @@ fn the_one_line_output_is_the_oneline_callbacks(
     assert_eq!(text(&out.stderr), deprecations(&["-o"], ""), "{args:?}");
 }
 
+/// An include's own result stays on one line, and its failure gets the exception note.
+#[test]
+fn an_include_that_fails_is_noted_as_an_exception_under_one_line() {
+    let args = ["h1", "-i", "inv.ini", "-m", "include_role", "-a"];
+    let args: Vec<&str> = args.into_iter().chain(["name=nosuchrole", "-o"]).collect();
+    let out = adhoc(&args, &[]);
+    let stdout = text(&out.stdout);
+    assert_eq!(out.status.code(), Some(2), "{stdout}");
+    assert!(
+        stdout.starts_with("h1 | SUCCESS => {\"changed\": false}\nAn exception occurred during task execution. To see the full traceback, use -vvv. The error was: (traceback unavailable)\nh1 | FAILED! => {\"changed\": false,\"msg\": \"The role 'nosuchrole' was not found in: "),
+        "{stdout}"
+    );
+}
+
 /// A failed command prints its command form, then the line of the result; an unreachable host
 /// prints one line and no block. The dates and the text of the connection error are the system's.
 #[test]
@@ -526,7 +557,9 @@ fn a_failed_or_unreachable_host_prints_its_line_and_no_block() {
     assert_eq!(command, "h1 | FAILED | rc=1 | (stdout) ");
     assert!(
         json.starts_with("h1 | FAILED! => {\"changed\": true,\"cmd\": [\"false\"],\"delta\": \"0:")
-            && json.contains("\"msg\": \"non-zero return code\",\"rc\": 1,")
+            && json.contains(
+                "\"msg\": \"The command exited with a non-zero return code.\",\"rc\": 1,"
+            )
             && json.ends_with("\"stdout\": \"\",\"stdout_lines\": []}\n"),
         "{json}"
     );
@@ -560,8 +593,7 @@ fn the_callback_notices_wait_for_the_run(
     assert_eq!(out.status.code(), Some(code), "{args:?}");
     let mut expected = deprecations(&["-o"], between);
     if !loaded {
-        let plugin = "[DEPRECATION WARNING]: The oneline callback plugin is deprecated. This feature will be removed from ansible-core version 2.23.\n";
-        expected = expected.replace(plugin, "");
+        expected = expected.replace(&callback_notice("oneline"), "");
     }
     assert_eq!(text(&out.stderr), expected, "{args:?}");
 }

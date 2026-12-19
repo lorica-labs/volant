@@ -22,7 +22,7 @@ use crate::executor::run::async_job::{
     AgentLook, Look, Polled, announce_retry, async_dir, poll_job, polls, shown,
 };
 use crate::executor::run::channel::{AgentChannel, Relink};
-use crate::executor::run::output::TTY_KEY;
+use crate::executor::run::output::{TTY_KEY, shared_session};
 use crate::executor::run::retry::{Attempt, Retry, RetryLine, judge_attempt};
 
 /// What starting an action plugin reads besides the item it runs and the warnings it raises.
@@ -237,8 +237,8 @@ impl<C: AgentChannel, R: Relink<C>> Look for OwnedLook<'_, '_, C, R> {
 /// last attempt staged. `until` reads the result the sequence ended with, once `changed_when`
 /// and `failed_when` have judged it, which is the rule a module's retry follows. Measured on
 /// ansible-core 2.19.12: `retries: 3` with no `until` on a `copy` that succeeds is `attempts=1`,
-/// and `retries: 2` on one that fails prints `FAILED - RETRYING ... (2 retries left)` then
-/// `(1 retries left)` and fails with `"attempts": 2`.
+/// and `retries: 2` on one that fails prints `FAILED - RETRYING ... (1 retries left)` then
+/// `(0 retries left)` (ansible-core 2.22) and fails with `"attempts": 2`.
 ///
 /// With no `retry`, one attempt, and the result comes back unjudged, the way the plugin path
 /// has always handed it to the reporting loop. `Ok(None)` is a run stopped while it waited
@@ -401,6 +401,7 @@ pub(in crate::executor) fn protocol_task(
     if short_name(&task.module) == "raw" {
         args.insert(TTY_KEY.into(), Value::Bool(true));
     }
+    shared_session(&mut args, &item.vars);
     // What the reference's `async_status` action plugin adds, whatever the task wrote there.
     if short_name(&task.module) == "async_status" {
         args.insert("_async_dir".into(), Value::from(async_dir(&item.vars)));

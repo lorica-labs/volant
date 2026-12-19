@@ -12,17 +12,17 @@ use super::{
 };
 use crate::stats::Outcome;
 
-use super::recap_json::{ansible_json, ansible_json_indented};
+/// The key of a result hidden because its `no_log`, a template, was never rendered: the item's
+/// label is then `None`, and [`CENSORED_ITEM`] when the value is false.
+pub(crate) const UNREAD: &str = "_volant_no_log_unread";
 
 /// What the reference's callback shows of a `no_log` result: [`CENSORED`] and the keys its
-/// `_PRESERVE` keeps (`attempts`, `changed`, `retries`), `changed` present unless a skipped result had none.
+/// `_PRESERVE` keeps (`attempts`, `changed`, `retries`): ansible-core 2.22 exports `changed` on
+/// every result, a skipped `meta` included.
 pub(super) fn censored_body(result: &TaskResult) -> crate::value::Map<String, crate::value::Value> {
     let mut body = crate::value::Map::new();
     body.insert("censored".into(), crate::value::json!(CENSORED));
-    // A skipped `meta` carries no `changed` and the reference shows none for it.
-    if result.0.contains_key("changed") || !result.skipped() {
-        body.insert("changed".into(), crate::value::json!(result.changed()));
-    }
+    body.insert("changed".into(), crate::value::json!(result.changed()));
     for key in ["attempts", "retries"] {
         if let Some(value) = result.0.get(key) {
             body.insert(key.into(), value.clone());
@@ -57,7 +57,7 @@ impl Renderer {
             .filter(|_| self.minimal.is_some());
         body.retain(|k, _| !k.starts_with("_ansible_") && !k.starts_with("_volant_"));
         if let Some(items) = items.filter(|_| !censored) {
-            body.insert("results".into(), items.clone());
+            body.insert("results".into(), super::json_doc::callback_items(items));
         }
         // The reference's callback never shows `failed` or `skipped`: its `TaskResult` drops both
         // (`_IGNORE` in `executor/task_result.py`, 2.19.12) from every result it hands over, a loop
@@ -65,6 +65,9 @@ impl Renderer {
         // validate and a failed `lineinfile`, which also show no `invocation` and no `diff`: its
         // `_dump_results` keeps those two from `-vvv` on, read off the source and not measured.
         if !censored {
+            // ansible-core 2.22 exports `changed` on every result, false when nothing set it.
+            body.entry("changed".into())
+                .or_insert(crate::value::Value::Bool(false));
             body.swap_remove("failed");
             body.swap_remove("skipped");
             if self.verbosity < 3 {
@@ -222,7 +225,13 @@ impl Renderer {
             return;
         }
         let label = if censored {
-            label.map(|_| CENSORED_ITEM)
+            label.map(|_| {
+                if result.0.get(UNREAD) == Some(&true.into()) {
+                    "None"
+                } else {
+                    CENSORED_ITEM
+                }
+            })
         } else {
             label
         };
@@ -377,72 +386,6 @@ impl Renderer {
         body: crate::value::Map<String, crate::value::Value>,
     ) -> String {
         self.dump_result(body, false, Some(4))
-    }
-
-    /// `_dump_results` of ansible-core 2.19.12, for a body already cleaned: JSON with sorted keys,
-    /// or with `result_format = yaml` a line break and the YAML dump indented by four
-    /// (`textwrap.indent`). The indent is four for a result carrying [`VERBOSE_ALWAYS`]
-    /// (`verbose_always`), from `-vvv` on, for YAML unless `pretty_results` says otherwise, and
-    /// when `pretty_results` is on; `pretty_results` off takes it away whatever asked for it. With
-    /// YAML and `pretty_results` not off, `stdout_lines` and `stderr_lines` are written
-    /// `<omitted>` beside their text and a block of text is cleaned to keep its block form. The
-    /// trailing line break is the line's own.
-    pub(super) fn dump_result(
-        &self,
-        mut body: crate::value::Map<String, crate::value::Value>,
-        verbose_always: bool,
-        indent: Option<usize>,
-    ) -> String {
-        let indent = match self.pretty {
-            Some(false) => None,
-            pretty => indent.or_else(|| {
-                (verbose_always
-                    || (pretty.is_none() && self.yaml)
-                    || pretty == Some(true)
-                    || self.verbosity > 2)
-                    .then_some(4)
-            }),
-        };
-        if !self.yaml {
-            let body = crate::value::Value::from(body);
-            return match indent {
-                Some(_) => ansible_json_indented(&body, 0),
-                None => ansible_json(&body),
-            };
-        }
-        let lossy = self.pretty != Some(false);
-        if lossy {
-            for (text, lines) in [("stdout", "stdout_lines"), ("stderr", "stderr_lines")] {
-                if body.contains_key(text) && body.contains_key(lines) {
-                    body.insert(lines.into(), "<omitted>".into());
-                }
-            }
-        }
-        let dumped =
-            crate::template::callback_yaml(&crate::value::Value::from(body), indent, lossy);
-        let mut out = String::from("\n");
-        // `str.splitlines(keepends=True)`'s boundaries; a line of whitespace only gets no prefix.
-        let breaks = |c: char| {
-            matches!(
-                c,
-                '\n' | '\r'
-                    | '\x0b'
-                    | '\x0c'
-                    | '\x1c'
-                    | '\x1d'
-                    | '\x1e'
-                    | '\u{85}'
-                    | '\u{2028}'
-                    | '\u{2029}'
-            )
-        };
-        for line in dumped.split_inclusive(breaks) {
-            if !line.trim().is_empty() {
-                out.push_str("    ");
-            }
-            out.push_str(line);
-        }
-        out.strip_suffix('\n').map(str::to_string).unwrap_or(out)
     }
 }
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: b58e7a1d1b65
+sourceHash: e4598b2a9892
 title: Exécution des plays
 description: Dans quel ordre les hôtes et les tâches s'exécutent, comment les stratégies, les lots serial, le débogueur, les tâches async et les invites changent cet ordre, et quand une exécution s'arrête.
 ---
@@ -7,7 +7,7 @@ description: Dans quel ordre les hôtes et les tâches s'exécutent, comment les
 import { Aside } from '@astrojs/starlight/components';
 import HostTimeline from '../../../../../components/HostTimeline.astro';
 
-Cette page répond à une question : dans quel ordre vos hôtes et vos tâches s'exécutent-ils, et qu'est-ce qui change cet ordre ? Elle couvre la stratégie `linear` par défaut, les lots `serial`, les autres stratégies, le débogueur, les tâches async et les invites. [Mots-clés](/fr/docs/reference/keywords/) dit quels mots-clés cette version accepte. Là où Volant se comporte autrement qu'ansible-core 2.19.12, la dernière section le dit.
+Cette page répond à une question : dans quel ordre vos hôtes et vos tâches s'exécutent-ils, et qu'est-ce qui change cet ordre ? Elle couvre la stratégie `linear` par défaut, les lots `serial`, les autres stratégies, le débogueur, les tâches async et les invites. [Mots-clés](/fr/docs/reference/keywords/) dit quels mots-clés cette version accepte. Là où Volant se comporte autrement qu'ansible-core 2.22.1, la dernière section le dit.
 
 ## Les hôtes avancent ensemble
 
@@ -58,7 +58,7 @@ Sous ces deux stratégies, comme dans ansible-core, `max_fail_percentage`, `any_
 Le `timeout` d'un play est le `timeout` par défaut de ses tâches. `timeout`, `async`, `poll` et les booléens `become`, `no_log`, `run_once`, `any_errors_fatal`, `ignore_unreachable` et `delegate_facts` peuvent être des modèles. Chaque hôte les rend quand sa tâche s'exécute, comme pour `throttle`. Deux d'entre eux se lisent autrement :
 
 - Un modèle `run_once` est rendu pour chaque hôte du lot à tour de rôle. Le premier hôte pour lequel il est vrai exécute la tâche. Un modèle qui répond différemment dans le lot met fin à l'exécution avec le code 4. Sous `free` et `host_pinned`, le modèle est ignoré, sans l'avertissement qu'un `run_once` littéral déclenche.
-- Un modèle `any_errors_fatal` compte comme vrai quel que soit son rendu, comme dans ansible-core.
+- Un modèle `any_errors_fatal` est lu pour le premier hôte du lot, et sa valeur décide pour tous les hôtes. S'il donne autre chose sur un autre hôte, un avertissement s'affiche. Un texte comme `'no'` compte comme vrai, et un modèle qui ne peut pas être rendu termine l'exécution avec le code 1. Tout cela est comme dans ansible-core 2.22.
 
 Voir la [référence des mots-clés](/fr/docs/reference/keywords/).
 

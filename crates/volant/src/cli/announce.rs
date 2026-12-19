@@ -62,25 +62,6 @@ pub(super) fn announce(out: &mut Renderer, run: Option<&PlaybookArgs>) {
 /// What the pinned community.general (13.4.0) says of its `yaml` callback, which `yaml` routes to.
 const YAML_REMOVED: &str = "The 'community.general.yaml' callback plugin has been removed. The plugin has been superseded by the option `result_format=yaml` in callback plugin ansible.builtin.default from ansible-core 2.13 onwards. This feature was removed from collection 'community.general' version 12.0.0.";
 
-/// The `result_format` and `pretty_results` options of `default` and `minimal`, the first checked
-/// against its choices when the callback loads: `Err` is the exit code of a value it refuses,
-/// already said. An empty value is not a choice either (measured: exit 5).
-fn result_format(config: &Config, stdout: StdoutCallback, out: &mut Renderer) -> Result<(), i32> {
-    let yaml = match config.callback_result_format.as_deref() {
-        None | Some("json") => false,
-        Some("yaml") => true,
-        Some(other) => {
-            eprintln!(
-                "[ERROR]: Invalid value '{other}' for config 'result_format' for '{}' callback plugin. Valid values are: json, yaml",
-                stdout.name()
-            );
-            return Err(5);
-        }
-    };
-    out.set_result_format(yaml, config.callbacks.pretty_results);
-    Ok(())
-}
-
 /// The callback `name` enables beside the stdout one, when this engine prints it: `tree` writes its
 /// files through the renderer and returns nothing, `timer` and `profile_tasks` load from
 /// ansible.posix when the controller has that collection. `None` for any other name.
@@ -157,6 +138,16 @@ fn enabled_callbacks(config: &Config, out: &mut Renderer) -> Result<Vec<String>,
     Ok(python)
 }
 
+/// The notice of the deprecated stdout callback `name`, as ansible-core 2.22.1 words it, with
+/// where the setting that chose it was read; `None` for a command-line option.
+pub(super) fn deprecated_callback(name: &str, origin: Option<(String, Option<String>)>) {
+    let (origin, quoted) = origin.unwrap_or_else(|| ("<unknown>".into(), Some(name.into())));
+    let quoted = quoted.map_or_else(String::new, |q| format!("\n\n{q}"));
+    playbook::print_deprecation(&format!(
+        "{name} has been deprecated. Use another callback plugin, or vendor and/or move the {name} callback to a collection. This feature will be removed from ansible-core version 2.23.\nOrigin: {origin}{quoted}"
+    ));
+}
+
 /// Loads the run's callbacks, before the first playbook: the stdout one from `stdout_callback`,
 /// the enabled ones from `callbacks_enabled`, as ansible-core 2.19.12's `load_callbacks` does.
 /// `Err(code)` ends the run: a stdout callback this engine does not have, or a `result_format`
@@ -228,20 +219,15 @@ pub(super) fn load_callbacks(
         return Ok(());
     };
     if matches!(stdout, StdoutCallback::Default | StdoutCallback::Minimal) {
-        result_format(config, stdout, out)?;
+        super::result_format::set(config, stdout, out)?;
     }
     out.set_stdout_callback(stdout);
     if let Some(indent) = config.callbacks.json_indent {
         out.set_json_indent(indent);
     }
     // The ad hoc command prints the notice once its pattern is resolved.
-    if adhoc.is_none()
-        && let Some(release) = stdout.removed_in()
-    {
-        playbook::print_deprecation_line(&format!(
-            "The {} callback plugin is deprecated. This feature will be removed from ansible-core version {release}.",
-            stdout.name()
-        ));
+    if adhoc.is_none() && stdout.removed_in().is_some() {
+        deprecated_callback(stdout.name(), crate::config::run().stdout_origin);
     }
     let kind = if stdout == StdoutCallback::Tree {
         "aggregate"

@@ -1,5 +1,5 @@
 ---
-sourceHash: 7dfe5b3c3760
+sourceHash: 6b762320b6bb
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -117,11 +117,15 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
-  Imprime las líneas `skipping:`. Con `False` desaparecen, igual que el banner de una tarea que todos los hosts omitieron: un banner espera a la primera línea de su tarea que se muestra. El resumen sigue contando las tareas omitidas. Como en Ansible, `y`, `yes`, `on`, `true`, `t` y `1` valen verdadero en cualquier caso, y cualquier otra palabra falso.
+  Imprime las líneas `skipping:`. Con `False` desaparecen, igual que el banner de una tarea que todos los hosts omitieron: un banner espera a la primera línea de su tarea que se muestra. El resumen sigue contando las tareas omitidas. Como en Ansible, `y`, `yes`, `on`, `true`, `t` y `1` valen verdadero en cualquier caso, y cualquier otra palabra falso. La variable extra `ansible_display_skipped_hosts` (`-e`) tiene prioridad sobre ambos; definida en cualquier otro sitio, no hace nada.
 </Option>
 
 <Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
   Imprime las líneas `ok:`. Con `False` desaparecen, igual que el banner de una tarea cuyos hosts respondieron todos `ok`. Las líneas `changed:`, `failed:` e `included:` se quedan. Se lee igual que `display_skipped_hosts`.
+</Option>
+
+<Option name="display_included_hosts" id="defaults-display-included-hosts" default="true" env="ANSIBLE_DISPLAY_INCLUDED_HOSTS">
+  Imprime las líneas `included:`. Con `False` desaparecen, y el banner del include se queda. Se lee igual que `display_skipped_hosts`.
 </Option>
 
 <Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
@@ -141,7 +145,11 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
-  Qué eventos muestran un traceback, como lista separada por comas. Con `error` o `always`, un plugin de acción de Python que falla y reúne errores, como `gather_facts` con sus módulos de facts, muestra su traceback y los de sus módulos, y lo registra como `exception`. Cualquier otro fallo conserva `(traceback unavailable)`.
+  Qué eventos muestran un traceback, como lista separada por comas de `error`, `warning`, `deprecated`, `always` y `never`. Un aviso o una deprecación que envía un módulo de Python se muestra con el traceback del módulo. Con `error` o `always`, un plugin de acción de Python que falla y reúne errores, como `gather_facts` con sus módulos de facts, muestra su traceback y los de sus módulos, y lo registra como `exception`. Cualquier otro fallo conserva `(traceback unavailable)`.
+</Option>
+
+<Option name="inject_invocation" id="defaults-inject-invocation" default="false" env="ANSIBLE_INJECT_INVOCATION">
+  Añade `invocation`, los argumentos que recibió el módulo, a cada resultado de módulo, como ansible-core 2.21 y posteriores. La variable de host `ansible_inject_invocation` lo fija para un host. Mientras está activo, un módulo con versión nativa ejecuta su módulo de Python, que presenta los argumentos de la misma forma.
 </Option>
 
 <Option name="deprecation_warnings" id="defaults-deprecation-warnings" default="true" env="ANSIBLE_DEPRECATION_WARNINGS">
@@ -165,7 +173,7 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="plugin_filters_cfg" id="defaults-plugin-filters-cfg" default="unset">
-  Un archivo YAML cuyo `module_rejectlist` nombra los módulos que no se pueden usar, relativo al archivo de configuración. Una tarea que nombra uno detiene el playbook antes de empezar, en esa tarea, con `couldn't resolve module/action`, como un módulo mal escrito. Solo se rechaza el nombre tal como lo escribe la lista: `copy` en la lista deja usable `ansible.builtin.copy`. ansible-core 2.19.12 no lee ninguna variable de entorno para esta opción.
+  Un archivo YAML cuyo `module_rejectlist` nombra los módulos que no se pueden usar, relativo al archivo de configuración. Una tarea que nombra uno detiene el playbook antes de empezar, en esa tarea, con `couldn't resolve module/action`, como un módulo mal escrito. Solo se rechaza el nombre tal como lo escribe la lista: `copy` en la lista deja usable `ansible.builtin.copy`. ansible-core 2.22.1 no lee ninguna variable de entorno para esta opción.
 </Option>
 
 <Option name="private_role_vars" id="defaults-private-role-vars" default="unset" env="ANSIBLE_PRIVATE_ROLE_VARS">
@@ -193,7 +201,7 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
-  Desactivado, los datos recopilados solo están bajo `ansible_facts`. La forma `ansible_os_family` deja de ser una variable; `ansible_local` sigue siéndolo, y `set_fact` sigue escribiendo los nombres que se le dan.
+  Desactivado, los datos recopilados solo están bajo `ansible_facts`. La forma `ansible_os_family` deja de ser una variable; `ansible_local` sigue siéndolo, y `set_fact` sigue escribiendo los nombres que se le dan. Con el valor por defecto, una plantilla que lee un dato por su nombre de primer nivel muestra el aviso de obsolescencia de ansible-core 2.22 donde está escrito el valor; fijar la opción, con cualquiera de los dos valores, lo silencia.
 </Option>
 
 <Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">
@@ -233,7 +241,7 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="stdout_callback" id="defaults-stdout-callback" default="default" env="ANSIBLE_STDOUT_CALLBACK">
-  El callback que imprime la ejecución. `default` imprime los banners, una línea por resultado y el recap. `minimal` imprime cada resultado como lo hace el comando ad hoc, `host | CHANGED | rc=0 >>` y la salida para un comando, y si no `host | SUCCESS => ` y el resultado en JSON, sin banner, sin recap y sin línea por elemento de bucle. `oneline` imprime los mismos resultados en una línea cada uno; ansible-core 2.19.12 lo marca como obsoleto y Volant imprime su aviso una vez en la salida de error estándar. `tree` no imprime nada en la salida estándar. Los nombres con `ansible.builtin.` también funcionan. `yaml` detiene la ejecución con código de salida 1 y el error que community.general imprime desde 12.0.0, que eliminó ese plugin: `callback_result_format = yaml` lo sustituye. `json` y `ansible.posix.json` no imprimen nada durante la ejecución y después la ejecución entera como un único documento JSON: cada play y cada tarea con sus tiempos, id y ruta, el resultado de cada host tal como lo devolvió la tarea con su `action`, el recap por host y los datos de `set_stats` cuando `show_custom_stats` está activado. Los caracteres fuera de ASCII se escriben como `\uXXXX`. Cualquier otro nombre, como `community.general.unixy`, se carga mediante el ansible-core del controlador; uno que no encuentra detiene la ejecución antes del primer play con `[ERROR]: Could not load '<name>' callback plugin.` y código de salida 1.
+  El callback que imprime la ejecución. `default` imprime los banners, una línea por resultado y el recap. `minimal` imprime cada resultado como lo hace el comando ad hoc, `host | CHANGED | rc=0 >>` y la salida para un comando, y si no `host | SUCCESS => ` y el resultado en JSON, sin banner, sin recap y sin línea por elemento de bucle. `oneline` imprime los mismos resultados en una línea cada uno; ansible-core 2.22.1 lo marca como obsoleto y Volant imprime su aviso una vez en la salida de error estándar. `tree` no imprime nada en la salida estándar. Los nombres con `ansible.builtin.` también funcionan. `yaml` detiene la ejecución con código de salida 1 y el error que community.general imprime desde 12.0.0, que eliminó ese plugin: `callback_result_format = yaml` lo sustituye. `json` y `ansible.posix.json` no imprimen nada durante la ejecución y después la ejecución entera como un único documento JSON: cada play y cada tarea con sus tiempos, id y ruta, el resultado de cada host tal como lo devolvió la tarea con su `action`, el recap por host y los datos de `set_stats` cuando `show_custom_stats` está activado. Los caracteres fuera de ASCII se escriben como `\uXXXX`. Cualquier otro nombre, como `community.general.unixy`, se carga mediante el ansible-core del controlador; uno que no encuentra detiene la ejecución antes del primer play con `[ERROR]: Could not load '<name>' callback plugin.` y código de salida 1.
 </Option>
 
 <Option name="callback_result_format" id="defaults-callback-result-format" default="json" env="ANSIBLE_CALLBACK_RESULT_FORMAT">
@@ -242,6 +250,14 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 
 <Option name="callback_format_pretty" id="defaults-callback-format-pretty" env="ANSIBLE_CALLBACK_FORMAT_PRETTY">
   El `pretty_results` de `default` y `minimal`. Sin definir, un resultado JSON solo se sangra para un `debug`, un `assert` y desde `-vvv`, y un resultado YAML es legible. Activado, cada resultado se sangra cuatro espacios. Desactivado, ninguno, ni siquiera un `debug`. El YAML legible escribe `stdout_lines` y `stderr_lines` como `<omitted>` junto a su texto, anida con cuatro espacios y quita los espacios y tabuladores finales de un bloque de texto para que siga siendo un bloque; el YAML no legible deja cada valor tal cual y anida con dos. Una palabra que no es booleana cuenta como desactivado.
+</Option>
+
+<Option name="callback_result_indentation" id="defaults-callback-result-indentation" default="4" env="ANSIBLE_CALLBACK_RESULT_INDENTATION">
+  Los espacios de un nivel en un resultado sangrado de `default`, para JSON y YAML. YAML anida con este número de 2 a 9 y con dos en los demás casos. `minimal` usa siempre cuatro para JSON y YAML. Un valor que no es un entero detiene la ejecución antes del primer play con el código de salida 5.
+</Option>
+
+<Option name="callback_result_yaml_line_width" id="defaults-callback-result-yaml-line-width" default="default" env="ANSIBLE_CALLBACK_YAML_LINE_WIDTH">
+  Dónde cortan `default` y `minimal` una línea larga de YAML: `default` a las 80 columnas, `no-break` en ningún sitio, `terminal-width` al ancho de los banners. Cualquier otro valor detiene la ejecución antes del primer play con el código de salida 5.
 </Option>
 
 <Option name="json_indent" id="defaults-json-indent" default="4" env="ANSIBLE_JSON_INDENT">
@@ -305,7 +321,7 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
-  Qué ocurre cuando el `requires_ansible` de una colección excluye el ansible-core con el que se ejecuta Volant: `warning`, `ignore` o `error`. Con `error`, un play que nombra uno de sus módulos termina con el código 1 antes de empezar, y un archivo incluido que nombra uno hace fallar la inclusión. Sus roles no se encuentran, como en Ansible. Con `warning`, un rol de esa colección se ejecuta sin la advertencia que ansible-core muestra para él.
+  Qué ocurre cuando el `requires_ansible` de una colección excluye el ansible-core con el que se ejecuta Volant: `warning`, `ignore` o `error`. Con `error`, un play que nombra uno de sus módulos termina con el código 1 antes de empezar, y un archivo incluido que nombra uno hace fallar la inclusión. Sus roles no se encuentran, como en Ansible. Con `warning`, un rol de esa colección se ejecuta sin la advertencia que ansible-core muestra para él. Salvo con `ignore`, `volant galaxy collection install` y `download` descartan una versión cuyo `requires_ansible` excluye el ansible-core en uso, como ansible-galaxy 2.22.
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">
@@ -334,6 +350,10 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 
 <Option name="no_target_syslog" id="defaults-no-target-syslog" default="false" env="ANSIBLE_NO_TARGET_SYSLOG">
   Ejecuta cada módulo como lo hace `no_log` para el registro del sistema, de modo que ninguno escribe allí sus argumentos. `ansible_no_target_syslog` lo sustituye.
+</Option>
+
+<Option name="worker_session_isolation" id="defaults-worker-session-isolation" default="true" env="ANSIBLE_WORKER_SESSION_ISOLATION">
+  Ejecuta cada comando en una sesión propia, de modo que una tarea en el controlador no puede abrir su terminal a través de `/dev/tty`. Con `false`, un comando conserva la sesión desde la que se inició. `ansible_worker_session_isolation` lo sustituye, para una tarea, un bloque, un play, un rol o un host.
 </Option>
 
 ## [diff]
@@ -376,10 +396,28 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
   Hace que `volant inventory` mantenga cada variable donde se define, como hace `--export`. `--export` lo activa para una ejecución; nada lo desactiva desde la línea de comandos, como en `ansible-inventory`. Consulta [el comando inventory](/es/docs/reference/cli/inventory/).
 </Option>
 
+## [inventory_plugins]
+
+<Option name="use_extra_vars" id="inventory-plugins-use-extra-vars" default="false" env="ANSIBLE_INVENTORY_USE_EXTRA_VARS">
+  Si los plugins de inventario que tienen la opción `use_extra_vars` leen las variables de `-e`, para una fuente que no la define.
+</Option>
+
+## [inventory_plugin_generator]
+
+<Option name="use_extra_vars" id="inventory-plugin-generator-use-extra-vars" env="ANSIBLE_GENERATOR_USE_EXTRA_VARS">
+  Lo mismo solo para `generator`, que lee este ajuste antes que el de `[inventory_plugins]`.
+</Option>
+
 ## [inventory_plugin_script]
 
 <Option name="always_show_stderr" id="inventory-plugin-script-always-show-stderr" default="true" env="ANSIBLE_INVENTORY_PLUGIN_SCRIPT_STDERR">
   Muestra como línea `[ERROR]:` lo que un script de inventario que terminó bien escribió en la salida de error. Con `false`, solo se muestra la salida de error de un script que falla.
+</Option>
+
+## [jsonfile_cache]
+
+<Option name="persist_metadata" id="jsonfile-cache-persist-metadata" default="true" env="ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA">
+  Si la caché de facts `jsonfile` guarda dónde se escribió cada valor y si se confía en él como plantilla. Con `false`, cada archivo se llama `<prefix><host>` y solo contiene los facts. Consulta [La caché de facts](/es/docs/hosts/inventories/#la-caché-de-facts).
 </Option>
 
 ## [privilege_escalation]
@@ -434,9 +472,9 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 
 Estos ajustes de ansible-core no cambian nada aquí.
 
-- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` y `[jinja2] dont_type_filters` están obsoletos y no hacen nada. Volant avisa igual que ansible-core cuando están definidos, y también de los demás ajustes que ansible-core marca como obsoletos: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed`, `[persistent_connection] ansible_connection_path`, `[selinux] libvirt_lxc_noseclabel`, `[paramiko_connection] host_key_auto_add`, `[paramiko_connection] look_for_keys`, y sus variables de entorno.
-- `action_warnings` y `system_warnings`: ansible-core 2.19.12 mostró los mismos avisos de módulos y de inventario con ellos desactivados.
-- `allow_embedded_templates`, `invalid_task_attribute_failed` y `playbook_vars_root`: ansible-core 2.19.12 dio el mismo resultado al cambiarlos, con una plantilla dentro de una cadena, una palabra clave de play desconocida y un playbook importado.
+- `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` y `[jinja2] dont_type_filters` están obsoletos y no hacen nada. Volant avisa igual que ansible-core cuando están definidos, y también de los demás ajustes que ansible-core marca como obsoletos: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed` y sus variables de entorno.
+- `action_warnings` y `system_warnings`: ansible-core 2.22.1 mostró los mismos avisos de módulos y de inventario con ellos desactivados.
+- `allow_embedded_templates`, `invalid_task_attribute_failed` y `playbook_vars_root`: ansible-core 2.22.1 dio el mismo resultado al cambiarlos, con una plantilla dentro de una cadena, una palabra clave de play desconocida y un playbook importado.
 - `agnostic_become_prompt` cambia el texto de la petición de contraseña de `sudo`, y Volant define la suya.
 - `log_filter` filtra loggers de Python, y el controlador no tiene ninguno.
 - `become_plugins` indica un directorio de plugins become. Volant solo ejecuta los métodos que conoce.

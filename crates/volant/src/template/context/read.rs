@@ -258,6 +258,14 @@ impl Context {
         value
     }
 
+    /// Whether `key` is answered by a fact injected at the top level: `ansible_facts` and
+    /// `ansible_local` are not, and an inventory-wide value of the name answers first.
+    pub(super) fn injected_fact(&self, key: &str) -> bool {
+        !matches!(key, "ansible_facts" | "ansible_local")
+            && self.facts.as_ref().is_some_and(|f| f.get(key).is_some())
+            && self.shared.as_ref().is_none_or(|s| s.get(key).is_none())
+    }
+
     pub(super) fn read(self: &Arc<Self>, key: &str) -> Option<(minijinja::Value, bool)> {
         // A map that carries a `hostvars` key of its own - a fixture, a recorded scope -
         // keeps being read from the map when no view came with it, so the two sources never
@@ -279,6 +287,9 @@ impl Context {
         // or `-e` can set. This one is answered only when a template reads it.
         if key == PLAYBOOK_PYTHON {
             return playbook_python();
+        }
+        if key == crate::template::TASK_KEY {
+            return Some((super::CurrentTask::value(self.vars.get(key)), true));
         }
         // Before the host's own map, never after: these are the inventory-wide values, and
         // they used to be merged into that map last, so they beat a fact of the same name.

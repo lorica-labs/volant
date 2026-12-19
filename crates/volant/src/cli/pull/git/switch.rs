@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use super::{Failure, Git, REMOTE, failure};
+use crate::transport::trace::shell_quote;
 
 impl Git {
     pub(super) fn branches(&self, dest: &Path) -> Result<Vec<String>, Failure> {
@@ -52,7 +53,15 @@ impl Git {
         let first = first.replacen(&format!("refs/remotes/{REMOTE}"), "", 1);
         let last = first.split(' ').next_back().unwrap_or_default();
         let name = last.splitn(3, '/').last().unwrap_or_default();
-        Ok(Some(name.trim_end_matches('\n').to_string()))
+        let name = name.trim_end_matches('\n');
+        if name.starts_with('-') {
+            let msg = format!(
+                "Invalid branch name ({name}) from {} in {REMOTE}",
+                file.display()
+            );
+            return Err(failure(&[("msg", msg.into())]));
+        }
+        Ok(Some(name.to_string()))
     }
 
     pub(super) fn is_local_branch(&self, dest: &Path, branch: &str) -> Result<bool, Failure> {
@@ -66,30 +75,38 @@ impl Git {
         dest: &Path,
         version: &str,
         shallow: bool,
+        force: bool,
     ) -> Result<(), Failure> {
         let words: Vec<String>;
         let mut what = format!("Failed to checkout {version}");
         if version == "HEAD" {
             let branch = self.head_branch(dest)?.unwrap_or_else(|| "None".into());
-            self.checkout_branch(dest, &branch)?;
+            self.checkout_branch(dest, &branch, &format!("{branch} HEAD"))?;
             what = format!("Failed to checkout branch {branch}");
             words = vec![
                 "reset".into(),
                 "--hard".into(),
-                format!("{REMOTE}/{branch}"),
-                "--".into(),
+                shell_quote(&format!("{REMOTE}/{branch}")),
             ];
         } else if self.is_remote_branch(dest, REMOTE, version)? {
             if shallow && !self.is_local_branch(dest, version)? {
                 self.fetch_branch(dest, version)?;
             }
             if self.is_local_branch(dest, version)? {
-                self.checkout_branch(dest, version)?;
-                words = vec![
-                    "reset".into(),
-                    "--hard".into(),
-                    format!("{REMOTE}/{version}"),
-                ];
+                let said = self.checkout_branch(dest, version, &format!("version {version}"))?;
+                let upstream = format!("{REMOTE}/{version}");
+                if !force && (said.contains("ahead") || said.contains("diverged")) {
+                    let msg = format!(
+                        "Unable to advance to {upstream} because local commits will be lost. \
+                         Use `force: yes` to overwrite local commits."
+                    );
+                    return Err(failure(&[("msg", msg.into())]));
+                }
+                words = if force {
+                    vec!["reset".into(), "--hard".into(), upstream]
+                } else {
+                    vec!["merge".into(), "--ff-only".into(), upstream]
+                };
             } else {
                 words = vec![
                     "checkout".into(),
@@ -106,7 +123,7 @@ impl Git {
         let ran = self.run(&args, Some(dest));
         if ran.rc != 0 {
             return Err(failure(&[
-                ("cmd", self.line(&args).into()),
+                ("cmd", self.words(&args).into()),
                 ("msg", what.into()),
                 ("rc", ran.rc.into()),
                 ("stderr", ran.err.into()),
@@ -116,17 +133,19 @@ impl Git {
         Ok(())
     }
 
-    pub(super) fn checkout_branch(&self, dest: &Path, branch: &str) -> Result<(), Failure> {
+    /// Returns what git said on its standard output: whether the branch is ahead of its remote's.
+    /// `named` is the branch as the failure names it.
+    fn checkout_branch(&self, dest: &Path, branch: &str, named: &str) -> Result<String, Failure> {
         let ran = self.run(&["checkout", "--force", branch], Some(dest));
         if ran.rc != 0 {
             return Err(failure(&[
-                ("msg", format!("Failed to checkout branch {branch}").into()),
+                ("msg", format!("Failed to checkout branch {named}").into()),
                 ("rc", ran.rc.into()),
                 ("stderr", ran.err.into()),
                 ("stdout", ran.out.into()),
             ]));
         }
-        Ok(())
+        Ok(ran.out)
     }
 
     /// `set_remote_branch`: a shallow clone has only its own branch, so another is fetched first.

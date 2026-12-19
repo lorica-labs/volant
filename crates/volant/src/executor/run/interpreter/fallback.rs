@@ -145,6 +145,19 @@ impl Found {
         self.interpreters(index).into_iter().next()
     }
 
+    /// A result's warning as it is shown. ansible-core's own code discovers the interpreter too, for
+    /// a module an action plugin names by its arguments: its warning comes back as it is
+    /// registered, and is shown like the one of [`Self::warn`], so the run says it once.
+    pub(in crate::executor) fn said(&self, text: &str, censored: bool) -> (String, bool) {
+        if text.starts_with("Host '")
+            && text.contains("' is using the discovered Python interpreter at '")
+            && text.ends_with("a different interpreter to be discovered.")
+        {
+            return (format!("{text} {DISCOVERY_HELP}"), false);
+        }
+        (text.to_string(), censored)
+    }
+
     /// The warnings a discovery on step `index` gives, each as shown and as registered: the
     /// probe's own first, then the usual one unless the list found nothing.
     pub(in crate::executor) fn warn(

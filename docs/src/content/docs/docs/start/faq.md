@@ -17,11 +17,11 @@ No. `volant` is one binary that carries the agents it uploads to your hosts. Whe
 
 ## What do my hosts need?
 
-Linux on x86_64 or arm64, an SSH server, and a Python 3 interpreter for the modules that run in Python. The host does not need ansible-core. `become` needs `sudo` or `su`. Volant uploads a small agent with the first task and caches it under `~/.ansible/tmp`. See [Installation](/docs/start/installation/).
+Linux on x86_64 or arm64, an SSH server, and Python 3.9 or newer for the modules that run in Python. The host does not need ansible-core. `become` needs `sudo` or `su`. Volant uploads a small agent with the first task and caches it under `~/.ansible/tmp`. See [Installation](/docs/start/installation/).
 
 ## Which Ansible does it behave like?
 
-ansible-core 2.19.12. Volant's tests replay recordings of ansible-core and compare the output byte for byte, so a playbook that behaves differently under Volant is a bug. [Decision record 0002](/docs/decisions/0002-ansible-core-2-19-as-reference/) explains the choice.
+ansible-core 2.22.1. Volant's tests replay recordings of ansible-core and compare the output byte for byte, so a playbook that behaves differently under Volant is a bug. [Decision record 0013](/docs/decisions/0013-ansible-core-2-22-as-reference/) explains the choice.
 
 ## How much faster is it?
 

@@ -39,7 +39,24 @@ An undefined variable or attribute is worded and chained as ansible-core words i
     - "'already up to date' not in migrate.stderr"
 ```
 
-A condition wrapped in `{{ }}` that renders to a string is evaluated once more as a condition, as ansible-core 2.19 does. With `healthy: "true"` in the play's `vars`, `when: "{{ healthy }}"` runs the task. This second evaluation never happens when the first render read a value from a managed host: the task fails with `Encountered untrusted template or expression.` instead. See [Values from hosts are never templated](#values-from-hosts-are-never-templated).
+An error the action raises before it has a result ends the task without reading `changed_when`, `failed_when` or `until`, as in ansible-core 2.22. A `copy` whose source is not there fails even with `failed_when: false`. Use `ignore_errors` or a `rescue` for such a task.
+
+A condition wrapped in `{{ }}` that renders to a string is evaluated once more as a condition, as ansible-core 2.22 does. With `healthy: "true"` in the play's `vars`, `when: "{{ healthy }}"` runs the task. This second evaluation never happens when the first render read a value from a managed host: the task fails with `Encountered untrusted template or expression.` instead. See [Values from hosts are never templated](#values-from-hosts-are-never-templated).
+
+## Registering parts of a result
+
+`register` takes a name for the whole result, or a mapping that gives each name an expression:
+
+```yaml
+- command: df --output=avail /srv
+  register:
+    free_kb: _task.result.stdout_lines[1] | int
+    checked_on: inventory_hostname
+```
+
+An expression has no braces and reads the task from `_task`. `_task.result` is the result, the last item's in a loop, and `_task.loop_result` is the result of the whole loop, with its `results` list. Conditions on the task read both the names and `_task`, as in `failed_when: free_kb < 1024`. In a loop, the `when` and the arguments of an item read what the item before it registered.
+
+An expression that cannot be evaluated fails the task. Its name is then undefined, and the other names are still registered.
 
 ## Variables that hold templates
 
@@ -69,7 +86,7 @@ A variable that reads `vars`, or calls `lookup` or `query`, is left as written a
 
 | Kind | Names |
 |---|---|
-| Filters | `default` / `d`, `bool`, `int`, `float`, `mandatory`, `ternary`, `combine`, `dict2items`, `items2dict`, `to_json`, `to_nice_json`, `from_json`, `to_yaml`, `to_nice_yaml`, `from_yaml`, `basename`, `dirname`, `split`, `regex_replace`, `regex_search`, `regex_findall`, `regex_escape`, `extract`, `b64encode`, `b64decode`, `comment`, `difference`, `intersect`, `union`, `flatten`, `to_uuid`, `type_debug`, `quote` |
+| Filters | `default` / `d`, `bool`, `int`, `float`, `mandatory`, `ternary`, `combine`, `dict2items`, `items2dict`, `to_json`, `to_nice_json`, `from_json`, `to_yaml`, `to_nice_yaml`, `from_yaml`, `basename`, `dirname`, `split`, `regex_replace`, `regex_search`, `regex_findall`, `regex_escape`, `extract`, `b64encode`, `b64decode`, `comment`, `difference`, `intersect`, `union`, `flatten`, `to_uuid`, `type_debug`, `quote`, `register_secret`, `mask_secrets` |
 | Tests | `truthy`, `falsy`, `match`, `search`, `regex`, `contains`, `changed` / `change`, `failed` / `failure`, `succeeded` / `success` / `successful`, `skipped` / `skip`, `version` (and `version_compare`) |
 | Lookups | `env`, `file`, `vars`, `varnames`, `pipe`, `first_found`, `fileglob`, `template`, `inventory_hostnames`, `unvault` (and the `query` and `q` call forms) |
 | Globals | `now`, `lipsum` |
@@ -77,13 +94,13 @@ A variable that reads `vars`, or calls `lookup` or `query`, is left as written a
 
 Every filter, test and lookup in this list also answers under its `ansible.builtin.*` name, so `{{ data | ansible.builtin.to_json }}` works. A filter, test or lookup that is not in this list runs in Python with ansible-core's own code, see [Filters, tests and lookups that need Python](#filters-tests-and-lookups-that-need-python). That includes the plugins of other collections.
 
-`first_found`, `fileglob` and `template` look for files along `ansible_search_path`. In a role's task that is the role's directory, the directory of the task's file, then the playbook's directory. Outside a role it is the playbook's directory. `role_path` is set in a role's task and is undefined outside one. `fileglob` tries a relative pattern under `files/` of each entry, then in the entry itself, and the first entry with a match wins. It returns files only, sorted, and a single match comes back as a string.
+`first_found`, `fileglob` and `template` look for files along `ansible_search_path`. In a role's task that is the role's directory, the directory of the task's file, then the playbook's directory. Outside a role it is the playbook's directory. `role_path` is set in a role's task and is undefined outside one. `first_found` tries each name in a subdirectory of each entry, then in the entry itself. The subdirectory is `vars/` in an `include_vars` task, `templates/` in a `template` task and `files/` elsewhere. `fileglob` tries a relative pattern under `files/` of each entry, then in the entry itself, and the first entry with a match wins. It returns files only, sorted, and a single match comes back as a string.
 
 `now()` gives the date and time on the controller, never on a managed host, and `lipsum()` gives random filler text. Their arguments and results are in the [Template language reference](/docs/reference/templates/#date-and-filler-text).
 
 ## Filters, tests and lookups that need Python
 
-Volant implements the common filters, tests and lookups itself, in Rust. Every other one that ansible-core 2.19.12 or a collection ships runs in a Python process on the controller, with the plugin's own code, so the result is the one ansible-core gives.
+Volant implements the common filters, tests and lookups itself, in Rust. Every other one that ansible-core 2.22.1 or a collection ships runs in a Python process on the controller, with the plugin's own code, so the result is the one ansible-core gives.
 
 A play that uses only the Rust ones never starts Python for templating. The Python process starts on the first call that needs it, or as the run starts when a loop uses a lookup that only ansible-core has, and then serves the rest of the run. Starting it takes about 0.55 s, paid once per run, measured with `hash`.
 

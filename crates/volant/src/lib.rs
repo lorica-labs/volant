@@ -56,6 +56,7 @@ pub(crate) mod python;
 pub(crate) mod render;
 pub(crate) mod roles;
 pub(crate) mod runtime;
+pub(crate) mod secrets;
 pub mod shadow;
 pub(crate) mod spawn;
 pub(crate) mod splitter;

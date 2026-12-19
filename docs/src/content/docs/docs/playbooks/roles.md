@@ -24,9 +24,9 @@ A role nobody can find stops the run with exit code 1, and the message lists eve
 
 ## Inside a role
 
-`defaults/` and `vars/` are read file first, then directory: `vars/main.yml` if it exists, otherwise every file of `vars/main/`, in name order. `tasks/`, `handlers/` and `meta/` take a single file and never a directory. On a role entry, `tasks_from`, `vars_from`, `defaults_from` and `handlers_from` pick a file other than `main`.
+`defaults/` and `vars/` are read file first, then directory: `vars/main.yml` if it exists, otherwise every file of `vars/main/`, in name order. `tasks/`, `handlers/` and `meta/` take a single file and never a directory. On `include_role` and `import_role`, `tasks_from`, `vars_from`, `defaults_from` and `handlers_from` pick a file other than `main`. On an entry of `roles:` or `dependencies:` they pick nothing, as in ansible-core 2.22: the role reads them as parameters.
 
-The name is a path under the matching directory, with or without its extension (`install`, `install.yml`, `sub/install`). A name that leaves that directory, such as `../../../x` or an absolute path outside it, stops the run with `Failed loading '...' for role (name) as it is not inside the expected role path`. Volant follows a symbolic link inside the directory wherever it points, as ansible-core does.
+The name is a path under the matching directory, with or without its extension (`install`, `install.yml`, `sub/install`). A name that leaves that directory, such as `../../../x` or an absolute path outside it, stops the run with `Failed loading ''...'' for role (name) as it is not inside the expected role path`. Volant follows a symbolic link inside the directory wherever it points, as ansible-core does.
 
 A role's `handlers/` directory is read with its tasks. At a flush, the role's handlers run before the play's own.
 
@@ -50,6 +50,8 @@ roles:
 The task carries the role's `short_description` after a dash, so `--list-tasks` shows `Validating arguments against arg spec 'main' - The spec role`. It is tagged `always`, so no `--tags` selection drops it.
 
 Checks run in Ansible's order and use its messages: a missing required argument, a type (`bytes`, `bits`, `json` and the rest), a value outside `choices`, then sub-options at any depth, each with its own `required`, `aliases`, `mutually_exclusive` and `required_*` rules. Arguments the spec does not name come last, in one message. A string given for a `dict` option is read as JSON or `key=value`; Volant does not evaluate it as a Python literal the way Ansible does.
+
+A play checks its own variables with `validate_argspec`, a technology preview added in ansible-core 2.20. `true` takes the spec entry named after the play, and a string names the entry. The entries are under `argument_specs` in a file beside the playbook, `site.meta.yml` for `site.yml`. The check runs after `Gathering Facts` and before `pre_tasks`, and `--list-tasks` does not show it. A missing file or entry stops the run with exit code 4 before the first play.
 
 ## Role variables
 
@@ -101,13 +103,13 @@ Three keywords of the `import_playbook` entry reach every play of the file:
 - `vars` are added to the variables of each imported play and win over the play's own.
 - `when` is put in front of the conditions of every task, role and block of each imported play, and in front of its fact gathering. It is not evaluated once for the whole import. A false condition still opens each play and still prints a skip for each task and host. Handlers are not conditional.
 
-The other keywords that ansible-core 2.19 accepts on the entry, such as `ignore_errors`, `become` and `environment`, do nothing there, and Volant ignores them the same way. Any other key is refused. A `tags` or a `when` that holds a template is refused too, because Volant has no variables when it loads the playbook.
+The other keywords that ansible-core 2.22 accepts on the entry, such as `ignore_errors`, `become` and `environment`, do nothing there, and Volant ignores them the same way. Any other key is refused. A `tags` or a `when` that holds a template is refused too, because Volant has no variables when it loads the playbook.
 
 ### Dynamic includes
 
 Of what the statement itself says, only its `vars:` travel into the included file. Those variables enter at the role-parameter level of the [precedence order](/docs/variables/precedence/), above facts and below `--extra-vars`, and they accumulate through nested includes. A value that reads a name not defined yet goes down as written and renders when a task below reads it, as in Ansible. The statement's own `tags` stop at the statement, and its `when` is evaluated for the statement alone.
 
-What the layers around the statement say does reach the included tasks: the play, the role entry that brought the file in, and the blocks around it. Their `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` and `vars` apply to every included task, and a task's own value wins over an inherited one. This is ansible-core 2.19's rule, which skips a dynamically loaded parent and asks the grandparent. An inherited `check_mode: true` is refused in the included file rather than dropped.
+What the layers around the statement say does reach the included tasks: the play, the role entry that brought the file in, and the blocks around it. Their `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` and `vars` apply to every included task, and a task's own value wins over an inherited one. This is ansible-core 2.22's rule, which skips a dynamically loaded parent and asks the grandparent. An inherited `check_mode: true` is refused in the included file rather than dropped.
 
 An included task lands in the block and section where the statement was written, so a failing include inside a block body is caught by that block's `rescue`.
 
@@ -140,7 +142,7 @@ With `public: true`, the `defaults` and `vars` of an `include_role` are visible 
 
 With `allow_duplicates: false`, the statement shows its `included:` line and runs nothing for a host that has already had an identical role brought in. Two statements are identical when they name the same role, the same files and the same `vars:`, and for a loop the same item under the same loop variable. `rolespec_validate: false` leaves out the argument-spec check. An earlier `import_role` or `include_role` of that role counts. A role of `roles:` does not, as in Ansible.
 
-Each option of the four statements, as read by Volant and by ansible-core 2.19.12:
+Each option of the four statements, as read by Volant and by ansible-core 2.22.1:
 
 | Statement | Option | Default | Volant |
 |---|---|---|---|

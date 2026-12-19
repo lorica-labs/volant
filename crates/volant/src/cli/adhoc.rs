@@ -190,12 +190,14 @@ impl Adhoc {
     /// The notices of the callbacks `-o` and `-t` load, which the reference prints when the run
     /// starts: after the warnings of the pattern, and for no run that ends before it.
     fn deprecate_callbacks(&self, out: &Renderer) {
-        for (shown, name) in [(out.is_oneline(), "oneline"), (self.tree.is_some(), "tree")] {
-            if shown {
-                playbook::print_deprecation_line(&format!(
-                    "The {name} callback plugin is deprecated. This feature will be removed from ansible-core version 2.23."
-                ));
-            }
+        let configured = (!self.one_line)
+            .then(|| crate::config::run().stdout_origin)
+            .flatten();
+        if out.is_oneline() {
+            super::announce::deprecated_callback("oneline", configured);
+        }
+        if self.tree.is_some() {
+            super::announce::deprecated_callback("tree", None);
         }
     }
 
@@ -263,12 +265,6 @@ impl Adhoc {
             .then(|| self.args.get("_raw_params").and_then(Value::as_str))
             .flatten()
             .filter(|_| self.args.len() == 1);
-        // Measured on ansible-core 2.19.12: an ad hoc `end_play` dies in the reference's own
-        // code, exit 250, behind a traceback this engine leaves out.
-        if meta == Some("end_play") {
-            let message = "Unexpected Exception, this is probably a bug: 0".to_string();
-            return Err(Refusal::plain(250, message));
-        }
         let (action, args) = match meta {
             Some(action) => (format!("{} {action}", self.module), Map::new()),
             None => (self.module.clone(), self.args.clone()),
@@ -303,21 +299,15 @@ impl Adhoc {
         Ok(parsed)
     }
 
-    /// The result an ad hoc include shows first: measured on ansible-core 2.19.12, `{"changed":
-    /// false, "include_args": {"name": "r"}}` for `include_role -a name=r`, and `include` naming
-    /// the file beside the other arguments for `include_tasks`.
+    /// The result an ad hoc include shows first: measured on ansible-core 2.22.1, `{"changed":
+    /// false}` for `include_role -a name=r` and `include_tasks` alike, which no longer report the
+    /// file and the arguments.
     pub(super) fn include_result(&self) -> Option<Map<String, Value>> {
-        let tasks = volant_protocol::modules::include_module(&self.module)?;
-        let mut args = self.args.clone();
-        let mut result = Map::from_iter([("changed".to_string(), Value::Bool(false))]);
-        if tasks {
-            let file = args
-                .swap_remove("_raw_params")
-                .or_else(|| args.swap_remove("file"));
-            result.insert("include".into(), file.unwrap_or(Value::Null));
-        }
-        result.insert("include_args".into(), Value::from(args));
-        Some(result)
+        volant_protocol::modules::include_module(&self.module)?;
+        Some(Map::from_iter([(
+            "changed".to_string(),
+            Value::Bool(false),
+        )]))
     }
 
     /// Whether `err` is the run's refusal of this task's module, a name nothing answers to.

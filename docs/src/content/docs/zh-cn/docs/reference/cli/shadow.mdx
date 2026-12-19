@@ -1,5 +1,5 @@
 ---
-sourceHash: 2b9b652f0234
+sourceHash: 124ae79cb287
 title: volant shadow
 description: 在不连接任何主机的情况下重放 ansible-playbook 记录的一次运行，看看 Volant 会有哪些不同的做法。
 ---
@@ -33,7 +33,7 @@ volant shadow status [--json] [--require-ready] [--ledger PATH]
 - 某个 playbook 或清单文件与记录中的不同（`site.yml changed since the recording`）；
 - 某个 `-e @文件` 参数指向的文件发生了变化。
 
-对 2.19 系列之外的 ansible-core 的记录，重放时会给出 `out-of-profile` 警告。被中断的运行留下的不完整记录，会重放到其最后一个完整行，主机也会在记录结束处停下。
+对 2.22 系列之外的 ansible-core 的记录，重放时会给出 `out-of-profile` 警告。被中断的运行留下的不完整记录，会重放到其最后一个完整行，主机也会在记录结束处停下。
 
 ## 重放会执行什么
 
@@ -87,7 +87,7 @@ judgment  local  site.yml:30  fails
 {"summary":{"compared":23,"hosts":2,"divergences":{"judgment":1},"not_compared":{"no_log":2},"arguments_not_compared":{"no_log":2,"not_recorded":8},"truncated":false}}
 ```
 
-`not_compared` 中的原因有 `after_flow`（该主机出现 `flow` 差异之后）、`no_log`（只比较状态）以及 `unknown: <原因>`（未知的循环元素）。`arguments_not_compared` 中的原因有 `no_log`、`not_recorded`（ansible-core 没有把 `invocation` 传给回调，例如 `debug`，或 ansible-core 2.21 对所有任务都是如此）`controller`（Volant 在控制端运行了该任务，没有发送任何内容）以及按参数计数的 `unknown: <原因>`。
+`not_compared` 中的原因有 `after_flow`（该主机出现 `flow` 差异之后）、`no_log`（只比较状态）以及 `unknown: <原因>`（未知的循环元素）。`arguments_not_compared` 中的原因有 `no_log`、`not_recorded`（ansible-core 没有把 `invocation` 传给回调，例如 `debug`，或者 ansible-core 2.21 及更高版本在未启用 `inject_invocation` 时记录的所有任务）、`controller`（Volant 在控制端运行了该任务，没有发送任何内容）以及按参数计数的 `unknown: <原因>`。
 
 ## 记录簿与结论
 

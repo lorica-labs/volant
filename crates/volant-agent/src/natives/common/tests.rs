@@ -10,24 +10,6 @@ use serde_json::json;
 use super::super::runtime::unbounded;
 use super::*;
 
-/// `heuristic_log_sanitize` answers as the reference's does (measured on 2.19.12), quirks included.
-#[test]
-fn credentials_are_masked_as_the_reference_masks_them() {
-    for (text, want) in [
-        ("https://u:secret@h/x", "https://u:********@h/x"),
-        ("user:pw@host:path", "user:********@host:path"),
-        ("a@b", "a@b"),
-        ("x://a:b@c/y://d:e@f", "x://a:********@c/y://d:********@f"),
-        ("ssh://git@host/r", "ssh:********@host/r"),
-        ("p:q@r@s", "p:q@r@s"),
-        ("http://u:p@h/@z", "http://u:********@z"),
-        ("\u{e9}:\u{fc}@x", "\u{e9}:\u{fc}@x"),
-        ("a:b@", "a:b@"),
-    ] {
-        assert_eq!(heuristic_log_sanitize(text), want, "{text}");
-    }
-}
-
 /// The program in a `Popen` error is printed as a Python bytes literal.
 #[test]
 fn a_program_name_is_printed_as_bytes() {

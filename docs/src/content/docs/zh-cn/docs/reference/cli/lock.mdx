@@ -1,5 +1,5 @@
 ---
-sourceHash: b83b8afbc01b
+sourceHash: a6f0b3d1012a
 title: volant lock
 description: 在 volant.lock 中记录 Volant 版本、托管运行时以及已安装的集合和角色，并据此检查一台机器。
 ---
@@ -17,8 +17,8 @@ volant lock [--check]
 ```toml
 format = 1
 volant = "0.4.2"
-core_version = "2.19"
-runtime = { python = "3.13.16", ansible_core = "2.19.12", sha256 = "..." }
+core_version = "2.22"
+runtime = { python = "3.13.16", ansible_core = "2.22.1", sha256 = "..." }
 
 [[collection]]
 name = "community.general"
@@ -31,7 +31,7 @@ version = "3.2.0"
 sha256 = "..."
 ```
 
-- `core_version` 为 `2.19`，这是目前唯一的配置档。
+- `core_version` 为 `2.22`，这是目前唯一的配置档。
 - 只有安装了托管运行时才会出现 `runtime`。其 `sha256` 是安装该运行时所用清单的哈希。
 - 集合取自集合路径，角色取自角色路径。同一名称出现在两个路径中时，以第一个路径为准，与加载器的选择一致。
 - `sha256` 涵盖目录树中排序后的相对路径以及每个文件的内容，不包括 `__pycache__` 目录和 `*.pyc` 文件。角色的 `meta/.galaxy_install_info`（其中记有安装日期）不计入。

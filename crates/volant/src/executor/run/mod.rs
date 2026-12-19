@@ -6,9 +6,12 @@ mod async_job;
 mod batch;
 mod blob;
 mod channel;
+mod conditions;
 mod controller;
 mod deprecation;
+mod exported;
 mod failed;
+mod host_variables;
 mod include_vars;
 mod interpreter;
 mod judge;
@@ -16,8 +19,11 @@ mod links;
 mod local;
 mod marked;
 mod output;
+pub(crate) use output::splitlines;
 mod plugin;
+mod projections;
 mod protomatter;
+mod raise;
 mod record;
 mod register;
 pub(super) mod replayed;
@@ -31,7 +37,11 @@ pub(super) use batch::{first_batch_id, run_agent_batch};
 pub(super) use channel::Relinker;
 pub(crate) use controller::utc_timestamp;
 pub(super) use controller::{interrupted, pause_lines};
-pub(super) use failed::{FailedView, ITEM_LABELS, failed_result_value, failed_task_value};
+pub(in crate::executor) use exported::export_order;
+pub(crate) use exported::{PARSED_KEY, WARNINGS_KEY};
+pub(super) use failed::{FailedView, failed_result_value, failed_task_value};
+pub(crate) use host_variables::HOST_VARIABLES_KEY;
+pub(super) use host_variables::record_host_variables;
 pub(super) use interpreter::{
     Asked, DISCOVERED_INTERPRETER, Fallback, Found, action_fqcn, asked_interpreter,
     discovers_interpreter, discovery_due, fallback, legacy_discovery, python_for,
@@ -49,6 +59,7 @@ pub(super) use output::{classify, classify_as};
 pub(super) use plugin::protocol_task;
 pub(super) use plugin::{PluginStart, run_plugin_attempts, run_plugin_group, wait_or_stop};
 pub(crate) use plugin::{configured_pipelining, pipelining_configured};
+pub(super) use projections::{lay_previous, lay_registered, settle, settle_over};
 pub(super) use protomatter::DEBUG as PROTOMATTER_DEBUG;
 pub(super) use record::{
     FACT_HOST_KEY, fact_targets, record_facts, record_inventory_results, record_local_facts,
@@ -56,7 +67,7 @@ pub(super) use record::{
 };
 pub(super) use register::{
     keep_item_tags, notified_handlers, registered_item, registered_summary, registered_value,
-    take_warnings, warn_raw_environment,
+    take_warnings,
 };
 pub(super) use replayed::Replayed;
 pub(crate) use retry::RAISED_KEY;

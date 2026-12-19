@@ -1,5 +1,5 @@
 ---
-sourceHash: 503ed3289274
+sourceHash: "170866426139"
 title: Ligne de commande
 description: Chaque commande et option que Volant accepte, regroupées selon ce qu'elles changent, et les options d'ansible-playbook qu'il n'a pas encore.
 ---
@@ -184,7 +184,7 @@ Ces options lisent les playbooks puis s'arrêtent. Elles ne se connectent jamais
 </Option>
 
 <Option name="-v" id="verbose">
-  Affiche aussi les résultats de module pour les tâches réussies. Répétable, comme le `-vvv` d'Ansible. Un résultat ne porte sa clé `invocation`, les arguments que le module a reçus, qu'à partir de `-vvv`. À `-vvvv`, l'exécution affiche aussi chaque option qu'elle a reçue, les plugins qu'elle charge et les commandes `ssh` qu'elle lance.
+  Affiche aussi les résultats de module pour les tâches réussies. Répétable, comme le `-vvv` d'Ansible. Un résultat porte la clé `invocation`, les arguments que le module a reçus, seulement avec [`inject_invocation`](/fr/docs/reference/configuration/#defaults-inject-invocation), et l'affiche à partir de `-vvv`, comme ansible-core 2.22. À `-vvvv`, l'exécution affiche aussi chaque option qu'elle a reçue, les plugins qu'elle charge et les commandes `ssh` qu'elle lance.
 </Option>
 
 <Option name="--no-color" config="[defaults] nocolor" env="ANSIBLE_NOCOLOR">
@@ -208,7 +208,7 @@ Ces options lisent les playbooks puis s'arrêtent. Elles ne se connectent jamais
 Volant lit les variables `ANSIBLE_*` citées plus haut, plus quelques-unes qui lui sont propres.
 
 <Option name="VOLANT_PYTHON" arg="PATH">
-  L'interpréteur Python que le contrôleur utilise pour construire les charges utiles des modules. Il a besoin d'ansible-core 2.19 : avec une autre série, l'exécution s'arrête avant sa première tâche. Quand elle est définie, Volant n'utilise que lui et n'installe rien. [Quel interpréteur une exécution utilise](/fr/docs/reference/runtime/#quel-interpréteur-une-exécution-utilise) donne l'ordre complet.
+  L'interpréteur Python que le contrôleur utilise pour construire les charges utiles des modules. Il a besoin d'ansible-core 2.22 : avec une autre série, l'exécution s'arrête avant sa première tâche. Quand elle est définie, Volant n'utilise que lui et n'installe rien. [Quel interpréteur une exécution utilise](/fr/docs/reference/runtime/#quel-interpréteur-une-exécution-utilise) donne l'ordre complet.
 </Option>
 
 <Option name="VOLANT_RUNTIME" arg="auto|managed|system" config="[volant] runtime">

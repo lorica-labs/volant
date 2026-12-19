@@ -1,5 +1,5 @@
 ---
-sourceHash: a03538f3cd66
+sourceHash: 77501303b039
 title: Rôles, includes et imports
 description: Où Volant cherche les rôles, comment fonctionnent les dépendances, les spécifications d'arguments et les variables de rôle, et comment les imports et les includes amènent d'autres fichiers dans un play.
 ---
@@ -25,9 +25,9 @@ Un rôle que personne ne trouve arrête l'exécution avec le code de sortie 1, e
 
 ## Dans un rôle
 
-`defaults/` et `vars/` sont lus fichier d'abord, puis répertoire : `vars/main.yml` s'il existe, sinon tous les fichiers de `vars/main/`, dans l'ordre des noms. `tasks/`, `handlers/` et `meta/` prennent un seul fichier et jamais un répertoire. Sur une entrée de rôle, `tasks_from`, `vars_from`, `defaults_from` et `handlers_from` choisissent un autre fichier que `main`.
+`defaults/` et `vars/` sont lus fichier d'abord, puis répertoire : `vars/main.yml` s'il existe, sinon tous les fichiers de `vars/main/`, dans l'ordre des noms. `tasks/`, `handlers/` et `meta/` prennent un seul fichier et jamais un répertoire. Sur `include_role` et `import_role`, `tasks_from`, `vars_from`, `defaults_from` et `handlers_from` choisissent un autre fichier que `main`. Sur une entrée de `roles:` ou de `dependencies:`, ils ne choisissent rien, comme dans ansible-core 2.22 : le rôle les lit comme des paramètres.
 
-Le nom est un chemin sous le répertoire correspondant, avec ou sans son extension (`install`, `install.yml`, `sub/install`). Un nom qui sort de ce répertoire, comme `../../../x` ou un chemin absolu hors de lui, arrête l'exécution avec `Failed loading '...' for role (name) as it is not inside the expected role path`. Volant suit un lien symbolique situé dans le répertoire, où qu'il pointe, comme le fait ansible-core.
+Le nom est un chemin sous le répertoire correspondant, avec ou sans son extension (`install`, `install.yml`, `sub/install`). Un nom qui sort de ce répertoire, comme `../../../x` ou un chemin absolu hors de lui, arrête l'exécution avec `Failed loading ''...'' for role (name) as it is not inside the expected role path`. Volant suit un lien symbolique situé dans le répertoire, où qu'il pointe, comme le fait ansible-core.
 
 Le répertoire `handlers/` d'un rôle est lu avec ses tâches. Lors d'un flush, les handlers du rôle s'exécutent avant ceux du play.
 
@@ -51,6 +51,8 @@ roles:
 La tâche porte la `short_description` du rôle après un tiret : `--list-tasks` affiche donc `Validating arguments against arg spec 'main' - The spec role`. Elle est taguée `always`, si bien qu'aucune sélection `--tags` ne l'écarte.
 
 Les vérifications suivent l'ordre d'Ansible et reprennent ses messages : un argument obligatoire manquant, un type (`bytes`, `bits`, `json` et les autres), une valeur hors de `choices`, puis les sous-options à toute profondeur, chacune avec ses propres règles `required`, `aliases`, `mutually_exclusive` et `required_*`. Les arguments que la spécification ne nomme pas viennent en dernier, dans un seul message. Une chaîne donnée pour une option `dict` est lue comme du JSON ou du `key=value` ; Volant ne l'évalue pas comme un littéral Python, contrairement à Ansible.
+
+Un play vérifie ses propres variables avec `validate_argspec`, un aperçu technologique ajouté dans ansible-core 2.20. `true` prend l'entrée de spécification qui porte le nom du play, et une chaîne nomme l'entrée. Les entrées sont sous `argument_specs` dans un fichier à côté du playbook, `site.meta.yml` pour `site.yml`. La vérification s'exécute après `Gathering Facts` et avant `pre_tasks`, et `--list-tasks` ne la montre pas. Un fichier ou une entrée qui manque arrête l'exécution avec le code de sortie 4 avant le premier play.
 
 ## Variables de rôle
 
@@ -102,13 +104,13 @@ Trois mots-clés de l'entrée `import_playbook` atteignent tous les plays du fic
 - `vars` s'ajoutent aux variables de chaque play importé et l'emportent sur celles du play.
 - `when` est placé devant les conditions de chaque tâche, rôle et bloc de chaque play importé, et devant sa collecte de facts. Il n'est pas évalué une seule fois pour tout l'import. Une condition fausse ouvre quand même chaque play et affiche quand même un saut pour chaque tâche et chaque hôte. Les handlers ne sont pas conditionnels.
 
-Les autres mots-clés qu'ansible-core 2.19 accepte sur l'entrée, comme `ignore_errors`, `become` et `environment`, n'ont aucun effet ici, et Volant les ignore de la même façon. Toute autre clé est refusée. Un `tags` ou un `when` qui contient un modèle est refusé aussi, parce que Volant n'a pas de variables quand il charge le playbook.
+Les autres mots-clés qu'ansible-core 2.22 accepte sur l'entrée, comme `ignore_errors`, `become` et `environment`, n'ont aucun effet ici, et Volant les ignore de la même façon. Toute autre clé est refusée. Un `tags` ou un `when` qui contient un modèle est refusé aussi, parce que Volant n'a pas de variables quand il charge le playbook.
 
 ### Includes dynamiques
 
 De ce que dit l'instruction elle-même, seules ses `vars:` passent dans le fichier inclus. Ces variables entrent au niveau des paramètres de rôle de l'[ordre de priorité](/fr/docs/variables/precedence/), au-dessus des facts et sous `--extra-vars`, et elles s'accumulent à travers les includes imbriqués. Une valeur qui lit un nom pas encore défini descend telle qu'elle est écrite et est rendue quand une tâche en dessous la lit, comme dans Ansible. Les `tags` de l'instruction elle-même s'arrêtent à l'instruction, et son `when` est évalué pour l'instruction seule.
 
-Ce que disent les couches autour de l'instruction atteint bien les tâches incluses : le play, l'entrée de rôle qui a amené le fichier, et les blocs autour. Leurs `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` et `vars` s'appliquent à chaque tâche incluse, et la valeur propre à une tâche l'emporte sur une valeur héritée. C'est la règle d'ansible-core 2.19, qui saute un parent chargé dynamiquement et interroge le grand-parent. Un `check_mode: true` hérité est refusé dans le fichier inclus au lieu d'être abandonné.
+Ce que disent les couches autour de l'instruction atteint bien les tâches incluses : le play, l'entrée de rôle qui a amené le fichier, et les blocs autour. Leurs `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` et `vars` s'appliquent à chaque tâche incluse, et la valeur propre à une tâche l'emporte sur une valeur héritée. C'est la règle d'ansible-core 2.22, qui saute un parent chargé dynamiquement et interroge le grand-parent. Un `check_mode: true` hérité est refusé dans le fichier inclus au lieu d'être abandonné.
 
 Une tâche incluse atterrit dans le bloc et la section où l'instruction a été écrite : un include en échec dans le corps d'un bloc est donc rattrapé par le `rescue` de ce bloc.
 
@@ -141,7 +143,7 @@ Avec `public: true`, les `defaults` et `vars` d'un `include_role` sont visibles 
 
 Avec `allow_duplicates: false`, l'instruction affiche sa ligne `included:` et n'exécute rien pour un hôte qui s'est déjà vu apporter un rôle identique. Deux instructions sont identiques quand elles nomment le même rôle, les mêmes fichiers et les mêmes `vars:`, et, pour une boucle, le même élément sous la même variable de boucle. `rolespec_validate: false` omet la vérification de la spécification d'arguments. Un `import_role` ou un `include_role` antérieur de ce rôle compte. Un rôle de `roles:` ne compte pas, comme dans Ansible.
 
-Chaque option des quatre instructions, telle que Volant et ansible-core 2.19.12 la lisent :
+Chaque option des quatre instructions, telle que Volant et ansible-core 2.22.1 la lisent :
 
 | Instruction | Option | Valeur par défaut | Volant |
 |---|---|---|---|

@@ -1,11 +1,11 @@
 ---
 title: Keywords
-description: Every play, block and task keyword ansible-core 2.19 knows, and what Volant does with each one.
+description: Every play, block and task keyword ansible-core 2.22 knows, and what Volant does with each one.
 ---
 
 <!-- Generated from crates/volant/src/keywords.rs by `just docs-keywords`. Do not edit by hand. -->
 
-Volant loads a playbook against the whole ansible-core 2.19 grammar, so it parses here as it parses under Ansible. What this release does not support yet is named before the run starts, never accepted and then ignored. Each keyword has a status for each place it can be written.
+Volant loads a playbook against the whole ansible-core 2.22 grammar, so it parses here as it parses under Ansible. What this release does not support yet is named before the run starts, never accepted and then ignored. Each keyword has a status for each place it can be written.
 
 <ul class="kw-legend not-content">
 <li><span class="kw kw-runs">runs</span><span>Volant honors it, or names the one value it does not support yet.</span></li>
@@ -81,6 +81,7 @@ This page is generated from the tables the loader and the pre-flight read, so it
 <tr><td><code>throttle</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>timeout</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>until</code></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-runs">runs</span></td></tr>
+<tr><td><code>validate_argspec</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
 <tr><td><code>vars</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-runs">runs</span></td></tr>
 <tr><td><code>vars_files</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
 <tr><td><code>vars_prompt</code></td><td><span class="kw kw-runs">runs</span></td><td><span class="kw kw-no">not accepted</span></td><td><span class="kw kw-no">not accepted</span></td></tr>
@@ -118,7 +119,7 @@ This page is generated from the tables the loader and the pre-flight read, so it
 
 | Keyword | Limit |
 |---|---|
-| `any_errors_fatal` | A template counts as true whatever it renders to, as ansible-core 2.19 reads it, and the task then fails on a value that is not a boolean |
+| `any_errors_fatal` | When it is a template, its value on the first host of the batch decides for every host, as in ansible-core 2.22, and the task fails on a value that is not a boolean |
 | `debugger` | `p` and a line that is not a command evaluate a subset of Python: names, literals, indexing, attributes, assignments and the calls the prompt needs. `task_vars` edited at the prompt reach a redo through `u` only |
 | `gather_facts` | A template is rendered once, when the play starts, with the play's variables. The play still counts as one that may gather facts, so it needs ansible-core to be there |
 | `no_log` | A template is rendered for each host when its task runs, and for each item in a loop, so each item is hidden by its own value |

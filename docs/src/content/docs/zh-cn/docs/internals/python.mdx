@@ -1,5 +1,5 @@
 ---
-sourceHash: d385b29a82ee
+sourceHash: 3fb85a9b6fd7
 title: 预热的 Python 路径
 description: Volant 如何在不为每个 task 启动解释器的情况下运行 ansible-core 的 Python 模块。
 ---
@@ -38,7 +38,7 @@ blob 以原始字节传输，在压缩后更短时使用 deflate 压缩，agent 
 
 在 Windows 控制端上，辅助进程在 WSL 中以 Linux 解释器运行：[Python 模块](/zh-cn/docs/start/windows/#python-模块) 说明了它如何启动以及哪些路径会被转换。
 
-主机需要 Python 3 解释器，但不需要 ansible-core：blob 带着模块和它导入的每个文件。agent 启动时会报告它找到的解释器。
+主机需要 Python 3.9 或更高版本，但不需要 ansible-core：blob 带着模块和它导入的每个文件。agent 启动时会报告它找到的解释器。
 
 ## 实测开销
 
@@ -129,6 +129,7 @@ agent 自带这些模块的 Rust 版本：
 | `stat` | 路径是普通的绝对路径，且校验和是 SHA-1 |
 | `file` | `state` 是 `file`、`directory` 或 `absent`，或者未设置；路径上还没有任何东西，或链接已存在且指向 `src` 时，也包括 `link` |
 | `apt` | 包按精确名称给出、不带版本：缓存是新的、包都已安装或都已不存在时只读取；缓存过期时执行更新，缺少的包用与模块相同的 `apt-get` 命令安装，任务设置了 `policy_rc_d` 时在其下安装；标记为自动安装的包会像模块那样被标记为手动安装 |
+| `dnf` | 按确切名称指定的包，已经安装，且仓库元数据仍然新鲜：只读取；其余一切交给 Python 模块 |
 | `systemd`、`systemd_service` | 系统范围内的 `name`、`state`、`enabled` 和 `daemon_reload` |
 | `lineinfile` | 正则表达式在 Rust 中与在 Python 中含义相同，且 `backrefs` 关闭 |
 | `copy` | `copy` action plugin 运行的那个模块，针对从控制节点暂存的文件 |
@@ -136,7 +137,7 @@ agent 自带这些模块的 Rust 版本：
 | `service_facts` | 主机运行 systemd |
 | `user`、`group` | 在 Debian 和 Ubuntu 上，针对常用参数 |
 
-此外的一切都交给 ansible-core 的 Python 模块。task 的 `environment`、SELinux、扩展属性、`remote_src`、只有 Python 才懂的正则表达式，或装了一半的包，以及其他情况，都会交还。`dnf` 和其他所有模块总是在 Python 中运行。
+此外的一切都交给 ansible-core 的 Python 模块。task 的 `environment`、SELinux、扩展属性、`remote_src`、只有 Python 才懂的正则表达式，或装了一半的包，以及其他情况，都会交还。其他所有模块总是在 Python 中运行。
 
 原生模块接收的参数，就是 Python 模块本来会接收的参数。它先通过只读来判断，自己能否给出参照模块会给出的答案。如果不能，它会在接触主机之前就把 task 交还，由 Python 模块来做真正的工作。它的结果，包括 `invocation`，就是参照模块返回的那一个，逐键一致，并且有测试对它覆盖的每种情形做比较。结果作为不可信数据回来，走的路径与 Python 模块的相同。
 

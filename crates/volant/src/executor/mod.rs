@@ -14,14 +14,15 @@ mod include;
 mod play_checks;
 mod play_hosts;
 mod prepare;
-pub(crate) use prepare::command_line_modes;
+pub(crate) use prepare::{command_line_modes, display as item_label};
 mod report;
 mod run;
+pub(crate) use run::splitlines;
 mod state;
 
 pub(crate) use run::{
-    DEPRECATION_TEXT, RAISED_FAIL, RAISED_KEY, RAISED_SKIP, configured_pipelining,
-    drop_internal_keys, utc_timestamp,
+    DEPRECATION_TEXT, HOST_VARIABLES_KEY, PARSED_KEY, RAISED_FAIL, RAISED_KEY, RAISED_SKIP,
+    configured_pipelining, drop_internal_keys, utc_timestamp,
 };
 
 use std::collections::HashMap;
@@ -122,6 +123,7 @@ pub async fn run_play(
     out: &mut Renderer,
     stats: &mut Stats,
 ) -> anyhow::Result<PlayEnd> {
+    stats.still_dark(&state.unreachable_hosts);
     let end = play_batches(play, compiled, hosts, agents, options, state, out, stats).await;
     if let Some(bridge) = state.templar.bridge() {
         bridge.reset_persistent(None);

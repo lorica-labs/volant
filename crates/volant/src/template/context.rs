@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use crate::value::{Map, Value};
 use minijinja::value::{Enumerator, Object};
 
+mod current;
 mod held;
 mod hostvars;
 mod lazy;
@@ -81,6 +82,7 @@ impl Object for LoopView {
     }
 }
 
+pub(super) use current::CurrentTask;
 pub(super) use held::{PLUGIN_FAILED, capture, start_capturing, take as take_vault, take_error};
 pub(super) use hostvars::Hostvars;
 pub(super) use lazy::{materialized, pass as pass_lazy, passing as passing_lazy};
@@ -333,7 +335,10 @@ impl Object for Context {
     fn get_value(self: &Arc<Self>, key: &minijinja::Value) -> Option<minijinja::Value> {
         let key = key.as_str()?;
         if key == "play_hosts" {
-            PLAY_HOSTS_READ.set(true);
+            super::reads::note(super::reads::PLAY_HOSTS);
+        }
+        if super::reads::facts_deprecated() && self.injected_fact(key) {
+            super::reads::note(super::reads::INJECTED_FACT);
         }
         // Not a variable: the VM looks the root up before the globals, so a variable of that
         // name (`-e '{"volant::concat": 1}'`) would otherwise replace every `~`.
@@ -376,9 +381,12 @@ impl Object for Context {
         if key == CONTEXT_KEY {
             return Some(minijinja::Value::from_dyn_object(Arc::clone(self)));
         }
-        // The magic `vars`, unless the host holds a variable of that name.
-        if key == "vars" && !self.vars.contains_key(key) {
-            return Some(minijinja::Value::from_object(vars::Vars(Arc::clone(self))));
+        // Measured on ansible-core 2.22.1: the magic `vars` wins over a variable of that name.
+        if key == "vars" {
+            super::reads::note(super::reads::VARS);
+            return Some(minijinja::Value::from_object(vars::Vars::new(Arc::clone(
+                self,
+            ))));
         }
         // Before the memo, never after: a second read of the same name is answered from the
         // cache and would otherwise leave the render looking clean.
@@ -475,19 +483,4 @@ pub(super) fn context_converting(
         capturing: AtomicBool::new(false),
     });
     (ctx, tainted)
-}
-
-thread_local! {
-    /// Set when a render reads `play_hosts`, which the reference deprecates where it is read.
-    static PLAY_HOSTS_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Runs `render` and says whether it read `play_hosts`. A render runs on one thread from start
-/// to end, so the flag it sets is its own; one watched inside another reports to both.
-pub fn watch_play_hosts<T>(render: impl FnOnce() -> T) -> (T, bool) {
-    let before = PLAY_HOSTS_READ.replace(false);
-    let out = render();
-    let read = PLAY_HOSTS_READ.get();
-    PLAY_HOSTS_READ.set(before || read);
-    (out, read)
 }

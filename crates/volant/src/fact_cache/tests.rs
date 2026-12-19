@@ -7,6 +7,7 @@ fn cache(dir: &Path, timeout: i64) -> Files {
         dir: dir.to_path_buf(),
         prefix: "pfx_".into(),
         timeout,
+        metadata: true,
     }
 }
 
@@ -24,6 +25,22 @@ fn a_file_is_what_the_reference_writes() {
     );
     let back = cache(dir.path(), 0).read("h1").unwrap().unwrap();
     assert_eq!(Value::from(back), facts);
+}
+
+/// Under `persist_metadata = false` the file has the host's name alone and the plain facts.
+#[test]
+fn without_metadata_a_file_holds_the_plain_facts() {
+    let dir = tempfile::tempdir().unwrap();
+    let plain = Files {
+        metadata: false,
+        ..cache(dir.path(), 0)
+    };
+    let facts = json!({"s": tag(&json!("v"), None), "n": [1, {"a": null}]});
+    plain.write("h1", facts.as_object().unwrap()).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("pfx_h1")).unwrap();
+    assert_eq!(text, r#"{"s": "v", "n": [1, {"a": null}]}"#);
+    let back = plain.read("h1").unwrap().unwrap();
+    assert_eq!(Value::from(back), json!({"s": "v", "n": [1, {"a": null}]}));
 }
 
 /// A `set_fact` value comes back from the file with the place it was written and its trust.

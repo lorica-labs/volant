@@ -1,0 +1,6 @@
+# An inventory plugin of the controller's ansible-core reads `-e` for its `use_extra_vars`, set in its source or in the environment, and not without it.
+needs: [ansible-core]
+stderr: true
+runs:
+  - args: [-i, beside.yml, -e, region=pune, play.yml]
+  - args: [-i, beside_off.yml, -e, region=pune, play.yml]

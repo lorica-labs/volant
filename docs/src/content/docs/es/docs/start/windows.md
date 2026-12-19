@@ -1,5 +1,5 @@
 ---
-sourceHash: 85db844db76a
+sourceHash: 9a0e1201f02e
 title: Volant en Windows
 description: Qué ejecuta un controlador Windows en WSL, qué distribución elige y cómo distingue un script de un archivo de datos.
 ---
@@ -36,7 +36,7 @@ El directorio de trabajo y la ruta del script se traducen con las reglas de WSL:
 
 ## Módulos de Python
 
-ansible-core no funciona en Windows, así que el helper de Python se ejecuta en la distribución, con un intérprete Linux que tenga ansible-core 2.19.12. Ese intérprete es el [runtime gestionado](#el-runtime-gestionado-en-wsl) de Volant, que se instala en la distribución la primera vez que hace falta o con `volant runtime install`, como en Linux. `VOLANT_PYTHON` indica otro por su ruta Linux, como `/home/me/venv/bin/python3`, o como `wsl:<distro>:<path>` para un intérprete de otra distribución. Después del runtime, Volant prueba el `python3` de la distribución. Un `python3` del `PATH` de Windows nunca se usa. El Python de Ubuntu 22.04 es la 3.10, anterior a la 3.11 que necesita ansible-core 2.19, y por eso el runtime trae el suyo.
+ansible-core no funciona en Windows, así que el helper de Python se ejecuta en la distribución, con un intérprete Linux que tenga ansible-core 2.22.1. Ese intérprete es el [runtime gestionado](#el-runtime-gestionado-en-wsl) de Volant, que se instala en la distribución la primera vez que hace falta o con `volant runtime install`, como en Linux. `VOLANT_PYTHON` indica otro por su ruta Linux, como `/home/me/venv/bin/python3`, o como `wsl:<distro>:<path>` para un intérprete de otra distribución. Después del runtime, Volant prueba el `python3` de la distribución. Un `python3` del `PATH` de Windows nunca se usa. El Python de Ubuntu 22.04 es la 3.10, anterior a la 3.13 que necesita ansible-core 2.22, y por eso el runtime trae el suyo.
 
 El intérprete lee el código del helper desde un pipe: Windows limita una línea de comandos a 32.767 caracteres, y ese código es más largo. Las rutas que lee el helper se traducen con las reglas de arriba: los directorios del playbook y de los roles con sus `library/` y `module_utils/`, `ANSIBLE_CONFIG`, `ANSIBLE_COLLECTIONS_PATH` y cualquier otra variable `ANSIBLE_*` hecha de rutas de Windows (una lista entrada por entrada, unida con `:`), las variables de play que guardan una ruta del controlador, como `playbook_dir` y `role_path`, y el `src` de un plugin de acción. Tus variables `ANSIBLE_*` llegan al helper, y ninguna otra variable del controlador. Un archivo que el helper devuelve para subirlo se lee a través de `\\wsl.localhost\<distro>`.
 

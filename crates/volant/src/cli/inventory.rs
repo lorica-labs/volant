@@ -124,7 +124,7 @@ fn execute(args: &InventoryArgs) -> anyhow::Result<i32> {
         );
         return Ok(5);
     }
-    let config = crate::runtime::resolve::configured(Config::load()?);
+    let mut config = crate::runtime::resolve::configured(Config::load()?);
     let mut out = Renderer::new(config.color_choice(false), args.verbose);
     crate::playbook::set_deprecation_warnings(config.deprecation_warnings);
     announce(&mut out, None);
@@ -144,12 +144,12 @@ fn execute(args: &InventoryArgs) -> anyhow::Result<i32> {
     };
     crate::vault::install(secrets);
     let base = std::env::current_dir()?;
-    let unreadable = extra::unreadable(&args.extra_vars, &base);
+    let (extra, unreadable) = extra::read(&args.extra_vars, &base)?;
+    config.inventory_plugins.extra_vars = extra.clone();
     let (loaded, bridge, dirs) = match load(args, &config, unreadable.as_ref(), &mut out) {
         Ok(loaded) => loaded,
         Err(code) => return Ok(code),
     };
-    let extra = crate::vars::parse_extra_vars(&args.extra_vars, &base)?;
     // The reference reads `group_vars` and `host_vars` beside each source, then in
     // `--playbook-dir`, or in the directory it was started from without one.
     let sources = inventory_sources(&args.inventory, &config);
@@ -211,9 +211,8 @@ fn execute(args: &InventoryArgs) -> anyhow::Result<i32> {
     match &args.output {
         // The reference writes the text as it is, without the newline `print` adds.
         Some(path) => std::fs::write(path, text).map_err(|err| write_failure(path, &err))?,
-        // `display` adds a newline to a text that does not end with one.
-        None if text.ends_with('\n') => print!("{text}"),
-        None => println!("{text}"),
+        // `display` masks the secrets the file keeps, and ends the text with one newline.
+        None => println!("{}", crate::secrets::mask(text.trim_end_matches('\n'))),
     }
     Ok(0)
 }

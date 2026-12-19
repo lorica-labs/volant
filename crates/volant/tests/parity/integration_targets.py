@@ -1,7 +1,7 @@
 """Run ansible-core's integration targets under the reference and under Volant.
 
 Each target runs the way `ansible-test integration` runs it (`command_integration_role` and
-`command_integration_script` in ansible-core 2.19): a role target as a one-play playbook on
+`command_integration_script` in ansible-core 2.22): a role target as a one-play playbook on
 `testhost` with `ansible_connection=local`, a script target as its `runme.sh`, both in a fresh
 copy of `test/integration` per engine, with ansible-test's environment. Volant runs as the
 `ansible-*` program names `volant shims install` links, first on `PATH`.
@@ -32,13 +32,14 @@ TIMEOUT = 20 * 60
 SKIPPED = ("needs/ssh", "needs/httptester", "needs/privileged", "cloud/", "windows", "network/")
 UNRUN = ("disabled", "unsupported", "hidden", "unstable")
 # Targets of a deliberate difference, listed in the compatibility page's known gaps.
-DIFFERENT = ("ansiballz_debugging",)
+DIFFERENT = ("ansiballz_debugging", "stacktrace_dump")
 # Targets that write into the reference's own install, which every container mounts: run one at a
 # time after the rest, so that no other target imports what they leave there for a while.
 # `ansible-test-vendoring` puts a broken `packaging` in `ansible/_vendor/`, and
-# `ansible-test-sanity-import` a `demo` package there. `win_app_control` puts signed PowerShell
-# files in `ansible/` and takes them away again, under the other engine's run too.
-ALONE = ("ansible-test-sanity-import", "ansible-test-vendoring", "win_app_control")
+# `ansible-test-sanity-import` a `demo` package there. `plugin_loader` puts a deprecated module and
+# connection in `ansible/modules/` and `ansible/plugins/connection/`, and `win_app_control` signed
+# PowerShell files in `ansible/`; both take them away again, under the other engine's run too.
+ALONE = ("ansible-test-sanity-import", "ansible-test-vendoring", "plugin_loader", "win_app_control")
 
 # The host's own directories, which no container may mount.
 SYSTEM = ("/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/var")
@@ -86,7 +87,7 @@ def environment(integration, output_dir, inventory, path_first, python):
         "ANSIBLE_DEVEL_WARNING": "false",
         "ANSIBLE_PYTHON_INTERPRETER": "/set/ansible_python_interpreter/in/inventory",
         "PAGER": "/bin/cat",
-        "ANSIBLE_TEST_ANSIBLE_VERSION": "2.19",
+        "ANSIBLE_TEST_ANSIBLE_VERSION": "2.22",
         "OUTPUT_DIR": output_dir,
         "INVENTORY_PATH": inventory,
         "ANSIBLE_PLAYBOOK_DIR": integration,

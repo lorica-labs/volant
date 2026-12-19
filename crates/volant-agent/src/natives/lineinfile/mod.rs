@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `lineinfile`, answered in the agent as `ansible/modules/lineinfile.py` of ansible-core 2.19.12
+//! `lineinfile`, answered in the agent as `ansible/modules/lineinfile.py` of ansible-core 2.22.1
 //! answers it.
 //!
 //! The native reads the file and works out its new lines in memory first, with the reference's
-//! own rules: the file read as bytes and split after each `\n`, `regexp` searched line by line
+//! own rules: the file read as text in `encoding` and split after each `\n`, `regexp` searched
+//! line by line
 //! with the last match winning unless `firstmatch`, `insertafter`/`insertbefore` read the same
 //! way, `search_string` as a plain substring. Only then does it act, in the reference's order:
 //! parent directories, backup, temporary file, `validate`, rename, owner, group and mode. Every
 //! hand-back comes before the first of those. Outside the subset the Python module answers:
 //! `backrefs`, an expression Rust's `regex` has no exact counterpart for, SELinux, `attributes`,
-//! a link or a special file as the path, extended attributes on the file, a task `environment`.
+//! a link or a special file as the path, extended attributes on the file, a task `environment`,
+//! an `encoding` other than UTF-8, and a text Python reads differently as text than as bytes
+//! (see `edit::as_text`).
 
 #[cfg(all(test, target_os = "linux"))]
 use std::ffi::CString;
@@ -85,6 +88,11 @@ const SPEC: &[ArgSpec] = &[
         default: || Value::Null,
     },
     flag("unsafe_writes", false),
+    ArgSpec {
+        name: "encoding",
+        aliases: &[],
+        default: || json!("utf-8"),
+    },
 ];
 
 /// The reference's `mutually_exclusive`, counted by presence as `AnsibleModule` counts it.
@@ -133,6 +141,8 @@ struct Request<'a> {
     path: &'a str,
     present: bool,
     regexp: Option<Regex>,
+    /// `regexp` as given.
+    pattern: Option<&'a str>,
     search_string: Option<&'a [u8]>,
     line: Option<&'a str>,
     insertafter: Option<&'a str>,
@@ -251,12 +261,21 @@ fn request<'a>(params: &'a Map<String, Value>, clock: Clock) -> Result<Request<'
     if bool_param(params, "backrefs")? {
         return Err("backrefs is set".into());
     }
+    // Python's names for UTF-8, as `codecs.lookup` reads them.
+    let utf8 = text("encoding")?.is_some_and(|name| {
+        let name = name.to_ascii_lowercase().replace(['-', '_', ' '], "");
+        matches!(name.as_str(), "utf8" | "u8" | "utf" | "cp65001")
+    });
+    if !utf8 {
+        return Err("encoding is not UTF-8".into());
+    }
     Ok(Request {
         path,
         present,
         regexp: regexp
             .map(|pattern| compile("regexp", pattern))
             .transpose()?,
+        pattern: regexp,
         search_string: search_string.map(str::as_bytes),
         line,
         insertafter,

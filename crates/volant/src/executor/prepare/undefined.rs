@@ -15,35 +15,71 @@ pub(in crate::executor) const CONDITIONAL: &str = "Error while evaluating condit
 const RENDERING: &str = "Error rendering template: ";
 const EXPRESSION: &str = "Error rendering expression: ";
 
+/// What the reference puts in front of the error of a `when` it could not evaluate, since
+/// ansible-core 2.22: a link of its own at the condition, merged with the error behind it when
+/// the two share their place and help.
+const WHEN_FAILED: &str = "A 'when' expression failed.";
+
 /// What a `when` that fails reports: the error a loop kept, which is the loop's to raise, else
-/// `err`, worded as the reference words a condition that read a missing name.
+/// `err`, worded as the reference words a condition that read a missing name, behind
+/// [`WHEN_FAILED`].
 pub(super) fn when_error(err: TemplateError, kept: Option<&TemplateError>) -> TemplateError {
-    match kept {
-        Some(kept) => kept.clone(),
-        None if err.is_undefined() => TemplateError(format!("{CONDITIONAL}{}", err.0)),
-        None if err.0 == crate::template::UNTRUSTED
-            || err.0 == crate::playbook::MUST_BE_STRINGS =>
-        {
+    if let Some(kept) = kept {
+        return kept.clone();
+    }
+    let sentence = condition_sentence(err);
+    let sentence = sentence
+        .0
+        .strip_prefix("Task failed: ")
+        .unwrap_or(&sentence.0);
+    TemplateError(format!(
+        "Task failed: {}",
+        crate::render::concat_message(WHEN_FAILED, sentence)
+    ))
+}
+
+/// `err`, the error of one condition, worded as the reference words it.
+fn condition_sentence(err: TemplateError) -> TemplateError {
+    match err {
+        err if err.is_undefined() => TemplateError(format!("{CONDITIONAL}{}", err.0)),
+        err if err.0 == crate::template::UNTRUSTED || err.0 == crate::playbook::MUST_BE_STRINGS => {
             TemplateError(format!("Task failed: {}", err.0))
         }
         // A lookup's failure is the reference's `Task failed: <plugin sentence>`, with the
         // sentence again at the `when`; a `with_` loop's lookup has no task around it.
-        None if super::item::is_loop_lookup_failure(&err) => {
+        err if super::item::is_loop_lookup_failure(&err) => {
             TemplateError(format!("Task failed: {}", err.0))
         }
         // A condition is an expression: Python's error in it is worded as one, measured on
         // ansible-core 2.19.12 for `when: 1 + 'a'`.
-        None => match err.0.strip_prefix(RENDERING) {
+        err => match err.0.strip_prefix(RENDERING) {
             Some(python) => TemplateError(format!("{EXPRESSION}{python}")),
             None => err,
         },
     }
 }
 
+/// `message` without the [`WHEN_FAILED`] in front of it, `Task failed: ` kept, and whether it had
+/// one.
+fn without_when_failed(message: &str) -> (std::borrow::Cow<'_, str>, bool) {
+    let head = format!("Task failed: {}: ", WHEN_FAILED.trim_end_matches('.'));
+    match message.strip_prefix(&head) {
+        Some(rest) => (format!("Task failed: {rest}").into(), true),
+        None => (message.into(), false),
+    }
+}
+
+/// Whether `err` is the error of a `when` that is no expression.
+fn is_broken_when(err: &TemplateError) -> bool {
+    without_when_failed(&err.0).0 == format!("Task failed: {}", crate::playbook::MUST_BE_STRINGS)
+}
+
 /// The `[ERROR]` of a `meta` whose condition could not be evaluated: the sentence, at where the
 /// `when` was written.
 pub(in crate::executor) fn meta_error(task: &PlayTask, err: &TemplateError) -> String {
-    let sentence = err.0.strip_prefix("Task failed: ").unwrap_or(&err.0);
+    // The reference's strategy evaluates a `meta`'s condition itself, with no `when` link.
+    let (message, _) = without_when_failed(&err.0);
+    let sentence = message.strip_prefix("Task failed: ").unwrap_or(&message);
     let origin = task.value_origins.get("when").or(task.origin.as_ref());
     match origin {
         Some(origin) => format!("{sentence}\n{}", crate::render::source_context(origin)),
@@ -72,6 +108,36 @@ pub(in crate::executor) fn broken_at(
 }
 
 fn when_causes(task: &PlayTask, message: &str) -> Option<Value> {
+    let (message, wrapped) = without_when_failed(message);
+    let chain = condition_causes(task, &message)?;
+    if !wrapped {
+        return Some(chain);
+    }
+    // `format_event_verbose_message` merges the `when` link with the condition's own when they
+    // share their place and carry no help; the link is at the condition's place either way.
+    let Value::Array(mut chain) = chain else {
+        return Some(chain);
+    };
+    let links = std::sync::Arc::make_mut(&mut chain);
+    let first = links.first()?.clone();
+    if first.get("help").is_some() {
+        let mut link = first;
+        if let Value::Object(map) = &mut link {
+            let map = std::sync::Arc::make_mut(map);
+            map.insert("msg".into(), WHEN_FAILED.into());
+            map.swap_remove("help");
+        }
+        links.insert(0, link);
+    } else if let Value::Object(map) = &mut links[0] {
+        let map = std::sync::Arc::make_mut(map);
+        let msg = map.get("msg").and_then(Value::as_str).unwrap_or_default();
+        let merged = crate::render::concat_message(WHEN_FAILED, msg);
+        map.insert("msg".into(), merged.into());
+    }
+    Some(Value::Array(chain))
+}
+
+fn condition_causes(task: &PlayTask, message: &str) -> Option<Value> {
     let sentence = message.strip_prefix("Task failed: ").unwrap_or(message);
     // A lookup's sentence without `Task failed: ` is a `with_` loop's, shown with no task around it.
     let lookup = message.starts_with("Task failed: The lookup plugin '");
@@ -194,6 +260,26 @@ pub(in crate::executor) fn mark_keyword(
         result.0.insert(crate::render::CHAIN_KEY.into(), chain);
         return;
     }
+    // A `loop_var` or `index_var` that names no variable: the block starts at no place.
+    if let Some((key, why)) = err
+        .0
+        .strip_prefix("Invalid '")
+        .and_then(|r| r.split_once("': "))
+        && let Some(origin) = task.value_origins.get(&format!("loop_control.{key}"))
+    {
+        let chain = crate::value::json!([
+            crate::render::lead(&format!("Invalid '{key}'.")),
+            crate::render::cause(why, Some(origin), Some(crate::playbook::NAMES_HELP))
+        ]);
+        result.0.insert("msg".into(), err.0.clone().into());
+        result
+            .0
+            .insert(crate::render::ERROR_KEY.into(), err.0.clone().into());
+        let nowhere = crate::value::json!({ crate::render::NOWHERE: true });
+        result.0.insert(crate::render::AT_KEY.into(), nowhere);
+        result.0.insert(crate::render::CHAIN_KEY.into(), chain);
+        return;
+    }
     let not_a_list = err.0.starts_with(super::loops::NOT_A_LIST);
     if err.0 == super::loops::OMIT_SCALAR || not_a_list {
         let help = not_a_list.then_some(super::loops::NOT_A_LIST_HELP);
@@ -229,7 +315,7 @@ pub(in crate::executor) fn mark_keyword(
             .insert(crate::render::SHOWN_KEY.into(), Value::Bool(true));
     }
     // A `when` that is no expression fails the task as an unchanged one, with no traceback.
-    if err.0 == format!("Task failed: {}", crate::playbook::MUST_BE_STRINGS) {
+    if is_broken_when(err) {
         result.0.insert("changed".into(), Value::Bool(false));
         let traceback = "(traceback unavailable)";
         result.0.insert("exception".into(), traceback.into());
@@ -337,12 +423,17 @@ pub(in crate::executor) fn finalization_causes(task: &PlayTask, message: &str) -
         _ => (resolving.to_string(), None),
     };
     // A failure inside the template of a variable the value read is a third link, at that
-    // template: the argument's own link ends at its key.
+    // template: the argument's own link ends at its key. So is one of a template inside a list or
+    // a mapping, at that template, unless a plugin failed there.
     let said = format!("{}'{key}': ", crate::template::RESOLVING);
-    let (resolving, inner) = match resolving
-        .strip_prefix(&said)
-        .and_then(|reason| Some((reason, crate::template::inner_origin(reason)?)))
-    {
+    let (resolving, inner) = match resolving.strip_prefix(&said).and_then(|reason| {
+        let at = crate::template::inner_origin(reason).or_else(|| {
+            let path = crate::template::nested_path(reason)?;
+            let at = origin(&format!("args.{key}{path}"))?;
+            (!crate::template::is_plugin_failure(reason)).then(|| Some(at.clone()))
+        })?;
+        Some((reason, at))
+    }) {
         Some((reason, at)) => (
             format!("{}'{key}'.", crate::template::RESOLVING),
             Some(crate::render::cause(reason, at.as_ref(), None)),

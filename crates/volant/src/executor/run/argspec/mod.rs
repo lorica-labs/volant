@@ -28,6 +28,24 @@ pub(super) fn unchanged_failure(msg: impl Into<String>) -> TaskResult {
     failed
 }
 
+/// The sentence an argument spec refuses a value of the wrong type with, `why` behind it.
+pub(super) fn mistyped(name: &str, value: &Value, wanted: &str, why: &str) -> String {
+    format!(
+        "argument '{name}' is of type {} and we were unable to convert to {wanted}: {why}",
+        types::native_type(value)
+    )
+}
+
+/// The whole number an `int` argument holds, or the sentence it is refused with.
+pub(super) fn int_argument(name: &str, value: &Value) -> Result<i64, String> {
+    types::convert(value, "int")
+        .map(|whole| match whole {
+            Value::Bool(one) => one.into(),
+            whole => whole.as_i64().unwrap_or(i64::MAX),
+        })
+        .map_err(|why| mistyped(name, value, "int", &why))
+}
+
 /// The name an action's refusal gives it, measured on ansible-core 2.19.12: the plugin's full
 /// import path under `ansible.builtin.`, the bare name written bare or under `ansible.legacy.`.
 pub(super) fn action_name(module: &str, long: &str) -> String {

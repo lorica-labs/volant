@@ -12,7 +12,7 @@ use crate::roles::{RoleEntry, RoleVars};
 use super::builder::{Builder, sorted};
 use super::flatten::unknown_options;
 use super::inherit::{extend, lay_under, merge};
-use super::model::{BlockSpan, Compiled, IncludeParams, Step};
+use super::model::{BlockSpan, Compiled, IncludeParams, Section, Step};
 /// What one host asked for at an include step, for one item of its loop.
 #[derive(Debug, Clone)]
 pub(crate) struct IncludeRequest {
@@ -178,9 +178,7 @@ pub(crate) fn expand_include(
     let announced = std::mem::take(&mut builder.announced);
     let mut steps = builder.steps;
     let mut handlers = builder.handlers;
-    // Measured on ansible-core 2.19.12: a file an include reads warns about a listed collection
-    // nobody installed as it is read, under the include's banner.
-    let warnings = crate::collection::resolve_all(&mut steps, &mut handlers, &base.search);
+    crate::collection::resolve_all(&mut steps, &mut handlers, &base.search);
     // Collected in place, the list would keep the buffer of the steps themselves under their
     // pointers: a few kilobytes per expansion, for as long as the play runs.
     let mut steps: Vec<Arc<Step>> = steps.into_iter().map(Arc::new).collect();
@@ -198,10 +196,10 @@ pub(crate) fn expand_include(
         // An expansion is spliced into a play that has already gathered, so it never carries a
         // gather step of its own.
         gathers: false,
-        idle_gather: None,
+        validates: false,
+        setup: Vec::new(),
         crosses: Vec::new(),
         resolved: Arc::clone(&base.resolved),
-        warnings,
         start_at: None,
         announced,
     };
@@ -230,6 +228,9 @@ pub(crate) struct Grafted {
     pub params: IncludeParams,
     /// The hosts whose own statement asked for it.
     pub hosts: Arc<[String]>,
+    /// The section of the statement's block its steps run in, when that is not the statement's
+    /// own. See [`super::recovery`].
+    pub section: Option<Section>,
 }
 
 pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<Grafted>) {
@@ -241,6 +242,7 @@ pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<G
         expanded: sub,
         params,
         hosts,
+        section,
     } in groups
     {
         let mut sub = *sub;
@@ -250,6 +252,9 @@ pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<G
         let params = Arc::new(params);
         for mut shared in sub.steps {
             let step = Arc::make_mut(&mut shared);
+            if let (None, Some(section)) = (step.block, section) {
+                step.section = section;
+            }
             step.block = step.block.map(|b| b + block_offset).or(parent.block);
             step.role = step.role.map(|r| r + role_offset).or(parent.role);
             // An `import_role` of the expansion named its parent role already, nearer than any
@@ -270,6 +275,9 @@ pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<G
             for range in [&mut span.body, &mut span.rescue, &mut span.always] {
                 range.start += step_offset;
                 range.end += step_offset;
+            }
+            if let (None, Some(section)) = (span.parent, section) {
+                span.section = section;
             }
             span.parent = span.parent.map(|p| p + block_offset).or(parent.block);
             spans.push(span);
@@ -329,6 +337,8 @@ fn publish_roles(base: &mut Compiled, brought: &mut [RoleVars]) {
 /// rendered for them.
 pub(crate) fn include_role_entry(args: &Map<String, Value>) -> anyhow::Result<RoleEntry> {
     include_role_options(args)?;
+    // Read for its refusal alone: it matters once the role cannot be loaded.
+    role_flag(args, "rescuable", true)?;
     let text = |key: &str| args.get(key).and_then(Value::as_str);
     let name = text("name")
         .or_else(|| text("role"))
@@ -379,7 +389,7 @@ pub(crate) fn role_identity(entry: &RoleEntry, vars: &Map<String, Value>) -> Str
 ///
 /// Read as the reference reads a boolean keyword, so `"no"` is false and `maybe` is refused in
 /// its words.
-pub(super) fn role_flag(
+pub(crate) fn role_flag(
     args: &Map<String, Value>,
     key: &str,
     default: bool,
@@ -403,10 +413,10 @@ pub(super) fn role_flag(
     })
 }
 
-/// The arguments `include_role` takes. All four options the reference documents beside the file
+/// The arguments `include_role` takes. All five options the reference documents beside the file
 /// selectors are honoured: `apply` is read with the statement, `public` and `allow_duplicates` by
-/// the coordinator that splices the role in, and `rolespec_validate` by the compilation of the
-/// role.
+/// the coordinator that splices the role in, `rescuable` where the role cannot be loaded, and
+/// `rolespec_validate` by the compilation of the role.
 pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<()> {
     unknown_options(
         "include_role",
@@ -421,6 +431,7 @@ pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<
             "public",
             "allow_duplicates",
             "rolespec_validate",
+            "rescuable",
             "apply",
         ],
         &[],

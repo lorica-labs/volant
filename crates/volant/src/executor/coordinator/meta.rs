@@ -76,10 +76,10 @@ pub(super) fn apply_meta(
                     .cloned(),
             );
             for h in cx.whole {
-                // An earlier play's unreachable host stays unreachable for every play after,
-                // whatever is cleared: its mark on the exit code stays with it.
+                // An earlier play's unreachable host is forgiven for this play only: the next one
+                // marks it again (`Stats::still_dark`).
                 let kept = state.unreachable_hosts.contains(h);
-                stats.clear_errors(h, kept);
+                stats.clear_errors(h, false);
                 if !kept {
                     state.failed_hosts.remove(h);
                 }

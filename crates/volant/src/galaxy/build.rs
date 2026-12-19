@@ -213,6 +213,11 @@ impl Source {
         }
     }
 
+    /// The collection's directory.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     pub fn namespace(&self) -> String {
         self.text("namespace")
     }
@@ -246,8 +251,8 @@ impl Source {
             .unwrap_or_default()
     }
 
-    /// The entries of `FILES.json`: `.`, then the tree walked depth first, each directory's
-    /// entries in name order, without what is ignored.
+    /// The entries of `FILES.json`: `.` and the tree without what is ignored, sorted by name as
+    /// ansible-galaxy 2.22.1 sorts them (`_build_files_manifest`).
     fn files(&self, verbose: u8) -> Result<Vec<Entry>, Failure> {
         let mut patterns: Vec<String> = IGNORED.iter().map(|p| (*p).to_string()).collect();
         patterns.push(format!("{}-{}-*.tar.gz", self.namespace(), self.name()));
@@ -264,20 +269,22 @@ impl Source {
             sha256: None,
         }];
         walk(&self.path, &self.path, "", &patterns, verbose, &mut out)?;
+        out.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(out)
     }
 
-    /// `MANIFEST.json` and `FILES.json`, as `json.dumps(..., indent=True)` writes them.
+    /// `MANIFEST.json` and `FILES.json`, as `json.dumps(..., indent=True)` writes them, the keys
+    /// of `FILES.json` sorted (`sort_keys=True`).
     fn manifests(&self, files: &[Entry]) -> (Vec<u8>, Vec<u8>) {
         let entries: Vec<Value> = files
             .iter()
             .map(|e| {
                 json!({
-                    "name": e.name,
-                    "ftype": if e.dir { "dir" } else { "file" },
-                    "chksum_type": if e.dir { Value::Null } else { json!("sha256") },
                     "chksum_sha256": e.sha256,
+                    "chksum_type": if e.dir { Value::Null } else { json!("sha256") },
                     "format": 1,
+                    "ftype": if e.dir { "dir" } else { "file" },
+                    "name": e.name,
                 })
             })
             .collect();
@@ -379,7 +386,7 @@ impl Source {
             None,
         )
         .map_err(io)?;
-        for entry in files.iter().skip(1) {
+        for entry in files.iter().filter(|e| e.name != ".") {
             let source = self.path.join(&entry.name);
             if let Some(link) = inner_link(&source, &self.path)? {
                 add(
@@ -422,9 +429,7 @@ impl Source {
             std::fs::write(dest.join(name), data).map_err(io)?;
             set_mode(&dest.join(name), 0o644).map_err(io)?;
         }
-        let mut sorted: Vec<&Entry> = files.iter().skip(1).collect();
-        sorted.sort_by(|a, b| a.name.cmp(&b.name));
-        for entry in sorted {
+        for entry in files.iter().filter(|e| e.name != ".") {
             let source = self.path.join(&entry.name);
             let target = dest.join(&entry.name);
             let is_link =

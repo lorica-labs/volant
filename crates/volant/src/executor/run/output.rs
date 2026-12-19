@@ -11,6 +11,26 @@ use crate::stats::Outcome;
 /// it, a playbook cannot, and the agent never reports it.
 pub(super) const TTY_KEY: &str = "_volant_tty";
 
+/// The argument that asks the agent to run a command in the agent's own session, where it can
+/// reach the controller's terminal when the agent runs on the controller. Internal, as above.
+const SHARED_SESSION_KEY: &str = "_volant_shared_session";
+
+/// Marks `args` for the agent's session when the task's `ansible_worker_session_isolation`, or
+/// the configuration, turns isolation off: a command runs in a session of its own otherwise.
+pub(super) fn shared_session(
+    args: &mut crate::value::Map<String, Value>,
+    vars: &crate::vars::HostVars,
+) {
+    args.swap_remove(SHARED_SESSION_KEY);
+    let isolated = crate::vars::host_setting(vars, "ansible_worker_session_isolation").map_or_else(
+        || crate::config::run().session_isolation,
+        crate::action_plugins::files::ansible_bool,
+    );
+    if !isolated {
+        args.insert(SHARED_SESSION_KEY.into(), Value::Bool(true));
+    }
+}
+
 /// Settles which tasks of a batch run on a terminal. A task marks itself with `true` when the
 /// reference would run it through `ssh -tt`; the marker becomes the line that ends its stderr when
 /// this link gives commands a terminal, and is dropped on any other link. Any other value is not
@@ -55,6 +75,11 @@ pub(crate) const DEPRECATION_TEXT: &str = "_volant_deprecation_text";
 /// and `ansible_discovered_interpreter_*` facts go too, without a word: the controller stamps the
 /// one it found after this.
 pub(crate) fn drop_internal_keys(result: &mut TaskResult) {
+    // The `no_log` values the module registered, masked in what the run displays from here on:
+    // `_from_result_dict` pops them before anything reads the result.
+    if let Some(Value::Array(new)) = result.0.get("_ansible_new_secrets") {
+        crate::secrets::register_all(new.iter().filter_map(Value::as_str));
+    }
     result.0.retain(|key, _| {
         (!key.starts_with("_volant_") || key == volant_protocol::MODULE_END)
             && (!key.starts_with("_ansible_") || key == "_ansible_parsed")
@@ -265,26 +290,13 @@ pub(super) fn verbose_segments(summary: &Value) -> Option<Vec<String>> {
 /// fact modules that failed (`result_dict_from_captured_errors`): the event's message, then each
 /// gathered error in a `Sub-Event` frame, as `format_event_verbose_message` frames it.
 pub(super) fn grouped_segment(summary: &Value) -> Option<String> {
-    use std::fmt::Write as _;
     let event = summary.get("event")?;
     let events = event.get("events")?.as_array().filter(|e| !e.is_empty())?;
-    let mut out = event.get("msg")?.as_str()?.to_string();
-    let count = events.len();
-    for (index, sub) in events.iter().enumerate() {
-        let text = sub.get("msg").and_then(Value::as_str).unwrap_or_default();
-        let _ = write!(
-            out,
-            "{}+--[ Sub-Event {} of {count} ]---\n| \n",
-            if index == 0 { "\n\n" } else { "\n" },
-            index + 1
-        );
-        for line in text.lines() {
-            let _ = writeln!(out, "| {line}");
-        }
-        out.push_str("| ");
-    }
-    out.push_str("\n+--[ End Sub-Event ]---");
-    Some(out)
+    let texts = events
+        .iter()
+        .map(|sub| sub.get("msg").and_then(Value::as_str).unwrap_or_default());
+    let frames = super::projections::frames(texts);
+    Some(format!("{}\n\n{frames}", event.get("msg")?.as_str()?))
 }
 
 /// Whether Python's `bool()` is false for the value a module sent: `None`, `False`, a zero, or
@@ -302,7 +314,7 @@ pub(super) fn python_falsy(value: &Value) -> bool {
 
 /// Python's `str.splitlines()`: every line boundary Python knows, `\r\n` counted as one, and no
 /// empty line after a final boundary. `None` once there are more than `limit` lines.
-fn splitlines(text: &str, limit: usize) -> Option<Vec<&str>> {
+pub(crate) fn splitlines(text: &str, limit: usize) -> Option<Vec<&str>> {
     let boundary = |c: char| {
         matches!(
             c,

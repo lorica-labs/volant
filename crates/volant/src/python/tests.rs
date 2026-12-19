@@ -7,7 +7,7 @@ use super::union_build::{gathering_only, no_builder, union_from};
 use super::*;
 use crate::runtime::resolve::current;
 use crate::testing::scratch;
-use crate::value::{Map, Value};
+use crate::value::{Map, TaskResult, Value, json};
 use rstest::rstest;
 use std::collections::BTreeMap;
 use std::io::Cursor;
@@ -415,7 +415,7 @@ fn a_collection_the_controller_cannot_run_is_answered_name_by_name() {
 const ANSIBLE_POSIX: &str = "2.2.2";
 
 /// The same for `community.general`.
-const COMMUNITY_GENERAL: &str = "13.4.0";
+const COMMUNITY_GENERAL: &str = "14.1.0";
 
 /// The helper under the controller's ansible-core, or `None` after saying why the test is
 /// skipped. Under `VOLANT_PYTHON` there is no skip.
@@ -693,6 +693,7 @@ fn a_union_carries_the_blob_and_one_set_of_facts_per_module() {
             extensions: Map::new(),
             core: false,
             deprecations: Vec::new(),
+            registered: Vec::new(),
         }
     );
 }
@@ -1388,6 +1389,7 @@ fn a_server_is_needed_only_past_the_agents_natives() {
                     extensions: Map::new(),
                     core: true,
                     deprecations: Vec::new(),
+                    registered: Vec::new(),
                 };
                 ((*name).to_string(), facts)
             })
@@ -1410,10 +1412,10 @@ fn a_server_is_needed_only_past_the_agents_natives() {
 /// series starts. The `ansible` package here reports only its version, as ansible-core 2.22 does.
 #[cfg(unix)]
 #[rstest]
-#[case::later_series("2.22.1", true)]
-#[case::earlier_series("2.18.6", true)]
-#[case::longer_minor("2.190.1", true)]
-#[case::pinned_series("2.19.0", false)]
+#[case::later_series("2.23.0", true)]
+#[case::earlier_series("2.19.12", true)]
+#[case::longer_minor("2.220.1", true)]
+#[case::pinned_series("2.22.0", false)]
 fn an_ansible_core_outside_the_pinned_series_stops_the_helper(
     #[case] version: &str,
     #[case] refused: bool,
@@ -1434,11 +1436,48 @@ fn an_ansible_core_outside_the_pinned_series_stops_the_helper(
             let text = format!("{err:#}");
             assert!(err.is::<crate::stats::Refusal>(), "{text}");
             assert!(text.contains(&format!("ansible-core {version},")), "{text}");
-            assert!(text.contains("supports ansible-core 2.19 only"), "{text}");
+            assert!(text.contains("supports ansible-core 2.22 only"), "{text}");
             assert!(text.contains("VOLANT_RUNTIME=managed"), "{text}");
             assert!(!text.contains('\n'), "{text}");
         }
         Ok(_) if !refused => {}
         other => panic!("{version}: {:?}", other.err()),
     }
+}
+
+/// A module whose finding raised deprecations registers them first in each result that runs it,
+/// by the name the task wrote, short or full.
+#[test]
+fn a_module_registers_the_deprecations_its_finding_raised() {
+    let said = json!({"msg": "volant_test_old has been deprecated.", "version": "2.999"});
+    let union = Union {
+        modules: BTreeMap::from([(
+            "volant_test_old".to_string(),
+            ModuleFacts {
+                module_fqn: "ansible.modules.volant_test_old".into(),
+                profile: "legacy".into(),
+                rlimit_nofile: 0,
+                extensions: Map::new(),
+                core: true,
+                deprecations: vec!["volant_test_old has been deprecated.".into()],
+                registered: vec![said.clone()],
+            },
+        )]),
+        hash: String::new(),
+        zip_b64: String::new(),
+        refused: BTreeMap::new(),
+        natives: Natives::default(),
+    };
+    note_registered(&union);
+    let mut result = TaskResult(
+        json!({"deprecations": [{"msg": "own"}]})
+            .as_object()
+            .cloned()
+            .unwrap(),
+    );
+    add_registered(&mut result, "volant_test_old");
+    assert_eq!(result.0["deprecations"], json!([said, {"msg": "own"}]));
+    let mut other = TaskResult::default();
+    add_registered(&mut other, "ping");
+    assert!(!other.0.contains_key("deprecations"));
 }

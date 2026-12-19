@@ -45,7 +45,7 @@ All the `ssh` runs for one inventory host share one OpenSSH connection, see [Con
 
 ## The agent
 
-The agent, `crates/volant-agent`, is a static binary, uploaded once per host and cached. Its release archive is about 1.2 MB. It receives batches of tasks, runs them, and streams results back as they finish. It runs `command`, `shell` and `raw` itself. It also carries native versions of `setup`, `stat`, `file`, `apt`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` and `group`, which answer a task when its arguments allow and hand it back otherwise. The warm Python server runs everything else, see [Native modules](/docs/internals/python/#native-modules). It also starts background jobs for tasks with `async`, and `async_status` reads them back. With `ansible_connection: local` the agent is a child process of the controller and no `ssh` runs. It knows nothing about playbooks, variables or escalation.
+The agent, `crates/volant-agent`, is a static binary, uploaded once per host and cached. Its release archive is about 1.2 MB. It receives batches of tasks, runs them, and streams results back as they finish. It runs `command`, `shell` and `raw` itself. It also carries native versions of `setup`, `stat`, `file`, `apt`, `dnf`, `systemd`, `lineinfile`, `copy`, `package_facts`, `service_facts`, `user` and `group`, which answer a task when its arguments allow and hand it back otherwise. The warm Python server runs everything else, see [Native modules](/docs/internals/python/#native-modules). It also starts background jobs for tasks with `async`, and `async_status` reads them back. With `ansible_connection: local` the agent is a child process of the controller and no `ssh` runs. It knows nothing about playbooks, variables or escalation.
 
 ## The protocol
 
@@ -108,12 +108,12 @@ A task written as `action: module=ping` names no action. It fails on the control
 
 A loop renders each item when it reaches the item, so an item that fails to render fails alone. See [Loops and retries](/docs/playbooks/loops/#rendering-each-item).
 
-The result line follows ansible-core 2.19's format. `failed` and `skipped` are left off the result, on `fatal:` lines and loop items too, since the line's prefix already says it. A module's `warnings` are printed as `[WARNING]:` lines and kept out of the registered value. A failed task registers `exception: "(traceback unavailable)"`, which the line never shows. When `when` skips every item of a loop, each item's `skipping:` line is followed by one `skipping: [host]` line for the task, and the recap counts the task once.
+The result line follows ansible-core 2.22's format. `failed` and `skipped` are left off the result, on `fatal:` lines and loop items too, since the line's prefix already says it. A module's `warnings` are printed as `[WARNING]:` lines and kept out of the registered value. A failed task registers `exception: "(traceback unavailable)"`, which the line never shows. When `when` skips every item of a loop, each item's `skipping:` line is followed by one `skipping: [host]` line for the task, and the recap counts the task once.
 
 ## Design choices
 
 Each choice that changes what users see is recorded, with its reasoning, as a decision record:
 
-<LinkCard title="Decision records" description="Why GPL and which crates are permissive, why ansible-core 2.19, how become and batching work, why the Python path uses one archive per run, how action plugins run, and why common modules run natively." href="/docs/decisions/" />
+<LinkCard title="Decision records" description="Why GPL and which crates are permissive, why ansible-core 2.22, how become and batching work, why the Python path uses one archive per run, how action plugins run, and why common modules run natively." href="/docs/decisions/" />
 
 <LinkCard title="Code map" description="Where each part of the engine lives in the source tree, for contributors." href="https://github.com/lorica-labs/volant/blob/main/ARCHITECTURE.md" />

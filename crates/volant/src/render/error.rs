@@ -62,6 +62,11 @@ pub const CHAIN_KEY: &str = "_volant_chain";
 /// failed by its `loop_control.label`, which carries no exception. Taken off with [`ERROR_KEY`].
 pub const NO_BLOCK_KEY: &str = "_volant_no_block";
 
+/// The key the executor leaves the whole text of a block under, for a failure that prints no
+/// place: a `register` expression that failed. Its first sentence is all a `no_log` task shows.
+/// Taken off with [`ERROR_KEY`].
+pub const WHOLE_KEY: &str = "_volant_whole";
+
 /// The key the executor leaves what the reference shows under `Origin: <unknown>` under, for a
 /// failure that has no place in a file: a `with_` lookup that failed is shown as the expression
 /// `invoke_lookup()`, not at the task. Taken off with [`ERROR_KEY`].
@@ -70,11 +75,17 @@ pub const UNKNOWN_KEY: &str = "_volant_unknown";
 /// The key the executor leaves the place an error points at under, when it is not the task's:
 /// one [`cause`], whose message is not read. Taken off with [`ERROR_KEY`].
 pub const AT_KEY: &str = "_volant_at";
+/// The key of an [`AT_KEY`] whose error points at no place, not even the task's.
+pub const NOWHERE: &str = "nowhere";
 
 /// The key the executor leaves on a failure whose message holds only a word the playbook wrote,
 /// which the reference shows with its chain under `no_log` too: a boolean keyword's word that
 /// does not convert. Taken off with [`ERROR_KEY`].
 pub const SHOWN_KEY: &str = "_volant_shown";
+
+/// The key the result of an include that could not be loaded carries, with the help the `[ERROR]`
+/// line ends with. Taken off before anything shows the result.
+pub const UNLOADED_KEY: &str = "_volant_unloaded";
 
 /// One cause as [`CHAIN_KEY`] holds it.
 pub fn cause(
@@ -137,6 +148,13 @@ fn lead_of(result: &TaskResult) -> Option<String> {
     first.get("msg")?.as_str().map(str::to_string)
 }
 
+fn at_nowhere(result: &TaskResult) -> bool {
+    result
+        .0
+        .get(AT_KEY)
+        .is_some_and(|at| at.get(NOWHERE).is_some())
+}
+
 impl ErrorBlock {
     /// The block of a failed result: the message the executor settled on, or `Task failed: ` and
     /// the result's `msg` for a failure that never went through it.
@@ -145,6 +163,21 @@ impl ErrorBlock {
         origin: Option<&crate::playbook::Origin>,
         censored: bool,
     ) -> Self {
+        if let Some(whole) = result.0.get(WHOLE_KEY).and_then(|text| text.as_str()) {
+            let shown = match whole.split_once(')') {
+                Some((first, _)) if censored => format!("{first})"),
+                _ => whole.to_string(),
+            };
+            return Self {
+                message: shown,
+                origin: None,
+                unknown: None,
+                causes: Vec::new(),
+                lead: None,
+                help: None,
+                on_stderr: false,
+            };
+        }
         let message = result
             .0
             .get(ERROR_KEY)
@@ -158,7 +191,7 @@ impl ErrorBlock {
             .map(str::to_string);
         Self {
             message: if censored { censor(&message) } else { message },
-            origin: if unknown.is_some() {
+            origin: if unknown.is_some() || at_nowhere(result) {
                 None
             } else {
                 result.0.get(AT_KEY).and_then(origin_of).or(origin.cloned())
@@ -270,8 +303,7 @@ pub(crate) fn warn_once(text: &str) {
     static SAID: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
         std::sync::LazyLock::new(Default::default);
     if SAID.lock().expect("said lock").insert(text.to_string()) {
-        super::log::record(text);
-        eprint!("{text}");
+        super::log::say(text);
     }
 }
 
@@ -298,6 +330,7 @@ impl Renderer {
             text.push('\n');
         }
         if block.on_stderr || self.on_failed_stderr() {
+            let text = crate::secrets::mask(&text);
             super::log::record(&text);
             let _ = writeln!(anstream::stderr(), "{}", self.paint(FAILED, &text));
         } else {
@@ -308,6 +341,20 @@ impl Renderer {
 
 /// The text of a block, `[ERROR]: ` first, without the blank line that ends one of several lines.
 pub fn block_text(block: &ErrorBlock) -> String {
+    // An error raised with `show_content=False` anywhere in the chain hides every excerpt of it:
+    // `register_secret` raises its own so, the secret being in the source.
+    let redacted = std::iter::once(&block.message)
+        .chain(block.causes.iter().map(|c| &c.msg))
+        .any(|m| {
+            m.contains("plugin 'ansible.builtin.register_secret' failed") || super::says_redacted(m)
+        });
+    let source_context = |origin: &crate::playbook::Origin| {
+        if redacted {
+            super::excerpt::redacted_context(origin)
+        } else {
+            source_context(origin)
+        }
+    };
     let mut text = format!("[ERROR]: {}", block.message);
     if block.causes.is_empty() {
         if let Some(origin) = &block.origin {
@@ -338,8 +385,15 @@ pub fn block_text(block: &ErrorBlock) -> String {
                 segment.push('\n');
                 segment.push_str(&source_context(origin));
             }
+            // `_get_message_lines`: a one-line message with no place takes its one-line help on
+            // the same line.
             if let Some(help) = &cause.help {
-                segment.push_str("\n\n");
+                let one_line = cause.origin.is_none() && !cause.msg.contains('\n');
+                segment.push_str(if one_line && !help.contains('\n') {
+                    " "
+                } else {
+                    "\n\n"
+                });
                 segment.push_str(help);
             }
             segments.push(segment);

@@ -12,7 +12,7 @@ changed: [other] => (item=a)
 changed: [other] => (item=b)
 
 TASK [until] *******************************************************************
-FAILED - RETRYING: [local]: until (2 retries left).
+FAILED - RETRYING: [local]: until (1 retries left).
 changed: [local]
 changed: [other]
 
@@ -48,7 +48,7 @@ changed: [local]
 changed: [other]
 
 TASK [fails] *******************************************************************
-[ERROR]: Task failed: Module failed: non-zero return code
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
 Origin: /tmp/volant-shadow/site.yml:30:7
 
 28     - ansible.builtin.include_tasks: inc.yml
@@ -56,9 +56,9 @@ Origin: /tmp/volant-shadow/site.yml:30:7
 30     - name: fails
          ^ column 7
 
-fatal: [local]: FAILED! => {"changed": true, "cmd": ["false"], "delta": "0:00:00.011124", "end": "2026-10-25 10:59:03.963451", "msg": "non-zero return code", "rc": 1, "start": "2026-10-25 10:59:03.952327", "stderr": "", "stderr_lines": [], "stdout": "", "stdout_lines": []}
+fatal: [local]: FAILED! => {"changed": true, "cmd": ["false"], "delta": "0:00:00.006777", "end": "2026-12-16 21:55:17.406924", "msg": "The command exited with a non-zero return code.", "rc": 1, "start": "2026-12-16 21:55:17.400147", "stderr": "", "stderr_lines": [], "stdout": "", "stdout_lines": []}
 ...ignoring
-fatal: [other]: FAILED! => {"changed": true, "cmd": ["false"], "delta": "0:00:00.004086", "end": "2026-10-25 10:59:04.374048", "msg": "non-zero return code", "rc": 1, "start": "2026-10-25 10:59:04.369962", "stderr": "", "stderr_lines": [], "stdout": "", "stdout_lines": []}
+fatal: [other]: FAILED! => {"changed": true, "cmd": ["false"], "delta": "0:00:00.006715", "end": "2026-12-16 21:55:17.828702", "msg": "The command exited with a non-zero return code.", "rc": 1, "start": "2026-12-16 21:55:17.821987", "stderr": "", "stderr_lines": [], "stdout": "", "stdout_lines": []}
 ...ignoring
 
 TASK [skipped] *****************************************************************

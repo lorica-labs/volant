@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What an unreachable host leaves behind under `ignore_unreachable`.
+//! What an unreachable host leaves behind: what it registers, and its step under
+//! `ignore_unreachable`.
 
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -13,9 +14,10 @@ use crate::vars::VarStore;
 
 use super::Driver;
 use crate::executor::coordinator::{Event, LostItem};
-use crate::executor::prepare::{Item, item_ignores_unreachable};
+use crate::executor::prepare::{Item, PlayPlan, item_ignores_unreachable};
 use crate::executor::run::{fact_targets, record_registered};
 use crate::template::Templar;
+
 /// A connection error as `register` keeps it: under `no_log` the reference's connection leaves
 /// out what the other end said.
 fn shown(task: &PlayTask, reason: &str) -> String {
@@ -26,23 +28,16 @@ fn shown(task: &PlayTask, reason: &str) -> String {
     }
 }
 
-/// An unreachable host under `ignore_unreachable`: the step shows the reason and the host stays.
-/// What a `register` on the task reads is the reference's own unreachable result.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the step's whole context: the sender, the host, the step, the reason and the stores"
-)]
-pub(super) async fn ignore_unreachable(
-    tx: &mpsc::Sender<Event>,
-    host: &str,
-    index: usize,
-    task: &PlayTask,
-    (msg, items): (String, Vec<LostItem>),
-    delegate: Option<&str>,
+/// Registers the unreachable result of `task`, for a host that stays and for one that leaves: the
+/// other hosts read it through `hostvars`, and the host itself once its errors are cleared.
+fn register(
     store: &Mutex<VarStore>,
+    task: &PlayTask,
     register_hosts: &[String],
+    msg: &str,
+    items: &[LostItem],
 ) {
-    let (plain, reason) = crate::executor::coordinator::reason::returned(&msg);
+    let (plain, reason) = crate::executor::coordinator::reason::returned(msg);
     let mut result = TaskResult::default();
     result.0.insert("changed".into(), Value::Bool(false));
     if plain {
@@ -70,6 +65,7 @@ pub(super) async fn ignore_unreachable(
                     *msg = Arc::new(shown(task, msg));
                 }
                 kept.insert("exception".into(), "(traceback unavailable)".into());
+                kept.insert("failed".into(), Value::Bool(false));
                 Value::from(kept)
             })
             .collect();
@@ -83,6 +79,45 @@ pub(super) async fn ignore_unreachable(
         &[(None, result)],
         &[],
     );
+}
+
+/// [`register`] for a host that leaves the play, off the event that says so.
+pub(super) fn register_gone(
+    driver: &Driver<'_>,
+    store: &Mutex<VarStore>,
+    plan: &PlayPlan,
+    gone: &Event,
+) {
+    if let Event::Unreachable {
+        host,
+        index: Some(at),
+        msg,
+        items,
+        ..
+    } = gone
+        && let Some(step) = plan.steps().steps.get(*at)
+    {
+        let targets = fact_targets(&step.task, host, &driver.progress.borrow().live_hosts);
+        register(store, &step.task, &targets, msg, items);
+    }
+}
+
+/// An unreachable host under `ignore_unreachable`: the step shows the reason and the host stays.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the step's whole context: the sender, the host, the step, the reason and the stores"
+)]
+pub(super) async fn ignore_unreachable(
+    tx: &mpsc::Sender<Event>,
+    host: &str,
+    index: usize,
+    task: &PlayTask,
+    (msg, items): (String, Vec<LostItem>),
+    delegate: Option<&str>,
+    store: &Mutex<VarStore>,
+    register_hosts: &[String],
+) {
+    register(store, task, register_hosts, &msg, &items);
     let _ = tx
         .send(Event::UnreachableIgnored {
             host: host.to_string(),
@@ -135,7 +170,7 @@ pub(super) async fn ignore_the_batch(
 
 /// What a batch a host could not be reached for leaves per loop item: measured on ansible-core
 /// 2.19.12, each item of a looped step tries the connection and reports its own unreachable
-/// result, and the host is forgiven only when every item's `ignore_unreachable` holds. A step
+/// result; on 2.22.1 the host is forgiven as soon as one item's `ignore_unreachable` holds. A step
 /// with no loop, or a batch of several, is one result, under the task's own keyword.
 pub(super) fn lost_items(
     task: &PlayTask,
@@ -146,12 +181,12 @@ pub(super) fn lost_items(
     let ([(_, items)], true) = (batch, task.loop_items.is_some()) else {
         return (Vec::new(), task.ignores_unreachable());
     };
-    let mut ignored = true;
+    let mut ignored = false;
     let lost = items
         .iter()
         .filter(|item| item.skipped.is_none())
         .map(|item| {
-            ignored &= item_ignores_unreachable(task, item, templar);
+            ignored |= item_ignores_unreachable(task, item, templar);
             let mut result = crate::value::Map::new();
             result.insert("ansible_loop_var".into(), task.loop_var.clone().into());
             result.insert("changed".into(), Value::Bool(false));

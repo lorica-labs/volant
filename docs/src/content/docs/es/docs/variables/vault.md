@@ -1,10 +1,10 @@
 ---
-sourceHash: c182b4c15921
+sourceHash: 946227ca345e
 title: Vault
 description: Cómo lee Volant los datos de Ansible Vault, de dónde obtiene las contraseñas y por qué nunca salen del proceso del controlador.
 ---
 
-Volant lee y escribe los formatos de vault 1.1 y 1.2 de ansible-core 2.19.12. Los resultados, los mensajes de error y los códigos de salida coinciden con los de ansible-core.
+Volant lee y escribe los formatos de vault 1.1 y 1.2 de ansible-core 2.22.1. Los resultados, los mensajes de error y los códigos de salida coinciden con los de ansible-core.
 
 ## De dónde vienen las contraseñas
 
@@ -36,6 +36,23 @@ Una contraseña de vault vive en memoria en el proceso del controlador. Nunca se
 Los filtros, tests y lookups que se ejecutan en Python nunca ven la contraseña de vault. Por eso los de vault se ejecutan en el proceso del controlador. Consulta [Filtros, tests y lookups que necesitan Python](/es/docs/variables/templating/#filtros-tests-y-lookups-que-necesitan-python).
 
 Un valor que volvió de un host administrado nunca se descifra con los secretos de la ejecución, y nunca se vuelve a renderizar como plantilla. Consulta [Los valores de los hosts nunca se renderizan](/es/docs/variables/templating/#los-valores-de-los-hosts-nunca-se-renderizan).
+
+## Los secretos se ocultan en la salida
+
+Como ansible-core 2.22, Volant sustituye cada secreto que conoce por `$REDACTED$` en todo lo que imprime la ejecución: líneas de tarea, avisos, errores, líneas de `-v`, el archivo `log_path` y los resultados que reciben los plugins de callback. Un secreto se oculta dondequiera que aparezca, también dentro de una palabra, sea cual sea su longitud. Las variables conservan el valor real: un resultado registrado, un `when` o un `assert` lo ven tal cual.
+
+Estos valores son secretos:
+
+- el texto de un valor `!vault` una vez descifrado, y cada cadena y cada número de un archivo cifrado (archivos de variables, `include_vars`, archivos de tareas);
+- las contraseñas del vault, las contraseñas de conexión y de escalada (`-k`, `-K`, `ansible_password`, `ansible_become_password`), la respuesta a un `vars_prompt` privado y a un `pause` con `echo: false`;
+- el valor que recibe el filtro `register_secret`, el secreto y el texto de los filtros `vault` y `unvault`, y lo que devuelven los lookups `unvault` y `password`;
+- el valor de una opción de módulo marcada `no_log`, una vez ejecutado el módulo. El resultado conserva ese valor;
+- el valor de una opción marcada `no_log` en el `meta/argument_specs.yml` de un rol, una vez comprobados los argumentos del rol;
+- cada cadena bajo `secrets` en los archivos que lista `_ANSIBLE_SECRETS_INPUT_FILES`, separados por comas. Un archivo contiene `{version: 1, secrets: [...]}` en YAML o JSON; un archivo ejecutable se ejecuta y se lee su salida. `volant playbook`, `volant adhoc` y `volant console` los leen antes de imprimir nada, y un archivo que no pueden leer termina la ejecución con el error de ansible-core, que nunca muestra un valor.
+
+El filtro `mask_secrets` oculta los secretos de un texto construido a mano: `{{ message | mask_secrets }}`, o `mask_secrets(mask_placeholder='***')` para otro texto de sustitución.
+
+Un valor se oculta desde el momento en que pasa a ser un secreto: un nombre de tarea que muestra una opción `no_log` antes de que se ejecute su módulo la imprime. Un valor derivado de un secreto, como su forma base64, un hash o una parte, no se oculta. Un secreto corto o común oculta cada lugar donde aparece: un `yes` cifrado convierte cada `yes` de la salida en `$REDACTED$`.
 
 ## Cifrar y ver archivos
 

@@ -1,12 +1,12 @@
 ---
-sourceHash: 4a0054ff06cb
+sourceHash: ce6f335c90af
 title: Modo check, diff y listados
 description: Qué hacen --check y --diff, qué módulos los atienden, cómo seleccionan tareas las etiquetas, y los comandos que describen una ejecución sin iniciarla.
 ---
 
 Esta página responde a cómo previsualizar una ejecución antes de que cambie nada: simulaciones con `--check`, cambios en archivos con `--diff`, selección de tareas con etiquetas y listados que no se conectan a nada.
 
-`--check` informa de lo que cambiaría cada tarea sin cambiarlo. `--diff` imprime los cambios que un módulo hace en los archivos. Ambos funcionan como en `ansible-playbook` 2.19.12, y el recap y el código de salida coinciden.
+`--check` informa de lo que cambiaría cada tarea sin cambiarlo. `--diff` imprime los cambios que un módulo hace en los archivos. Ambos funcionan como en `ansible-playbook` 2.22.1, y el recap y el código de salida coinciden.
 
 Las palabras clave de tarea ganan a las opciones. `check_mode: false` ejecuta la tarea de verdad bajo `--check`. `check_mode: true` convierte una tarea en una simulación dentro de un play normal. `diff: false` mantiene fuera de la pantalla los cambios de una tarea bajo `--diff`.
 
@@ -22,6 +22,7 @@ Volant lleva una versión nativa de algunos módulos, escrita en Rust y ejecutad
 |---|---|
 | `command`, `shell`, `raw` | Se omiten, como en ansible-core. Un `command` o `shell` con `creates` o `removes`, en la línea o en `args:`, se comprueba: `ok` cuando la guarda lo detiene, `changed` cuando se ejecutaría. |
 | `stat`, `setup`, `package_facts`, `service_facts` | Los atiende el agente. Solo leen, así que check y diff no cambian nada. |
+| `dnf` | Lo atiende el agente cuando todos los paquetes nombrados están instalados y los metadatos del repositorio están frescos, porque entonces solo lee. Si no, el módulo de Python se ejecuta en modo check. |
 | `file`, `lineinfile`, `systemd`, `user`, `group`, `apt` | Se devuelven al código de Python del módulo en el host, que sabe qué habría cambiado y cómo expresar el diff. |
 | `copy`, `template`, `fetch`, `unarchive` y otros plugins de acción | Los ejecuta el propio plugin de ansible-core mediante el helper de Python del controlador (un proceso que ejecuta ansible-core en el controlador), que calcula por sí mismo el resultado del check y el diff. |
 | Módulos del controlador (`debug`, `set_fact`, `assert`, ...) | Se ejecutan como siempre. |

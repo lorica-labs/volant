@@ -5,12 +5,14 @@ lands under ansible-playbook. The frames travel over the socket given as standar
 and dispatch are ansible-core's own `TaskQueueManager`, built without what it needs to run tasks.
 """
 
+import copy
 import json
 import os
 import socket
 import struct
 import sys
 import threading
+import types
 
 TQM = []
 PLAYBOOK = []
@@ -41,6 +43,7 @@ def load(request):
     from ansible import constants as C, context
     from ansible.executor.task_queue_manager import TaskQueueManager
     from ansible.module_utils.common.collections import ImmutableDict
+    from ansible.parsing.dataloader import DataLoader
     from ansible.plugins.loader import add_all_plugin_dirs, init_plugin_loader
     from ansible.utils.collection_loader import AnsibleCollectionConfig
     from ansible.utils.display import Display
@@ -58,6 +61,9 @@ def load(request):
     tqm._run_tree = False
     tqm._callback_plugins = []
     tqm._callback_lock = threading.Lock()
+    # What `load_callbacks` templates the callbacks' documented variables with: no extra vars here.
+    tqm._loader = DataLoader()
+    tqm._variable_manager = types.SimpleNamespace(_extra_vars={})
     tqm.load_callbacks()
     if not request["stdout"]:
         tqm._callback_plugins.pop(0)
@@ -175,10 +181,25 @@ def summaries(data):
 
 
 def task_result(request):
-    from ansible.executor.task_result import _RawTaskResult
+    from ansible._internal._task import HostTaskResult, UnifiedTaskResult
 
     task = TASKS[request["task"]]
-    return _RawTaskResult(host(request["host"]), task, summaries(request["data"]), task.dump_attrs())
+    no_log = request.get("no_log")
+    if no_log is not None and no_log != task.no_log:
+        # The value this result's own task rendered, where the one that started has a template.
+        task = copy.copy(task)
+        task.no_log = no_log
+    connection = request.get("connection")
+    if connection and connection != task.connection:
+        # The plugin the host ran the task over, as the reference's executor writes it.
+        task = copy.copy(task)
+        task.connection = connection
+    data = request["data"]
+    items = data.pop("_volant_items", None)
+    utr = UnifiedTaskResult.from_action_result_dict(summaries(data))
+    if items is not None:
+        utr.loop_results = [UnifiedTaskResult.from_action_result_dict(item) for item in items]
+    return HostTaskResult(host=host(request["host"]), task=task, utr=utr)
 
 
 def playbook_start(request):
@@ -274,6 +295,10 @@ EVENTS = {
 
 
 def answer(request):
+    if request.get("secrets"):
+        from ansible.module_utils.secrets import register_secrets
+
+        register_secrets(request["secrets"])
     if "load" in request:
         try:
             return {"loaded": load(request["load"])}

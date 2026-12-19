@@ -108,11 +108,11 @@ pub(in crate::executor) enum Event {
         /// the recap and the registered variable read the real result and only the terminal
         /// line is censored.
         censored: bool,
-        /// The host this task's `delegate_to` sent it to, for the `[h1 -> h3]` the reference
-        /// prints. Carried beside the host rather than folded into it because the recap counts
-        /// the host the task was written for: measured on ansible-core 2.19.12, a play over h1
-        /// and h2 delegating to h3 recaps h1 and h2 and shows no h3 line at all.
+        /// The host `delegate_to` sent it to, for `[h1 -> h3]`: beside the host, since the recap
+        /// counts the host the task was written for and shows no h3 line (2.19.12).
         delegate: Option<String>,
+        /// How many secrets were registered when the result was made: [`crate::secrets::as_of`].
+        secrets: usize,
         /// The `[ERROR]:` block printed in front of a failure's line, when it has one.
         error: Option<Box<crate::render::ErrorBlock>>,
         /// Where the task is written, for the `task path:` line that `show_task_path_on_failure`
@@ -167,6 +167,7 @@ pub(in crate::executor) enum Event {
         index: usize,
         method: &'static str,
         result: TaskResult,
+        censored: bool,
     },
     /// What `host` asked for at the include step `index`, already read and compiled. Empty when
     /// every item was skipped or failed to resolve, which still has to be said: the coordinator
@@ -392,6 +393,7 @@ pub(super) fn show_lost(
 ) {
     for (label, result) in items {
         let result = TaskResult(result.clone());
+        let result = crate::secrets::mask_result(&result);
         out.result(
             host,
             Outcome::Failed,

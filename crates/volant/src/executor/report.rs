@@ -6,12 +6,12 @@ use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::playbook::{Flag, PlayTask};
-use crate::render::{DIFF_KEY, Dump, ERROR_KEY, ErrorBlock};
+use crate::render::{DIFF_KEY, Dump, ERROR_KEY, ErrorBlock, UNREAD};
 
 use super::coordinator::Event;
 use super::debugger::{self, Answer, Hold, Kind};
 use super::run::{
-    RetryLine, asks_to_be_hidden, classify, classify_as, empty_loop_result, loops, registered_item,
+    RetryLine, asks_to_be_hidden, classify_as, empty_loop_result, loops, registered_item,
     registered_summary,
 };
 
@@ -93,8 +93,8 @@ pub(super) fn loop_keys(
 /// with a loop whose first item passed and whose second needed two attempts.
 ///
 /// `ignored` is parallel to `results` too: each item's `ignore_errors` as `prepare` rendered it,
-/// where the task wrote a template, and the task's own keyword for an item it is missing. A
-/// failure is ignored item by item, and the task fails when one failed item was not.
+/// where the task wrote a template, and the task's own keyword for an item it is missing. On
+/// ansible-core 2.22.1 one true item, failed or not, covers the whole loop.
 ///
 /// `names` is parallel to `results` as well: each item's task name, already templated. The
 /// `FAILED - RETRYING` line shows it rather than the raw `task.name` - measured, a templated name
@@ -113,7 +113,7 @@ pub(super) async fn report_task(
     host: &str,
     index: usize,
     task: &PlayTask,
-    results: Vec<(Option<Value>, TaskResult)>,
+    mut results: Vec<(Option<Value>, TaskResult)>,
     labels: &[Option<String>],
     ignored: &[Option<bool>],
     retries: &[Vec<RetryLine>],
@@ -123,38 +123,51 @@ pub(super) async fn report_task(
     delegate: Option<&str>,
     hold: Hold<'_>,
 ) -> Option<TaskResult> {
-    // A label that raised ends the task after the items before it: they print their lines, and
-    // the failure stands for the whole task in place of the loop's aggregate.
-    let raised = crate::executor::prepare::raised_by_label(&results).cloned();
-    let mut results = results;
-    if raised.is_some() {
-        results.pop();
-    }
     // Measured on ansible-core 2.19.12: a task delegated to its own host shows no arrow,
     // `changed: [h1]` under `delegate_to: h1`, as the default callback's `host_label` compares the
     // two names.
     let delegate = delegate.filter(|to| *to != host);
-    let is_loop = loops(task, results.first().map(|(element, _)| element)) || raised.is_some();
+    let is_loop = loops(task, results.first().map(|(element, _)| element));
     let censored = task.censors();
-    let ignores = |i: usize| {
+    let whole_hidden = hides_whole(task) || results.iter().any(|(_, r)| asks_to_be_hidden(r));
+    let mut own_hidden = Vec::new();
+    let own = |i: usize| {
         ignored
             .get(i)
             .copied()
             .flatten()
             .unwrap_or_else(|| task.ignores_errors())
     };
-    // Whether a failed item stands: one that its own `ignore_errors` did not cover. An item fails
+    let any_ignored = (0..results.len()).any(own);
+    let ignores = |i: usize| if is_loop { any_ignored } else { own(i) };
+    // Whether a failed item stands: one that `ignore_errors` did not cover. An item fails
     // the task by its `failed_when_result` when one of the items has it: a result whose retries
     // ran out says `failed: true` and passes under `failed_when: false`.
     let decided = failed_when_decides(results.iter().map(|(_, r)| r));
     let failure_stands = results
         .iter()
         .enumerate()
-        .any(|(i, (_, r))| r.is_failed_among(decided) && !ignores(i))
-        || (raised.is_some() && !task.ignores_errors());
-    let any_failed = results.iter().any(|(_, r)| r.is_failed_among(decided));
-    let aggregate = (is_loop && raised.is_none())
-        .then(|| aggregate(task, &results, labels, dump, any_failed, censored));
+        .any(|(i, (_, r))| r.is_failed_among(decided) && !ignores(i));
+    let mut any_failed = results.iter().any(|(_, r)| r.is_failed_among(decided));
+    let mut aggregate = is_loop.then(|| aggregate(task, &results, dump, any_failed, whole_hidden));
+    // A `register` expression that failed fails the task, whatever its results say.
+    let broken = results
+        .last()
+        .is_some_and(|(_, r)| r.0.contains_key(crate::render::WHOLE_KEY));
+    // Measured on ansible-core 2.22.1: over an empty list `ignore_errors` does not cover it.
+    let over_nothing = broken && !is_loop && results[0].1.0.contains_key("results");
+    let ignores = |i: usize| ignores(i) && !(over_nothing && task.loop_items.is_some());
+    let failure_stands = failure_stands || (broken && !ignores(results.len() - 1));
+    any_failed |= broken;
+    if broken && let Some((aggregate, show)) = &mut aggregate {
+        // The block is the loop's, and an item's line has none of it.
+        let last = results.last_mut().map(|(_, r)| &mut r.0);
+        if let Some(whole) = last.and_then(|r| r.shift_remove(crate::render::WHOLE_KEY)) {
+            aggregate.0.insert(crate::render::WHOLE_KEY.into(), whole);
+        }
+        aggregate.0.insert("failed".into(), Value::Bool(true));
+        *show = dump == Dump::Debug && !whole_hidden;
+    }
     // The result the debugger judges: the task's own, or the loop's aggregate.
     let judged = match &aggregate {
         Some((aggregate, _)) => Some(classify_as(
@@ -165,7 +178,7 @@ pub(super) async fn report_task(
         )),
         None => results
             .first()
-            .map(|(_, r)| classify(r, ignores(0), rescuable)),
+            .map(|(_, r)| classify_as(r, any_failed, ignores(0), rescuable)),
     };
     let answer = match judged {
         Some(outcome) if debugger::opens_for(task, hold.by_default, Kind::of(outcome)) => {
@@ -199,11 +212,17 @@ pub(super) async fn report_task(
     if !is_loop {
         say_saved().await;
     }
-    let reserved = task.register.as_deref().and_then(|name| {
-        crate::vars::reserved::register_warning(name, task.value_origins.get("register"))
-    });
+    let written = task.register.projections().iter();
+    let reserved: Vec<String> = written
+        .map(|p| (p.name.as_str(), p.key.as_ref()))
+        .chain(
+            (task.register.name().into_iter())
+                .map(|name| (name, task.value_origins.get("register"))),
+        )
+        .filter_map(|(name, at)| crate::vars::reserved::register_warning(name, at))
+        .collect();
     let say_reserved = || async {
-        if let Some(message) = &reserved {
+        for message in &reserved {
             let _ = tx
                 .send(Event::Warning {
                     host: host.to_string(),
@@ -228,6 +247,7 @@ pub(super) async fn report_task(
             r.0.get(NO_LOG_KEY)
                 .and_then(Value::as_bool)
                 .unwrap_or(censored);
+        own_hidden.push(Value::Bool(censored || asks_to_be_hidden(&r)));
         let unsent = |(_, attempt): &&RetryLine| !attempt.0.contains_key(super::run::SHOWN);
         for (left, attempt) in retries.get(i).into_iter().flatten().filter(unsent) {
             let _ = tx
@@ -241,15 +261,21 @@ pub(super) async fn report_task(
                 })
                 .await;
         }
-        let outcome = classify(&r, ignores(i), rescuable);
-        if r.is_failed_among(decided) && first_failure.is_none() {
+        let fails = r.is_failed_among(decided) || (broken && !is_loop);
+        let outcome = classify_as(
+            &r,
+            r.is_failed() || (broken && !is_loop),
+            ignores(i),
+            rescuable,
+        );
+        if fails && first_failure.is_none() {
             first_failure = Some(r.clone());
         }
         let label = labels.get(i).cloned().flatten();
         let error = (r.failed() && !r.0.contains_key(crate::render::NO_BLOCK_KEY)).then(|| {
             let origin = task.origin.as_ref().filter(|_| !task.implicit);
             let mut block = ErrorBlock::of(&r, origin, censored);
-            if task.origin.is_none() && !censored {
+            if origin.is_none() && !censored {
                 block.unknown = generated::generated_source(task);
             }
             block
@@ -257,7 +283,7 @@ pub(super) async fn report_task(
         // A loop item's line shows the loop's own keys, as its registered result holds them:
         // measured on ansible-core 2.19.12 for a failed item and an `assert`'s, on the agent path
         // and the controller side alike. The `_ansible_` keys stay for the renderer to read.
-        let hidden = censored || asks_to_be_hidden(&r);
+        let hidden = censored || asks_to_be_hidden(&r) || r.0.contains_key(UNREAD);
         let to = match r.0.get(DELEGATE_KEY) {
             Some(to) => to.as_str().filter(|to| *to != host).map(str::to_string),
             None => delegate.map(str::to_string),
@@ -270,6 +296,9 @@ pub(super) async fn report_task(
             r
         };
         shown.0.shift_remove(ERROR_KEY);
+        if censored {
+            shown.0.shift_remove(UNREAD);
+        }
         if is_loop && let Some(element) = &element {
             item_keys(task, &mut shown.0, element);
         }
@@ -289,6 +318,7 @@ pub(super) async fn report_task(
         }
         let _ = tx
             .send(Event::Result {
+                secrets: crate::secrets::generation(),
                 host: host.to_string(),
                 index,
                 label,
@@ -314,30 +344,6 @@ pub(super) async fn report_task(
     if is_loop {
         say_reserved().await;
     }
-    if let Some(r) = raised {
-        let outcome = classify(&r, task.ignores_errors(), rescuable);
-        failure = Some(without_error(&r));
-        let _ = tx
-            .send(Event::Result {
-                host: host.to_string(),
-                index,
-                label: None,
-                outcome,
-                error: Some(Box::new(ErrorBlock::of(
-                    &r,
-                    task.origin.as_ref().filter(|_| !task.implicit),
-                    censored,
-                ))),
-                result: r,
-                dump,
-                show: true,
-                counts: true,
-                censored,
-                delegate: delegate.map(str::to_string),
-                task_origin: task.origin.clone(),
-            })
-            .await;
-    }
     if let Some((aggregate, show)) = aggregate {
         let mut aggregate = aggregate;
         if let Some(slot) = aggregate.0.get_mut(crate::render::LOOP_RESULTS) {
@@ -347,6 +353,8 @@ pub(super) async fn report_task(
             *slot = items.collect();
         }
         let outcome = classify_as(&aggregate, any_failed, !failure_stands, rescuable);
+        let error = broken.then(|| Box::new(ErrorBlock::of(&aggregate, None, whole_hidden)));
+        aggregate.0.shift_remove(crate::render::WHOLE_KEY);
         // Measured on ansible-core 2.19.12: a rescue reading `ansible_failed_result.results`
         // after a loop whose second item failed sees all three items. The aggregate is the
         // whole task's result, which is what the reference hands over - an item's own result
@@ -354,8 +362,13 @@ pub(super) async fn report_task(
         if any_failed {
             failure = Some(aggregate.clone());
         }
+        if whole_hidden {
+            let own = Value::Array(own_hidden.into());
+            aggregate.0.insert(crate::render::HIDDEN_ITEMS.into(), own);
+        }
         let _ = tx
             .send(Event::Result {
+                secrets: crate::secrets::generation(),
                 host: host.to_string(),
                 index,
                 label: None,
@@ -364,9 +377,9 @@ pub(super) async fn report_task(
                 dump,
                 show,
                 counts: true,
-                censored,
+                censored: whole_hidden,
                 delegate: delegate.map(str::to_string),
-                error: None,
+                error,
                 task_origin: None,
             })
             .await;
@@ -397,7 +410,6 @@ pub(super) async fn report_task(
 fn aggregate(
     task: &PlayTask,
     results: &[(Option<Value>, TaskResult)],
-    labels: &[Option<String>],
     dump: Dump,
     any_failed: bool,
     censored: bool,
@@ -410,11 +422,9 @@ fn aggregate(
         // `oneline` show them, and read them back from here.
         Value::Object(m) => {
             let mut m = Arc::unwrap_or_clone(m);
-            if let Some(items) = m.swap_remove("results") {
+            if let Some(items) = m.shift_remove("results") {
                 m.insert(crate::render::LOOP_RESULTS.into(), items);
             }
-            // The label each item showed, which a rescue reads as `_ansible_item_label`.
-            m.insert(super::run::ITEM_LABELS.into(), crate::value::json!(labels));
             TaskResult(m)
         }
         _ => TaskResult::default(),
@@ -441,53 +451,36 @@ fn aggregate(
 pub(super) fn without_error(r: &TaskResult) -> TaskResult {
     let mut r = r.clone();
     strip_error(&mut r);
+    crate::executor::run::export_order(&mut r.0, None);
     r
 }
 
 /// [`without_error`] in place.
 pub(super) fn strip_error(r: &mut TaskResult) {
     r.0.shift_remove(ERROR_KEY);
+    // A module's result is registered with `ansible_parsed` and shown without it: ansible-core
+    // 2.22 exports the key everywhere but to the callbacks.
+    if let Some(parsed) = r.0.shift_remove(crate::executor::run::PARSED_KEY) {
+        r.0.insert("ansible_parsed".into(), parsed);
+    }
+    if let Some(warnings) = r.0.shift_remove(crate::executor::run::WARNINGS_KEY) {
+        r.0.insert("warnings".into(), warnings);
+    }
+    // `changed` and `failed` are always exported to what is registered, a skip's included.
+    r.0.entry("changed".into()).or_insert(Value::Bool(false));
+    r.0.entry("failed".into()).or_insert(Value::Bool(false));
     r.0.retain(|k, _| {
         !k.starts_with("_ansible_")
             && (!k.starts_with("_volant_") || k == crate::template::unknown::CENSORED)
     });
-    // `strip_internal_keys` goes all the way down: measured on ansible-core 2.19.12, a registered
-    // `gather_facts` result holds no `_ansible_facts_gathered` in its `ansible_facts`.
-    for value in r.0.values_mut() {
-        strip_internal(value);
-    }
-}
-
-/// The `_ansible_` keys of every mapping inside `value`, taken out.
-pub(super) fn strip_internal(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            Arc::make_mut(map).retain(|k, _| !k.starts_with("_ansible_"));
-            Arc::make_mut(map).values_mut().for_each(strip_internal);
-        }
-        Value::Array(items) => Arc::make_mut(items).iter_mut().for_each(strip_internal),
-        _ => {}
-    }
-}
-
-/// The keys the reference adds to a loop item's result: the item under the loop's variable name,
-/// and that name under `ansible_loop_var`.
-pub(super) fn item_keys(
-    task: &PlayTask,
-    result: &mut crate::value::Map<String, Value>,
-    element: &Value,
-) {
-    // An item a loop kept as bytes shows as its text, as the result of a template does.
-    result.insert(task.loop_var.clone(), crate::template::kept_text(element));
-    result.insert(
-        "ansible_loop_var".into(),
-        Value::from(task.loop_var.clone()),
-    );
-    if let Some(name) = &task.index_var {
-        result.insert("ansible_index_var".into(), Value::from(name.clone()));
-    }
 }
 
 mod generated;
+mod hidden;
+mod keys;
+
+pub(super) use hidden::{hides_whole, no_log_as_read, written_args};
+pub(super) use keys::item_keys;
+
 #[cfg(test)]
 mod tests;

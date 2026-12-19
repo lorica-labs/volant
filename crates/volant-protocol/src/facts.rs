@@ -6,7 +6,7 @@
 /// play reads is in this list: a key the collector cannot produce is absent from its answer,
 /// never wrong, and a missing key goes unnoticed until something reads it.
 ///
-/// The 55 keys ansible-core 2.19.12 returns for `gather_subset: min` on Ubuntu 24.04, plus three
+/// The 56 keys ansible-core 2.22.1 returns for `gather_subset: min` on Ubuntu 24.04, plus three
 /// the same collectors add on other hosts of the subset: `distribution_minor_version` on Debian,
 /// and the DSA host key and its type where one exists. Then the processor and memory keys of the
 /// `hardware` collector (`flags` where `/proc/cpuinfo` lists them), and the default routes,
@@ -23,6 +23,7 @@ pub const NATIVE_FACT_KEYS: &[&str] = &[
     "ansible_default_ipv4",
     "ansible_default_ipv6",
     "ansible_distribution",
+    "ansible_distribution_cpe_name",
     "ansible_distribution_file_parsed",
     "ansible_distribution_file_path",
     "ansible_distribution_file_variety",

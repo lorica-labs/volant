@@ -11,15 +11,16 @@ use style::{CHANGED, DEBUG, FAILED, INCLUDED, OK, SKIPPED, Style, UNREACHABLE, W
 mod aggregate;
 mod banner;
 mod callback;
+mod dump;
 mod error;
 mod excerpt;
 mod json_doc;
-pub(crate) use json_doc::uuid_prefix;
 mod junit;
 mod lines;
 pub mod log;
 mod names;
 mod oneline;
+mod plugin_data;
 mod python;
 mod recap;
 mod recap_json;
@@ -32,16 +33,20 @@ mod tree;
 
 pub use aggregate::{Aggregate, Begun, Profile};
 pub use callback::{LOOP_RESULTS, StdoutCallback};
+pub use dump::{ResultFormat, YamlWidth};
 pub use error::{
-    AT_KEY, CHAIN_KEY, Cause, ERROR_KEY, ErrorBlock, NO_BLOCK_KEY, SHOWN_KEY, UNKNOWN_KEY,
-    block_text, cause, concat_message, lead, task_failed,
+    AT_KEY, CHAIN_KEY, Cause, ERROR_KEY, ErrorBlock, NO_BLOCK_KEY, NOWHERE, SHOWN_KEY, UNKNOWN_KEY,
+    UNLOADED_KEY, WHOLE_KEY, block_text, cause, concat_message, lead, task_failed,
 };
 pub(crate) use error::{censor, source_context, warn_once};
+pub(crate) use excerpt::{redact_message, redact_source, redacted_context, says_redacted};
 pub use junit::Junit;
 pub(crate) use lines::{print_verbose, verbose_to_stderr};
 pub(crate) use names::{marked, placed as placed_warning, warning as name_warning};
+pub(crate) use plugin_data::{HIDDEN_ITEMS, note_connection};
 pub use python::{PluginVars, PythonCallbacks, PythonTask};
 pub(crate) use recap_json::{ansible_json, ansible_json_indented};
+pub(crate) use result::UNREAD;
 pub use shorten::shorten;
 pub use shown::Shown;
 
@@ -87,10 +92,7 @@ pub struct Renderer {
     /// place of `included:`: the statement's own result, once per host, and the hosts shown it.
     minimal_include: Option<crate::value::Map<String, crate::value::Value>>,
     include_shown: std::collections::HashSet<String>,
-    /// `result_format = yaml`: a result is dumped as YAML rather than JSON.
-    yaml: bool,
-    /// `pretty_results`, `None` when it is not set.
-    pretty: Option<bool>,
+    format: ResultFormat,
     /// The `json` callback's document, when it is the stdout callback.
     json: Option<Box<json_doc::JsonDoc>>,
     /// `-o`: the `oneline` callback prints the results, not `minimal`.
@@ -181,8 +183,7 @@ impl Renderer {
             minimal: None,
             minimal_include: None,
             include_shown: std::collections::HashSet::new(),
-            yaml: false,
-            pretty: None,
+            format: ResultFormat::default(),
             json: None,
             aggregates: Vec::new(),
             oneline: false,
@@ -226,8 +227,7 @@ impl Renderer {
             minimal: None,
             minimal_include: None,
             include_shown: std::collections::HashSet::new(),
-            yaml: false,
-            pretty: None,
+            format: ResultFormat::default(),
             json: None,
             aggregates: Vec::new(),
             oneline: false,
@@ -274,13 +274,6 @@ impl Renderer {
     /// (warnings and deprecations a module raised) nor the `[ERROR]` block of a failure.
     pub fn is_oneline(&self) -> bool {
         self.oneline
-    }
-
-    /// The `result_format` and `pretty_results` options of `default` and `minimal`: results
-    /// dumped as YAML rather than JSON, and pretty or not whatever the verbosity.
-    pub fn set_result_format(&mut self, yaml: bool, pretty: Option<bool>) {
-        self.yaml = yaml;
-        self.pretty = pretty;
     }
 
     /// Serves the diffs of the results this renderer prints.
@@ -374,22 +367,30 @@ impl Renderer {
             }
             return;
         }
+        // The banner comes with the statement's own `ok`, which shows nothing else.
+        self.flush_banner();
+        if !self.shows_included() {
+            return;
+        }
         let item = label.map(|l| format!(" => (item={l})")).unwrap_or_default();
         let line = format!("included: {what} for {}{item}", hosts.join(", "));
-        self.flush_banner();
         let _ = writeln!(self.out, "{}", self.paint(INCLUDED, &line));
     }
 
     /// The ad hoc include's own result, before the first line of `host`. Measured on ansible-core
-    /// 2.19.12: `ansible h1 -m include_role -a name=r` prints `h1 | SUCCESS => {"changed": false,
-    /// "include_args": {"name": "r"}}` first, and still does in front of the `FAILED!` of a role
-    /// nobody has.
-    pub(super) fn show_include(&mut self, host: &str) {
+    /// 2.22.1: `ansible h1 -m include_role -a name=r` prints `h1 | SUCCESS => {"changed": false}`
+    /// first, and still does in front of the `FAILED!` of a role nobody has.
+    pub fn show_include(&mut self, host: &str) {
         let Some(result) = self.minimal_include.clone() else {
             return;
         };
         if self.include_shown.insert(host.to_string()) {
-            let line = format!("{host} | SUCCESS => {}", self.minimal_dump(result));
+            let shown = if self.oneline {
+                self.oneline_dump(result, false)
+            } else {
+                self.minimal_dump(result)
+            };
+            let line = format!("{host} | SUCCESS => {shown}");
             let _ = writeln!(self.out, "{}", self.paint(OK, &line));
         }
     }
@@ -426,16 +427,16 @@ impl Renderer {
     /// source (`['{{ secret }}']`) rather than a rendered value, so there is nothing in it to
     /// hide and the reference does not hide it either.
     ///
-    /// A line already written is not written again, for the whole run, whichever task or host
-    /// it came from: ansible-core 2.19.12's `Display._warning` keeps every `[WARNING]: <text>`
-    /// it has shown in `_warns` and drops a repeat (`_deduplicate`, keyed by that text alone). A
-    /// registered result still holds every copy, as the reference's does.
+    /// A line already written is not written again in the run, whichever task or host it came from:
+    /// ansible-core's `Display._warning` keeps each `[WARNING]: <text>` it showed in `_warns` and
+    /// drops a repeat (`_deduplicate`). A registered result still holds every copy.
     pub fn warning(&mut self, text: &str, censored: bool) {
         // Text written as it came, up to what is registered in its place after a NUL.
         if let Some(raw) = text.strip_prefix(RAW_WARNING) {
             let raw = raw.split('\0').next().unwrap_or(raw);
             if self.warned.insert(raw.to_string()) {
-                log::record_each(raw);
+                let raw = crate::secrets::mask(raw);
+                log::record_each(&raw);
                 let _ = write!(anstream::stderr(), "{raw}");
             }
             return;
@@ -449,6 +450,7 @@ impl Renderer {
         if !self.warned.insert(line.clone()) {
             return;
         }
+        let line = crate::secrets::mask(&line);
         log::record(&format!("{line}\n"));
         let _ = writeln!(anstream::stderr(), "{}", self.paint(WARNING, &line));
     }

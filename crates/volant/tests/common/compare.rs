@@ -553,6 +553,8 @@ pub fn native_result(
     if map.get("failed") == Some(&Value::Bool(false)) {
         map.remove("failed");
     }
+    // Likewise: ansible-core 2.22 registers it and shows it on no line.
+    map.remove("ansible_parsed");
     if let Some(invocation) = shown.and_then(|shown| shown.get("invocation")) {
         map.insert("invocation".into(), invocation.clone());
     }
@@ -585,6 +587,11 @@ pub fn unit_after(read: &Value) -> Result<Value, String> {
 /// compared, `play.json`, the plays that ran them (one for each group of cases), and `groups.json`,
 /// what each group needs of the machine.
 pub const MODULE_GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/module");
+
+/// The natives no recording can reach. The recordings are taken on a host that runs apt, where
+/// the `dnf` module has no bindings and its native can only hand the task back. What that native
+/// answers is held by the agent's own tests, against the result recorded on a Rocky Linux host.
+pub const NOT_ON_THE_RECORDING_HOST: &[&str] = &["dnf"];
 
 /// A file of `MODULE_GOLDEN`, parsed.
 pub fn module_file(name: &str) -> Value {
@@ -819,5 +826,7 @@ pub fn shape_result(case: &str, results: &Map<String, Value>) -> Result<Value, S
     if map.get("failed") == Some(&Value::Bool(false)) {
         map.remove("failed");
     }
+    // Likewise: ansible-core 2.22 registers it and shows it on no line.
+    map.remove("ansible_parsed");
     Ok(registered)
 }

@@ -297,28 +297,47 @@ pub(super) fn regex_test(
         names.push("match_type");
     }
     let a = bind(test, &names, rest, kwargs, true)?;
+    // ansible-core 2.22.1 checks `match_type` before it reads anything else.
     let match_type = match a.get(3).and_then(Option::as_ref) {
         Some(v) => v
             .as_str()
+            .filter(|t| ["search", "match", "fullmatch"].contains(t))
             .map(str::to_string)
-            .ok_or_else(|| invalid("regex: match_type must name a method of a compiled pattern"))?,
+            .ok_or_else(|| {
+                invalid("Invalid match_type specified. Expected one of: search, match, fullmatch.")
+            })?,
         None if test == "regex" => "search".to_string(),
         None => test.to_string(),
     };
-    let pattern = unfold_pattern(&text_arg(test, "pattern", a.first())?);
+    let mut pattern = unfold_pattern(&text_arg(test, "pattern", a.first())?);
+    if match_type == "fullmatch" {
+        pattern = whole(&pattern);
+    }
     let re = compile(&pattern, flag(a.get(1)), flag(a.get(2)))?;
     let text = to_text(value);
-    match match_type.as_str() {
-        "search" | "findall" => Ok(re.search(&text, false)?.is_some()),
-        "match" => Ok(re.search(&text, false)?.is_some_and(|hit| hit.start == 0)),
-        other => Err(invalid(format!(
-            "regex: match_type '{other}' is not supported: use search, match or findall"
-        ))),
+    let hit = re.search(&text, false)?;
+    Ok(match match_type.as_str() {
+        "search" => hit.is_some(),
+        _ => hit.is_some_and(|hit| hit.start == 0),
+    })
+}
+
+/// `pattern` held to the end of the text, for `re.fullmatch`: its global flags `(?i)` stay in
+/// front, where Python takes them.
+fn whole(pattern: &str) -> String {
+    let mut flags = 0;
+    while let Some(rest) = pattern[flags..].strip_prefix("(?")
+        && let Some(end) = rest.find(')')
+        && end > 0
+        && rest[..end].chars().all(|c| "aiLmsux".contains(c))
+    {
+        flags += end + 3;
     }
+    format!("{}(?:{})\\Z", &pattern[..flags], &pattern[flags..])
 }
 
 /// `regex_escape(re_type='python')`: Python 3's `re.escape`, which escapes only its special
-/// characters, or the POSIX basic set `].[^$*\`.
+/// characters, the POSIX basic set `].[^$*\`, or the POSIX extended set `^$.*+?[]|(){}\`.
 pub(super) fn regex_escape(
     value: Value,
     rest: Rest<Value>,
@@ -332,11 +351,7 @@ pub(super) fn regex_escape(
     let special = match re_type.as_str() {
         "python" => "()[]{}?*+-|^$\\.&~# \t\n\r\x0b\x0c",
         "posix_basic" => "].[^$*\\",
-        "posix_extended" => {
-            return Err(invalid(format!(
-                "Regex type ({re_type}) not yet implemented"
-            )));
-        }
+        "posix_extended" => "^$.*+?[]|(){}\\",
         _ => return Err(invalid(format!("Invalid regex type ({re_type})"))),
     };
     let mut out = String::new();

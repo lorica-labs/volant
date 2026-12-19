@@ -1,5 +1,5 @@
 ---
-sourceHash: 657d829c6e43
+sourceHash: 5ea91887c269
 title: Action plugin
 description: Volant 如何运行 ansible-core 通过控制节点上的 action plugin 运行的模块，用 Rust 或通过 Python 桥接。
 ---
@@ -70,7 +70,7 @@ You should manually specify use_backend to tell the module whether to use the dn
 
 `setup` 失败时，task 带着它自己的原因结束，即 `Failed to fetch ansible_pkg_mgr to determine the package action backend: <msg>`。task 没有被委派时，它的结果带有 `ansible_facts.pkg_mgr`，设为 `setup` 的回答，与 ansible-core 自己的结果一样；被委派的 task 的结果则没有，因为否则委派目标的回答会落到错误主机的 facts 下。
 
-在 ansible-core 2.19 中，`yum` 模块本身不再是一个独立的模块：`yum`、`ansible.builtin.yum` 和 `ansible.legacy.yum` 都是指向 `dnf` action 的重定向，指名其中之一的 task 会运行这个 plugin。`yum` 的 `module_defaults` 键适用于 `dnf` task，反过来也一样。
+在 ansible-core 2.22 中，`yum` 模块本身不再是一个独立的模块：`yum`、`ansible.builtin.yum` 和 `ansible.legacy.yum` 都是指向 `dnf` action 的重定向，指名其中之一的 task 会运行这个 plugin。`yum` 的 `module_defaults` 键适用于 `dnf` task，反过来也一样。
 
 ## `fetch`
 
@@ -78,7 +78,7 @@ You should manually specify use_backend to tell the module whether to use the dn
 
 没有 `become` 时，plugin 先对源文件运行 `stat`，并保持已经匹配的本地文件不动；有 `become` 时，它直接用 `slurp`。字节通过 `slurp` 传回，严格解码，从不渲染，也从不放入变量。超过 2 MiB 的文件接近 `slurp` 能携带的上限，改为按每块最多 16 MiB 读回，直接写入目标旁边的文件。有 `become` 时，这发生在 `slurp` 报告文件过大之后，并先用一次 `stat` 取得其校验和。目标是 `dest/<inventory_hostname>/<src>`，除非 `flat: true` 直接把 `dest` 本身作为目标，或者在 `dest` 带有末尾斜杠时，目标是 `dest/<src 的 basename>`。
 
-在 ansible-core 2.19.12 上的实测表明，用 `..` 向上爬的相对 `src` 会让 ansible-core 写到控制节点上 `dest` 之外：不带 `flat` 的 `src` 为 `../../../../../../../../tmp/x` 时会写出 `/tmp/x`。这里每个候选路径都在不接触文件系统的情况下构建并规范化，除非位于 `dest` 之下，否则会被拒绝，这发生在创建任何目录之前：
+在 ansible-core 2.22.1 上的实测表明，用 `..` 向上爬的相对 `src` 会让 ansible-core 写到控制节点上 `dest` 之外：不带 `flat` 的 `src` 为 `../../../../../../../../tmp/x` 时会写出 `/tmp/x`。这里每个候选路径都在不接触文件系统的情况下构建并规范化，除非位于 `dest` 之下，否则会被拒绝，这发生在创建任何目录之前：
 
 - `the fetched path <p> is outside '<dest>'`
 
@@ -122,12 +122,13 @@ the 'dest' of this task was named by a managed host, and '/home/op/.ssh/x/' is n
 
 在控制节点上读取、或已经在主机上的压缩包，由 `unarchive` 模块解压。
 
-`copy:` 折叠为 `remote_src`（ansible-core 自己的反转），两者同时出现会被拒绝：`parameters are mutually exclusive: ('copy', 'remote_src')`。主机上已经存在的 `creates:` 会让 task 被跳过，用 `stat` 检查，早于查看 `dest`：`{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`；失败的 `stat` 被理解为“不在那里”，就像 shell 的存在性测试对一个无法运行的命令的理解那样，而不是 task 失败。目标必须存在且是目录，否则 task 以 `dest '<dest>' must be an existing dir` 失败。只有这之后才搜索源文件，如果它是主机指定的就拒绝，然后暂存并发送，除非 `remote_src` 指向主机上已有的文件。
+`copy:` 折叠为 `remote_src`（ansible-core 自己的反转），两者同时出现会被拒绝：`parameters are mutually exclusive: ('copy', 'remote_src')`。主机上已经存在的 `creates:` 会让 task 被跳过，用 `stat` 检查，早于查看 `dest`：`{"changed": false, "msg": "skipped, since <path> exists", "skipped": true}`；失败的 `stat` 被理解为“不在那里”，就像 shell 的存在性测试对一个无法运行的命令的理解那样，而不是 task 失败。接着搜索源文件，如果它是主机指定的就拒绝，除非 `remote_src` 指向主机上已有的文件。然后目标必须存在且是目录，否则 task 以 `dest '<dest>' must be an existing dir` 失败。只有这之后才暂存并发送源文件。
 
-在向主机询问任何事之前就会被拒绝的情况：
+其他会被拒绝的情况：
 
 - `src (or content) and dest are required`
 - `a '~' path is not supported yet on 'unarchive'`，针对 `dest` 或 `creates`。此时 task 在桥接上运行。
+- 没有 `remote_src` 而 `src` 是 URL：`Unsupported option, an URI src (<url>) is only supported when remote_src is True`。URL 中的用户名和密码显示为 `****`。
 - 在控制节点上不存在的 `src`：`Task failed: Could not find or access '<src>' ...\nIf you are using a module and expect the file to exist on the remote, see the remote_src option`
 - `src is a directory, not an archive: <src>`，针对在控制节点上被找到为目录的 `src`。
 
@@ -135,7 +136,7 @@ the 'dest' of this task was named by a managed host, and '/home/op/.ssh/x/' is n
 
 重启主机，然后等待它以新的 boot id 应答、且它的测试命令成功，之后 task 才结束。
 
-依据 ansible-core 2.19.12 的 `plugins/action/reboot.py` 读出，并与之对照实测，在 `become` 之下、主机自行恢复的情况下依次是：对发行版做过滤的 `setup`，作为裸命令运行的 `cat /proc/sys/kernel/random/boot_id`，跨五个搜索路径查找关机程序的 `find`，关机命令本身，然后反复读取 boot id 直到它改变，最后是测试命令。所有这些都通过 `raw`，经由主机现有的连接运行，方式与 ansible-core 的底层命令在它自己的连接上运行相同。
+依据 ansible-core 2.22.1 的 `plugins/action/reboot.py` 读出，并与之对照实测，在 `become` 之下、主机自行恢复的情况下依次是：对发行版做过滤的 `setup`，作为裸命令运行的 `cat /proc/sys/kernel/random/boot_id`，跨五个搜索路径查找关机程序的 `find`，关机命令本身，然后反复读取 boot id 直到它改变，最后是测试命令。所有这些都通过 `raw`，经由主机现有的连接运行，方式与 ansible-core 的底层命令在它自己的连接上运行相同。
 
 针对 `local` 运行时，也就是控制节点自己使用的连接，task 会在其他一切之前被拒绝：`Running reboot with local connection would reboot the control node.`
 
@@ -149,7 +150,7 @@ the 'dest' of this task was named by a managed host, and '/home/op/.ssh/x/' is n
 
 `add_host`、`assemble`、`gather_facts`、`group_by`、`script`、`set_stats`、`uri` 和 `wait_for_connection` 在辅助进程中运行 ansible-core 自己的 action plugin，collection 自带的每个 action plugin 也是如此（需要 Windows 主机或其他连接类型的 plugin 除外；[对等性](/zh-cn/docs/reference/parity/)页面统计了它们）。`copy` 和 `unarchive` 在 Rust plugin 拒绝的两种情形下走同一条路：目录的 `copy`，以及 `dest` 或 `creates` 里带 `~` 的 `unarchive`。在 `host_named_paths = refuse` 之下，受管主机指定的 `src` 永远不会走这条路：Rust plugin 的拒绝依然成立。`async_status` 不是桥接的 plugin：它由 agent 运行，桥接的 plugin 通过它轮询自己的作业。 以内置名称命名的你自己的 action 插件，放在 playbook 旁的 `action_plugins/`、role 中或 `ANSIBLE_ACTION_PLUGINS` 上时，同样在 helper 中运行：它响应短名称和 `ansible.legacy.<name>`，而 `ansible.builtin.<name>` 仍使用内置插件，与 Ansible 相同。
 
-plugin 说出它需要什么，控制节点来回答：运行这个模块，运行这个命令，读取一个变量，创建一个临时目录，放置这个文件。每个回答都受 task 的 `timeout:` 限定。永不返回的 plugin 或死掉的辅助进程，只会让该 task 失败，而不会让整个运行失败；plugin 留在主机上的临时目录会被删除。`add_host`、`group_by` 和 `set_stats` 不需要主机，不经连接运行。它们返回的内容由执行器应用：为之后的 task 加入新的主机和组，以及在汇总之后输出自定义统计。`add_host` 中由 fact 渲染出的值仍然是数据：它被保留为新主机的 fact，永远不会成为 inventory 变量。`add_host` 或 `group_by` 中由受管主机写下的文本构建出的主机名或组名也是如此。任何含有 `{` 的主机名或组名同样如此，无论它来自 inventory 文件、动态 inventory 来源、`meta: refresh_inventory`、`add_host` 还是 `group_by`：`groups`、`hostvars`、`group_names`、play 的主机列表和 `inventory_hostname` 把它显示为文本，与 ansible-core 一致。一旦存在这样的名称，对携带它的列表的每次读取都是数据。通过 `hostvars[name]` 读取某台主机，只有对那台主机才是数据，所以另一台主机的嵌套模板仍会渲染。
+plugin 说出它需要什么，控制节点来回答：运行这个模块，运行这个命令，读取一个变量，创建一个临时目录，放置这个文件。如果本次运行没有为某个模块构建 payload，例如由 task 参数指定的模块，则由 ansible-core 自己的代码把它复制到主机并通过连接运行。每个回答都受 task 的 `timeout:` 限定。永不返回的 plugin 或死掉的辅助进程，只会让该 task 失败，而不会让整个运行失败；plugin 留在主机上的临时目录会被删除。`add_host`、`group_by` 和 `set_stats` 不需要主机，不经连接运行。它们返回的内容由执行器应用：为之后的 task 加入新的主机和组，以及在汇总之后输出自定义统计。`add_host` 中由 fact 渲染出的值仍然是数据：它被保留为新主机的 fact，永远不会成为 inventory 变量。`add_host` 或 `group_by` 中由受管主机写下的文本构建出的主机名或组名也是如此。任何含有 `{` 的主机名或组名同样如此，无论它来自 inventory 文件、动态 inventory 来源、`meta: refresh_inventory`、`add_host` 还是 `group_by`：`groups`、`hostvars`、`group_names`、play 的主机列表和 `inventory_hostname` 把它显示为文本，与 ansible-core 一致。一旦存在这样的名称，对携带它的列表的每次读取都是数据。通过 `hostvars[name]` 读取某台主机，只有对那台主机才是数据，所以另一台主机的嵌套模板仍会渲染。
 
 辅助进程代替控制节点的连接，所以 ansible-core 允许 plugin 做的某些事会被按名称拒绝，在它们做任何事之前：
 
@@ -185,7 +186,7 @@ plugin 读取链路的密钥和用户（主机变量、`--private-key`、`-u` �
 | `contained` | 只有当文件位于 task 会搜索的 `files` 或 `templates` 目录中时才读取。 |
 | `refuse` | 在查找任何路径之前就让 task 失败。 |
 
-`allow` 的意思是，受管主机可以选择由哪个可读的控制节点文件，经 `copy`、`template` 或 `script` task 发送给它，与 ansible-core 2.19.12 完全一样。在那里实测，作为 register 的值、命令的 `stdout` 或 fact 的 `src`，会发送它所指名的任何文件，包括 `~/.ssh`。按 fact 选模板的 role 依赖于这一点。`contained` 和 `refuse` 的存在是为了收紧这一点，适用于主机不如运行 playbook 的人可信的运行。
+`allow` 的意思是，受管主机可以选择由哪个可读的控制节点文件，经 `copy`、`template` 或 `script` task 发送给它，与 ansible-core 2.22.1 完全一样。在那里实测，作为 register 的值、命令的 `stdout` 或 fact 的 `src`，会发送它所指名的任何文件，包括 `~/.ssh`。按 fact 选模板的 role 依赖于这一点。`contained` 和 `refuse` 的存在是为了收紧这一点，适用于主机不如运行 playbook 的人可信的运行。
 
 在 `contained` 之下，算数的目录是：role 的 `files` 和 `templates` 目录、以它为依赖的各个 role 的这两个目录、task 文件所在的目录（role 里是 `tasks/files`），以及 playbook 目录。这些树的其余部分不算：`group_vars`、`vars`、`defaults`、inventory、`ansible.cfg` 和 vault 密码文件永远无法通过主机选定的名称到达，放在 playbook 旁边的文件也不行。规则按顺序如下：
 

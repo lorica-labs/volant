@@ -1,0 +1,43 @@
+- hosts: all
+  gather_facts: false
+  vars: {suffix: "!"}
+  tasks:
+    - debug: {msg: "hello {{ inventory_hostname }}"}
+      register:
+        text: _task.result.msg ~ suffix
+        all: _task.result
+        again: all.msg | length
+        whole: _task.polymorphic_result.failed
+        literal: "'{{ 1 }}'"
+        number: 7
+        nothing:
+    - debug: {msg: ["{{ text }}", "{{ all }}", "{{ again }}", "{{ whole }}", "{{ literal }}", "{{ number }}", "{{ nothing }}"]}
+    - debug: {msg: "{{ item }}"}
+      loop: [a, b]
+      loop_control: {label: "{{ last }}/{{ _task.result.msg }}"}
+      register:
+        all: _task.loop_result.results | map(attribute='msg') | list
+        last: _task.result.item
+        whole: _task.polymorphic_result.msg
+        it: item
+    - debug: {msg: ["{{ all }}", "{{ last }}", "{{ whole }}", "{{ it }}"]}
+      run_once: true
+      register: {once: "inventory_hostname ~ ' ' ~ _task.result.msg | length"}
+    - debug: {var: once}
+    - debug: {msg: "{{ item }}"}
+      loop: []
+      register: {empty: _task.result.results, host: inventory_hostname}
+    - debug: {msg: ["{{ empty }}", "{{ host }}"]}
+    - debug: {msg: no}
+      when: false
+      register: {skipped: _task.result, rc: "_task.result.rc | default('none')"}
+    - debug: {msg: ["{{ skipped }}", "{{ rc }}"]}
+    - set_fact: {braces: "{{ '{{' }} 1 + 1 {{ '}}' }}"}
+      register: {fact: _task.result.ansible_facts.braces}
+    - debug: {var: fact}
+    - include_tasks: included.yml
+      loop: [1, 2]
+      register: {included: _task.loop_result, at: item}
+    - debug: {msg: ["{{ included }}", "{{ at }}"]}
+    - debug: {msg: 1}
+      register: {}

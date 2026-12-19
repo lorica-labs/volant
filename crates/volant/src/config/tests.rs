@@ -981,16 +981,15 @@ fn the_paramiko_connection_reads_its_section() {
     );
 }
 
+/// ansible-core 2.22.1 ignores the section of the removed plugin, and reads `remote_port` for `ssh`.
 #[rstest::rstest]
-#[case("[paramiko_connection]\npty = maybe\n")]
-#[case("[paramiko_connection]\nremote_port = 70000\n")]
-#[case("[paramiko_connection]\nbanner_timeout = soon\n")]
-#[case("[defaults]\nremote_port = x\n")]
-fn a_paramiko_setting_that_does_not_read_is_refused(#[case] text: &str) {
-    assert!(
-        parse(text, Path::new("."), "ansible.cfg").is_err(),
-        "{text}"
-    );
+#[case("[paramiko_connection]\npty = maybe\n", true)]
+#[case("[paramiko_connection]\nremote_port = 70000\n", true)]
+#[case("[paramiko_connection]\nbanner_timeout = soon\n", true)]
+#[case("[defaults]\nremote_port = x\n", false)]
+fn an_invalid_paramiko_setting_stops_nothing(#[case] text: &str, #[case] runs: bool) {
+    let read = parse(text, Path::new("."), "ansible.cfg");
+    assert_eq!(read.is_ok(), runs, "{text}");
 }
 
 /// The four callback settings of `[defaults]`, the list split on commas and the directories made

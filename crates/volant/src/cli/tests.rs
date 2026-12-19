@@ -73,6 +73,7 @@ fn the_native_switch_and_facts_reach_the_payloads() {
         extensions: crate::value::Map::new(),
         core: true,
         deprecations: Vec::new(),
+        registered: Vec::new(),
     };
     let union = python::Union {
         hash: "ab".into(),
@@ -495,6 +496,10 @@ fn the_carried_compat_collection_is_the_repository_s() {
     fn walk(dir: &std::path::Path, top: &std::path::Path, out: &mut Vec<String>) {
         for entry in std::fs::read_dir(dir).expect("the collection") {
             let path = entry.expect("an entry").path();
+            // Left there by a test that loads the collection's callback.
+            if path.ends_with("__pycache__") {
+                continue;
+            }
             if path.is_dir() {
                 walk(&path, top, out);
             } else {

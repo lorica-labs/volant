@@ -108,7 +108,7 @@ fn a_missing_role_names_every_path_and_exits_1() {
     let err = search.locate_in("nosuchrole", None, &[]).unwrap_err();
     let text = format!("{err:#}");
     assert!(
-        text.contains("the role 'nosuchrole' was not found in "),
+        text.contains("The role 'nosuchrole' was not found in: "),
         "{text}"
     );
     assert!(
@@ -148,7 +148,7 @@ fn a_dependency_is_found_beside_its_owner() {
         &dir.join("roles").join("apps").display().to_string(),
         &dir.display().to_string(),
     ]);
-    let listed = crate::testing::path_list(&["in acme.demo", "ansible.legacy", ""]);
+    let listed = crate::testing::path_list(&["in: acme.demo", "ansible.legacy", ""]);
     assert!(text.contains(&listed), "{text}");
     assert!(text.ends_with(&tail), "{text}");
 }
@@ -183,7 +183,7 @@ fn a_collection_role_is_found_under_ansible_collections() {
     let demo = ["acme.demo".to_string()];
     assert_eq!(search.locate_in("hello", None, &demo).unwrap(), role);
     let err = search.locate_in("nosuch", None, &demo).unwrap_err();
-    let listed = crate::testing::path_list(&["not found in acme.demo", "ansible.legacy", ""]);
+    let listed = crate::testing::path_list(&["not found in: acme.demo", "ansible.legacy", ""]);
     assert!(format!("{err:#}").contains(&listed), "{err:#}");
 }
 
@@ -283,63 +283,63 @@ fn escape_tree() -> tempfile::TempDir {
     "tasks",
     "../../../outside_tasks",
     Err(
-        "Failed loading '{root}/roles/rr/tasks/../../../outside_tasks.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
+        "Failed loading ''{root}/roles/rr/tasks/../../../outside_tasks.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
     )
 )]
 #[case(
     "tasks",
     "../../../outside_tasks.yml",
     Err(
-        "Failed loading '{root}/roles/rr/tasks/../../../outside_tasks.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
+        "Failed loading ''{root}/roles/rr/tasks/../../../outside_tasks.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
     )
 )]
 #[case(
     "tasks",
     "{root}/outside_tasks",
     Err(
-        "Failed loading '{root}/outside_tasks.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
+        "Failed loading ''{root}/outside_tasks.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
     )
 )]
 #[case(
     "tasks",
     "../vars/main",
     Err(
-        "Failed loading '{root}/roles/rr/tasks/../vars/main.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
+        "Failed loading ''{root}/roles/rr/tasks/../vars/main.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/tasks'"
     )
 )]
 #[case(
     "vars",
     "../../../outside_vars",
     Err(
-        "Failed loading '{root}/roles/rr/vars/../../../outside_vars.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
+        "Failed loading ''{root}/roles/rr/vars/../../../outside_vars.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
     )
 )]
 #[case(
     "vars",
     "{root}/outside_vars",
     Err(
-        "Failed loading '{root}/outside_vars.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
+        "Failed loading ''{root}/outside_vars.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
     )
 )]
 #[case(
     "vars",
     "../tasks/main",
     Err(
-        "Failed loading '{root}/roles/rr/vars/../tasks/main.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
+        "Failed loading ''{root}/roles/rr/vars/../tasks/main.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/vars'"
     )
 )]
 #[case(
     "defaults",
     "../../../outside_vars",
     Err(
-        "Failed loading '{root}/roles/rr/defaults/../../../outside_vars.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/defaults'"
+        "Failed loading ''{root}/roles/rr/defaults/../../../outside_vars.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/defaults'"
     )
 )]
 #[case(
     "handlers",
     "../../../outside_tasks",
     Err(
-        "Failed loading '{root}/roles/rr/handlers/../../../outside_tasks.yml' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/handlers'"
+        "Failed loading ''{root}/roles/rr/handlers/../../../outside_tasks.yml'' for role (rr) as it is not inside the expected role path: '{root}/roles/rr/handlers'"
     )
 )]
 // Variables: a name, a name with its extension, a directory read whole, and a name that comes back
@@ -403,9 +403,8 @@ fn as_shown(text: &str) -> String {
         return text.to_string();
     }
     text.split('\'')
-        .enumerate()
-        .map(|(index, part)| match std::path::absolute(part) {
-            Ok(path) if index % 2 == 1 => path.display().to_string(),
+        .map(|part| match std::path::absolute(part) {
+            Ok(path) if Path::new(part).is_absolute() => path.display().to_string(),
             _ => part.to_string(),
         })
         .collect::<Vec<_>>()
@@ -460,18 +459,30 @@ fn a_link_inside_the_directory_is_followed(
     check_from(sub, from, want);
 }
 
-/// A role with no directory of a kind has nothing to read there, whatever the entry names: the
-/// reference does not look, and so does not refuse. Measured on ansible-core 2.19.12.
-#[test]
-fn a_missing_directory_is_not_looked_into() {
+/// A role with no directory of a kind refuses an entry that names a file there, whatever the name:
+/// measured on ansible-core 2.22.1, the reference does not look and says the directory is not usable.
+/// Without a name, there is nothing to read.
+#[rstest]
+#[case::named(
+    "nosuch",
+    Some("Could not find specified file in role, its 'handlers/' is not usable.")
+)]
+#[case::escaping(
+    "../../../outside_vars",
+    Some("Could not find specified file in role, its 'handlers/' is not usable.")
+)]
+#[case::main("main", None)]
+fn a_missing_directory_is_not_looked_into(#[case] from: &str, #[case] refused: Option<&str>) {
     let tmp = escape_tree();
     let selector = RoleFrom {
-        defaults: "../../../outside_vars".to_string(),
-        handlers: "nosuch".to_string(),
+        handlers: from.to_string(),
         ..RoleFrom::default()
     };
-    let role = load(&tmp.path().join("roles/bare"), "bare", &selector).unwrap();
-    assert!(role.defaults.is_empty() && role.handlers.is_empty());
+    let loaded = load(&tmp.path().join("roles/bare"), "bare", &selector);
+    match refused {
+        Some(message) => assert_eq!(format!("{:#}", loaded.err().unwrap()), message),
+        None => assert!(loaded.unwrap().handlers.is_empty()),
+    }
 }
 
 /// `meta/argument_specs` with no extension is read only beside a `.yml`, `.yaml` or `.json`

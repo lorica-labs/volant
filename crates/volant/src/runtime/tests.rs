@@ -87,7 +87,7 @@ fn the_pinned_manifest_covers_every_triple() {
             "{names:?}"
         );
     }
-    assert_eq!(manifest.ansible_core, "2.19.12");
+    assert_eq!(manifest.ansible_core, "2.22.1");
     // On Windows the host is the WSL distribution.
     if crate::testing::needs_linux() {
         manifest.platform(&host_triple().unwrap()).unwrap();

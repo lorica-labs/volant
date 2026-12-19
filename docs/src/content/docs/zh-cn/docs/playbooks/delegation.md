@@ -1,5 +1,5 @@
 ---
-sourceHash: 8c9217026099
+sourceHash: 5c7b7b34ffbb
 title: 委派、meta 任务与 environment
 description: 对一个批次只运行一次 task 或在另一台主机上运行，每个 meta 动作的作用，以及 environment 和 no_log 如何影响 task。
 ---
@@ -51,7 +51,7 @@ task 通过 delegate 自己的连接传送，使用 delegate 自己的连接设�
 
 ## meta 任务
 
-`meta` 向引擎请求某件事，而不是运行模块。Ansible 2.19 拥有的每一个动作在这里都能运行，每一个都会打印一个 `TASK [meta]` 横幅。Ansible 没有的动作会打印横幅，然后以 `invalid meta action requested: <action>` 和一个 `Origin` 块失败，退出码为 1，即使它的 `when` 为假也是如此。meta task 不会给汇总增加任何内容：它的 `skipping:` 行也不计数。
+`meta` 向引擎请求某件事，而不是运行模块。Ansible 2.22 拥有的每一个动作在这里都能运行，每一个都会打印一个 `TASK [meta]` 横幅。Ansible 没有的动作会打印横幅，然后以 `invalid meta action requested: <action>` 和一个 `Origin` 块失败，退出码为 1，即使它的 `when` 为假也是如此。meta task 不会给汇总增加任何内容：它的 `skipping:` 行也不计数。
 
 | 动作 | 作用 | 以谁的 `when` 为准 |
 |---|---|---|
@@ -113,9 +113,9 @@ facts 和 `set_fact` 的值保持原样。见 [Inventory](/zh-cn/docs/hosts/inve
 
 `no_log: true` 把 task 的输出替换为 `ansible-playbook` 打印的那一行屏蔽文字，它原本会显示的每一行、每一种详细程度都如此。这涵盖 `ok:` 和 `changed:` 行、`fatal:`、`UNREACHABLE!`、每个循环 item 的行以及 `debug` 的输出。循环 item 的 label 变成 `(censored due to no_log)`。
 
-失败上方打印的 `[ERROR]:` 块保留它的前缀，例如 `Task failed: Action failed:`，并用 `<error censored due to no log>` 取代消息。这里 Volant 与 `ansible-playbook` 2.19.12 不同，后者只屏蔽不可达主机的原因，而完整打印失败 task 的消息，所以 `fail` 消息里的机密会出现在终端上。
+失败上方打印的 `[ERROR]:` 块保留它的前缀，例如 `Task failed: Action failed:`，并用 `<error censored due to no log>` 取代消息。这里 Volant 与 `ansible-playbook` 2.22.1 不同，后者只屏蔽不可达主机的原因，而完整打印失败 task 的消息，所以 `fail` 消息里的机密会出现在终端上。
 
-`no_log` 可以是模板。每台主机在 task 运行时渲染它。在循环中，每个 item 也会渲染它，并按自己的值决定是否隐藏，与 ansible-core 相同。
+`no_log` 可以是模板。每台主机在 task 运行时渲染它。在循环中，每个 item 也会渲染它，并按自己的值决定是否隐藏，与 ansible-core 相同。对于 ansible-core 从不渲染该模板的结果，模板也会隐藏它们，即使它在那里的值会是 false：被 `when` 跳过或在 `when` 上失败的 task 或循环 item，以及循环 include 的 `included:` 行中的 item label。要看到它们，请写 `no_log: false`。
 
 task 的横幅和 task 的名字不会被隐藏。已注册的变量和汇总保留真实的结果，所以后面的 task 仍然可以读取它。
 

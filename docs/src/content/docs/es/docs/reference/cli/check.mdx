@@ -1,5 +1,5 @@
 ---
-sourceHash: 542ca8178dd2
+sourceHash: a24d61d06d21
 title: volant check
 description: Encuentra los playbooks de un repositorio y dice para cada uno si Volant puede ejecutarlo, sin contactar con ningún host.
 ---
@@ -19,7 +19,7 @@ Lánzalo desde el directorio desde el que lanzas `ansible-playbook`, normalmente
 ```text
 $ volant check --runtime-less
 collection.yml      unknown  collection.yml:4  module 'community.general.nosuch_module': --runtime-less starts no ansible-core to resolve it
-invalid.yml         refused  (invalid)  invalid.yml:4  the role 'nosuchrole' was not found in ./roles:...
+invalid.yml         refused  (invalid)  invalid.yml:4  The role 'nosuchrole' was not found in: ./roles:...
 site.yml            ready
 static-include.yml  refused  tasks/bad.yml:1  task 'Retry an include inside an include': keyword 'retries' is not supported yet on 'include_tasks'
 templated.yml       unknown  templated.yml:4  include_tasks with a templated file name: checked when the run reaches it
@@ -75,7 +75,7 @@ Por defecto, `volant check` arranca el ansible-core del controlador para resolve
   "playbooks": [
     {"path": "site.yml", "verdict": "ready", "plays": 1, "tasks": 2, "reasons": []},
     {"path": "invalid.yml", "verdict": "refused", "plays": 1, "tasks": 0, "reasons": [
-      {"kind": "invalid", "code": 1, "message": "the role 'nosuchrole' was not found in ...", "file": "invalid.yml", "line": 4}
+      {"kind": "invalid", "code": 1, "message": "The role 'nosuchrole' was not found in: ...", "file": "invalid.yml", "line": 4}
     ]}
   ],
   "summary": {"ready": 1, "refused": 1, "unknown": 0, "skipped_files": 3}

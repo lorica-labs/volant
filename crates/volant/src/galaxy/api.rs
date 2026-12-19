@@ -54,6 +54,8 @@ pub struct VersionInfo {
     /// The record's own path, written as `version_url`.
     pub href: String,
     pub signatures: Vec<String>,
+    /// The `requires_ansible` the server records, `None` when it records none.
+    pub requires_ansible: Option<String>,
 }
 
 /// Where the cache and the token file are, and what to do with the cache.
@@ -441,6 +443,10 @@ impl Server {
                 .as_array()
                 .map(|s| s.iter().map(|e| text(&e["signature"])).collect())
                 .unwrap_or_default(),
+            requires_ansible: data["requires_ansible"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
         })
     }
 }

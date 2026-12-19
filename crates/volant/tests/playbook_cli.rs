@@ -324,12 +324,9 @@ fn a_pause_on_a_terminal_reads_its_answer() {
     run.send(b"s3cret\n");
     let text = run.finish();
     assert!(text.contains("EXIT=0"), "{text}");
-    assert!(text.contains("alice s3cret False"), "{text}");
-    assert_eq!(
-        text.matches("s3cret").count(),
-        1,
-        "the answer was echoed: {text}"
-    );
+    // The hidden answer is a secret of the run: what prints it masks it.
+    assert!(text.contains("alice $REDACTED$ False"), "{text}");
+    assert!(!text.contains("s3cret"), "the answer was echoed: {text}");
     let flags = text.split("EXIT=0").nth(1).unwrap();
     assert!(
         flags.split_whitespace().any(|flag| flag == "echo"),
@@ -368,13 +365,13 @@ fn ctrl_c_at_a_pause_prompt_ends_the_run() {
 }
 
 /// `--start-at-task` leaves out the tasks in front of the first match, a first-task match still gathers
-/// facts first, and a name nothing matches prints an empty recap, the error, and exit code 0.
+/// facts and runs an empty argument check first, as ansible-core 2.22.1 does, and a name nothing matches prints an empty recap, the error, and exit code 0.
 #[rstest]
 #[case::exact("controller/step.yml", "second task", &["second task", "third task", "tail task"])]
 #[case::glob("controller/step.yml", "tai*", &["tail task"])]
-#[case::first("controller/step.yml", "first task", &["Gathering Facts", "first task", "second task", "third task", "tail task"])]
+#[case::first("controller/step.yml", "first task", &["Gathering Facts", "Validating arguments against arg spec None", "first task", "second task", "third task", "tail task"])]
 #[case::none("controller/step.yml", "nomatch", &[])]
-#[case::second_play("controller/step-two-plays.yml", "beta*", &["Gathering Facts", "beta one", "beta two"])]
+#[case::second_play("controller/step-two-plays.yml", "beta*", &["Gathering Facts", "Gathering Facts", "Validating arguments against arg spec None", "beta one", "beta two"])]
 fn start_at_task_begins_at_the_first_match(
     #[case] book: &str,
     #[case] name: &str,
@@ -701,7 +698,7 @@ fn retries_are_rendered_per_item() {
                 text.contains(&format!(r#""msg": "{task} 1,2,-,-""#)),
                 "{text}"
             );
-            for (left, count) in [(2, 1), (1, 2)] {
+            for (left, count) in [(1, 1), (0, 2)] {
                 assert_eq!(
                     text.matches(&format!("[localhost]: {task} ({left} retries left)."))
                         .count(),
@@ -760,7 +757,7 @@ fn retries_and_delay_are_converted_as_the_reference_does() {
     assert_eq!(out.status.code(), Some(0), "{text}");
     for task in ["remote", "local"] {
         assert_eq!(
-            text.matches(&format!("[localhost]: {task} (1 retries left)."))
+            text.matches(&format!("[localhost]: {task} (0 retries left)."))
                 .count(),
             3,
             "{text}"
@@ -861,12 +858,12 @@ fn a_skipped_meta_says_what_the_reference_says_and_counts_for_nothing() {
     let text = String::from_utf8(out.stdout).unwrap();
     assert_eq!(out.status.code(), Some(0), "{text}");
     for line in [
-        r#"skipping: [h1] => {"msg": "end_play", "skip_reason": "end_play conditional evaluated to False, continuing play"}"#,
-        r#"skipping: [h1] => {"msg": "end_host conditional evaluated to false, continuing execution for h1", "skip_reason": "end_host conditional evaluated to False, continuing execution for h1"}"#,
-        r#"skipping: [h1] => {"msg": "flush_handlers", "skip_reason": "flush_handlers conditional evaluated to False, not running handlers for h1"}"#,
-        r#"skipping: [h1] => {"msg": "clear_facts", "skip_reason": "clear_facts conditional evaluated to False, not clearing facts and fact cache for h1"}"#,
-        r#"skipping: [h1] => {"msg": "clear_host_errors", "skip_reason": "clear_host_errors conditional evaluated to False, not clearing host error state for h1"}"#,
-        r#"skipping: [h1] => {"msg": "end_batch", "skip_reason": "end_batch conditional evaluated to False, continuing current batch"}"#,
+        r#"skipping: [h1] => {"changed": false, "msg": "end_play", "skip_reason": "end_play conditional evaluated to False, continuing play"}"#,
+        r#"skipping: [h1] => {"changed": false, "msg": "end_host conditional evaluated to false, continuing execution for h1", "skip_reason": "end_host conditional evaluated to False, continuing execution for h1"}"#,
+        r#"skipping: [h1] => {"changed": false, "msg": "flush_handlers", "skip_reason": "flush_handlers conditional evaluated to False, not running handlers for h1"}"#,
+        r#"skipping: [h1] => {"changed": false, "msg": "clear_facts", "skip_reason": "clear_facts conditional evaluated to False, not clearing facts and fact cache for h1"}"#,
+        r#"skipping: [h1] => {"changed": false, "msg": "clear_host_errors", "skip_reason": "clear_host_errors conditional evaluated to False, not clearing host error state for h1"}"#,
+        r#"skipping: [h1] => {"changed": false, "msg": "end_batch", "skip_reason": "end_batch conditional evaluated to False, continuing current batch"}"#,
     ] {
         assert!(
             text.contains(line),
@@ -2087,12 +2084,6 @@ fn a_lookup_reads_the_controller_after_the_tasks_in_front_of_it() {
     4,
     "The field 'module_defaults' is supposed to be a dictionary or list of dictionaries"
 )]
-#[case::collection_nobody_installed(
-    "collection_nobody_installed",
-    "  collections: [no.such]\n",
-    0,
-    "[WARNING]: Error loading plugin 'debug': No module named 'ansible_collections.no'"
-)]
 fn module_defaults_and_collections_that_cannot_be_honoured_say_why(
     #[case] name: &str,
     #[case] keywords: &str,
@@ -2118,24 +2109,21 @@ fn module_defaults_and_collections_that_cannot_be_honoured_say_why(
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 
-/// A module no collection holds prints the reference's warning and error block, then Volant's
-/// hint on its own line when a collection would have to be installed.
+/// A module no collection holds prints the reference's error block, then Volant's hint on its own
+/// line when a collection would have to be installed.
 #[rstest]
 #[case::missing_collection(
     "foo.bar.baz",
-    "Error loading plugin 'foo.bar.baz': No module named 'ansible_collections.foo'",
     "
 The collection 'foo.bar' is not installed on the controller: install it with volant runtime install --collections foo.bar"
 )]
 #[case::not_a_reference(
     "sub.hello",
-    "Error loading plugin 'sub.hello': sub.hello is not a valid collection reference",
     "
 "
 )]
-fn a_module_nothing_holds_prints_the_reference_warning_and_error_block(
+fn a_module_nothing_holds_prints_the_reference_error_block(
     #[case] module: &str,
-    #[case] warning: &str,
     #[case] hint: &str,
 ) {
     let Some(python) = python::reference_python().map(|p| p.display().to_string()) else {
@@ -2163,8 +2151,7 @@ fn a_module_nothing_holds_prints_the_reference_warning_and_error_block(
         "couldn't resolve module/action '{module}'. This often indicates a misspelling, missing collection, or incorrect module path."
     );
     let block = format!(
-        "[WARNING]: {warning}
-[ERROR]: {tail}
+        "[ERROR]: {tail}
 Origin: {file}:4:7
 
 2   gather_facts: false
@@ -2177,18 +2164,13 @@ Origin: {file}:4:7
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 
-/// A connection a collection took over warns once with the routed name; a name nobody routes
-/// does not.
+/// A connection nobody installed fails the task without a warning, whether a collection took
+/// the name over or not.
 #[rstest]
-#[case::docker("docker", Some("[WARNING]: Error loading plugin 'community.docker.docker': No module named 'ansible_collections.community'
-"))]
-#[case::network_cli("network_cli", Some("[WARNING]: Error loading plugin 'ansible.netcommon.network_cli': No module named 'ansible_collections.ansible.netcommon'
-"))]
-#[case::bogus("bogus", None)]
-fn a_missing_connection_plugin_warns_with_the_routed_name(
-    #[case] connection: &str,
-    #[case] warning: Option<&str>,
-) {
+#[case::docker("docker")]
+#[case::network_cli("network_cli")]
+#[case::bogus("bogus")]
+fn a_missing_connection_plugin_fails_without_a_warning(#[case] connection: &str) {
     let dir = probe_dir(&format!("missing-connection-{connection}"));
     std::fs::write(
         dir.join("inv.ini"),
@@ -2206,14 +2188,7 @@ fn a_missing_connection_plugin_warns_with_the_routed_name(
 ";
     let (_, text) = run_probe_env(&dir, "site", body, &["-i", &inventory], None, &[]);
     assert!(text.contains("was not found"), "{text}");
-    assert_eq!(
-        text.matches("[WARNING]: Error loading plugin").count(),
-        usize::from(warning.is_some()),
-        "{text}"
-    );
-    if let Some(warning) = warning {
-        assert!(text.contains(warning), "{text}");
-    }
+    assert!(!text.contains("[WARNING]"), "{text}");
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 
@@ -2664,6 +2639,63 @@ fn run_probe_env(
     (out.status.code().unwrap_or(-1), text)
 }
 
+/// A fact read under its top-level name is deprecated where the template is written, once per
+/// place, while `inject_facts_as_vars` keeps its default. `ansible_facts` never is.
+#[rstest]
+#[case::default(&[], 3)]
+#[case::set_to_the_default(&[("ANSIBLE_INJECT_FACT_VARS", "true")], 0)]
+fn a_fact_read_at_the_top_level_is_deprecated(#[case] envs: &[(&str, &str)], #[case] said: usize) {
+    let Some(python) = python::reference_python().map(|p| p.display().to_string()) else {
+        return;
+    };
+    let dir = probe_dir(&format!("injected-facts-{said}"));
+    let body = "- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - setup: {gather_subset: ['!all']}
+    - debug: msg=\"{{ ansible_system }}\"
+      loop: [1, 2]
+    - debug: var=ansible_system
+    - debug: msg=\"{{ ansible_facts.system }}\"
+      when: ansible_system is defined
+";
+    let envs = [envs, &[("VOLANT_PYTHON", python.as_str())]].concat();
+    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, &envs);
+    assert_eq!(code, 0, "{text}");
+    let notice = "INJECT_FACTS_AS_VARS default to `True` is deprecated";
+    assert_eq!(text.matches(notice).count(), said, "{text}");
+    for place in ["site.yml:6:14", "site.yml:8:14", "site.yml:10:13"] {
+        assert_eq!(text.contains(place), said > 0, "{place}: {text}");
+    }
+    std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
+}
+
+/// The `vars` dictionary is deprecated where it is read; the lookup of that name is not.
+#[test]
+fn the_vars_dictionary_is_deprecated() {
+    let dir = probe_dir("vars-dictionary");
+    let body = "- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - debug: msg=\"{{ vars.inventory_hostname }}\"
+      loop: [1, 2]
+    - debug: var=vars.inventory_hostname
+    - debug: msg=\"{{ lookup('vars', 'inventory_hostname') }}\"
+    - debug: msg=seen
+      when: vars is mapping
+";
+    let (code, text) = run_probe_env(&dir, "site", body, &["-i", "localhost,"], None, &[]);
+    assert_eq!(code, 0, "{text}");
+    let notice = "The internal \"vars\" dictionary is deprecated";
+    assert_eq!(text.matches(notice).count(), 3, "{text}");
+    for place in ["site.yml:5:14", "site.yml:7:14", "site.yml:10:13"] {
+        assert!(text.contains(place), "{place}: {text}");
+    }
+    std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
+}
+
 /// On a terminal `vars_prompt` asks (default, visible, hidden) and `-e` is never asked; the
 /// answers are typed ahead into a pty and the run dies at the deadline if it waits for more.
 #[test]
@@ -2733,7 +2765,7 @@ hidden
 {stderr}"
     );
     assert!(stdout.contains("Enter a [dflt]: Enter b: "), "{stdout}");
-    assert!(stdout.contains("[dflt|second|hidden|cli]"), "{stdout}");
+    assert!(stdout.contains("[dflt|second|$REDACTED$|cli]"), "{stdout}");
     assert!(stderr.contains("Enter c: "), "{stderr}");
     assert!(!stderr.contains("Not prompting"), "{stderr}");
     assert!(!stderr.contains("Enter d"), "-e is never asked: {stderr}");
@@ -2934,7 +2966,9 @@ fn an_until_that_cannot_be_evaluated_stops_the_attempts() {
     let failing = section(&text, "the condition cannot be evaluated");
     assert!(
         failing.contains("fatal: [localhost]: FAILED!")
-            && failing.contains("Task failed: Error while evaluating conditional:")
+            && failing.contains(
+                "Task failed: An 'until' expression failed: Error while evaluating conditional:"
+            )
             && failing.contains("...ignoring"),
         "{failing}"
     );
@@ -3968,7 +4002,7 @@ ok: [localhost] => (item=one) => {
 ",
         &[],
         0,
-        "[dflt]",
+        "[$REDACTED$]",
     ),
     runs(
         "play",
@@ -4136,6 +4170,14 @@ ok: [localhost] => (item=one) => {
         &[],
         0,
         "\"msg\": \"file-value\"",
+    ),
+    runs(
+        "play",
+        "validate_argspec",
+        "- hosts: localhost\n  gather_facts: false\n  validate_argspec: probe\n  tasks: []\n",
+        &[],
+        4,
+        "A playbook meta file is required. Considered:",
     ),
     // A block has a grammar of its own, so it carries its own rows. Every one of these bodies
     // is written so that dropping the block's handling changes the run: the inherited keyword
@@ -4373,7 +4415,7 @@ ok: [localhost] => (item=one) => {
         "- hosts: localhost\n  gather_facts: false\n  tasks:\n    - name: Probe task\n      command: \"true\"\n      until: false\n      retries: 2\n      delay: 0\n",
         &[],
         2,
-        "FAILED - RETRYING: [localhost]: Probe task (1 retries left).",
+        "FAILED - RETRYING: [localhost]: Probe task (0 retries left).",
     ),
     runs(
         "task",
@@ -4381,7 +4423,7 @@ ok: [localhost] => (item=one) => {
         "- hosts: localhost\n  gather_facts: false\n  tasks:\n    - name: Probe task\n      command: \"true\"\n      until: false\n      retries: 5\n      delay: 0\n      ignore_errors: true\n",
         &[],
         0,
-        "(5 retries left).",
+        "(4 retries left).",
     ),
     runs(
         "task",
@@ -4915,7 +4957,7 @@ fn a_missing_role_names_every_directory_searched_and_exits_1() {
     let err = String::from_utf8(out.stderr).unwrap();
     assert_eq!(out.status.code(), Some(1), "{err}");
     assert!(
-        err.contains("[ERROR]: the role 'nosuchrole' was not found in "),
+        err.contains("[ERROR]: The role 'nosuchrole' was not found in: "),
         "{err}"
     );
     assert!(
@@ -5163,13 +5205,16 @@ fn an_import_tasks_naming_a_missing_file_stops_the_run() {
         err.contains("Could not find or access '") && err.contains("nosuchfile.yml'"),
         "{err}"
     );
-    assert!(err.contains("on the Ansible Controller."), "{err}");
+    assert!(
+        err.contains("' on the Ansible Controller: [Errno 2]"),
+        "{err}"
+    );
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
 }
 
-/// An included file that imports a missing one names it in front of the loader's own sentences.
+/// An included file that imports a missing one fails the host with the loader's sentence.
 #[test]
-fn an_import_missing_from_an_included_file_is_named_first() {
+fn an_import_missing_from_an_included_file_fails_the_host() {
     let dir = tempfile::tempdir().expect("a scratch directory");
     std::fs::write(
         dir.path().join("site.yml"),
@@ -5191,7 +5236,8 @@ fn an_import_missing_from_an_included_file_is_named_first() {
     let text = String::from_utf8(out.stderr).unwrap() + &String::from_utf8(out.stdout).unwrap();
     assert_eq!(out.status.code(), Some(2), "{text}");
     assert!(
-        text.contains("nosuch.yml' on the Ansible Controller: Unable to retrieve file contents."),
+        text.contains(": \"Unable to retrieve file contents. Could not find or access '")
+            && text.contains("nosuch.yml' on the Ansible Controller: [Errno 2]"),
         "{text}"
     );
 }
@@ -5789,7 +5835,7 @@ fn fake_python_answering(dir: &Path, answers: &[&[u8]]) -> std::path::PathBuf {
     // The helper starts with a frame naming its ansible-core. Its first answer is to the plugin
     // directories the controller hands it before anything else, which it takes with an empty frame.
     let mut frame = Vec::new();
-    let start: [&[u8]; 2] = [br#"{"core":"2.19.12"}"#, b"{}"];
+    let start: [&[u8]; 2] = [br#"{"core":"2.22.1"}"#, b"{}"];
     for answer in start.into_iter().chain(answers.iter().copied()) {
         frame.extend_from_slice(&u32::try_from(answer.len()).unwrap().to_be_bytes());
         frame.extend_from_slice(answer);
@@ -7029,7 +7075,7 @@ fn a_task_an_action_plugin_backs_retries_through_the_driver() {
         "{text}"
     );
     let failing = section(&text, "copy into a missing directory");
-    for left in [2, 1] {
+    for left in [1, 0] {
         assert!(
             failing.contains(&format!(
                 "FAILED - RETRYING: [localhost]: copy into a missing directory ({left} retries left)."
@@ -7590,7 +7636,6 @@ fn a_templated_no_log_hides_a_task_that_failed_before_it_ran(
         "arguments",
         "when",
         "loop",
-        "label",
         "delegate",
         "vars",
         "environment",
@@ -7607,9 +7652,6 @@ fn a_templated_no_log_hides_a_task_that_failed_before_it_ran(
         "arguments" => format!("debug: {{msg: \"{fails}\"}}"),
         "when" => format!("debug: {{msg: x}}\nwhen: \"{fails}\""),
         "loop" => format!("debug: {{msg: x}}\nloop: \"{fails}\""),
-        "label" => {
-            format!("debug: {{msg: x}}\nloop: [1]\nloop_control: {{label: \"{fails}\"}}")
-        }
         "delegate" => format!("debug: {{msg: x}}\ndelegate_to: \"{fails}\""),
         "vars" => format!("debug: {{msg: \"{{{{ v }}}}\"}}\nvars: {{v: \"{fails}\"}}"),
         "environment" => format!("command: \"true\"\nenvironment: {{X: \"{fails}\"}}"),
@@ -7691,7 +7733,14 @@ fn a_templated_no_log_hides_a_task_that_failed_before_it_ran(
             assert!(shown.contains("the output has been hidden"), "{what}");
         } else {
             assert!(shown.contains("SECRETVALUE"), "{what}");
-            assert!(!shown.contains("the output has been hidden"), "{what}");
+            // ansible-core 2.22.1 fails on these before it renders `no_log`: the error block
+            // shows, and the template hides the result whatever its value.
+            let unread = ["when", "loop", "delegate"].contains(&kind);
+            assert_eq!(
+                shown.contains("the output has been hidden"),
+                unread,
+                "{what}"
+            );
         }
     }
 }
@@ -8455,4 +8504,137 @@ fn a_prompt_keeps_what_a_redirected_standard_error_already_held() {
     let text = std::fs::read_to_string(&log).unwrap();
     assert!(text.starts_with("earlier line\n"), "{text:?}");
     assert!(text.contains("Vault password: "), "{text:?}");
+}
+
+/// Measured on ansible-core 2.22.1: a `loop_control.label` that is empty or renders to null shows
+/// the item, and an `included:` line leaves out a label Python holds false.
+#[test]
+fn an_empty_label_shows_the_item_and_an_include_leaves_a_false_one_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = dir.path().join("play.yml");
+    std::fs::write(dir.path().join("inc.yml"), "- meta: noop\n").unwrap();
+    std::fs::write(
+        &book,
+        "- hosts: localhost
+  gather_facts: false
+  vars: {nothing: null}
+  tasks:
+    - {debug: msg=x, loop: [a, 0], loop_control: {label: ''}}
+    - {debug: msg=x, loop: [b], loop_control: {label: '{{ nothing }}'}}
+    - {include_tasks: inc.yml, loop: ['', 0, null, '0']}
+    - {include_tasks: inc.yml, loop: [1], loop_control: {label: ''}}
+    - {include_tasks: inc.yml, loop: [1], loop_control: {label: \"{{ '' }}\"}}
+    - {include_tasks: inc.yml, loop: [0, '0', []], loop_control: {label: '{{ item }}'}}
+    - {include_tasks: inc.yml, loop: [0, 1], loop_control: {label: '{{ nothing }}'}}
+",
+    )
+    .unwrap();
+    let out = volant(&["playbook", book.to_str().unwrap()]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let labels: Vec<&str> = stdout
+        .lines()
+        .filter(|line| line.starts_with("ok: ") || line.starts_with("included: "))
+        .map(|line| line.split_once(" => (item=").map_or("", |(_, label)| label))
+        .map(|label| label.split(')').next().unwrap())
+        .collect();
+    let want = [
+        "a", "0", "b", "", "", "", "0", "1", "", "", "0", "", "", "1",
+    ];
+    assert_eq!(labels, want, "{stdout}");
+}
+
+/// Measured on ansible-core 2.22.1: reserved tag names warn at load, a condition that raises is
+/// worded as an expression, a `break_when` that is no expression fails its item, and a
+/// `loop_var` that names no variable fails the task.
+#[test]
+fn reserved_tags_broken_conditions_and_bad_loop_names_are_worded_as_the_reference() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = dir.path().join("play.yml");
+    std::fs::write(
+        &book,
+        "- hosts: localhost
+  gather_facts: false
+  tasks:
+    - {debug: msg=a, tags: [tagged, x]}
+    - {debug: msg=b, changed_when: 1 / 0, ignore_errors: true}
+    - {debug: , loop: [1], loop_control: {break_when: {nope: sorry}}, ignore_errors: true, register: r}
+    - {debug: , loop: [1], loop_control: {loop_var: '0'}, ignore_errors: true, register: v}
+    - debug: {msg: '{{ r.results[0].break_when_result }} / {{ v.msg }}'}
+",
+    )
+    .unwrap();
+    let out = volant(&["playbook", book.to_str().unwrap()]);
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    for want in [
+        "[WARNING]: Found reserved tagnames in tags: ['tagged'], we do not recommend doing this",
+        "A 'changed_when' expression failed: Error rendering expression: division by zero",
+        "[ERROR]: A 'break_when' expression failed: Conditional expressions must be strings.",
+        "\"msg\": \"Conditional expressions must be strings. / Invalid 'loop_var': Invalid variable name '0'.\"",
+    ] {
+        assert!(text.contains(want), "{want}\n{text}");
+    }
+}
+
+/// An action plugin of the playbook runs a module its own arguments name, with no payload built
+/// for it: the helper runs it over the link, and takes its temporary directory off the host.
+#[test]
+fn an_action_plugin_runs_a_module_its_arguments_name() {
+    let Some(python) = python::reference_python().map(|p| p.display().to_string()) else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let remote_tmp = dir.path().join("tmp");
+    std::fs::create_dir(dir.path().join("action_plugins")).unwrap();
+    std::fs::write(
+        dir.path().join("action_plugins/ask.py"),
+        "from ansible.plugins.action import ActionBase
+
+
+class ActionModule(ActionBase):
+    def run(self, tmp=None, task_vars=None):
+        result = super().run(tmp, task_vars)
+        asked = self._task.args
+        result['got'] = self._execute_module(asked['name'], asked.get('args'), task_vars=task_vars)
+        return result
+",
+    )
+    .unwrap();
+    let book = dir.path().join("play.yml");
+    std::fs::write(
+        &book,
+        format!(
+            "- hosts: localhost
+  gather_facts: false
+  vars: {{ansible_remote_tmp: {}, ansible_python_interpreter: {}}}
+  tasks:
+    - {{ask: {{name: ping, args: {{data: hé}}}}, register: r}}
+    - {{debug: 'msg=<{{{{ r.got.ping }}}}>'}}
+    - {{ask: {{name: ansible.builtin.ping, args: {{nope: 1}}}}, register: r}}
+    - {{debug: 'msg=<{{{{ r.got.msg }}}}>'}}
+    - {{ask: {{name: command, args: {{_raw_params: echo native}}}}, register: r}}
+    - {{debug: 'msg=<{{{{ r.got.stdout }}}}>'}}
+",
+            remote_tmp.display(),
+            python
+        ),
+    )
+    .unwrap();
+    let out = volant_within_env(
+        &["playbook", book.to_str().unwrap()],
+        DEFAULT_DEADLINE,
+        &[("VOLANT_PYTHON", &python)],
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let said: Vec<&str> = stdout
+        .lines()
+        .filter_map(|line| line.split_once('<')?.1.split('>').next())
+        .collect();
+    let refused = "Unsupported parameters for (ansible.builtin.ping) module: nope. Supported parameters include: data.";
+    assert_eq!(said, ["hé", refused, "native"], "{out:?}");
+    let left = std::fs::read_dir(&remote_tmp).map_or(0, Iterator::count);
+    assert_eq!(left, 0, "{out:?}");
 }

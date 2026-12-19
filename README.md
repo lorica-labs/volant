@@ -111,7 +111,7 @@ localhost                  : ok=1    changed=1    unreachable=0    failed=0    s
 | **Listings** | `--list-tasks`, `--list-tags`, `--list-hosts` and `--syntax-check`, byte for byte like Ansible |
 | **Galaxy** | `volant galaxy` installs, builds, downloads, lists and verifies collections, and installs, lists and removes roles, with no Python |
 
-Not there yet: connection plugins other than `ssh`, `local`, `paramiko_ssh`, `winrm`, `psrp` and the network ones, `become` methods other than `sudo`, `su` and `runas`, and a few templating features. See [Will my playbook run?](https://volant.sh/docs/start/compatibility/) and the [roadmap](https://volant.sh/docs/project/roadmap/).
+Not there yet: connection plugins other than `ssh`, `local`, `winrm`, `psrp` and the network ones, `become` methods other than `sudo`, `su` and `runas`, and a few templating features. See [Will my playbook run?](https://volant.sh/docs/start/compatibility/) and the [roadmap](https://volant.sh/docs/project/roadmap/).
 
 ## Promises
 

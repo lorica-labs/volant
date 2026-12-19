@@ -1,0 +1,6 @@
+# A `no_log` template counts as true wherever ansible-core shows a result without rendering it: an
+# item or a task its `when` left out or failed on, a loop's own result, an `included:` line. An
+# item that ran, or whose arguments did not render, shows when its own value is false.
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-i, inv.ini, -v, play.yml]

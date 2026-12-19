@@ -10,14 +10,16 @@ use crate::playbook::PlayTask;
 use crate::template::{Templar, TemplateError};
 use crate::vars::HostVars;
 
-use super::judge::{all_hold, apply_conditions, condition_vars, settle_failure, timed_out};
+use super::conditions::all_hold;
+use super::judge::{apply_conditions, condition_vars, settle_failure, timed_out};
+use super::raise::{settled_raise, was_raised};
 
 /// What `until`, `retries` and `delay` ask of one task, rendered against its own variables.
 ///
 /// The rule is ansible-core 2.19.12's `TaskExecutor._execute` (`task_executor.py`, the attempt
 /// loop): `retries: R` is **R + 1 runs**, the first plus R retries, and `until` with no `retries`
 /// is R = 3. A retry line and the `delay` follow each of the first R failed runs, never the last;
-/// the line after run `i` says `(R + 1 - i retries left)`, so the last line says `(1 retries left)`
+/// the line after run `i` says `(R - i retries left)` (ansible-core 2.22), so the last says `(0 retries left)`
 /// and is followed by one more run. A run out of attempts reports `attempts: R`, not R + 1.
 /// Measured there on the dev machine: `retries: 2` on a failing `shell` that appends a line to a
 /// file prints both retry lines, reports `"attempts": 2`, and leaves **three** lines in the file.
@@ -232,7 +234,7 @@ pub(in crate::executor) fn any_retried(plans: &[ItemRetry]) -> bool {
 /// Whether a remote task runs its items one at a time, each on its own trip to the agent: one
 /// that retries, pauses or can break, since the agent cannot be told to stop after an item it has
 /// not answered yet; a job that is waited for, each look at it a trip of its own; and a loop
-/// whose items escalate differently, each over its own link.
+/// whose items escalate differently, each over its own link, or read the items before them.
 pub(in crate::executor) fn item_by_item(
     task: &PlayTask,
     plans: &[ItemRetry],
@@ -242,7 +244,9 @@ pub(in crate::executor) fn item_by_item(
         || !task.break_when.is_empty()
         || task.loop_pause.is_some()
         || super::async_job::polls(task)
-        || items.iter().any(|item| item.escalation.is_some())
+        || items
+            .iter()
+            .any(|item| item.escalation.is_some() || item.previous.is_some())
 }
 
 /// Whether the attempt loop stops here: the `until` conditions all hold, or - when the task gave
@@ -309,15 +313,16 @@ pub(in crate::executor) fn judge_attempt(
         Attempt::Done(mut r) => {
             r.0.shift_remove(crate::shadow::replay::FINAL);
             if let Some(message) = &item.label_error {
-                crate::executor::prepare::label_failed(message, &mut r);
-            }
-            if let Some(message) = &item.label_raised {
-                r = crate::executor::prepare::label_raised_result(task, message);
+                crate::executor::prepare::label_warned(task, message, &mut r);
             }
             Attempt::Done(r)
         }
         Attempt::Again(left, mut r) => {
             r.0.shift_remove(crate::shadow::replay::FINAL);
+            // ansible-core 2.22 shows a loop item's attempt with the item's keys.
+            if let Some(element) = &item.element {
+                crate::executor::report::item_keys(task, &mut r.0, element);
+            }
             Attempt::Again(left, r)
         }
     }
@@ -335,6 +340,9 @@ fn attempt_verdict(
     if timed_out(&raw) {
         return Attempt::Done(raw);
     }
+    if was_raised(&raw) {
+        return Attempt::Done(settled_raise(raw, task));
+    }
     // Before the conditions, which may read it, and again after them, since a condition that
     // could not be evaluated hands back a result of its own.
     let mut raw = raw;
@@ -349,15 +357,11 @@ fn attempt_verdict(
         // Measured on ansible-core 2.19.12: `changed: false`, and a cause pointing at the
         // `until` value.
         Err(e) => {
-            return Attempt::Done(raised(
-                &conditional_error(&e),
-                vec![conditional_cause(
-                    &e,
-                    crate::executor::prepare::undefined::broken_at(&task.until, &e.0)
-                        .as_ref()
-                        .or(task.value_origins.get("until")),
-                )],
-            ));
+            let at = crate::executor::prepare::undefined::broken_at(&task.until, &e.0);
+            let at = at.as_ref().or(task.value_origins.get("until"));
+            let link = "An 'until' expression failed.";
+            let (brief, chain) = expression_failed(link, conditional_cause(&e, at));
+            return Attempt::Done(raised(&format!("Task failed: {brief}"), chain));
         }
         Ok(true) => {
             settle_failure(&mut r, task);
@@ -367,13 +371,25 @@ fn attempt_verdict(
     }
     if attempt > retry.retries {
         r.0.insert("attempts".into(), json!(retry.retries));
-        r.0.insert("failed".into(), json!(true));
-        settle_failure(&mut r, task);
+        // Out of attempts the result fails, unless a `failed_when` decided it: ansible-core 2.22
+        // reads `failed` off `failed_when_result` when there is one.
+        let decided = r.0.get("failed_when_result").and_then(Value::as_bool);
+        let own = r.failed();
+        r.0.insert("failed".into(), json!(decided.unwrap_or(true)));
+        // A result that only ran out of attempts raised nothing: no error is shown for it.
+        if own || decided.is_some() {
+            settle_failure(&mut r, task);
+        } else {
+            r.0.insert(crate::render::NO_BLOCK_KEY.into(), Value::Bool(true));
+        }
         return Attempt::Done(r);
     }
-    // `retries` is the reference's count of runs, R + 1, measured in its `Result was:`.
+    // `retries` is the reference's count of runs, R + 1, measured in its `Result was:`, and
+    // `attempts` there the attempt about to start since ansible-core 2.22.
     r.0.insert("retries".into(), json!(retry.retries + 1));
-    Attempt::Again(retry.retries + 1 - attempt, r)
+    r.0.insert("attempts".into(), json!(attempt + 1));
+    // ansible-core 2.22 counts the attempt about to start as made: `(R - i retries left)`.
+    Attempt::Again(retry.retries - attempt, r)
 }
 
 /// What an `until` that cannot be evaluated reports.
@@ -397,8 +413,44 @@ pub(super) fn conditional_sentence(err: &TemplateError) -> String {
         || err.0.starts_with(crate::template::NOT_BOOLEAN)
     {
         err.0.clone()
+    } else if let Some(python) = err.0.strip_prefix("Error rendering template: ") {
+        // Python's error in a condition is worded as one in an expression, measured on
+        // ansible-core 2.22.1 for `changed_when: 1 / 0`.
+        format!("Error rendering expression: {python}")
     } else {
         format!("Error while evaluating conditional: {}", err.0)
+    }
+}
+
+/// The brief message and the chain of a condition that cannot be evaluated, `cause`, raised
+/// behind `link`, the sentence ansible-core 2.22 puts in front of it (`An 'until' expression
+/// failed.`) at the same place. `format_event_verbose_message` merges the two links into one when
+/// the condition's carries no help.
+pub(super) fn expression_failed(link: &str, cause: Value) -> (String, Vec<Value>) {
+    let sentence = cause.get("msg").and_then(Value::as_str).unwrap_or_default();
+    let brief = crate::render::concat_message(link, sentence);
+    if cause.get("help").is_some() {
+        let mut head = cause.clone();
+        if let Value::Object(map) = &mut head {
+            let map = std::sync::Arc::make_mut(map);
+            map.insert("msg".into(), link.into());
+            map.shift_remove("help");
+        }
+        return (brief, vec![head, cause]);
+    }
+    let mut merged = cause;
+    if let Value::Object(map) = &mut merged {
+        std::sync::Arc::make_mut(map).insert("msg".into(), brief.clone().into());
+    }
+    (brief, vec![merged])
+}
+
+/// The help the reference prints under the error of a condition, if any.
+pub(super) fn condition_help(err: &TemplateError) -> Option<&'static str> {
+    match err.0.as_str() {
+        crate::template::UNTRUSTED => Some(crate::template::UNTRUSTED_HELP),
+        crate::playbook::MUST_BE_STRINGS => Some(crate::playbook::MUST_BE_STRINGS_HELP),
+        text => crate::template::broken_help(text),
     }
 }
 
@@ -408,10 +460,5 @@ pub(super) fn conditional_cause(
     err: &TemplateError,
     origin: Option<&crate::playbook::Origin>,
 ) -> Value {
-    let help = match err.0.as_str() {
-        crate::template::UNTRUSTED => Some(crate::template::UNTRUSTED_HELP),
-        crate::playbook::MUST_BE_STRINGS => Some(crate::playbook::MUST_BE_STRINGS_HELP),
-        text => crate::template::broken_help(text),
-    };
-    crate::render::cause(&conditional_sentence(err), origin, help)
+    crate::render::cause(&conditional_sentence(err), origin, condition_help(err))
 }

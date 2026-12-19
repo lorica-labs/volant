@@ -1,10 +1,10 @@
 ---
-sourceHash: 7874720817a4
+sourceHash: a45b57826aea
 title: volant galaxy
 description: ansible-galaxy 的选项由 Volant 自己检查，其子命令正逐个改为原生实现。
 ---
 
-`volant galaxy` 接受 ansible-core 2.19.12 中 `ansible-galaxy` 的子命令和选项，为它编写的脚本和 CI 任务无需修改命令行。它正在 Volant 中重写，不再依赖 Python 运行时。目前它解析选项并完成 `ansible-galaxy` 最先做的检查，然后在子命令的原生版本完成之前拒绝执行。
+`volant galaxy` 接受 ansible-core 2.22.1 中 `ansible-galaxy` 的子命令和选项，为它编写的脚本和 CI 任务无需修改命令行。它正在 Volant 中重写，不再依赖 Python 运行时。目前它解析选项并完成 `ansible-galaxy` 最先做的检查，然后在子命令的原生版本完成之前拒绝执行。
 
 ```sh
 volant galaxy collection <download|init|build|publish|install|list|verify> [OPTIONS]
@@ -38,7 +38,7 @@ tar 包 URL、命名空间目录和签名在原生实现之前都会被拒绝：
 
 ## 创建集合
 
-`collection init <namespace>.<name> [--init-path DIR] [--collection-skeleton DIR] [-e VARS] [-f]` 在 `DIR/<namespace>/<name>` 下写入一个新集合（`DIR` 默认为 `./`），并输出 `- Collection <namespace>.<name> was created successfully`。没有 skeleton 时，它写入 ansible-core 2.19.12 的默认 skeleton：`galaxy.yml`、`README.md`、`meta/runtime.yml`、`plugins/README.md`，以及空的 `docs/` 和 `roles/` 目录。`--collection-skeleton` 或 `GALAXY_COLLECTION_SKELETON` 指定一个改为复制的 skeleton 目录。其中的 `.j2` 文件用 `--extra-vars` 渲染并去掉扩展名，`playbooks/*/templates` 和 `roles/*/templates` 下的除外。链接仍然是链接，`GALAXY_COLLECTION_SKELETON_IGNORE` 匹配的内容会被跳过。集合目录已存在时会报错，除非给出 `-f`，它会先清空该目录。消息和退出码与 `ansible-galaxy` 相同。
+`collection init <namespace>.<name> [--init-path DIR] [--collection-skeleton DIR] [-e VARS] [-f]` 在 `DIR/<namespace>/<name>` 下写入一个新集合（`DIR` 默认为 `./`），并输出 `- Collection <namespace>.<name> was created successfully`。没有 skeleton 时，它写入 ansible-core 2.22.1 的默认 skeleton：`galaxy.yml`、`README.md`、`meta/runtime.yml`、`plugins/README.md`，以及空的 `docs/` 和 `roles/` 目录。`--collection-skeleton` 或 `GALAXY_COLLECTION_SKELETON` 指定一个改为复制的 skeleton 目录。其中的 `.j2` 文件用 `--extra-vars` 渲染并去掉扩展名，`playbooks/*/templates` 和 `roles/*/templates` 下的除外。链接仍然是链接，`GALAXY_COLLECTION_SKELETON_IGNORE` 匹配的内容会被跳过。集合目录已存在时会报错，除非给出 `-f`，它会先清空该目录。消息和退出码与 `ansible-galaxy` 相同。
 
 ## 构建集合
 

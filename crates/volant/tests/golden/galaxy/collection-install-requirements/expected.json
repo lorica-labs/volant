@@ -26,7 +26,7 @@
     "GET /api/v3/collections/demo/app/artifacts/demo-app-1.0.0.tar.gz"
   ],
   "setup": [],
-  "stderr": "[WARNING]: The specified collections path '<golden-tmp>/cols' is not part of the configured Ansible collections paths '<golden-tmp>/home/.ansible/collections:/usr/share/ansible/collections'. The installed collection will not be picked up in an Ansible run, unless within a playbook-adjacent collections directory.\n",
+  "stderr": "[WARNING]: The specified collections path '<golden-tmp>/cols' is not part of the configured Ansible collections paths '<golden-tmp>/home/.ansible/collections:/usr/share/ansible/collections'. The installed collection will not be picked up in an Ansible run, unless within a playbook-adjacent collections directory.\n[WARNING]: demo.base:1.0.0 does not have requires_ansible metadata.\n[WARNING]: demo.app:1.0.0 does not have requires_ansible metadata.\n",
   "stdout": "Starting galaxy collection install process\nProcess install dependency map\nStarting collection install process\nDownloading http://127.0.0.1:<golden-port>/api/v3/collections/demo/base/artifacts/demo-base-1.0.0.tar.gz to <golden-galaxy-tmp>/demo-base-1.0.0-<golden-random>\nInstalling 'demo.base:1.0.0' to '<golden-tmp>/cols/ansible_collections/demo/base'\ndemo.base:1.0.0 was installed successfully\nDownloading http://127.0.0.1:<golden-port>/api/v3/collections/demo/app/artifacts/demo-app-1.0.0.tar.gz to <golden-galaxy-tmp>/demo-app-1.0.0-<golden-random>\nInstalling 'demo.app:1.0.0' to '<golden-tmp>/cols/ansible_collections/demo/app'\ndemo.app:1.0.0 was installed successfully\n",
   "tree": {
     "cols/ansible_collections/demo.app-1.0.0.info/GALAXY.yml": "1add20572dae78958d0b32a6885ce8af2c8b4833c7b2f25a3994c919949a1492",

@@ -1,10 +1,10 @@
 ---
-sourceHash: 5d6232c333d5
+sourceHash: 94c465b77eb0
 title: Grabaciones de ejecuciones
 description: El archivo que escribe el callback volant.compat.record mientras se ejecuta ansible-playbook, línea por línea.
 ---
 
-Antes de cambiar de herramienta, un equipo puede grabar lo que hace `ansible-playbook` en sus ejecuciones reales y hacer que Volant las reproduzca más tarde. La grabación la escribe el callback `volant.compat.record`. Se distribuye en la colección `volant.compat`, solo necesita la biblioteca estándar de Python y funciona con ansible-core 2.19 y versiones posteriores.
+Antes de cambiar de herramienta, un equipo puede grabar lo que hace `ansible-playbook` en sus ejecuciones reales y hacer que Volant las reproduzca más tarde. La grabación la escribe el callback `volant.compat.record`. Se distribuye en la colección `volant.compat`, solo necesita la biblioteca estándar de Python y funciona con ansible-core 2.22 y versiones posteriores.
 
 ## Activarlo
 
@@ -62,7 +62,7 @@ Notas sobre los campos:
 - `status` es `ok`, `changed`, `failed`, `skipped` o `unreachable`. Un fallo que `ignore_errors` dejó pasar sigue siendo `failed`.
 - En un bucle, cada elemento tiene una línea `result` cuyo `item` es su índice desde 0. La línea siguiente, con `item` a `null`, es la tarea entera, con los elementos bajo `results`.
 - `delegated_to` es el host que nombró un `delegate_to`, o `null`.
-- `result` es el resultado de la tarea tal como lo reciben los callbacks, incluidas las claves que añade ansible-core, como `invocation`, `false_condition`, `skip_reason` y `attempts`. Qué claves aparecen depende de la versión: ansible-core 2.21 ya no pasa `invocation` a los callbacks.
+- `result` es el resultado de la tarea tal como lo reciben los callbacks, incluidas las claves que añade ansible-core, como `invocation`, `false_condition`, `skip_reason` y `attempts`. Qué claves aparecen depende de la versión: desde la 2.21, ansible-core solo pasa `invocation` si `inject_invocation` está activado (`ANSIBLE_INJECT_INVOCATION=true`). Sin él, una reproducción no tiene argumentos de tarea que comparar.
 - El resultado de la recogida de facts se graba entero, porque una reproducción renderiza plantillas con él. Son de 50 a 100 KB por host, por eso gzip es el valor por defecto.
 - `include_tasks` produce una línea `task` y un `result` por host propios, y luego una línea `include` por archivo. `import_tasks` no produce ninguno de los dos, solo las tareas importadas.
 - Las líneas `notify` se escriben cuando se ejecutan los handlers, después de las tareas que los notificaron.

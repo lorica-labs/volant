@@ -1,5 +1,5 @@
 {
   "code": 0,
-  "stderr": "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.\n[DEPRECATION WARNING]: The oneline callback plugin is deprecated. This feature will be removed from ansible-core version 2.23.\n",
+  "stderr": "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.\n[DEPRECATION WARNING]: oneline has been deprecated. Use another callback plugin, or vendor and/or move the oneline callback to a collection. This feature will be removed from ansible-core version 2.23.\nOrigin: <Config env: ANSIBLE_STDOUT_CALLBACK>\n\noneline\n\n",
   "stdout": "h1 | CHANGED | rc=0 | (stdout) hi\n"
 }

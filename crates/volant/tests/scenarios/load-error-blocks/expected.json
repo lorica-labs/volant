@@ -6,7 +6,7 @@
   },
   {
     "code": 1,
-    "stderr": "[ERROR]: Unable to retrieve file contents.\nCould not find or access '<golden-tmp>/nope.yml' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '<golden-tmp>/nope.yml'\n\n",
+    "stderr": "[ERROR]: Unable to retrieve file contents. Could not find or access '<golden-tmp>/nope.yml' on the Ansible Controller: [Errno 2] No such file or directory: '<golden-tmp>/nope.yml' If you are using a module and expect the file to exist on the remote, see the remote_src option.\n",
     "stdout": ""
   },
   {
@@ -61,7 +61,7 @@
   },
   {
     "code": 1,
-    "stderr": "[ERROR]: Unable to retrieve file contents.\nCould not find or access '<golden-tmp>/nope.yml' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '<golden-tmp>/nope.yml'\n\n",
+    "stderr": "[ERROR]: Unable to retrieve file contents. Could not find or access '<golden-tmp>/nope.yml' on the Ansible Controller: [Errno 2] No such file or directory: '<golden-tmp>/nope.yml' If you are using a module and expect the file to exist on the remote, see the remote_src option.\n",
     "stdout": ""
   },
   {

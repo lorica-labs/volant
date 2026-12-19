@@ -367,6 +367,7 @@ impl Server {
             "profile": payload.profile,
             "module_fqn": payload.module_fqn,
             "extensions": payload.extensions,
+            "secrets": payload.secrets,
             "environment": context.environment,
             "rlimit_nofile": context.rlimit_nofile.unwrap_or(payload.rlimit_nofile),
             "made_tmp": context.made_tmp,

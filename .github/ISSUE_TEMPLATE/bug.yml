@@ -25,7 +25,7 @@ body:
     attributes:
       label: ansible-core on the controller, Python on the targets
       description: Only needed when the playbook gathers facts or uses Python modules
-      placeholder: ansible-core 2.19.12, Python 3.12
+      placeholder: ansible-core 2.22.1, Python 3.13
   - type: textarea
     id: steps
     attributes:

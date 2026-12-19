@@ -225,13 +225,7 @@ fn role_install(
         (options.verbose, false),
         &[],
     )?;
-    role::install(
-        &wanted,
-        only,
-        &paths.first().cloned().unwrap_or_default(),
-        &mut servers,
-        options,
-    )
+    role::install(&wanted, only, &paths, &mut servers, options)
 }
 
 /// `collection build`: each source tree, `.` by default, built into `--output-path`, `./` by

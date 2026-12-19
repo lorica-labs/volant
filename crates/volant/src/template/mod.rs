@@ -20,6 +20,7 @@ pub(crate) use clock::{local_now, local_now_zoned, utc_now};
 pub(crate) use file_vars::{file_vars, node_name};
 pub(crate) use filters::python_json;
 pub(crate) use include::{asked_in, is_not_found, widened};
+pub(crate) use lookups::InAction;
 mod globals;
 mod include;
 mod keys;
@@ -36,6 +37,7 @@ mod protomatter;
 mod sayings;
 pub(crate) use markup::{MARKUP_STORED, take as take_markup, take_keys as take_markup_keys};
 mod pymethods;
+mod reads;
 pub(crate) use pymethods::bytes::{keeping as keeping_bytes, kept_repr, kept_text, unstored};
 mod register;
 mod render_map;
@@ -48,19 +50,20 @@ mod version;
 mod vm;
 mod written;
 pub(crate) use tagged::take_deprecated_reads;
-pub(crate) use written::{inner_origin, note as note_written, written_at};
+pub(crate) use written::{inner_origin, nested_path, note as note_written, written_at};
 mod yaml_dump;
 pub(crate) use pymethods::format::float::repr as python_float_repr;
 pub(crate) use yaml_dump::{
     callback_yaml, inventory_yaml, mapping as yaml_mapping, node as yaml_node,
 };
 
-pub use context::{ALLITEMS_KEY, Vars, complete_loop, watch_play_hosts, with_allitems};
+pub use context::{ALLITEMS_KEY, Vars, complete_loop, with_allitems};
 use context::{Context, context_of, take_failure};
 pub(crate) use env::{
     add_filter, add_test, add_text_filter, holds_undefined, truthy, type_name, undefined_through,
 };
 use env::{any_undefined, environment};
+pub use reads::{Reads, set_facts_deprecated, watch_reads};
 pub use render_map::RenderedArgs;
 pub use templar::Templar;
 pub(crate) use vm::{
@@ -70,6 +73,7 @@ use vm::{as_expression, as_template, convert_error, inline_conditional, jinja_sy
 
 pub(crate) use bridged::{UNRENDERED, is_plugin_failure};
 pub use bridged::{bridged_name, not_sent_reason};
+pub(crate) use file::failed_line;
 pub use file::{FileRender, Syntax};
 pub use lookups::supported as lookup_supported;
 
@@ -87,6 +91,15 @@ pub(crate) const NO_FILTER: &str = "Syntax error in template: No filter named ";
 
 /// What [`Templar::render_map_tainted`] puts before a plugin's failure, then the key in quotes.
 pub(crate) const RESOLVING: &str = "Error while resolving value for ";
+
+/// The variable that holds what an expression reads of the task that runs.
+pub(crate) const TASK_KEY: &str = "_task";
+
+/// The key of the value under [`TASK_KEY`] that says why it holds no `loop_result`, for a loop.
+pub(crate) const TASK_UNAVAILABLE: &str = "__volant_unavailable";
+
+/// The key of the value under [`TASK_KEY`] that keeps the results of the items before.
+pub(crate) const TASK_BEFORE: &str = "__volant_before";
 
 /// The reference's refusal of an expression that came from untrusted data, and the help its error
 /// block gives under it.

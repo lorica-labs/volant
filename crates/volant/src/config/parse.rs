@@ -14,21 +14,40 @@ use super::{Config, tag_list};
 /// `[defaults] module_strict_utf8_response`, on unless the file turns it off.
 static STRICT_UTF8: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
-static ERROR_TRACEBACKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// `[defaults] display_traceback`, empty when the file does not name it.
+static TRACEBACKS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
-/// `DISPLAY_TRACEBACK`: whether a failed result keeps the traceback a module or an action plugin
-/// sent. `ANSIBLE_DISPLAY_TRACEBACK` wins over the file.
-pub(crate) fn error_tracebacks() -> bool {
-    std::env::var("ANSIBLE_DISPLAY_TRACEBACK").map_or_else(
-        |_| ERROR_TRACEBACKS.load(std::sync::atomic::Ordering::Relaxed),
-        |names| names_errors(&names),
+/// `DISPLAY_TRACEBACK`: the events shown with the traceback a module or an action plugin sent.
+/// `ANSIBLE_DISPLAY_TRACEBACK` wins over the file.
+pub(crate) fn tracebacks() -> Vec<&'static str> {
+    traceback_events(
+        &std::env::var("ANSIBLE_DISPLAY_TRACEBACK").unwrap_or_else(|_| {
+            let names = TRACEBACKS.lock();
+            names
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone()
+        }),
     )
 }
 
-fn names_errors(names: &str) -> bool {
-    tag_list(names)
-        .iter()
-        .any(|name| name == "error" || name == "always")
+/// Whether a failed result keeps its traceback.
+pub(crate) fn error_tracebacks() -> bool {
+    tracebacks().contains(&"error")
+}
+
+/// `_is_controller_traceback_enabled` for each event: `always` wins over `never`, which wins over
+/// the events named.
+fn traceback_events(names: &str) -> Vec<&'static str> {
+    let names = tag_list(names);
+    let named = |name: &str| names.iter().any(|n| n == name);
+    let mut events = vec!["error", "warning", "deprecated", "deprecated_value"];
+    if !named("always") {
+        events.retain(|event| {
+            let implied = *event == "deprecated" && named("deprecated_value");
+            !named("never") && (named(event) || implied)
+        });
+    }
+    events
 }
 
 /// `MODULE_STRICT_UTF8_RESPONSE`: whether `from_json` refuses a string with a lone surrogate.
@@ -173,6 +192,13 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             ("inventory_plugin_script", "always_show_stderr") => {
                 plugins.script_stderr = boolean("always_show_stderr", origin, value.trim())?;
             }
+            ("inventory_plugins", "use_extra_vars") => {
+                plugins.use_extra_vars = boolean("use_extra_vars", origin, value.trim())?;
+            }
+            ("inventory_plugin_generator", "use_extra_vars") => {
+                plugins.generator_use_extra_vars =
+                    Some(boolean("use_extra_vars", origin, value.trim())?);
+            }
             _ => {}
         }
         if section == "vars_host_group_vars" && key.trim() == "stage" {
@@ -197,7 +223,8 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             super::docker::chroot_ini(&mut config.plugins.chroot, key.trim(), value, origin)?;
         }
         if section == "paramiko_connection" {
-            super::paramiko::ini(&mut config.plugins.paramiko, key.trim(), value, origin)?;
+            // ansible-core 2.21 removed the section, so an invalid value in it stops nothing.
+            let _ = super::paramiko::ini(&mut config.plugins.paramiko, key.trim(), value, origin);
         }
         if section == "ssh_connection" && key.trim() == "timeout" {
             config.plugins.paramiko.ssh_timeout = Some(super::paramiko::seconds(origin, value)?);
@@ -280,7 +307,10 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
                 STRICT_UTF8.store(callback_flag(value), std::sync::atomic::Ordering::Relaxed);
             }
             "display_traceback" => {
-                ERROR_TRACEBACKS.store(names_errors(value), std::sync::atomic::Ordering::Relaxed);
+                let mut names = TRACEBACKS
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                *names = value.to_string();
             }
             "show_custom_stats" => {
                 config.show_custom_stats = callback_flag(value);
@@ -312,6 +342,8 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             | "callback_plugins"
             | "bin_ansible_callbacks"
             | "callback_format_pretty"
+            | "callback_result_indentation"
+            | "callback_result_yaml_line_width"
             | "json_indent" => {
                 super::callbacks::ini(&mut config.callbacks, key.trim(), value, origin, base)?;
             }

@@ -14,8 +14,38 @@ use crate::yaml::{field, to_json};
 use super::deferred::{Deferred, seconds_or_template};
 use super::keywords::{is_command_line, is_free_form};
 use super::model::{HandlerTask, Throttle};
-use super::origin::{Origin, value_origin};
+use super::origin::{Located, Origin, value_origin};
 use super::task::parse_task;
+
+/// A `loop_control.label`. Measured on ansible-core 2.22.1: a value Python holds false (`""`,
+/// `0`, `false`) is no label and the item is shown, any other scalar is its text, and a list or
+/// a mapping is refused at its place.
+pub(super) fn loop_label(node: &Yaml) -> anyhow::Result<Option<String>> {
+    let kind = match node {
+        Yaml::Sequence(_) => "List",
+        Yaml::Mapping(_) => "Dict",
+        _ => {
+            let value = to_json(node)?;
+            return Ok(crate::template::truthy(&value).then(|| match &value {
+                Value::String(text) => text.to_string(),
+                other => super::python_repr(other),
+            }));
+        }
+    };
+    let message = format!(
+        "The field 'label' is supposed to be a string type, however the incoming data structure \
+         is a <class 'ansible.module_utils._internal._datatag._AnsibleTagged{kind}'>"
+    );
+    Err(match value_origin(node) {
+        Some(origin) => anyhow::Error::new(Located {
+            message,
+            origin,
+            help: None,
+        }),
+        None => anyhow!(message),
+    })
+}
+
 /// `tags`, wherever they are written: on a play, on a block, on a role entry or on a task.
 ///
 /// Read the way the reference reads them, measured on ansible-core 2.19.12: a string is split
@@ -25,10 +55,40 @@ use super::task::parse_task;
 /// listings sort what they print, and the selection asks whether a name is in the list.
 pub(super) fn tags(yaml: &Yaml, context: &str) -> anyhow::Result<Vec<String>> {
     let mut out = Vec::new();
-    collect_tags(field(yaml, "tags"), context, &mut out)?;
+    let node = field(yaml, "tags");
+    collect_tags(node, context, &mut out)?;
+    if let Some(node) = node {
+        warn_reserved_tags(node, &out);
+    }
     out.sort_unstable();
     out.dedup();
     Ok(out)
+}
+
+/// The warning ansible-core 2.22.1 prints at load for `tags` that name `tagged`, `all` or
+/// `untagged`, at the value. The reference lists the names in set order; this lists them in the
+/// order they are written.
+fn warn_reserved_tags(node: &Yaml, tags: &[String]) {
+    let mut found: Vec<&str> = Vec::new();
+    for tag in tags {
+        if ["tagged", "all", "untagged"].contains(&tag.as_str()) && !found.contains(&tag.as_str()) {
+            found.push(tag);
+        }
+    }
+    if found.is_empty() {
+        return;
+    }
+    let names: Vec<String> = found
+        .iter()
+        .map(|t| crate::playbook::python_str_repr(t))
+        .collect();
+    let place = value_origin(node)
+        .map(|o| format!("{}\n\n", crate::render::source_context(&o)))
+        .unwrap_or_default();
+    crate::render::warn_once(&format!(
+        "[WARNING]: Found reserved tagnames in tags: [{}], we do not recommend doing this as it might give unexpected results\n{place}",
+        names.join(", ")
+    ));
 }
 
 fn collect_tags(node: Option<&Yaml>, context: &str, out: &mut Vec<String>) -> anyhow::Result<()> {
@@ -214,7 +274,12 @@ pub(super) fn condition(node: &Yaml, key: &str, context: &str) -> anyhow::Result
     match node {
         Yaml::Value(Scalar::String(s)) => Ok(s.to_string()),
         Yaml::Value(Scalar::Boolean(b)) => Ok(if *b { "True" } else { "False" }.to_string()),
-        other if matches!(key, "when" | "until" | "changed_when" | "failed_when") => {
+        other
+            if matches!(
+                key,
+                "when" | "until" | "changed_when" | "failed_when" | "break_when"
+            ) =>
+        {
             let at = value_origin(other).map(|o| crate::value::json!([&*o.path, o.line, o.col]));
             let held = crate::value::json!({"value": to_json(other)?, "at": at});
             Ok(format!("{NOT_A_CONDITION}{held}"))
@@ -391,34 +456,16 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
         Yaml::Sequence(_) => bail!(
             "unexpected parameter type in action: <class 'ansible.module_utils._internal._datatag._AnsibleTaggedList'>"
         ),
+        // A free-form line under `!unsafe` splits the same way, and nothing in it is a template.
+        Yaml::Tagged(tag, inner) if tag.handle == "!" && tag.suffix == "unsafe" => {
+            args = module_args(module, inner)?;
+            for value in args.values_mut() {
+                *value = crate::yaml::unsafe_data(std::mem::take(value));
+            }
+        }
         other => bail!("module arguments must be a mapping or a string, found {other:?}"),
     }
     Ok(args)
-}
-
-/// `register`: the name a task's result is stored under. Measured on ansible-core 2.19.12, exit 4
-/// before the first play: a value that cannot name a variable is refused at the value, with the
-/// rule for variable names under its cause.
-pub(super) fn register(yaml: &Yaml<'_>, label: &str) -> anyhow::Result<Option<String>> {
-    let Some(node) = field(yaml, "register") else {
-        return Ok(None);
-    };
-    let value = to_json(node).unwrap_or_default();
-    let Some(cause) = invalid_variable_name(&value) else {
-        return Ok(value.as_str().map(str::to_string));
-    };
-    match value_origin(node) {
-        Some(origin) => Err(super::origin::chained_refusal(
-            &format!("Invalid 'register' specified: {cause}"),
-            "Invalid 'register' specified.",
-            &cause,
-            Some(
-                "Variable names must be strings starting with a letter or underscore character, and contain only letters, numbers and underscores.",
-            ),
-            origin,
-        )),
-        None => bail!("task '{label}': Invalid 'register' specified: {cause}"),
-    }
 }
 
 /// ansible-core's `validate_variable_name`: why this value cannot name a variable, or `None`.

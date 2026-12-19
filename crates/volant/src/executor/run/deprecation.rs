@@ -3,6 +3,7 @@
 //! shown as it shows them.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
@@ -19,26 +20,94 @@ pub(super) fn register_deprecations(result: &mut TaskResult) {
         return;
     };
     let any = !list.is_empty();
+    let mut tracebacks = Vec::new();
     for item in Arc::make_mut(list).iter_mut() {
         if item.get("__ansible_type").and_then(Value::as_str) != Some("DeprecationSummary") {
+            tracebacks.push(Value::Null);
             continue;
         }
+        let event = item.get("event");
+        tracebacks.push(json!(event.and_then(super::register::event_traceback)));
         let resolved = item
             .pointer("/deprecator/resolved_name")
             .cloned()
             .unwrap_or(Value::Null);
-        let kind = item
-            .pointer("/deprecator/type")
-            .cloned()
-            .unwrap_or(Value::Null);
+        let kind = json!(plugin_type(item));
         let msg = super::register::warning_text(&json!({ "event": item.get("event") }));
         let date = item.get("date").filter(|d| !d.is_null()).cloned();
         let version = item.get("version").cloned();
         *item = registered(msg, resolved, kind, date, version);
     }
     if any {
-        result.0.insert(SHOW_KEY.into(), Value::Bool(true));
+        result.0.insert(SHOW_KEY.into(), tracebacks.into());
     }
+}
+
+/// Adds the deprecation ansible-core 2.22.1 registers on a result it reads as failed off a
+/// non-zero `rc` alone, with no `failed` of its own, and marks it to be shown. Measured: an action
+/// plugin returning `{'rc': 1}` registers it under `failed_when: false` too, and a module's
+/// result the same way; the line is shown once for the run. `command`, `shell` and `raw` say
+/// `failed` themselves, so they never come here.
+pub(super) fn rc_inferred(result: &mut TaskResult) {
+    let said = |result: &TaskResult, key: &str| {
+        let text = result.0.get(key).map(Value::to_string);
+        text.is_some_and(|text| text.contains(RC_INFERRED))
+    };
+    // A bridged plugin's result: the helper's ansible-core has registered it and says it.
+    if result.0.contains_key("failed") || !result.failed() || said(result, "deprecations") {
+        return;
+    }
+    let note = registered(
+        format!(
+            "{RC_INFERRED} The action plugin or module should return `failed=True` to preserve \
+             the current behavior."
+        ),
+        json!("ansible.builtin"),
+        Value::Null,
+        None,
+        Some(json!("2.24")),
+    );
+    match result.0.get_mut("deprecations") {
+        Some(Value::Array(list)) => Arc::make_mut(list).push(note),
+        _ => {
+            result.0.insert("deprecations".into(), json!([note]));
+        }
+    }
+    if said(result, super::DEPRECATION_TEXT) || RC_SHOWN.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    match result.0.get_mut(SHOW_KEY) {
+        Some(Value::Array(tracebacks)) => Arc::make_mut(tracebacks).push(Value::Null),
+        Some(_) => {}
+        None => {
+            result.0.insert(SHOW_KEY.into(), Value::Bool(true));
+        }
+    }
+}
+
+const RC_INFERRED: &str = "Inferring a task failure from a non-zero `rc` is deprecated.";
+
+/// Whether the deprecation of [`rc_inferred`] was shown: the reference says it once for the run.
+static RC_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// The deprecation text a bridged plugin's result carries, without the one of [`rc_inferred`]
+/// when the run has already shown it.
+pub(super) fn rc_once(text: &str) -> String {
+    if !text.contains(RC_INFERRED) || !RC_SHOWN.swap(true, Ordering::Relaxed) {
+        return text.to_string();
+    }
+    let kept: Vec<&str> = text
+        .split_inclusive('\n')
+        .filter(|l| !l.contains(RC_INFERRED))
+        .collect();
+    kept.concat()
+}
+
+/// The kind of plugin that deprecated something, off the wire form: ansible-core 2.22 sends a
+/// `PluginType`, its name under `value`.
+fn plugin_type(summary: &Value) -> Option<&str> {
+    let kind = summary.pointer("/deprecator/type")?;
+    kind.get("value").unwrap_or(kind).as_str()
 }
 
 /// A deprecation as a registered result holds it.
@@ -139,7 +208,7 @@ fn untag(value: &mut Value) -> Option<TagTree> {
             Some((
                 own,
                 Arc::make_mut(map)
-                    .swap_remove("value")
+                    .shift_remove("value")
                     .unwrap_or(Value::Null),
             ))
         }
@@ -179,7 +248,7 @@ fn deprecated(tag: &Value) -> Option<Deprecated> {
         .pointer("/deprecator/resolved_name")
         .and_then(Value::as_str)
         .map(|name| {
-            let kind = tag.pointer("/deprecator/type").and_then(Value::as_str);
+            let kind = plugin_type(tag);
             (name.to_string(), kind.unwrap_or_default().to_string())
         });
     Some(Deprecated {
@@ -230,20 +299,22 @@ fn add_read_deprecations(result: &mut TaskResult) {
         Arc::make_mut(list).extend(shown);
     }
     if !read.is_empty() {
-        result.0.insert(SHOW_KEY.into(), Value::Bool(true));
+        let shown = result.0.entry(SHOW_KEY.into());
+        shown.or_insert(Value::Bool(true));
     }
 }
 
 /// Marks a result whose deprecations a module sent through the agent, which nothing has shown
-/// yet: the helper shows a plugin's itself.
+/// yet: the helper shows a plugin's itself. A list holds the traceback of each one, or null.
 const SHOW_KEY: &str = "_volant_show_deprecations";
 
 /// [`deprecation_warnings`] for a result a module sent through the agent, taking the mark off.
-pub(super) fn module_deprecation_warnings(result: &mut TaskResult) -> Vec<String> {
-    if result.0.shift_remove(SHOW_KEY).is_some() {
-        deprecation_warnings(result)
-    } else {
-        Vec::new()
+/// Those of a `censored` task are shown without their traceback.
+pub(super) fn module_deprecation_warnings(result: &mut TaskResult, censored: bool) -> Vec<String> {
+    match result.0.shift_remove(SHOW_KEY) {
+        Some(Value::Array(tracebacks)) if !censored => shown_deprecations(result, &tracebacks),
+        Some(_) => deprecation_warnings(result),
+        None => Vec::new(),
     }
 }
 
@@ -251,8 +322,15 @@ pub(super) fn module_deprecation_warnings(result: &mut TaskResult) -> Vec<String
 /// deprecations are off: the line that says how to silence them the first time, then one
 /// `[DEPRECATION WARNING]` line each, written as they come.
 pub(in crate::executor) fn deprecation_warnings(result: &TaskResult) -> Vec<String> {
+    shown_deprecations(result, &[])
+}
+
+/// [`deprecation_warnings`], each with its traceback when `tracebacks` holds one at its place.
+fn shown_deprecations(result: &TaskResult, tracebacks: &[Value]) -> Vec<String> {
     let mut out = Vec::new();
-    for line in deprecation_lines(result) {
+    for (at, line) in deprecation_lines(result).into_iter().enumerate() {
+        let traceback = tracebacks.get(at).and_then(Value::as_str);
+        let traceback = traceback.map_or_else(String::new, |t| format!("\n\n{t}\n"));
         let Some(header) = crate::playbook::deprecation_header() else {
             break;
         };
@@ -260,7 +338,7 @@ pub(in crate::executor) fn deprecation_warnings(result: &TaskResult) -> Vec<Stri
             out.push(format!("{}{header}\n", crate::render::RAW_WARNING));
         }
         out.push(format!(
-            "{}[DEPRECATION WARNING]: {line}\n",
+            "{}[DEPRECATION WARNING]: {line}{traceback}\n",
             crate::render::RAW_WARNING
         ));
     }

@@ -1,5 +1,5 @@
 ---
-sourceHash: 3d314bdf424c
+sourceHash: c49922bc100e
 title: Inventories und der Fact-Cache
 description: Das Inventory-Format, das Volant liest, woher Gruppen- und Hostvariablen kommen, die Grammatik der Host-Muster und wie Facts zwischen Läufen erhalten bleiben.
 ---
@@ -40,6 +40,8 @@ Eine Quelle, die kein Plugin liest, wird wie in Ansible mit einer Warnung übers
 ### Dynamische Quellen
 
 Ein Skript gibt sein Inventory als JSON aus, im Format, das `ansible-inventory --list` schreibt. `constructed` und `generator` bauen Gruppen und Hosts aus Templates. Mit `use_vars_plugins: true` liest `constructed` auch, was die Vars-Plugins für die Verzeichnisse der vorherigen Quellen liefern: die `group_vars`- und `host_vars`-Dateien und jedes andere Vars-Plugin, das über ansible-core läuft. Wie in ansible-core ist ein Host aus einer INI-Datei zu diesem Zeitpunkt noch nicht in `all`, daher erreicht `group_vars/all.yml` seine Ausdrücke nicht.
+
+Mit `use_extra_vars: true` lesen die Templates von `generator` und die Ausdrücke unter `compose` und `keyed_groups` von `constructed` die Variablen aus `-e`, die Vorrang vor denen eines Hosts haben. Die Bedingungen unter `groups` sehen sie nicht. Ein Collection-Plugin mit dieser Option liest `-e` ebenfalls.
 
 Das Inventory-Plugin einer Collection (zum Beispiel für einen Cloud-Anbieter) läuft innerhalb von ansible-core, über einen Python-Prozess, den Volant nur startet, wenn eine solche Quelle vorhanden ist, siehe [den warmen Python-Pfad](/de/docs/internals/python/).
 
@@ -121,7 +123,7 @@ Terme werden nicht in der Reihenfolge angewendet, in der Sie sie schreiben. Zuer
 
 ## Der Fact-Cache
 
-Standardmäßig liegen Facts im Speicher und sind weg, wenn der Lauf endet. Mit `fact_caching = jsonfile` schreibt Volant die Facts jedes Hosts in eine Datei und liest sie beim nächsten Lauf zurück, im Dateiformat von ansible-core 2.19. Ein Cache, den das eine Werkzeug geschrieben hat, liest auch das andere.
+Standardmäßig liegen Facts im Speicher und sind weg, wenn der Lauf endet. Mit `fact_caching = jsonfile` schreibt Volant die Facts jedes Hosts in eine Datei und liest sie beim nächsten Lauf zurück, im Dateiformat von ansible-core 2.22. Ein Cache, den das eine Werkzeug geschrieben hat, liest auch das andere.
 
 ```ini title="ansible.cfg"
 [defaults]
@@ -141,7 +143,7 @@ fact_caching_timeout = 3600
 | `fact_caching_prefix` | `ANSIBLE_CACHE_PLUGIN_PREFIX` | Wird jedem Dateinamen vorangestellt. Standardmäßig leer. |
 | `gathering` | `ANSIBLE_GATHERING` | `implicit` (Standard), `explicit` oder `smart`. |
 
-Jeder Host hat eine Datei mit dem Namen `<prefix>s1_<host>`.
+Jeder Host hat eine Datei mit dem Namen `<prefix>s1_<host>`. Sie hält fest, wo jeder Wert geschrieben wurde und ob er als Template vertrauenswürdig ist. Mit `persist_metadata = false` in `[jsonfile_cache]` oder `ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA=false` heißt die Datei `<prefix><host>` und enthält nur die Facts, und ein daraus zurückgelesener Wert gilt nicht als vertrauenswürdiges Template.
 
 Jeder andere Name, etwa ein Plugin in `cache_plugins/` oder aus einer Collection, wird über das ansible-core des Controllers geladen, das die Optionen des Plugins selbst liest. Eines, das es nicht laden kann, gibt eine Warnung aus, etwa `[WARNING]: Unable to load the cache plugin '<name>'.`, und der Lauf hält die Facts im Speicher.
 

@@ -25,19 +25,20 @@ use super::coordinator::{Event, MetaEffect, Progress, escalated_links, render_na
 use super::debugger::{self, Hold};
 use super::include::{NO_FAILED_VARS, report_include, resolve_include};
 use super::prepare::{
-    Item, PlayPlan, Prepared, carry_on, failed_result, label_after, pause_of, prepare, retry_name,
+    Item, PlayPlan, Prepared, carry_on, failed_result, label_after, lay_before, lay_received,
+    pause_of, prepare, retry_name,
 };
-use super::report::report_task;
+use super::report::{hides_whole, report_task};
 use super::run::{
     AgentLook, Asked, Attempt, DISCOVERED_INTERPRETER, Fallback, Found, ItemRetry, Polled,
     Relinker, Replayed, RetryLine, announce_retry, asked_interpreter, break_after, broke_before,
     discovers_interpreter, discovery_due, fact_targets, failed_result_value, failed_task_value,
     fallback, finish, interrupted, item_by_item, item_link, judge_attempt, legacy_discovery,
     link_for, local_timed_out, notified_handlers, pause_lines, poll_job, polls, python_for,
-    record_facts, record_inventory_results, record_local_facts, record_registered, refusal,
-    release_at_barrier, replayed, retry_plans, run_agent_batch, run_local, running_host_vars,
-    shown, silent_discovery, stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
-    warn_raw_environment,
+    record_facts, record_host_variables, record_inventory_results, record_local_facts,
+    record_registered, refusal, release_at_barrier, replayed, retry_plans, run_agent_batch,
+    run_local, running_host_vars, settle, shown, silent_discovery, stamp_discovery, step_task,
+    step_tasks, take_warnings, task_fails,
 };
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
@@ -68,7 +69,7 @@ use plugin::{PluginBatch, PluginItems, plugin_step, run_plugin_items};
 use rendered::{NO_WHEN, Rendered, read_as, render_keywords, step_at};
 pub(in crate::executor) use throttle::Turn as ThrottleTurn;
 use timings::file_timings;
-use unreachable::{ignore_the_batch, ignore_unreachable, lost_items};
+use unreachable::{ignore_the_batch, ignore_unreachable, lost_items, register_gone};
 use waits::{Halt, RunOnce};
 
 #[expect(
@@ -179,8 +180,7 @@ pub(super) async fn drive_host(
     let mut edited: Option<(usize, debugger::Edits)> = None;
 
     'run: loop {
-        // A host that could not be reached leaves the play, unless the operator asks at the
-        // debugger prompt to run the step again.
+        // An unreachable host leaves the play, unless the operator asks to run the step again.
         if let Some(msg) = unreachable.take() {
             // Whatever went wrong, none of these connections is one to hand to anyone.
             for (_, link) in links.drain() {
@@ -198,6 +198,7 @@ pub(super) async fn drive_host(
                 index: unreachable_index,
                 items: std::mem::take(&mut unreachable_items),
             };
+            register_gone(&driver, &store, &plan, &gone);
             let Some((at, edits)) = redo::unreachable(&tx, &plan, gone).await else {
                 failed = true;
                 break 'run;
@@ -273,11 +274,11 @@ pub(super) async fn drive_host(
                 if !std::mem::take(&mut peer_failure) && !result.0.contains_key(NO_FAILED_VARS) {
                     let live = driver.progress.borrow().clone();
                     let step = (&*c.steps[index], name.as_str(), &*plan, &live);
-                    let failed =
-                        failed_task_value(task, rendered::failed_view(step, &templar, &store));
+                    let view = rendered::failed_view(step, &options.defaults, &templar, &store);
+                    let failed = failed_task_value(task, view);
                     let mut vars = store.lock().expect("vars lock");
                     vars.set_host_fact(&name, "ansible_failed_task", failed);
-                    let failed = failed_result_value(task, &result);
+                    let failed = failed_result_value(&result);
                     vars.set_host_fact(&name, "ansible_failed_result", failed);
                 }
                 let Some(next) = driver.enter_rescue(&c, index, id).await else {
@@ -574,9 +575,6 @@ pub(super) async fn drive_host(
                 // next.
                 let mut skipped_flush = false;
                 if explicit && !handlers_only && !masked_out {
-                    for warning in crate::collection::reached(task, &c.search) {
-                        driver.warn(pos, warning).await;
-                    }
                     if !task.when.is_empty() {
                         let live = driver.progress.borrow().clone();
                         let mut ignored = Vec::new();
@@ -595,7 +593,7 @@ pub(super) async fn drive_host(
                             // A `when` that cannot be read fails the statement for this host,
                             // after the splice it still owes the others, like a failed include.
                             Err(err) => {
-                                let results = vec![(None, failed_result(&err))];
+                                let results = vec![(None, failed_result(task, &err))];
                                 let rescuable = rescue_target(&c, pos).is_some();
                                 if let Some(result) = report_task(
                                     &tx,
@@ -637,7 +635,7 @@ pub(super) async fn drive_host(
                     }
                     if skipped_flush {
                         driver
-                            .meta_skipped(pos, "flush_handlers", None, task.censors())
+                            .meta_skipped(pos, "flush_handlers", None, hides_whole(task))
                             .await;
                     }
                 }
@@ -731,15 +729,15 @@ pub(super) async fn drive_host(
                             .await;
                         break 'run;
                     }
+                    if !warnings.is_empty() {
+                        let banner = Event::Banner {
+                            host: name.clone(),
+                            index: pos,
+                        };
+                        let _ = tx.send(banner).await;
+                    }
                     for message in warnings {
-                        let _ = tx
-                            .send(Event::Warning {
-                                host: name.clone(),
-                                index: pos,
-                                message,
-                                censored: false,
-                            })
-                            .await;
+                        driver.warn(pos, message).await;
                     }
                     let rescuable = !handlers_only && rescue_target(&c, pos).is_some();
                     let said = copy.as_deref().map_or(task, |c| &c.task);
@@ -978,7 +976,8 @@ pub(super) async fn drive_host(
                     let mut leaves = false;
                     let mut jump = false;
                     if !held {
-                        driver.meta_skipped(pos, action, role, task.censors()).await;
+                        let hidden = hides_whole(task);
+                        driver.meta_skipped(pos, action, role, hidden).await;
                     } else {
                         driver.meta_said(pos, &meta_done(action, &name, role)).await;
                         match action {
@@ -1069,14 +1068,18 @@ pub(super) async fn drive_host(
                     {
                         items.truncate(at + 1);
                     }
-                    let skipped = rendered::skipped_results(task, items, decided, &templar);
-                    let (results, labels, task) = (
-                        skipped.results,
-                        skipped.labels,
-                        skipped.task.as_ref().unwrap_or(task),
+                    let skipped = rendered::skipped_results(task, &items, decided, &templar);
+                    let (results, labels) = (skipped.results, skipped.labels);
+                    // A `register` expression alone fails a skipped task, which made no attempt to
+                    // retry.
+                    let rescuable = !handlers_only && rescue_target(&c, pos).is_some();
+                    record_registered(
+                        &mut store.lock().expect("vars lock"),
+                        task,
+                        &register_hosts,
+                        &results,
+                        &[],
                     );
-                    // A skipped task fails nothing, so no rescue is in question for it, and it
-                    // made no attempt to retry.
                     // No delegate on a skipped task: measured on ansible-core 2.19.12, a
                     // `delegate_to` a `when` left out prints `skipping: [h1]` with no arrow.
                     // The one answer it can have is `r` at an `on_skipped` prompt.
@@ -1085,28 +1088,22 @@ pub(super) async fn drive_host(
                         &name,
                         pos,
                         task,
-                        results.clone(),
+                        results,
                         &labels,
                         &[],
                         &[],
                         &[],
                         dump_of(task),
-                        false,
+                        rescuable,
                         None,
                         Hold::new(&plan, &mut permit),
                     )
                     .await
                     {
+                        failed |= !rescuable;
                         failed_at = Some((pos, redo));
                         continue 'run;
                     }
-                    record_registered(
-                        &mut store.lock().expect("vars lock"),
-                        task,
-                        &register_hosts,
-                        &results,
-                        &[],
-                    );
                     let Some(next) = driver.advance(pos).await else {
                         break 'run;
                     };
@@ -1143,6 +1140,7 @@ pub(super) async fn drive_host(
                             break 'run;
                         }
                         carry_on(carry.as_deref_mut(), &mut items, ii, &templar);
+                        lay_before(task, &mut items, ii, &results, &templar);
                         let item = driver.reach_item(pos, task, &mut items, ii, &templar).await;
                         names.push(retry_name(task, &item.vars, &templar));
                         let mut mine = Vec::new();
@@ -1225,7 +1223,7 @@ pub(super) async fn drive_host(
                         };
                         let mut r = r;
                         crate::executor::report::mark_item(task, item, &mut r, &templar);
-                        let broke = break_after(task, item, &mut r, &templar);
+                        let broke = break_after(task, item, &mut r, &results, &templar);
                         labels.push(label_after(task, item, &mut r, &templar));
                         results.push((item.element.clone(), r));
                         lefts.push(mine);
@@ -1234,6 +1232,7 @@ pub(super) async fn drive_host(
                         }
                     }
                     drop(gate);
+                    settle(task, &items, &mut results, &templar);
                     let to_notify = match notified_handlers(&c, task, &items, &templar, &results) {
                         Ok((found, notes)) => {
                             for message in notes {
@@ -1256,8 +1255,7 @@ pub(super) async fn drive_host(
                         }
                     };
                     let saved = saved_lines(verbosity, &to_notify, &items);
-                    warn_raw_environment(task, &mut results);
-                    let warnings = take_warnings(&mut results);
+                    let warnings = take_warnings(&mut results, task.censors());
                     for message in &warnings {
                         let _ = tx
                             .send(Event::Warning {
@@ -1630,9 +1628,9 @@ pub(super) async fn drive_host(
                     let rescuable = !handlers_only && rescue_target(&c, index).is_some();
                     let task = &step_at(&c, &rendered, index).task;
                     let hold = Hold::new(&plan, &mut permit).with_turn(&mut gate);
-                    let delegate = batch_delegate.as_deref();
+                    let to = batch_delegate.as_deref();
                     let refused = refused::report_refusal(
-                        &driver, &tx, &name, task, &batch, msg, rescuable, delegate, &store, hold,
+                        &driver, task, &mut batch, &msg, &templar, rescuable, to, &store, hold,
                     );
                     let Some(result) = refused.await else {
                         if let Some(step) = undecided.take() {
@@ -1919,6 +1917,7 @@ pub(super) async fn drive_host(
                         broken_at = at;
                         break 'items;
                     }
+                    lay_received(task, items, ii, &received[0], &templar);
                     let item = driver.reach_item(*index, task, items, ii, &templar).await;
                     let link =
                         match item_link((&mut links, &mut checked), &key, item, &agents, &options)
@@ -2177,6 +2176,7 @@ pub(super) async fn drive_host(
                 if !reached && results.is_empty() {
                     break;
                 }
+                settle(task, items, &mut results, &templar);
                 let to_notify = match notified_handlers(&c, task, items, &templar, &results) {
                     Ok((found, notes)) => {
                         for message in notes {
@@ -2238,11 +2238,10 @@ pub(super) async fn drive_host(
                     }
                     _ => None,
                 };
-                warn_raw_environment(task, &mut results);
-                let mut warnings = take_warnings(&mut results);
+                let mut warnings = take_warnings(&mut results, task.censors());
                 let mut said: Vec<(String, bool)> = warnings
                     .iter()
-                    .map(|m| (m.clone(), task.censors()))
+                    .map(|m| found.said(m, task.censors()))
                     .collect();
                 // Not censored by `no_log`: measured on ansible-core 2.19.12, the line names the
                 // host and the path and nothing the task returned, and it shows on a hidden task.
@@ -2268,6 +2267,7 @@ pub(super) async fn drive_host(
                     // One lock for both: a reader between them would see a host that had
                     // registered a result without holding the facts that came in it.
                     let mut vars = store.lock().expect("vars lock");
+                    record_host_variables(&mut vars, &targets, fact_hosts, &results);
                     record_registered(&mut vars, task, &targets, &results, &warnings);
                     // Only here, and never on the `run_local` path above: this is where a
                     // managed host's own words arrive, and `set_fact` writes its own facts with
@@ -2405,7 +2405,7 @@ pub(super) async fn drive_host(
             // reports `Task failed: Error while evaluating conditional: ...`, so a playbook
             // testing `'Task failed' in result.msg` must still see it. `failed_when` does not get
             // it: there the reference leaves `msg` empty and fills `failed_when_result`.
-            let mut result = failed_result(&err);
+            let mut result = failed_result(task, &err);
             // A keyword that did not render fails the task as an unchanged one, `run_once` apart.
             // Arguments that did not render fail the task as an unchanged one as well.
             if (rendered.contains_key(&index) && !err.0.contains("'run_once'"))
@@ -2439,7 +2439,7 @@ pub(super) async fn drive_host(
             // fails that task, and a rescue around it takes the failure with the error's own
             // sentence in `ansible_failed_result.msg`.
             let rescuable = !handlers_only && rescue_target(&c, index).is_some();
-            // Measured: a failure of `ignore_errors` itself is ignored, as an item's is.
+            // Measured on ansible-core 2.22.1: a failure of `ignore_errors` itself is not ignored.
             let sentence = err.0.trim_start_matches("Task failed: ");
             let own = sentence.starts_with("Error processing keyword 'ignore_errors'");
             if let Some(result) = report_task(
@@ -2449,7 +2449,7 @@ pub(super) async fn drive_host(
                 task,
                 results,
                 &[None],
-                &[own.then_some(true)],
+                &[own.then_some(false)],
                 &[],
                 &[],
                 dump_of(task),

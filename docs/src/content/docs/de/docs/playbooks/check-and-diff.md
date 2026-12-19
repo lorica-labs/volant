@@ -1,12 +1,12 @@
 ---
-sourceHash: 4a0054ff06cb
+sourceHash: ce6f335c90af
 title: Check-Modus, Diff und Auflistungen
 description: Was --check und --diff tun, welche Module sie beantworten, wie Tags Tasks auswählen und welche Befehle einen Lauf beschreiben, ohne ihn zu starten.
 ---
 
 Diese Seite beantwortet, wie Sie einen Lauf in der Vorschau ansehen, bevor er etwas ändert: Probeläufe mit `--check`, Dateiänderungen mit `--diff`, die Auswahl von Tasks per Tag und Auflistungen, die sich mit nichts verbinden.
 
-`--check` meldet, was jeder Task ändern würde, ohne es zu ändern. `--diff` gibt die Änderungen aus, die ein Modul an Dateien vornimmt. Beide funktionieren wie bei `ansible-playbook` 2.19.12, und Recap und Exit-Code stimmen überein.
+`--check` meldet, was jeder Task ändern würde, ohne es zu ändern. `--diff` gibt die Änderungen aus, die ein Modul an Dateien vornimmt. Beide funktionieren wie bei `ansible-playbook` 2.22.1, und Recap und Exit-Code stimmen überein.
 
 Die Task-Keywords schlagen die Optionen. `check_mode: false` führt den Task unter `--check` wirklich aus. `check_mode: true` macht einen einzelnen Task in einem normalen Play zum Probelauf. `diff: false` hält die Änderungen eines Tasks unter `--diff` vom Bildschirm fern.
 
@@ -22,6 +22,7 @@ Volant bringt für einige Module eine native Version mit, in Rust geschrieben un
 |---|---|
 | `command`, `shell`, `raw` | Werden wie in ansible-core übersprungen. Ein `command` oder `shell` mit `creates` oder `removes`, in der Zeile oder in `args:`, wird geprüft: `ok`, wenn die Bedingung ihn aufhält, `changed`, wenn er liefe. |
 | `stat`, `setup`, `package_facts`, `service_facts` | Werden vom Agent beantwortet. Sie lesen nur, daher ändern Check und Diff nichts. |
+| `dnf` | Der Agent beantwortet den Task, wenn alle genannten Pakete installiert sind und die Repository-Metadaten frisch sind, denn dann wird nur gelesen. Sonst läuft das Python-Modul im Check-Modus. |
 | `file`, `lineinfile`, `systemd`, `user`, `group`, `apt` | Werden an den Python-Code des Moduls auf dem Host zurückgegeben, der weiß, was er geändert hätte und wie der Diff zu formulieren ist. |
 | `copy`, `template`, `fetch`, `unarchive` und andere Action-Plugins | Werden vom eigenen Plugin von ansible-core über den Python-Helfer des Controllers ausgeführt (ein Prozess, der ansible-core auf dem Controller ausführt), der das Check-Ergebnis und den Diff selbst berechnet. |
 | Controller-Module (`debug`, `set_fact`, `assert`, ...) | Laufen wie gewohnt. |

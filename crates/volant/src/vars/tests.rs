@@ -158,8 +158,16 @@ fn every_host_setting_is_stripped_from_gathered_facts() {
             }
             for c in bypass.captures_iter(code) {
                 // `template` only asks whether `ansible_managed` is there before writing its
-                // own; the value decides nothing and reaches the file as text.
-                if !matches!(&c[1], "ansible_facts" | "ansible_managed") {
+                // own; the value decides nothing and reaches the file as text. The callback reads
+                // `ansible_display_skipped_hosts` in the extra variables alone. `ansible_loop_var` is
+                // read in a loop item's result, where the engine has just written it, for its label.
+                if !matches!(
+                    &c[1],
+                    "ansible_facts"
+                        | "ansible_managed"
+                        | "ansible_display_skipped_hosts"
+                        | "ansible_loop_var"
+                ) {
                     bypasses.push(format!("{}: {}", path.display(), &c[1]));
                 }
             }
@@ -1686,11 +1694,11 @@ fn a_directory_is_read_in_the_references_order(
     }
     let scan = Scan::new(
         matching,
-        Ok(ignore.iter().map(ToString::to_string).collect()),
         extensions.iter().map(|e| json!(e)).collect(),
         ignore_unknown,
     )
     .unwrap()
+    .ignoring(ignore.iter().map(ToString::to_string).collect())
     .with_depth(depth);
     let top = tmp.path().to_str().unwrap();
     let read = include_dir(top, &scan).ok().expect("the directory reads");
@@ -1712,7 +1720,7 @@ fn a_later_file_replaces_whole_values() {
     write(tmp.path(), "1.yml", "k: {a: 1}\nlist: [1]\nonly: 1\n");
     write(tmp.path(), "2.yml", "k: {b: 2}\nlist: [2]\n");
     write(tmp.path(), "3.yml", "# nothing\n");
-    let scan = Scan::new(None, Ok(vec![]), ["yml"].map(|e| json!(e)).to_vec(), false).unwrap();
+    let scan = Scan::new(None, ["yml"].map(|e| json!(e)).to_vec(), false).unwrap();
     let read = include_dir(tmp.path().to_str().unwrap(), &scan)
         .ok()
         .expect("the directory reads");
@@ -1749,7 +1757,6 @@ fn a_directory_that_cannot_be_read_says_why(
     let top = tmp.path().to_str().unwrap();
     let scan = Scan::new(
         None,
-        Ok(vec![]),
         ["yaml", "yml", "json"].map(|e| json!(e)).to_vec(),
         false,
     )
@@ -1763,7 +1770,9 @@ fn a_directory_that_cannot_be_read_says_why(
     else {
         panic!("the module answers this failure");
     };
-    assert_eq!(got, format!("{top}/{message}"));
+    let (file, rest) = message.split_once(' ').expect("a file, then the sentence");
+    let file = crate::playbook::python_repr(&json!(format!("{top}/{file}")));
+    assert_eq!(got, format!("{file} {rest}"));
     assert_eq!(Value::from(kept), facts);
     let want: Vec<String> = files.iter().map(|f| format!("{top}/{f}")).collect();
     assert_eq!(read, want);
@@ -1806,14 +1815,21 @@ fn paths_join_as_python_joins_them(#[case] head: &str, #[case] tail: &str, #[cas
 fn an_ignore_pattern_that_is_no_regular_expression_fails_at_the_first_file() {
     let tmp = scratch();
     let top = tmp.path().to_str().unwrap();
-    let scan = || Scan::new(None, Ok(vec!["(".into()]), vec![json!("yml")], false).expect("a scan");
+    let scan = || {
+        Scan::new(None, vec![json!("yml")], false)
+            .expect("a scan")
+            .ignoring(vec!["(".into()])
+    };
     assert!(include_dir(top, &scan()).is_ok());
     write(tmp.path(), "a.yml", "a: 1\n");
     let Err(Failure::Raised { text, chain }) = include_dir(top, &scan()) else {
         panic!("the action raises this failure");
     };
-    assert_eq!(text, "Invalid regular expression: (");
-    assert!(matches!(chain, Chain::Cause));
+    assert_eq!(
+        text,
+        "Invalid regular expression: '(': missing ), unterminated subpattern at position 0"
+    );
+    assert!(matches!(chain, Chain::Pattern(0)));
 }
 
 /// The store's view of an inventory costs in proportion to its hosts: one walk over the groups

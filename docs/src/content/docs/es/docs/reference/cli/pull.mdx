@@ -1,10 +1,10 @@
 ---
-sourceHash: 45a0f89e46bd
+sourceHash: dd31a83faccb
 title: volant pull
 description: Hace el checkout de un repositorio con git y ejecuta su playbook en esta máquina, como ansible-pull, sin Python para el checkout.
 ---
 
-`volant pull` es el `ansible-pull` de ansible-core 2.19.12, escrito en Rust. Hace el checkout de un repositorio en la máquina donde se ejecuta y luego ejecuta un playbook de ese repositorio contra la misma máquina. Está pensado para ejecutarse desde cron. El checkout necesita `git` y no Python. El playbook se ejecuta con el motor de Volant, como lo ejecuta [`volant playbook`](/es/docs/reference/cli/), y solo instala el runtime administrado si el playbook necesita Python.
+`volant pull` es el `ansible-pull` de ansible-core 2.22.1, escrito en Rust. Hace el checkout de un repositorio en la máquina donde se ejecuta y luego ejecuta un playbook de ese repositorio contra la misma máquina. Está pensado para ejecutarse desde cron. El checkout necesita `git` y no Python. El playbook se ejecuta con el motor de Volant, como lo ejecuta [`volant playbook`](/es/docs/reference/cli/), y solo instala el runtime administrado si el playbook necesita Python.
 
 ```sh
 volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-tags TAGS] [-l SUBSET]
@@ -17,11 +17,11 @@ volant pull -U URL [-d DIR] [-C REV] [-i INV]... [-e VARS]... [-t TAGS] [--skip-
 
 1. `-U` nombra el repositorio y `-d` el directorio donde se extrae. El directorio por defecto es `~/.ansible/pull/<fqdn>` (`$ANSIBLE_HOME/pull/<fqdn>`), donde `<fqdn>` es el nombre completo de la máquina. Un `-d` relativo se vuelve absoluto.
 2. El comando imprime `Starting Ansible Pull at <fecha y hora>` y luego su propia línea de comandos.
-3. El checkout clona el repositorio, o lo trae y actualiza el árbol de trabajo, como hace el módulo `git` con `depth=1`. El clon es superficial salvo con `--full`, y termina en la rama, la etiqueta o el commit que nombra `-C`. El resultado se imprime como lo imprime `ansible -m git`: `localhost | CHANGED => {...}` con `before` y `after`, o `SUCCESS` cuando nada cambió. Un fallo imprime el bloque `[ERROR]` y `FAILED!`, y el comando sale con 2. Los cambios locales en archivos seguidos hacen fallar el checkout, salvo con `--clean`.
+3. El checkout clona el repositorio, o lo trae y actualiza el árbol de trabajo, como hace el módulo `git` con `depth=1`. El clon es superficial salvo con `--full`, y termina en la rama, la etiqueta o el commit que nombra `-C`. El resultado se imprime como lo imprime `ansible -m git`: `localhost | CHANGED => {...}` con `before` y `after`, o `SUCCESS` cuando nada cambió. Un fallo imprime el bloque `[ERROR]` y `FAILED!`, y el comando sale con 2. Los cambios locales en archivos seguidos hacen fallar el checkout, salvo con `--clean`. También los commits locales, cuando `-C` nombra una rama cuyo remoto no los tiene.
 4. Se elige el playbook. Cada playbook nombrado en la línea de comandos se busca en el checkout. Sin nombres, se usa el primero que exista entre `<fqdn>.yml`, `<hostname>.yml` y `local.yml`. Si no se encuentra nada, el comando avisa por cada archivo que falta y sale con 5 y `Could not find a playbook to run.`
 5. El playbook se ejecuta desde el checkout como `ansible-playbook -c local`. Se limita a `localhost`, a los nombres de la máquina y a `127.0.0.1`, o a `-l` cuando se da. Cada fuente `-i` que existe en el checkout, o que contiene una coma, se pasa. El código de salida es el del playbook.
 
-Los dos pasos escriben en la salida estándar, avisos y errores incluidos, porque `ansible-pull` los copia ahí. Los avisos del propio comando, para `-f` y para un playbook que falta, van al error estándar.
+Los resultados y los bloques de error van a la salida estándar. Los avisos de los dos pasos van al error estándar, igual que los del propio comando para `-f` y para un playbook que falta.
 
 ## Opciones
 
@@ -49,5 +49,4 @@ Los dos pasos escriben en la salida estándar, avisos y errores incluidos, porqu
 - El checkout se ejecuta una vez, en `localhost`. Cuando un archivo `-i` existe antes del checkout y lista esta máquina con su propio nombre, `ansible-pull` también hace el checkout en ese host.
 - Con `-i`, el resultado del checkout de la referencia también contiene `ansible_facts.discovered_interpreter_python`, con un aviso sobre el intérprete encontrado. El checkout nativo no inicia Python, así que no se imprime ninguno de los dos.
 - El nombre completo sale de resolver el nombre de la máquina y luego su dirección. Cuando el nombre canónico no tiene punto y uno de sus alias sí, `socket.getfqdn()` de Python toma el alias y Volant no.
-- Con `-v`, la línea sobre el archivo de configuración va antes de los avisos del checkout. En una tubería, el orden de la referencia depende del momento.
 - `--purge` informa de un directorio que no puede borrar con la redacción del error del sistema operativo.

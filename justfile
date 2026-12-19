@@ -1791,7 +1791,7 @@ MOLECULE_ROLE_REPO := "https://github.com/geerlingguy/ansible-role-nginx"
 MOLECULE_ROLE_SHA := "5ff0b235006390a0d5666fd4cce7477410982cdf"
 MOLECULE_IMAGE := "geerlingguy/docker-rockylinux9-ansible"
 MOLECULE_IMAGE_DIGEST := "sha256:fe4403522f5e48aa0a77b86008a184c88b12e7ff9c7f90bcd26f2e9db4f502f1"
-MOLECULE_PACKAGES := "ansible-core==2.19.12 molecule==26.11.0 molecule-plugins[docker]==26.11.0 ansible-compat==26.11.0 docker==7.2.0 requests==2.34.2"
+MOLECULE_PACKAGES := "ansible-core==2.22.1 molecule==26.11.0 molecule-plugins[docker]==26.11.0 ansible-compat==26.11.0 docker==7.2.0 requests==2.34.2"
 MOLECULE_COLLECTIONS := "community.docker:4.8.5 ansible.posix:2.2.2"
 
 # Time `molecule test` on geerlingguy.nginx with the docker driver, under ansible-core and under
@@ -1822,7 +1822,8 @@ bench-molecule runs="5" max_load="1.5":
     dir="$PWD/target/molecule"
     agents="$PWD/target/agents"
     mkdir -p "$dir/shims" "$dir/timer" "$dir/logs"
-    [ -x "$dir/venv/bin/python" ] || uv venv -q --python 3.12 "$dir/venv"
+    # ansible-core 2.22 needs Python 3.13; a virtual environment an earlier run built on 3.12 is rebuilt.
+    "$dir/venv/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 13))' 2> /dev/null || uv venv -q --clear --python 3.13 "$dir/venv"
     uv pip install -q --python "$dir/venv/bin/python" {{MOLECULE_PACKAGES}}
     export ANSIBLE_COLLECTIONS_PATH="$dir/collections"
     for c in {{MOLECULE_COLLECTIONS}}; do

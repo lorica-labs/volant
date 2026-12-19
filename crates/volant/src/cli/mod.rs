@@ -22,11 +22,14 @@ mod plays;
 mod program;
 mod pull;
 mod python_callbacks;
+mod result_format;
 mod run;
 mod runtime;
 mod setup;
 mod shims;
 mod signals;
+#[cfg(unix)]
+pub use signals::shrug_usr1;
 mod stages;
 mod tool;
 mod vars_plugins;
@@ -55,6 +58,7 @@ pub use pull::{PullArgs, pull};
 pub use runtime::{RuntimeCommand, runtime};
 pub use shims::{ShimsCommand, shims};
 pub use tool::{ToolArgs, config, doc};
+pub(crate) use vault::os_error;
 pub use vault::{VaultArgs, vault};
 
 #[cfg(test)]

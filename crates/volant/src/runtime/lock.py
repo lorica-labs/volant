@@ -20,7 +20,7 @@ from pathlib import Path
 
 RELEASE = "20261013"
 PYTHON = "3.13.16"
-ANSIBLE_CORE = "2.19.12"
+ANSIBLE_CORE = "2.22.1"
 BASE = f"https://github.com/astral-sh/python-build-standalone/releases/download/{RELEASE}"
 
 # The pip platform tags of each triple, lowest system requirement first so pip prefers the wheel
@@ -34,6 +34,10 @@ PLATFORMS = {
     "aarch64-apple-darwin": ["macosx_11_0_arm64"],
 }
 
+
+# ansible-core imports the DSA classes that cryptography 51 deprecates, so with that version each
+# program of the runtime starts with a CryptographyDeprecationWarning.
+CONSTRAINTS = ["cryptography<51"]
 
 # The optional sets a runtime can add, each the packages it installs on top of ansible-core:
 # `volant runtime install --extras NAME`.
@@ -92,7 +96,7 @@ def resolve(python, tags, extra=()):
              "--disable-pip-version-check", "--no-input", "--report", "-", "--target", target,
              "--only-binary", ":all:", "--python-version", PYTHON.rsplit(".", 1)[0],
              "--implementation", "cp", "--abi", "cp" + "".join(PYTHON.split(".")[:2]),
-             "--abi", "abi3", "--abi", "none", *platform_args, f"ansible-core=={ANSIBLE_CORE}", *extra],
+             "--abi", "abi3", "--abi", "none", *platform_args, f"ansible-core=={ANSIBLE_CORE}", *CONSTRAINTS, *extra],
             check=True, capture_output=True, text=True, env=env,
         ).stdout
     wheels = []

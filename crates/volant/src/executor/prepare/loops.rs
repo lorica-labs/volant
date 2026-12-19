@@ -82,6 +82,17 @@ pub(super) fn loop_options(
         Some(Value::String(name)) => name,
         _ => Arc::new(task.loop_var.clone()),
     };
+    // Measured on ansible-core 2.22.1: `loop_var: "0"` fails the task with `Invalid 'loop_var':
+    // Invalid variable name '0'.`, and `index_var` the same way.
+    let names = [
+        ("loop_var", Some(loop_var.as_str())),
+        ("index_var", task.index_var.as_deref()),
+    ];
+    for (key, name) in names {
+        if let Some(why) = name.and_then(|n| crate::playbook::invalid_variable_name(&n.into())) {
+            return Err(TemplateError(format!("Invalid '{key}': {why}")));
+        }
+    }
     Ok(LoopOptions {
         extended: flag("extended", &task.loop_extended, false)?,
         allitems: flag("extended_allitems", &task.loop_allitems, true)?,
@@ -201,7 +212,6 @@ fn with_their_tags(items: Vec<Value>, tree: Option<&TagTree>) -> LoopItems {
 pub(super) fn with_lookup_items(
     templar: &Templar,
     lookup: &str,
-    module: &str,
     raw: &Value,
     vars: &HostVars,
 ) -> Result<(LoopItems, bool), TemplateError> {
@@ -228,20 +238,6 @@ pub(super) fn with_lookup_items(
     const TERMS: &str = "__volant_with_terms";
     let mut scope = vars.clone();
     scope.insert(TERMS.into(), Value::from(terms));
-    // What `first_found.py` does when it runs for a `with_` loop: it searches a subdirectory of
-    // each entry first, chosen by the task's action as written - `templates` when the name holds
-    // `template`, `vars` when it holds `var`, `files` otherwise - and a plain `lookup()` never does.
-    // `template/lookups.rs` reads the same name.
-    if lookup == "first_found" {
-        let subdir = ["template", "var", "file"]
-            .into_iter()
-            .find(|word| module.contains(word))
-            .unwrap_or("file");
-        scope.insert(
-            "volant::first_found_subdir".into(),
-            Value::from(format!("{subdir}s")),
-        );
-    }
     let (found, from_lookup) = templar.evaluate_tainted(
         &format!("lookup({lookup:?}, *{TERMS}, wantlist=True)"),
         &scope,

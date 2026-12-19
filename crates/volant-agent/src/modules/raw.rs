@@ -14,10 +14,15 @@ pub const MODULE: Module = Module {
 };
 
 fn run_raw(args: &Map<String, Value>, ctx: &Context, cancelled: &dyn Fn() -> bool) -> Run {
-    // The reference's `raw` action skips in check mode without reaching the host.
+    // The reference's `raw` action skips in check mode without reaching the host, and says so
+    // since ansible-core 2.22.
     if ctx.check_mode {
         let mut skipped = Map::new();
         skipped.insert("changed".into(), json!(false));
+        skipped.insert(
+            "msg".into(),
+            json!("Task `raw` did not execute due to check_mode"),
+        );
         skipped.insert("skipped".into(), json!(true));
         return Run::Done(TaskResult(skipped));
     }
@@ -35,8 +40,10 @@ fn run_raw(args: &Map<String, Value>, ctx: &Context, cancelled: &dyn Fn() -> boo
     // Ansible's `raw` returns the output untouched, where `command` trims trailing newlines.
     inner.insert("strip_empty_ends".into(), json!(false));
     // Run under a terminal when the controller says the connection would have given one.
-    if let Some(tty) = args.get("_volant_tty") {
-        inner.insert("_volant_tty".into(), tty.clone());
+    for key in ["_volant_tty", "_volant_shared_session"] {
+        if let Some(value) = args.get(key) {
+            inner.insert(key.into(), value.clone());
+        }
     }
     if line.is_empty() {
         return Run::Done(TaskResult::failed_with("no command given"));

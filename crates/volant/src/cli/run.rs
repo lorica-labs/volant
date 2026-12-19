@@ -150,9 +150,9 @@ async fn run_all(
     }
     let mut preflight_micros = micros(checking);
     // Roles are read and spliced before the first `PLAY` banner, where the reference stops on a
-    // role nobody can find. `-e` is read here for the paths an import renders, and kept for the
-    // local-agent check further down, which runs before any host has an effective view.
+    // role nobody can find. `-e` is read here for the paths an import renders.
     let extra = crate::vars::parse_extra_vars(&args.extra_vars, &std::env::current_dir()?)?;
+    out.read_extra(&extra);
     let mut compiled = stages::compile_all(&playbooks, &config, &selection, &extra)?;
     profile.phase(
         None,
@@ -306,15 +306,8 @@ async fn run_all(
     for play in compiled.iter_mut().flatten() {
         play.resolved = Arc::clone(&resolved);
     }
-    // Said once per run, as the reference says a warning once however many plays raise it.
-    let mut said: HashSet<&String> = HashSet::new();
     for plays in &compiled {
         for play in plays {
-            for warning in &play.warnings {
-                if said.insert(warning) {
-                    out.warning(warning, false);
-                }
-            }
             preflight::check_built(play, python.as_ref()).map_err(|e| Refusal::or(4, e))?;
         }
     }

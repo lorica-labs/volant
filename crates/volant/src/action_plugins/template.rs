@@ -55,53 +55,42 @@ const TEMPLATE_ONLY: &[&str] = &[
     "output_encoding",
 ];
 
+const NO_STATE: &str = "'state' cannot be specified on a template";
+const REQUIRED: &str = "src and dest are required";
+
 pub(super) fn start(ctx: Context<'_>) -> Box<dyn Plugin> {
     let mut lookup_in = None;
     match rendered(&ctx, &mut lookup_in) {
         Ok(of) => copy_bytes(of),
         Err(msg) => match lookup_in {
-            Some(file) => failing_with(lookup_failure(&msg, &file)),
-            None if msg.starts_with("Could not find or access '") => {
-                failing_with(missing_source(&msg))
-            }
+            Some((file, line)) => failing_with(lookup_failure(&msg, &file, line)),
             // Refused by the plugin itself: `msg` as it is, a block with no `Action failed: `.
-            None if msg.starts_with("newline_sequence ") => {
-                failing_with(super::unarchive::raised(msg))
-            }
+            None if raised_by(&msg) => failing_with(super::unarchive::raised(msg)),
+            // A `src` nowhere on the controller among them, since ansible-core 2.22: `Task
+            // failed: Action failed: ` and the message, no chain.
             None => failing(msg),
         },
     }
 }
 
-/// A `src` nowhere on the controller: the plugin raises an `AnsibleError`, so measured on
-/// ansible-core 2.19.12 the block says `Task failed: ` and the message, `Task failed.` at the
-/// task, then the message again as its cause; the result keeps `msg` as it is.
-fn missing_source(msg: &str) -> TaskResult {
-    let mut failed = TaskResult::failed_with(msg);
-    failed.0.insert("changed".into(), Value::Bool(false));
-    failed.0.insert(
-        crate::render::ERROR_KEY.into(),
-        Value::from(format!("Task failed: {msg}")),
-    );
-    failed.0.insert(
-        crate::render::CHAIN_KEY.into(),
-        Value::from(vec![crate::render::cause(msg, None, None)]),
-    );
-    failed
-        .0
-        .insert(crate::executor::RAISED_KEY.into(), Value::Bool(true));
-    failed
+/// Whether ansible-core's plugin raises `msg` about its arguments, where it returns the others.
+fn raised_by(msg: &str) -> bool {
+    msg.starts_with("newline_sequence ") || [NO_STATE, REQUIRED].contains(&msg)
 }
 
 /// A lookup, filter or test that failed while the template rendered: the plugin raised it from inside the
 /// action, so the task says `Task failed: ` and the sentence, `changed: false`, and the error
-/// block chains the sentence again at the template file.
-fn lookup_failure(text: &str, file: &Path) -> TaskResult {
-    let at = crate::playbook::Origin {
-        path: file.display().to_string().into(),
-        line: 0,
-        col: 0,
-    };
+/// block chains the sentence again at `line` of the template file, or at the file when it is `0`.
+fn lookup_failure(text: &str, file: &Path, line: usize) -> TaskResult {
+    // A variable the file reads, or a file a lookup in it renders, has its own place.
+    let at = crate::template::inner_origin(text)
+        .flatten()
+        .filter(|_| text.starts_with("Syntax error in template"))
+        .unwrap_or_else(|| crate::playbook::Origin {
+            path: file.display().to_string().into(),
+            line,
+            col: 0,
+        });
     // A plugin that failed on an exception of its own has causes behind its sentence.
     let (head, behind) = crate::bridge::split_failure(text);
     let mut chain = vec![crate::render::cause(&head, Some(&at), None)];
@@ -233,14 +222,14 @@ fn output_bytes(out: String, encoding: Option<&str>) -> Result<Vec<u8>, String> 
 }
 
 /// The rendered template and the arguments `copy` gets, or the task's failure.
-fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf, String> {
+fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<(PathBuf, usize)>) -> Result<CopyOf, String> {
     let args = ctx.args;
     // The reference's checks, in its order and in its words.
     if string_arg(args, "state").is_some() {
-        return Err("'state' cannot be specified on a template".into());
+        return Err(NO_STATE.into());
     }
     let (Some(src), Some(dest)) = (string_arg(args, "src"), string_arg(args, "dest")) else {
-        return Err("src and dest are required".into());
+        return Err(REQUIRED.into());
     };
     // The escaped spellings are what a YAML file usually carries.
     let newline_sequence = match string_arg(args, "newline_sequence").as_deref() {
@@ -308,8 +297,10 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<PathBuf>) -> Result<CopyOf
             if (err.0.starts_with("The ") && crate::template::is_plugin_failure(&err.0))
                 || crate::template::is_not_found(&err.0)
                 || err.is_undefined()
+                || err.0.starts_with("Syntax error in template")
+                || err.0.starts_with("Error rendering template: ")
             {
-                *lookup_in = Some(found.clone());
+                *lookup_in = Some((found.clone(), crate::template::failed_line()));
                 err.0
             } else {
                 format!("could not render {src}: {err}")

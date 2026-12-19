@@ -1,5 +1,5 @@
 ---
-sourceHash: 833b041c1322
+sourceHash: 4804bc7a6b67
 title: Cuando una ejecución falla
 description: Encuentra la tarea que falló y por qué, comprueba el mismo playbook con ansible-playbook e informa de lo que encontraste.
 ---
@@ -25,7 +25,7 @@ Casi todo lo que esta versión no puede ejecutar se nombra antes de que Volant s
 | `couldn't resolve module/action 'NAME'` | Revisa la ortografía. Si el módulo viene de una colección, instálala con `volant runtime install --collections NAMESPACE.COLLECTION`. |
 | `strategy 'NAME' is not supported yet` | Usa `linear`, `free`, `host_pinned` o `debug`. Un plugin de estrategia solo se ejecuta si hereda de una de ellas y no añade nada. |
 | `become_method 'NAME' is not supported yet` | Usa `sudo` o `su`, o `runas` en un host Windows. Este termina con el código 2. |
-| `the role 'NAME' was not found in ...` | El mensaje enumera los directorios donde buscó. Añade el directorio del rol a `roles_path`. Este termina con el código 1. |
+| `The role 'NAME' was not found in: ...` | El mensaje enumera los directorios donde buscó. Añade el directorio del rol a `roles_path`. Este termina con el código 1. |
 
 [¿Se ejecutará mi playbook?](/es/docs/start/compatibility/#qué-rechaza-hoy) enumera estos rechazos y muestra cómo comprobar un proyecto entero sin ejecutarlo. [La comprobación previa](/es/docs/internals/preflight/) explica cómo funciona.
 

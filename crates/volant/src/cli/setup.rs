@@ -31,6 +31,11 @@ pub(super) fn set_up(
     out: &mut Renderer,
 ) -> anyhow::Result<Result<SetUp, i32>> {
     let config = crate::runtime::resolve::configured(Config::load()?);
+    // Before anything is said, so that nothing said shows one. A pipe is read once: a console
+    // reads them when it starts.
+    if args.carried.is_none() {
+        crate::secrets::input::load()?;
+    }
     out.set_path_on_failure(config.show_task_path_on_failure);
     let shows = &config.display;
     out.set_display(shows, args.check);
@@ -66,8 +71,14 @@ pub(super) fn set_up(
     }) {
         Ok(secrets) => secrets,
         Err(err) => {
-            eprintln!("[WARNING]: {}", err.warning);
-            eprintln!("[ERROR]: {}", err.message);
+            eprintln!(
+                "{}",
+                crate::secrets::mask(&format!("[WARNING]: {}", err.warning))
+            );
+            eprintln!(
+                "{}",
+                crate::secrets::mask(&format!("[ERROR]: {}", err.message))
+            );
             return Ok(Err(1));
         }
     };
@@ -120,8 +131,9 @@ fn load_inventory(
     bridge.set_plugin_dirs(playbook_dirs)?;
     // Each inventory plugin reads `-e` before its source, so one that cannot be read fails them
     // all and then ends the run.
-    let unreadable =
-        super::inventory::extra::unreadable(&args.extra_vars, &std::env::current_dir()?);
+    let (extra, unreadable) =
+        super::inventory::extra::read(&args.extra_vars, &std::env::current_dir()?)?;
+    config.inventory_plugins.extra_vars = extra;
     config.inventory_plugins.extra_vars_error = unreadable
         .as_ref()
         .map(|u| (u.message.clone(), u.origin.clone()));
@@ -130,7 +142,7 @@ fn load_inventory(
         match note {
             Note::Verbose(level, text) => out.verbose(*level, text),
             Note::Warning(text) => out.warning(text, false),
-            Note::Error(text) => eprintln!("[ERROR]: {text}"),
+            Note::Error(text) => eprintln!("{}", crate::secrets::mask(&format!("[ERROR]: {text}"))),
             Note::Deprecation(text) => playbook::print_deprecation(text),
         }
     }
@@ -138,11 +150,17 @@ fn load_inventory(
         if fatal.code == 4 {
             return Err(Refusal::at(4, fatal.message));
         }
-        eprintln!("[ERROR]: {}", fatal.message);
+        eprintln!(
+            "{}",
+            crate::secrets::mask(&format!("[ERROR]: {}", fatal.message))
+        );
         return Ok(Err(fatal.code));
     }
     if let Some(unreadable) = unreadable {
-        eprintln!("[ERROR]: {}", unreadable.text());
+        eprintln!(
+            "{}",
+            crate::secrets::mask(&format!("[ERROR]: {}", unreadable.text()))
+        );
         return Ok(Err(unreadable.code));
     }
     let inventory = loaded.inventory;

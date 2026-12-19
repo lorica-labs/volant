@@ -13,7 +13,10 @@ use volant::yaml;
 mod compare;
 use compare::same;
 #[cfg(target_os = "linux")]
-use compare::{MODULE_GOLDEN, NativeProfile, check_native_path, module_file, play_tasks};
+use compare::{
+    MODULE_GOLDEN, NOT_ON_THE_RECORDING_HOST, NativeProfile, check_native_path, module_file,
+    play_tasks,
+};
 
 /// The reasons the native `setup` hands back for a host outside its subset, the agent's own list.
 #[cfg(target_os = "linux")]
@@ -483,14 +486,15 @@ fn normalise(stdout: &str, unordered: &[regex::Regex]) -> String {
     // A controller temp file named in a diff header, drawn anew by every run: the recording
     // already reads `<golden-ansible-tmp>` there. Volant's decrypted vaulted source sits in
     // a private directory of its own.
-    let stdout = regex::Regex::new(r"\S*/\.ansible/tmp/ansible-local-\w+/tmp\w+|\S*/\.tmp\w+/\S+")
-        .expect("the pattern compiles")
-        .replace_all(&stdout, "<golden-ansible-tmp>")
-        .into_owned();
+    let stdout =
+        regex::Regex::new(r"\S*/\.ansible/tmp/ansible-local-[\w$]+/tmp[\w$]+|\S*/\.tmp[\w$]+/\S+")
+            .expect("the pattern compiles")
+            .replace_all(&stdout, "<golden-ansible-tmp>")
+            .into_owned();
     // `bridge-shim-gaps` writes under a directory named after its copy of the scenario, so two
-    // test processes on one machine never share it: the recording holds the bare name.
+    // test processes on one machine never share it: the recording holds the scenario's own name.
     let stdout = regex::Regex::new(
-        r"/tmp/volant-shim-gaps-volant-scenario-[0-9]+-bridge-shim-gaps(-[0-9]+)?",
+        r"/tmp/volant-shim-gaps-(volant-scenario-[0-9]+-)?bridge-shim-gaps(-[0-9]+)?",
     )
     .expect("the pattern compiles")
     .replace_all(&stdout, "/tmp/volant-shim-gaps")
@@ -1043,9 +1047,10 @@ fn every_recording_is_indexed() {
     let index = index.as_object().expect("index.json is a mapping");
     let mut failures = Vec::new();
     for module in volant_protocol::modules::NATIVE_CANDIDATES {
-        if !index
-            .values()
-            .any(|spec| spec["module"] == *module && spec["expect"] == "native")
+        if !NOT_ON_THE_RECORDING_HOST.contains(module)
+            && !index
+                .values()
+                .any(|spec| spec["module"] == *module && spec["expect"] == "native")
         {
             failures.push(format!(
                 "{module}: a native candidate with no indexed case that expects the native to \

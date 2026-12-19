@@ -295,54 +295,25 @@ fn ssh_a_password_variable_logs_in_to_a_password_account() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `paramiko_ssh` runs on `ssh` with `-F /dev/null`, after ansible-core's deprecation warning,
-/// printed once and silenced by `deprecation_warnings`. `-vvvv` names the plugin.
+/// ansible-core 2.21 removed `paramiko_ssh`: the task fails as for a plugin nobody has.
 #[test]
 #[ignore = "needs sshd on localhost, run through just ssh-test"]
-fn ssh_paramiko_ssh_runs_on_the_ssh_program() {
+fn ssh_paramiko_ssh_is_no_longer_a_connection() {
     let dir = tmp("paramiko");
     let inv = dir.join("inventory.ini");
     std::fs::write(
         &inv,
-        format!(
-            "box ansible_connection=paramiko_ssh ansible_paramiko_host=127.0.0.1 ansible_paramiko_user={} ansible_paramiko_private_key_file={} ansible_remote_tmp={}
-",
-            user(),
-            key(),
-            remote_tmp(&dir).display(),
-        ),
+        "box ansible_connection=paramiko_ssh ansible_host=127.0.0.1\n",
     )
     .unwrap();
     let inv = inv.display().to_string();
-    let warning = "[DEPRECATION WARNING]: The paramiko connection plugin is deprecated. This feature will be removed from ansible-core version 2.21.";
-    let out = volant(&["playbook", "-vvvv", "-i", &inv, &fixture("ssh/e2e.yml")]);
+    let out = volant(&["playbook", "-i", &inv, &fixture("ssh/e2e.yml")]);
     let text = both(&out);
-    assert_eq!(out.status.code(), Some(0), "{text}");
-    assert!(text.contains("\"msg\": \"ran on "), "{text}");
-    assert_eq!(text.matches(warning).count(), 1, "{text}");
-    let established = format!(
-        "<127.0.0.1> ESTABLISH PARAMIKO SSH CONNECTION FOR USER: {} on PORT 22 TO 127.0.0.1",
-        user()
+    assert_eq!(out.status.code(), Some(2), "{text}");
+    assert!(
+        text.contains("Task failed: the connection plugin 'paramiko_ssh' was not found"),
+        "{text}"
     );
-    assert!(text.contains(&established), "{text}");
-    let execs: Vec<&str> = text
-        .lines()
-        .filter(|l| l.contains("SSH: EXEC ssh"))
-        .collect();
-    assert!(!execs.is_empty(), "{text}");
-    for exec in execs {
-        assert!(exec.contains("-F /dev/null"), "{exec}");
-    }
-    let quiet = volant_command()
-        .args(["playbook", "-i", &inv, &fixture("ssh/e2e.yml")])
-        .env("NO_COLOR", "1")
-        .env("ANSIBLE_HOST_KEY_CHECKING", "False")
-        .env("ANSIBLE_DEPRECATION_WARNINGS", "False")
-        .output()
-        .unwrap();
-    let text = both(&quiet);
-    assert_eq!(quiet.status.code(), Some(0), "{text}");
-    assert!(!text.contains("DEPRECATION"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1047,7 +1018,7 @@ fn ssh_delegate_to_another_inventory_name() {
 /// half, probed the way the agent actually resolves an interpreter rather than by hoping it
 /// picks `/usr/bin/python3`: over the ssh session's own `PATH`, not the controller's, and every
 /// name the reference's fallback list tries before it, not that one path alone. The agent tries
-/// `python3.13` down to `python3.8` first and leaves the host's `site-packages` on `sys.path`
+/// `python3.15` down to `python3.9` first and leaves the host's `site-packages` on `sys.path`
 /// behind the blob, so an ansible-core reachable under any earlier name - a venv's `bin` on the
 /// ssh session's `PATH`, the ordinary place to put `VOLANT_PYTHON` - would let a blob missing a
 /// `module_utils` entry still import it, and this guard would have missed exactly that.

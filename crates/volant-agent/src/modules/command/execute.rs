@@ -24,6 +24,10 @@ use super::spawn::{CANCEL_POLL, collect, collect_output, drain, exit_code, kill_
 use super::{bool_arg, chdir_failure, lines, not_run, spawn_failure};
 use crate::clock;
 use crate::modules::{Context, Run, glob};
+
+/// The `msg` of a command that exited non-zero, since ansible-core 2.22.
+const NON_ZERO: &str = "The command exited with a non-zero return code.";
+
 /// Runs one command. `uses_shell` selects `shell` semantics (`sh -c`) over `command`.
 #[expect(clippy::too_many_lines)]
 pub(crate) fn execute(
@@ -320,8 +324,8 @@ pub(crate) fn execute(
     }
     #[cfg(unix)]
     if master.is_none() {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
+        let shared = args.get("_volant_shared_session") == Some(&Value::Bool(true));
+        super::spawn::own_session(&mut command, shared);
     }
     let spawned = command.spawn();
     // The slave end the command was given must not stay open here: the master reads end-of-file
@@ -472,25 +476,23 @@ pub(crate) fn execute(
         stderr.push_str("\r\n");
     }
 
+    // In the module's order, which a play iterating over the result sees.
     let mut result = Map::new();
-    result.insert("cmd".into(), display);
-    result.insert("rc".into(), json!(rc));
     let (stdout_lines, stderr_lines) = (lines(&stdout), lines(&stderr));
     // Moved in: `json!` would copy each output.
     result.insert("stdout".into(), Value::String(stdout));
     result.insert("stderr".into(), Value::String(stderr));
-    result.insert("stdout_lines".into(), stdout_lines);
-    result.insert("stderr_lines".into(), stderr_lines);
+    result.insert("rc".into(), json!(rc));
+    result.insert("cmd".into(), display);
     result.insert("start".into(), json!(start));
     // Read before `end`, which may start a process to learn the task's zone.
     let delta = clock::delta(started.elapsed());
     result.insert("end".into(), json!(clock::now(tz)));
     result.insert("delta".into(), json!(delta));
+    result.insert("stdout_lines".into(), stdout_lines);
+    result.insert("stderr_lines".into(), stderr_lines);
     result.insert("changed".into(), json!(true));
-    result.insert(
-        "msg".into(),
-        json!(if rc == 0 { "" } else { "non-zero return code" }),
-    );
+    result.insert("msg".into(), json!(if rc == 0 { "" } else { NON_ZERO }));
     if rc != 0 {
         result.insert("failed".into(), json!(true));
     }

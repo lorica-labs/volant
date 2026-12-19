@@ -27,7 +27,7 @@
       "<golden-tmp>/cols"
     ]
   ],
-  "stderr": "[WARNING]: The specified collections path '<golden-tmp>/cols' appears to be part of the pip Ansible package. Managing these directly with ansible-galaxy could break the Ansible package. Install collections to a configured collections path, which will take precedence over collections found in the PYTHONPATH.\n",
+  "stderr": "[WARNING]: The specified collections path '<golden-tmp>/cols' appears to be part of the pip Ansible package. Managing these directly with ansible-galaxy could break the Ansible package. Install collections to a configured collections path, which will take precedence over collections found in the PYTHONPATH.\n[WARNING]: demo.base:2.0.0 does not have requires_ansible metadata.\n",
   "stdout": "Starting galaxy collection install process\nProcess install dependency map\nStarting collection install process\nDownloading http://127.0.0.1:<golden-port>/api/v3/collections/demo/base/artifacts/demo-base-2.0.0.tar.gz to <golden-galaxy-tmp>/demo-base-2.0.0-<golden-random>\nInstalling 'demo.base:2.0.0' to '<golden-tmp>/cols/ansible_collections/demo/base'\ndemo.base:2.0.0 was installed successfully\n",
   "tree": {
     "cols/ansible_collections/demo.base-2.0.0.info/GALAXY.yml": "efa51d9e4858fa5935277e8d86814de70ce0d4ac2c87195cfebfdd6ae1e8590c",

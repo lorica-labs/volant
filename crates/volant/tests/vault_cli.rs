@@ -373,7 +373,7 @@ fn the_version_block_is_printed_for_version_and_vv() {
     let block = text(&out.stdout);
     let lines: Vec<&str> = block.lines().collect();
     assert_eq!(lines.len(), 5, "{block}");
-    assert_eq!(lines[0], "ansible-vault [core 2.19.12]");
+    assert_eq!(lines[0], "ansible-vault [core 2.22.1]");
     assert!(lines[1].starts_with("  config file = "), "{block}");
 
     let mut command = sandbox.command(&["view", "vaulted", "-vv"]);

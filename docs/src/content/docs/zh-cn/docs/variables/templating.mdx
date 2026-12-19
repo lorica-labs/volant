@@ -1,5 +1,5 @@
 ---
-sourceHash: ddec245f7bf3
+sourceHash: ca7d4403448c
 title: 模板
 description: 控制节点上的 Jinja2、严格模式、条件、Volant 提供的过滤器、测试器和 lookup，以及模板文件如何渲染。
 ---
@@ -40,7 +40,24 @@ import { Aside } from '@astrojs/starlight/components';
     - "'already up to date' not in migrate.stderr"
 ```
 
-包在 `{{ }}` 里、渲染结果为字符串的条件，会像 ansible-core 2.19 那样再作为条件求值一次。当 play 的 `vars` 中有 `healthy: "true"` 时，`when: "{{ healthy }}"` 会运行 task。如果第一次渲染读取了来自受管主机的值，这第二次求值就不会发生：task 会失败，并给出 `Encountered untrusted template or expression.`。见[来自主机的值绝不会被当作模板](#来自主机的值绝不会被当作模板)。
+如果 action 在得到结果之前抛出错误，task 会直接结束，不再读取 `changed_when`、`failed_when` 或 `until`，与 ansible-core 2.22 一致。源文件不存在的 `copy` 即使写了 `failed_when: false` 也会失败。这类 task 请使用 `ignore_errors` 或 `rescue`。
+
+包在 `{{ }}` 里、渲染结果为字符串的条件，会像 ansible-core 2.22 那样再作为条件求值一次。当 play 的 `vars` 中有 `healthy: "true"` 时，`when: "{{ healthy }}"` 会运行 task。如果第一次渲染读取了来自受管主机的值，这第二次求值就不会发生：task 会失败，并给出 `Encountered untrusted template or expression.`。见[来自主机的值绝不会被当作模板](#来自主机的值绝不会被当作模板)。
+
+## 注册结果的一部分
+
+`register` 可以是一个名称，保存整个结果；也可以是一个映射，为每个名称给出一个表达式：
+
+```yaml
+- command: df --output=avail /srv
+  register:
+    free_kb: _task.result.stdout_lines[1] | int
+    checked_on: inventory_hostname
+```
+
+表达式不加花括号，并从 `_task` 读取任务。`_task.result` 是任务的结果，在循环中是最后一项的结果；`_task.loop_result` 是整个循环的结果，包含 `results` 列表。任务的条件可以读取这些名称和 `_task`，例如 `failed_when: free_kb < 1024`。在循环中，每一项的 `when` 和参数可以读取前一项注册的内容。
+
+无法求值的表达式会使任务失败。此时它的名称未定义，其他名称仍会被注册。
 
 ## 包含模板的变量
 
@@ -70,7 +87,7 @@ tasks:
 
 | 类别 | 名称 |
 |---|---|
-| 过滤器 | `default` / `d`, `bool`, `int`, `float`, `mandatory`, `ternary`, `combine`, `dict2items`, `items2dict`, `to_json`, `to_nice_json`, `from_json`, `to_yaml`, `to_nice_yaml`, `from_yaml`, `basename`, `dirname`, `split`, `regex_replace`, `regex_search`, `regex_findall`, `regex_escape`, `extract`, `b64encode`, `b64decode`, `comment`, `difference`, `intersect`, `union`, `flatten`, `to_uuid`, `type_debug`, `quote` |
+| 过滤器 | `default` / `d`, `bool`, `int`, `float`, `mandatory`, `ternary`, `combine`, `dict2items`, `items2dict`, `to_json`, `to_nice_json`, `from_json`, `to_yaml`, `to_nice_yaml`, `from_yaml`, `basename`, `dirname`, `split`, `regex_replace`, `regex_search`, `regex_findall`, `regex_escape`, `extract`, `b64encode`, `b64decode`, `comment`, `difference`, `intersect`, `union`, `flatten`, `to_uuid`, `type_debug`, `quote`, `register_secret`, `mask_secrets` |
 | 测试器 | `truthy`, `falsy`, `match`, `search`, `regex`, `contains`, `changed` / `change`, `failed` / `failure`, `succeeded` / `success` / `successful`, `skipped` / `skip`, `version`（以及 `version_compare`） |
 | Lookup | `env`, `file`, `vars`, `varnames`, `pipe`, `first_found`, `fileglob`, `template`, `inventory_hostnames`, `unvault`（以及 `query` 和 `q` 调用形式） |
 | 全局函数 | `now`, `lipsum` |
@@ -78,13 +95,13 @@ tasks:
 
 这个列表中的每个过滤器、测试器和 lookup，也都能以它的 `ansible.builtin.*` 名称应答，所以 `{{ data | ansible.builtin.to_json }}` 可以工作。不在这个列表里的过滤器、测试器或 lookup，会用 ansible-core 自己的代码在 Python 中运行，见[需要 Python 的过滤器、测试器和 lookup](#需要-python-的过滤器测试器和-lookup)。这也包括其他 collection 的插件。
 
-`first_found`、`fileglob` 和 `template` 沿着 `ansible_search_path` 查找文件。在 role 的 task 中，这条路径依次是 role 的目录、task 所在文件的目录，然后是 playbook 的目录。在 role 之外，则是 playbook 的目录。`role_path` 在 role 的 task 中设置，在 role 之外未定义。`fileglob` 先在每个条目的 `files/` 下尝试相对模式，然后在条目本身里尝试，第一个有匹配的条目胜出。它只返回文件，结果已排序，只有一个匹配时以字符串返回。
+`first_found`、`fileglob` 和 `template` 沿着 `ansible_search_path` 查找文件。在 role 的 task 中，这条路径依次是 role 的目录、task 所在文件的目录，然后是 playbook 的目录。在 role 之外，则是 playbook 的目录。`role_path` 在 role 的 task 中设置，在 role 之外未定义。`first_found` 先在每个条目的子目录中尝试每个名称，然后在条目本身里尝试。这个子目录在 `include_vars` task 中是 `vars/`，在 `template` task 中是 `templates/`，在其他情况下是 `files/`。`fileglob` 先在每个条目的 `files/` 下尝试相对模式，然后在条目本身里尝试，第一个有匹配的条目胜出。它只返回文件，结果已排序，只有一个匹配时以字符串返回。
 
 `now()` 给出的是控制节点上的日期和时间，绝不是受管主机上的，`lipsum()` 给出随机的填充文本。它们的参数和结果见[模板语言参考](/zh-cn/docs/reference/templates/#日期与占位文本)。
 
 ## 需要 Python 的过滤器、测试器和 lookup
 
-Volant 自己用 Rust 实现常用的过滤器、测试器和 lookup。ansible-core 2.19.12 或某个 collection 提供的其他所有过滤器、测试器和 lookup，都在控制节点上的 Python 进程中运行，使用插件自己的代码，所以结果与 ansible-core 给出的一致。
+Volant 自己用 Rust 实现常用的过滤器、测试器和 lookup。ansible-core 2.22.1 或某个 collection 提供的其他所有过滤器、测试器和 lookup，都在控制节点上的 Python 进程中运行，使用插件自己的代码，所以结果与 ansible-core 给出的一致。
 
 只用 Rust 版本的 play，永远不会为模板启动 Python。Python 进程在第一次需要它的调用时启动；如果某个循环用到只有 ansible-core 才有的 lookup，则在运行开始时就启动，然后为运行的其余部分服务。启动大约需要 0.55 秒，每次运行只付一次，用 `hash` 测得。
 

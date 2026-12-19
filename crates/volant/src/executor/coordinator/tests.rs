@@ -227,6 +227,7 @@ fn failed(host: &str) -> Event {
         delegate: None,
         error: None,
         task_origin: None,
+        secrets: 0,
     }
 }
 

@@ -97,7 +97,8 @@ impl Drop for Scratch {
 /// The recording loses what the controller adds (`action`, `_ansible_no_log`, `exception`)
 /// and the golden test's own `_after`. The answer gets the `changed` the dispatcher fills in,
 /// the scratch directory written `<golden-tmp>`, and the running account written as the
-/// recording's placeholders. A `volatile` key (`stat.atime`) is only required on both sides.
+/// recording's placeholders, and loses the `invocation` the controller takes off a result, as
+/// ansible-core 2.22 does. A `volatile` key (`stat.atime`) is only required on both sides.
 pub fn differences(
     recording: &str,
     answer: Map<String, Value>,
@@ -109,6 +110,7 @@ pub fn differences(
         want.remove(key);
     }
     let mut ours = crate::modules::module_result(answer).0;
+    ours.remove("invocation");
     ours.remove(volant_protocol::MODULE_END);
     mask(&mut ours, scratch);
     let mut found = Vec::new();

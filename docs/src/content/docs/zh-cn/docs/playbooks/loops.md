@@ -1,5 +1,5 @@
 ---
-sourceHash: ba95db4df203
+sourceHash: b864e65d8f9a
 title: 循环与重试
 description: loop、with_items 和 loop_control，以及 until、retries 和 delay 如何重复运行一个 task。
 ---
@@ -47,7 +47,7 @@ description: loop、with_items 和 loop_control，以及 until、retries 和 del
 - 渲染失败的 item 单独失败，显示为 `failed: [h] (item=2)`。它之后的 item 仍然会运行，task 以 `One or more items failed` 结束。
 - 先结束循环的 `break_when`，会隐藏它之后各项的渲染错误。
 - 带 `loop_control.pause` 的 `debug` 或 `set_fact` 循环会在暂停之后渲染每一项，因此 `now()` 读到的是该项运行时的时间；循环中的 `set_fact` 仍会把它设置的值交给后面的项。
-- 读取未定义变量的 `loop_control.label`，会在模块运行之后让它所在的 item 失败。
+- 无法渲染的 `loop_control.label` 会打印一条警告，该行改为显示 item 本身。
 
 ## `with_first_found` 和 `with_fileglob`
 
@@ -105,4 +105,3 @@ lookup 在控制节点上找到的路径属于 playbook 自己的内容；部分
 ## 与 Ansible 的差异
 
 - 无法求值的 `until` 表达式，会带着 ansible-core 的前缀和 Volant 自己的消息报告，方式与失败的 `when` 相同。
-- 因未定义变量以外的原因而失败的 `loop_control.label`，例如抛出异常的 lookup，会在任何 item 运行之前就让 task 失败。ansible-core 则在那一项运行之后才结束 task。

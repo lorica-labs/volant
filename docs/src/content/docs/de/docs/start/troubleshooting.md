@@ -1,5 +1,5 @@
 ---
-sourceHash: 833b041c1322
+sourceHash: 4804bc7a6b67
 title: Wenn ein Lauf fehlschlägt
 description: Finden Sie den fehlgeschlagenen Task und die Ursache, prüfen Sie dasselbe Playbook unter ansible-playbook und melden Sie, was Sie gefunden haben.
 ---
@@ -25,7 +25,7 @@ Das meiste, was dieses Release nicht ausführen kann, wird benannt, bevor Volant
 | `couldn't resolve module/action 'NAME'` | Prüfen Sie die Schreibweise. Stammt das Modul aus einer Collection, installieren Sie sie mit `volant runtime install --collections NAMESPACE.COLLECTION`. |
 | `strategy 'NAME' is not supported yet` | Verwenden Sie `linear`, `free`, `host_pinned` oder `debug`. Ein Strategie-Plugin läuft nur, wenn es von einer davon ableitet und nichts hinzufügt. |
 | `become_method 'NAME' is not supported yet` | Verwenden Sie `sudo` oder `su`, auf einem Windows-Host `runas`. Dieser Fall endet mit 2. |
-| `the role 'NAME' was not found in ...` | Die Meldung listet die durchsuchten Verzeichnisse auf. Fügen Sie das Verzeichnis der Rolle zu `roles_path` hinzu. Dieser Fall endet mit 1. |
+| `The role 'NAME' was not found in: ...` | Die Meldung listet die durchsuchten Verzeichnisse auf. Fügen Sie das Verzeichnis der Rolle zu `roles_path` hinzu. Dieser Fall endet mit 1. |
 
 [Läuft mein Playbook?](/de/docs/start/compatibility/#was-heute-abgelehnt-wird) listet diese Ablehnungen auf und zeigt, wie Sie ein ganzes Projekt prüfen, ohne es auszuführen. [Die Vorabprüfung](/de/docs/internals/preflight/) erklärt, wie die Prüfung funktioniert.
 

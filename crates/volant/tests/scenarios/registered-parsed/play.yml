@@ -1,0 +1,32 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - {ping: , register: module}
+    - {ping: {bad: 1}, register: failed, ignore_errors: true}
+    - {ping: , when: false, register: skipped}
+    - {copy: {content: x, dest: "{{ playbook_dir }}/copied"}, register: copied}
+    - {copy: {src: nofile, dest: "{{ playbook_dir }}/none"}, register: no_source, ignore_errors: true}
+    - {ping: , loop: [1], register: looped}
+    - {command: /bin/nosuch, register: no_command, ignore_errors: true}
+    - {command: "true", async: 5, poll: 0, register: started}
+    - {raw: "true", register: raw}
+    - {debug: {msg: x}, register: debugged}
+    - {set_fact: {z: 1}, register: fact}
+    - debug:
+        msg: "{{ item.key }}: {{ item.value.ansible_parsed | default('none') }}"
+      loop: "{{ results | dict2items }}"
+      loop_control: {label: "{{ item.key }}"}
+      vars:
+        results:
+          module: "{{ module }}"
+          failed: "{{ failed }}"
+          skipped: "{{ skipped }}"
+          copied: "{{ copied }}"
+          no_source: "{{ no_source }}"
+          looped: "{{ looped }}"
+          item: "{{ looped.results[0] }}"
+          no_command: "{{ no_command }}"
+          started: "{{ started }}"
+          raw: "{{ raw }}"
+          debugged: "{{ debugged }}"
+          fact: "{{ fact }}"

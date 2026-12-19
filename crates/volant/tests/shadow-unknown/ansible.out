@@ -18,7 +18,7 @@ changed: [local] => (item=a)
 changed: [local] => (item=b)
 
 TASK [retried] *****************************************************************
-FAILED - RETRYING: [local]: retried (2 retries left).
+FAILED - RETRYING: [local]: retried (1 retries left).
 changed: [local]
 
 PLAY RECAP *********************************************************************

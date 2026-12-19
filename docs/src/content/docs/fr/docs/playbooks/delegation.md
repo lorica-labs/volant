@@ -1,5 +1,5 @@
 ---
-sourceHash: 8c9217026099
+sourceHash: 5c7b7b34ffbb
 title: Délégation, tâches meta et environment
 description: Exécuter une tâche une seule fois pour un lot ou sur un autre hôte, ce que fait chaque action meta, et comment environment et no_log façonnent une tâche.
 ---
@@ -51,7 +51,7 @@ Un `delegate_to` écrit à partir de l'élément de boucle, comme `delegate_to: 
 
 ## Tâches meta
 
-`meta` demande quelque chose au moteur au lieu d'exécuter un module. Toutes les actions d'Ansible 2.19 s'exécutent ici, et chacune affiche une bannière `TASK [meta]`. Une action qu'Ansible n'a pas affiche la bannière, puis échoue avec `invalid meta action requested: <action>` et un bloc `Origin`, avec le code 1, même si son `when` est faux. Une tâche meta n'ajoute rien au récapitulatif : sa ligne `skipping:` n'est pas comptée non plus.
+`meta` demande quelque chose au moteur au lieu d'exécuter un module. Toutes les actions d'Ansible 2.22 s'exécutent ici, et chacune affiche une bannière `TASK [meta]`. Une action qu'Ansible n'a pas affiche la bannière, puis échoue avec `invalid meta action requested: <action>` et un bloc `Origin`, avec le code 1, même si son `when` est faux. Une tâche meta n'ajoute rien au récapitulatif : sa ligne `skipping:` n'est pas comptée non plus.
 
 | Action | Ce qu'elle fait | Le `when` de qui compte |
 |---|---|---|
@@ -113,9 +113,9 @@ Les valeurs deviennent ce que le `str()` de Python en fait : `42` devient `"42"
 
 `no_log: true` remplace la sortie de la tâche par la ligne censurée qu'affiche `ansible-playbook`, sur chaque ligne qu'elle aurait montrée et à tous les niveaux de verbosité. Cela couvre les lignes `ok:` et `changed:`, `fatal:`, `UNREACHABLE!`, la ligne de chaque élément de boucle et la sortie de `debug`. Le libellé d'un élément de boucle devient `(censored due to no_log)`.
 
-Le bloc `[ERROR]:` affiché au-dessus d'un échec garde son préfixe, comme `Task failed: Action failed:`, et affiche `<error censored due to no log>` à la place du message. Ici Volant diffère d'`ansible-playbook` 2.19.12, qui ne censure que la raison d'un hôte injoignable et affiche en entier le message d'une tâche en échec : un secret dans un message de `fail` atteint donc le terminal.
+Le bloc `[ERROR]:` affiché au-dessus d'un échec garde son préfixe, comme `Task failed: Action failed:`, et affiche `<error censored due to no log>` à la place du message. Ici Volant diffère d'`ansible-playbook` 2.22.1, qui ne censure que la raison d'un hôte injoignable et affiche en entier le message d'une tâche en échec : un secret dans un message de `fail` atteint donc le terminal.
 
-`no_log` peut être un modèle. Chaque hôte le rend quand la tâche s'exécute. Dans une boucle, chaque élément le rend aussi et est masqué selon sa propre valeur, comme dans ansible-core.
+`no_log` peut être un modèle. Chaque hôte le rend quand la tâche s'exécute. Dans une boucle, chaque élément le rend aussi et est masqué selon sa propre valeur, comme dans ansible-core. Un modèle masque aussi les résultats pour lesquels ansible-core ne le rend jamais, même s'il y vaudrait false : une tâche ou un élément de boucle que son `when` écarte ou sur lequel il échoue, et les libellés des éléments dans les lignes `included:` d'un include en boucle. Écrivez `no_log: false` pour les voir.
 
 La bannière de la tâche et le nom de la tâche ne sont pas masqués. La variable enregistrée et le récapitulatif gardent le vrai résultat : une tâche suivante peut donc encore le lire.
 

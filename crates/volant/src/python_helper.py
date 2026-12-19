@@ -201,6 +201,10 @@ def scan_once():
         kept_init(getattr(module_common, name))
 
 
+# What the controller answers for a module it carries no payload for (`bridged/asks.rs`).
+NOT_CARRIED = "\x00not carried"
+
+
 class ShippedAsItself(RuntimeError):
     """A module ansible-core builds with no zip: one in another language that reads its arguments
     from the file named on its command line (`WANT_JSON`), a compiled `binary` one that reads them
@@ -293,6 +297,15 @@ def build(name):
     return base64.b64decode(zip_data, validate=True), found
 
 
+class KeptDeprecations(list):
+    """The texts of the deprecations kept, and in `registered` the same as a registered result
+    holds them."""
+
+    def __init__(self):
+        super().__init__()
+        self.registered = []
+
+
 @contextlib.contextmanager
 def deprecations_kept():
     """The deprecations `Display` would print while a module is found and built,
@@ -301,12 +314,15 @@ def deprecations_kept():
     import ansible.utils.display as shown
     from ansible.utils.display import Display
 
-    said = []
+    said = KeptDeprecations()
     original = Display._deprecated
 
     def deprecated(self, warning):
         tracing = shown._traceback.is_traceback_enabled(shown._traceback.TracebackEvent.DEPRECATED)
         said.append(shown._display_utils.format_message(warning, tracing))
+        # Found twice while it builds, the module registers each deprecation once.
+        if summary_shown(warning) not in said.registered:
+            said.registered.append(summary_shown(warning))
 
     Display._deprecated = deprecated
     try:
@@ -328,6 +344,7 @@ def union(modules):
             with deprecations_kept() as said:
                 raw, found = build(name)
             found["deprecations"] = said
+            found["registered"] = said.registered
         except ShippedAsItself:
             raise RuntimeError(
                 "module %r at %s is a script ansible-core copies to the host as it is, which "
@@ -797,7 +814,10 @@ def connections(names):
         for name in names:
             del caught[:]
             try:
-                found = connection_loader.find_plugin_with_context(name)
+                # A deprecated plugin's warning is the task's: the plugin loaded for it shows it
+                # and registers it, as `TaskExecutor._get_connection` does, once.
+                with deprecations_kept():
+                    found = connection_loader.find_plugin_with_context(name)
             except Exception as failure:
                 answers[name] = {"unusable": "%s: %s" % (type(failure).__name__, failure)}
                 continue
@@ -1020,18 +1040,20 @@ def marked(value):
     return plain(value)
 
 
-def inventory(path, plugin=None):
+def inventory(path, plugin=None, extra=None):
     """One collection inventory plugin reading `path`, as the reference's `auto` plugin runs it,
     inside the same `_InventoryDataWrapper` the inventory manager gives it (so a plugin's trust
     and origins are the reference's) and with its cache: the groups, children, hosts and host
     variables it made as plain JSON, and the lines it said. A failure is answered as data, so
     the warnings said before it are kept. `plugin` names an enabled plugin to run in place of
-    `auto`, which answers `declined` when its `verify_file` refuses the source."""
+    `auto`, which answers `declined` when its `verify_file` refuses the source. `extra` is the
+    run's `-e`, which a plugin reads for its `use_extra_vars`."""
     from ansible._internal._datatag._tags import Origin
     from ansible.inventory.manager import InventoryManager, _InventoryDataWrapper
     from ansible.parsing.dataloader import DataLoader
     from ansible.plugins.loader import inventory_loader
     from ansible.utils import display as display_module
+    from ansible.utils.vars import load_extra_vars
     from ansible.vars.manager import VariableManager
 
     warnings = []
@@ -1053,7 +1075,11 @@ def inventory(path, plugin=None):
             description="<inventory plugin %r with source %r>" % (plugin or "auto", path)
         )
         wrapper = _InventoryDataWrapper(manager._inventory, target_plugin=target, origin=origin)
-        target.parse(wrapper, loader, path, cache=True)
+        load_extra_vars.extra_vars = unmarked(extra or {})
+        try:
+            target.parse(wrapper, loader, path, cache=True)
+        finally:
+            load_extra_vars.extra_vars = {}
         if hasattr(target, "update_cache_if_changed"):
             target.update_cache_if_changed()
         data = manager._inventory
@@ -1181,7 +1207,7 @@ def vars_plugins(dirs, basedir, inventory, calls):
                 if entity is None:
                     continue
                 try:
-                    found = staging.get_plugin_vars(loader, plugin, call["path"], [entity])
+                    found = plugin.get_vars(loader, call["path"], [entity])
                 except Exception as failure:
                     # What stops the reference: an `AnsibleError` says its message, anything
                     # else is an unexpected exception.
@@ -1225,6 +1251,8 @@ def lookup_needs(name):
         return everything
     names = set()
     try:
+        # The options a plugin documents are known once it is loaded.
+        lookup_loader.get(name, class_only=True)
         names.update(constants.config.get_plugin_vars("lookup", context.plugin_resolved_name))
     except Exception:
         pass
@@ -1299,7 +1327,7 @@ def call(request):
     loaders()
     kind, name = request["kind"], request["name"]
     if kind == "inventory":
-        return {"value": inventory(request["args"][0], request["kwargs"].get("plugin"))}
+        return {"value": inventory(request["args"][0], **request["kwargs"])}
     if kind == "cache":
         return {"value": cache_plugin(name, *request["args"])}
     if kind == "vars_plugins":
@@ -1392,9 +1420,17 @@ def call(request):
         # What the plugin says through `Display` is shown as it would be, and its deprecations
         # also go back with the answer: ansible-core registers them in the result of the task
         # whose templating raised them.
+        template = trust_as_template(expression)
+        # Tagged with where the value being rendered was written, as the reference's template is:
+        # a deprecation the plugin's value raises is shown there.
+        if request.get("origin"):
+            from ansible._internal._datatag._tags import Origin
+
+            path, line, col = request["origin"]
+            template = Origin(path=path, line_num=line, col_num=col).tag(template)
         with plugin_messages(variables) as said:
             value = templar.evaluate_expression(
-                trust_as_template(expression),
+                template,
                 local_variables={
                     "volant_args__": args,
                     "volant_kwargs__": kwargs,
@@ -1412,10 +1448,30 @@ def call(request):
         if type(failure).__name__ == "AnsibleTemplatePluginNotFoundError":
             return {"error": missing}
         error = {"kind": "plugin", "message": str(failure)}
+        if hides_content(failure):
+            error["redacted"] = True
         chain = blocks(failure)
         if len(chain) > 1:
             error["chain"] = chain
         return {"error": error}
+
+
+def hides_content(failure):
+    """Whether an error of the chain of `failure` was raised with `show_content=False`, which
+    keeps every source excerpt of the error it ends in from being shown."""
+    from ansible.errors import AnsibleError
+
+    seen = set()
+    todo = [failure]
+    while todo:
+        error = todo.pop()
+        if error is None or id(error) in seen:
+            continue
+        seen.add(id(error))
+        if isinstance(error, AnsibleError) and not error._show_content:
+            return True
+        todo.extend([error.__cause__, error.__context__, getattr(error, "orig_exc", None)])
+    return False
 
 
 def blocks(failure):
@@ -1494,7 +1550,7 @@ def shim():
     """
     if SHIM:
         return SHIM
-    from ansible._internal._errors import _captured
+    from ansible._internal._task import UnifiedTaskResult
     from ansible.module_utils._internal import _traceback
     from ansible.errors import AnsibleConnectionFailure, AnsibleError
     from ansible.module_utils.common.json import Direction, get_module_decoder
@@ -1608,12 +1664,16 @@ def shim():
         # `tmp` and `delete_remote_tmp` are ignored as ansible-core ignores them; `persist_files`
         # and `task_vars` shape the module's upload and interpreter, which the controller owns.
         name = self._task.action if module_name is None else module_name
-        if shipped_as_itself(name):
-            # Copied with its arguments file and run over the link, by ansible-core's own code.
+
+        def over_link():
+            # Copied to the host and run over the link, by ansible-core's own code.
             return original[0](
                 self, module_name, module_args, tmp, task_vars, persist_files,
                 delete_remote_tmp, wrap_async, ignore_unknown_opts,
             )
+
+        if shipped_as_itself(name):
+            return over_link()
         args = plain(self._task.args if module_args is None else module_args)
         # What `_update_module_args` adds: the name the module's own messages call it by.
         args = dict(args, _ansible_module_name=name)
@@ -1631,7 +1691,10 @@ def shim():
             # with the job's first status, and the plugin polls `async_status` as it would the
             # reference's `async_wrapper`.
             fields["job"] = int(self._task.async_val or 0)
-        result = answered(self._connection._ask("module", **fields))
+        reply = self._connection._ask("module", **fields)
+        if reply.get("error") == NOT_CARRIED:
+            return over_link()
+        result = answered(reply)
         if not isinstance(result, dict):
             raise AnsibleError("the controller answered the module %s with %r" % (name, result))
         # As `_parse_returned_data` reads a module's output: what the module wrote as a tagged
@@ -1643,8 +1706,7 @@ def shim():
         if summary is not None:
             result["exception"] = summary
         result = json.loads(json.dumps(result), cls=decoder)
-        _captured.AnsibleModuleCapturedError.normalize_result_exception(result)
-        return result
+        return UnifiedTaskResult.from_module_result_dict(result).as_result_dict(for_round_trip=True)
 
     def make_tmp_path(self, remote_user=None):
         path = answered(self._connection._ask("tmp", action="make", remote_user=remote_user))
@@ -1899,6 +1961,29 @@ def handler_for(action):
     return "ansible.legacy.normal"
 
 
+class ResultInventory:
+    """What an action plugin asks of the inventory (`add_host`, `group_by`): nothing changes here,
+    and the answer is that nothing changed. The controller changes its inventory from the
+    result's `add_host` and `add_group`, and words `changed` from what that did."""
+
+    def add_host(self, host_info):
+        return False
+
+    def add_group(self, host_name, group_info):
+        return False
+
+
+def task_context(task, task_vars):
+    """The `TaskContext` ansible-core 2.22's `TaskExecutor` runs an action plugin in."""
+    from ansible._internal._task import PendingChanges, TaskContext
+
+    context = TaskContext.create(task, task_vars, task_vars.get("inventory_hostname"))
+    # A `functools.cached_property`, so set ahead of its first read.
+    context.inventory_rpc_client = ResultInventory()
+    context.pending_changes = PendingChanges()
+    return context
+
+
 def owned_connection(link, context, task, task_vars, templar, kept=None, options=None):
     """The connection plugin `link` names, made as `TaskExecutor._get_connection` and
     `_set_connection_options` make it: loaded with the play context, its become plugin set when
@@ -1944,8 +2029,11 @@ def owned_connection(link, context, task, task_vars, templar, kept=None, options
     else:
         if kept is not None:
             kept.close()
+        # Loaded under the name the task wrote, as the reference loads it: a deprecated plugin's
+        # warning names it so, which it registers in the task's result.
+        loaded = context.connection if isinstance(context.connection, str) else name
         connection = plugin_loader.connection_loader.get(
-            name, context, new_stdin=None, task_uuid=task._uuid,
+            loaded or name, context, new_stdin=None, task_uuid=task._uuid,
             ansible_playbook_pid=str(os.getppid()),
         )
     if not connection:
@@ -2335,7 +2423,7 @@ def run_action(ident, request):
     in the value. A connection that keeps a process of its own starts it first
     ([`persistent`]), and its socket comes back as `_volant_socket`."""
     from ansible._internal import _display_utils
-    from ansible._internal._errors import _error_utils
+    from ansible._internal._task import UnifiedTaskResult
     from ansible.errors import AnsibleError, AnsibleTaskError
     from ansible.parsing.dataloader import DataLoader
     from ansible.playbook.block import Block
@@ -2360,6 +2448,11 @@ def run_action(ident, request):
     name = request["name"]
     fields = dict(request.get("task") or {})
     written = fields.pop("_volant_action", None) or name
+    # The arguments no managed host gave, trusted as the reference's loader trusts them.
+    args = dict(fields.get("args") or {})
+    for key in fields.pop("_volant_trusted_args", None) or []:
+        args[key] = trusted_as_template(args[key])
+    fields["args"] = args
     # The action is `name`, and the controller has merged its module defaults into the arguments:
     # the task's `module_defaults` are for the modules the plugin picks itself.
     for keyword in ("action", "local_action"):
@@ -2460,16 +2553,20 @@ def run_action(ident, request):
                 if action is None:
                     raise AnsibleError("the handler '%s' was not found" % name)
                 try:
-                    result = action.run(task_vars=task_vars)
+                    with task_context(task, task_vars) as running:
+                        result = action.run(task_vars=task_vars)
+                        registered = running.pending_changes.register_host_variables
                     if isinstance(result, dict):
                         # What `TaskExecutor._execute` fills in on a result that came back, and a
                         # key only this helper may set, which the plugin's own data cannot carry.
                         for key in [key for key in result if str(key).startswith("_volant_")]:
                             del result[key]
-                        if "changed" not in result:
-                            # Marked, for the controller to put `failed` in front of it.
-                            result["_volant_module_end"] = True
-                            result["changed"] = False
+                        if registered:
+                            # What the plugin gave `register_host_variables`, by layer.
+                            result["_volant_host_variables"] = {
+                                layer.name: variables for layer, variables in registered.items()
+                            }
+                        result.setdefault("changed", False)
                         result_compat(result, warning_ctx)
                         if result.get("unreachable") is True and not result.get("failed"):
                             # Returned rather than raised: no error block, and `failed` registered.
@@ -2488,10 +2585,7 @@ def run_action(ident, request):
                             # An error the action put on its result, which `TaskExecutor` words
                             # as the action's (`AnsibleActionCapturedError`) unless the module
                             # captured it.
-                            from ansible._internal._errors import _captured
-
-                            module = getattr(result["exception"], "error_type", None) is \
-                                _captured.AnsibleModuleCapturedError
+                            module = getattr(result["exception"], "is_module", False)
                             # Over a link the controller owns, only a module that raised needs
                             # it: its result has no `msg` of its own.
                             if owned or (module and "msg" not in result):
@@ -2516,7 +2610,9 @@ def run_action(ident, request):
             try:
                 raise AnsibleTaskError(obj=task.get_ds() if task is not None else None) from failure
             except AnsibleTaskError as wrapped:
-                result = _error_utils.result_dict_from_exception(wrapped, accept_result_contribution=True)
+                result = UnifiedTaskResult._create_from_exception(
+                    wrapped, accept_result_contribution=True, source_is_module=False
+                ).as_result_dict()
                 result.setdefault("changed", False)
                 # Raised, so the result never goes through the part of `_execute` that adds `failed`.
                 from ansible.errors import AnsibleActionFail, AnsibleActionSkip
@@ -2548,7 +2644,7 @@ def run_action(ident, request):
         try:
             raise AnsibleError("Task result omitted due to queue send failure.") from unsent
         except AnsibleError as wrapped:
-            result = _error_utils.result_dict_from_exception(wrapped)
+            result = UnifiedTaskResult._create_from_exception(wrapped, source_is_module=False).as_result_dict()
         summary = result.pop("exception", None)
         traceback = getattr(getattr(summary, "event", None), "formatted_traceback", None)
         if traceback:
@@ -2590,6 +2686,27 @@ def write_frame(stream, message):
     stream.flush()
 
 
+# What the controller is told of the secrets registered here: ansible-core's tracker of new ones.
+SECRETS = []
+
+
+def told(request):
+    """Registers the secrets the controller sends with `request`, which this process then masks
+    with as the run does. The tracker starts with the first request, after the version check."""
+    if not SECRETS:
+        try:
+            from ansible.module_utils._internal._secrets import _secret_masker
+        except ImportError:
+            return
+        SECRETS.append(_secret_masker.track_new_secrets())
+    if request.get("secrets"):
+        from ansible.module_utils.secrets import register_secrets
+
+        register_secrets(request["secrets"])
+        # Not new to the controller, which sent them.
+        SECRETS[0].flush()
+
+
 def main():
     # The frames keep the real stdout. Anything else that prints - the plugin loader, a
     # collection imported under it - goes to stderr, which the controller passes through.
@@ -2609,6 +2726,12 @@ def main():
     # with, and the working directory is no file a kept union should depend on.
     sys.path[:] = [entry for entry in sys.path if entry]
     PIPES.update(requests=requests, frames=frames)
+    # SIGUSR1 has ansible-playbook write its stacks to a file and go on: here it changes nothing.
+    # A handler, not SIG_IGN, which a plugin's subprocess would inherit.
+    import signal
+
+    if hasattr(signal, "SIGUSR1"):
+        signal.signal(signal.SIGUSR1, lambda signum, frame: None)
     # Read once, here: the controller refuses an ansible-core outside the series it follows
     # before it asks anything else.
     try:
@@ -2621,6 +2744,7 @@ def main():
         if request is None:
             close_lingering()
             return
+        told(request)
         if "call" in request or "action" in request:
             try:
                 if "action" in request:
@@ -2630,6 +2754,9 @@ def main():
             except Exception as failure:
                 answer = {"error": {"kind": "plugin", "message": str(failure)}}
             answer["id"] = request.get("id")
+            secrets = SECRETS[0].flush() if SECRETS else ()
+            if secrets:
+                answer["secrets"] = sorted(secrets)
             write_frame(frames, answer)
             continue
         try:

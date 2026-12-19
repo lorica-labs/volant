@@ -15,6 +15,7 @@ use crate::compile::Step;
 use crate::executor::coordinator::Progress;
 use crate::playbook::{Deferred, PlayTask, python_repr};
 use crate::template::{Templar, TemplateError};
+use crate::value::TaskResult;
 use crate::vars::{HostVars, VarStore};
 
 use super::item::undefined_name;
@@ -92,7 +93,7 @@ pub(super) fn check_become(
 /// The step of a task whose preparation failed, with a templated `no_log` read first: a failed
 /// task hides its result as a task that ran does. The keyword is rendered with the variables the
 /// host has, and a value that cannot be read, or is no boolean, hides the result. `None` when the
-/// task wrote no such template.
+/// task wrote no such template. `warnings` takes what the reference says of a value it cannot read.
 pub(in crate::executor) fn hide_after_failure(
     step: &Step,
     host: &str,
@@ -100,8 +101,9 @@ pub(in crate::executor) fn hide_after_failure(
     live: &Progress,
     templar: &Templar,
     store: &Mutex<VarStore>,
+    warnings: &mut Vec<String>,
 ) -> Option<Box<Step>> {
-    let raw = step.task.deferred.no_log.as_deref()?;
+    step.task.deferred.no_log.as_ref()?;
     let playbook_dir = store
         .lock()
         .expect("vars lock")
@@ -119,10 +121,39 @@ pub(in crate::executor) fn hide_after_failure(
         &step.origin,
         &playbook_dir,
     );
-    let hidden = boolean_keyword("no_log", raw, &vars, templar).unwrap_or(true);
+    let hidden = no_log_or_warn(&step.task, &vars, templar, warnings);
     let mut copy = step.clone();
-    copy.task.no_log = Some(hidden);
+    copy.task.no_log = hidden;
     Some(Box::new(copy))
+}
+
+/// The task's templated `no_log` under `vars`. One that cannot be read hides, and `warnings` says
+/// so. `None` when the task wrote no template.
+fn no_log_or_warn(
+    task: &PlayTask,
+    vars: &HostVars,
+    templar: &Templar,
+    warnings: &mut Vec<String>,
+) -> Option<bool> {
+    let raw = task.deferred.no_log.as_deref()?;
+    let read = boolean_keyword("no_log", raw, vars, templar);
+    Some(read.unwrap_or_else(|err| {
+        warnings.push(masked_warning(&err.0, task.deferred.origins.get("no_log")));
+        true
+    }))
+}
+
+/// What the reference says of a templated `no_log` it cannot read on the items a `when` left out.
+/// Measured on ansible-core 2.22.1: a skipped task or item warns as one that ran does.
+pub(in crate::executor) fn warn_of_skipped(
+    task: &PlayTask,
+    items: &[super::Item],
+    templar: &Templar,
+    warnings: &mut Vec<String>,
+) {
+    for item in items.iter().filter(|item| item.skipped.is_some()) {
+        no_log_or_warn(task, &item.vars, templar, warnings);
+    }
 }
 
 /// The reference's prefix on the message of a task that dies before it runs.
@@ -132,31 +163,39 @@ fn task_failed(err: TemplateError) -> TemplateError {
 
 /// The `no_log` one item of a loop renders to, when the task's `no_log` is a template: measured on
 /// ansible-core 2.19.12, `no_log: "{{ item == 1 }}"` over `[1, 2]` censors the first item's line
-/// alone. A value that is not a boolean hides the item, as it hides the task.
+/// alone. A value that is not a boolean hides the item, as it hides the task. A task without a
+/// loop has one when its `when` left it out.
 pub(in crate::executor) fn item_no_log(
     task: &PlayTask,
     item: &super::Item,
     templar: &Templar,
 ) -> Option<bool> {
     let raw = task.deferred.no_log.as_deref()?;
-    item.element.as_ref()?;
+    // A task that ran has rendered it already.
+    (item.element.is_some() || item.skipped.is_some()).then_some(())?;
     Some(boolean_keyword("no_log", raw, &item.vars, templar).unwrap_or(true))
 }
 
-/// The `no_log` of a task a `when` left out, when the keyword is a template: what [`resolve`]
-/// decides for a task that runs, over the items the `when` skipped. Measured on ansible-core
-/// 2.19.12: a skipped task, or loop, whose `no_log` renders true prints the censored result.
-pub(in crate::executor) fn skipped_no_log(
+/// Marks `result`, of a task or an item that ended before its keywords were rendered, when the
+/// task's `no_log` is a template: a `when` left it out, or `err` came first. Measured on
+/// ansible-core 2.22.1: the callbacks then read the template as written, which is true whatever
+/// it renders to. Arguments and most keywords come after `no_log`, and their failure shows.
+pub(in crate::executor) fn mark_unread(
     task: &PlayTask,
-    items: &[super::Item],
-    templar: &Templar,
-) -> Option<bool> {
-    let raw = task.deferred.no_log.as_deref()?;
-    Some(
-        items
-            .iter()
-            .any(|item| boolean_keyword("no_log", raw, &item.vars, templar).unwrap_or(true)),
-    )
+    err: Option<&TemplateError>,
+    result: &mut TaskResult,
+) {
+    let read = err.is_some_and(|err| {
+        let keyword = "Error processing keyword '";
+        err.0.contains(super::FINALIZING)
+            || err
+                .0
+                .contains(super::NOTIFY_FAILED.trim_start_matches("Task failed: "))
+            || (err.0.contains(keyword) && !err.0.contains(&format!("{keyword}become")))
+    });
+    if task.deferred.no_log.is_some() && !read {
+        result.0.insert(crate::render::UNREAD.into(), true.into());
+    }
 }
 
 /// Renders the templated keywords of `step` for one host. `items` holds the variables of each loop
@@ -181,7 +220,7 @@ pub(in crate::executor) fn resolve(
     let mut task = step.task.clone();
     let mut out = Resolution::default();
     if let Some(raw) = &waiting.any_errors_fatal {
-        // Validated and not kept: the strategy reads the keyword as written, see
+        // Validated and not kept: the strategy reads the keyword for the whole batch, see
         // [`PlayTask::fails_all`].
         if let Err(err) = boolean_keyword("any_errors_fatal", raw, vars, templar) {
             out.fail(err);
@@ -279,6 +318,10 @@ fn masked_warning(message: &str, origin: Option<&crate::playbook::Origin>) -> St
     let value = message
         .strip_prefix("Error processing keyword 'no_log': ")
         .unwrap_or(message);
+    // Measured on ansible-core 2.22.1: a template that does not render is one event, not two.
+    if !value.ends_with("could not be converted to 'bool'.") {
+        return format!("{HEAD}: {message}\n\n{HEAD}.\n\n<<< caused by >>>\n\n{message}\n{place}");
+    }
     format!(
         "{HEAD}: {message}\n\n{HEAD}.\n\n<<< caused by >>>\n\nError processing keyword \
          'no_log'.\n{place}\n\n<<< caused by >>>\n\n{value}\n{place}"

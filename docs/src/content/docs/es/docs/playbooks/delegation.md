@@ -1,5 +1,5 @@
 ---
-sourceHash: 8c9217026099
+sourceHash: 5c7b7b34ffbb
 title: Delegación, tareas meta y environment
 description: Ejecutar una tarea una sola vez para un lote o en otro host, qué hace cada acción meta, y cómo dan forma a una tarea environment y no_log.
 ---
@@ -51,7 +51,7 @@ Un `delegate_to` escrito a partir del elemento del bucle, como `delegate_to: "{{
 
 ## Tareas meta
 
-`meta` pide algo al motor en lugar de ejecutar un módulo. Se ejecutan aquí todas las acciones que tiene Ansible 2.19, y cada una imprime un banner `TASK [meta]`. Una acción que Ansible no tiene imprime el banner y después falla con `invalid meta action requested: <action>` y un bloque `Origin`, con el código 1, incluso cuando su `when` es falso. Una tarea meta no añade nada al recap: su línea `skipping:` tampoco se cuenta.
+`meta` pide algo al motor en lugar de ejecutar un módulo. Se ejecutan aquí todas las acciones que tiene Ansible 2.22, y cada una imprime un banner `TASK [meta]`. Una acción que Ansible no tiene imprime el banner y después falla con `invalid meta action requested: <action>` y un bloque `Origin`, con el código 1, incluso cuando su `when` es falso. Una tarea meta no añade nada al recap: su línea `skipping:` tampoco se cuenta.
 
 | Acción | Qué hace | De quién cuenta el `when` |
 |---|---|---|
@@ -113,9 +113,9 @@ Los valores pasan a ser lo que `str()` de Python hace de ellos, así que `42` pa
 
 `no_log: true` sustituye la salida de la tarea por la línea censurada que imprime `ansible-playbook`, en todas las líneas que habría mostrado y en todos los niveles de verbosidad. Eso cubre las líneas `ok:` y `changed:`, `fatal:`, `UNREACHABLE!`, la línea de cada elemento de bucle y la salida de `debug`. La etiqueta de un elemento de bucle pasa a ser `(censored due to no_log)`.
 
-El bloque `[ERROR]:` que se imprime encima de un fallo conserva su prefijo, como `Task failed: Action failed:`, y muestra `<error censored due to no log>` en lugar del mensaje. Aquí Volant se diferencia de `ansible-playbook` 2.19.12, que censura solo el motivo de un host inalcanzable e imprime completo el mensaje de una tarea fallida, de modo que un secreto en el mensaje de un `fail` llega al terminal.
+El bloque `[ERROR]:` que se imprime encima de un fallo conserva su prefijo, como `Task failed: Action failed:`, y muestra `<error censored due to no log>` en lugar del mensaje. Aquí Volant se diferencia de `ansible-playbook` 2.22.1, que censura solo el motivo de un host inalcanzable e imprime completo el mensaje de una tarea fallida, de modo que un secreto en el mensaje de un `fail` llega al terminal.
 
-`no_log` puede ser una plantilla. Cada host la renderiza cuando se ejecuta la tarea. En un bucle, cada elemento también la renderiza y se oculta según su propio valor, como en ansible-core.
+`no_log` puede ser una plantilla. Cada host la renderiza cuando se ejecuta la tarea. En un bucle, cada elemento también la renderiza y se oculta según su propio valor, como en ansible-core. Una plantilla también oculta los resultados para los que ansible-core nunca la renderiza, aunque allí valiera false: una tarea o un elemento de bucle que su `when` omite o en el que falla, y las etiquetas de los elementos en las líneas `included:` de un include en bucle. Escribe `no_log: false` para verlos.
 
 El banner de la tarea y su nombre no se ocultan. La variable registrada y el recap conservan el resultado real, así que una tarea posterior todavía puede leerlo.
 

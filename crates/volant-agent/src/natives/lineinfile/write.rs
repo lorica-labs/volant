@@ -72,13 +72,13 @@ pub(super) fn write_changes(
                 ));
             }
             // Checked up front; only a program removed since then gets here. `run_command`'s
-            // answer to the `OSError`, its `cmd` without `_clean_args`' masking.
+            // answer to the `OSError`, its `cmd` the list of words it ran.
             Err(errno) => {
                 let mut fail = message("Error executing command.".into());
                 fail.insert("rc".into(), errno.into());
                 fail.insert("stdout".into(), "".into());
                 fail.insert("stderr".into(), "".into());
-                fail.insert("cmd".into(), argv.join(" ").into());
+                fail.insert("cmd".into(), serde_json::json!(argv));
                 return Err(Stop::Fail(fail));
             }
         }

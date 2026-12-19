@@ -1,0 +1,7 @@
+- name: omitted
+  hosts: all
+  gather_facts: false
+  validate_argspec: "{{ spec | default(omit) }}"
+  tasks:
+    - debug:
+        msg: runs

@@ -102,7 +102,7 @@ fn run(repo: &Repo<'_>, warnings: &mut Vec<String>) -> Result<Map<String, Value>
             git.verify(dest, version)?;
         }
     }
-    git.switch_version(dest, version, repo.shallow)?;
+    git.switch_version(dest, version, repo.shallow, repo.force)?;
     if repo.verify {
         git.verify(dest, version)?;
     }
@@ -233,13 +233,8 @@ impl Git {
         if ran.rc == 0 {
             return Ok(ran);
         }
-        let cmd = std::iter::once(self.path.display().to_string())
-            .chain(args.iter().map(|a| (*a).to_string()))
-            .map(|w| crate::transport::trace::shell_quote(&w))
-            .collect::<Vec<_>>()
-            .join(" ");
         Err(failure(&[
-            ("cmd", cmd.into()),
+            ("cmd", self.words(args).into()),
             ("msg", ran.err.trim_end().into()),
             ("rc", ran.rc.into()),
             ("stderr", ran.err.into()),
@@ -247,9 +242,12 @@ impl Git {
         ]))
     }
 
-    /// The command as a string, the way the module writes the ones it formats itself.
-    fn line(&self, args: &[&str]) -> String {
-        format!("{} {}", self.path.display(), args.join(" "))
+    /// The command as the list of its words, as `run_command` reports a failed one.
+    fn words(&self, args: &[&str]) -> Vec<Value> {
+        std::iter::once(self.path.display().to_string())
+            .chain(args.iter().map(|a| (*a).to_string()))
+            .map(Value::from)
+            .collect()
     }
 
     /// `get_version`: `git rev-parse HEAD`, whatever it returns.
@@ -369,15 +367,14 @@ impl Git {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let ran = self.run(&words, Some(dest));
         if ran.rc != 0 {
-            let cmd: Vec<Value> = std::iter::once(self.path.display().to_string())
-                .chain(args)
-                .map(Value::from)
-                .collect();
             let msg = format!(
                 "Failed to download remote objects and refs: {} {}",
                 ran.out, ran.err
             );
-            return Err(failure(&[("cmd", cmd.into()), ("msg", msg.into())]));
+            return Err(failure(&[
+                ("cmd", self.words(&words).into()),
+                ("msg", msg.into()),
+            ]));
         }
         Ok(())
     }

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The settings that change how a run behaves rather than how it connects or prints:
 //! `task_timeout`, `inject_facts_as_vars`, `any_errors_fatal`, `error_on_missing_handler`,
-//! `host_pattern_mismatch`, `retry_files_enabled`, `retry_files_save_path` and
-//! `inventory_unparsed_warning`.
+//! `host_pattern_mismatch`, `retry_files_enabled`, `retry_files_save_path`,
+//! `inventory_unparsed_warning`, `worker_session_isolation` and the `jsonfile` cache's
+//! `persist_metadata`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -30,6 +31,8 @@ pub struct Run {
     pub task_timeout: u64,
     /// `[defaults] inject_facts_as_vars`: whether gathered facts also answer as `ansible_<name>`.
     pub inject_facts: bool,
+    /// Whether `inject_facts` is the default, which no file or variable set.
+    pub inject_facts_default: bool,
     /// `[defaults] any_errors_fatal`: the default of the play keyword.
     pub any_errors_fatal: bool,
     /// `[defaults] error_on_missing_handler`: whether a `notify` naming no handler fails the task.
@@ -42,10 +45,22 @@ pub struct Run {
     pub retry_path: Option<PathBuf>,
     /// `[inventory] inventory_unparsed_warning`: warn when no source parsed.
     pub unparsed_warning: bool,
+    /// `[jsonfile_cache] persist_metadata`: whether the `jsonfile` fact cache keeps each value's
+    /// tags, under a file name that carries the schema; without them it holds the plain facts.
+    pub cache_metadata: bool,
+    /// `[defaults] worker_session_isolation`: whether a command runs in a session of its own,
+    /// with no access to the controller's terminal. `ansible_worker_session_isolation` overrides it.
+    pub session_isolation: bool,
+    /// Where `stdout_callback` was set, as a deprecation's `Origin:` names it, and the text it
+    /// quotes below: `<Config env: ANSIBLE_STDOUT_CALLBACK>` and the value, or the file and key.
+    pub stdout_origin: Option<(String, Option<String>)>,
     /// `[defaults] collections_on_ansible_version_mismatch` is `error`: a collection whose
     /// `requires_ansible` excludes this release hides its roles. The Python helper reads the
     /// setting itself for modules.
     pub collections_mismatch_error: bool,
+    /// The same setting is `ignore`: ansible-galaxy installs a collection whatever its
+    /// `requires_ansible` says.
+    pub collections_mismatch_ignore: bool,
     /// The `ansible.cfg` keys the file sets, by section.
     ini_keys: BTreeSet<(String, String)>,
     /// The deprecations of the settings the file or the environment sets.
@@ -57,13 +72,18 @@ impl Default for Run {
         Self {
             task_timeout: 0,
             inject_facts: true,
+            inject_facts_default: true,
             any_errors_fatal: false,
             error_on_missing_handler: true,
             host_pattern_mismatch: Mismatch::Warning,
             retry_files: false,
             retry_path: None,
             unparsed_warning: true,
+            cache_metadata: true,
+            session_isolation: true,
+            stdout_origin: None,
             collections_mismatch_error: false,
+            collections_mismatch_ignore: false,
             ini_keys: BTreeSet::new(),
             deprecated: Vec::new(),
         }
@@ -109,6 +129,7 @@ impl Run {
             ("defaults", "task_timeout") => self.set_timeout(value, origin)?,
             ("defaults", "inject_facts_as_vars") => {
                 self.inject_facts = boolean("INJECT_FACTS_AS_VARS", origin, value)?;
+                self.inject_facts_default = false;
             }
             ("defaults", "any_errors_fatal") => {
                 self.any_errors_fatal = boolean("ANY_ERRORS_FATAL", origin, value)?;
@@ -123,11 +144,22 @@ impl Run {
                 self.retry_files = boolean("RETRY_FILES_ENABLED", origin, value)?;
             }
             ("defaults", "retry_files_save_path") => self.set_path(value, base),
+            ("defaults", "stdout_callback") => {
+                let origin = format!("{origin} (section 'defaults' option 'stdout_callback')");
+                self.stdout_origin = Some((origin, None));
+            }
             ("defaults", "collections_on_ansible_version_mismatch") => {
                 self.collections_mismatch_error = value.trim() == "error";
+                self.collections_mismatch_ignore = value.trim() == "ignore";
             }
             ("inventory", "inventory_unparsed_warning") => {
                 self.unparsed_warning = boolean("INVENTORY_UNPARSED_WARNING", origin, value)?;
+            }
+            ("jsonfile_cache", "persist_metadata") => {
+                self.cache_metadata = boolean("persist_metadata", origin, value)?;
+            }
+            ("defaults", "worker_session_isolation") => {
+                self.session_isolation = boolean("WORKER_SESSION_ISOLATION", origin, value)?;
             }
             _ => {}
         }
@@ -184,13 +216,31 @@ impl Run {
                 "INVENTORY_UNPARSED_WARNING",
                 &mut self.unparsed_warning,
             ),
+            (
+                "ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA",
+                "persist_metadata",
+                &mut self.cache_metadata,
+            ),
+            (
+                "ANSIBLE_WORKER_SESSION_ISOLATION",
+                "WORKER_SESSION_ISOLATION",
+                &mut self.session_isolation,
+            ),
         ] {
             if let Some((value, origin)) = var(name) {
                 *flag = boolean(setting, &origin, &value)?;
             }
         }
+        if var("ANSIBLE_INJECT_FACT_VARS").is_some() {
+            self.inject_facts_default = false;
+        }
         if let Some((value, _)) = var("ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH") {
             self.collections_mismatch_error = value.trim() == "error";
+            self.collections_mismatch_ignore = value.trim() == "ignore";
+        }
+        if let Ok(value) = std::env::var("ANSIBLE_STDOUT_CALLBACK") {
+            let origin = "<Config env: ANSIBLE_STDOUT_CALLBACK>".to_string();
+            self.stdout_origin = Some((origin, Some(value)));
         }
         if let Some((value, origin)) = var("ANSIBLE_HOST_PATTERN_MISMATCH") {
             self.host_pattern_mismatch = mismatch(&value, &origin)?;
@@ -198,6 +248,7 @@ impl Run {
         if let Ok(value) = std::env::var("ANSIBLE_RETRY_FILES_SAVE_PATH") {
             self.set_path(&value, &std::env::current_dir().unwrap_or_default());
         }
+        crate::template::set_facts_deprecated(self.inject_facts && self.inject_facts_default);
         *CURRENT.write().expect("run settings lock") = Some(self.clone());
         Ok(())
     }

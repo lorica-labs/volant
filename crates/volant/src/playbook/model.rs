@@ -63,6 +63,7 @@ pub struct Play {
     /// and everything a play reads from disk - its `vars_files`, its `group_vars/`, its roles -
     /// is looked for beside the file it came from.
     pub dir: PathBuf,
+    pub validate_argspec: Option<super::AskedSpec>,
     /// Where the play was written, which `task path:` names for the `Gathering Facts` task.
     pub origin: Option<Origin>,
     /// `become`, unset when the play says nothing: a task and the host variables both get to
@@ -148,17 +149,17 @@ pub enum TaskOrBlock {
     Block(Block),
 }
 
-/// A block: three task lists and the keywords its tasks inherit.
+/// A block: three task lists, the keywords its tasks inherit, and where it is written.
 ///
-/// `keywords` is a [`PlayTask`] with an empty `module`, because a block carries a subset of the
-/// task keywords and reading them twice is how the two would drift apart. Nothing runs it; the
-/// compiler merges it into every task underneath.
+/// `keywords` is a [`PlayTask`] with an empty `module`: a block carries a subset of the task
+/// keywords, and reading them twice would let them drift. The compiler merges it into every task.
 #[derive(Debug, Clone)]
 pub struct Block {
     pub body: Vec<TaskOrBlock>,
     pub rescue: Vec<TaskOrBlock>,
     pub always: Vec<TaskOrBlock>,
     pub keywords: PlayTask,
+    pub origin: Option<Origin>,
 }
 
 impl Default for PlayTask {
@@ -189,8 +190,7 @@ pub struct PlayTask {
     /// task of a role lists as `role : name` while an unnamed one lists as its module alone,
     /// with no role prefix - and the banner prefixes both.
     pub named: bool,
-    /// The play's own `Gathering Facts`: its error block shows no origin, as the reference's task
-    /// built from no source line shows none, while `-vv` still prints the play's `task path:`.
+    /// A `Gathering Facts` or an argument check of the play: its error block shows no origin.
     pub implicit: bool,
     pub module: String,
     pub args: Map<String, Value>,
@@ -242,7 +242,7 @@ pub struct PlayTask {
     pub loop_pause: Option<Value>,
     /// `loop_control.break_when`: the loop ends after the first item for which all hold.
     pub break_when: Vec<String>,
-    pub register: Option<String>,
+    pub register: super::Register,
     pub changed_when: Vec<String>,
     pub failed_when: Vec<String>,
     pub r#become: Option<bool>,
@@ -378,7 +378,7 @@ impl PlayTask {
             loop_allitems: None,
             loop_pause: None,
             break_when: Vec::new(),
-            register: None,
+            register: super::Register::Nothing,
             changed_when: Vec::new(),
             failed_when: Vec::new(),
             r#become: None,
@@ -479,18 +479,18 @@ impl PlayTask {
             || self.pauses()
             || self.adds_host()
             || self.fails_all()
+            || self.deferred.any_errors_fatal.is_some()
             || self.meta_once()
     }
 
     /// Whether a failure of this task on one host fails the whole batch. A barrier too: the
     /// hosts meet in front of it and learn together how it ended.
     ///
-    /// A template counts as true whatever it renders to. Measured on ansible-core 2.19.12: the
-    /// linear strategy reads the keyword before it is rendered, so `any_errors_fatal: "{{ x }}"`
-    /// takes the batch down with it for a false `x` too, and the task's own host then renders the
-    /// value and fails on one that is not a boolean.
+    /// A template counts as true until the coordinator has read it for the batch, see
+    /// `Rendering::settle_fatal`.
     pub fn fails_all(&self) -> bool {
-        self.any_errors_fatal == Some(true) || self.deferred.any_errors_fatal.is_some()
+        self.any_errors_fatal
+            .unwrap_or(self.deferred.any_errors_fatal.is_some())
     }
 
     /// Whether an unreachable host stays in the play after this task.

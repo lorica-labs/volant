@@ -1,5 +1,5 @@
 ---
-sourceHash: 503ed3289274
+sourceHash: "170866426139"
 title: 命令行
 description: Volant 接受的每个命令和选项，按作用分组，以及它暂时还没有的 ansible-playbook 选项。
 ---
@@ -184,7 +184,7 @@ volant --version
 </Option>
 
 <Option name="-v" id="verbose">
-  对成功的 task 也显示模块结果。可以重复使用，就像 Ansible 的 `-vvv`。结果中的 `invocation` 键（模块收到的参数）只有从 `-vvv` 起才会出现。在 `-vvvv` 下，运行还会打印它收到的每个选项、它加载的插件，以及它运行的 `ssh` 命令。
+  对成功的 task 也显示模块结果。可以重复使用，就像 Ansible 的 `-vvv`。只有在 [`inject_invocation`](/zh-cn/docs/reference/configuration/#defaults-inject-invocation) 下，结果才带 `invocation` 键（模块收到的参数），并从 `-vvv` 起显示它，与 ansible-core 2.22 相同。在 `-vvvv` 下，运行还会打印它收到的每个选项、它加载的插件，以及它运行的 `ssh` 命令。
 </Option>
 
 <Option name="--no-color" config="[defaults] nocolor" env="ANSIBLE_NOCOLOR">
@@ -208,7 +208,7 @@ volant --version
 Volant 读取上面提到的 `ANSIBLE_*` 变量，以及它自己的几个变量。
 
 <Option name="VOLANT_PYTHON" arg="PATH">
-  控制节点用来构建模块 payload 的 Python 解释器。它需要 ansible-core 2.19：如果是其他系列，运行会在第一个任务之前停止。设置后，Volant 只使用它，不安装任何东西。完整的顺序见[运行使用哪个解释器](/zh-cn/docs/reference/runtime/#运行使用哪个解释器)。
+  控制节点用来构建模块 payload 的 Python 解释器。它需要 ansible-core 2.22：如果是其他系列，运行会在第一个任务之前停止。设置后，Volant 只使用它，不安装任何东西。完整的顺序见[运行使用哪个解释器](/zh-cn/docs/reference/runtime/#运行使用哪个解释器)。
 </Option>
 
 <Option name="VOLANT_RUNTIME" arg="auto|managed|system" config="[volant] runtime">

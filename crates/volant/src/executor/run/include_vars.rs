@@ -99,6 +99,18 @@ fn raise(text: &str) -> TaskResult {
     raised(&format!("Task failed: {text}"), Vec::new())
 }
 
+/// An exception the action raised about one of the task's values: the error block prints the
+/// text a second time as the cause, at the value, when the playbook placed it.
+fn raise_at(text: &str, at: Option<&crate::playbook::Origin>) -> TaskResult {
+    match at {
+        Some(at) => raised(
+            &format!("Task failed: {text}"),
+            vec![crate::render::cause(text, Some(at), None)],
+        ),
+        None => raise(text),
+    }
+}
+
 /// An exception the action raised from inside another one: the error block prints the text a
 /// second time as the cause, and names the file it is about when there is one.
 fn chained(text: &str, file: Option<String>) -> TaskResult {
@@ -144,13 +156,23 @@ pub(super) fn run_include_vars(item: &Item, step: &Step, store: &Mutex<VarStore>
     let args = &item.args;
     let known = |k: &str| DIR_OPTIONS.contains(&k) || FILE_OPTIONS.contains(&k);
     // The reference names the first bad one in name order, not in the order written.
+    let origins = &step.task.value_origins;
     if let Some(key) = args.keys().filter(|k| !known(k)).min() {
-        return raise(&format!("{key} is not a valid option in include_vars"));
+        return raise_at(
+            &format!("{key} is not a valid option in include_vars"),
+            origins.get(&format!("args.{key}:key")),
+        );
     }
     let wants_dir = DIR_OPTIONS.iter().any(|k| args.contains_key(*k));
     let wants_file = args.contains_key("file") || args.contains_key("_raw_params");
     if wants_dir && wants_file {
         return raise("You are mixing file only and dir only arguments, these are incompatible");
+    }
+    if args.get("extensions").is_some_and(|v| !v.is_array()) {
+        return raise_at(
+            "The 'extensions' option must be a list.",
+            origins.get("args.extensions"),
+        );
     }
     let truthy = |key: &str| args.get(key).filter(|v| !python_falsy(v));
     let outcome = match truthy("dir") {
@@ -279,11 +301,6 @@ fn failed(failure: Returned) -> TaskResult {
     body.insert("ansible_included_var_files".into(), json!(failure.files));
     body.insert("changed".into(), json!(false));
     body.insert("message".into(), json!(failure.message));
-    // The sentence of a task that died rather than failed, as the reference words it.
-    body.insert(
-        "msg".into(),
-        json!("Task failed: Action failed: Unknown error."),
-    );
     body.insert("failed".into(), json!(true));
     if !failure.warnings.is_empty() {
         body.insert("warnings".into(), json!(failure.warnings));
@@ -305,9 +322,7 @@ fn read_file(item: &Item, step: &Step, store: &Mutex<VarStore>) -> Result<Read, 
         .map(|text| text.trim_end_matches('\n'))
         .filter(|text| !text.is_empty());
     let Some(name) = named else {
-        let mut failure = Returned::of(
-            "Could not find file on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option",
-        );
+        let mut failure = Returned::of("Could not find file on the Ansible Controller.");
         failure.warnings = vec!["Invalid request to find a file that matches a \"null\" value"];
         return Err(Done::Returned(Box::new(failure)));
     };
@@ -328,7 +343,7 @@ fn read_file(item: &Item, step: &Step, store: &Mutex<VarStore>) -> Result<Read, 
         // tab-indented line, and `msg` carries the sentence a task that died rather than failed
         // gets.
         return Err(Done::Returned(Box::new(Returned::of(format!(
-            "Could not find or access '{name}'\nSearched in:\n{} on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option",
+            "Could not find or access '{name}'\nSearched in:\n{} on the Ansible Controller.",
             searched
                 .iter()
                 .map(|p| format!("\t{}", p.display()))
@@ -343,7 +358,10 @@ fn read_file(item: &Item, step: &Step, store: &Mutex<VarStore>) -> Result<Read, 
         Value::Object(map) => map,
         Value::Null => Arc::new(Map::new()),
         _ => {
-            let mut failure = Returned::of(format!("{shown} must be stored as a dictionary/hash"));
+            let mut failure = Returned::of(format!(
+                "{} must be stored as a dictionary/hash",
+                python_repr(&Value::from(shown.as_str()))
+            ));
             failure.encrypted = document.encrypted;
             return Err(Done::Returned(Box::new(failure)));
         }
@@ -370,25 +388,13 @@ fn read_file(item: &Item, step: &Step, store: &Mutex<VarStore>) -> Result<Read, 
 fn read_directory(dir: &Value, item: &Item, step: &Step) -> Result<Read, Done> {
     let args = &item.args;
     let fail = |text: &str| Done::Raised(raise(text));
+    let origins = &step.task.value_origins;
+    // A value that is no list was refused before the directory was looked at.
     let extensions = match args.get("extensions") {
-        None => ["yaml", "yml", "json"].map(Value::from).to_vec(),
-        // The reference turns a string into the list of its characters.
-        Some(Value::String(text)) => text.chars().map(|c| Value::from(c.to_string())).collect(),
         Some(Value::Array(list)) => Arc::unwrap_or_clone(list.clone()),
-        Some(_) => {
-            return Err(fail(
-                "Invalid type for \"extensions\" option, it must be a list",
-            ));
-        }
+        _ => ["yaml", "yml", "json"].map(Value::from).to_vec(),
     };
     let present = |key: &str| args.get(key).filter(|v| !python_falsy(v));
-    let ignore = match present("ignore_files") {
-        None => Ok(Vec::new()),
-        Some(Value::String(text)) => Ok(text.split_whitespace().map(str::to_string).collect()),
-        Some(Value::Object(map)) => Ok(map.keys().cloned().collect()),
-        Some(Value::Array(list)) => Ok(list.iter().map(py_str).collect()),
-        Some(other) => Err(format!("'{}' object is not iterable", python_type(other))),
-    };
     let pattern = present("files_matching").map(py_str);
     // The depth is first compared with a level once the directory is being read.
     let depth = match present("depth") {
@@ -405,8 +411,23 @@ fn read_directory(dir: &Value, item: &Item, step: &Step) -> Result<Read, Done> {
         Some(role) => role_directory(role, dir),
         None => join_path(&step.origin.file_dir.to_string_lossy(), dir),
     };
-    let scan = Scan::new(pattern.as_deref(), ignore, extensions, unknown_ok)
-        .map_err(|text| fail(&text))?;
+    // `files_matching` is compiled before `ignore_files` is looked at.
+    let scan = Scan::new(pattern.as_deref(), extensions, unknown_ok).map_err(|text| fail(&text))?;
+    let ignore = match present("ignore_files") {
+        None => Vec::new(),
+        Some(Value::String(text)) => {
+            crate::playbook::deprecate_ignore_string(origins.get("args.ignore_files"));
+            text.split_whitespace().map(str::to_string).collect()
+        }
+        Some(Value::Array(list)) => list.iter().map(py_str).collect(),
+        Some(_) => {
+            return Err(Done::Raised(raise_at(
+                "The 'ignore_files' option must be a list.",
+                origins.get("args.ignore_files"),
+            )));
+        }
+    };
+    let scan = scan.ignoring(ignore);
     let path = Path::new(&top);
     if !path.exists() {
         return Err(Done::Returned(Box::new(Returned::of(format!(
@@ -439,9 +460,12 @@ fn read_directory(dir: &Value, item: &Item, step: &Step) -> Result<Read, Done> {
             warnings: Vec::new(),
         }))),
         Err(Failure::Raised { text, chain }) => Err(Done::Raised(match chain {
-            Chain::Alone => raise(&text),
             Chain::Cause => chained(&text, None),
             Chain::CauseAt(path) => chained(&text, Some(path)),
+            Chain::Pattern(index) => match origins.get(&format!("args.ignore_files.{index}")) {
+                Some(at) => raise_at(&text, Some(at)),
+                None => chained(&text, None),
+            },
         })),
     }
 }

@@ -40,5 +40,5 @@ jobs:
         with:
           tool: just,uv
       - name: Install the reference ansible-core
-        run: uv tool install ansible-core==2.19.12
+        run: uv tool install ansible-core==2.22.1
       - run: just yaml-corpus

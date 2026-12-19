@@ -1,5 +1,4 @@
 {
-  "_ansible_no_log": false,
   "action": "community.general.ini_file",
   "changed": true,
   "diff": {

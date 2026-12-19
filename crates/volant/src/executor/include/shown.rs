@@ -4,7 +4,9 @@
 use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 
+use crate::compile::IncludeKind;
 use crate::playbook::PlayTask;
+use crate::render::UNLOADED_KEY;
 use crate::stats::Outcome;
 
 /// One item of an include statement that has a line to show: a `when` left it out, or resolving
@@ -21,6 +23,9 @@ pub(in crate::executor) struct Shown {
     /// A file that could not be loaded: the reference prints its reason in an `[ERROR]` block,
     /// and in a loop prints no line of its own for the item.
     pub(super) load_failed: bool,
+    /// Whether that block is printed behind the `included:` line of an earlier item, see
+    /// [`super::IncludeGroup::refused`].
+    pub(super) late: bool,
     /// The statement's `ignore_errors` as `prepare` rendered it for this item, when it is a
     /// template; `None` reads the keyword as written.
     pub(super) ignored: Option<bool>,
@@ -64,6 +69,37 @@ pub(super) fn loop_keys(
     }
 }
 
+/// The label of an `included:` line. Measured on ansible-core 2.22.1: in a loop `no_log` hides
+/// every item's, a template whatever it renders to, and an include with no loop whose `no_log` is
+/// true shows the same label. A label Python holds false, as the items `0` and `""` are, is left
+/// out of the line.
+pub(super) fn included_label(
+    task: &PlayTask,
+    label: Option<String>,
+    item: &crate::executor::prepare::Item,
+    templar: &crate::template::Templar,
+) -> Option<String> {
+    let hidden = match label {
+        Some(_) => crate::executor::report::hides_whole(task),
+        None => task.censors(),
+    };
+    if hidden {
+        return Some(crate::render::CENSORED_ITEM.into());
+    }
+    label.filter(|label| {
+        // The text of a label no longer says whether it was the number `0` or the string.
+        let written = match &task.loop_label {
+            Some(template) if ["0", "0.0", "False", "[]", "{}"].contains(&label.as_str()) => {
+                templar.render(template, &item.vars).ok()
+            }
+            Some(_) => return !label.is_empty(),
+            None => None,
+        };
+        let value = written.filter(|value| !value.is_null());
+        (value.as_ref().or(item.element.as_ref())).is_none_or(crate::template::truthy)
+    })
+}
+
 /// The `[ERROR]` block of one item's line, when it has one.
 pub(super) fn item_error(
     item: &Shown,
@@ -71,7 +107,7 @@ pub(super) fn item_error(
     censored: bool,
 ) -> Option<crate::render::ErrorBlock> {
     if item.load_failed {
-        return Some(load_error(&item.result));
+        return (!item.late).then(|| load_error(&item.result));
     }
     let placed = [crate::render::CHAIN_KEY, crate::render::ERROR_KEY]
         .iter()
@@ -84,43 +120,121 @@ pub(super) fn item_error(
 /// no `ansible_failed_task`.
 pub(in crate::executor) const NO_FAILED_VARS: &str = "_volant_no_failed_vars";
 
-/// Measured on ansible-core 2.19.12: a module of a collection that does not support this release
-/// fails the include with the sentence, then a chain that repeats it and ends at the module's
-/// place in the file.
-pub(super) fn chain_unsupported(err: &anyhow::Error, body: &mut Map<String, Value>) {
-    if let Some(u) = err.downcast_ref::<crate::preflight::Unsupported>() {
-        body.insert(crate::render::ERROR_KEY.into(), u.why.clone().into());
-        let causes = vec![
-            crate::render::lead(&u.why),
-            crate::render::cause(&u.why, u.origin.as_ref(), None),
-        ];
-        body.insert(crate::render::CHAIN_KEY.into(), causes.into());
-    }
+/// Whether resolving an include failed to load its file or its role.
+pub(super) fn not_loaded(result: &TaskResult) -> bool {
+    result.0.contains_key(UNLOADED_KEY)
 }
 
-/// The `[ERROR]` block of a file an include could not load: its reason, and no place.
-fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
+/// The `[ERROR]` block of a file or a role an include could not load: its message at the place it
+/// has, or behind it the help of a file that is not there. On the run's own output, measured on
+/// ansible-core 2.22.1.
+pub(super) fn load_error(result: &TaskResult) -> crate::render::ErrorBlock {
     if [crate::render::CHAIN_KEY, crate::render::AT_KEY]
         .iter()
         .any(|key| result.0.contains_key(*key))
     {
-        return crate::render::ErrorBlock {
-            on_stderr: true,
-            ..crate::render::ErrorBlock::of(result, None, false)
-        };
+        return crate::render::ErrorBlock::of(result, None, false);
     }
+    let text = |key: &str| result.0.get(key).and_then(Value::as_str);
+    let msg = text("msg").unwrap_or_default();
     crate::render::ErrorBlock {
-        message: result
-            .0
-            .get("reason")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
+        message: match text(UNLOADED_KEY).unwrap_or_default() {
+            "" => msg.to_string(),
+            help => format!("{msg} {help}"),
+        },
         origin: None,
         unknown: None,
         causes: Vec::new(),
         lead: None,
         help: None,
-        on_stderr: true,
+        on_stderr: false,
     }
+}
+
+/// What ends the run when an `include_role` with `rescuable: false` cannot load its role, as the
+/// text behind `[ERROR]: `. Measured on ansible-core 2.22.1: a role that is not there is the cause
+/// of `Could not include role.`, any other failure stands alone.
+pub(super) fn fatal_text(result: &TaskResult, no_role: bool) -> String {
+    let mut block = load_error(result);
+    if no_role {
+        let cause = crate::render::Cause {
+            msg: block.message.clone(),
+            origin: block.origin.take(),
+            help: None,
+        };
+        block.message = format!("Could not include role: {}", block.message);
+        block.lead = Some("Could not include role.".into());
+        block.causes = vec![cause];
+    }
+    let text = crate::render::block_text(&block);
+    let text = text.trim_start_matches("[ERROR]: ");
+    if text.contains('\n') {
+        format!("{text}\n")
+    } else {
+        text.to_string()
+    }
+}
+
+/// Whether an include whose file or role cannot be loaded ends the run rather than fail the
+/// host: an `include_role` with `rescuable: false`.
+pub(super) fn stops_the_run(kind: IncludeKind, args: &Map<String, Value>) -> bool {
+    matches!(kind, IncludeKind::Role)
+        && !crate::compile::role_flag(args, "rescuable", true).unwrap_or(true)
+}
+
+/// The failed result of an include whose file is there and cannot be used, placed at the file's
+/// start when it holds no list of tasks.
+pub(super) fn unloaded(err: anyhow::Error) -> TaskResult {
+    let err = crate::playbook::imported_refusal(err);
+    let msg = match err.downcast_ref::<crate::stats::Refusal>() {
+        Some(refused) => load_reason(&refused.message),
+        None => load_reason(&format!("{err:#}")),
+    };
+    let mut body = Map::new();
+    body.insert("changed".into(), json!(false));
+    body.insert("msg".into(), json!(msg));
+    body.insert(UNLOADED_KEY.into(), "".into());
+    // The message once, at its place in the file: measured on ansible-core 2.22.1, a module of a
+    // collection that does not support this release reads as any other refusal does.
+    let placed = match err.downcast_ref::<crate::preflight::Unsupported>() {
+        Some(u) => Some((&u.why, u.origin.as_ref())),
+        None => (err.downcast_ref::<crate::playbook::Located>())
+            .map(|at| (&at.message, Some(&at.origin))),
+    };
+    if let Some((message, origin)) = placed {
+        body.insert(crate::render::ERROR_KEY.into(), json!(message));
+        let place = crate::render::cause(message, origin, None);
+        body.insert(crate::render::AT_KEY.into(), place);
+    }
+    TaskResult(body)
+}
+
+/// Why a file an include brings in could not be loaded. A file it imports that is not there is
+/// named once more in front, as the reference's loader wraps it: measured on ansible-core 2.19.12,
+/// `Could not find or access '<path>' on the Ansible Controller: Unable to retrieve file
+/// contents.` and the rest.
+fn load_reason(text: &str) -> String {
+    let text = text.trim_end();
+    let missing = text
+        .strip_prefix("Unable to retrieve file contents.\nCould not find or access '")
+        .and_then(|rest| rest.split_once("' on the Ansible Controller."));
+    match missing {
+        Some((path, _)) => {
+            format!("Could not find or access '{path}' on the Ansible Controller: {text}")
+        }
+        None => text.to_string(),
+    }
+}
+
+/// Whether a loop's result is hidden. When it is, the result says which items hide by their own
+/// `no_log`: `UNREAD` is false on one whose template renders to true.
+pub(super) fn hide_items(task: &PlayTask, shown: &[Shown], aggregate: &mut TaskResult) -> bool {
+    let hidden = crate::executor::report::hides_whole(task);
+    if hidden {
+        let hides = |s: &Shown| s.result.0.get(crate::render::UNREAD) == Some(&Value::Bool(false));
+        let own = shown.iter().map(|s| json!(task.censors() || hides(s)));
+        let own = Value::Array(own.collect::<Vec<_>>().into());
+        aggregate.0.insert(crate::render::HIDDEN_ITEMS.into(), own);
+    }
+    hidden
 }

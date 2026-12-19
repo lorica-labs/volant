@@ -244,6 +244,25 @@ pub(super) fn start(
         Err(msg) => return super::copy::failing(msg),
     };
     crate::python::crossing::args_in(&mut forwarded);
+    // An argument no managed host gave is the play's, trusted as a template as the reference's
+    // loader trusts it: `debug`'s `var` reads it as an expression. One that still holds template
+    // syntax once rendered stays data, so nothing is rendered twice.
+    let authored = |value: &Value| match value {
+        Value::String(text) => !crate::template::Templar::is_template(text),
+        _ => false,
+    };
+    let trusted: Vec<&String> = forwarded
+        .iter()
+        .filter(|(name, value)| {
+            !ctx.args_untrusted.contains(*name)
+                && match value {
+                    Value::Array(items) => items.iter().all(authored),
+                    one => authored(one),
+                }
+        })
+        .map(|(name, _)| name)
+        .collect();
+    task.insert("_volant_trusted_args".into(), json!(trusted));
     task.insert("args".into(), Value::from(forwarded));
     if let Some(environment) = ctx.environment.filter(|e| !e.is_empty()) {
         task.insert("environment".into(), json!(environment));

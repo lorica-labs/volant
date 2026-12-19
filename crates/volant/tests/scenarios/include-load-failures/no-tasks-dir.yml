@@ -1,0 +1,10 @@
+- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - block:
+        - include_role: {name: notasks, tasks_from: nope}
+      rescue:
+        - debug: msg="{{ ansible_failed_result.msg }}"
+    - include_role: {name: notasks}
+    - debug: var=x

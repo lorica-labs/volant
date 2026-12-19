@@ -1,0 +1,11 @@
+# `register` as a mapping, ansible-core 2.21: each name takes an expression, which reads the task
+# from `_task`. What the conditions read of it, and what an expression that fails does.
+stderr: true
+runs:
+  - args: [-i, inv.ini, values.yml]
+  - args: [-i, inv.ini, conditions.yml]
+  - args: [-i, inv.ini, fails.yml]
+  - args: [-i, inv.ini, unignored.yml]
+  - args: [-i, inv.ini, name.yml]
+  - args: [-i, inv.ini, list.yml]
+  - args: [-i, inv.ini, loop-conditions.yml]

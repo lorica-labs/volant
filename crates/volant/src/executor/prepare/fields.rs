@@ -72,12 +72,21 @@ pub(super) fn render_fields(
         // A conditional that cannot be evaluated yields to a kept loop error, as there.
         let (held, read) = if condition.starts_with(crate::playbook::NOT_A_CONDITION) {
             let sentence = crate::playbook::MUST_BE_STRINGS;
-            (Err(TemplateError(sentence.into())), false)
+            (
+                Err(TemplateError(sentence.into())),
+                crate::template::Reads::default(),
+            )
         } else {
-            crate::template::watch_play_hosts(|| templar.condition(condition, vars))
+            crate::template::watch_reads(|| templar.condition(condition, vars))
         };
-        if read && condition.contains("play_hosts") {
+        if read.play_hosts() && condition.contains("play_hosts") {
             crate::playbook::deprecate_play_hosts(task.value_origins.get("when"));
+        }
+        if read.injected_fact() {
+            crate::playbook::deprecate_injected_fact(task.value_origins.get("when"));
+        }
+        if read.vars() {
+            crate::playbook::deprecate_vars(task.value_origins.get("when"));
         }
         // Measured on ansible-core 2.19.12: a condition that is one template is rendered first,
         // and deprecated when it renders to anything but an expression.
@@ -108,7 +117,9 @@ pub(super) fn render_fields(
                 "false_condition".into(),
                 super::item::false_condition(condition),
             );
-            skipped = Some(TaskResult(r));
+            let mut r = TaskResult(r);
+            super::mark_unread(task, None, &mut r);
+            skipped = Some(r);
             break;
         }
     }
@@ -295,10 +306,6 @@ fn render_written(
     raw: &Map<String, Value>,
     vars: &HostVars,
 ) -> Result<RenderedArgs, TemplateError> {
-    if short_name(&task.module) != "set_fact" {
-        let (map, untrusted) = templar.render_map_tainted(raw, vars)?;
-        return Ok((map, untrusted, crate::tags::TagMap::new()));
-    }
     let origin_of = |key: &str| {
         let at = task.value_origins.get(&format!("args.{key}"))?;
         let number = |n: usize| u32::try_from(n).unwrap_or(0);
@@ -308,6 +315,10 @@ fn render_written(
             number(at.col),
         ))
     };
+    if short_name(&task.module) != "set_fact" {
+        let (map, untrusted) = templar.render_map_placed(raw, vars, &origin_of)?;
+        return Ok((map, untrusted, crate::tags::TagMap::new()));
+    }
     templar.render_map_tagged(raw, vars, &origin_of)
 }
 
@@ -336,20 +347,8 @@ fn render_args(
     };
     let finalizing = |err| finalizing(task, err);
     let (rendered, read) =
-        crate::template::watch_play_hosts(|| render_written(task, templar, &raw, vars));
-    // Placed at each argument that names it: one read through another variable is not placed.
-    if read {
-        for (key, value) in raw.iter() {
-            if value
-                .as_str()
-                .is_some_and(|text| text.contains("play_hosts"))
-            {
-                crate::playbook::deprecate_play_hosts(
-                    task.value_origins.get(&format!("args.{key}")),
-                );
-            }
-        }
-    }
+        crate::template::watch_reads(|| render_written(task, templar, &raw, vars));
+    crate::playbook::deprecate_arg_reads(task, &raw, read);
     warn_embedded(task, &raw);
     let (mut map, mut untrusted, mut tags) = rendered.map_err(finalizing)?;
     // The splats lie under the arguments written as such, each over the one before it.
@@ -479,13 +478,13 @@ fn splat_failure(task: &PlayTask, why: &str) -> TemplateError {
 /// What an item whose fields failed to render runs with: nothing, and its failure.
 pub(super) fn failed_fields(task: &PlayTask, err: &TemplateError) -> Fields {
     let mut failed = Fields::failed(item_failure(task, err));
-    // Measured on ansible-core 2.19.12: an item whose `ignore_errors` failed to render counts
-    // as ignored, so the loop prints `...ignoring` unless another item failed for good.
+    // Measured on ansible-core 2.22.1: an item whose `ignore_errors` failed to render does not
+    // ignore its failure (an invalid value is false since 2.21).
     if err
         .0
         .starts_with("Error processing keyword 'ignore_errors'")
     {
-        failed.ignore_errors = Some(true);
+        failed.ignore_errors = Some(false);
     }
     failed
 }

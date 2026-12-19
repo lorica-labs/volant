@@ -1,5 +1,5 @@
 ---
-sourceHash: ddec245f7bf3
+sourceHash: ca7d4403448c
 title: Templating
 description: Jinja2 auf dem Controller, der strikte Modus, Bedingungen, die Filter, Tests und Lookups von Volant und wie Template-Dateien gerendert werden.
 ---
@@ -40,7 +40,24 @@ Eine undefinierte Variable oder ein undefiniertes Attribut wird so formuliert un
     - "'already up to date' not in migrate.stderr"
 ```
 
-Eine Bedingung in `{{ }}`, die zu einem String rendert, wird wie in ansible-core 2.19 noch einmal als Bedingung ausgewertet. Mit `healthy: "true"` in den `vars` des Plays lässt `when: "{{ healthy }}"` den Task laufen. Diese zweite Auswertung findet nie statt, wenn das erste Rendern einen Wert von einem verwalteten Host gelesen hat: Der Task schlägt stattdessen mit `Encountered untrusted template or expression.` fehl. Siehe [Werte von Hosts werden nie als Template gerendert](#werte-von-hosts-werden-nie-als-template-gerendert).
+Ein Fehler, den die Action auslöst, bevor sie ein Ergebnis hat, beendet den Task, ohne dass `changed_when`, `failed_when` oder `until` gelesen werden, wie in ansible-core 2.22. Ein `copy`, dessen Quelle fehlt, schlägt auch mit `failed_when: false` fehl. Verwenden Sie für einen solchen Task `ignore_errors` oder ein `rescue`.
+
+Eine Bedingung in `{{ }}`, die zu einem String rendert, wird wie in ansible-core 2.22 noch einmal als Bedingung ausgewertet. Mit `healthy: "true"` in den `vars` des Plays lässt `when: "{{ healthy }}"` den Task laufen. Diese zweite Auswertung findet nie statt, wenn das erste Rendern einen Wert von einem verwalteten Host gelesen hat: Der Task schlägt stattdessen mit `Encountered untrusted template or expression.` fehl. Siehe [Werte von Hosts werden nie als Template gerendert](#werte-von-hosts-werden-nie-als-template-gerendert).
+
+## Teile eines Ergebnisses registrieren
+
+`register` nimmt einen Namen für das ganze Ergebnis oder eine Zuordnung, die jedem Namen einen Ausdruck gibt:
+
+```yaml
+- command: df --output=avail /srv
+  register:
+    free_kb: _task.result.stdout_lines[1] | int
+    checked_on: inventory_hostname
+```
+
+Ein Ausdruck steht ohne Klammern und liest den Task aus `_task`. `_task.result` ist das Ergebnis, in einer Schleife das des letzten Elements, und `_task.loop_result` ist das Ergebnis der ganzen Schleife mit ihrer Liste `results`. Die Bedingungen des Tasks lesen die Namen und `_task`, etwa `failed_when: free_kb < 1024`. In einer Schleife lesen das `when` und die Argumente eines Elements, was das Element davor registriert hat.
+
+Ein Ausdruck, der sich nicht auswerten lässt, lässt den Task fehlschlagen. Sein Name ist dann undefiniert, und die anderen Namen werden trotzdem registriert.
 
 ## Variablen, die Templates enthalten
 
@@ -70,7 +87,7 @@ Eine Variable, die `vars` liest oder `lookup` oder `query` aufruft, bleibt wie g
 
 | Art | Namen |
 |---|---|
-| Filter | `default` / `d`, `bool`, `int`, `float`, `mandatory`, `ternary`, `combine`, `dict2items`, `items2dict`, `to_json`, `to_nice_json`, `from_json`, `to_yaml`, `to_nice_yaml`, `from_yaml`, `basename`, `dirname`, `split`, `regex_replace`, `regex_search`, `regex_findall`, `regex_escape`, `extract`, `b64encode`, `b64decode`, `comment`, `difference`, `intersect`, `union`, `flatten`, `to_uuid`, `type_debug`, `quote` |
+| Filter | `default` / `d`, `bool`, `int`, `float`, `mandatory`, `ternary`, `combine`, `dict2items`, `items2dict`, `to_json`, `to_nice_json`, `from_json`, `to_yaml`, `to_nice_yaml`, `from_yaml`, `basename`, `dirname`, `split`, `regex_replace`, `regex_search`, `regex_findall`, `regex_escape`, `extract`, `b64encode`, `b64decode`, `comment`, `difference`, `intersect`, `union`, `flatten`, `to_uuid`, `type_debug`, `quote`, `register_secret`, `mask_secrets` |
 | Tests | `truthy`, `falsy`, `match`, `search`, `regex`, `contains`, `changed` / `change`, `failed` / `failure`, `succeeded` / `success` / `successful`, `skipped` / `skip`, `version` (und `version_compare`) |
 | Lookups | `env`, `file`, `vars`, `varnames`, `pipe`, `first_found`, `fileglob`, `template`, `inventory_hostnames`, `unvault` (und die Aufrufformen `query` und `q`) |
 | Globals | `now`, `lipsum` |
@@ -78,13 +95,13 @@ Eine Variable, die `vars` liest oder `lookup` oder `query` aufruft, bleibt wie g
 
 Jeder Filter, Test und Lookup in dieser Liste antwortet auch unter seinem Namen `ansible.builtin.*`, sodass `{{ data | ansible.builtin.to_json }}` funktioniert. Ein Filter, Test oder Lookup, der nicht in dieser Liste steht, läuft in Python mit dem eigenen Code von ansible-core, siehe [Filter, Tests und Lookups, die Python brauchen](#filter-tests-und-lookups-die-python-brauchen). Das schließt die Plugins anderer Collections ein.
 
-`first_found`, `fileglob` und `template` suchen Dateien entlang von `ansible_search_path`. Im Task einer Rolle ist das das Verzeichnis der Rolle, das Verzeichnis der Datei des Tasks und dann das Verzeichnis des Playbooks. Außerhalb einer Rolle ist es das Verzeichnis des Playbooks. `role_path` ist im Task einer Rolle gesetzt und außerhalb undefiniert. `fileglob` probiert ein relatives Muster unter `files/` jedes Eintrags, dann im Eintrag selbst, und der erste Eintrag mit einem Treffer gewinnt. Es liefert nur Dateien, sortiert, und ein einzelner Treffer kommt als String zurück.
+`first_found`, `fileglob` und `template` suchen Dateien entlang von `ansible_search_path`. Im Task einer Rolle ist das das Verzeichnis der Rolle, das Verzeichnis der Datei des Tasks und dann das Verzeichnis des Playbooks. Außerhalb einer Rolle ist es das Verzeichnis des Playbooks. `role_path` ist im Task einer Rolle gesetzt und außerhalb undefiniert. `first_found` probiert jeden Namen in einem Unterverzeichnis jedes Eintrags, dann im Eintrag selbst. Das Unterverzeichnis ist `vars/` in einem `include_vars`-Task, `templates/` in einem `template`-Task und sonst `files/`. `fileglob` probiert ein relatives Muster unter `files/` jedes Eintrags, dann im Eintrag selbst, und der erste Eintrag mit einem Treffer gewinnt. Es liefert nur Dateien, sortiert, und ein einzelner Treffer kommt als String zurück.
 
 `now()` liefert Datum und Uhrzeit auf dem Controller, nie auf einem verwalteten Host, und `lipsum()` liefert zufälligen Fülltext. Ihre Argumente und Ergebnisse stehen in der [Referenz der Template-Sprache](/de/docs/reference/templates/#datum-und-fülltext).
 
 ## Filter, Tests und Lookups, die Python brauchen
 
-Volant implementiert die gängigen Filter, Tests und Lookups selbst, in Rust. Jeder andere, den ansible-core 2.19.12 oder eine Collection mitbringt, läuft in einem Python-Prozess auf dem Controller, mit dem eigenen Code des Plugins, sodass das Ergebnis das von ansible-core ist.
+Volant implementiert die gängigen Filter, Tests und Lookups selbst, in Rust. Jeder andere, den ansible-core 2.22.1 oder eine Collection mitbringt, läuft in einem Python-Prozess auf dem Controller, mit dem eigenen Code des Plugins, sodass das Ergebnis das von ansible-core ist.
 
 Ein Play, das nur die Rust-Varianten nutzt, startet für das Templating nie Python. Der Python-Prozess startet beim ersten Aufruf, der ihn braucht, oder schon zu Beginn des Laufs, wenn eine Schleife ein Lookup nutzt, das nur ansible-core hat, und bedient dann den Rest des Laufs. Sein Start dauert etwa 0,55 s, einmal pro Lauf, gemessen mit `hash`.
 

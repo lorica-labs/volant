@@ -1,5 +1,5 @@
 ---
-sourceHash: 2b9b652f0234
+sourceHash: 124ae79cb287
 title: volant shadow
 description: Rejouer un run qu'ansible-playbook a enregistré, sans contacter d'hôte, et voir ce que Volant aurait fait autrement.
 ---
@@ -33,7 +33,7 @@ L'enregistrement nomme les fichiers que le run a lus. Chacun est cherché depuis
 - un playbook ou un fichier d'inventaire diffère de celui enregistré (`site.yml changed since the recording`) ;
 - un fichier nommé par un argument `-e @fichier` a changé.
 
-Un enregistrement d'un ansible-core hors de la série 2.19 est rejoué avec un avertissement `out-of-profile`. Un enregistrement coupé par un run tué est rejoué jusqu'à sa dernière ligne complète, et les hôtes s'arrêtent là où il s'arrête.
+Un enregistrement d'un ansible-core hors de la série 2.22 est rejoué avec un avertissement `out-of-profile`. Un enregistrement coupé par un run tué est rejoué jusqu'à sa dernière ligne complète, et les hôtes s'arrêtent là où il s'arrête.
 
 ## Ce que le rejeu exécute
 
@@ -87,7 +87,7 @@ La dernière ligne est le résumé :
 {"summary":{"compared":23,"hosts":2,"divergences":{"judgment":1},"not_compared":{"no_log":2},"arguments_not_compared":{"no_log":2,"not_recorded":8},"truncated":false}}
 ```
 
-Les raisons de `not_compared` sont `after_flow` (après une divergence `flow` sur cet hôte), `no_log` (comparée sur le seul statut) et `unknown: <raison>` (un élément de boucle inconnu). Les raisons de `arguments_not_compared` sont `no_log`, `not_recorded` (ansible-core n'a passé aucun `invocation` au callback, comme pour `debug`, ou comme ansible-core 2.21 le fait pour toutes les tâches) `controller` (Volant a exécuté la tâche sur le contrôleur et n'a rien envoyé) et `unknown: <raison>`, compté par argument.
+Les raisons de `not_compared` sont `after_flow` (après une divergence `flow` sur cet hôte), `no_log` (comparée sur le seul statut) et `unknown: <raison>` (un élément de boucle inconnu). Les raisons de `arguments_not_compared` sont `no_log`, `not_recorded` (ansible-core n'a passé aucun `invocation` au callback, comme pour `debug`, ou pour toutes les tâches quand ansible-core 2.21 ou plus récent a enregistré sans `inject_invocation`), `controller` (Volant a exécuté la tâche sur le contrôleur et n'a rien envoyé) et `unknown: <raison>`, compté par argument.
 
 ## Le registre et le verdict
 

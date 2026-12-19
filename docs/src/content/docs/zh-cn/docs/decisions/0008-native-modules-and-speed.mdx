@@ -1,5 +1,5 @@
 ---
-sourceHash: e61565118f58
+sourceHash: 83e4c8e0928b
 title: "带 Python 回退的原生模块，以及其他速度方面的选择"
 description: "决策记录 0008。"
 sidebar:
@@ -27,7 +27,7 @@ sidebar:
 
 ## 决策
 
-常用模块在 agent 中原生运行，并回退到 Python。`setup`、`stat`、`file`、`apt`、`systemd`（以及 `systemd_service`）、`lineinfile`、`copy`、`package_facts`、`service_facts`、`user` 和 `group` 在 agent 中有 Rust 版本。原生模块接收的参数，就是 Python 模块本来会接收的参数。当这些参数落在它所实现的范围内时，它以参照模块的结果作答，否则把 task 交还给 Python 模块。它先通过读取来判断，然后才行动，所以交还总是发生在主机上任何东西被改变之前。它的结果经由与 Python 模块相同的路径进入控制节点，作为不可信数据。
+常用模块在 agent 中原生运行，并回退到 Python。`setup`、`stat`、`file`、`apt`、`dnf`、`systemd`（以及 `systemd_service`）、`lineinfile`、`copy`、`package_facts`、`service_facts`、`user` 和 `group` 在 agent 中有 Rust 版本。原生模块接收的参数，就是 Python 模块本来会接收的参数。当这些参数落在它所实现的范围内时，它以参照模块的结果作答，否则把 task 交还给 Python 模块。它先通过读取来判断，然后才行动，所以交还总是发生在主机上任何东西被改变之前。它的结果经由与 Python 模块相同的路径进入控制节点，作为不可信数据。
 
 golden 对比是关卡：只有在某次变更中，原生模块的回答与参照版本逐键一致，包括 `changed`、`diff` 和 `invocation`，覆盖 golden 记录的每种情形，它才会被开启。同一个测试还会检查每种情形走了哪条路径，所以在自己的子集之外作答的原生模块，或者把每种情形都交还的原生模块，都无法通过它。
 

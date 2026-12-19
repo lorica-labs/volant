@@ -1,0 +1,3 @@
+- name: include in an import
+  include_tasks: "{{ item }}"
+  loop: [missing.yml, good.yml]

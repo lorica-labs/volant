@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Every play and task keyword ansible-core 2.19 knows, with what this release does about it.
+//! Every play and task keyword ansible-core 2.22 knows, with what this release does about it.
 //!
 //! The loader accepts everything listed here and refuses anything else, the way the reference
 //! does. A keyword is `Runs` here **only when something in this release honours it today**: one
@@ -10,7 +10,7 @@
 //! generated page prints about what is left out.
 //!
 //! The two lists are the reference's own, read out of `Task.fattributes` and
-//! `Play.fattributes` on ansible-core 2.19.12, plus the spellings the reference resolves
+//! `Play.fattributes` on ansible-core 2.22.1, plus the spellings the reference resolves
 //! before it builds those dictionaries: `action` and `local_action`, and one `with_*` name per
 //! lookup plugin `ansible.builtin` ships. Any other `with_*` name is a loop when the controller's
 //! ansible-core has a lookup of that name. The internal `async_val` and `loop_with` entries are
@@ -82,7 +82,7 @@ pub const DEBUGGER_NOTE: &str = "`p` and a line that is not a command evaluate a
 pub const RUN_ONCE_NOTE: &str = "A template is read for each host of the batch, and the first host it is true for runs the task. A template that is true for some hosts and false for others ends the run, where ansible-core also runs the hosts in front of the first. Under `free` and `host_pinned` a template is ignored without the warning a literal gets";
 
 /// The limit of the `any_errors_fatal` rows: a template counts as true.
-pub const ANY_ERRORS_FATAL_NOTE: &str = "A template counts as true whatever it renders to, as ansible-core 2.19 reads it, and the task then fails on a value that is not a boolean";
+pub const ANY_ERRORS_FATAL_NOTE: &str = "When it is a template, its value on the first host of the batch decides for every host, as in ansible-core 2.22, and the task fails on a value that is not a boolean";
 
 /// The limit of the `no_log` rows: a loop hides every item or none.
 pub const NO_LOG_NOTE: &str = "A template is rendered for each host when its task runs, and for each item in a loop, so each item is hidden by its own value";
@@ -265,6 +265,7 @@ pub const PLAY_KEYWORDS: &[Keyword] = &[
     kw("tasks", Runs),
     kw("throttle", Runs),
     kw("timeout", Runs),
+    kw("validate_argspec", Runs),
     kw("vars", Runs),
     kw("vars_files", Runs),
     kw("vars_prompt", Runs),

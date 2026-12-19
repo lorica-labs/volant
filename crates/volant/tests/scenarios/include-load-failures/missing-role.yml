@@ -1,0 +1,8 @@
+- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - block:
+        - include_role: {name: nope, rescuable: false}
+      rescue:
+        - debug: msg=rescued

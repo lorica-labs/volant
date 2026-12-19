@@ -1,5 +1,5 @@
 ---
-sourceHash: 3d314bdf424c
+sourceHash: c49922bc100e
 title: Inventory 与 facts 缓存
 description: Volant 读取的 inventory 格式、组变量和主机变量的来源、主机模式的语法，以及 facts 如何在多次运行之间保留。
 ---
@@ -40,6 +40,8 @@ Volant 读取 inventory 的方式与 ansible-core 相同：可以有一个或多
 ### 动态来源
 
 脚本以 JSON 格式打印它的 inventory，格式与 `ansible-inventory --list` 的输出相同。`constructed` 和 `generator` 根据模板构建组和主机。设置 `use_vars_plugins: true` 后，`constructed` 还会读取 vars 插件为它之前各来源所在目录返回的内容：`group_vars` 和 `host_vars` 文件，以及其他任何 vars 插件，后者通过 ansible-core 运行。与 ansible-core 一样，此时 INI 文件中的主机还不属于 `all`，因此 `group_vars/all.yml` 不会进入它的表达式。
+
+设置 `use_extra_vars: true` 后，`generator` 的模板以及 `constructed` 的 `compose` 和 `keyed_groups` 表达式会读取 `-e` 变量，它们优先于主机变量。`groups` 下的条件看不到这些变量。带有该选项的 collection 插件同样会读取 `-e`。
 
 collection 的 inventory 插件（例如云服务商的插件）在 ansible-core 内部运行，通过一个 Python 进程完成，Volant 只在出现这类来源时才启动该进程，见[预热的 Python 路径](/zh-cn/docs/internals/python/)。
 
@@ -121,7 +123,7 @@ play 的 `hosts:` 或 `--limit` 中的模式遵循 Ansible 的语法：
 
 ## facts 缓存
 
-默认情况下，facts 保存在内存中，运行结束就消失。设置 `fact_caching = jsonfile` 后，Volant 会把每台主机的 facts 写入文件，并在下一次运行时读回，文件格式与 ansible-core 2.19 使用的相同。一个工具写下的缓存，另一个工具也能读取。
+默认情况下，facts 保存在内存中，运行结束就消失。设置 `fact_caching = jsonfile` 后，Volant 会把每台主机的 facts 写入文件，并在下一次运行时读回，文件格式与 ansible-core 2.22 使用的相同。一个工具写下的缓存，另一个工具也能读取。
 
 ```ini title="ansible.cfg"
 [defaults]
@@ -141,7 +143,7 @@ fact_caching_timeout = 3600
 | `fact_caching_prefix` | `ANSIBLE_CACHE_PLUGIN_PREFIX` | 加在每个文件名前面。默认为空。 |
 | `gathering` | `ANSIBLE_GATHERING` | `implicit`（默认）、`explicit` 或 `smart`。 |
 
-每台主机有一个文件，名为 `<prefix>s1_<host>`。
+每台主机有一个文件，名为 `<prefix>s1_<host>`。文件记录每个值写在哪里，以及它是否被信任为模板。在 `[jsonfile_cache]` 中设置 `persist_metadata = false`，或设置 `ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA=false` 时，文件名为 `<prefix><host>`，只保存 facts，从中读回的值不被信任为模板。
 
 其他任何名字，例如 `cache_plugins/` 中的插件或 collection 的插件，都通过控制端的 ansible-core 加载，插件自己的选项由它读取。无法加载的插件会打印警告，例如 `[WARNING]: Unable to load the cache plugin '<name>'.`，运行把 facts 保留在内存中。
 

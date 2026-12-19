@@ -3,7 +3,7 @@ title: volant console
 description: An interactive shell that runs one ad hoc task per line with Volant's engine, as ansible-console does.
 ---
 
-`volant console` is the `ansible-console` of ansible-core 2.19.12, written in Rust. Each line you type runs as one ad hoc task on the current hosts, with Volant's engine, as [`volant adhoc`](/docs/reference/cli/adhoc/) runs it. A session that runs only native modules starts no Python.
+`volant console` is the `ansible-console` of ansible-core 2.22.1, written in Rust. Each line you type runs as one ad hoc task on the current hosts, with Volant's engine, as [`volant adhoc`](/docs/reference/cli/adhoc/) runs it. A session that runs only native modules starts no Python.
 
 ```sh
 volant console [pattern] [-i INV] [-l SUBSET] [-e VARS] [-f N] [-b] [--become-user USER] [--become-method METHOD]

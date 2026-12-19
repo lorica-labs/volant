@@ -10,7 +10,7 @@ use tokio::sync::{Semaphore, mpsc, watch};
 
 use crate::agent::AgentSource;
 use crate::compile::{Compiled, StepKind};
-use crate::stats::{Outcome, Stats};
+use crate::stats::Stats;
 use crate::{inventory::Host, playbook::Play, render::Renderer};
 
 use super::debugger;
@@ -626,18 +626,23 @@ pub(super) async fn run_batch(
                     mut asking,
                     lines,
                     expansions,
-                } = arrivals(arrived, &play_hosts, &coordinator.completion);
+                } = arrivals(
+                    arrived,
+                    &play_hosts,
+                    &coordinator.completion,
+                    crate::compile::recovery(&next, index),
+                );
                 crate::compile::graft(&mut next, index + 1, &step, expansions);
-                for (what, hosts, label, announced) in lines {
+                for line in lines {
+                    let first = line.hosts.first().map(String::as_str).unwrap_or_default();
                     // The banner goes in front of the first line this step shows, and for an
                     // include that is often this one: every host resolved its file, so none
                     // of them printed a result.
                     if free {
-                        let against = hosts.first().map(String::as_str).unwrap_or_default();
                         switch_header(
                             &mut last_banner,
                             index,
-                            against,
+                            first,
                             &plan,
                             &progress_tx,
                             state,
@@ -645,23 +650,13 @@ pub(super) async fn run_batch(
                             out,
                         );
                     } else {
-                        step_header!(hosts.first().map(String::as_str).unwrap_or_default());
+                        step_header!(first);
                     }
                     // The prompt of each host's include result, in front of the first line.
                     for host in asking.drain(..) {
                         prompt!((debugger::Kind::Passed, Map::new()), &host, index);
                     }
-                    // Under `free` each host's include is a result of its own, with its line.
-                    out.statically_imported(&announced);
-                    for those in hosts.chunks(if free { 1 } else { hosts.len().max(1) }) {
-                        out.included(&what, those, label.as_deref());
-                    }
-                    // Measured on ansible-core 2.19.12: one `ok` per host per item, so a
-                    // two-item loop over two hosts counts four. The statement's own aggregate
-                    // counts nothing, which is what keeps `h1 ok=10` at ten.
-                    for host in &hosts {
-                        stats.record(host, Outcome::Ok, false);
-                    }
+                    line.show(free, out, stats);
                 }
             }
             // What was spliced in is marked with the rest, and a role it brought carries

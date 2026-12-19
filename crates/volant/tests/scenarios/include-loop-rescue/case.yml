@@ -1,0 +1,6 @@
+# A looped include that cannot load one of its files fails the host, and the files it did load run at the start of the section that takes the failure.
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, site.yml]
+  - args: [-i, inv.ini, fails.yml]
+  - args: [-i, inv.ini, blocks.yml]

@@ -1,5 +1,5 @@
 ---
-sourceHash: 7dfe5b3c3760
+sourceHash: 6b762320b6bb
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -117,11 +117,15 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="display_skipped_hosts" id="defaults-display-skipped-hosts" default="true" env="ANSIBLE_DISPLAY_SKIPPED_HOSTS">
-  打印 `skipping:` 行。设为 `False` 时这些行消失，所有主机都跳过的 task 的横幅也一并消失：横幅会等到该 task 的第一行可见输出才打印。汇总仍会统计被跳过的 task。与 Ansible 一样，`y`、`yes`、`on`、`true`、`t` 和 `1` 在任何大小写下都为真，其他任何词为假。
+  打印 `skipping:` 行。设为 `False` 时这些行消失，所有主机都跳过的 task 的横幅也一并消失：横幅会等到该 task 的第一行可见输出才打印。汇总仍会统计被跳过的 task。与 Ansible 一样，`y`、`yes`、`on`、`true`、`t` 和 `1` 在任何大小写下都为真，其他任何词为假。额外变量 `ansible_display_skipped_hosts`（`-e`）优先于两者；在其他位置设置则不起作用。
 </Option>
 
 <Option name="display_ok_hosts" id="defaults-display-ok-hosts" default="true" env="ANSIBLE_DISPLAY_OK_HOSTS">
   打印 `ok:` 行。设为 `False` 时这些行消失，所有主机都返回 `ok` 的 task 的横幅也一并消失。`changed:`、`failed:` 和 `included:` 行保留。读取方式与 `display_skipped_hosts` 相同。
+</Option>
+
+<Option name="display_included_hosts" id="defaults-display-included-hosts" default="true" env="ANSIBLE_DISPLAY_INCLUDED_HOSTS">
+  打印 `included:` 行。设为 `False` 时这些行消失，include 的横幅保留。读取方式与 `display_skipped_hosts` 相同。
 </Option>
 
 <Option name="display_args_to_stdout" id="defaults-display-args-to-stdout" default="false" env="ANSIBLE_DISPLAY_ARGS_TO_STDOUT">
@@ -141,7 +145,11 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="display_traceback" id="defaults-display-traceback" default="never" env="ANSIBLE_DISPLAY_TRACEBACK">
-  哪些事件显示 traceback，用逗号分隔。设为 `error` 或 `always` 时，汇总错误的 Python action 插件失败（例如运行 fact 模块的 `gather_facts`）会显示它自己和其模块的 traceback，并注册为 `exception`。其他失败仍为 `(traceback unavailable)`。
+  哪些事件显示 traceback，取值为 `error`、`warning`、`deprecated`、`always` 和 `never`，用逗号分隔。Python 模块发出的警告或弃用信息会带着该模块的 traceback 显示。设为 `error` 或 `always` 时，汇总错误的 Python action 插件失败（例如运行 fact 模块的 `gather_facts`）会显示它自己和其模块的 traceback，并注册为 `exception`。其他失败仍为 `(traceback unavailable)`。
+</Option>
+
+<Option name="inject_invocation" id="defaults-inject-invocation" default="false" env="ANSIBLE_INJECT_INVOCATION">
+  在每个模块结果中加入 `invocation`，即模块收到的参数，与 ansible-core 2.21 及以后版本相同。主机变量 `ansible_inject_invocation` 为单个主机设置它。开启期间，有原生版本的模块改为运行其 Python 模块，参数的呈现方式相同。
 </Option>
 
 <Option name="deprecation_warnings" id="defaults-deprecation-warnings" default="true" env="ANSIBLE_DEPRECATION_WARNINGS">
@@ -165,7 +173,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="plugin_filters_cfg" id="defaults-plugin-filters-cfg" default="unset">
-  一个 YAML 文件，其 `module_rejectlist` 列出不能使用的模块，路径相对于配置文件。命名其中某个模块的 task 会在运行前、在该 task 处让 playbook 停止，并给出 `couldn't resolve module/action`，与拼错的模块相同。只拒绝列表中所写的名称：列表中的 `copy` 不影响 `ansible.builtin.copy`。ansible-core 2.19.12 不为此读取任何环境变量。
+  一个 YAML 文件，其 `module_rejectlist` 列出不能使用的模块，路径相对于配置文件。命名其中某个模块的 task 会在运行前、在该 task 处让 playbook 停止，并给出 `couldn't resolve module/action`，与拼错的模块相同。只拒绝列表中所写的名称：列表中的 `copy` 不影响 `ansible.builtin.copy`。ansible-core 2.22.1 不为此读取任何环境变量。
 </Option>
 
 <Option name="private_role_vars" id="defaults-private-role-vars" default="unset" env="ANSIBLE_PRIVATE_ROLE_VARS">
@@ -193,7 +201,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="inject_facts_as_vars" id="defaults-inject-facts-as-vars" default="true" env="ANSIBLE_INJECT_FACT_VARS">
-  关闭后，收集到的事实只在 `ansible_facts` 下。`ansible_os_family` 这种形式不再是变量；`ansible_local` 仍是变量，`set_fact` 也仍会写入给定的名字。
+  关闭后，收集到的事实只在 `ansible_facts` 下。`ansible_os_family` 这种形式不再是变量；`ansible_local` 仍是变量，`set_fact` 也仍会写入给定的名字。保持默认值时，按顶层名字读取事实的模板会在该值所在位置打印 ansible-core 2.22 的弃用警告；显式设置该选项（任一值）即可消除。
 </Option>
 
 <Option name="any_errors_fatal" id="defaults-any-errors-fatal" default="false" env="ANSIBLE_ANY_ERRORS_FATAL">
@@ -233,7 +241,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="stdout_callback" id="defaults-stdout-callback" default="default" env="ANSIBLE_STDOUT_CALLBACK">
-  打印运行过程的 callback。`default` 打印横幅、每个结果一行以及汇总。`minimal` 像 ad hoc 命令一样打印每个结果：命令是 `host | CHANGED | rc=0 >>` 加输出，其他是 `host | SUCCESS => ` 加 JSON 结果，没有横幅、没有汇总，也没有每个循环项的行。`oneline` 把同样的结果各打印在一行上；ansible-core 2.19.12 把它标为弃用，Volant 会在标准错误上打印一次它的警告。`tree` 在标准输出上什么都不打印。带 `ansible.builtin.` 的名字也可以用。`yaml` 会以退出码 1 和 community.general 自 12.0.0 起打印的错误停止运行，那个版本移除了这个插件：请改用 `callback_result_format = yaml`。`json` 和 `ansible.posix.json` 在运行期间什么都不打印，结束时把整次运行打印成一个 JSON 文档：每个 play 和 task 带上时间、id 和路径，每台主机的结果按 task 返回的样子并带上 `action`，按主机的汇总，以及 `show_custom_stats` 打开时 `set_stats` 的数据。ASCII 以外的字符写成 `\uXXXX`。其他任何名字，例如 `community.general.unixy`，都通过控制端的 ansible-core 加载；找不到时在第一个 play 之前以 `[ERROR]: Could not load '<name>' callback plugin.` 和退出码 1 停止运行。
+  打印运行过程的 callback。`default` 打印横幅、每个结果一行以及汇总。`minimal` 像 ad hoc 命令一样打印每个结果：命令是 `host | CHANGED | rc=0 >>` 加输出，其他是 `host | SUCCESS => ` 加 JSON 结果，没有横幅、没有汇总，也没有每个循环项的行。`oneline` 把同样的结果各打印在一行上；ansible-core 2.22.1 把它标为弃用，Volant 会在标准错误上打印一次它的警告。`tree` 在标准输出上什么都不打印。带 `ansible.builtin.` 的名字也可以用。`yaml` 会以退出码 1 和 community.general 自 12.0.0 起打印的错误停止运行，那个版本移除了这个插件：请改用 `callback_result_format = yaml`。`json` 和 `ansible.posix.json` 在运行期间什么都不打印，结束时把整次运行打印成一个 JSON 文档：每个 play 和 task 带上时间、id 和路径，每台主机的结果按 task 返回的样子并带上 `action`，按主机的汇总，以及 `show_custom_stats` 打开时 `set_stats` 的数据。ASCII 以外的字符写成 `\uXXXX`。其他任何名字，例如 `community.general.unixy`，都通过控制端的 ansible-core 加载；找不到时在第一个 play 之前以 `[ERROR]: Could not load '<name>' callback plugin.` 和退出码 1 停止运行。
 </Option>
 
 <Option name="callback_result_format" id="defaults-callback-result-format" default="json" env="ANSIBLE_CALLBACK_RESULT_FORMAT">
@@ -242,6 +250,14 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="callback_format_pretty" id="defaults-callback-format-pretty" env="ANSIBLE_CALLBACK_FORMAT_PRETTY">
   `default` 和 `minimal` 的 `pretty_results`。未设置时，JSON 结果只在 `debug`、`assert` 以及 `-vvv` 起缩进，YAML 结果是美化的。打开时，每个结果都缩进四个空格。关闭时，都不缩进，`debug` 也一样。美化的 YAML 在已有文本时把 `stdout_lines` 和 `stderr_lines` 写成 `<omitted>`，嵌套缩进四个空格，并去掉文本块行尾的空格和制表符，使它保持块形式；不美化的 YAML 保留每个值原样，嵌套缩进两个空格。不是布尔值的词按关闭处理。
+</Option>
+
+<Option name="callback_result_indentation" id="defaults-callback-result-indentation" default="4" env="ANSIBLE_CALLBACK_RESULT_INDENTATION">
+  `default` 的缩进结果中每一级的空格数，适用于 JSON 和 YAML。YAML 在 2 到 9 之间按此数嵌套，否则按两个空格嵌套。`minimal` 对 JSON 和 YAML 始终使用四个空格。不是整数的值会在第一个 play 之前停止运行，退出码为 5。
+</Option>
+
+<Option name="callback_result_yaml_line_width" id="defaults-callback-result-yaml-line-width" default="default" env="ANSIBLE_CALLBACK_YAML_LINE_WIDTH">
+  `default` 和 `minimal` 在何处折断较长的 YAML 行：`default` 在 80 列处，`no-break` 不折断，`terminal-width` 按横幅的宽度折断。其他任何值都会在第一个 play 之前停止运行，退出码为 5。
 </Option>
 
 <Option name="json_indent" id="defaults-json-indent" default="4" env="ANSIBLE_JSON_INDENT">
@@ -305,7 +321,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="collections_on_ansible_version_mismatch" id="defaults-collections-on-ansible-version-mismatch" default="warning" env="ANSIBLE_COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH">
-  当某个集合的 `requires_ansible` 不包含 Volant 所用的 ansible-core 版本时的处理方式：`warning`、`ignore` 或 `error`。设为 `error` 时，引用该集合模块的 play 会在开始前以退出码 1 结束，引用该模块的被包含文件会使 include 失败。与 Ansible 一样，该集合的角色会被视为找不到。设为 `warning` 时，该集合的角色会运行，但不会输出 ansible-core 为其打印的警告。
+  当某个集合的 `requires_ansible` 不包含 Volant 所用的 ansible-core 版本时的处理方式：`warning`、`ignore` 或 `error`。设为 `error` 时，引用该集合模块的 play 会在开始前以退出码 1 结束，引用该模块的被包含文件会使 include 失败。与 Ansible 一样，该集合的角色会被视为找不到。设为 `warning` 时，该集合的角色会运行，但不会输出 ansible-core 为其打印的警告。除非设为 `ignore`，`volant galaxy collection install` 和 `download` 会跳过 `requires_ansible` 不包含当前 ansible-core 的版本，与 ansible-galaxy 2.22 一致。
 </Option>
 
 <Option name="gathering" id="defaults-gathering" default="implicit" env="ANSIBLE_GATHERING">
@@ -334,6 +350,10 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 <Option name="no_target_syslog" id="defaults-no-target-syslog" default="false" env="ANSIBLE_NO_TARGET_SYSLOG">
   对系统日志而言，像 `no_log` 那样运行每个模块，因此任何模块都不会把调用参数写入系统日志。`ansible_no_target_syslog` 会覆盖它。
+</Option>
+
+<Option name="worker_session_isolation" id="defaults-worker-session-isolation" default="true" env="ANSIBLE_WORKER_SESSION_ISOLATION">
+  让每条命令在自己的会话中运行，因此控制节点上的任务无法通过 `/dev/tty` 打开其终端。设为 `false` 时，命令保留启动它的会话。`ansible_worker_session_isolation` 会覆盖它，作用于单个任务、块、play、角色或主机。
 </Option>
 
 ## [diff]
@@ -376,10 +396,28 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
   让 `volant inventory` 把每个变量保留在它被设置的地方，与 `--export` 的作用相同。`--export` 只对一次运行开启它；命令行上没有任何选项能把它关掉，与 `ansible-inventory` 一样。见 [inventory 命令](/zh-cn/docs/reference/cli/inventory/)。
 </Option>
 
+## [inventory_plugins]
+
+<Option name="use_extra_vars" id="inventory-plugins-use-extra-vars" default="false" env="ANSIBLE_INVENTORY_USE_EXTRA_VARS">
+  对于没有自行设置该选项的来源，带有 `use_extra_vars` 选项的 inventory 插件是否读取 `-e` 变量。
+</Option>
+
+## [inventory_plugin_generator]
+
+<Option name="use_extra_vars" id="inventory-plugin-generator-use-extra-vars" env="ANSIBLE_GENERATOR_USE_EXTRA_VARS">
+  仅用于 `generator` 的同一设置，它先读取这里，再读取 `[inventory_plugins]` 中的设置。
+</Option>
+
 ## [inventory_plugin_script]
 
 <Option name="always_show_stderr" id="inventory-plugin-script-always-show-stderr" default="true" env="ANSIBLE_INVENTORY_PLUGIN_SCRIPT_STDERR">
   把成功的 inventory 脚本写到标准错误的内容显示为一行 `[ERROR]:`。设为 `false` 时，只显示失败脚本的标准错误。
+</Option>
+
+## [jsonfile_cache]
+
+<Option name="persist_metadata" id="jsonfile-cache-persist-metadata" default="true" env="ANSIBLE_CACHE_JSONFILE_PERSIST_METADATA">
+  `jsonfile` facts 缓存是否记录每个值写在哪里，以及它是否被信任为模板。设为 `false` 时，每个文件名为 `<prefix><host>`，只保存 facts。参见 [facts 缓存](/zh-cn/docs/hosts/inventories/#facts-缓存)。
 </Option>
 
 ## [privilege_escalation]
@@ -434,9 +472,9 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 
 ansible-core 的这些设置在这里不会改变任何行为。
 
-- `jinja2_extensions`、`null_representation`、`error_on_undefined_vars` 和 `[jinja2] dont_type_filters` 已弃用，不起任何作用。设置后 Volant 会像 ansible-core 一样发出警告；ansible-core 弃用的其他设置也是如此：`allow_unsafe_lookups`、`jinja2_native`、`ansible_managed`、`[persistent_connection] ansible_connection_path`、`[selinux] libvirt_lxc_noseclabel`、`[paramiko_connection] host_key_auto_add`、`[paramiko_connection] look_for_keys`，以及它们的环境变量。
-- `action_warnings` 和 `system_warnings`：关闭它们后，ansible-core 2.19.12 打印的模块警告和清单警告没有变化。
-- `allow_embedded_templates`、`invalid_task_attribute_failed` 和 `playbook_vars_root`：对字符串中的模板、未知的 play 关键字和导入的 playbook，修改这些设置后 ansible-core 2.19.12 的结果相同。
+- `jinja2_extensions`、`null_representation`、`error_on_undefined_vars` 和 `[jinja2] dont_type_filters` 已弃用，不起任何作用。设置后 Volant 会像 ansible-core 一样发出警告；ansible-core 弃用的其他设置也是如此：`allow_unsafe_lookups`、`jinja2_native`、`ansible_managed`，以及它们的环境变量。
+- `action_warnings` 和 `system_warnings`：关闭它们后，ansible-core 2.22.1 打印的模块警告和清单警告没有变化。
+- `allow_embedded_templates`、`invalid_task_attribute_failed` 和 `playbook_vars_root`：对字符串中的模板、未知的 play 关键字和导入的 playbook，修改这些设置后 ansible-core 2.22.1 的结果相同。
 - `agnostic_become_prompt` 改变 `sudo` 提示符的文本，而 Volant 使用自己的提示符。
 - `log_filter` 过滤 Python 日志记录器，控制节点上没有这样的记录器。
 - `become_plugins` 指定 become 插件目录。Volant 只运行它认识的提权方式。

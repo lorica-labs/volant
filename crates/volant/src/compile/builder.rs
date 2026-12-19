@@ -13,7 +13,7 @@ use crate::roles::{RoleEntry, RoleKind, RoleSearch, RoleVars};
 use crate::stats::Refusal;
 
 use super::compiled::{FLUSH_HANDLERS, beside_or_in_role, meta_action};
-use super::flatten::{import_role_entry, unknown_options};
+use super::flatten::{import_options, import_role_entry};
 use super::include::{include_options, include_role_options};
 use super::inherit::merge;
 use super::model::{
@@ -349,7 +349,7 @@ impl Builder<'_> {
                 "You cannot use loops on 'import_tasks' statements. You should use 'include_tasks' instead."
             );
         }
-        unknown_options("import_tasks", &task.args, &["file", "_raw_params"], &[])?;
+        import_options(task, "import_tasks", &task.args, &["file", "_raw_params"])?;
         let name = task
             .args
             .get("file")
@@ -368,16 +368,8 @@ impl Builder<'_> {
         let path = beside_or_in_role(&self.file_dir, self.role_dir.as_deref(), name);
         self.announced.push(announced(&path));
         if !path.is_file() {
-            // Exit 1, measured, with the reference's three sentences and the blank line that
-            // ends a block of several lines. The errno tail is Python's, kept as the include
-            // result keeps it.
-            return Err(Refusal::plain(
-                1,
-                format!(
-                    "Unable to retrieve file contents.\nCould not find or access '{p}' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '{p}'\n",
-                    p = path.display()
-                ),
-            ));
+            // Exit 1, measured, with the reference's one line.
+            return Err(Refusal::plain(1, crate::playbook::unreadable_line(&path)));
         }
         // A file that imports itself, directly or around a ring of files, otherwise reads and
         // recurses until the stack is gone: no recap, no exit code, nothing to read. Refused
@@ -425,6 +417,7 @@ impl Builder<'_> {
             always: 0..0,
             parent,
             section,
+            file: b.origin.as_ref().map(|origin| Arc::clone(&origin.path)),
         });
         let start = self.steps.len();
         self.items(&b.body, &merged, Some(id), Section::Body, role)?;

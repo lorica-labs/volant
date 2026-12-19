@@ -15,7 +15,9 @@ use crate::playbook::PlayTask;
 use crate::template::Templar;
 use crate::vars::VarStore;
 
-use super::argspec::{action_name, unchanged_failure, unknown_args, validate_argument_spec};
+use super::argspec::{
+    action_name, int_argument, unchanged_failure, unknown_args, validate_argument_spec,
+};
 use super::controller::{assert_module, pause};
 use super::include_vars::run_include_vars;
 use super::marked::{
@@ -331,18 +333,13 @@ fn local_result(
             if let Some(refused) = debug_refusal(task, item) {
                 return refused;
             }
-            let wanted: u8 = item
-                .args
-                .get("verbosity")
-                .and_then(Value::as_u64)
-                .unwrap_or(0) as u8;
-            if wanted > verbosity {
+            let above = |v| int_argument("verbosity", v).is_ok_and(|v| v > verbosity.into());
+            if item.args.get("verbosity").is_some_and(above) {
+                let why = json!("Verbosity threshold not met.");
                 r.insert("skipped".into(), json!(true));
-                r.insert(
-                    "skipped_reason".into(),
-                    json!("Verbosity threshold not met."),
-                );
+                r.insert("skipped_reason".into(), why.clone());
                 r.insert("changed".into(), json!(false));
+                r.insert("msg".into(), why);
                 return TaskResult(r);
             }
             if let Some(var) = item.args.get("var").and_then(Value::as_str) {
@@ -379,10 +376,16 @@ fn local_result(
                 crate::vault::begin_failures();
                 crate::template::take_markup();
                 let (evaluated, read) =
-                    crate::template::watch_play_hosts(|| templar.evaluate_tagged(var, &item.vars));
+                    crate::template::watch_reads(|| templar.evaluate_tagged(var, &item.vars));
                 let markup = crate::template::take_markup();
-                if read {
+                if read.play_hosts() {
                     crate::playbook::deprecate_play_hosts(task.value_origins.get("var"));
+                }
+                if read.injected_fact() {
+                    crate::playbook::deprecate_injected_fact(task.value_origins.get("var"));
+                }
+                if read.vars() {
+                    crate::playbook::deprecate_vars(task.value_origins.get("var"));
                 }
                 let render = |text: &str| templar.render(text, &item.vars);
                 let evaluated = evaluated.and_then(|(v, tree)| match crate::vault::unread(&v) {
@@ -475,8 +478,7 @@ fn local_result(
             }
             // The reference's callback strips the `_ansible_` keys at every depth of what it shows,
             // and `register` does too: a `var` naming `ansible_failed_result` shows none.
-            r.values_mut()
-                .for_each(crate::executor::report::strip_internal);
+            r.values_mut().for_each(crate::vars::strip_internal_keys);
             // The callback never prints these for a `debug`, but `register` stores them, so a
             // later `when: reg.changed` or `when: not reg.failed` has something to read. The
             // renderer drops them again on the way out.

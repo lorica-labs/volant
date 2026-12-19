@@ -37,7 +37,7 @@ The controller needs Python 3 with `ansible-core`. When `VOLANT_PYTHON` is set, 
 
 On a Windows controller the helper runs in WSL, under a Linux interpreter: [Python modules](/docs/start/windows/#python-modules) describes how it starts and which paths are translated.
 
-The host needs a Python 3 interpreter, but not ansible-core: the blob carries the module and every file it imports. The agent reports the interpreters it finds when it starts.
+The host needs Python 3.9 or newer, but not ansible-core: the blob carries the module and every file it imports. The agent reports the interpreters it finds when it starts.
 
 ## Measured cost
 
@@ -128,6 +128,7 @@ The agent carries Rust versions of these modules:
 | `stat` | the path is plain and absolute, and the checksum is SHA-1 |
 | `file` | `state` is `file`, `directory` or `absent`, or unset, and `link` when nothing is at the path yet, or the link is already there and points at `src` |
 | `apt` | packages named exactly, without a version: a fresh cache and packages already installed or absent are only read; a stale cache is updated and missing packages are installed with the same `apt-get` commands the module runs, under `policy_rc_d` when the task sets it; a package marked automatically installed is marked manual, as the module marks it |
+| `dnf` | packages named exactly, already installed, with repository metadata still fresh: only read; everything else is the Python module |
 | `systemd`, `systemd_service` | `name`, `state`, `enabled` and `daemon_reload` on the system scope |
 | `lineinfile` | the regular expression means the same in Rust as in Python, and `backrefs` is off |
 | `copy` | the module that the `copy` action plugin runs, for a file staged from the controller |
@@ -135,7 +136,7 @@ The agent carries Rust versions of these modules:
 | `service_facts` | the host runs systemd |
 | `user`, `group` | on Debian and Ubuntu, for the common arguments |
 
-Anything outside that goes to ansible-core's Python module. A task `environment`, SELinux, extended attributes, `remote_src`, a regular expression only Python understands, or a package half installed all hand back, among other cases. `dnf` and every other module always run in Python.
+Anything outside that goes to ansible-core's Python module. A task `environment`, SELinux, extended attributes, `remote_src`, a regular expression only Python understands, or a package half installed all hand back, among other cases. Every other module always runs in Python.
 
 A native module receives the arguments the Python module would have received. It first decides, by reading only, whether it can give the answer the reference would give. If it cannot, it hands the task back before touching the host, and the Python module does the real work. Its result, `invocation` included, is the one the reference module returns, key for key, and a test compares them for every case the module covers. The result comes back as untrusted data, through the same path as a Python module's.
 

@@ -6,9 +6,8 @@
     "mode": "0644",
     "type": "file"
   },
-  "_ansible_no_log": false,
   "action": "lineinfile",
-  "backup": "<golden-tmp>/l.conf.393868.2026-09-24@19:04:47~",
+  "backup": "<golden-tmp>/l.conf.58699.2026-12-14@22:09:04~",
   "changed": true,
   "diff": [
     {
@@ -22,30 +21,5 @@
       "before_header": "<golden-tmp>/l.conf (file attributes)"
     }
   ],
-  "invocation": {
-    "module_args": {
-      "attributes": null,
-      "backrefs": false,
-      "backup": true,
-      "create": false,
-      "firstmatch": false,
-      "group": null,
-      "insertafter": null,
-      "insertbefore": null,
-      "line": "a=3",
-      "mode": null,
-      "owner": null,
-      "path": "<golden-tmp>/l.conf",
-      "regexp": "^a=",
-      "search_string": null,
-      "selevel": null,
-      "serole": null,
-      "setype": null,
-      "seuser": null,
-      "state": "present",
-      "unsafe_writes": false,
-      "validate": null
-    }
-  },
   "msg": "line replaced"
 }

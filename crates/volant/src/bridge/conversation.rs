@@ -20,9 +20,8 @@ pub(super) fn converse(
     deadline: Instant,
     asks: &mut dyn FnMut(Ask) -> Reply,
 ) -> Result<Value, BridgeError> {
-    helper
-        .send(request.as_bytes())
-        .map_err(|err| exited(&err))?;
+    let request = crate::secrets::told(request.as_bytes(), helper.secrets_seen());
+    helper.send(&request).map_err(|err| exited(&err))?;
     loop {
         let frame = match helper.next(deadline) {
             Ok(Ok(Some(frame))) => frame,
@@ -85,7 +84,8 @@ pub(super) fn answer(
     id: u64,
     request: &[u8],
 ) -> Result<Value, BridgeError> {
-    let frame = match helper.round_trip(request) {
+    let request = crate::secrets::told(request, &mut helper.secrets_seen);
+    let frame = match helper.round_trip(&request) {
         Ok(Some(frame)) => frame,
         Ok(None) => return Err(exited(&"it closed its output before answering")),
         Err(err) => return Err(unreadable(&err)),
@@ -105,6 +105,10 @@ fn decode(frame: &[u8], id: u64) -> Result<Value, BridgeError> {
             "the Python helper answered something that is not JSON: {err}"
         ))
     })?;
+    // What the helper registered while it answered: masked here as well from now on.
+    if let Some(secrets) = reply.get("secrets").and_then(Value::as_array) {
+        crate::secrets::register_all(secrets.iter().filter_map(Value::as_str));
+    }
     if reply.get("id").and_then(Value::as_u64) != Some(id) {
         return Err(BridgeError::Helper(format!(
             "the Python helper answered request {} to request {id}",
@@ -138,6 +142,9 @@ fn outcome(mut reply: Value) -> Result<Value, BridgeError> {
             Some("plugin") => {
                 if chain.len() > 1 {
                     super::wire::remember_chain(&message, chain);
+                }
+                if error.get("redacted") == Some(&Value::Bool(true)) {
+                    crate::render::redact_message(&message);
                 }
                 BridgeError::Plugin(message)
             }

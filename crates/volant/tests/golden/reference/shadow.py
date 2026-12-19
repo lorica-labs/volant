@@ -78,7 +78,8 @@ def _normalised(value):
 def record_one(name):
     directory = os.path.join(SCENARIOS, name)
     case = load(directory)
-    if case["program"] != "ansible-playbook" or case["needs"] or case["links"]:
+    # The recording is made on Linux, so a scenario that needs a Unix controller has one.
+    if case["program"] != "ansible-playbook" or set(case["needs"]) - {"unix-controller"} or case["links"]:
         raise Failed(f"shadow {name}: only a plain ansible-playbook scenario can be recorded")
     copy = os.path.join(ROOT, name)
     shutil.rmtree(copy, ignore_errors=True)
@@ -91,6 +92,8 @@ def record_one(name):
     env.update(
         ANSIBLE_COLLECTIONS_PATH=COLLECTIONS,
         ANSIBLE_CALLBACKS_ENABLED="volant.compat.record",
+        # Without it ansible-core 2.21 and later give a callback no arguments to record.
+        ANSIBLE_INJECT_INVOCATION="true",
         VOLANT_RECORD_PATH=recording,
     )
     run(["ansible-playbook", *case["runs"][0]["args"], *forks], cwd=copy, config=config, extra_env=env)

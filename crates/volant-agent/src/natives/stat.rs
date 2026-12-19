@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `stat`, answered in the agent as `ansible/modules/stat.py` of ansible-core 2.19.12 answers.
+//! `stat`, answered in the agent as `ansible/modules/stat.py` of ansible-core 2.22.1 answers.
 //!
 //! Hands back to the Python module when a task sets an `environment`, when the path is not a
 //! plain absolute one, for a checksum other than SHA-1, when the owner or group of the path
-//! cannot be told, or on any error the reference reports in words this file does not know.
+//! cannot be told, for `get_selinux_context` on a host where SELinux is enabled, or on any error
+//! the reference reports in words this file does not know.
 //! `file` and `lsattr` run as the reference runs them, which is most of this native's time.
 
 use std::collections::BTreeMap;
@@ -16,7 +17,8 @@ use serde_json::{Map, Value, json};
 
 use super::common::{
     ArgSpec, access, bin_path, bool_param, check, check_names, clock, invocation, lookup_group,
-    lookup_user, module_args, native_run, path_param, realpath, str_param, strerror,
+    lookup_user, module_args, native_run, path_param, realpath, selinux_enabled, str_param,
+    strerror,
 };
 use super::runtime::{Clock, Stop, run as run_program};
 use super::{Native, NativeRun};
@@ -59,6 +61,11 @@ const SPEC: &[ArgSpec] = &[
         name: "checksum_algorithm",
         aliases: &["checksum", "checksum_algo"],
         default: || json!("sha1"),
+    },
+    ArgSpec {
+        name: "get_selinux_context",
+        aliases: &[],
+        default: || Value::Bool(false),
     },
 ];
 
@@ -116,6 +123,10 @@ fn answer(
     let get_checksum = bool_param(&params, "get_checksum")?;
     let get_mime = bool_param(&params, "get_mime")?;
     let get_attributes = bool_param(&params, "get_attributes")?;
+    let get_selinux_context = bool_param(&params, "get_selinux_context")?;
+    if get_selinux_context && selinux_enabled() {
+        return Err("get_selinux_context is set and SELinux is enabled".into());
+    }
     // The reference fails its argument validation on anything else, taken or not.
     let algorithm = str_param(&params, "checksum_algorithm")?;
     if !algorithm.is_some_and(|name| CHECKSUMS.contains(&name)) {
@@ -132,7 +143,14 @@ fn answer(
         fs::symlink_metadata(path)
     };
     let stat = match st {
-        Ok(st) => describe(path, &st, get_checksum, get_mime, get_attributes, clock)?,
+        Ok(st) => {
+            let mut stat = describe(path, &st, get_checksum, get_mime, get_attributes, clock)?;
+            // `selinux_context`: `selinux_initial_context()` where SELinux is off, three nulls.
+            if get_selinux_context && let Value::Object(stat) = &mut stat {
+                stat.insert("selinux_context".into(), json!([null, null, null]));
+            }
+            stat
+        }
         Err(err) if err.raw_os_error() == Some(libc::ENOENT) => json!({"exists": false}),
         Err(err) => {
             // `fail_json(msg=ex.strerror, exception=ex)`.
@@ -213,6 +231,7 @@ fn describe(
         out.insert(key.into(), bit(mask));
     }
     out.insert("blocks".into(), st.blocks().into());
+    out.insert("disk_usage_bytes".into(), (st.blocks() * 512).into());
     out.insert("block_size".into(), st.blksize().into());
     out.insert("device_type".into(), st.rdev().into());
 

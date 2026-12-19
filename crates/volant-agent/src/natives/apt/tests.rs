@@ -296,6 +296,7 @@ fn the_fast_path_answers_installed_packages_like_the_reference() {
         ] {
             let _ = std::fs::remove_file(host.log_path());
             let mut ours = host.done(&args);
+            ours.remove("invocation");
             let expected = recorded(name);
             if expected.contains_key("cache_updated") {
                 assert_eq!(
@@ -798,4 +799,15 @@ fn a_host_without_apt_cache_gets_a_private_one() {
         host.fake.0.join("bin/apt-get").display()
     )));
     assert!(!msg.contains("Dir::Cache"), "{msg}");
+}
+
+/// Without its lists directory the module runs `apt-get update` first, whatever the task asks.
+#[test]
+fn a_host_without_the_lists_directory_is_handed_back() {
+    let host = Host::new("no-lists");
+    std::fs::remove_dir(host.fake.0.join(LISTS.trim_start_matches('/'))).unwrap();
+    assert_eq!(
+        host.hands_back(&json!({"name": "bash"})),
+        "the apt lists directory is missing, and the module would recreate it"
+    );
 }

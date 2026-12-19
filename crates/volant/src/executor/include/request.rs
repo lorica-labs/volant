@@ -73,19 +73,14 @@ pub(super) fn include_request(
                 name,
             );
             if !path.is_file() {
-                // The reference's own three sentences, measured word for word, with the file
-                // named as the playbook wrote it and the path it looked in spelled out. The
-                // `errno` tail is Python's; this engine reaches the same conclusion by asking the
-                // filesystem, so the sentence is kept and the number with it.
+                // Measured on ansible-core 2.22.1: the loader's sentence as the `msg`, and an
+                // `[ERROR]` line in front of the `fatal:` one with the help behind it.
                 let mut body = Map::new();
                 body.insert("changed".into(), json!(false));
-                body.insert("include".into(), json!(name));
+                body.insert("msg".into(), json!(crate::playbook::unreadable_file(&path)));
                 body.insert(
-                    "reason".into(),
-                    json!(format!(
-                        "Could not find or access '{p}' on the Ansible Controller: Unable to retrieve file contents.\nCould not find or access '{p}' on the Ansible Controller.\nIf you are using a module and expect the file to exist on the remote, see the remote_src option: [Errno 2] No such file or directory: '{p}'",
-                        p = path.display()
-                    )),
+                    crate::render::UNLOADED_KEY.into(),
+                    crate::playbook::REMOTE_SRC_HELP.into(),
                 );
                 return Err(TaskResult(body));
             }
@@ -96,9 +91,9 @@ pub(super) fn include_request(
         IncludeKind::Role => {
             let entry = crate::compile::include_role_entry(&item.args)
                 .map_err(|err| refused_statement(task, &err))?;
-            // Measured on ansible-core 2.19.12: a role an `include_role` cannot find is an
-            // ordinary task failure, `fatal: [h1]: FAILED! => {"changed": false, "reason": "the
-            // role 'nosuchrole' was not found in <paths>"}`, exit 2 and a recap - and not the
+            // Measured on ansible-core 2.22.1: a role an `include_role` cannot find is an
+            // ordinary task failure, `fatal: [h1]: FAILED! => {"changed": false, "msg": "The
+            // role 'nosuchrole' was not found in: <paths>"}`, exit 2 and a recap - and not the
             // exit 1 before the first banner a `roles:` entry gets, because by then the play is
             // already running.
             let collections = task.collections.as_deref().unwrap_or_default();
@@ -253,7 +248,8 @@ fn missing_role(task: &PlayTask, err: &anyhow::Error) -> TaskResult {
     let reason = format!("{err:#}");
     let mut body = Map::new();
     body.insert("changed".into(), json!(false));
-    body.insert("reason".into(), json!(reason));
+    body.insert("msg".into(), json!(reason));
+    body.insert(crate::render::UNLOADED_KEY.into(), "".into());
     if let Some(at) = task.value_origins.get("args.name") {
         body.insert(crate::render::ERROR_KEY.into(), json!(reason));
         let at = crate::render::cause(&reason, Some(at), None);

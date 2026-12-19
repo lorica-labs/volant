@@ -14,7 +14,9 @@ use crate::template::{Templar, TemplateError};
 use crate::vars::VarStore;
 
 use super::super::coordinator::{Event, Progress};
-use super::super::prepare::{Item, PlayPlan, Prepared, hide_after_failure, resolve};
+use super::super::prepare::{
+    Item, PlayPlan, Prepared, hide_after_failure, resolve, warn_of_skipped,
+};
 
 /// The steps of the batch in hand whose keywords were rendered for this host, by position. A
 /// step with nothing to render is not in it.
@@ -59,14 +61,20 @@ pub(super) async fn render_keywords(
         return prepared;
     }
     rendered.remove(&index);
+    let mut warnings = Vec::new();
     let Ok(ready) = &prepared else {
         // The task failed before its keywords could be read. Its `no_log` still applies.
-        if let Some(copy) = hide_after_failure(step, host, plan, live, templar, store) {
+        if let Some(copy) =
+            hide_after_failure(step, host, plan, live, templar, store, &mut warnings)
+        {
             rendered.insert(index, *copy);
         }
+        say(warnings, host, index, tx).await;
         return prepared;
     };
+    warn_of_skipped(&step.task, ready.items(), templar, &mut warnings);
     if matches!(ready, Prepared::Skipped(_)) {
+        say(warnings, host, index, tx).await;
         return prepared;
     }
     let items: Vec<_> = ready
@@ -76,7 +84,27 @@ pub(super) async fn render_keywords(
         .map(|i| &i.vars)
         .collect();
     let resolution = resolve(step, &items, templar);
-    for message in resolution.warnings {
+    warnings.extend(resolution.warnings);
+    if let Some(copy) = resolution.step {
+        rendered.insert(index, *copy);
+    } else if items.is_empty()
+        // Every item failed before its keywords could be read: their `no_log` still applies,
+        // measured on ansible-core 2.19.12 for a loop whose arguments do not render.
+        && let Some(copy) =
+            hide_after_failure(step, host, plan, live, templar, store, &mut warnings)
+    {
+        rendered.insert(index, *copy);
+    }
+    say(warnings, host, index, tx).await;
+    match resolution.error {
+        Some(err) => Err(err),
+        None => prepared,
+    }
+}
+
+/// Puts each of `warnings` on the coordinator's queue.
+async fn say(warnings: Vec<String>, host: &str, index: usize, tx: &mpsc::Sender<Event>) {
+    for message in warnings {
         let _ = tx
             .send(Event::Warning {
                 host: host.to_string(),
@@ -85,19 +113,6 @@ pub(super) async fn render_keywords(
                 censored: false,
             })
             .await;
-    }
-    if let Some(copy) = resolution.step {
-        rendered.insert(index, *copy);
-    } else if items.is_empty()
-        // Every item failed before its keywords could be read: their `no_log` still applies,
-        // measured on ansible-core 2.19.12 for a loop whose arguments do not render.
-        && let Some(copy) = hide_after_failure(step, host, plan, live, templar, store)
-    {
-        rendered.insert(index, *copy);
-    }
-    match resolution.error {
-        Some(err) => Err(err),
-        None => prepared,
     }
 }
 
@@ -167,10 +182,11 @@ pub(super) fn ends_batch(
 /// What `ansible_failed_task` shows of the task at `step` that the reference renders for `host`
 /// first, as its validated copy of a task with no loop holds it: each `environment` layer, and
 /// each boolean keyword written as a template, by name (measured, `run_once: "{{ 'may' ~ 'be'
-/// }}"` reads `maybe`). What does not render stays as written. Nothing for a loop, which hands
-/// over the task as written.
+/// }}"` reads `maybe`). What does not render stays as written. A loop hands over the task as
+/// written. Both hold the full name of the connection plugin, measured on ansible-core 2.22.1.
 pub(super) fn failed_view(
     (step, host, plan, live): (&Step, &str, &PlayPlan, &Progress),
+    defaults: &crate::transport::ConnectionDefaults,
     templar: &Templar,
     store: &Mutex<VarStore>,
 ) -> crate::executor::run::FailedView {
@@ -189,9 +205,6 @@ pub(super) fn failed_view(
             _ => None,
         }))
         .collect();
-    if (task.environment.is_empty() && templates.is_empty()) || task.loop_items.is_some() {
-        return view;
-    }
     let playbook_dir = store
         .lock()
         .expect("vars lock")
@@ -209,6 +222,18 @@ pub(super) fn failed_view(
         &step.origin,
         &playbook_dir,
     );
+    let connection = crate::vars::host_setting(&vars, "ansible_connection")
+        .and_then(Value::as_str)
+        .or(task.connect.connection.as_deref())
+        .or(defaults.connection.as_deref())
+        .unwrap_or("ssh");
+    view.keywords.insert(
+        "connection".into(),
+        defaults.names.full_name(connection).into(),
+    );
+    if task.loop_items.is_some() {
+        return view;
+    }
     view.environment = task
         .environment
         .iter()
@@ -219,7 +244,13 @@ pub(super) fn failed_view(
         })
         .collect();
     for (key, raw) in templates {
-        if let Ok(value) = templar.render(raw, &vars) {
+        if let Ok(mut value) = templar.render(raw, &vars) {
+            // Measured on ansible-core 2.22.1: these two read an invalid value as false.
+            if matches!(key, "ignore_errors" | "ignore_unreachable")
+                && crate::executor::play_checks::as_bool_value(&value).is_none()
+            {
+                value = Value::Bool(false);
+            }
             view.keywords.insert(key.to_string(), value);
         }
     }
@@ -230,37 +261,27 @@ pub(super) fn failed_view(
 pub(super) struct Skipped {
     pub results: Vec<(Option<Value>, TaskResult)>,
     pub labels: Vec<Option<String>>,
-    /// The task with its templated `no_log` decided, when it has one.
-    pub task: Option<crate::playbook::PlayTask>,
 }
 
 /// The results of a task whose `when` left every item out: the result a `break_when` decided for
 /// an item, or its skip. Measured on ansible-core 2.19.12: a skipped item's result holds the
-/// `index_var` value and, in an `extended` loop, `ansible_loop`, as a run item's does, and a
-/// templated `no_log` censors the skipped items and task it renders true for.
+/// `index_var` value and, in an `extended` loop, `ansible_loop`, as a run item's does.
 pub(super) fn skipped_results(
     task: &crate::playbook::PlayTask,
-    items: Vec<Item>,
+    items: &[Item],
     decided: Vec<Option<TaskResult>>,
     templar: &Templar,
 ) -> Skipped {
     let labels = items.iter().map(|i| i.label.clone()).collect();
-    let hidden = super::super::prepare::skipped_no_log(task, &items, templar);
-    let results = items
-        .into_iter()
+    let mut results = items
+        .iter()
         .zip(decided)
-        .map(|(mut item, r)| {
-            let mut r = r.or(item.skipped.take()).unwrap_or_default();
-            crate::executor::report::loop_keys(task, &item, &mut r, templar);
-            (item.element, r)
+        .map(|(item, r)| {
+            let mut r = r.or_else(|| item.skipped.clone()).unwrap_or_default();
+            crate::executor::report::loop_keys(task, item, &mut r, templar);
+            (item.element.clone(), r)
         })
         .collect();
-    Skipped {
-        results,
-        labels,
-        task: hidden.map(|hidden| crate::playbook::PlayTask {
-            no_log: Some(hidden),
-            ..task.clone()
-        }),
-    }
+    crate::executor::run::settle(task, items, &mut results, templar);
+    Skipped { results, labels }
 }

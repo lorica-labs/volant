@@ -13,9 +13,6 @@ use crate::config::Config;
 /// The name of the file.
 pub(crate) const FILE: &str = "volant.lock";
 
-/// The only profile there is until profiles exist.
-const CORE_VERSION: &str = "2.19";
-
 /// What a lock records.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Lock {
@@ -57,7 +54,7 @@ pub(crate) fn path() -> PathBuf {
 pub(crate) fn current(config: &Config) -> Lock {
     Lock {
         volant: env!("CARGO_PKG_VERSION").to_owned(),
-        core_version: CORE_VERSION.to_owned(),
+        core_version: crate::runtime::core_series(),
         runtime: runtime(),
         collections: collections(&config.collections_path),
         roles: roles(&config.roles_path),

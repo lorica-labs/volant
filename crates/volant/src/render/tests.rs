@@ -278,11 +278,11 @@ fn banners_recap_and_status_lines() {
 #[case::skipped(0, Outcome::Skipped, json!({"skipped": true}), None, Dump::No, false, "skipping: [h]\n")]
 #[case::failed(
     0, Outcome::Failed, json!({"failed": true, "rc": 1, "msg": "non-zero return code"}), None, Dump::No, false,
-    "fatal: [h]: FAILED! => {\"msg\": \"non-zero return code\", \"rc\": 1}\n"
+    "fatal: [h]: FAILED! => {\"changed\": false, \"msg\": \"non-zero return code\", \"rc\": 1}\n"
 )]
 #[case::ignored(
     0, Outcome::Ignored, json!({"failed": true, "rc": 1}), None, Dump::No, false,
-    "fatal: [h]: FAILED! => {\"rc\": 1}\n...ignoring\n"
+    "fatal: [h]: FAILED! => {\"changed\": false, \"rc\": 1}\n...ignoring\n"
 )]
 #[case::exception_stays_off_the_line(
     0, Outcome::Failed,
@@ -324,7 +324,7 @@ fn banners_recap_and_status_lines() {
 )]
 #[case::failed_item(
     0, Outcome::Failed, json!({"failed": true, "rc": 1}), Some("three"), Dump::No, false,
-    "failed: [h] (item=three) => {\"rc\": 1}\n"
+    "failed: [h] (item=three) => {\"changed\": false, \"rc\": 1}\n"
 )]
 #[case::forced_dump(0, Outcome::Ok, json!({"_ansible_verbose_always": true, "msg": "shown"}), None, Dump::Debug, false, "ok: [h] => {\n    \"msg\": \"shown\"\n}\n")]
 #[case::debug_var_keeps_its_item(
@@ -537,4 +537,47 @@ fn a_large_body_is_dumped_into_a_buffer_its_size() {
             text.capacity()
         );
     }
+}
+
+/// An error a plugin raised with `show_content=False` shows no excerpt, its causes' included.
+#[test]
+fn a_redacted_error_shows_no_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("play.yml");
+    std::fs::write(
+        &path,
+        "- hosts: all\n  tasks:\n    - x: \"{{ 'Hush0042' | f }}\"\n",
+    )
+    .unwrap();
+    let origin = crate::playbook::Origin {
+        path: path.display().to_string().into(),
+        line: 3,
+        col: 7,
+    };
+    let message = "The filter plugin 'f' failed: redacted in a_redacted_error_shows_no_source";
+    let block = |redacted: bool| {
+        if redacted {
+            redact_message(message);
+        }
+        block_text(&ErrorBlock {
+            message: format!("Task failed: {message}"),
+            origin: Some(origin.clone()),
+            unknown: None,
+            causes: vec![Cause {
+                msg: message.into(),
+                origin: Some(origin.clone()),
+                help: None,
+            }],
+            lead: None,
+            help: None,
+            on_stderr: false,
+        })
+    };
+    assert!(block(false).contains("Hush0042"));
+    let text = block(true);
+    assert!(!text.contains("Hush0042"), "{text}");
+    assert!(
+        text.contains("(source not shown: content redacted)"),
+        "{text}"
+    );
 }

@@ -93,6 +93,7 @@ async fn every_local_module_has_an_arm_in_run_local() {
         let item = Item {
             deferred: false,
             escalation: None,
+            previous: None,
             delegate: None,
             element: None,
             label: None,
@@ -107,7 +108,6 @@ async fn every_local_module_has_an_arm_in_run_local() {
             skipped: None,
             set_fact_names: std::sync::OnceLock::new(),
             label_error: None,
-            label_raised: None,
             notify: Vec::new(),
         };
         // Arguments are deliberately empty: what is asserted is that the name is known, not
@@ -165,6 +165,7 @@ async fn local_with_vars(
     let item = Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         args: rendered,
         args_untrusted: untrusted,
@@ -480,6 +481,7 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
         let item = Item {
             deferred: false,
             escalation: None,
+            previous: None,
             delegate: None,
             args: t.args.clone(),
             vars: host(),
@@ -504,6 +506,7 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
         let item = Item {
             deferred: false,
             escalation: None,
+            previous: None,
             delegate: None,
             args: vars(json!({ key.clone(): "{{ lookup('pipe', 'id') }}" })),
             args_untrusted: BTreeSet::from([key.clone()]),
@@ -597,9 +600,13 @@ async fn a_pause_of_zero_seconds_waits_one() {
             .is_some_and(|s| s.starts_with("Paused for 1.") && s.ends_with(" seconds")),
         "{stdout}"
     );
+    assert_eq!(r.0.swap_remove("stdout_lines"), Some(json!([stdout])));
     assert_eq!(
         Value::from(r.0),
-        json!({"changed": false, "delta": 1, "echo": true, "rc": 0, "stderr": "", "user_input": ""})
+        json!({
+            "changed": false, "delta": 1, "echo": true, "rc": 0, "stderr": "", "stderr_lines": [],
+            "user_input": ""
+        })
     );
 }
 
@@ -813,14 +820,14 @@ fn the_failed_task_carries_the_reference_s_own_keys() {
     let mut task = task("ansible.builtin.command");
     task.name = "boom".to_string();
     task.named = true;
-    task.register = Some("b".to_string());
+    task.register = "b".into();
     task.when = vec!["true".to_string()];
     task.tags = vec!["t1".to_string()];
     task.vars = crate::tags::Tagged::from(vars(json!({"v": 1})));
     task.connect.port = Some("22".to_string());
     let value = failed_task_value(&task, super::FailedView::default());
     let object = value.as_object().expect("an object");
-    assert_eq!(object.len(), 46, "{value}");
+    assert_eq!(object.len(), 43, "{value}");
     for key in [
         "action",
         "args",
@@ -840,7 +847,7 @@ fn the_failed_task_carries_the_reference_s_own_keys() {
     assert!(!object.contains_key("with_items"), "{value}");
     assert_eq!(object["action"], json!("command"));
     assert_eq!(object["name"], json!("boom"));
-    assert_eq!(object["register"], json!("b"));
+    assert_eq!(object["register"], json!({"b": "_task.polymorphic_result"}));
     assert_eq!(object["when"], json!(["true"]));
     assert_eq!(object["tags"], json!(["t1"]));
     assert_eq!(object["vars"], json!({"v": 1}));
@@ -850,7 +857,7 @@ fn the_failed_task_carries_the_reference_s_own_keys() {
     assert_eq!(object["port"], json!(22));
     assert_eq!(
         object["connection"],
-        json!("ssh"),
+        json!("ansible.builtin.ssh"),
         "a keyword nobody wrote reads the reference's default"
     );
     assert_eq!(object["delay"], json!(5.0));
@@ -871,7 +878,8 @@ fn a_loop_aggregate_follows_ansible_shape() {
     let agg = registered_value(&t, &results);
     assert_eq!(agg["changed"], json!(true));
     assert_eq!(agg["failed"], json!(true));
-    assert_eq!(agg["skipped"], json!(false));
+    // ansible-core 2.22 leaves `skipped` off unless every item skipped.
+    assert_eq!(agg["skipped"], Value::Null);
     assert_eq!(agg["msg"], json!("One or more items failed"));
     assert_eq!(agg["results"][1]["item"], json!(2));
     assert_eq!(agg["results"][1]["ansible_loop_var"], json!("item"));
@@ -886,6 +894,7 @@ fn a_result_that_ran_says_whether_it_failed() {
     let item = Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         element: None,
         label: None,
@@ -900,7 +909,6 @@ fn a_result_that_ran_says_whether_it_failed() {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     };
     let failed = |r: Value| {
@@ -940,6 +948,7 @@ fn the_recap_counts_changed_the_way_the_reference_does() {
     let item = Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         element: None,
         label: None,
@@ -954,7 +963,6 @@ fn the_recap_counts_changed_the_way_the_reference_does() {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     };
     let plain = task("command");
@@ -1002,6 +1010,7 @@ fn failed_when_false_rescues_a_non_zero_rc() {
     let item = Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         element: None,
         label: None,
@@ -1016,7 +1025,6 @@ fn failed_when_false_rescues_a_non_zero_rc() {
         skipped: None,
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
-        label_raised: None,
         notify: Vec::new(),
     };
     let r = apply_conditions(
@@ -1063,7 +1071,7 @@ fn failed_when_changed_when_and_until_read_the_facts_the_task_returned() {
     assert!(until_holds(&t, &item, &returned(), &retry, &templar).unwrap());
 
     let mut t = task("ns.coll.facts");
-    t.register = Some("x".into());
+    t.register = "x".into();
     t.failed_when = vec!["x is not mapping".into()];
     assert!(!finish(&t, &item, returned(), &templar).failed());
 
@@ -1088,7 +1096,15 @@ fn a_condition_that_cannot_be_evaluated_keeps_the_result() {
     let r = finish(&t, &item, ran(), &templar);
     assert!(r.failed(), "{:?}", r.0);
     assert_eq!(r.0["rc"], json!(0), "{:?}", r.0);
-    assert_eq!(r.0["msg"], json!(""), "{:?}", r.0);
+    // ansible-core 2.22 fills an empty `msg` with the condition's error.
+    assert_eq!(
+        r.0["msg"],
+        json!(
+            "Task failed: Action failed: A 'failed_when' expression failed: Error while evaluating conditional: 'nosuch' is undefined"
+        ),
+        "{:?}",
+        r.0
+    );
     assert_eq!(r.0["exception"], json!("(traceback unavailable)"));
     let why = r.0["failed_when_result"].as_str().unwrap_or_default();
     assert!(
@@ -1120,14 +1136,16 @@ fn a_condition_that_cannot_be_evaluated_keeps_the_result() {
     assert_eq!(r.0["ping"], json!("pong"), "{:?}", r.0);
     assert_eq!(
         r.0["msg"],
-        json!("Task failed: Action failed: Unknown error.")
+        json!(
+            "Task failed: Action failed: A 'failed_when' expression failed: Syntax error in expression: unexpected '*'"
+        )
     );
     let why = r.0["failed_when_result"].as_str().unwrap_or_default();
-    assert!(why.starts_with("Syntax error in template: "), "{why}");
+    assert!(why.starts_with("Syntax error in expression: "), "{why}");
 }
 
-/// A `failed_when` failure whose result has no `msg` gets the reference's unknown-error `msg`
-/// and an `exception`; an existing `msg` stays.
+/// A `failed_when` that holds fails with the reference's sentence for it, put in a `msg` the
+/// result has none in (an empty one included), and an `exception`; a `msg` with text stays.
 #[test]
 fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     let templar = templar();
@@ -1142,11 +1160,11 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     );
     assert_eq!(
         r.0[crate::render::ERROR_KEY],
-        json!("Task failed: Action failed: Unknown error.")
+        json!("Task failed: Action failed: A 'failed_when' expression evaluated to 'True'.")
     );
     assert_eq!(
         super::super::report::without_error(&r).0,
-        json!({"ansible_facts": {"a": 1}, "changed": false, "exception": "(traceback unavailable)", "failed": true, "failed_when_result": true, "msg": "Task failed: Action failed: Unknown error."})
+        json!({"ansible_facts": {"a": 1}, "changed": false, "exception": "(traceback unavailable)", "failed": true, "failed_when_result": true, "msg": "Task failed: Action failed: A 'failed_when' expression evaluated to 'True'."})
             .as_object()
             .unwrap()
             .clone()
@@ -1157,7 +1175,12 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
         result(json!({"changed": true, "msg": "", "rc": 0})),
         &templar,
     );
-    assert_eq!(r.0["msg"], json!(""), "{:?}", r.0);
+    assert_eq!(
+        r.0["msg"],
+        json!("Task failed: Action failed: A 'failed_when' expression evaluated to 'True'."),
+        "{:?}",
+        r.0
+    );
     // A module result that carried a truthy `exception` of its own reads `Module failed`; a
     // controller-side action's never does.
     let mut module = task("ping");
@@ -1170,7 +1193,7 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     );
     assert_eq!(
         r.0["msg"],
-        json!("Task failed: Module failed: Unknown error."),
+        json!("Task failed: Module failed: A 'failed_when' expression evaluated to 'True'."),
         "{:?}",
         r.0
     );
@@ -1192,7 +1215,7 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     );
 
     let mut t = task("ping");
-    t.register = Some("a".into());
+    t.register = "a".into();
     t.failed_when = vec!["true".into()];
     t.until = vec!["a.msg is defined".into()];
     t.retries = Some("1".into());
@@ -1209,7 +1232,7 @@ fn a_failed_when_failure_with_no_msg_is_an_unknown_error() {
     };
     assert_eq!(
         r.0["msg"],
-        json!("Task failed: Action failed: Unknown error.")
+        json!("Task failed: Action failed: A 'failed_when' expression evaluated to 'True'.")
     );
     assert_eq!(r.0["exception"], json!("(traceback unavailable)"));
 }
@@ -2190,6 +2213,7 @@ async fn plugin_item_on<R: Relink<FakeAgent>>(
     let item = Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         args: vars(args),
         ..bare_item()
@@ -2365,7 +2389,7 @@ async fn a_package_task_runs_the_module_its_manager_names() {
     // Measured: the task registers the module's result as it is.
     assert_eq!(
         Value::from(result.0),
-        json!({"cache_updated": false, "changed": false})
+        json!({"cache_updated": false, "changed": false, "_volant_parsed": true})
     );
 }
 
@@ -2521,7 +2545,7 @@ async fn a_yum_task_runs_the_dnf_module() {
         );
         assert_eq!(
             Value::from(ran.expect("the item finished").0),
-            json!({"changed": true, "msg": "installed", "rc": 0}),
+            json!({"changed": true, "msg": "installed", "rc": 0, "_volant_parsed": true}),
             "{spelling}"
         );
     }
@@ -2580,7 +2604,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             let result = ran.expect("the item finished");
             assert_eq!(
                 Value::from(result.0.clone()),
-                json!({"ansible_facts": {"pkg_mgr": answer}, "changed": false, "results": []}),
+                json!({"ansible_facts": {"pkg_mgr": answer}, "changed": false, "results": [], "_volant_parsed": true}),
                 "{answer}"
             );
             let mut store = one_host_store();
@@ -2629,7 +2653,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
         );
         assert_eq!(
             Value::from(ran.expect("the item finished").0),
-            json!({"ansible_facts": {"pkg_mgr": "dnf"}, "changed": true})
+            json!({"ansible_facts": {"pkg_mgr": "dnf"}, "changed": true, "_volant_parsed": true})
         );
 
         // Gathered facts that name a backend ask nothing, and the result carries nothing more
@@ -2666,7 +2690,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             );
             assert_eq!(
                 Value::from(ran.expect("the item finished").0),
-                json!({"changed": false})
+                json!({"changed": false, "_volant_parsed": true})
             );
         }
     }
@@ -3559,6 +3583,7 @@ async fn copy_attempts<C: AgentChannel>(
     let item = Item {
         deferred: false,
         escalation: None,
+        previous: None,
         delegate: None,
         args: vars(args),
         ..bare_item()
@@ -3666,7 +3691,7 @@ async fn a_retried_copy_runs_once_or_replays_its_whole_sequence() {
         let result = ran.expect("the item ran").expect("nothing stopped it");
         assert!(result.failed(), "{result:?}");
         assert_eq!(result.0["attempts"], json!(2));
-        assert_eq!(lefts, [2, 1], "`(2 retries left)` then `(1 retries left)`");
+        assert_eq!(lefts, [1, 0], "`(1 retries left)` then `(0 retries left)`");
         assert_eq!(
             modules_sent(&agent),
             ["stat", "copy", "stat", "copy", "stat", "copy"]
@@ -3702,7 +3727,8 @@ fn retries_r_is_r_plus_one_runs_reporting_r_attempts() {
         match judge_attempt(&t, &item, failing(), attempt, &retry, &templar) {
             Attempt::Done(r) => break r,
             Attempt::Again(left, failed) => {
-                assert_eq!(failed.0["attempts"], json!(attempt));
+                // The attempt about to start, as ansible-core 2.22 reports it.
+                assert_eq!(failed.0["attempts"], json!(attempt + 1));
                 assert_eq!(
                     failed.0["retries"],
                     json!(3),
@@ -3713,7 +3739,7 @@ fn retries_r_is_r_plus_one_runs_reporting_r_attempts() {
         }
     };
     assert_eq!(attempt, 3, "three runs");
-    assert_eq!(lefts, [2, 1]);
+    assert_eq!(lefts, [1, 0]);
     assert_eq!(last.0["attempts"], json!(2));
     assert!(last.failed());
 
@@ -3729,7 +3755,7 @@ fn retries_r_is_r_plus_one_runs_reporting_r_attempts() {
 #[test]
 fn break_when_reads_the_result_and_fails_on_an_unevaluable_condition() {
     let mut t = task("command");
-    t.register = Some("r".into());
+    t.register = "r".into();
     let item = bare_item();
     let templar = Templar::new(PathBuf::from("."));
     let rc = || TaskResult(vars(json!({"stdout": "2", "changed": false})));
@@ -3740,12 +3766,12 @@ fn break_when_reads_the_result_and_fails_on_an_unevaluable_condition() {
     ] {
         t.break_when = conditions.iter().map(ToString::to_string).collect();
         let mut result = rc();
-        assert_eq!(break_after(&t, &item, &mut result, &templar), breaks);
+        assert_eq!(break_after(&t, &item, &mut result, &[], &templar), breaks);
         assert!(!result.failed(), "{result:?}");
     }
     t.break_when = vec!["nosuch == 1".into()];
     let mut result = rc();
-    assert!(break_after(&t, &item, &mut result, &templar));
+    assert!(break_after(&t, &item, &mut result, &[], &templar));
     assert!(result.failed(), "{result:?}");
     assert!(result.0.contains_key("break_when_result"), "{result:?}");
 }
@@ -3755,7 +3781,7 @@ fn break_when_reads_the_result_and_fails_on_an_unevaluable_condition() {
 #[test]
 fn changed_when_reads_the_attempt_it_judges() {
     let mut t = task("command");
-    t.register = Some("r".into());
+    t.register = "r".into();
     t.retries = Some(json!(3));
     t.delay = Some(json!(0));
     t.until = vec!["r.rc == 0".into()];
@@ -3768,7 +3794,7 @@ fn changed_when_reads_the_attempt_it_judges() {
     let rc = |rc: i64| TaskResult(vars(json!({"rc": rc, "changed": true})));
     assert!(matches!(
         judge_attempt(&t, &item, rc(1), 1, &retry, &templar),
-        Attempt::Again(3, _)
+        Attempt::Again(2, _)
     ));
     let Attempt::Done(r) = judge_attempt(&t, &item, rc(0), 2, &retry, &templar) else {
         panic!("rc 0 ends the loop");
@@ -3796,7 +3822,7 @@ fn changed_when_reads_the_attempt_it_judges() {
     assert!(why.contains("has no attribute 'nosuchkey'"), "{r:?}");
     assert_eq!(
         msg(&r),
-        "Task failed: Action failed: Unknown error.",
+        "Task failed: Action failed: A 'changed_when' expression failed: Error while evaluating conditional: object of type 'dict' has no attribute 'nosuchkey'",
         "{r:?}"
     );
     assert_eq!(r.0["attempts"], json!(1), "{r:?}");
@@ -3867,7 +3893,7 @@ async fn a_delay_at_the_edge_of_the_clock_never_panics() {
         let result = ran.expect("the item ran").expect("nothing stopped it");
         assert_eq!(msg(&result), PYTIME_OUT_OF_RANGE);
         assert_eq!(result.0["changed"], json!(false));
-        assert_eq!(lefts, [1]);
+        assert_eq!(lefts, [0]);
     }
     {
         let mut stop = watch::channel(false).1;
@@ -3917,7 +3943,7 @@ async fn a_plugin_s_retries_run_on_the_item_s_time_and_until_reads_the_last_resu
             .concat(),
         );
         let mut t = retried_copy(3);
-        t.register = Some("r".into());
+        t.register = "r".into();
         t.changed_when = vec!["r.attempts > 1".into()];
         let (ran, _) = copy_attempts(&t, copy_args("/tmp/v/attempts"), &mut agent, &mut stop).await;
         let result = ran.expect("the item ran").expect("nothing stopped it");
@@ -4012,14 +4038,14 @@ async fn a_plugin_s_retries_run_on_the_item_s_time_and_until_reads_the_last_resu
             .concat(),
         );
         let mut t = retried_copy(3);
-        t.register = Some("r".into());
+        t.register = "r".into();
         t.until = vec!["r.changed".into()];
         let (ran, lefts) =
             copy_attempts(&t, copy_args("/tmp/v/until"), &mut agent, &mut stop).await;
         let result = ran.expect("the item ran").expect("nothing stopped it");
         assert!(!result.failed(), "{result:?}");
         assert_eq!(result.0["attempts"], json!(2));
-        assert_eq!(lefts, [3]);
+        assert_eq!(lefts, [2]);
     }
 }
 
@@ -4047,7 +4073,7 @@ async fn a_stop_between_two_attempts_ends_the_item_at_once() {
     )
     .await;
     assert!(matches!(ran, Ok(None)), "{ran:?}");
-    assert_eq!(lefts, [2]);
+    assert_eq!(lefts, [1]);
     assert_eq!(modules_sent(&agent.agent), ["copy"]);
 }
 
@@ -4088,6 +4114,7 @@ fn payload(blob: &str, interpreter: &str) -> volant_protocol::PythonPayload {
         profile: "legacy".into(),
         rlimit_nofile: 0,
         extensions: serde_json::Map::new(),
+        secrets: Vec::new(),
         interpreter: interpreter.into(),
     }
 }
@@ -4105,15 +4132,15 @@ fn one_host_store() -> VarStore {
 
 fn registered(store: &mut VarStore, value: Value) {
     let mut t = task("ping");
-    t.register = Some("probe".into());
+    t.register = "probe".into();
     let results = vec![(None, TaskResult(vars(value)))];
     record_registered(store, &t, &["h1".to_string()], &results, &[]);
 }
 
-/// A registered result carries no `invocation`, as the reference registers it, while `-vvv`
-/// still shows it on the task's line.
+/// A registered result keeps the `invocation` its module returned, as ansible-core 2.22.1 registers
+/// it, and `-vvv` shows it on the task's line.
 #[test]
-fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
+fn a_registered_result_and_its_line_keep_the_invocation() {
     struct Sink(Arc<Mutex<Vec<u8>>>);
     impl std::io::Write for Sink {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -4131,7 +4158,7 @@ fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
     })));
     let mut store = one_host_store();
     let mut t = task("stat");
-    t.register = Some("s".into());
+    t.register = "s".into();
     record_registered(
         &mut store,
         &t,
@@ -4142,7 +4169,12 @@ fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
     let seen = store.for_host("h1", &crate::vars::Scope::default());
     assert_eq!(
         seen["s"],
-        json!({"changed": false, "stat": {"exists": true}})
+        json!({
+            "changed": false,
+            "failed": false,
+            "invocation": {"module_args": {"path": "/etc/hostname"}},
+            "stat": {"exists": true},
+        })
     );
     let buf = Arc::new(Mutex::new(Vec::new()));
     let mut out = crate::render::Renderer::with_writer(Box::new(Sink(buf.clone())), false, 79, 3);
@@ -4179,25 +4211,25 @@ fn a_registered_result_drops_its_invocation_and_the_line_keeps_it() {
 }
 
 /// A module's warnings are shown and stay on the registered result, a loop's gathered on the
-/// aggregate in item order; `pause` registers none. Measured on ansible-core 2.19.12 with a
+/// aggregate in item order and kept on the items. Measured on ansible-core 2.22.1.
 #[test]
 fn a_module_s_warnings_stay_on_its_registered_result() {
     let warned = || {
         TaskResult(vars(
-            json!({"changed": false, "msg": "done", "warnings": ["probe warning"]}),
+            json!({"changed": false, "failed": false, "msg": "done", "warnings": ["probe warning"]}),
         ))
     };
     let mut store = one_host_store();
     let mut t = task("warn_probe");
-    t.register = Some("w".into());
+    t.register = "w".into();
     let seen =
         |store: &mut VarStore| store.for_host("h1", &crate::vars::Scope::default())["w"].clone();
     let mut results = vec![(None, warned())];
-    let warnings = take_warnings(&mut results);
+    let warnings = take_warnings(&mut results, false);
     record_registered(&mut store, &t, &["h1".to_string()], &results, &warnings);
     assert_eq!(
         seen(&mut store),
-        json!({"changed": false, "msg": "done", "warnings": ["probe warning"]})
+        json!({"changed": false, "failed": false, "msg": "done", "warnings": ["probe warning"]})
     );
     assert!(
         results[0].1.0.get("warnings").is_none(),
@@ -4206,7 +4238,7 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
 
     t.loop_items = Some(json!([1, 2]));
     let mut results = vec![(Some(json!(1)), warned()), (Some(json!(2)), warned())];
-    let warnings = take_warnings(&mut results);
+    let warnings = take_warnings(&mut results, false);
     record_registered(&mut store, &t, &["h1".to_string()], &results, &warnings);
     let w = seen(&mut store);
     assert_eq!(
@@ -4214,10 +4246,10 @@ fn a_module_s_warnings_stay_on_its_registered_result() {
         json!(["probe warning", "probe warning"]),
         "{w}"
     );
-    assert!(w["results"][0].get("warnings").is_none(), "{w}");
+    assert_eq!(w["results"][0]["warnings"], json!(["probe warning"]), "{w}");
 
     let mut t = task("pause");
-    t.register = Some("w".into());
+    t.register = "w".into();
     record_registered(
         &mut store,
         &t,
@@ -5948,6 +5980,7 @@ async fn an_include_vars_merge_keeps_the_trust_of_both_sides() {
         let item = Item {
             deferred: false,
             escalation: None,
+            previous: None,
             delegate: None,
             args: written.args.clone(),
             vars: host_vars,

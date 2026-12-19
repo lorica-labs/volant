@@ -1,12 +1,12 @@
 ---
-sourceHash: 4a0054ff06cb
+sourceHash: ce6f335c90af
 title: Mode check, diff et listes
 description: Ce que font --check et --diff, quels modules y répondent, comment les tags sélectionnent les tâches, et les commandes qui décrivent une exécution sans la démarrer.
 ---
 
 Cette page répond à la question suivante : comment prévisualiser une exécution avant qu'elle ne change quoi que ce soit. Elle couvre les simulations avec `--check`, les changements de fichiers avec `--diff`, la sélection de tâches par tags et les listes qui ne se connectent à rien.
 
-`--check` indique ce que chaque tâche changerait sans rien changer. `--diff` affiche les changements qu'un module apporte aux fichiers. Les deux fonctionnent comme dans `ansible-playbook` 2.19.12, et le récapitulatif et le code de sortie correspondent.
+`--check` indique ce que chaque tâche changerait sans rien changer. `--diff` affiche les changements qu'un module apporte aux fichiers. Les deux fonctionnent comme dans `ansible-playbook` 2.22.1, et le récapitulatif et le code de sortie correspondent.
 
 Les mots-clés de tâche l'emportent sur les options. `check_mode: false` exécute la tâche pour de vrai sous `--check`. `check_mode: true` fait d'une tâche une simulation dans un play normal. `diff: false` garde les changements d'une tâche hors de l'écran sous `--diff`.
 
@@ -22,6 +22,7 @@ Volant embarque une version native de certains modules, écrite en Rust et exéc
 |---|---|
 | `command`, `shell`, `raw` | Sautées, comme dans ansible-core. Un `command` ou `shell` avec `creates` ou `removes`, dans la ligne ou dans `args:`, est vérifié : `ok` quand la garde l'arrête, `changed` quand il s'exécuterait. |
 | `stat`, `setup`, `package_facts`, `service_facts` | Traités par l'agent. Ils ne font que lire : check et diff ne changent rien. |
+| `dnf` | Traité par l'agent quand tous les paquets nommés sont installés et que les métadonnées du dépôt sont fraîches, car il ne fait alors que lire. Sinon le module Python s'exécute en mode check. |
 | `file`, `lineinfile`, `systemd`, `user`, `group`, `apt` | Rendus au code Python du module sur l'hôte, qui sait ce qu'il aurait changé et comment formuler le diff. |
 | `copy`, `template`, `fetch`, `unarchive` et d'autres plugins d'action | Exécutés par le propre plugin d'ansible-core via l'assistant Python du contrôleur (un processus qui exécute ansible-core sur le contrôleur), qui calcule lui-même le résultat du check et le diff. |
 | Modules du contrôleur (`debug`, `set_fact`, `assert`, ...) | Exécutés comme d'habitude. |

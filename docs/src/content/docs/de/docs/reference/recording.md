@@ -1,10 +1,10 @@
 ---
-sourceHash: 5d6232c333d5
+sourceHash: 94c465b77eb0
 title: Aufzeichnungen von Läufen
 description: Die Datei, die der Callback volant.compat.record während eines Laufs von ansible-playbook schreibt, Zeile für Zeile.
 ---
 
-Bevor ein Team umsteigt, kann es aufzeichnen, was `ansible-playbook` bei seinen echten Läufen tut, und diese Läufe später von Volant wiederholen lassen. Die Aufzeichnung schreibt der Callback `volant.compat.record`. Er wird in der Collection `volant.compat` ausgeliefert, braucht nur die Python-Standardbibliothek und läuft mit ansible-core 2.19 und neuer.
+Bevor ein Team umsteigt, kann es aufzeichnen, was `ansible-playbook` bei seinen echten Läufen tut, und diese Läufe später von Volant wiederholen lassen. Die Aufzeichnung schreibt der Callback `volant.compat.record`. Er wird in der Collection `volant.compat` ausgeliefert, braucht nur die Python-Standardbibliothek und läuft mit ansible-core 2.22 und neuer.
 
 ## Aktivieren
 
@@ -62,7 +62,7 @@ Hinweise zu den Feldern:
 - `status` ist `ok`, `changed`, `failed`, `skipped` oder `unreachable`. Ein Fehler, den `ignore_errors` durchgelassen hat, bleibt `failed`.
 - In einer Schleife hat jedes Element eine `result`-Zeile, deren `item` sein Index ab 0 ist. Die folgende Zeile mit `item` gleich `null` ist der ganze Task, mit den Elementen unter `results`.
 - `delegated_to` ist der Host, den ein `delegate_to` genannt hat, oder `null`.
-- `result` ist das Ergebnis des Tasks, wie Callbacks es erhalten, einschließlich der Schlüssel, die ansible-core hinzufügt, etwa `invocation`, `false_condition`, `skip_reason` und `attempts`. Welche davon vorhanden sind, hängt von der Version ab: ansible-core 2.21 gibt `invocation` nicht mehr an Callbacks weiter.
+- `result` ist das Ergebnis des Tasks, wie Callbacks es erhalten, einschließlich der Schlüssel, die ansible-core hinzufügt, etwa `invocation`, `false_condition`, `skip_reason` und `attempts`. Welche davon vorhanden sind, hängt von der Version ab: seit 2.21 gibt ansible-core `invocation` nur weiter, wenn `inject_invocation` aktiv ist (`ANSIBLE_INJECT_INVOCATION=true`). Ohne das hat eine Wiedergabe keine Task-Argumente zu vergleichen.
 - Das Ergebnis der Fact-Erfassung wird vollständig aufgezeichnet, weil eine Wiederholung Templates damit rendert. Das sind 50 bis 100 KB pro Host, deshalb ist gzip der Standard.
 - `include_tasks` erzeugt eine eigene `task`-Zeile und ein `result` pro Host, dann eine `include`-Zeile pro Datei. `import_tasks` erzeugt keines von beiden, nur die importierten Tasks.
 - `notify`-Zeilen werden geschrieben, wenn die Handler laufen, nach den Tasks, die sie benachrichtigt haben.

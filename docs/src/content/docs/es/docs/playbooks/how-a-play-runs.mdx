@@ -1,5 +1,5 @@
 ---
-sourceHash: b58e7a1d1b65
+sourceHash: e4598b2a9892
 title: Ejecución de plays
 description: En qué orden se ejecutan los hosts y las tareas, cómo lo cambian las estrategias, los lotes con serial, el depurador, las tareas asíncronas y los prompts, y cuándo se detiene una ejecución.
 ---
@@ -7,7 +7,7 @@ description: En qué orden se ejecutan los hosts y las tareas, cómo lo cambian 
 import { Aside } from '@astrojs/starlight/components';
 import HostTimeline from '../../../../../components/HostTimeline.astro';
 
-Esta página responde a una pregunta: ¿en qué orden se ejecutan tus hosts y tus tareas, y qué cambia ese orden? Cubre la estrategia `linear` por defecto, los lotes con `serial`, las otras estrategias, el depurador, las tareas asíncronas y los prompts. [Palabras clave](/es/docs/reference/keywords/) dice qué palabras clave acepta esta versión. Donde Volant se comporta de forma distinta a ansible-core 2.19.12, la última sección lo indica.
+Esta página responde a una pregunta: ¿en qué orden se ejecutan tus hosts y tus tareas, y qué cambia ese orden? Cubre la estrategia `linear` por defecto, los lotes con `serial`, las otras estrategias, el depurador, las tareas asíncronas y los prompts. [Palabras clave](/es/docs/reference/keywords/) dice qué palabras clave acepta esta versión. Donde Volant se comporta de forma distinta a ansible-core 2.22.1, la última sección lo indica.
 
 ## Los hosts avanzan juntos
 
@@ -58,7 +58,7 @@ Con ambas estrategias, como en ansible-core, `max_fail_percentage`, `any_errors_
 El `timeout` de un play es el `timeout` por defecto de sus tareas. `timeout`, `async`, `poll` y los booleanos `become`, `no_log`, `run_once`, `any_errors_fatal`, `ignore_unreachable` y `delegate_facts` pueden ser plantillas. Cada host las renderiza cuando se ejecuta su tarea, igual que con `throttle`. Dos de ellas se leen de forma distinta:
 
 - Una plantilla de `run_once` se renderiza por turnos para cada host del lote. El primer host para el que resulta verdadera ejecuta la tarea. Una plantilla que responde de forma distinta dentro del lote termina la ejecución con el código 4. Con `free` y `host_pinned` la plantilla se ignora, sin el aviso que recibe un `run_once` literal.
-- Una plantilla de `any_errors_fatal` cuenta como verdadera sea cual sea su resultado, como en ansible-core.
+- Una plantilla de `any_errors_fatal` se lee para el primer host del lote, y su valor decide para todos los hosts. Si da otro resultado en otro host, se muestra una advertencia. Un texto como `'no'` cuenta como verdadero, y una plantilla que no se puede renderizar termina la ejecución con el código 1. Todo esto es como en ansible-core 2.22.
 
 Consulta la [referencia de palabras clave](/es/docs/reference/keywords/).
 

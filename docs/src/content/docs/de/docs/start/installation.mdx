@@ -1,5 +1,5 @@
 ---
-sourceHash: 3bea48a466ba
+sourceHash: 71faf04ccd46
 title: Installation
 description: Installieren Sie Volant mit einem Befehl, prüfen Sie, was Controller und Hosts brauchen, und halten Sie es aktuell.
 ---
@@ -173,7 +173,7 @@ Ein scratch-Image hat kein `ssh`, kein Python, keine Shell und keine `/etc/passw
   <TabItem label="Verwaltete Hosts">
     - Linux, x86_64 oder arm64.
     - Ein SSH-Server und ein Konto, bei dem Sie sich mit einem Schlüssel oder einem ssh-agent anmelden können.
-    - Ein Python-3-Interpreter für Python-Module und das Sammeln von Facts. Der Host braucht kein ansible-core: Volant sendet jede Datei mit, die ein Modul importiert.
+    - Python 3.9 oder neuer für Python-Module und das Sammeln von Facts. Der Host braucht kein ansible-core: Volant sendet jede Datei mit, die ein Modul importiert.
     - `sudo`, wenn Sie `become` verwenden.
 
     Es muss nichts von Hand installiert werden. Der Controller lädt den Agent mit dem ersten Task hoch und legt ihn unter `~/.ansible/tmp` ab.

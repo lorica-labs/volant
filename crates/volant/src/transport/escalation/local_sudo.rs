@@ -45,26 +45,21 @@ pub(in crate::transport) async fn local_sudo(
     }
     command.args(&argv[1..]);
     super::super::trace::local_link(host, &command);
-    let spawned = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn_alone();
-    let mut child = match spawned {
-        Ok(child) => child,
-        // The reference's shell says so on stderr and ends, which ends the stream.
-        Err(e) => {
-            let said = Said {
-                stderr: format!("{}: {e}\n", argv[0]).into_bytes(),
-                ..Said::default()
-            };
-            return Err(ConnectError::Become(waiting(
-                "Premature end of stream",
-                &said,
-            )));
-        }
+    let start = |command: &mut Command| {
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn_alone()
     };
+    // The reference's shell starts it, says why it cannot in its own words, and ends the stream.
+    let mut child = start(&mut command)
+        .or_else(|_| {
+            let line = shell_line(&argv, escalation.chdir.as_deref());
+            start(Command::new("/bin/sh").arg("-c").arg(line))
+        })
+        .map_err(|e| ConnectError::Unreachable(format!("starting sudo: {e}")))?;
     let (Some(mut stdin), Some(stdout), Some(mut stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
@@ -125,6 +120,12 @@ pub(in crate::transport) async fn local_sudo(
         Box::new(stdout),
         preamble,
     ))
+}
+
+/// `argv` as one shell command, run from `dir` when there is one, as sudo.py writes it.
+fn shell_line(argv: &[String], dir: Option<&str>) -> String {
+    let words: Vec<String> = argv.iter().map(|word| single_quoted(word)).collect();
+    dir.map_or_else(String::new, |dir| format!("cd {} && ", single_quoted(dir))) + &words.join(" ")
 }
 
 /// `ansible_local_become_success_timeout`, or the default when it is under one second.

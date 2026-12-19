@@ -8579,6 +8579,35 @@ fn reserved_tags_broken_conditions_and_bad_loop_names_are_worded_as_the_referenc
     }
 }
 
+/// Over a local connection, a `become_exe` that is not there fails the task with what the shell
+/// says of it, as the reference starts every command through `/bin/sh`.
+#[cfg(unix)]
+#[rstest]
+#[case::sudo("sudo")]
+#[case::su("su")]
+fn a_missing_become_exe_is_told_in_the_shells_words(#[case] method: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let book = dir.path().join("play.yml");
+    std::fs::write(
+        &book,
+        format!(
+            "- hosts: localhost
+  gather_facts: false
+  tasks:
+    - {{command: id, become: true, become_method: {method}, become_exe: /nope/{method}}}
+"
+        ),
+    )
+    .unwrap();
+    let out = volant(&["playbook", book.to_str().unwrap()]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    let start =
+        "Premature end of stream waiting for become success.\\n>>> Standard Error\\n/bin/sh: ";
+    assert!(text.contains(start), "{text}");
+    assert!(text.contains(&format!("/nope/{method}: ")), "{text}");
+    assert!(!text.contains("os error"), "{text}");
+}
+
 /// An action plugin of the playbook runs a module its own arguments name, with no payload built
 /// for it: the helper runs it over the link, and takes its temporary directory off the host.
 #[test]

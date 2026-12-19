@@ -1667,11 +1667,11 @@ fn the_interpreter_comes_from_the_host_and_is_read_under_the_reference_name() {
         );
     }
     {
-        for mode in ["auto", "auto_legacy", "auto_silent", "auto_legacy_silent"] {
+        // ansible-core 2.21 removed the `auto_legacy` modes, so they are paths.
+        for mode in ["auto", "auto_silent", "auto_legacy", "auto_legacy_silent"] {
             assert_eq!(
                 requested_interpreter(&vars(json!({ "ansible_python_interpreter": mode }))),
-                None,
-                "{mode} is a discovery mode, not a path"
+                mode.contains("legacy").then(|| mode.to_string())
             );
         }
         assert_eq!(

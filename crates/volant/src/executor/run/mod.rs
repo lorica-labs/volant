@@ -46,8 +46,8 @@ pub(crate) use host_variables::HOST_VARIABLES_KEY;
 pub(super) use host_variables::{lay_given, record_host_variables};
 pub(super) use interpreter::{
     Asked, DISCOVERED_INTERPRETER, Fallback, Found, action_fqcn, asked_interpreter,
-    discovers_interpreter, discovery_due, fallback, legacy_discovery, python_for,
-    running_host_vars, silent_discovery, stamp_discovery, step_task, step_tasks, unsent,
+    discovers_interpreter, discovery_due, fallback, python_for, running_host_vars,
+    silent_discovery, stamp_discovery, step_task, step_tasks, unsent,
 };
 pub(super) use judge::{break_after, broke_before, empty_loop_result, finish, loops, task_fails};
 pub use links::LocalPool;

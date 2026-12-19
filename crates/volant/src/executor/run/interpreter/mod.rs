@@ -86,11 +86,11 @@ pub(in crate::executor) fn running_host_vars<'a>(
 /// The interpreter a playbook asked for, if it asked one of them: `ansible_python_interpreter`
 /// off the variables of the host the module will run on.
 ///
-/// Four values are not interpreters at all. `auto`, `auto_legacy`, `auto_silent` and
-/// `auto_legacy_silent` are ansible-core's way of **asking for discovery** - `auto` is its own
-/// default and `auto_silent` is the usual way an inventory silences the discovery warning - so
-/// they mean nobody named an interpreter and the agent's list governs. Sent as paths they would
-/// fail every Python task of the group that set one, at rc 127, naming `auto_silent` as a file.
+/// Two values are not interpreters at all. `auto` and `auto_silent` are ansible-core's way of
+/// **asking for discovery** - `auto` is its own default and `auto_silent` is the usual way an
+/// inventory silences the discovery warning - so they mean nobody named an interpreter and the
+/// agent's list governs. `auto_legacy` and `auto_legacy_silent`, which 2.21 removed, are paths
+/// like any other: the task fails at rc 127, as under 2.22.1.
 ///
 /// A blank value is unset too, the way a blank `ansible_remote_tmp` already is: a playbook
 /// writing `"{{ py_override | default('') }}"` asked for nothing, and an empty path would have
@@ -104,10 +104,7 @@ pub(in crate::executor) fn requested_interpreter<V: crate::vars::HostSettings + 
         .filter(|asked| {
             !asked.is_empty()
                 && asked != crate::vars::omit_token()
-                && !matches!(
-                    asked.as_str(),
-                    "auto" | "auto_legacy" | "auto_silent" | "auto_legacy_silent"
-                )
+                && !matches!(asked.as_str(), "auto" | "auto_silent")
         })
 }
 
@@ -153,13 +150,11 @@ pub(in crate::executor) fn discovers_interpreter<V: crate::vars::HostSettings + 
         && requested_interpreter(vars).is_none()
 }
 
-/// Whether the host asked for discovery without the warning, `auto_silent` or
-/// `auto_legacy_silent`.
+/// Whether the host asked for discovery without the warning, `auto_silent`.
 pub(in crate::executor) fn silent_discovery<V: crate::vars::HostSettings + ?Sized>(
     vars: &V,
 ) -> bool {
-    interpreter_setting(vars)
-        .is_some_and(|asked| matches!(asked.trim(), "auto_silent" | "auto_legacy_silent"))
+    interpreter_setting(vars).is_some_and(|asked| asked.trim() == "auto_silent")
 }
 
 /// Whether a task on `host` discovers its interpreter now: the fact is not in the store yet. The
@@ -211,40 +206,6 @@ pub(in crate::executor) fn mark_unsent(result: &mut TaskResult) {
 /// Whether [`mark_unsent`] marked the result.
 pub(in crate::executor) fn unsent(result: &TaskResult) -> bool {
     result.0.contains_key(UNSENT_KEY)
-}
-
-/// The deprecation ansible-core's discovery raises for `auto_legacy` and `auto_legacy_silent`,
-/// after its warning: measured on ansible-core 2.19.12, worded with the mode asked for, kept in
-/// `result` as a registered result holds it, and returned as the lines that show it.
-pub(in crate::executor) fn legacy_discovery<V: crate::vars::HostSettings + ?Sized>(
-    result: &mut TaskResult,
-    vars: &V,
-) -> Vec<String> {
-    let Some(mode) = interpreter_setting(vars)
-        .map(|mode| mode.trim().to_string())
-        .filter(|mode| mode.starts_with("auto_legacy"))
-    else {
-        return Vec::new();
-    };
-    let deprecation = json!({
-        "collection_name": "ansible.builtin",
-        "deprecator": {"resolved_name": "ansible.builtin", "type": null},
-        "msg": format!("The '{mode}' option for 'INTERPRETER_PYTHON' now has the same effect as 'auto'."),
-        "version": "2.21",
-    });
-    let shown = TaskResult(Map::from_iter([(
-        "deprecations".to_string(),
-        Value::from(vec![deprecation.clone()]),
-    )]));
-    match result.0.get_mut("deprecations") {
-        Some(Value::Array(list)) => Arc::make_mut(list).push(deprecation),
-        _ => {
-            result
-                .0
-                .insert("deprecations".into(), Value::from(vec![deprecation]));
-        }
-    }
-    super::deprecation::deprecation_warnings(&shown)
 }
 
 /// The warning for an interpreter found rather than named, as a task registers it.

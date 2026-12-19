@@ -49,9 +49,15 @@ pub(in crate::transport) async fn local_su(
         single_quoted(&stderr_file.display().to_string())
     );
     let (master, slave) = pty::open().map_err(|e| unreachable("opening a terminal for su", e))?;
-    let mut su = Command::new("sh");
+    // A `su` that cannot be run is run bare, for the shell to say so as the reference's does:
+    // under `exec` it words it another way.
+    let program = single_quoted(escalation.exe.first().map_or("su", String::as_str));
+    let mut su = Command::new("/bin/sh");
     su.arg("-c")
-        .arg(su_command(escalation, &command, &success))
+        .arg(format!(
+            "[ -x \"$(command -v {program})\" ] || {{ {program}; exit 127; }}; {}",
+            su_command(escalation, &command, &success)
+        ))
         .stdin(Stdio::from(
             slave
                 .try_clone()

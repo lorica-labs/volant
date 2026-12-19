@@ -1297,8 +1297,20 @@ fn the_helper_names_the_files_a_union_came_from() {
     ];
     let mut helper = PythonBuilder::under_with(&python, &env).unwrap();
     let names = ["ansible.posix.sysctl".to_string(), "ping".to_string()];
-    let (_, traced) = helper.union(&names).unwrap();
-    let traced = traced.expect("every entry is named");
+    // The collections and ansible-core are the machine's own, and one installed just now is under
+    // two seconds old: the helper rightly names nothing until it is older.
+    let started = std::time::Instant::now();
+    let traced = loop {
+        let (_, traced) = helper.union(&names).unwrap();
+        if let Some(traced) = traced {
+            break traced;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "every entry is named"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
     // The interpreter named is the one asked for, when one was: without `VOLANT_PYTHON` the
     // helper takes the first ansible-core it finds.
     if let Ok(python) = std::env::var("VOLANT_PYTHON") {

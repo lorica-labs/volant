@@ -6,6 +6,8 @@ date: 2026-12-03
 
 Volant claims to run existing playbooks the way `ansible-playbook` runs them. A claim like that is cheap to make, so this post describes how it is checked, with the numbers as of 0.1.0-alpha.14, and where the checks stop.
 
+_Since 0.1.0-beta.5, the reference is ansible-core 2.22.1. The text below describes the checks as they were on 3 December 2026._
+
 The reference is ansible-core 2.19.12. Nothing in the test suite says what Volant should print: ansible-core ran the input once, its answer was saved in the repository, and the test runs Volant on the same input and compares. Nobody edits a recording by hand. To change one, you change the input and record again with ansible-core installed.
 
 ## Recorded runs

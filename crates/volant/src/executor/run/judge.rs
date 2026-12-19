@@ -318,12 +318,11 @@ fn lay_returned_facts(
 
 /// What ansible-core's `maybe_raise_on_result` leaves on a failed final result, once the
 /// conditions and `until` are done with it: `exception: "(traceback unavailable)"`, and a `msg`
-/// when the result carries none. Measured on ansible-core 2.19.12: a `set_fact`, a `ping` and a
-/// `ping` loop item under `failed_when: true`, and a `ping` whose `until: false` ran out, all
-/// register `msg: "Task failed: Action failed: Unknown error."`; a `debug` keeps its own `msg`
-/// and a `command` its empty one. `until` never sees that `msg`: `until: r.msg is defined` over
-/// `failed_when: true` retries. A module result that already carried a truthy `exception` was
-/// normalised as the module's error, and reads `Module failed` instead; a controller-side action
+/// when the result carries none, or one Python holds false. Measured on ansible-core 2.22.1:
+/// `fail: {msg: no}` registers and shows `msg: "Task failed: Action failed: Unknown error."`, and
+/// a module's `fail_json(msg='')` the same with `Module failed`. `until` never sees that `msg`:
+/// `until: r.msg is defined` over `failed_when: true` retries. A module result that already
+/// carried a truthy `exception` was normalised as the module's error; a controller-side action
 /// (`fail`, `assert`) is the action's own error whatever it carries, measured too.
 pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
     let cause = result.0.shift_remove(CAUSE_KEY);
@@ -357,12 +356,16 @@ pub(super) fn settle_failure(result: &mut TaskResult, task: &PlayTask) {
         // reference words into the result's `msg` (`result_dict_from_exception`).
         let by_failed = format!("{by} failed.");
         let brief = cause.as_ref().and_then(brief_message);
-        let raised = brief.as_ref().map(|brief| {
-            crate::render::task_failed(&crate::render::concat_message(&by_failed, brief))
-        });
-        result.0.entry("msg".into()).or_insert_with(|| {
-            json!(raised.unwrap_or_else(|| format!("Task failed: {by} failed: Unknown error.")))
-        });
+        if result.0.get("msg").is_none_or(python_falsy) {
+            let why = match brief.as_deref() {
+                Some("") => by_failed.clone(),
+                brief => {
+                    crate::render::concat_message(&by_failed, brief.unwrap_or("Unknown error."))
+                }
+            };
+            let msg = crate::render::task_failed(&why);
+            result.0.insert("msg".into(), json!(msg));
+        }
         // The block the reference prints over the failure's line: `Task failed: <by> failed: `
         // and the error's brief message, the module's summary when it sent one.
         let msg = match result.0.get("msg") {

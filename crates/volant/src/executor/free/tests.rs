@@ -4,10 +4,7 @@ use super::{FATAL, RUN_ONCE, bypass_error, loosen};
 
 fn compiled(text: &str) -> crate::compile::Compiled {
     let pb = crate::playbook::parse(text, "play.yml").unwrap_or_else(|e| panic!("{e:#}"));
-    let search = crate::roles::RoleSearch {
-        paths: Vec::new(),
-        collections: Vec::new(),
-    };
+    let search = crate::roles::RoleSearch::default();
     crate::compile::compile(
         &pb.plays[0],
         &search,

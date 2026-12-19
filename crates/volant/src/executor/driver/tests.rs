@@ -183,7 +183,7 @@ fn marked_in(dir: &Path, base: &Definitions) -> Vec<(String, bool)> {
     pb.plays[0].gather_facts = false;
     let search = crate::roles::RoleSearch {
         paths: vec![dir.join("roles")],
-        collections: Vec::new(),
+        ..Default::default()
     };
     let mut c = crate::compile::compile(
         &pb.plays[0],

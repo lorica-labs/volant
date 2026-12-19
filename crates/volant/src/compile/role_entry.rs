@@ -143,7 +143,10 @@ impl Builder<'_> {
         let mut kw = merge(inherited, &entry.keywords);
         // A role does not inherit the play's `collections`: it searches its own `meta/main.yml`
         // list, which may be empty, and a block or task inside it may still write another.
-        kw.collections = Some(role.collections.clone());
+        let collections = kw.collections.insert(role.collections.clone());
+        if crate::roles::identity(&path, "").1.is_none() {
+            self.search.prefer_default(collections);
+        }
         // What this role lends is settled for it and for the roles it depends on, and restored
         // before its tasks are read: an `import_role` written in them is a statement of its own.
         let outer_exporting = self.exporting;

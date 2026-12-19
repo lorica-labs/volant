@@ -26,6 +26,7 @@ mod search;
 pub use instance::{OwnVars, RoleKind, RoleVars, identity};
 pub use privacy::{private_role_vars, set_private_role_vars};
 pub use search::RoleSearch;
+pub(crate) use search::{excludes_release, put_first};
 
 /// Which file of each of a role's directories to read. `main` everywhere unless the entry that
 /// named the role said otherwise, which is what `tasks_from` and its three siblings do.

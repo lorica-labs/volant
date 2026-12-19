@@ -1,5 +1,5 @@
 ---
-sourceHash: 77501303b039
+sourceHash: 227064af1e12
 title: Rollen, Includes und Imports
 description: Wo Volant nach Rollen sucht, wie Abhängigkeiten, Argument-Specs und Rollenvariablen funktionieren und wie Imports und Includes andere Dateien in ein Play holen.
 ---
@@ -97,6 +97,10 @@ Ein Pfad bei `import_tasks` wird zuerst neben der importierenden Datei gesucht, 
 Ein `import_tasks`-Pfad darf ein Template enthalten. Es wird beim Kompilieren des Plays gerendert, mit `role_path`, `playbook_dir`, den `vars:` des Plays, den `-e`-Variablen und den `defaults` und `vars` der Rollen, sodass `{{ role_path }}/tests/main.yml` funktioniert. Einen Host gibt es noch nicht, daher ist eine Inventory-Variable dort undefiniert und beendet das Laden mit Exit-Code 4.
 
 `import_playbook` fügt die Plays der anderen Datei dort ein, wo die Anweisung steht, und jedes importierte Play behält das Verzeichnis der Datei, aus der es stammt. Ihr Dateiname wird mit den `-e`-Variablen und über den [Python-Pfad für Filter und Lookups](/de/docs/variables/templating/#filter-tests-und-lookups-die-python-brauchen) gerendert, sodass `{{ which }}.yml` mit `-e which=sub.yml` funktioniert, ebenso ein Name, der mit `lookup('env', ...)` oder einem Collection-Filter gebildet wird. Noch gibt es kein Inventory, ein Name kann also nicht von einem Host abhängen. Ein Name, der eine undefinierte Variable liest, bricht das Laden mit Exit 4 ab: `Error processing keyword 'import_playbook': 'nosuchvar' is undefined`.
+
+Das Playbook einer Collection wird mit seinem Namen angegeben, hier und auf der Kommandozeile: `import_playbook: acme.demo.site` und `volant playbook acme.demo.site` führen `site.yml` oder `site.yaml` aus dem Verzeichnis `playbooks/` der Collection aus, und `acme.demo.db.restore` führt `playbooks/db/restore.yml` aus. Die Collection hat Vorrang vor einer Datei mit demselben Namen. Die Kommandozeile sucht nur in den Einträgen von `collections_path`. Ein Import sucht auch im Verzeichnis `collections/` neben dem Playbook.
+
+Module und Rollen, die das Playbook einer Collection mit einem Kurznamen nennt, werden zuerst in seiner Collection gesucht. Nach einem Import gilt das auch für die Plays, die in der importierenden Datei dahinter stehen, wie in ansible-core. Dasselbe gilt, wenn du den Pfad eines Playbooks in einer installierten Collection angibst.
 
 Drei Keywords des Eintrags `import_playbook` erreichen jedes Play der Datei:
 

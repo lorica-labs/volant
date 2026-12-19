@@ -266,7 +266,7 @@ impl Builder<'_> {
                 // dependencies still deduplicate against each other.
                 self.role(
                     &entry,
-                    &merge(inherited, task),
+                    &self.merged(inherited, task),
                     &mut self.played.clone(),
                     block,
                     section,
@@ -294,7 +294,7 @@ impl Builder<'_> {
             }
             _ => {}
         }
-        let task = merge(inherited, task);
+        let task = self.merged(inherited, task);
         let kind = match crate::playbook::is_meta(&task) {
             true if meta_action(&task) == FLUSH_HANDLERS => StepKind::Flush { explicit: true },
             true => StepKind::Meta,
@@ -386,7 +386,7 @@ impl Builder<'_> {
         }
         let imported =
             crate::playbook::parse_tasks_file(&path).map_err(crate::playbook::imported_refusal)?;
-        let merged = merge(inherited, task);
+        let merged = self.merged(inherited, task);
         // The imported file's own directory, for the imports it carries itself, put back
         // afterwards so the rest of the importing file still reads against its own.
         let previous = std::mem::replace(
@@ -399,6 +399,16 @@ impl Builder<'_> {
         result
     }
 
+    /// [`merge`], with the playbook's collection in front of a list `inner` writes.
+    pub(super) fn merged(&self, outer: &PlayTask, inner: &PlayTask) -> PlayTask {
+        let mut task = merge(outer, inner);
+        if inner.collections.is_some() {
+            self.search
+                .prefer_default(task.collections.get_or_insert_default());
+        }
+        task
+    }
+
     fn block(
         &mut self,
         b: &Block,
@@ -407,7 +417,7 @@ impl Builder<'_> {
         section: Section,
         role: Option<usize>,
     ) -> anyhow::Result<()> {
-        let merged = merge(inherited, &b.keywords);
+        let merged = self.merged(inherited, &b.keywords);
         // Reserved before the sections are walked, so a block nested inside this one gets an
         // identifier of its own and can name this one as its parent.
         let id = self.blocks.len();

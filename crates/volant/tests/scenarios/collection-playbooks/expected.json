@@ -1,0 +1,62 @@
+[
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [demo.fine.hi : debug] ****************************************************\nok: [h1] => {\n    \"msg\": \"role of demo.fine\"\n}\n\nTASK [plain : who] *************************************************************\nok: [h1]\n\nTASK [who] *********************************************************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"r.who\": \"demo.fine\"\n}\n\nTASK [include_tasks] ***********************************************************\nincluded: <golden-tmp>/cols/ansible_collections/demo/fine/playbooks/tasks/more.yml for h1\n\nTASK [who] *********************************************************************\nok: [h1]\n\nTASK [include_role : hi] *******************************************************\nincluded: hi for h1\n\nTASK [demo.fine.hi : debug] ****************************************************\nok: [h1] => {\n    \"msg\": \"role of demo.fine\"\n}\n\nTASK [who] *********************************************************************\nok: [h1]\n\nPLAY RECAP *********************************************************************\nh1                         : ok=9    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "Using <golden-tmp>/ansible.cfg as config file\nrunning playbook inside collection demo.fine\n\nPLAY [h1] **********************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"variables beside the playbook in sub\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nplaybook: <golden-tmp>/cols/ansible_collections/demo/fine/playbooks/short.yml\n\n  play #1 (h1): h1\tTAGS: []\n    tasks:\n      debug\tTAGS: []\n      who\tTAGS: []\n      who\tTAGS: []\n      debug\tTAGS: []\n      include_tasks\tTAGS: []\n      include_role\tTAGS: []\n      who\tTAGS: []\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [demo.fine.hi : debug] ****************************************************\nok: [h1] => {\n    \"msg\": \"role of demo.fine\"\n}\n\nTASK [plain : who] *************************************************************\nok: [h1]\n\nTASK [who] *********************************************************************\nok: [h1]\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"r.who\": \"demo.fine\"\n}\n\nTASK [include_tasks] ***********************************************************\nincluded: <golden-tmp>/cols/ansible_collections/demo/fine/playbooks/tasks/more.yml for h1\n\nTASK [who] *********************************************************************\nok: [h1]\n\nTASK [include_role : hi] *******************************************************\nincluded: hi for h1\n\nTASK [demo.fine.hi : debug] ****************************************************\nok: [h1] => {\n    \"msg\": \"role of demo.fine\"\n}\n\nTASK [who] *********************************************************************\nok: [h1]\n\nPLAY RECAP *********************************************************************\nh1                         : ok=9    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"variables beside the playbook in sub\"\n}\n\nPLAY [h1] **********************************************************************\n\nTASK [plain : who] *************************************************************\nok: [h1]\n\nTASK [who] *********************************************************************\nok: [h1]\n\nPLAY RECAP *********************************************************************\nh1                         : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [demo.near.hi : debug] ****************************************************\nok: [h1] => {\n    \"msg\": \"role of demo.near\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: the playbook: demo.near.hello could not be found\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: the playbook: demo.fine.nope could not be found\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: the playbook: no.such.playbook could not be found\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Unable to retrieve file contents. Could not find or access '<golden-tmp>/demo.fine.nope' on the Ansible Controller: [Errno 2] No such file or directory: '<golden-tmp>/demo.fine.nope' If you are using a module and expect the file to exist on the remote, see the remote_src option.\n",
+    "stdout": ""
+  },
+  {
+    "code": 0,
+    "stderr": "[WARNING]: Collection demo.later does not support Ansible version 2.22.1\n",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"a collection for a later release\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: couldn't resolve module/action 'who'. This often indicates a misspelling, missing collection, or incorrect module path.\nOrigin: <golden-tmp>/own.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - who:\n        ^ column 7\n\n",
+    "stdout": ""
+  }
+]

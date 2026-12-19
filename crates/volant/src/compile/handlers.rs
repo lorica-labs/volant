@@ -10,7 +10,6 @@ use crate::playbook::{HandlerTask, PlayTask};
 use crate::stats::Refusal;
 
 use super::builder::{Builder, DEPTH, RECURSION};
-use super::inherit::merge;
 use super::model::Handler;
 
 impl Builder<'_> {
@@ -26,7 +25,7 @@ impl Builder<'_> {
         role: Option<usize>,
     ) -> anyhow::Result<()> {
         for handler in handlers {
-            let task = merge(kw, &handler.task);
+            let task = self.merged(kw, &handler.task);
             if short_name(&handler.task.module) != "import_tasks" {
                 let mut origin = (*self.origin()).clone();
                 origin.file_dir = dir.to_path_buf();

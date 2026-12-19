@@ -1,0 +1,6 @@
+- import_playbook: demo.fine.sub.deep
+- hosts: h1
+  gather_facts: false
+  roles: [plain]
+  tasks:
+    - who:

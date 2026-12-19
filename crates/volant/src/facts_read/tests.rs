@@ -30,7 +30,7 @@ impl Tree {
             .unwrap_or_else(|e| panic!("{e:#}"));
         let search = crate::roles::RoleSearch {
             paths: vec![self.0.path().join("roles")],
-            collections: Vec::new(),
+            ..Default::default()
         };
         let compiled: Vec<Compiled> = pb
             .plays

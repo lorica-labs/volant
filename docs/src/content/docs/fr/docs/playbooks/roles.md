@@ -1,5 +1,5 @@
 ---
-sourceHash: 77501303b039
+sourceHash: 227064af1e12
 title: Rôles, includes et imports
 description: Où Volant cherche les rôles, comment fonctionnent les dépendances, les spécifications d'arguments et les variables de rôle, et comment les imports et les includes amènent d'autres fichiers dans un play.
 ---
@@ -97,6 +97,10 @@ Un chemin d'`import_tasks` est cherché d'abord à côté du fichier qui importe
 Un chemin d'`import_tasks` peut contenir un template. Il est rendu pendant la compilation du play, avec `role_path`, `playbook_dir`, les `vars:` du play, les variables `-e` et les `defaults` et `vars` des rôles : `{{ role_path }}/tests/main.yml` fonctionne donc. Il n'y a pas encore d'hôte, si bien qu'une variable d'inventaire y est indéfinie et arrête le chargement avec le code 4.
 
 `import_playbook` insère les plays de l'autre fichier à l'endroit de l'instruction, et chaque play importé garde le répertoire du fichier d'où il vient. Le nom du fichier est rendu avec les variables `-e` et par le [chemin Python des filtres et lookups](/fr/docs/variables/templating/#filtres-tests-et-lookups-qui-nécessitent-python) : `{{ which }}.yml` fonctionne donc avec `-e which=sub.yml`, de même qu'un nom construit avec `lookup('env', ...)` ou un filtre de collection. Rien n'a encore d'inventaire, donc un nom ne peut pas dépendre d'un hôte. Un nom qui lit une variable non définie arrête le chargement avec le code 4 : `Error processing keyword 'import_playbook': 'nosuchvar' is undefined`.
+
+Le playbook d'une collection se désigne par son nom, ici et sur la ligne de commande : `import_playbook: acme.demo.site` et `volant playbook acme.demo.site` exécutent `site.yml` ou `site.yaml` du répertoire `playbooks/` de la collection, et `acme.demo.db.restore` exécute `playbooks/db/restore.yml`. La collection passe avant un fichier du même nom. La ligne de commande cherche uniquement dans les entrées de `collections_path`. Un import cherche aussi dans le répertoire `collections/` à côté du playbook.
+
+Les modules et les rôles qu'un playbook de collection désigne par un nom court sont d'abord cherchés dans sa collection. Après un import, cela vaut aussi pour les plays qui le suivent dans le fichier qui importe, comme dans ansible-core. Il en va de même quand vous donnez le chemin d'un playbook à l'intérieur d'une collection installée.
 
 Trois mots-clés de l'entrée `import_playbook` atteignent tous les plays du fichier :
 

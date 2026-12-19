@@ -97,6 +97,10 @@ An `import_tasks` path may hold a template. It renders while the play compiles, 
 
 `import_playbook` inserts the other file's plays where the statement stands, and each imported play keeps the directory of the file it came from. Its file name renders with the `-e` variables and through the [Python path for filters and lookups](/docs/variables/templating/#filters-tests-and-lookups-that-need-python), so `{{ which }}.yml` works with `-e which=sub.yml`, and so does a name built with `lookup('env', ...)` or a collection filter. Nothing has an inventory yet, so a name cannot depend on a host. A name that reads an undefined variable stops the load with exit 4: `Error processing keyword 'import_playbook': 'nosuchvar' is undefined`.
 
+A collection's playbook goes by its name, here and on the command line: `import_playbook: acme.demo.site` and `volant playbook acme.demo.site` run `site.yml` or `site.yaml` from the collection's `playbooks/`, and `acme.demo.db.restore` runs `playbooks/db/restore.yml`. The collection comes before a file of the same name. The command line looks in the `collections_path` entries only. An import also looks in the `collections/` directory beside the playbook.
+
+The modules and roles that a collection's playbook names by a short name are looked for in its collection first. After an import, that holds for the plays behind it in the importing file too, as in ansible-core. It is the same when you give the path of a playbook inside an installed collection.
+
 Three keywords of the `import_playbook` entry reach every play of the file:
 
 - `tags` are added to the tags of each imported play, so `--tags` and `--skip-tags` select its tasks and the listings show them.

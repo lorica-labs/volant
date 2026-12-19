@@ -194,6 +194,7 @@ pub(super) fn parse_play(yaml: &Yaml, dir: &Path) -> anyhow::Result<Play> {
         environment: environment(yaml, "")?,
         module_defaults: module_defaults(yaml, "")?,
         collections: collections(yaml, "")?,
+        default_collection: None,
         check_mode: flag(yaml, "check_mode").map_err(refused)?,
         diff: flag(yaml, "diff").map_err(refused)?,
         run_once,

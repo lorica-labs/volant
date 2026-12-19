@@ -1,0 +1,12 @@
+- hosts: h1
+  gather_facts: false
+  roles: [hi, plain]
+  tasks:
+    - who:
+      register: r
+    - debug: {var: r.who}
+    - include_tasks: tasks/more.yml
+    - include_role: {name: hi}
+    - collections: [x.y]
+      block:
+        - who:

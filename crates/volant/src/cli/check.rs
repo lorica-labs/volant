@@ -175,7 +175,11 @@ impl Judge {
     /// The stages of `volant playbook` before the first connection, in its order.
     fn stages(&mut self, path: &Path, verdict: &mut Verdict) -> Result<(), Reason> {
         let files = [path.to_path_buf()];
-        let rendering = playbook::Rendering::new(Some(Arc::clone(&self.bridge)), &self.extra);
+        let rendering = playbook::Rendering::new(
+            Some(Arc::clone(&self.bridge)),
+            &self.extra,
+            &self.config.collections_path,
+        );
         let mut pb = rendering
             .add_plugin_dirs(&files)
             .and_then(|()| playbook::load_rendering(path, &rendering))

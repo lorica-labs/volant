@@ -31,15 +31,6 @@ fn holds_python(dir: &Path) -> bool {
     })
 }
 
-/// The directories a playbook's plugins are read from: each playbook's, and `--playbook-dir`.
-fn playbook_dirs(args: &PlaybookArgs, adhoc_dir: Option<&Path>) -> Vec<PathBuf> {
-    args.playbooks
-        .iter()
-        .filter_map(|file| Some(std::path::absolute(file).ok()?.parent()?.to_path_buf()))
-        .chain(adhoc_dir.and_then(|dir| std::path::absolute(dir).ok()))
-        .collect()
-}
-
 /// The plugin directories hold a callback that loads without being named.
 fn found_on_disk(config: &Config, dirs: &[PathBuf]) -> bool {
     let configured = if config.callbacks.plugin_dirs.is_empty() {
@@ -81,7 +72,13 @@ pub(super) fn python_callbacks(
     args: &PlaybookArgs,
     wanted: &Wanted<'_>,
 ) -> Result<Option<PythonCallbacks>, String> {
-    let dirs = playbook_dirs(args, wanted.adhoc_dir);
+    // Those of each playbook, and `--playbook-dir`.
+    let mut dirs = crate::playbook::dirs_beside(&args.playbooks, &config.collections_path);
+    dirs.extend(
+        wanted
+            .adhoc_dir
+            .and_then(|dir| std::path::absolute(dir).ok()),
+    );
     if wanted.stdout.is_none()
         && wanted.enabled.is_empty()
         && !(wanted.additional && found_on_disk(config, &dirs))

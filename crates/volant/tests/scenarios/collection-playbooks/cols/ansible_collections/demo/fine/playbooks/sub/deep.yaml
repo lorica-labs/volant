@@ -1,0 +1,4 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: {msg: "{{ beside }} in {{ playbook_dir | basename }}"}

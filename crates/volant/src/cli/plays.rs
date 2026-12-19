@@ -41,12 +41,16 @@ impl Plays<'_> {
         }
     }
 
-    /// The file each playbook was named by; an ad hoc play is written nowhere, and its directory
+    /// The file of each playbook the command line names; an ad hoc play is written nowhere, and its directory
     /// is `--playbook-dir` or the working one.
-    pub(super) fn files(&self, args: &PlaybookArgs) -> Vec<PathBuf> {
+    pub(super) fn files(
+        &self,
+        args: &PlaybookArgs,
+        rendering: &Rendering<'_>,
+    ) -> anyhow::Result<Vec<PathBuf>> {
         match self {
-            Plays::Files | Plays::Replay(_) => args.playbooks.clone(),
-            Plays::Adhoc(adhoc) => vec![adhoc.file()],
+            Plays::Files | Plays::Replay(_) => rendering.files(&args.playbooks),
+            Plays::Adhoc(adhoc) => Ok(vec![adhoc.file()]),
         }
     }
 
@@ -55,14 +59,22 @@ impl Plays<'_> {
         &self,
         files: &[PathBuf],
         rendering: &Rendering<'_>,
+        out: &mut crate::render::Renderer,
     ) -> anyhow::Result<Vec<Playbook>> {
         match self {
             Plays::Files | Plays::Replay(_) => {
                 rendering.add_plugin_dirs(files)?;
-                files
+                let playbooks = files
                     .iter()
                     .map(|p| playbook::load_rendering(p, rendering))
-                    .collect()
+                    .collect();
+                for warning in rendering.take_warnings() {
+                    out.warning(&warning, false);
+                }
+                for name in files.iter().filter_map(|p| rendering.collection_of(p)) {
+                    out.verbose(1, &format!("running playbook inside collection {name}"));
+                }
+                playbooks
             }
             Plays::Adhoc(adhoc) => Ok(vec![adhoc.playbook()?]),
         }

@@ -398,9 +398,8 @@ exit {code}
     assert_eq!(resolve::pick(&list(&[&without]), || None), None);
 }
 
-/// Started as `ansible-playbook`, the implicit localhost's Python is the one on the `#!` line of
-/// the next `ansible-playbook` on `PATH`, past Volant's own link; a `#!/usr/bin/env` line, a
-/// missing interpreter or a shell's wrapper gives none.
+/// Started as `ansible-playbook`, the implicit localhost's Python is on the `#!` line of the next
+/// one on `PATH`; `#!/usr/bin/env`, a missing interpreter or a shell's wrapper gives none.
 #[test]
 fn the_playbook_python_is_read_from_the_program_the_link_hides() {
     let tmp = scratch();

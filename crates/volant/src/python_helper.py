@@ -1612,6 +1612,7 @@ def shim():
                 # What an ssh connection answers for the arguments a plugin hands to its own
                 # `ssh`: the host's own, and ansible-core's default for `ssh_args`.
                 options = ssh_options or {}
+                self._options["password"] = play_context.password or None
                 self._options["ssh_args"] = "-C -o ControlMaster=auto -o ControlPersist=60s"
                 self._options["ssh_common_args"] = options.get("ssh_common_args")
                 self._options["ssh_extra_args"] = options.get("ssh_extra_args")
@@ -1729,11 +1730,20 @@ def shim():
         else:
             self._connection._shell.tmpdir = None
 
+    def get_become_option(self, option, default=None):
+        # The stand-in has no become plugin: the controller escalates, and with one ansible-core's
+        # own methods would escalate again. What the link escalates with is on the play context.
+        context = self._play_context
+        if context.become and option in ("become_user", "become_pass"):
+            return getattr(context, option) or None
+        return default
+
     # A plugin that makes a connection of its own (`synchronize` runs rsync on the controller
     # through a `local` one) gets ansible-core's own methods: only the stand-in carries `_ident`
     # and answers to the controller.
     original = (
-        ActionBase._execute_module, ActionBase._make_tmp_path, ActionBase._remove_tmp_path
+        ActionBase._execute_module, ActionBase._make_tmp_path, ActionBase._remove_tmp_path,
+        ActionBase.get_become_option,
     )
 
     def toward_link(shimmed, kept):
@@ -1747,6 +1757,7 @@ def shim():
     ActionBase._execute_module = toward_link(execute_module, original[0])
     ActionBase._make_tmp_path = toward_link(make_tmp_path, original[1])
     ActionBase._remove_tmp_path = toward_link(remove_tmp_path, original[2])
+    ActionBase.get_become_option = toward_link(get_become_option, original[3])
     SHIM.update(Link=Link, Unsupported=Unsupported)
     return SHIM
 

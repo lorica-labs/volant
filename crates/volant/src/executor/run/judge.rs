@@ -5,15 +5,16 @@ use crate::value::{TaskResult, failed_when_decides};
 use volant_protocol::MODULE_END;
 use volant_protocol::modules::short_name;
 
-use super::conditions::all_hold;
 use crate::executor::prepare::{Item, label_warned};
 use crate::playbook::PlayTask;
 use crate::template::Templar;
 use crate::vars::HostVars;
 
 use super::argspec::refusal;
-use super::conditions::{CONDITION_KEY, condition_failure, unevaluable};
+use super::conditions::{CONDITION_KEY, all_hold, condition_failure, holds, unevaluable};
+use super::host_variables::lay_given;
 use super::local::set_fact_data;
+use super::noted::noting;
 use super::output::{
     CAUSE_KEY, RAISED_SKIP, brief_message, chain_cause, grouped_segment, python_falsy,
     shown_traceback,
@@ -38,7 +39,7 @@ pub(in crate::executor) fn finish(
     } else if was_raised(&result) {
         settled_raise(result, task)
     } else {
-        let mut r = apply_conditions(task, item, result, templar);
+        let mut r = noting(|| apply_conditions(task, item, result, templar));
         settle_failure(&mut r, task);
         r
     };
@@ -106,7 +107,7 @@ pub(super) fn apply_conditions(
     }
     if !task.changed_when.is_empty() {
         let vars = condition_vars(task, item, &result, templar, &[&task.changed_when]);
-        match all_hold(&task.changed_when, &vars, templar) {
+        match all_hold(task, "changed_when", &task.changed_when, &vars, templar) {
             Ok(changed) => {
                 result.0.insert("changed".into(), json!(changed));
                 result
@@ -130,7 +131,7 @@ pub(super) fn apply_conditions(
                 .0
                 .insert("failed_when_suppressed_exception".into(), exception);
         }
-        let failed = match all_hold(&task.failed_when, &vars, templar) {
+        let failed = match all_hold(task, "failed_when", &task.failed_when, &vars, templar) {
             Ok(failed) => failed,
             Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => result.failed(),
             Err(e) => return unevaluable(result, task, "failed", &e),
@@ -163,25 +164,14 @@ pub(in crate::executor) fn break_after(
         return false;
     }
     let mut vars = item.vars.clone();
-    // The reference evaluates `break_when` against the loop's variables once the item's facts
-    // are in them, `delegate_facts` or not.
-    lay_returned_facts(&mut vars, task, item, result, templar, false);
+    // The reference evaluates `break_when` against the variables the other conditions read.
+    lay_returned(&mut vars, task, item, result, templar);
     let before = reads_loop(task).then_some(before);
     lay_registered(&mut vars, task, item.element.as_ref(), result, before);
     for condition in &task.break_when {
-        let held = all_hold(std::slice::from_ref(condition), &vars, templar);
-        // As for `when`: a condition that is one template is deprecated when it renders to
-        // anything but an expression.
-        if held.is_ok()
-            && crate::playbook::possibly_all_template(condition.trim())
-            && templar
-                .render(condition.trim(), &vars)
-                .is_ok_and(|rendered| !rendered.is_string())
-        {
-            crate::playbook::deprecate_conditional_template(
-                task.value_origins.get("loop_control.break_when"),
-            );
-        }
+        // The result is built before: it registers none of the deprecations this one prints.
+        let key = "loop_control.break_when";
+        let (held, _) = crate::playbook::shown_by(|| holds(task, key, condition, &vars, templar));
         match held {
             Ok(true) => {}
             Ok(false) => {
@@ -237,16 +227,11 @@ pub(in crate::executor) fn broke_before(
 }
 
 /// The variables `changed_when`, `failed_when` and `until` read for one result: the item's, with
-/// the facts the result returned laid over them, then the registered name and `result`.
+/// what the result gives its host laid over them, then the registered name and `result`.
 ///
-/// ansible-core's `TaskExecutor._execute` updates its copy of the variables with
-/// `result['ansible_facts']` before it judges, and registers the result again after that, so a
-/// fact never hides the registered name. `set_fact` and `include_vars` write theirs as they are,
-/// unless `delegate_facts` sends them to the delegate, which leaves them out of sight here; any
-/// other module's go through [`HostVars::returned_facts`], `delegate_facts` or not. `debug` is
-/// the one module whose facts are never read. Measured on ansible-core 2.19.12: `set_fact:
-/// {seen: 1}` passes `failed_when: seen is not defined`, a module's fact wins over a `-e` of the
-/// same name, and a delegated `set_fact` under `delegate_facts: true` does not see its own fact.
+/// ansible-core registers the result after it laid the rest, so a fact never hides the
+/// registered name. Measured on ansible-core 2.19.12: `set_fact: {seen: 1}` passes `failed_when:
+/// seen is not defined`, and a module's fact wins over a `-e` of the same name.
 pub(super) fn condition_vars(
     task: &PlayTask,
     item: &Item,
@@ -255,9 +240,7 @@ pub(super) fn condition_vars(
     conditions: &[&[String]],
 ) -> HostVars {
     let mut vars = item.vars.clone();
-    let delegated =
-        task.delegate_to.as_deref().is_some_and(|to| !to.is_empty()) && task.delegates_facts();
-    lay_returned_facts(&mut vars, task, item, result, templar, delegated);
+    lay_returned(&mut vars, task, item, result, templar);
     // A result can hold megabytes of output: it is copied in only for a condition that may read
     // it, which `changed_when: false` never does.
     let names: Vec<&str> = ["result", "vars", "hostvars", crate::template::TASK_KEY]
@@ -284,22 +267,31 @@ pub(super) fn condition_vars(
     vars
 }
 
-/// Lays the `ansible_facts` a result returned over `vars`. `hidden` leaves out the facts of a
-/// `set_fact` or `include_vars` that `delegate_facts` sends to the delegate.
-fn lay_returned_facts(
+/// [`lay_given`] for the item's own conditions.
+fn lay_returned(
     vars: &mut HostVars,
     task: &PlayTask,
     item: &Item,
     result: &TaskResult,
     templar: &Templar,
-    hidden: bool,
 ) {
-    let Some(facts) = result.0.get("ansible_facts").and_then(Value::as_object) else {
-        return;
-    };
+    lay_given(vars, task, result, |vars, facts| {
+        lay_facts(vars, task, item, result, templar, facts);
+    });
+}
+
+/// Lays the facts a result returned: `set_fact` and `include_vars` write theirs as they are, any
+/// other module's go through [`HostVars::returned_facts`], and those of `debug` are never read.
+fn lay_facts(
+    vars: &mut HostVars,
+    task: &PlayTask,
+    item: &Item,
+    result: &TaskResult,
+    templar: &Templar,
+    facts: &Map<String, Value>,
+) {
     match short_name(&task.module) {
         "debug" => {}
-        "set_fact" | "include_vars" if hidden => {}
         // The trust `record_local_facts` gives the same names once they are written.
         name @ ("set_fact" | "include_vars") => {
             let data = set_fact_data(task, item, templar);

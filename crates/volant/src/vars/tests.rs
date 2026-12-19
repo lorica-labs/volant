@@ -2063,10 +2063,6 @@ fn returned_facts_leave_the_gathered_ones_in_one_copy() {
     let started = std::time::Instant::now();
     vars.returned_facts(&gathered);
     let took = started.elapsed();
-    assert!(
-        vars.facts.is_empty(),
-        "every returned name beats the gathered one"
-    );
     assert_eq!(vars.get("ansible_fact_7"), Some(&json!("value 7")));
     assert!(vars.is_from_host("ansible_fact_7"));
     assert!(

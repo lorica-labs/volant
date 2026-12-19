@@ -40,3 +40,12 @@
       ignore_errors: true
     - debug:
         var: lined
+    - name: the keys keep the module's order
+      debug:
+        msg: "{{ item.keys() | join(',') }}"
+      loop:
+        - "{{ free }}"
+        - "{{ listed }}"
+        - "{{ dir }}"
+      loop_control:
+        label: "{{ item.cmd }}"

@@ -32,19 +32,6 @@ fn written_conditions(task: &PlayTask, that: &str) -> Option<Vec<Value>> {
     trusted.then(|| list.as_array().cloned()).flatten()
 }
 
-/// The deprecation of a `that` condition written as one template that renders to anything but
-/// an expression, as for `when`: measured on ansible-core 2.19.12, the task registers it.
-fn deprecate_one_template(task: &PlayTask, item: &Item, templar: &Templar, condition: &Value) {
-    if let Value::String(text) = condition
-        && crate::playbook::possibly_all_template(text.trim())
-        && templar
-            .render(text.trim(), &item.vars)
-            .is_ok_and(|rendered| !rendered.is_string())
-    {
-        crate::playbook::deprecate_conditional_template(task.value_origins.get("that"));
-    }
-}
-
 /// `assert`, measured on ansible-core 2.19.12: the conditions are evaluated in order, the first
 /// false one is reported as the playbook wrote it, a string or a boolean, and an undefined name
 /// fails the task the way any other conditional does.
@@ -124,9 +111,8 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
             Value::Bool(b) => if *b { "True" } else { "False" }.to_string(),
             other => other.to_string(),
         };
-        deprecate_one_template(task, item, templar, condition);
-        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        match templar.condition(&text, &item.vars) {
+        let key = that_key(listed.then_some(i));
+        match super::holds(task, &key, &text, &item.vars, templar) {
             Err(e) => return condition_raised(task, &e, listed.then_some(i)),
             Ok(true) => {}
             Ok(false) => {
@@ -170,15 +156,19 @@ fn message_refusal(item: &Item) -> Option<String> {
         })
 }
 
+/// Where `that`, or one of its items when it is written as a list, was written.
+fn that_key(item: Option<usize>) -> String {
+    item.map_or_else(|| "args.that".to_string(), |i| format!("args.that.{i}"))
+}
+
 /// Measured on ansible-core 2.19.12: a condition of `that` that cannot be evaluated is raised,
 /// with a cause at the `that` value, the item of it when it is written as a list.
 fn condition_raised(task: &PlayTask, err: &TemplateError, item: Option<usize>) -> TaskResult {
-    let at = item.map_or_else(|| "args.that".to_string(), |i| format!("args.that.{i}"));
     super::retry::raised(
         &conditional_error(err),
         vec![super::retry::conditional_cause(
             err,
-            task.value_origins.get(&at),
+            task.value_origins.get(&that_key(item)),
         )],
     )
 }

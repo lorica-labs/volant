@@ -228,7 +228,7 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="interpreter_python" id="defaults-interpreter-python" default="auto" env="ANSIBLE_PYTHON_INTERPRETER">
-  The Python a module runs under on a host whose `ansible_python_interpreter` is not set; the host variable beats this setting. `auto` and `auto_silent` find the interpreter on the host, and `auto_silent` leaves out the warning that names the one it found. `auto_legacy` and `auto_legacy_silent` act as `auto` and `auto_silent` and add ansible-core's deprecation. Any other value is the path of the interpreter.
+  The Python a module runs under on a host whose `ansible_python_interpreter` is not set; the host variable beats this setting. `auto` and `auto_silent` find the interpreter on the host, and `auto_silent` leaves out the warning that names the one it found. Any other value is the path of the interpreter. That includes `auto_legacy` and `auto_legacy_silent`, which ansible-core 2.21 removed: a task that needs Python fails with `The module interpreter 'auto_legacy' was not found.`
 </Option>
 
 <Option name="module_strict_utf8_response" id="defaults-module-strict-utf8-response" default="true" env="ANSIBLE_MODULE_STRICT_UTF8_RESPONSE">

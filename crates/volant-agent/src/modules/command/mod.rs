@@ -174,13 +174,15 @@ fn chdir_failure(cmd: Value, dir: &str, err: &std::io::Error) -> TaskResult {
     let mut exception = popen_error(errno, dir);
     exception["event"]["msg"] = json!(msg);
     let mut result = Map::new();
+    for key in ["stdout", "stderr"] {
+        result.insert(key.into(), json!(""));
+    }
     result.insert("cmd".into(), cmd);
     for key in ["rc", "start", "end", "delta"] {
         result.insert(key.into(), Value::Null);
     }
-    for key in ["stdout", "stderr"] {
-        result.insert(key.into(), json!(""));
-        result.insert(format!("{key}_lines"), json!([]));
+    for key in ["stdout_lines", "stderr_lines"] {
+        result.insert(key.into(), json!([]));
     }
     result.insert("changed".into(), json!(false));
     result.insert("msg".into(), json!(msg));
@@ -202,12 +204,14 @@ fn exec_failure(argv: &[String], err: &std::io::Error) -> TaskResult {
     let errno = err.raw_os_error().unwrap_or(libc::EIO);
     let words: Vec<&str> = argv.iter().map(String::as_str).collect();
     let mut result = Map::new();
-    result.insert("cmd".into(), json!(words));
     result.insert("rc".into(), json!(errno));
-    result.insert("msg".into(), json!("Error executing command."));
     for key in ["stdout", "stderr"] {
         result.insert(key.into(), json!(""));
-        result.insert(format!("{key}_lines"), json!([]));
+    }
+    result.insert("cmd".into(), json!(words));
+    result.insert("msg".into(), json!("Error executing command."));
+    for key in ["stdout_lines", "stderr_lines"] {
+        result.insert(key.into(), json!([]));
     }
     result.insert("changed".into(), json!(false));
     result.insert("failed".into(), json!(true));

@@ -295,6 +295,19 @@ fn a_command_that_must_not_escalate_runs_as_the_connection_user(
            "check_mode": false, "diff": false,
            "become": true, "become_method": "sudo", "become_user": "postgres"}),
 )]
+#[case::passwords(
+    json!({"inventory_hostname": "h1"}),
+    LinkFacts {
+        escalation: Some(("sudo".into(), "root".into())),
+        become_password: Some(crate::transport::Secret::new("b")),
+        password: Some(crate::transport::Secret::new("c")),
+        ..LinkFacts::default()
+    },
+    false,
+    json!({"connection": "ssh", "remote_addr": "h1", "remote_user": null,
+           "check_mode": false, "diff": false, "password": "c",
+           "become": true, "become_method": "sudo", "become_user": "root", "become_pass": "b"}),
+)]
 #[case::local(
     json!({"inventory_hostname": "h1", "ansible_connection": "ssh"}),
     LinkFacts::default(),

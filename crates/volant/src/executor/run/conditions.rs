@@ -126,18 +126,45 @@ pub(super) fn condition_failure(result: &mut TaskResult, task: &PlayTask, condit
         .insert("exception".into(), json!("(traceback unavailable)"));
 }
 
-/// Whether every condition of a list holds; the first that does not ends the reading.
+/// Whether the condition `text`, written under `key`, holds, with the deprecations the reference
+/// prints for it: what it read, and a condition that is one template, which is deprecated when
+/// it renders to anything but an expression.
+pub(in crate::executor) fn holds(
+    task: &PlayTask,
+    key: &str,
+    text: &str,
+    vars: &HostVars,
+    templar: &Templar,
+) -> Result<bool, TemplateError> {
+    if text.starts_with(crate::playbook::NOT_A_CONDITION) {
+        return Err(TemplateError(crate::playbook::MUST_BE_STRINGS.into()));
+    }
+    crate::profile::count(crate::profile::Counter::RenderWhen, 1);
+    let (held, read) = crate::template::watch_reads(|| templar.condition(text, vars));
+    let at = task.value_origins.get(key);
+    crate::playbook::deprecate_reads(read, text, at);
+    if held.is_ok()
+        && crate::playbook::possibly_all_template(text.trim())
+        && templar
+            .render(text.trim(), vars)
+            .is_ok_and(|rendered| !rendered.is_string())
+    {
+        crate::playbook::deprecate_conditional_template(at);
+    }
+    held
+}
+
+/// Whether every condition of the list written under `key` holds; the first that does not ends
+/// the reading.
 pub(super) fn all_hold(
+    task: &PlayTask,
+    key: &str,
     conditions: &[String],
     vars: &HostVars,
     templar: &Templar,
 ) -> Result<bool, TemplateError> {
-    for c in conditions {
-        if c.starts_with(crate::playbook::NOT_A_CONDITION) {
-            return Err(TemplateError(crate::playbook::MUST_BE_STRINGS.into()));
-        }
-        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-        if !templar.condition(c, vars)? {
+    for text in conditions {
+        if !holds(task, key, text, vars, templar)? {
             return Ok(false);
         }
     }

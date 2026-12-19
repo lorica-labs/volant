@@ -1,5 +1,5 @@
 ---
-sourceHash: 80fdedbc9f80
+sourceHash: 99c12c127f15
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -229,7 +229,7 @@ Une liste de répertoires (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, 
 </Option>
 
 <Option name="interpreter_python" id="defaults-interpreter-python" default="auto" env="ANSIBLE_PYTHON_INTERPRETER">
-  Le Python sous lequel un module tourne sur un hôte qui ne définit pas `ansible_python_interpreter` ; la variable de l'hôte l'emporte sur ce réglage. `auto` et `auto_silent` cherchent l'interpréteur sur l'hôte, et `auto_silent` omet l'avertissement qui nomme celui trouvé. `auto_legacy` et `auto_legacy_silent` agissent comme `auto` et `auto_silent` et ajoutent la dépréciation d'ansible-core. Toute autre valeur est le chemin de l'interpréteur.
+  Le Python sous lequel un module tourne sur un hôte qui ne définit pas `ansible_python_interpreter` ; la variable de l'hôte l'emporte sur ce réglage. `auto` et `auto_silent` cherchent l'interpréteur sur l'hôte, et `auto_silent` omet l'avertissement qui nomme celui trouvé. Toute autre valeur est le chemin de l'interpréteur. C'est aussi le cas de `auto_legacy` et `auto_legacy_silent`, retirés d'ansible-core 2.21 : une tâche qui a besoin de Python échoue avec `The module interpreter 'auto_legacy' was not found.`
 </Option>
 
 <Option name="module_strict_utf8_response" id="defaults-module-strict-utf8-response" default="true" env="ANSIBLE_MODULE_STRICT_UTF8_RESPONSE">

@@ -1,0 +1,69 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - give_facts: {facts: {ansible_probe: 1}}
+    - debug: {msg: "{{ ansible_probe }}"}
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - debug: {var: ansible_probe}
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - ping:
+      when: ansible_probe == 1
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - ping:
+      when: ansible_probe == 2
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - ping:
+      when: [ansible_probe == 1, ansible_probe != 2]
+      changed_when: ansible_probe == 1
+      failed_when: ansible_probe == 2
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - ping:
+      until: ansible_probe == 1
+      retries: 2
+      delay: 0
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - ping:
+      loop: [1, 2]
+      loop_control: {break_when: ansible_probe == 1}
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - assert:
+        that: [ansible_probe == 1, ansible_probe != 2]
+        success_msg: "got {{ ansible_probe }}"
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - fail: {msg: "{{ ansible_probe }}"}
+      ignore_errors: true
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - set_fact: {kept: "{{ ansible_probe }}"}
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - debug: {msg: "{{ vars.r is defined }}"}
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - debug: {msg: "{{ play_hosts }}"}
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - give_facts: {facts: {ansible_mine: 1}}
+      changed_when: ansible_mine == 1
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - ping:
+      changed_when: "{{ true }}"
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - ping: {data: "{{ ansible_facts.probe }}"}
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - debug: {msg: "{{ ansible_probe }} {{ item }}"}
+      loop: [1, 2]
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - debug: {msg: "{{ r.results | map(attribute='deprecations') | map('length') }}"}

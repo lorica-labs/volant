@@ -2,6 +2,7 @@
 //! What a plugin knows of the link its task runs over, and the plugin a task runs as on a host
 //! no agent runs on.
 
+use crate::transport::Secret;
 use crate::vars::HostVars;
 
 use super::Kind;
@@ -16,10 +17,13 @@ pub(crate) struct LinkFacts {
     pub remote_user: Option<String>,
     /// The method and the user the link escalates to, when it does.
     pub escalation: Option<(String, String)>,
-    /// The flags and the password of that escalation, for a connection the helper owns, whose
-    /// become plugin reads them off its play context.
+    /// The password of that escalation, which a plugin reads with `get_become_option`.
+    pub become_password: Option<Secret>,
+    /// The flags of that escalation, for a connection the helper owns, whose become plugin reads
+    /// them off its play context.
     pub become_flags: Option<String>,
-    pub become_password: Option<String>,
+    /// The connection password an ssh link's host variable gave, over the run's own.
+    pub password: Option<Secret>,
     /// `ssh_common_args` and `ssh_extra_args` of an ssh link, as one string each.
     pub ssh_common_args: Option<String>,
     pub ssh_extra_args: Option<String>,
@@ -55,12 +59,12 @@ impl LinkFacts {
             delegate: delegate.map(|(name, _)| name.clone()),
             local: matches!(transport, crate::transport::Transport::Local),
             remote_user: transport.user().map(str::to_string),
+            become_password: escalation.and_then(|e| e.password.clone().map(Secret::new)),
             ..LinkFacts::default()
         };
         if let crate::transport::Transport::Python(target) = transport {
             facts.owned = Some(target.plugin.clone());
             facts.become_flags = escalation.and_then(|e| e.flags.as_deref().and_then(words));
-            facts.become_password = escalation.and_then(|e| e.password.clone());
         }
         if let crate::transport::Transport::Ssh(target) = transport {
             facts.private_key = target
@@ -68,6 +72,7 @@ impl LinkFacts {
                 .private_key
                 .as_ref()
                 .map(|k| k.display().to_string());
+            facts.password.clone_from(&target.own.password);
             facts.ssh_common_args = words(&target.common_args);
             facts.ssh_extra_args = words(&target.extra_args);
         }

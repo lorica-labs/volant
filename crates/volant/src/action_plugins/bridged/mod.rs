@@ -95,9 +95,10 @@ fn play_context_of(ctx: &Context<'_>, running: &Map<String, Value>) -> Value {
     if let Some(key) = &ctx.link.private_key {
         play_context["private_key_file"] = json!(key);
     }
-    // The run's password, which the helper hands the connection as the `password` keyword, as
-    // `TaskExecutor._set_connection_options` does: the plugin's own variables still win.
-    if let Some(password) = crate::askpass::run_password() {
+    // The host's own password, else the run's, which the helper hands the connection as the
+    // `password` keyword, as `TaskExecutor._set_connection_options` does.
+    let own = ctx.link.password.as_ref().map(|p| p.expose().to_string());
+    if let Some(password) = own.or_else(crate::askpass::run_password) {
         play_context["password"] = json!(password);
     }
     if let Some((method, user)) = &ctx.link.escalation {
@@ -108,7 +109,7 @@ fn play_context_of(ctx: &Context<'_>, running: &Map<String, Value>) -> Value {
             play_context["become_flags"] = json!(flags);
         }
         if let Some(password) = &ctx.link.become_password {
-            play_context["become_pass"] = json!(password);
+            play_context["become_pass"] = json!(password.expose());
         }
     }
     play_context

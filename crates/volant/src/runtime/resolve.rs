@@ -202,7 +202,8 @@ pub(crate) fn controller_python() -> Option<String> {
 }
 
 /// The interpreter on the `#!` line of the first file named `name` on `path` that is not
-/// `own`, when that line names one interpreter that exists.
+/// `own`, when that line names one Python interpreter that exists. A wrapper a shell runs names
+/// none: what it starts in turn is not written on its first line.
 pub(crate) fn shadowed(
     name: &std::ffi::OsStr,
     own: &Path,
@@ -218,7 +219,11 @@ pub(crate) fn shadowed(
         .read_line(&mut line)
         .ok()?;
     let python = line.strip_prefix("#!")?.trim();
-    (!python.contains(char::is_whitespace) && Path::new(python).is_file())
+    let named_python = Path::new(python)
+        .file_name()?
+        .to_str()?
+        .starts_with("python");
+    (named_python && !python.contains(char::is_whitespace) && Path::new(python).is_file())
         .then(|| python.to_owned())
 }
 

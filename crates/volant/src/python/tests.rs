@@ -775,7 +775,7 @@ fn union_of(dir: &std::path::Path, text: &str) -> anyhow::Result<Vec<String>> {
     let pb = crate::playbook::parse(text, dir.join("play.yml").to_str().unwrap())?;
     let search = crate::roles::RoleSearch {
         paths: vec![dir.join("roles")],
-        collections: Vec::new(),
+        ..Default::default()
     };
     let selection = crate::compile::TagSelection::new(Vec::new(), Vec::new());
     let play = crate::compile::compile(&pb.plays[0], &search, &selection)?;

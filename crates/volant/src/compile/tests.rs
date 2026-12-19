@@ -767,7 +767,7 @@ fn expansion(dir: &Path, play: &str, sel: &TagSelection) -> Option<anyhow::Resul
     pb.plays[0].gather_facts = false;
     let search = RoleSearch {
         paths: vec![dir.join("roles")],
-        collections: Vec::new(),
+        ..Default::default()
     };
     let mut base = compile(&pb.plays[0], &search, sel).unwrap();
     let include = |c: &Compiled| {

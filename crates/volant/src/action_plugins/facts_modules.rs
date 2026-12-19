@@ -37,7 +37,7 @@ pub(crate) fn configure<'a>(
         tasks_naming(tasks, &mut names);
         // A role of the play's `roles:` is read at compile time, after this: its task files are
         // read here for the names they write.
-        let search = RoleSearch::new(&play.dir, config);
+        let search = RoleSearch::of_play(play, config);
         for role in &play.roles {
             let collections = play.collections.as_deref().unwrap_or_default();
             let Ok(dir) = search.locate_in(&role.name, None, collections) else {

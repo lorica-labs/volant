@@ -3,6 +3,7 @@
 
 mod action;
 mod argspec;
+mod collection;
 mod connect;
 mod deferred;
 mod deprecations;
@@ -14,12 +15,14 @@ mod model;
 mod origin;
 mod play;
 mod register;
+mod rendering;
 mod splat;
 pub(crate) use splat::with_module;
 mod task;
 
 pub use argspec::AskedSpec;
 pub(crate) use argspec::PlaySpec;
+pub(crate) use collection::dirs_beside;
 pub use deferred::{BOOLEAN_KEYWORDS, Deferred};
 pub(crate) use deprecations::{
     deprecate_arg_reads, deprecate_conditional_template, deprecate_ignore_string,
@@ -39,13 +42,14 @@ pub(crate) use load::{
     REMOTE_SRC_HELP, TaskFileRefused, base_dir, imported_refusal, parse_handlers_file,
     parse_tasks_file, unreadable_file, unreadable_line,
 };
-pub use load::{Rendering, load, load_rendering, parse};
+pub use load::{load, load_rendering, parse};
 pub use model::{Apply, Block, HandlerTask, Play, PlayTask, Playbook, TaskOrBlock, Throttle};
 pub(crate) use origin::Located;
 pub use origin::Origin;
 pub(crate) use play::parse_role_entries;
 pub(crate) use register::NAMES_HELP;
 pub use register::{Projection, Register};
+pub use rendering::Rendering;
 
 #[cfg(test)]
 mod tests;

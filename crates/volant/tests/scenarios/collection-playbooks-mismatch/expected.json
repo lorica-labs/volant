@@ -1,0 +1,12 @@
+[
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Collection demo.later does not support Ansible version 2.22.1\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Collection demo.later does not support Ansible version 2.22.1\n",
+    "stdout": ""
+  }
+]

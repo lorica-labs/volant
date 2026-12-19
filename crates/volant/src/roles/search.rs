@@ -7,6 +7,7 @@ use crate::config::Config;
 use crate::stats::Refusal;
 
 use super::{folded, identity};
+use crate::playbook::Play;
 
 /// Where a role is looked for.
 ///
@@ -20,6 +21,9 @@ use super::{folded, identity};
 pub struct RoleSearch {
     pub paths: Vec<PathBuf>,
     pub collections: Vec<PathBuf>,
+    /// The collection of the playbook the play is written in, searched first by everything but
+    /// the roles of another collection.
+    pub default_collection: Option<std::sync::Arc<str>>,
 }
 
 impl RoleSearch {
@@ -38,7 +42,40 @@ impl RoleSearch {
         paths.push(playbook_dir.clone());
         let mut collections = vec![playbook_dir.join("collections")];
         collections.extend(config.collections_path.iter().cloned());
-        Self { paths, collections }
+        Self {
+            paths,
+            collections,
+            default_collection: None,
+        }
+    }
+
+    /// Where the roles of `play` are looked for. A play of a collection also searches the
+    /// collections installed with its own, which lie beside the playbook that imported it when
+    /// no configured path has them.
+    pub fn of_play(play: &Play, config: &Config) -> Self {
+        let mut search = Self::new(&play.dir, config);
+        search
+            .default_collection
+            .clone_from(&play.default_collection);
+        let installed = play
+            .dir
+            .ancestors()
+            .find(|dir| dir.ends_with("ansible_collections"))
+            .and_then(Path::parent)
+            .filter(|_| play.default_collection.is_some());
+        if let Some(root) = installed.map(Path::to_path_buf)
+            && !search.collections.contains(&root)
+        {
+            search.collections.push(root);
+        }
+        search
+    }
+
+    /// Puts the playbook's collection in front of a `collections` list, where there is one.
+    pub(crate) fn prefer_default(&self, names: &mut Vec<String>) {
+        if let Some(default) = &self.default_collection {
+            put_first(default, names);
+        }
     }
 
     /// The directory of the role a `roles:` entry, an `import_role` or an `include_role` names,
@@ -182,9 +219,20 @@ fn unsupported(role: &Path) -> bool {
     if !crate::config::run().collections_mismatch_error {
         return false;
     }
-    let Some(collection) = role.parent().and_then(Path::parent) else {
-        return false;
-    };
+    role.parent()
+        .and_then(Path::parent)
+        .is_some_and(excludes_release)
+}
+
+/// `name` in front of `names`, unless the list has it already.
+pub(crate) fn put_first(name: &str, names: &mut Vec<String>) {
+    if !names.iter().any(|n| n == name) {
+        names.insert(0, name.to_string());
+    }
+}
+
+/// Whether the `requires_ansible` of the collection at `collection` excludes this release.
+pub(crate) fn excludes_release(collection: &Path) -> bool {
     let path = collection.join("meta").join("runtime.yml");
     let Ok(text) = std::fs::read_to_string(&path) else {
         return false;

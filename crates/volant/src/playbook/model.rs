@@ -78,8 +78,7 @@ pub struct Play {
     /// `order`, as written: the order the play's hosts run in. Checked when the hosts are
     /// resolved, where the reference checks it.
     pub order: Option<String>,
-    /// The play's `timeout`, `throttle` and `debugger`: task keywords a play may carry, folded
-    /// into every task as the outermost layer like `no_log`.
+    /// The play's `timeout`, `throttle` and `debugger`, folded into every task like `no_log`.
     pub timeout: Option<u64>,
     pub throttle: Option<Throttle>,
     pub debugger: Option<Debugger>,
@@ -101,8 +100,9 @@ pub struct Play {
     /// role is the exception for `collections`: it does not inherit the play's.
     pub module_defaults: Vec<Value>,
     pub collections: Option<Vec<String>>,
-    /// The play's `any_errors_fatal`, `ignore_errors` and `ignore_unreachable`: task keywords a
-    /// play may carry, folded into every task as the outermost layer like `no_log` above.
+    /// The collection of the playbook, which every list of `collections` starts with.
+    pub default_collection: Option<std::sync::Arc<str>>,
+    /// `any_errors_fatal`, `ignore_errors` and `ignore_unreachable`, folded like `no_log` above.
     pub any_errors_fatal: Option<bool>,
     pub ignore_errors: Option<Flag>,
     pub ignore_unreachable: Option<bool>,

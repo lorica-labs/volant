@@ -118,9 +118,13 @@ async fn run_all(
     // read for the run.
     let load_extra = crate::vars::parse_extra_vars(&args.extra_vars, &std::env::current_dir()?)
         .unwrap_or_default();
-    let rendering = playbook::Rendering::new(Some(Arc::clone(&bridge)), &load_extra);
-    let files = plays.files(args);
-    let mut playbooks = plays.load(&files, &rendering)?;
+    let rendering = playbook::Rendering::new(
+        Some(Arc::clone(&bridge)),
+        &load_extra,
+        &config.collections_path,
+    );
+    let files = plays.files(args, &rendering)?;
+    let mut playbooks = plays.load(&files, &rendering, out)?;
     // `--check` and `--diff` are each play's default: its own keyword wins, and every block,
     // role, task and handler under it inherits whichever applies, as in the reference.
     executor::command_line_modes(args.check, args.diff);
@@ -179,7 +183,7 @@ async fn run_all(
         stages::resolve_names(&compiled, &reach.plugin_dirs, None, true)?;
         let mut entries: Vec<listing::PlaybookEntry> = Vec::new();
         let mut hosts_of = ListingHosts::new(args, &sources, &bridge, &selection, limit.as_ref());
-        for (argument, (pb, steps)) in args.playbooks.iter().zip(playbooks.iter().zip(&compiled)) {
+        for (argument, (pb, steps)) in files.iter().zip(playbooks.iter().zip(&compiled)) {
             let mut plays = Vec::new();
             for (play, compiled) in pb.plays.iter().zip(steps) {
                 // Resolved even for `--list-tasks`, which never prints a host: the reference

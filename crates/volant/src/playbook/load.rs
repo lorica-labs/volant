@@ -8,7 +8,6 @@ use crate::value::Value;
 use anyhow::{Context, anyhow, bail};
 use saphyr::{Scalar, Yaml};
 
-use crate::bridge::Bridge;
 use crate::keywords::BLOCK_SECTIONS;
 use crate::template::Templar;
 
@@ -17,6 +16,7 @@ use super::import::Import;
 use super::model::{HandlerTask, Playbook, TaskOrBlock};
 use super::origin::OriginScope;
 use super::play::parse_play;
+use super::rendering::Rendering;
 use super::task::{parse_block, parse_task};
 /// Reads and parses one playbook. A file that is not there stops the run with exit 1; a file
 /// that is there and does not make sense stops it with exit 4. Both codes are the reference's
@@ -40,46 +40,8 @@ pub fn load(path: &Path) -> anyhow::Result<Playbook> {
 /// # Errors
 /// As [`load`].
 pub fn load_rendering(path: &Path, rendering: &Rendering<'_>) -> anyhow::Result<Playbook> {
+    rendering.collections.start(path)?;
     read(path, 0, rendering).map_err(|err| crate::stats::Refusal::or(4, err))
-}
-
-/// What the name of an `import_playbook` is rendered with.
-pub struct Rendering<'a> {
-    templar: Templar,
-    vars: &'a crate::tags::Tagged,
-}
-
-impl<'a> Rendering<'a> {
-    #[must_use]
-    pub fn new(bridge: Option<Arc<Bridge>>, vars: &'a crate::tags::Tagged) -> Self {
-        Self {
-            templar: Templar::with_bridge(PathBuf::from("."), bridge),
-            vars,
-        }
-    }
-}
-
-impl Rendering<'_> {
-    /// Gives the helper the plugin directories beside `files` before any of their imports is
-    /// named: measured on ansible-core 2.19.12, a filter of the playbook's `filter_plugins/`
-    /// renders an `import_playbook` name.
-    ///
-    /// # Errors
-    /// Why the running helper refused the directories.
-    pub fn add_plugin_dirs(&self, files: &[PathBuf]) -> anyhow::Result<()> {
-        match self.templar.bridge() {
-            Some(bridge) => bridge.set_plugin_dirs(files.iter().map(|f| base_dir(f)).collect()),
-            None => Ok(()),
-        }
-    }
-}
-
-impl Default for Rendering<'static> {
-    fn default() -> Self {
-        static NONE: std::sync::LazyLock<crate::tags::Tagged> =
-            std::sync::LazyLock::new(crate::tags::Tagged::default);
-        Self::new(None, &NONE)
-    }
 }
 
 /// How deep `import_playbook` may nest before the run is refused. A file importing itself would
@@ -161,36 +123,29 @@ fn parse_at(
     }
     let mut plays = Vec::new();
     for (i, entry) in entries.iter().enumerate() {
-        match imported_playbook(entry, rendering)? {
-            Some(name) => {
-                if depth >= IMPORT_DEPTH {
-                    bail!("{source}: 'import_playbook' nests deeper than {IMPORT_DEPTH} levels");
-                }
-                let path = Path::new(&name);
-                let path = if path.is_absolute() {
-                    path.to_path_buf()
-                } else {
-                    dir.join(path)
-                };
-                let import =
-                    Import::read(entry).with_context(|| format!("{source}: play {}", i + 1))?;
-                // A file that is not there: exit 1, measured on ansible-core 2.22.1.
-                if !path.exists() {
-                    return Err(crate::stats::Refusal::plain(1, unreadable_line(&path)));
-                }
-                let mut imported = read(&path, depth + 1, rendering)
-                    .with_context(|| format!("{source}: import_playbook {name}"))?
-                    .plays;
-                for play in &mut imported {
-                    import.apply(play);
-                }
-                plays.extend(imported);
-            }
-            None => plays.push(
-                rendered_play(entry, dir, rendering)
-                    .with_context(|| format!("{source}: play {}", i + 1))?,
-            ),
+        let Some(name) = imported_playbook(entry, rendering)? else {
+            let mut play = rendered_play(entry, dir, rendering)
+                .with_context(|| format!("{source}: play {}", i + 1))?;
+            rendering.collections.settle(&mut play);
+            plays.push(play);
+            continue;
+        };
+        if depth >= IMPORT_DEPTH {
+            bail!("{source}: 'import_playbook' nests deeper than {IMPORT_DEPTH} levels");
         }
+        let import = Import::read(entry).with_context(|| format!("{source}: play {}", i + 1))?;
+        let path = rendering.collections.import(&name, dir)?;
+        // A file that is not there: exit 1, measured on ansible-core 2.22.1.
+        if !path.exists() {
+            return Err(crate::stats::Refusal::plain(1, unreadable_line(&path)));
+        }
+        let mut imported = read(&path, depth + 1, rendering)
+            .with_context(|| format!("{source}: import_playbook {name}"))?
+            .plays;
+        for play in &mut imported {
+            import.apply(play);
+        }
+        plays.extend(imported);
     }
     Ok(Playbook { plays })
 }

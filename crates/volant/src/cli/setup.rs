@@ -116,16 +116,7 @@ fn load_inventory(
     let bridge = Bridge::late();
     // The playbooks' own plugin directories come first, as `ansible-playbook` adds them before it
     // reads the inventory: an `inventory_plugins/` beside a playbook can parse it.
-    let playbook_dirs: Vec<std::path::PathBuf> = args
-        .playbooks
-        .iter()
-        .filter_map(|p| {
-            std::path::absolute(p)
-                .ok()?
-                .parent()
-                .map(std::path::Path::to_path_buf)
-        })
-        .collect();
+    let playbook_dirs = playbook::dirs_beside(&args.playbooks, &config.collections_path);
     let vars_plugins = &config.vars_plugins;
     super::vars_plugins::for_inventory(&mut config.inventory_plugins, vars_plugins, &playbook_dirs);
     bridge.set_plugin_dirs(playbook_dirs)?;

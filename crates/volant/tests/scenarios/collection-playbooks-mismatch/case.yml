@@ -1,0 +1,7 @@
+# `collections_on_ansible_version_mismatch = error`: a playbook of the collection, named on the
+# command line or imported, ends the run with exit 1.
+stderr: true
+env: {ANSIBLE_COLLECTIONS_PATH: ./cols}
+runs:
+  - args: [-i, inv.ini, demo.later.hello]
+  - args: [-i, inv.ini, import.yml]

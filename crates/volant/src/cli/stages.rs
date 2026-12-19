@@ -25,7 +25,7 @@ pub(super) fn compile_all(
     for pb in playbooks {
         let mut plays = Vec::new();
         for play in &pb.plays {
-            let search = RoleSearch::new(&play.dir, config);
+            let search = RoleSearch::of_play(play, config);
             let play = compile::compile_with(play, &search, selection, extra);
             plays.push(play.map_err(|e| Refusal::or(4, e))?);
         }

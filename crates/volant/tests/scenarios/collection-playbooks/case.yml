@@ -1,0 +1,21 @@
+# A collection's playbook, named on the command line and by `import_playbook`: with or without its
+# extension, in a directory of `playbooks/`, ahead of a file of the same name. Its collection is
+# searched first for the short names of its modules and roles, in a role of no collection, in a
+# list of `collections` and in the plays behind the import. A path into a collection does the same.
+# A `collections/` beside the playbook serves an import and not the command line.
+needs: [ansible-core]
+stderr: true
+env: {ANSIBLE_COLLECTIONS_PATH: ./cols}
+runs:
+  - args: [-i, inv.ini, demo.fine.short]
+  - args: [-i, inv.ini, -v, demo.fine.sub.deep]
+  - args: [-i, inv.ini, --list-tasks, demo.fine.short.yml]
+  - args: [-i, inv.ini, cols/ansible_collections/demo/fine/playbooks/short.yml]
+  - args: [-i, inv.ini, behind.yml]
+  - args: [-i, inv.ini, beside.yml]
+  - args: [-i, inv.ini, demo.near.hello]
+  - args: [-i, inv.ini, demo.fine.nope]
+  - args: [-i, inv.ini, no.such.playbook]
+  - args: [-i, inv.ini, missing.yml]
+  - args: [-i, inv.ini, demo.later.hello]
+  - args: [-i, inv.ini, own.yml]

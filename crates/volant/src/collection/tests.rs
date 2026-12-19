@@ -86,8 +86,8 @@ fn installed() -> (tempfile::TempDir, RoleSearch) {
     )
     .expect("a runtime.yml");
     let search = RoleSearch {
-        paths: Vec::new(),
         collections: vec![dir.path().to_path_buf()],
+        ..Default::default()
     };
     (dir, search)
 }

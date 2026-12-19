@@ -1,0 +1,2 @@
+- who:
+  collections: [ansible.builtin]

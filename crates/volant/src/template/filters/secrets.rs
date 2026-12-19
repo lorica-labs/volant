@@ -4,7 +4,7 @@
 //! which register what they are given and what they decrypt.
 
 use minijinja::value::{Kwargs, ValueKind};
-use minijinja::{Environment, State, Value};
+use minijinja::{Environment, Error, State, Value};
 
 use super::{add_filter, invalid, truthy_value, undecrypted, vaulted};
 
@@ -12,13 +12,30 @@ use super::{add_filter, invalid, truthy_value, undecrypted, vaulted};
 const NOT_TEXT: &str = "Secret must be a string";
 const BLANK: &str = "Secret must not be empty after trimming whitespace";
 
+/// Refuses a keyword `function` does not take, in Python's words. Checked before a filter registers
+/// anything: Python binds the arguments before the function runs, so a refused call masks nothing.
+fn known(kwargs: &Kwargs, function: &str, names: &[&str]) -> Result<(), Error> {
+    let Some(name) = kwargs.args().find(|name| !names.contains(name)) else {
+        return Ok(());
+    };
+    // The name ansible-core 2.20 removed, near enough to the one it takes for Python to offer it.
+    let hint = if name == "vaultid" {
+        ". Did you mean 'vault_id'?"
+    } else {
+        ""
+    };
+    Err(invalid(format!(
+        "{function}() got an unexpected keyword argument '{name}'{hint}"
+    )))
+}
+
 pub(super) fn register(env: &mut Environment<'static>) {
     // `register_secret(secret, validation_action='error')`: the value, unchanged, masked in
     // everything the run displays from here on. A value that is not text, or blank once stripped,
     // fails, warns or is let through, as `validation_action` says.
     add_filter(env, "register_secret", |secret: Value, kwargs: Kwargs| {
+        known(&kwargs, "register_secret", &["validation_action"])?;
         let action: Option<String> = kwargs.get("validation_action")?;
-        kwargs.assert_all_used()?;
         let problem = match secret.as_str() {
             None => Some(NOT_TEXT),
             Some(text) if text.trim_matches([' ', '\t', '\r', '\n']).is_empty() => Some(BLANK),
@@ -37,8 +54,8 @@ pub(super) fn register(env: &mut Environment<'static>) {
     // `mask_secrets(value, mask_placeholder='$REDACTED$')`. Something other than text cannot be
     // searched: it fails once a secret is registered, and comes back as it is before.
     add_filter(env, "mask_secrets", |value: Value, kwargs: Kwargs| {
+        known(&kwargs, "mask_secrets", &["mask_placeholder"])?;
         let placeholder: Option<String> = kwargs.get("mask_placeholder")?;
-        kwargs.assert_all_used()?;
         let placeholder = placeholder
             .as_deref()
             .unwrap_or(crate::secrets::PLACEHOLDER);
@@ -62,6 +79,7 @@ fn vault_filters(env: &mut Environment<'static>) {
         env,
         "vault",
         |state: &State, data: Value, secret: String, kwargs: Kwargs| {
+            known(&kwargs, "do_vault", &["salt", "vault_id", "wrap_object"])?;
             // Measured on ansible-core 2.19.12: only a string is vaulted, `1 | vault('pw')` fails.
             // Both are masked from here on, before the data is checked: `do_vault`.
             crate::secrets::register(&secret);
@@ -93,10 +111,11 @@ fn vault_filters(env: &mut Environment<'static>) {
                 .filter(|v| !v.is_none())
                 .map(|v| v.to_string());
             if salt.as_deref() == Some("") {
-                return Err(invalid("Empty or invalid salt passed"));
+                return Err(invalid(
+                    "Unable to encrypt: Empty or invalid salt passed to encrypt()",
+                ));
             }
             let wrap = truthy_value(kwargs.get::<Option<Value>>("wrap_object")?);
-            kwargs.assert_all_used()?;
             let ciphertext = match salt {
                 Some(salt) => crate::vault::encrypt_with_salt(
                     data.as_bytes(),
@@ -119,8 +138,8 @@ fn vault_filters(env: &mut Environment<'static>) {
         env,
         "unvault",
         |state: &State, value: Value, secret: String, kwargs: Kwargs| {
+            known(&kwargs, "do_unvault", &["vault_id"])?;
             let id: Option<String> = kwargs.get("vault_id")?;
-            kwargs.assert_all_used()?;
             crate::secrets::register(&secret);
             // A `!vault` the run cannot open is opened here with this secret, as the reference
             // opens an `EncryptedString`.
@@ -142,4 +161,43 @@ fn vault_filters(env: &mut Environment<'static>) {
                 })
         },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    /// Measured on ansible-core 2.22.1: a refused call fails before the filter runs, so neither
+    /// the text nor the secret is masked afterwards.
+    #[rstest::rstest]
+    #[case::vault_removed(
+        "{{ 'kept-a' | vault('kept-b', vaultid='x') }}",
+        "do_vault() got an unexpected keyword argument 'vaultid'. Did you mean 'vault_id'?"
+    )]
+    #[case::unvault_removed(
+        "{{ 'kept-a' | unvault('kept-b', vaultid='x') }}",
+        "do_unvault() got an unexpected keyword argument 'vaultid'. Did you mean 'vault_id'?"
+    )]
+    #[case::vault(
+        "{{ 'kept-a' | vault('kept-b', foo=1) }}",
+        "do_vault() got an unexpected keyword argument 'foo'"
+    )]
+    #[case::register(
+        "{{ 'kept-a' | register_secret(foo=1) }}",
+        "register_secret() got an unexpected keyword argument 'foo'"
+    )]
+    #[case::mask(
+        "{{ 'kept-a' | mask_secrets(foo=1) }}",
+        "mask_secrets() got an unexpected keyword argument 'foo'"
+    )]
+    fn an_unknown_keyword_is_refused_before_anything_is_masked(
+        #[case] text: &str,
+        #[case] want: &str,
+    ) {
+        let error = crate::template::Templar::new(std::path::PathBuf::new())
+            .render(text, &crate::value::Map::new())
+            .expect_err(text)
+            .0;
+        assert!(error.ends_with(want), "{error}");
+        let shown = crate::secrets::mask_with("kept-a kept-b", "*");
+        assert_eq!(shown, "kept-a kept-b");
+    }
 }

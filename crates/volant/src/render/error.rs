@@ -342,11 +342,14 @@ impl Renderer {
 /// The text of a block, `[ERROR]: ` first, without the blank line that ends one of several lines.
 pub fn block_text(block: &ErrorBlock) -> String {
     // An error raised with `show_content=False` anywhere in the chain hides every excerpt of it:
-    // `register_secret` raises its own so, the secret being in the source.
+    // `register_secret` raises its own so, the secret being in the source. A keyword it does not
+    // take is Python's error, which hides nothing.
     let redacted = std::iter::once(&block.message)
         .chain(block.causes.iter().map(|c| &c.msg))
         .any(|m| {
-            m.contains("plugin 'ansible.builtin.register_secret' failed") || super::says_redacted(m)
+            (m.contains("plugin 'ansible.builtin.register_secret' failed")
+                && !m.contains("register_secret() got an unexpected keyword"))
+                || super::says_redacted(m)
         });
     let source_context = |origin: &crate::playbook::Origin| {
         if redacted {

@@ -1,5 +1,5 @@
 ---
-sourceHash: 6b762320b6bb
+sourceHash: de754e61e43f
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -229,7 +229,7 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 </Option>
 
 <Option name="interpreter_python" id="defaults-interpreter-python" default="auto" env="ANSIBLE_PYTHON_INTERPRETER">
-  在未设置 `ansible_python_interpreter` 的主机上运行模块所用的 Python；主机变量优先于此设置。`auto` 和 `auto_silent` 在主机上查找解释器，`auto_silent` 不打印指出所找到解释器的警告。`auto_legacy` 和 `auto_legacy_silent` 与 `auto` 和 `auto_silent` 相同，并附加 ansible-core 的弃用提示。其他任何值都是解释器的路径。
+  在未设置 `ansible_python_interpreter` 的主机上运行模块所用的 Python；主机变量优先于此设置。`auto` 和 `auto_silent` 在主机上查找解释器，`auto_silent` 不打印指出所找到解释器的警告。其他任何值都是解释器的路径，包括 ansible-core 2.21 已移除的 `auto_legacy` 和 `auto_legacy_silent`：需要 Python 的任务会失败，并显示 `The module interpreter 'auto_legacy' was not found.`
 </Option>
 
 <Option name="module_strict_utf8_response" id="defaults-module-strict-utf8-response" default="true" env="ANSIBLE_MODULE_STRICT_UTF8_RESPONSE">

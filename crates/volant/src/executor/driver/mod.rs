@@ -33,12 +33,12 @@ use super::run::{
     AgentLook, Asked, Attempt, DISCOVERED_INTERPRETER, Fallback, Found, ItemRetry, Polled,
     Relinker, Replayed, RetryLine, announce_retry, asked_interpreter, break_after, broke_before,
     discovers_interpreter, discovery_due, fact_targets, failed_result_value, failed_task_value,
-    fallback, finish, interrupted, item_by_item, item_link, judge_attempt, legacy_discovery,
-    link_for, local_timed_out, notified_handlers, pause_lines, poll_job, polls, python_for,
-    record_facts, record_host_variables, record_inventory_results, record_local_facts,
-    record_registered, refusal, release_at_barrier, replayed, retry_plans, run_agent_batch,
-    run_local, running_host_vars, settle, shown, silent_discovery, stamp_discovery, step_task,
-    step_tasks, take_warnings, task_fails,
+    fallback, finish, interrupted, item_by_item, item_link, judge_attempt, link_for,
+    local_timed_out, notified_handlers, pause_lines, poll_job, polls, python_for, record_facts,
+    record_host_variables, record_inventory_results, record_local_facts, record_registered,
+    refusal, release_at_barrier, replayed, retry_plans, run_agent_batch, run_local,
+    running_host_vars, settle, shown, silent_discovery, stamp_discovery, step_task, step_tasks,
+    take_warnings, task_fails,
 };
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
@@ -2248,10 +2248,6 @@ pub(super) async fn drive_host(
                 // Registered without the pointer to the documentation the line ends with.
                 if discovered == Some(true) {
                     found.warn(*index, &name, &mut said, &mut warnings);
-                }
-                if let (Some(_), Some(i)) = (discovered, first) {
-                    let deprecations = legacy_discovery(&mut results[i].1, &items[i].vars);
-                    said.extend(deprecations.into_iter().map(|m| (m, false)));
                 }
                 for (message, censored) in said {
                     let _ = tx

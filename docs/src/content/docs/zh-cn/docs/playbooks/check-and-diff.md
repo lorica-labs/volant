@@ -1,5 +1,5 @@
 ---
-sourceHash: 7cd31ee17cca
+sourceHash: ce6f335c90af
 title: 检查模式、diff 与列表输出
 description: --check 和 --diff 做什么，哪些模块能应答它们，tag 如何选择 task，以及不启动运行就描述运行的命令。
 ---
@@ -22,6 +22,7 @@ Volant 为一部分模块带有原生版本，用 Rust 编写，在 agent 内部
 |---|---|
 | `command`、`shell`、`raw` | 被跳过，与 ansible-core 一致。带有 `creates` 或 `removes`（写在命令行里或 `args:` 中）的 `command` 或 `shell` 会被检查：保护条件拦住它时为 `ok`，它会运行时为 `changed`。 |
 | `stat`、`setup`、`package_facts`、`service_facts` | 由 agent 应答。它们只读取，所以检查和 diff 都不改动任何东西。 |
+| `dnf` | 当所列的包都已安装且仓库元数据新鲜时由 agent 应答，因为这时只需读取。否则 Python 模块在检查模式下运行。 |
 | `file`、`lineinfile`、`systemd`、`user`、`group`、`apt` | 交还给主机上模块自己的 Python 代码，它知道自己会改动什么，也知道如何措辞 diff。 |
 | `copy`、`template`、`fetch`、`unarchive` 和其他 action 插件 | 由 ansible-core 自己的插件，通过控制节点的 Python 辅助进程（在控制节点上运行 ansible-core 的进程）运行，由它自己计算检查结果和 diff。 |
 | 控制节点端模块（`debug`、`set_fact`、`assert`……） | 照常运行。 |

@@ -1,5 +1,5 @@
 ---
-sourceHash: dc5ebe3a533a
+sourceHash: 7c981be67142
 title: 架构
 description: 控制节点、agent 以及两者之间的协议，以及一次运行如何在三者之间流转。
 ---
@@ -46,7 +46,7 @@ Volant 由两个程序和一个协议组成。控制节点运行在你的机器�
 
 ## Agent
 
-agent 即 `crates/volant-agent`，是一个静态二进制文件，每台主机上传一次并缓存。它的发布压缩包约为 1.2 MB。它接收成批的 task，运行它们，并在每个 task 完成时把结果以流的形式送回。它自己运行 `command`、`shell` 和 `raw`。它还自带 `setup`、`stat`、`file`、`apt`、`systemd`、`lineinfile`、`copy`、`package_facts`、`service_facts`、`user` 和 `group` 的原生版本：参数允许时由它们回答 task，否则交还。其余一切由预热的 Python 服务运行，见[原生模块](/zh-cn/docs/internals/python/#原生模块)。它还会为带 `async` 的 task 启动后台作业，由 `async_status` 读回。在 `ansible_connection: local` 下，agent 是控制节点的子进程，不会运行 `ssh`。它对 playbook、变量和提权一无所知。
+agent 即 `crates/volant-agent`，是一个静态二进制文件，每台主机上传一次并缓存。它的发布压缩包约为 1.2 MB。它接收成批的 task，运行它们，并在每个 task 完成时把结果以流的形式送回。它自己运行 `command`、`shell` 和 `raw`。它还自带 `setup`、`stat`、`file`、`apt`、`dnf`、`systemd`、`lineinfile`、`copy`、`package_facts`、`service_facts`、`user` 和 `group` 的原生版本：参数允许时由它们回答 task，否则交还。其余一切由预热的 Python 服务运行，见[原生模块](/zh-cn/docs/internals/python/#原生模块)。它还会为带 `async` 的 task 启动后台作业，由 `async_status` 读回。在 `ansible_connection: local` 下，agent 是控制节点的子进程，不会运行 `ssh`。它对 playbook、变量和提权一无所知。
 
 ## 协议
 

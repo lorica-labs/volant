@@ -117,6 +117,29 @@ impl Transport {
         Self::for_task(host_name, vars, defaults, &ConnectionKeywords::default())
     }
 
+    /// The full name of the plugin [`Transport::for_task`] connects `host_name` with, as
+    /// ansible-core's loader names it: `ansible.builtin.local` for `local` or
+    /// `ansible.legacy.local`. `None` when the name stands for no plugin.
+    pub fn plugin_name(
+        host_name: &str,
+        vars: &(dyn crate::vars::HostSettings + Sync),
+        defaults: &ConnectionDefaults,
+        keywords: &ConnectionKeywords,
+    ) -> Option<String> {
+        let connection = host_setting(vars, "ansible_connection")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .or_else(|| keywords.connection.clone())
+            .or_else(|| defaults.connection.clone());
+        let name = connection.as_deref().unwrap_or("ssh");
+        let (plugin, _) = plugin_of(host_name, name, &defaults.names).ok()?;
+        Some(match plugin.strip_prefix("ansible.legacy.") {
+            Some(short) => format!("ansible.builtin.{short}"),
+            None if plugin.contains('.') => plugin,
+            None => format!("ansible.builtin.{plugin}"),
+        })
+    }
+
     /// [`Transport::for_vars`] for a task that carries connection keywords: a host variable
     /// beats the task's keyword, which beats the command line and `ansible.cfg`.
     pub fn for_task(

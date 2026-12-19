@@ -35,7 +35,7 @@ pub use aggregate::{Aggregate, Begun, Profile};
 pub use callback::{LOOP_RESULTS, StdoutCallback};
 pub use dump::{ResultFormat, YamlWidth};
 pub use error::{
-    AT_KEY, CHAIN_KEY, Cause, ERROR_KEY, ErrorBlock, NO_BLOCK_KEY, SHOWN_KEY, UNKNOWN_KEY,
+    AT_KEY, CHAIN_KEY, Cause, ERROR_KEY, ErrorBlock, NO_BLOCK_KEY, NOWHERE, SHOWN_KEY, UNKNOWN_KEY,
     UNLOADED_KEY, WHOLE_KEY, block_text, cause, concat_message, lead, task_failed,
 };
 pub(crate) use error::{censor, source_context, warn_once};
@@ -43,7 +43,7 @@ pub(crate) use excerpt::{redact_message, redact_source, redacted_context, says_r
 pub use junit::Junit;
 pub(crate) use lines::{print_verbose, verbose_to_stderr};
 pub(crate) use names::{marked, placed as placed_warning, warning as name_warning};
-pub(crate) use plugin_data::HIDDEN_ITEMS;
+pub(crate) use plugin_data::{HIDDEN_ITEMS, note_connection};
 pub use python::{PluginVars, PythonCallbacks, PythonTask};
 pub(crate) use recap_json::{ansible_json, ansible_json_indented};
 pub(crate) use result::UNREAD;

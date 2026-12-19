@@ -48,6 +48,9 @@ pub(super) fn python_repr(value: &Value) -> String {
         Some(text) if value.kind() == ValueKind::String => {
             format!("'{}'", text.replace('\\', "\\\\").replace('\'', "\\'"))
         }
+        _ if value.kind() == ValueKind::Bool => {
+            if value.is_true() { "True" } else { "False" }.into()
+        }
         _ => value.to_string(),
     }
 }
@@ -63,6 +66,7 @@ fn event(msg: Value) -> Value {
             ("help_text", none.clone()),
             ("chain", none.clone()),
             ("events", none),
+            ("redact_source_context", Value::from(false)),
         ],
     })
 }

@@ -56,7 +56,7 @@ pub(in crate::executor) fn record_registered(
             super::export_order(map, None);
         }
     }
-    let tree = super::register::with_masks(&value, tree);
+    let tree = super::register::with_masks(&value, tree, false);
     for target in targets {
         vars.set_registered(target, reg, value.clone(), tree.clone());
     }

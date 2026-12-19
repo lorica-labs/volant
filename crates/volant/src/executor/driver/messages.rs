@@ -145,6 +145,11 @@ impl Driver<'_> {
         keywords: &ConnectionKeywords,
     ) -> anyhow::Result<Transport> {
         let resolved = Transport::for_task(target, vars, &options.defaults, keywords);
+        if resolved.is_ok() {
+            crate::render::note_connection(self.name, index, || {
+                Transport::plugin_name(target, vars, &options.defaults, keywords)
+            });
+        }
         for line in options.defaults.names.take_lines(target) {
             let _ = self
                 .tx
@@ -237,11 +242,10 @@ impl Driver<'_> {
                 format!("end_host conditional evaluated to false, continuing execution for {host}"),
                 format!("{held}, continuing execution for {host}"),
             ),
-            // The reference's sentence runs the two halves together, and so does this.
             _ => (
                 action.to_string(),
                 format!(
-                    "{held}continuing role {} for {host}",
+                    "{held}, continuing role {} for {host}",
                     role.unwrap_or_default()
                 ),
             ),
@@ -254,6 +258,7 @@ impl Driver<'_> {
         let _ = self
             .tx
             .send(Event::Result {
+                secrets: crate::secrets::generation(),
                 host: host.to_string(),
                 index,
                 label: None,

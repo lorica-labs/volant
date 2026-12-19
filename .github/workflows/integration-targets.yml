@@ -41,8 +41,11 @@ jobs:
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: just,uv
+      # A Python of uv's own, outside /usr: every target's container mounts the prefix of the
+      # reference's interpreter, and the runner's /usr there would replace the image's and be
+      # shared by the containers that run at the same time.
       - name: Install the reference ansible-core
-        run: uv tool install ansible-core==2.22.1
+        run: uv tool install --managed-python --python 3.14 ansible-core==2.22.1
       # The Rust cache restores target/ with what an earlier run left of ansible-core's clone, which
       # the cache prunes: start from a fresh clone.
       - run: rm -rf target/integration

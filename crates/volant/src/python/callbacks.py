@@ -189,6 +189,11 @@ def task_result(request):
         # The value this result's own task rendered, where the one that started has a template.
         task = copy.copy(task)
         task.no_log = no_log
+    connection = request.get("connection")
+    if connection and connection != task.connection:
+        # The plugin the host ran the task over, as the reference's executor writes it.
+        task = copy.copy(task)
+        task.connection = connection
     data = request["data"]
     items = data.pop("_volant_items", None)
     utr = UnifiedTaskResult.from_action_result_dict(summaries(data))

@@ -62,9 +62,22 @@ impl Renderer {
     }
 
     /// The one display setting a variable gives, `ansible_display_skipped_hosts`: ansible-core
-    /// reads it in the extra variables alone, over the environment and the file.
-    pub fn read_extra(&mut self, extra: &crate::value::Map<String, crate::value::Value>) {
-        if let Some(shown) = extra.get("ansible_display_skipped_hosts") {
+    /// reads it in the extra variables alone, over the environment and the file. A template is
+    /// rendered against them, measured on ansible-core 2.22.1: `{{ omit }}` keeps the setting.
+    pub fn read_extra(&mut self, extra: &crate::tags::Tagged) {
+        use crate::template::Templar;
+        let rendered = |text: &str| {
+            let mut vars = extra.clone();
+            let omit = crate::vars::omit_token();
+            vars.insert("omit".into(), omit.into(), None);
+            let value = Templar::new(".".into()).render(text, &vars).ok()?;
+            Some(value).filter(|value| value.as_str() != Some(omit))
+        };
+        let shown = match extra.get("ansible_display_skipped_hosts") {
+            Some(crate::value::Value::String(text)) if Templar::is_template(text) => rendered(text),
+            other => other.cloned(),
+        };
+        if let Some(shown) = shown {
             let word = shown
                 .as_str()
                 .map_or_else(|| shown.to_string(), str::to_string);

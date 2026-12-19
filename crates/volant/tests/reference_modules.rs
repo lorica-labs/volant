@@ -14,9 +14,9 @@ mod collections;
 #[expect(dead_code, reason = "reference.rs uses the rest")]
 mod compare;
 use compare::{
-    check_native_path, compare_native, compare_shape, failed_tasks, keep_live, module_file,
-    native_lock, native_profile, native_result, redact_staged, replace_in_strings, results_by_task,
-    same, same_names, shape_result, unit_after,
+    NOT_ON_THE_RECORDING_HOST, check_native_path, compare_native, compare_shape, failed_tasks,
+    keep_live, module_file, native_lock, native_profile, native_result, redact_staged,
+    replace_in_strings, results_by_task, same, same_names, shape_result, unit_after,
 };
 
 /// The reasons the native `setup` hands back for a host outside its subset, the agent's own list.
@@ -519,6 +519,7 @@ fn run_group(group: &str, host: bool) {
     let profile = native_profile(&profile, "localhost");
     for native in profile.natives.iter().flatten() {
         if native != "volant_echo"
+            && !NOT_ON_THE_RECORDING_HOST.contains(&native.as_str())
             && !index
                 .values()
                 .any(|spec| spec["module"] == *native && spec["expect"] == "native")

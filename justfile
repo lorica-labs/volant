@@ -1822,7 +1822,8 @@ bench-molecule runs="5" max_load="1.5":
     dir="$PWD/target/molecule"
     agents="$PWD/target/agents"
     mkdir -p "$dir/shims" "$dir/timer" "$dir/logs"
-    [ -x "$dir/venv/bin/python" ] || uv venv -q --python 3.12 "$dir/venv"
+    # ansible-core 2.22 needs Python 3.13; a virtual environment an earlier run built on 3.12 is rebuilt.
+    "$dir/venv/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 13))' 2> /dev/null || uv venv -q --clear --python 3.13 "$dir/venv"
     uv pip install -q --python "$dir/venv/bin/python" {{MOLECULE_PACKAGES}}
     export ANSIBLE_COLLECTIONS_PATH="$dir/collections"
     for c in {{MOLECULE_COLLECTIONS}}; do

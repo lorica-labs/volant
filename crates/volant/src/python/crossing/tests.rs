@@ -176,7 +176,7 @@ fn on_windows_the_helper_starts_in_wsl_with_its_paths_translated() {
 /// A union build and a filter call through a real helper, under `VOLANT_TEST_PYTHON` (on
 /// Windows, an interpreter in WSL): the trace it reports reads back unchanged.
 #[test]
-#[ignore = "needs ansible-core 2.19.12 under VOLANT_TEST_PYTHON"]
+#[ignore = "needs ansible-core 2.22.1 under VOLANT_TEST_PYTHON"]
 fn a_real_helper_builds_a_union_and_runs_a_filter() {
     use crate::bridge::{Bridge, PluginKind};
     let python = crate::testing::python3().expect("an interpreter of 3.11 or later");

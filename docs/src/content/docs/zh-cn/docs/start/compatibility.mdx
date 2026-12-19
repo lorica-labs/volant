@@ -1,5 +1,5 @@
 ---
-sourceHash: 2c5edff1db82
+sourceHash: 86a111f941fc
 title: 我的 playbook 能运行吗？
 description: 几秒钟内对照当前版本检查现有的 Ansible 项目，不接触任何主机。
 ---
@@ -112,6 +112,12 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 | 模块创建了 `/root/.ansible/tmp` 的警告 | 在新主机上，ansible-core 2.22.1 会在第一个以 root 运行且需要临时目录的模块处打印 `[WARNING]: Module remote_tmp /root/.ansible/tmp did not exist and was created with a mode of 0700...`。在测量过的 play 里，Volant 在同一个 task 处打印它，但并非每个 role 都如此：`become` 下的 geerlingguy.apache 会在 `Configure Apache.` 处从 ansible-core 得到它，而 Volant 从不打印。 |
 | `become` task 启动的进程里的 `SUDO_COMMAND` | Volant 通过 `sudo` 启动它的 agent，所以这个变量里是 agent 的整行启动命令。ansible-core 2.22.1 里是 `/bin/sh -c echo BECOME-SUCCESS-<id> ; /usr/bin/python3`。`ansible.posix.at` 在 `become` 下排入的作业会把这个变量保存在 spool 文件里，Volant 下该文件约 3.9 KB，ansible-core 下为 670 字节。 |
 | `--check` 下尚不存在的 `become_user` | 两者中该 task 都以退出码 2 失败。Volant 打印 `sudo` 的错误，例如 `sudo: unknown user <name>`。开启 pipelining 时，ansible-core 2.22.1 也会打印它。关闭 pipelining 时，它会更早地停在自己的临时文件上，报 `Failed to change ownership of the temporary files` 或 `Failed to set permissions on the temporary files`。 |
+| 循环中的项读取前面某一项返回的 fact | ansible-core 2.22.1 把模块的 fact 交给后面的项，既放在 `ansible_facts` 下，也使用 `ansible_x` 这样的顶层名称。Volant 只在任务写出 `ansible_facts` 时才这样做。只读取 `ansible_x` 的任务看到的是循环之前的值，因此某一项在 Volant 中可能是 `ok`，而 ansible-core 报告 `changed` 或 `skipping`。请改为读取 `ansible_facts.x`。action 插件给出的内容，后面的项在两者中都能读到。 |
+| 条件读取的 play 变量由本任务给出的内容构成 | 假设有 `built: "{{ ansible_x }}"`，以及一个返回 fact `ansible_x` 的任务。在 ansible-core 2.22.1 中，`changed_when: built == 1` 读取新值。在 Volant 中，它读取任务之前的值。action 插件注册的变量，以及 `failed_when`、`until` 和 `break_when`，情况相同。请在条件中直接写出该 fact 或变量。 |
+| 通过另一个变量读取顶层 fact 或 `play_hosts` 时的弃用警告 | 当任务通过 play 变量、任务变量或 `loop` 的列表读取 `ansible_<name>` 或 `play_hosts`，或者读取 `set_fact` 或已注册结果中保存的副本时，ansible-core 2.22.1 也会打印并注册弃用警告。Volant 只在任务自己写出该变量时才这样做。两者的值相同。 |
+| 条件列表的弃用警告 | 当 `when`、`changed_when`、`failed_when` 或 `until` 是列表时，ansible-core 2.22.1 对每个读取已弃用变量的条件各打印一条弃用警告，并给出位置。Volant 只打印一次，不给出位置。两者的结果注册相同的条目。 |
+| `"{{ x }} == 'b'"` 这类条件的错误消息 | 任务在两者中都失败。ansible-core 2.22.1 的消息是 `Syntax error in expression. Template delimiters are not supported in expressions: ...`，Volant 的消息是 `Syntax error in template: ...`。 |
+| action 插件传给 `register_host_variables` 的保留变量名 | ansible-core 2.22.1 打印 `Found variable using reserved name '<name>'.`，Volant 不打印任何内容。变量在两者中都会设置。 |
 | SIGTERM | 这是有意为之。Volant 会干净地停止：取消正在运行的 task，删除存放连接密码的目录，打印汇总，并以退出码 99 退出，与 Ctrl-C 的处理相同。`ansible-playbook` 不捕获 SIGTERM，它会立刻以退出码 143 终止，并且不打印汇总。在 `command: sleep` 运行期间用 `kill -TERM` 测得：Volant 下是 99，ansible-core 2.22.1 下是 143。 |
 | `meta/runtime.yml` 标记为弃用的模块或连接插件的警告 | 与 ansible-core 2.22.1 一样只打印一次，并记录在每个使用该插件的任务结果中。ansible-core 会显示任务写下插件名称的位置，带有一行 `Origin: <file>:<line>:<column>` 及其前后的行。Volant 则打印 `Origin: <unknown>` 和插件名称。 |
 | SIGUSR1 | 这是有意为之。ansible-core 2.22 会把其 Python 线程的调用栈写入 `~/.ansible/debug/ansible-<pid>.debug` 并继续运行。Volant 的控制端和 agent 不是 Python 程序，因此不写调试文件：该信号不产生任何影响，运行继续进行。 |

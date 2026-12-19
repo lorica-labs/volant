@@ -2,6 +2,7 @@
 //! The variables an action plugin gave `ActionBase.register_host_variables`, ansible-core 2.21.
 
 use super::task_fails;
+use crate::playbook::PlayTask;
 use crate::value::{Map, TaskResult, Value};
 use crate::vars::{HostVars, VarStore};
 
@@ -24,10 +25,29 @@ pub(super) fn facts_of(result: &TaskResult) -> Option<&Map<String, Value>> {
     layer(result, "CACHEABLE_FACT").or_else(|| result.0.get("ansible_facts")?.as_object())
 }
 
-/// Lays one layer over the variables the conditions of the result read.
-pub(super) fn lay_layer(vars: &mut HostVars, result: &TaskResult, name: &str) {
-    for (key, value) in layer(result, name).into_iter().flatten() {
-        vars.insert_from_host(key.clone(), value.clone());
+/// Lays what a result gives its host over `vars`, in the order of ansible-core 2.22.1's
+/// `TaskExecutor._execute`: the facts, through `lay_facts`, then the variables an action plugin
+/// registered for the host its facts go to, all of them out of sight when `delegate_facts` sends
+/// them to the delegate, then the ones it registered for the task's own host. The conditions of
+/// the result and the later items of its loop read them.
+pub(in crate::executor) fn lay_given(
+    vars: &mut HostVars,
+    task: &PlayTask,
+    result: &TaskResult,
+    lay_facts: impl FnOnce(&mut HostVars, &Map<String, Value>),
+) {
+    let delegated =
+        task.delegate_to.as_deref().is_some_and(|to| !to.is_empty()) && task.delegates_facts();
+    if !delegated && let Some(facts) = facts_of(result) {
+        lay_facts(vars, facts);
+    }
+    for name in ["INCLUDE_VARS", "EPHEMERAL_FACT", "REGISTER_VARS"] {
+        if delegated && name != "REGISTER_VARS" {
+            continue;
+        }
+        for (key, value) in layer(result, name).into_iter().flatten() {
+            vars.insert_from_host(key.clone(), value.clone());
+        }
     }
 }
 

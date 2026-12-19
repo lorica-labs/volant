@@ -65,3 +65,25 @@
       changed_when: own is defined and sent is not defined and ansible_facts.sent_fact is not defined
       delegate_to: h2
       delegate_facts: true
+    # The later items of a loop read what the items before gave.
+    - give:
+        REGISTER_VARS: {x: "{{ x }}{{ item }}"}
+      loop: [1, 2, 3]
+    - debug: {msg: "{{ x }}"}
+    - give:
+        INCLUDE_VARS: {once: "{{ item }}"}
+      loop: [1, 2, 3]
+      when: once is not defined
+    - give:
+        CACHEABLE_FACT: {count: "{{ ansible_facts.count | default(0) | int + 1 }}"}
+        EPHEMERAL_FACT: {tail: "{{ tail | default('') }}{{ item }}"}
+      loop: [1, 2]
+      changed_when: tail == '12' and ansible_facts.count == 2
+    - give:
+        REGISTER_VARS: {here: 1}
+        EPHEMERAL_FACT: {away: 1}
+      loop: [1, 2]
+      when: here is not defined or away is not defined
+      changed_when: item == 2 and here is defined and away is not defined
+      delegate_to: h2
+      delegate_facts: true

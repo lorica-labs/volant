@@ -189,6 +189,13 @@ pub(crate) fn overridden(module: &str) -> bool {
         && collection_actions().action.contains_key(module)
 }
 
+/// Whether `module` is an action plugin of a collection or of the run's own, which may give its
+/// host variables of any name (`register_host_variables`).
+pub(crate) fn foreign(module: &str) -> bool {
+    collection_actions().action.contains_key(module)
+        && (!builtin_spelling(module) || overridden(module))
+}
+
 /// Whether the plugin is `wait_for_connection`, which is run even when the host cannot be reached
 /// yet: the plugin's own loop reports a host that never answers.
 pub(crate) fn waits_for_connection(module: &str) -> bool {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What an item of a loop reads of the items before it: the name the task registers, `_task`, and
-//! the facts the items before returned.
+//! what they gave their host, facts and the variables of `register_host_variables`.
 //!
 //! Measured on ansible-core 2.19.12 and 2.22.1: each item's result is under the registered name
 //! when the next item renders, its `when` included, and a variable built from that name renders
@@ -24,9 +24,10 @@ pub(in crate::executor) struct Previous {
     rebuilt: crate::tags::Tagged,
     /// Whether `_task` is read, which holds the result of every item before.
     whole: bool,
-    /// Whether the task reads `ansible_facts`, which each item before may add to. A `set_fact`
-    /// or `include_vars` carries its facts its own way.
-    facts: bool,
+    /// Whether the task reads what an item before may have given: `ansible_facts`, or any
+    /// variable for an action plugin that can register one, whose items run one at a time
+    /// anyway. A `set_fact` or `include_vars` carries its facts its own way.
+    given: bool,
 }
 
 impl Previous {
@@ -48,11 +49,21 @@ impl Previous {
                 || written(task).any(|value| scan.value(value))
                 || flags(task).any(|text| scan.reads(text))
                 || task.splats.iter().any(|(text, _, _)| scan.reads(text)));
-        let facts = !super::carry::is_local(&task.module)
-            && (conditions(task).any(|text| text.contains("ansible_facts"))
-                || written(task)
-                    .any(|value| strings(value).iter().any(|t| t.contains("ansible_facts"))));
-        (whole || reads || facts).then(|| {
+        let own = [
+            task.loop_var.as_str(),
+            task.index_var.as_deref().unwrap_or_default(),
+            "ansible_loop",
+        ];
+        let foreign = crate::action_plugins::foreign(&task.module);
+        let reads_given = |text: &str| {
+            text.contains("ansible_facts")
+                || foreign && templar.may_read_via(text, &[], |name| !own.contains(&name))
+        };
+        let given = !super::carry::is_local(&task.module)
+            && (conditions(task).any(|text| reads_given(&braced(text)))
+                || written(task).any(|value| strings(value).into_iter().any(reads_given))
+                || task.splats.iter().any(|(text, _, _)| reads_given(text)));
+        (whole || reads || given).then(|| {
             // A name registered from `_task` renders over the items before too.
             let mut projected = task.register.projections().iter();
             let whole = whole
@@ -64,7 +75,7 @@ impl Previous {
             Arc::new(Self {
                 rebuilt,
                 whole,
-                facts,
+                given,
             })
         })
     }
@@ -83,11 +94,9 @@ impl Previous {
                 vars.insert_tagged(name.clone(), template.clone(), tree);
             }
         }
-        if self.facts {
+        if self.given {
             for (_, result) in before {
-                if let Some(facts) = result.0.get("ansible_facts").and_then(Value::as_object) {
-                    vars.returned_facts(facts);
-                }
+                crate::executor::run::lay_given(vars, task, result, HostVars::returned_facts);
             }
         }
         crate::executor::run::lay_previous(vars, task, before, self.whole);
@@ -130,7 +139,7 @@ pub(in crate::executor) fn lay_received(
     let Some(previous) = items[ii].previous.clone() else {
         return;
     };
-    let from = if previous.whole || previous.facts {
+    let from = if previous.whole || previous.given {
         0
     } else {
         ii.saturating_sub(1)

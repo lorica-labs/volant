@@ -12,7 +12,7 @@ use crate::vars::HostVars;
 
 use super::argspec::refusal;
 use super::conditions::{CONDITION_KEY, all_hold, condition_failure, holds, unevaluable};
-use super::host_variables::{facts_of, lay_layer};
+use super::host_variables::lay_given;
 use super::local::set_fact_data;
 use super::noted::noting;
 use super::output::{
@@ -267,10 +267,7 @@ pub(super) fn condition_vars(
     vars
 }
 
-/// Lays what a result gives its host over `vars`, in the order of ansible-core 2.22.1's
-/// `TaskExecutor._execute`: the facts, then the variables an action plugin registered for the
-/// host its facts go to, all of them out of sight when `delegate_facts` sends them to the
-/// delegate, then the ones it registered for the task's own host.
+/// [`lay_given`] for the item's own conditions.
 fn lay_returned(
     vars: &mut HostVars,
     task: &PlayTask,
@@ -278,16 +275,9 @@ fn lay_returned(
     result: &TaskResult,
     templar: &Templar,
 ) {
-    let delegated =
-        task.delegate_to.as_deref().is_some_and(|to| !to.is_empty()) && task.delegates_facts();
-    if !delegated {
-        if let Some(facts) = facts_of(result) {
-            lay_facts(vars, task, item, result, templar, facts);
-        }
-        lay_layer(vars, result, "INCLUDE_VARS");
-        lay_layer(vars, result, "EPHEMERAL_FACT");
-    }
-    lay_layer(vars, result, "REGISTER_VARS");
+    lay_given(vars, task, result, |vars, facts| {
+        lay_facts(vars, task, item, result, templar, facts);
+    });
 }
 
 /// Lays the facts a result returned: `set_fact` and `include_vars` write theirs as they are, any

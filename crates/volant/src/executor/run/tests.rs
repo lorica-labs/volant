@@ -1917,6 +1917,29 @@ fn a_raised_module_failure_takes_its_message_from_the_summary() {
     }
 }
 
+/// A failure whose `msg` Python holds false takes ansible-core 2.22.1's default one.
+#[rstest::rstest]
+#[case::no(json!({"failed": true, "msg": false}), "Task failed: Action failed: Unknown error.")]
+#[case::zero(json!({"failed": true, "msg": 0}), "Task failed: Action failed: Unknown error.")]
+#[case::empty_list(json!({"failed": true, "msg": []}), "Task failed: Action failed: Unknown error.")]
+#[case::null(json!({"failed": true, "msg": null}), "Task failed: Action failed: Unknown error.")]
+#[case::empty(json!({"failed": true, "msg": ""}), "Task failed: Action failed: Unknown error.")]
+#[case::yes(json!({"failed": true, "msg": true}), "Task failed: Action failed: True")]
+fn a_false_message_is_the_unknown_error(#[case] answer: Value, #[case] block: &str) {
+    let mut result = TaskResult(vars(answer.clone()));
+    settle_failure(&mut result, &task("fail"));
+    let shown = if answer["msg"] == json!(true) {
+        json!(true)
+    } else {
+        json!(block)
+    };
+    assert_eq!(result.0["msg"], shown);
+    assert_eq!(
+        crate::render::ErrorBlock::of(&result, None, false).message,
+        block
+    );
+}
+
 /// An agent result keeps its error summary, its timings, how it ran and the lines of its output.
 #[tokio::test]
 #[expect(clippy::too_many_lines)]

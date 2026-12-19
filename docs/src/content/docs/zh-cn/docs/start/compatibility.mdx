@@ -1,5 +1,5 @@
 ---
-sourceHash: 86a111f941fc
+sourceHash: 41698f9eda01
 title: 我的 playbook 能运行吗？
 description: 几秒钟内对照当前版本检查现有的 Ansible 项目，不接触任何主机。
 ---
@@ -120,6 +120,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 | action 插件传给 `register_host_variables` 的保留变量名 | ansible-core 2.22.1 打印 `Found variable using reserved name '<name>'.`，Volant 不打印任何内容。变量在两者中都会设置。 |
 | SIGTERM | 这是有意为之。Volant 会干净地停止：取消正在运行的 task，删除存放连接密码的目录，打印汇总，并以退出码 99 退出，与 Ctrl-C 的处理相同。`ansible-playbook` 不捕获 SIGTERM，它会立刻以退出码 143 终止，并且不打印汇总。在 `command: sleep` 运行期间用 `kill -TERM` 测得：Volant 下是 99，ansible-core 2.22.1 下是 143。 |
 | `meta/runtime.yml` 标记为弃用的模块或连接插件的警告 | 与 ansible-core 2.22.1 一样只打印一次，并记录在每个使用该插件的任务结果中。ansible-core 会显示任务写下插件名称的位置，带有一行 `Origin: <file>:<line>:<column>` 及其前后的行。Volant 则打印 `Origin: <unknown>` 和插件名称。 |
+| 读取结果中标记为弃用的值 | 任务读取这样的值时，ansible-core 2.22.1 会在读取处打印弃用警告，并记录在该任务的结果中。有两类值带有这种标记：因 `verbosity` 而跳过的 `debug` 或对空列表的循环所给出的 `skipped_reason`，以及模块通过 `deprecate_value` 返回的值。对于 `skipped_reason`，Volant 不打印任何内容。对于模块的值，Volant 只在 `debug: var` 读取该值时打印警告，且不显示位置。两者给出的值相同。对于跳过的 `debug` 请读取 `msg`，对于空循环请读取 `skip_reason`：这两个都没有弃用。 |
 | SIGUSR1 | 这是有意为之。ansible-core 2.22 会把其 Python 线程的调用栈写入 `~/.ansible/debug/ansible-<pid>.debug` 并继续运行。Volant 的控制端和 agent 不是 Python 程序，因此不写调试文件：该信号不产生任何影响，运行继续进行。 |
 | `_ansible_ansiballz_pydevd_config` | 这是有意为之。会被忽略。ansible-core 把这个设置留给自己使用：它把调试器附加到模块包装器上。Volant 用自己的运行器执行 Python 模块，其原生模块不需要 Python。 |
 | 很大的已注册结果，例如对数千个文件执行的 `find` | 在控制节点上占用略多的内存。Volant 保存一份结果，读取它的 task 会为模板引擎再构建一份，而 Python 直接读取对象本身。实测：对 6,000 个文件执行 `find`，峰值 88 MB，之后的 task 通过 `hostvars` 读取时也是如此；ansible-core 2.22.1 为 79 MB。 |

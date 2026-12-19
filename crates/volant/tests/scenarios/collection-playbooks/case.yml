@@ -5,6 +5,7 @@
 # A `collections/` beside the playbook serves an import and not the command line.
 needs: [ansible-core]
 stderr: true
+env: {ANSIBLE_COLLECTIONS_PATH: ./cols}
 runs:
   - args: [-i, inv.ini, demo.fine.short]
   - args: [-i, inv.ini, -v, demo.fine.sub.deep]

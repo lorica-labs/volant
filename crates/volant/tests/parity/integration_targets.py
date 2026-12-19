@@ -35,8 +35,14 @@ UNRUN = ("disabled", "unsupported", "hidden", "unstable")
 DIFFERENT = ("ansiballz_debugging", "stacktrace_dump")
 # Targets that write into the reference's own install, which every container mounts: run one at a
 # time after the rest, so that no other target imports what they leave there for a while.
-# `ansible-test-vendoring` puts a broken `packaging` in `ansible/_vendor/`.
-ALONE = ("ansible-test-vendoring",)
+# `ansible-test-vendoring` puts a broken `packaging` in `ansible/_vendor/`, and
+# `ansible-test-sanity-import` a `demo` package there. `plugin_loader` puts a deprecated module and
+# connection in `ansible/modules/` and `ansible/plugins/connection/`, and `win_app_control` signed
+# PowerShell files in `ansible/`; both take them away again, under the other engine's run too.
+ALONE = ("ansible-test-sanity-import", "ansible-test-vendoring", "plugin_loader", "win_app_control")
+
+# The host's own directories, which no container may mount.
+SYSTEM = ("/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/var")
 
 
 def aliases(target_dir):
@@ -176,6 +182,12 @@ def docker(cmd, cwd, env, work, bins, python, target, engine):
     for extra in os.environ.get("VOLANT_INTEGRATION_MOUNTS", "").split(os.pathsep):
         if extra:
             mounts.add(extra)
+    # A system directory of the host would hide the image's own and be shared by the containers
+    # that run at the same time, which a target that removes a package then breaks for the others.
+    shared = [m for m in mounts if m == "/" or any(m == d or m.startswith(d + "/") for d in SYSTEM)]
+    if shared:
+        raise SystemExit("would mount the host's %s into the containers: run the reference from a "
+                         "Python outside it (`uv tool install --managed-python`)" % ", ".join(sorted(shared)))
     out = ["docker", "run", "--rm", "--name", "volant-it-%s-%s-%d" % (engine, target, os.getpid()),
            "-w", cwd]
     for mount in sorted(mounts):

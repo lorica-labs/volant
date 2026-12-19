@@ -129,7 +129,7 @@ pub fn collect(host: &Host, lsb_release: &LsbRelease) -> Result<Map<String, Valu
         }
     }
     let debian_version = debian_version(host)?;
-    let lsb = lsb_props(lsb_release)?;
+    let lsb = lsb_props(lsb_release);
     let lsb_get = |key: &str| {
         lsb.iter()
             .rev()
@@ -291,14 +291,11 @@ fn parse_os_release(text: &str) -> Result<Vec<(String, String)>, String> {
 
 /// `distro`'s reading of `lsb_release -a`: each `key: value` line, the key lowercased with
 /// underscores. Nothing when the command is missing or failed.
-fn lsb_props(lsb_release: &LsbRelease) -> Result<Vec<(String, String)>, String> {
+fn lsb_props(lsb_release: &LsbRelease) -> Vec<(String, String)> {
     let Some(out) = &lsb_release.distro else {
-        return Ok(Vec::new());
+        return Vec::new();
     };
-    if out.contains('\u{fffd}') {
-        return Err("lsb_release printed something other than UTF-8".into());
-    }
-    Ok(splitlines(out)
+    splitlines(out)
         .into_iter()
         .filter_map(|line| {
             let (key, value) = line.split_once(':')?;
@@ -307,7 +304,7 @@ fn lsb_props(lsb_release: &LsbRelease) -> Result<Vec<(String, String)>, String> 
                 py_strip(value).to_string(),
             ))
         })
-        .collect())
+        .collect()
 }
 
 /// `distro`'s `_debian_version`: the first line, right-stripped, empty when the file is missing.

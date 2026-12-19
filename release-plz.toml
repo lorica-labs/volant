@@ -4,6 +4,9 @@ dependencies_update = false
 git_release_enable = false
 git_tag_enable = true
 pr_labels = ["release"]
+# Publish only when the last commit on main comes from a release-plz pull request. By default any
+# new version that reaches main is published, whichever pull request carried it.
+release_always = false
 semver_check = false
 
 [[package]]

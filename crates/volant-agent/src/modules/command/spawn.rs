@@ -167,12 +167,13 @@ const QUIET: Duration = Duration::from_secs(1);
 
 /// What one output pipe gave, read once the process has exited: up to its end, or up to a
 /// [`QUIET`] second with nothing on it, under what is left of the deadline. `None` is the
-/// deadline or a cancellation, as for [`collect`].
+/// deadline or a cancellation, as for [`collect`]. Beside the text is why the reference refuses
+/// it, for one that is not UTF-8.
 pub(super) fn collect_output(
     rx: &mpsc::Receiver<Option<Vec<u8>>>,
     deadline: Option<Instant>,
     cancelled: &dyn Fn() -> bool,
-) -> Option<String> {
+) -> Option<(String, Option<String>)> {
     let mut bytes = Vec::new();
     let mut quiet_until = Instant::now() + QUIET;
     loop {
@@ -204,11 +205,7 @@ pub(super) fn collect_output(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
     }
-    // Only an output that is not UTF-8 is copied.
-    Some(
-        String::from_utf8(bytes)
-            .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()),
-    )
+    Some(volant_protocol::surrogates::decode(bytes))
 }
 
 #[cfg(all(test, target_os = "linux"))]

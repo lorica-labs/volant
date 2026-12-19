@@ -700,6 +700,7 @@ fn started(remote_tmp: &Path) {
     link.send(&ToAgent::Hello {
         protocol: volant_protocol::PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     assert!(matches!(link.recv(), FromAgent::Ready { .. }));
 }

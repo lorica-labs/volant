@@ -1,0 +1,6 @@
+# With `MODULE_STRICT_UTF8_RESPONSE` off, the same results stand and print `?` for each run of bytes
+# that are not UTF-8.
+args: [-i, inv.ini, play.yml]
+needs: [ansible-core]
+env: {"ANSIBLE_MODULE_STRICT_UTF8_RESPONSE": "false"}
+stderr: true

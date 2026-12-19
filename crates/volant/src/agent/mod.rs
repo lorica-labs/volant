@@ -388,6 +388,7 @@ impl AgentLink {
         self.send(&ToAgent::Hello {
             protocol: PROTOCOL_VERSION,
             python_perf: std::env::var_os("VOLANT_PYTHON_PERF").is_some_and(|v| v == "1"),
+            lax_utf8: !crate::config::strict_utf8(),
         })
         .await
         .context("sending hello")?;

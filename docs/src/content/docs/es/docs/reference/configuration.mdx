@@ -1,5 +1,5 @@
 ---
-sourceHash: 6b762320b6bb
+sourceHash: 80fdedbc9f80
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -233,7 +233,7 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 </Option>
 
 <Option name="module_strict_utf8_response" id="defaults-module-strict-utf8-response" default="true" env="ANSIBLE_MODULE_STRICT_UTF8_RESPONSE">
-  Si `from_json` rechaza una cadena que contiene un sustituto suelto, como `\udc80`. Desactivado, el valor lo conserva y se muestra con `?` en su lugar, con una advertencia.
+  Si el resultado de un módulo con texto que no es UTF-8 hace fallar su tarea, y si `from_json` rechaza una cadena que contiene un sustituto suelto, como `\udc80`. Desactivado, el texto contiene `?` por cada secuencia de bytes no válidos, con una advertencia. `raw` y `script` nunca se rechazan.
 </Option>
 
 <Option name="show_custom_stats" id="defaults-show-custom-stats" default="false" env="ANSIBLE_SHOW_CUSTOM_STATS">

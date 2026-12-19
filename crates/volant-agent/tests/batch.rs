@@ -36,6 +36,7 @@ fn a_failure_stops_the_batch() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     assert!(matches!(agent.recv(), Some(FromAgent::Ready { .. })));
     agent.send(&ToAgent::RunBatch {
@@ -68,6 +69,7 @@ fn ignore_errors_lets_the_batch_continue() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     agent.recv();
     agent.send(&ToAgent::RunBatch {
@@ -93,6 +95,7 @@ fn cancel_interrupts_a_running_task() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     agent.recv();
     agent.send(&ToAgent::RunBatch {
@@ -120,6 +123,7 @@ fn a_broken_stdin_during_a_batch_is_logged_and_exits_non_zero() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     agent.recv();
     agent.send(&ToAgent::RunBatch {
@@ -152,6 +156,7 @@ fn a_task_timeout_fails_the_task_and_stops_the_batch() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     agent.recv();
     let mut slow = command("sleep 30", false);
@@ -182,6 +187,7 @@ fn a_vanished_controller_stops_the_batch() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     agent.recv();
     agent.send(&ToAgent::RunBatch {
@@ -207,6 +213,7 @@ fn a_task_whose_condition_fails_is_not_run() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     assert!(matches!(agent.recv(), Some(FromAgent::Ready { .. })));
     let mut guarded = command("touch /nonexistent-volant-only-if", false);
@@ -231,4 +238,37 @@ fn a_task_whose_condition_fails_is_not_run() {
             outcome: BatchOutcome::Completed
         })
     );
+}
+
+/// Measured on ansible-core 2.22.1: output that is not UTF-8 fails its task, so the tasks behind
+/// it do not run, unless `MODULE_STRICT_UTF8_RESPONSE` is off.
+#[rstest::rstest]
+#[case::refused(false, BatchOutcome::Failed { at: 0 })]
+#[case::allowed(true, BatchOutcome::Completed)]
+fn output_that_is_not_utf8_stops_the_batch(#[case] lax_utf8: bool, #[case] ends: BatchOutcome) {
+    let mut agent = spawn_agent();
+    agent.send(&ToAgent::Hello {
+        protocol: PROTOCOL_VERSION,
+        python_perf: false,
+        lax_utf8,
+    });
+    agent.recv();
+    agent.send(&ToAgent::RunBatch {
+        id: 4,
+        tasks: vec![
+            command(r"printf 'x\351'", false),
+            command("echo after", false),
+        ],
+    });
+    assert_eq!(result_of(agent.recv()).1.0["stdout"], "x?");
+    if lax_utf8 {
+        assert_eq!(result_of(agent.recv()).1.0["stdout"], "after");
+    }
+    let outcome = ends;
+    assert_eq!(
+        agent.recv(),
+        Some(FromAgent::BatchDone { batch: 4, outcome })
+    );
+    agent.close();
+    agent.child.wait().unwrap();
 }

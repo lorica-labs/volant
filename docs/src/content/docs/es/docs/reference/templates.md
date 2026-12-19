@@ -1,5 +1,5 @@
 ---
-sourceHash: 27149b891347
+sourceHash: 432eeb9ba165
 title: Referencia del lenguaje de plantillas
 description: Los métodos de Python, las reglas de cadenas, las expresiones regulares y los límites del Jinja2 de Volant, con todas las diferencias con ansible-core.
 ---
@@ -257,5 +257,5 @@ Volant rechaza un texto YAML que no puede cargar sin riesgo. El error nombra el 
 
 - Un valor bytes que contiene una variable (`set_fact`, `vars:`) se guarda como su texto: su `| length` cuenta caracteres y `.decode()` falla.
 - `fromhex`, `maketrans` y `translate` fallan con su nombre.
-- Un valor bytes que no es UTF-8 se convierte en texto con un `?` por cada byte no válido, que es lo que imprime ansible-core. ansible-core conserva los bytes hasta imprimirlos, y Volant da el aviso al crear el texto, incluso para un valor que nunca imprime. `to_yaml`, `dict2items`, `flatten`, `hash`, `checksum`, `md5`, `sha1` y todos los filtros que se ejecutan en Python rechazan los bytes por su nombre.
+- Un valor bytes que no es UTF-8 se convierte en texto con un `?` por cada secuencia de bytes no válidos, que es lo que imprime ansible-core. ansible-core conserva los bytes hasta imprimirlos, y Volant da el aviso al crear el texto, incluso para un valor que nunca imprime. `to_yaml`, `dict2items`, `flatten`, `hash`, `checksum`, `md5`, `sha1` y todos los filtros que se ejecutan en Python rechazan los bytes por su nombre.
 - `encode` y `decode` rechazan por su nombre las codificaciones distintas de las enumeradas arriba (`cp1252`, `shift_jis`), `decode` de `utf-16` y `utf-32`, y los manejadores de errores `namereplace`, `surrogateescape` y `surrogatepass` en `decode`.

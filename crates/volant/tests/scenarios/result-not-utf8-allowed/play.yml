@@ -1,0 +1,38 @@
+- hosts: h1
+  gather_facts: false
+  ignore_errors: true
+  tasks:
+    - name: A command that prints one byte that is not UTF-8
+      command: printf "a\351=1\n"
+      register: printed
+    - debug: {msg: "{{ printed | dict2items | rejectattr('key', 'in', ['start', 'end', 'delta']) | items2dict }}"}
+    - name: A run of such bytes on standard error
+      shell: printf "ok\n"; printf "a\351\352b\351\n" >&2
+      register: printed
+    - debug: {var: printed.msg}
+    - name: No condition judges it
+      command: printf "x\351"
+      failed_when: false
+      changed_when: false
+    - name: One item of a loop
+      command: printf "{{ item }}"
+      loop: ["ok", "b\\351", "ok2"]
+    - name: A module that names such a file
+      shell: touch "$(printf "{{ playbook_dir }}/found/n\351")"
+      args: {creates: "{{ playbook_dir }}/found/none"}
+    - find: {paths: found, patterns: "n*"}
+      register: found
+    - debug: {msg: "{{ found.msg if found is failed else found.files | map(attribute='path') | map('basename') }}"}
+    - name: raw reads no module response
+      raw: printf "r\351\352\n"
+      register: printed
+    - debug: {var: printed.stdout}
+    - name: An icon of the private use area is text
+      command: printf "\363\260\223\251"
+      register: printed
+    - debug: {var: printed.stdout}
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - command: printf "x\351"
+    - debug: {msg: "reached only with the check off"}

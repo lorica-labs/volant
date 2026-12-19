@@ -19,6 +19,7 @@ pub(crate) use bigint::{json_non_finite, json_text, to_template as json_to_templ
 pub(crate) use clock::{local_now, local_now_zoned, utc_now};
 pub(crate) use file_vars::{file_vars, node_name};
 pub(crate) use filters::python_json;
+pub(crate) use filters::surrogates::warn_replaced;
 pub(crate) use include::{asked_in, is_not_found, widened};
 pub(crate) use lookups::InAction;
 mod globals;

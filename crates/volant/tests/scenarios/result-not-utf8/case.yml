@@ -1,0 +1,5 @@
+# A result with text that is not UTF-8 fails its task, whatever its conditions say: the error names
+# the setting that turns the check off. `raw` has no module response to check.
+args: [-i, inv.ini, play.yml]
+needs: [ansible-core]
+stderr: true

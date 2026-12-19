@@ -1,5 +1,5 @@
 ---
-sourceHash: 27149b891347
+sourceHash: 432eeb9ba165
 title: Référence du langage de modèles
 description: Les méthodes Python, les règles sur les chaînes, les expressions régulières et les limites du Jinja2 de Volant, avec chaque différence avec ansible-core.
 ---
@@ -256,5 +256,5 @@ Volant refuse un texte YAML qu'il ne peut pas charger sans risque. L'erreur nomm
 
 - Une valeur bytes qu'une variable détient (`set_fact`, `vars:`) est stockée sous forme de texte : son `| length` compte des caractères, et `.decode()` échoue.
 - `fromhex`, `maketrans` et `translate` échouent en citant leur nom.
-- Une valeur bytes qui n'est pas de l'UTF-8 devient un texte avec un `?` pour chaque octet invalide, ce qu'affiche ansible-core. ansible-core garde les octets jusqu'à l'affichage, et Volant donne l'avertissement quand il produit le texte, même pour une valeur qu'il n'affiche jamais. `to_yaml`, `dict2items`, `flatten`, `hash`, `checksum`, `md5`, `sha1` et tout filtre qui s'exécute en Python refusent les bytes par leur nom.
+- Une valeur bytes qui n'est pas de l'UTF-8 devient un texte avec un `?` pour chaque suite d'octets invalides, ce qu'affiche ansible-core. ansible-core garde les octets jusqu'à l'affichage, et Volant donne l'avertissement quand il produit le texte, même pour une valeur qu'il n'affiche jamais. `to_yaml`, `dict2items`, `flatten`, `hash`, `checksum`, `md5`, `sha1` et tout filtre qui s'exécute en Python refusent les bytes par leur nom.
 - `encode` et `decode` refusent par leur nom les encodages autres que ceux listés plus haut (`cp1252`, `shift_jis`), `decode` de `utf-16` et `utf-32`, et les gestionnaires d'erreur `namereplace`, `surrogateescape` et `surrogatepass` sur `decode`.

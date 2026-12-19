@@ -3,6 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Instant;
 
@@ -66,7 +67,7 @@ where
             Run::Cancelled => return stop(id, index, &broken, &send),
         };
         ran.micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-        let failed = result.failed();
+        let failed = result.failed() || refused(&result);
         if tasks.iter().any(|later| {
             later
                 .only_if
@@ -92,6 +93,15 @@ where
         batch: id,
         outcome: BatchOutcome::Completed,
     })
+}
+
+/// Set when the controller's `MODULE_STRICT_UTF8_RESPONSE` is off.
+pub static LAX_UTF8: AtomicBool = AtomicBool::new(false);
+
+/// Whether the controller refuses `result` for text that is not UTF-8, which fails its task.
+fn refused(result: &volant_protocol::TaskResult) -> bool {
+    let why = result.0.get(volant_protocol::surrogates::NOT_UTF8);
+    why.is_some_and(|why| why != "") && !LAX_UTF8.load(Ordering::Relaxed)
 }
 
 /// Whether `result` is a `stat` that found a regular file whose SHA-1 is `checksum`.

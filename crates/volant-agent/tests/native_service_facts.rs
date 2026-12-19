@@ -48,6 +48,7 @@ impl HungService {
         agent.send(&ToAgent::Hello {
             protocol: PROTOCOL_VERSION,
             python_perf: false,
+            lax_utf8: false,
         });
         match agent.recv() {
             Some(FromAgent::Ready { natives, .. }) => assert!(

@@ -8,17 +8,15 @@ use serde_json::{Map, Value};
 
 /// Bumped when a message changes shape. Controller and agent refuse to talk across versions.
 ///
-/// 3 added `Task.environment`: a task now carries the variables its module runs with, and an
-/// agent that does not know the field would run the command without them - which is the "accepted
-/// then ignored" shape this project refuses.
+/// 3 added `Task.environment`: the variables a task's module runs with. An agent that does not know
+/// the field would run the command without them, the "accepted then ignored" shape refused here.
 ///
 /// 4 added the blob messages and `Task.payload`: a Python module travels as a content-addressed
 /// zip sent once per run, and a task names the payload it needs rather than carrying it. An
 /// agent that did not know the field would treat a Python task as an unknown module.
 ///
-/// 5 added `Task.files`: a file travels as a content-addressed blob and the agent hands the
-/// module a private copy it consumes; an agent that did not know the field would run `copy` with
-/// no source.
+/// 5 added `Task.files`: a file travels as a content-addressed blob, which the module consumes as a
+/// private copy. An agent that did not know the field would run `copy` with no source.
 ///
 /// `PutBlob.staged` did not move it again: no published release speaks 5 (`v0.1.0-alpha.7`
 /// speaks 4), so no agent that speaks 5 without knowing the field exists anywhere.
@@ -63,10 +61,12 @@ pub enum BlobEncoding {
 pub enum ToAgent {
     Hello {
         protocol: u32,
-        /// Start every Python interpreter with `PYTHONPERFSUPPORT=1`, so `perf` can name Python
-        /// frames. Set for profiling runs only; absent from the wire otherwise.
+        /// Start Python with `PYTHONPERFSUPPORT=1`, for `perf`. Set for profiling runs only.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         python_perf: bool,
+        /// Text that is not UTF-8 does not fail a task (`MODULE_STRICT_UTF8_RESPONSE` off).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        lax_utf8: bool,
     },
     /// Run these tasks in order. One batch at a time: the controller waits for `BatchDone`.
     RunBatch {

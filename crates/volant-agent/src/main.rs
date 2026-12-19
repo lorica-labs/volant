@@ -258,8 +258,10 @@ fn serve(remote_tmp: &str, lines: bool) -> io::Result<()> {
             ToAgent::Hello {
                 protocol,
                 python_perf,
+                lax_utf8,
             } => {
                 python::set_perf(python_perf);
+                runner::LAX_UTF8.store(lax_utf8, std::sync::atomic::Ordering::Relaxed);
                 if protocol != PROTOCOL_VERSION {
                     send(&FromAgent::Log {
                         level: LogLevel::Warn,

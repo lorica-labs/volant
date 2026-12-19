@@ -67,19 +67,14 @@ impl Bytes {
     }
 
     /// The bytes as the text a result shows. ansible-core decodes them with `surrogateescape`,
-    /// and its display prints `?` for each byte that is not UTF-8, with a warning once: the
-    /// text here holds that `?` already.
+    /// and its display prints `?` for each run of bytes that are not UTF-8, with a warning once:
+    /// the text here holds that `?` already.
     pub(crate) fn text(&self) -> std::borrow::Cow<'_, str> {
         if let Ok(text) = std::str::from_utf8(&self.0) {
             return text.into();
         }
-        let mut out = String::with_capacity(self.0.len());
-        for chunk in self.0.utf8_chunks() {
-            out.push_str(chunk.valid());
-            out.extend(std::iter::repeat_n('?', chunk.invalid().len()));
-        }
         super::super::filters::surrogates::warn_replaced();
-        out.into()
+        volant_protocol::surrogates::decode(self.0.clone()).0.into()
     }
 }
 

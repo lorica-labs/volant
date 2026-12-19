@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 use volant_protocol::frame::MAX_FRAME_LEN;
-use volant_protocol::{FromAgent, TaskResult};
+use volant_protocol::{FromAgent, TaskResult, surrogates};
 
 use super::Timing;
 /// What an operator is shown of a module's own output when it is not a result.
@@ -157,8 +157,7 @@ pub(super) fn reply(mut bytes: Vec<u8>) -> io::Result<Value> {
     };
     let mut frame: Value = serde_json::from_slice(&bytes[..end])?;
     bytes.drain(..=end);
-    let stdout = String::from_utf8(bytes)
-        .unwrap_or_else(|err| String::from_utf8_lossy(err.as_bytes()).into_owned());
+    let stdout = surrogates::escaped(bytes);
     if let Some(frame) = frame.as_object_mut() {
         frame.insert("stdout".into(), Value::String(stdout));
     }
@@ -229,10 +228,19 @@ pub(super) fn result(frame: &mut Value) -> TaskResult {
     if let Some(result) = as_text(&mut stdout) {
         return result;
     }
-    let parsed = match serde_json::from_str::<Value>(&stdout) {
+    let (text, lone) = surrogates::stand_in(&stdout);
+    let mut parsed = match serde_json::from_str::<Value>(&text) {
         Ok(Value::Object(result)) => Some(result),
-        _ => json_lines(&stdout),
+        _ => json_lines(&text),
     };
+    if lone && let Some(result) = &mut parsed {
+        let mut whole = Value::Object(std::mem::take(result));
+        let refusal = surrogates::settle(&mut whole);
+        if let Value::Object(settled) = whole {
+            *result = settled;
+        }
+        result.extend(refusal.map(|why| (surrogates::NOT_UTF8.into(), Value::String(why))));
+    }
     match parsed {
         Some(mut result) => {
             // The reference's async wrapper keeps what the module wrote to stderr, over any

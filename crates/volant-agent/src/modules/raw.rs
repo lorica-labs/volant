@@ -5,6 +5,7 @@
 use serde_json::{Map, Value, json};
 use volant_protocol::TaskResult;
 use volant_protocol::modules::RAW;
+use volant_protocol::surrogates::NOT_UTF8;
 
 use super::{Context, Module, Run, command};
 
@@ -52,6 +53,10 @@ fn run_raw(args: &Map<String, Value>, ctx: &Context, cancelled: &dyn Fn() -> boo
         Run::Done(TaskResult(mut map)) => {
             for key in ["cmd", "start", "end", "delta", "msg"] {
                 map.remove(key);
+            }
+            // The reference's `raw` reads no module response, so it refuses no text.
+            if let Some(refusal) = map.get_mut(NOT_UTF8) {
+                *refusal = json!("");
             }
             // The reference's action words a failure itself: `non-zero return code`, with no
             // `msg` on a success.

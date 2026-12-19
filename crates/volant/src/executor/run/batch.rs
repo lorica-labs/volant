@@ -209,6 +209,10 @@ pub(in crate::executor) fn first_batch_id() -> u64 {
 
 /// A result as the agent sent it, made into the one the run reads.
 fn received_result(result: &mut TaskResult, module: &str) {
+    if let Some(refused) = super::raise::refused_text(result) {
+        *result = refused;
+        return;
+    }
     drop_internal_keys(result);
     super::exported::mark_parsed(result, module);
     add_output_lines(result);

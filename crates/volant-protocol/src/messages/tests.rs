@@ -179,6 +179,7 @@ fn hello_has_a_snake_case_type_tag() {
     let text = serde_json::to_string(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     })
     .unwrap();
     assert_eq!(
@@ -194,7 +195,8 @@ fn hello_without_python_perf_decodes_as_false() {
         hello,
         ToAgent::Hello {
             protocol: 8,
-            python_perf: false
+            python_perf: false,
+            lax_utf8: false,
         }
     );
 }

@@ -255,5 +255,5 @@ Volant refuses a YAML text that it cannot load without risk. The error names the
 
 - A bytes value that a variable holds (`set_fact`, `vars:`) is stored as its text: its `| length` counts characters, and `.decode()` fails.
 - `fromhex`, `maketrans` and `translate` fail with their name.
-- A bytes value that is not UTF-8 becomes text with a `?` for each byte that is not, which is what ansible-core prints. ansible-core keeps the bytes until it prints them, and Volant gives the warning when it makes the text, even for a value it never prints. `to_yaml`, `dict2items`, `flatten`, `hash`, `checksum`, `md5`, `sha1` and every filter that runs in Python refuse bytes by name.
+- A bytes value that is not UTF-8 becomes text with a `?` for each run of bytes that are not, which is what ansible-core prints. ansible-core keeps the bytes until it prints them, and Volant gives the warning when it makes the text, even for a value it never prints. `to_yaml`, `dict2items`, `flatten`, `hash`, `checksum`, `md5`, `sha1` and every filter that runs in Python refuse bytes by name.
 - `encode` and `decode` refuse by name the encodings other than the ones listed above (`cp1252`, `shift_jis`), `decode` of `utf-16` and `utf-32`, and the error handlers `namereplace`, `surrogateescape` and `surrogatepass` on `decode`.

@@ -10,6 +10,7 @@ fn hello_gets_ready_and_eof_ends_the_agent() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     match agent.recv() {
         Some(FromAgent::Ready {
@@ -51,6 +52,7 @@ fn a_protocol_mismatch_is_logged_before_ready() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION + 1,
         python_perf: false,
+        lax_utf8: false,
     });
     assert!(matches!(agent.recv(), Some(FromAgent::Log { .. })));
     assert!(matches!(agent.recv(), Some(FromAgent::Ready { .. })));
@@ -75,6 +77,7 @@ fn ready_names_the_interpreter_on_the_path_the_agent_was_given() {
     agent.send(&ToAgent::Hello {
         protocol: PROTOCOL_VERSION,
         python_perf: false,
+        lax_utf8: false,
     });
     match agent.recv() {
         Some(FromAgent::Ready { interpreters, .. }) => assert_eq!(

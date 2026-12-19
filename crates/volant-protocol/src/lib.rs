@@ -11,6 +11,7 @@ pub mod lines;
 pub mod messages;
 pub mod modules;
 pub mod shape;
+pub mod surrogates;
 
 pub use messages::*;
 

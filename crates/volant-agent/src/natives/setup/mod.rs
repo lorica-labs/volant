@@ -45,7 +45,7 @@ use volant_protocol::TaskResult;
 
 use crate::modules::Context;
 use crate::natives::common::{ArgSpec, invocation};
-use crate::natives::runtime::{Clock, Root, Stop, bin_path, exec_path, run, unbounded};
+use crate::natives::runtime::{Clock, Root, Stop, bin_path, exec_path, run, run_utf8, unbounded};
 use crate::natives::{Native, NativeRun};
 
 use collect::collect;
@@ -302,14 +302,14 @@ impl LsbRelease {
         let distro_path = exec_path(root, env, "lsb_release");
         let started = "lsb_release was found and could not be started";
         let collector = match &collector_path {
-            Some(path) => Some(run(env, clock, path, &["-a"])?.ok_or(started)?),
+            Some(path) => Some(run_utf8(env, clock, path, &["-a"])?.ok_or(started)?),
             None => None,
         };
         let distro_run = if distro_path == collector_path {
             collector.clone()
         } else {
             match &distro_path {
-                Some(path) => Some(run(env, clock, path, &["-a"])?.ok_or(started)?),
+                Some(path) => Some(run_utf8(env, clock, path, &["-a"])?.ok_or(started)?),
                 None => None,
             }
         };

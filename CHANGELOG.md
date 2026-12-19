@@ -6,6 +6,90 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.5](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.4...v0.1.0-beta.5) - 2026-12-19
+
+Volant now follows ansible-core 2.22.1. Until 0.1.0-beta.4 it followed 2.19.12. A playbook that relies on what ansible-core 2.20, 2.21 or 2.22 changed behaves as it does under 2.22.1. The [compatibility page](https://volant.sh/docs/start/compatibility/) lists the known differences.
+
+### Breaking changes
+
+- Volant runs with ansible-core 2.22 only, which needs Python 3.13 or later on the controller. An interpreter of your own with another series stops the run before its first task. The managed runtime has both ([#1953](https://github.com/lorica-labs/volant/pull/1953), [#2022](https://github.com/lorica-labs/volant/pull/2022))
+- Modules that run in Python need Python 3.9 or later on the host. ansible-core 2.19 accepted 3.8 ([#1953](https://github.com/lorica-labs/volant/pull/1953), [#2028](https://github.com/lorica-labs/volant/pull/2028))
+- The `paramiko_ssh` connection is gone: ansible-core 2.21 removed it. A task that uses it fails with `the connection plugin 'paramiko_ssh' was not found`. Use `ssh`, and rename each `ansible_paramiko_<name>` variable to `ansible_ssh_<name>` ([#1990](https://github.com/lorica-labs/volant/pull/1990))
+- `failed_when: false` no longer rescues an error the action raises, such as a `copy` whose source is missing or a template that does not render. Use `ignore_errors` or a `rescue`. A command that exits 1 is still judged by `failed_when` ([#2016](https://github.com/lorica-labs/volant/pull/2016))
+- Results have no `invocation` key unless `inject_invocation` is on, and leave out keys that have no value, such as `"rc": null`. Tools that read the `json` callback or registered results may need a change ([#1978](https://github.com/lorica-labs/volant/pull/1978), [#2037](https://github.com/lorica-labs/volant/pull/2037))
+- A result keeps the real value of a module's `no_log` option, where it had `VALUE_SPECIFIED_IN_NO_LOG_PARAMETER`. The output masks it, but a task that writes a registered result to a file writes the value ([#1968](https://github.com/lorica-labs/volant/pull/1968))
+- A failed command's message is `The command exited with a non-zero return code.` Errors in `when`, `until`, `changed_when`, `failed_when` and `break_when` are worded differently too ([#1965](https://github.com/lorica-labs/volant/pull/1965))
+- `tasks_from`, `vars_from`, `defaults_from` and `handlers_from` on an entry of `roles:` or `dependencies:` no longer choose a file, and the role runs `main`. If the role has no directory for the file they name, the role fails. `include_role` and `import_role` still choose the file ([#2025](https://github.com/lorica-labs/volant/pull/2025), [#2035](https://github.com/lorica-labs/volant/pull/2035))
+- A templated `any_errors_fatal` is rendered, and the first host of the batch decides for every host. Volant took any template as true ([#2015](https://github.com/lorica-labs/volant/pull/2015))
+- `volant galaxy` passes over a collection version whose `requires_ansible` excludes ansible-core 2.22.1. Set `COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH` to `ignore` to install it ([#1971](https://github.com/lorica-labs/volant/pull/1971))
+- `volant pull -C <branch>` stops when the checkout has local commits the remote does not have. `--clean` drops them ([#2014](https://github.com/lorica-labs/volant/pull/2014))
+- `volant lock --check` reports a difference for a `volant.lock` written by an earlier version until you write it again. To replay arguments with `volant shadow replay`, record with `ANSIBLE_INJECT_INVOCATION` on ([#2022](https://github.com/lorica-labs/volant/pull/2022))
+
+### Added
+
+- mask secrets as `$REDACTED$` in the output, the `log_path` file and the results callbacks receive ([#1960](https://github.com/lorica-labs/volant/pull/1960), [#1963](https://github.com/lorica-labs/volant/pull/1963), [#1966](https://github.com/lorica-labs/volant/pull/1966), [#1968](https://github.com/lorica-labs/volant/pull/1968))
+- the `register_secret` and `mask_secrets` filters ([#1963](https://github.com/lorica-labs/volant/pull/1963))
+- read more secrets to mask from the files in `_ANSIBLE_SECRETS_INPUT_FILES` ([#2037](https://github.com/lorica-labs/volant/pull/2037))
+- `register` takes a mapping that gives each name an expression, and `_task` holds the running task's result ([#2003](https://github.com/lorica-labs/volant/pull/2003), [#2038](https://github.com/lorica-labs/volant/pull/2038), [#2046](https://github.com/lorica-labs/volant/pull/2046))
+- check a play's variables with `validate_argspec` ([#1998](https://github.com/lorica-labs/volant/pull/1998), [#2034](https://github.com/lorica-labs/volant/pull/2034), [#2044](https://github.com/lorica-labs/volant/pull/2044))
+- `rescuable` for `include_role` ([#1984](https://github.com/lorica-labs/volant/pull/1984))
+- the callback options `display_included_hosts`, `callback_result_indentation` and `callback_result_yaml_line_width`, and the `ansible_display_skipped_hosts` variable ([#1983](https://github.com/lorica-labs/volant/pull/1983))
+- action plugins can set variables on a host with `register_host_variables` ([#1985](https://github.com/lorica-labs/volant/pull/1985))
+- pass `-e` variables to inventory plugins with `use_extra_vars` ([#2034](https://github.com/lorica-labs/volant/pull/2034), [#2043](https://github.com/lorica-labs/volant/pull/2043))
+- the `inject_invocation` and `worker_session_isolation` settings, and `persist_metadata` for the `jsonfile` fact cache ([#2037](https://github.com/lorica-labs/volant/pull/2037), [#2050](https://github.com/lorica-labs/volant/pull/2050), [#2047](https://github.com/lorica-labs/volant/pull/2047))
+- `encoding` for `lineinfile`, and `get_selinux_context` and `disk_usage_bytes` for `stat` ([#1976](https://github.com/lorica-labs/volant/pull/1976), [#1977](https://github.com/lorica-labs/volant/pull/1977))
+- the `ansible_distribution_cpe_name` fact ([#1980](https://github.com/lorica-labs/volant/pull/1980))
+- look for Python 3.14 and 3.15 on a host ([#2013](https://github.com/lorica-labs/volant/pull/2013))
+
+### Changed
+
+- answer a `dnf` task in the agent when its packages are installed and the repository metadata is fresh. On a Rocky Linux 9.8 container that takes 12 to 21 ms, where the Python module takes 2.2 to 3.0 s ([#2057](https://github.com/lorica-labs/volant/pull/2057))
+- cut start-up work on inventory patterns and the runtime id ([#2040](https://github.com/lorica-labs/volant/pull/2040))
+- warn when a template reads a gathered fact by its top-level name, such as `ansible_os_family`, while `inject_facts_as_vars` keeps its default. Read `ansible_facts.os_family` instead ([#1975](https://github.com/lorica-labs/volant/pull/1975))
+- warn when a template reads the `vars` dictionary, which ansible-core 2.24 will remove. The `vars` lookup stays ([#1982](https://github.com/lorica-labs/volant/pull/1982))
+- count the attempt about to start in a retry line, so `retries: 2` prints `(1 retries left)` then `(0 retries left)` ([#1981](https://github.com/lorica-labs/volant/pull/1981))
+- warn and show the item when `loop_control.label` does not render, where the item used to fail ([#1981](https://github.com/lorica-labs/volant/pull/1981))
+- ignore the failures of a loop as soon as one of its items has a true `ignore_errors` ([#2001](https://github.com/lorica-labs/volant/pull/2001))
+- return the groups the account is in from every `user` task with `state: present` ([#1979](https://github.com/lorica-labs/volant/pull/1979))
+- look in `vars/`, `templates/` or `files/` first when a task calls `lookup('first_found', ...)`, depending on its action ([#1987](https://github.com/lorica-labs/volant/pull/1987))
+- merge `<<: [*x, *y]` in the order the list names the sources ([#1970](https://github.com/lorica-labs/volant/pull/1970))
+- check the arguments of `debug`, `pause`, `assert`, `template`, `fetch`, `package` and `include_vars` more strictly ([#1974](https://github.com/lorica-labs/volant/pull/1974), [#2010](https://github.com/lorica-labs/volant/pull/2010))
+- exit 1 instead of 4 when `include_role` or `import_role` names a file the role does not have ([#2012](https://github.com/lorica-labs/volant/pull/2012))
+- start each command in a session of its own, so a local task cannot open the controller's terminal ([#2050](https://github.com/lorica-labs/volant/pull/2050))
+
+### Fixed
+
+- let a loop item read what the items before it registered, or the facts they returned ([#2017](https://github.com/lorica-labs/volant/pull/2017), [#2039](https://github.com/lorica-labs/volant/pull/2039))
+- fail each loop item on its own when `become` is refused, so `ignore_errors` applies ([#2021](https://github.com/lorica-labs/volant/pull/2021))
+- run the files a looped include did load when another one fails ([#2042](https://github.com/lorica-labs/volant/pull/2042))
+- register the result of a host that becomes unreachable ([#2035](https://github.com/lorica-labs/volant/pull/2035))
+- forgive an unreachable host that `clear_host_errors` clears in the last play ([#2063](https://github.com/lorica-labs/volant/pull/2063))
+- let `failed_when` read the result as `changed_when` left it ([#2066](https://github.com/lorica-labs/volant/pull/2066))
+- keep going on SIGUSR1, which used to end the run ([#2053](https://github.com/lorica-labs/volant/pull/2053))
+- skip an `unarchive` task whose `creates` file exists before looking for its source ([#2006](https://github.com/lorica-labs/volant/pull/2006))
+- run any module an action plugin names, where the host used to be marked unreachable ([#2032](https://github.com/lorica-labs/volant/pull/2032))
+- log in to `network_cli` devices with ansible.netcommon 8.8.0 under ansible-core 2.22 ([#2009](https://github.com/lorica-labs/volant/pull/2009))
+- place the error of a failing template inside a list or a mapping at that template ([#1993](https://github.com/lorica-labs/volant/pull/1993))
+- word a syntax error in a template file as Jinja does, with the line and the source ([#2031](https://github.com/lorica-labs/volant/pull/2031))
+- register the deprecation of a module in each task that runs it ([#2055](https://github.com/lorica-labs/volant/pull/2055))
+- hand callback plugins the connection a task ran over ([#2064](https://github.com/lorica-labs/volant/pull/2064))
+- accept `!unsafe` on a free-form task line ([#2034](https://github.com/lorica-labs/volant/pull/2034))
+- place discovered interpreter facts as ansible-core does ([#2052](https://github.com/lorica-labs/volant/pull/2052))
+
+### Removed
+
+- the warnings about plugins of a collection that is not installed ([#1973](https://github.com/lorica-labs/volant/pull/1973))
+- `include` and `include_args` from the result of an include ([#1978](https://github.com/lorica-labs/volant/pull/1978))
+- the settings of the paramiko connection: `[paramiko_connection]` and `ANSIBLE_PARAMIKO_*` are ignored ([#1990](https://github.com/lorica-labs/volant/pull/1990))
+
+### Security
+
+- A module's `no_log` values, vault passwords and vaulted values, connection and become passwords, and private prompts are masked wherever they appear later in the output. See [what is masked](https://volant.sh/docs/variables/vault/) ([#1960](https://github.com/lorica-labs/volant/pull/1960), [#1966](https://github.com/lorica-labs/volant/pull/1966), [#1968](https://github.com/lorica-labs/volant/pull/1968))
+- Hide the user and password of a URL that `unarchive` refuses. The error printed them in clear ([#2006](https://github.com/lorica-labs/volant/pull/2006))
+- Hide the items of a skipped loop whose `no_log` is a template. Volant could print an item with its password ([#2002](https://github.com/lorica-labs/volant/pull/2002))
+- Keep the arguments of a task whose `no_log` is a template out of callback plugins, `junit` names and the `display_args_to_stdout` banner ([#2024](https://github.com/lorica-labs/volant/pull/2024))
+- Mask vaulted values in what `volant inventory` prints. A file written with `--output` still has them in clear ([#2004](https://github.com/lorica-labs/volant/pull/2004))
+
 ## [0.1.0-beta.4](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.3...v0.1.0-beta.4) - 2026-12-18
 
 ### Added

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.5](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.4...v0.1.0-beta.5) - 2026-12-19
+
+### Changed
+
+- cut start-up work on inventory patterns and the runtime id ([#2040](https://github.com/lorica-labs/volant/pull/2040))
+
+### Fixed
+
+- *(executor)* place discovered interpreter facts as the reference does ([#2052](https://github.com/lorica-labs/volant/pull/2052))
+
 ## [0.1.0-beta.4](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.3...v0.1.0-beta.4) - 2026-12-18
 
 ### Added

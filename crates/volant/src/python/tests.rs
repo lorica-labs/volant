@@ -1265,22 +1265,39 @@ fn an_entry_is_filed_only_under_the_interpreter_and_executable_that_built_it() {
 /// ansible-core's own version, and the manifests of each collection it read.
 #[test]
 fn the_helper_names_the_files_a_union_came_from() {
-    let Some(mut helper) = helper_or_skip() else {
-        return;
+    let python = match find_python(
+        std::env::var("VOLANT_PYTHON").ok().as_deref(),
+        std::env::var("VIRTUAL_ENV").ok().as_deref(),
+        false,
+    ) {
+        Ok(python) => python,
+        Err(why) => return skip_or_fail(&format!("{why:#}")),
     };
+    // A home of its own, which no other test writes in: the trace records the nearest directory
+    // above `~/.ansible/plugins/modules`, and names nothing while one changed under two seconds
+    // ago. Made older than that, with the collections still read where they are installed.
+    let home_guard = scratch();
+    let home = home_guard.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    std::fs::File::open(&home)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    let real = std::env::var("HOME").unwrap();
+    let collections = std::env::var("ANSIBLE_COLLECTIONS_PATH")
+        .unwrap_or_else(|_| format!("{real}/.ansible/collections:/usr/share/ansible/collections"));
+    let temp = home_guard.path().join("tmp").display().to_string();
+    let home = home.display().to_string();
+    let env = [
+        ("HOME", home.as_str()),
+        ("ANSIBLE_COLLECTIONS_PATH", collections.as_str()),
+        ("ANSIBLE_LOCAL_TEMP", temp.as_str()),
+    ];
+    let mut helper = PythonBuilder::under_with(&python, &env).unwrap();
     let names = ["ansible.posix.sysctl".to_string(), "ping".to_string()];
-    // A test running beside this one can make `~/.ansible/tmp` on a fresh machine, which moves a
-    // directory the trace records: the helper then rightly names nothing, as a file changed under
-    // two seconds ago. Once that window has passed, the same union is named.
-    let traced = (0..3)
-        .find_map(|_| {
-            let (_, traced) = helper.union(&names).unwrap();
-            if traced.is_none() {
-                std::thread::sleep(std::time::Duration::from_millis(2100));
-            }
-            traced
-        })
-        .expect("every entry is named");
+    let (_, traced) = helper.union(&names).unwrap();
+    let traced = traced.expect("every entry is named");
     // The interpreter named is the one asked for, when one was: without `VOLANT_PYTHON` the
     // helper takes the first ansible-core it finds.
     if let Ok(python) = std::env::var("VOLANT_PYTHON") {
@@ -1310,7 +1327,6 @@ fn the_helper_names_the_files_a_union_came_from() {
     );
     // Where a module could be dropped to shadow a builtin: `~/.ansible/plugins/modules`, or
     // the nearest directory above it that exists.
-    let home = std::env::var("HOME").unwrap();
     let shadow = std::path::Path::new(&home).join(".ansible/plugins/modules");
     assert!(
         sources

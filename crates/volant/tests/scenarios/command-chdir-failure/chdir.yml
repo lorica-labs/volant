@@ -27,3 +27,11 @@
       ignore_errors: true
     - debug:
         msg: "{{ guarded.msg }}"
+    - name: the keys keep the module's order
+      debug:
+        msg: "{{ item.keys() | join(',') }}"
+      loop:
+        - "{{ missing }}"
+        - "{{ file }}"
+      loop_control:
+        label: "{{ item.cmd }}"

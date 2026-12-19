@@ -12,6 +12,7 @@ use crate::vars::HostVars;
 
 use super::conditions::all_hold;
 use super::judge::{apply_conditions, condition_vars, settle_failure, timed_out};
+use super::noted::{note, noting};
 use super::raise::{settled_raise, was_raised};
 
 /// What `until`, `retries` and `delay` ask of one task, rendered against its own variables.
@@ -268,6 +269,8 @@ pub(super) fn until_holds(
         return Ok(!result.failed());
     }
     match all_hold(
+        task,
+        "until",
         &retry.until,
         &condition_vars(task, item, result, templar, &[&retry.until]),
         templar,
@@ -351,9 +354,11 @@ fn attempt_verdict(
         .entry(volant_protocol::MODULE_END.into())
         .or_insert(Value::Bool(false));
     raw.0.insert("attempts".into(), json!(attempt));
-    let mut r = apply_conditions(task, item, raw, templar);
+    let mut r = noting(|| apply_conditions(task, item, raw, templar));
     r.0.insert("attempts".into(), json!(attempt));
-    match until_holds(task, item, &r, retry, templar) {
+    let (held, said) = crate::playbook::shown_by(|| until_holds(task, item, &r, retry, templar));
+    note(&mut r, said);
+    match held {
         // Measured on ansible-core 2.19.12: `changed: false`, and a cause pointing at the
         // `until` value.
         Err(e) => {

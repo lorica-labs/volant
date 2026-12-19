@@ -55,6 +55,7 @@ pub(super) fn loop_keys(
     r: &mut TaskResult,
     templar: &crate::template::Templar,
 ) {
+    super::run::note_ahead(r, &item.deprecations);
     if let Some(hidden) = super::prepare::item_no_log(task, item, templar) {
         r.0.insert(NO_LOG_KEY.into(), hidden.into());
     }
@@ -458,6 +459,7 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
 /// [`without_error`] in place.
 pub(super) fn strip_error(r: &mut TaskResult) {
     r.0.shift_remove(ERROR_KEY);
+    super::run::register_noted(r);
     // A module's result is registered with `ansible_parsed` and shown without it: ansible-core
     // 2.22 exports the key everywhere but to the callbacks.
     if let Some(parsed) = r.0.shift_remove(crate::executor::run::PARSED_KEY) {

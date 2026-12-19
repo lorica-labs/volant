@@ -145,8 +145,7 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
     agg.insert("msg".into(), json!(msg));
     let deprecations: Vec<Value> = results
         .iter()
-        .filter_map(|(_, r)| r.0.get("deprecations")?.as_array())
-        .flatten()
+        .flat_map(|(_, r)| super::noted::deprecations_of(&r.0))
         .cloned()
         .collect();
     if !deprecations.is_empty() {

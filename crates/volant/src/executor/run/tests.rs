@@ -22,6 +22,7 @@ use super::links::{LocalPool, check_kept, connect, reuse_or_connect};
 #[cfg(unix)]
 use super::local::set_fact_names;
 use super::local::{run_local, set_fact_data};
+use super::noted::register_noted;
 use super::output::{TTY_KEY, add_output_lines, classify, give_terminals, summarise_exception};
 use super::plugin::{
     PluginStart, protocol_task, run_plugin_attempts, run_plugin_group, run_plugin_item,
@@ -93,6 +94,7 @@ async fn every_local_module_has_an_arm_in_run_local() {
         let item = Item {
             deferred: false,
             escalation: None,
+            deprecations: Vec::new(),
             previous: None,
             delegate: None,
             element: None,
@@ -165,6 +167,7 @@ async fn local_with_vars(
     let item = Item {
         deferred: false,
         escalation: None,
+        deprecations: Vec::new(),
         previous: None,
         delegate: None,
         args: rendered,
@@ -314,6 +317,7 @@ async fn a_that_reading_a_registered_value_reads_it_as_data() {
         (json!("r.stdout == '1 == 2'"), false),
     ] {
         let mut r = local_with("assert", json!({"that": that}), with_registered(json!({}))).await;
+        register_noted(&mut r);
         let deprecations = r.0.swap_remove("deprecations");
         assert_eq!(
             deprecations.is_some_and(|d| d[0]["msg"]
@@ -342,6 +346,7 @@ async fn a_that_naming_a_task_list_reads_its_items_as_written() {
     )
     .await;
     assert_eq!(r.0["msg"], json!("All assertions passed"));
+    register_noted(&mut r);
     let deprecations = r.0.swap_remove("deprecations").expect("a deprecation");
     assert_eq!(deprecations.as_array().map(Vec::len), Some(1));
 }
@@ -481,6 +486,7 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
         let item = Item {
             deferred: false,
             escalation: None,
+            deprecations: Vec::new(),
             previous: None,
             delegate: None,
             args: t.args.clone(),
@@ -506,6 +512,7 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
         let item = Item {
             deferred: false,
             escalation: None,
+            deprecations: Vec::new(),
             previous: None,
             delegate: None,
             args: vars(json!({ key.clone(): "{{ lookup('pipe', 'id') }}" })),
@@ -894,6 +901,7 @@ fn a_result_that_ran_says_whether_it_failed() {
     let item = Item {
         deferred: false,
         escalation: None,
+        deprecations: Vec::new(),
         previous: None,
         delegate: None,
         element: None,
@@ -948,6 +956,7 @@ fn the_recap_counts_changed_the_way_the_reference_does() {
     let item = Item {
         deferred: false,
         escalation: None,
+        deprecations: Vec::new(),
         previous: None,
         delegate: None,
         element: None,
@@ -1010,6 +1019,7 @@ fn failed_when_false_rescues_a_non_zero_rc() {
     let item = Item {
         deferred: false,
         escalation: None,
+        deprecations: Vec::new(),
         previous: None,
         delegate: None,
         element: None,
@@ -1045,7 +1055,7 @@ fn failed_when_false_rescues_a_non_zero_rc() {
 }
 
 /// `changed_when`, `failed_when` and `until` read the facts the task returned, laid out as
-/// ansible-core 2.19.12 lays them before judging.
+/// ansible-core 2.22.1 lays them before judging.
 #[test]
 fn failed_when_changed_when_and_until_read_the_facts_the_task_returned() {
     let templar = templar();
@@ -1057,7 +1067,7 @@ fn failed_when_changed_when_and_until_read_the_facts_the_task_returned() {
     };
     let mut t = task("ns.coll.facts");
     t.failed_when = vec![
-        "x != 1 or ansible_y != 2 or ansible_facts.ansible_facts.y != 2 or ansible_facts.y is defined or ansible_host is defined"
+        "x != 1 or ansible_y != 2 or ansible_facts.y != 2 or ansible_facts.ansible_facts is defined or ansible_host is defined"
             .into(),
     ];
     t.changed_when = vec!["x == 1".into()];
@@ -2236,6 +2246,7 @@ async fn plugin_item_on<R: Relink<FakeAgent>>(
     let item = Item {
         deferred: false,
         escalation: None,
+        deprecations: Vec::new(),
         previous: None,
         delegate: None,
         args: vars(args),
@@ -3606,6 +3617,7 @@ async fn copy_attempts<C: AgentChannel>(
     let item = Item {
         deferred: false,
         escalation: None,
+        deprecations: Vec::new(),
         previous: None,
         delegate: None,
         args: vars(args),
@@ -6003,6 +6015,7 @@ async fn an_include_vars_merge_keeps_the_trust_of_both_sides() {
         let item = Item {
             deferred: false,
             escalation: None,
+            deprecations: Vec::new(),
             previous: None,
             delegate: None,
             args: written.args.clone(),

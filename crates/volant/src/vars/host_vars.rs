@@ -115,14 +115,11 @@ impl HostVars {
         self.map.insert(key, value, tree)
     }
 
-    /// Lays the `ansible_facts` a module just returned over these variables, as ansible-core's
-    /// `TaskExecutor._execute` does to the copy `changed_when`, `failed_when` and `until` read:
-    /// the flat names through `clean_facts()`, and the namespaced copy one level down, under
-    /// `ansible_facts.ansible_facts`. That nesting is the reference's own: it hands
-    /// `namespace_facts()`, which returns `{'ansible_facts': ...}`, straight to `combine_vars`.
-    /// Measured on ansible-core 2.19.12: a module returning `ansible_y` is `ansible_y` and
-    /// `ansible_facts.ansible_facts.y` to its own `failed_when`, and `ansible_facts.y` is
-    /// undefined there. Every name is a managed host's.
+    /// Lays the `ansible_facts` a module just returned over these variables, as ansible-core
+    /// 2.22.1's `TaskExecutor` does for the conditions of the result and for the later items of
+    /// its loop: the flat names, and each one under `ansible_facts` beside the facts already
+    /// there. They beat every other layer, and reading a flat one is deprecated as it is for a
+    /// gathered fact. Every name is a managed host's.
     pub fn returned_facts(&mut self, facts: &Map<String, Value>) {
         let (flat, namespaced, _) = split_facts(facts);
         let mut namespace = self
@@ -130,56 +127,17 @@ impl HostVars {
             .and_then(Value::as_object)
             .cloned()
             .unwrap_or_default();
-        namespace.insert("ansible_facts".into(), Value::from(namespaced));
-        // Every name written below leaves the shared layers at once: one copy of each for the
-        // whole write, where a write per name copied them once per name.
-        let names: std::collections::HashSet<&str> = flat
-            .keys()
-            .map(String::as_str)
-            .chain(["ansible_facts"])
-            .collect();
-        self.leave_shared(&names);
-        self.insert_from_host("ansible_facts".into(), Value::from(namespace));
-        for (key, value) in flat {
-            self.insert_from_host(key, value);
-        }
-    }
-
-    /// Lays the `ansible_facts` an item of a loop returned over the variables of the items after
-    /// it, as `TaskExecutor._run_loop` of ansible-core 2.22.1 does: the flat names, and each one
-    /// under `ansible_facts` beside the facts already there.
-    pub fn carried_facts(&mut self, facts: &Map<String, Value>) {
-        let (flat, namespaced, _) = split_facts(facts);
-        let mut namespace = self
-            .get("ansible_facts")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
         namespace.extend(namespaced);
-        let names: std::collections::HashSet<&str> = flat
-            .keys()
-            .map(String::as_str)
-            .chain(["ansible_facts"])
-            .collect();
-        self.leave_shared(&names);
-        self.insert_from_host("ansible_facts".into(), Value::from(namespace));
-        for (key, value) in flat {
-            self.insert_from_host(key, value);
-        }
-    }
-
-    /// Takes `names` out of the inventory-wide values and the facts, for a write that beats them.
-    fn leave_shared(&mut self, names: &std::collections::HashSet<&str>) {
-        if names.iter().any(|name| self.shared.contains_key(*name)) {
+        let hidden = |name: &String| flat.contains_key(name) || name == "ansible_facts";
+        if self.shared.keys().any(hidden) {
             let mut shared = Map::clone(&self.shared);
-            shared.retain(|name, _| !names.contains(name.as_str()));
+            shared.retain(|name, _| !hidden(name));
             self.shared = Arc::new(shared.into());
         }
-        if names.iter().any(|name| self.facts.contains_key(*name)) {
-            let mut facts = Map::clone(&self.facts);
-            facts.retain(|name, _| !names.contains(name.as_str()));
-            self.facts = Arc::new(facts.into());
-        }
+        let mut all = Map::clone(&self.facts);
+        all.extend(flat);
+        all.insert("ansible_facts".into(), Value::from(namespace));
+        self.facts = Arc::new(all.into());
     }
 
     /// Reads a name the way a template reads it: the inventory-wide values first, because they

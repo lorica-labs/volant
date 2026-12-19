@@ -190,6 +190,8 @@ pub(in crate::executor) struct Item {
     /// Set until the loop reaches an item whose arguments and keywords wait for it: see
     /// [`super::render_deferred`].
     pub(in crate::executor) deferred: bool,
+    /// The deprecations printed while the item was rendered, which its result registers.
+    pub(in crate::executor) deprecations: Vec<Value>,
     /// Set when the item reads the items before it.
     pub(in crate::executor) previous: Option<Arc<super::Previous>>,
     /// How this item escalates, when it differs from the task's: measured on ansible-core

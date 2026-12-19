@@ -67,32 +67,53 @@ pub(crate) fn deprecation_header() -> Option<Option<&'static str>> {
 /// The deprecation ansible-core 2.22 prints where a value that reads a fact injected at the top
 /// level was written, once per place for the whole run.
 pub(crate) fn deprecate_injected_fact(origin: Option<&super::Origin>) {
+    register(INJECTED_FACT, "2.24");
     let place = origin
         .map(|origin| format!("{}\n\n", crate::render::source_context(origin)))
         .unwrap_or_default();
     deprecate_once(&format!(
-        "INJECT_FACTS_AS_VARS default to `True` is deprecated, top-level facts will not be auto injected after the change. This feature will be removed from ansible-core version 2.24.\n{place}Use `ansible_facts[\"fact_name\"]` (no `ansible_` prefix) instead."
+        "{INJECTED_FACT} This feature will be removed from ansible-core version 2.24.\n{place}Use `ansible_facts[\"fact_name\"]` (no `ansible_` prefix) instead."
     ));
 }
 
 /// The deprecation ansible-core 2.22 prints where a value that reads the `vars` dictionary was
 /// written, once per place for the whole run.
 pub(crate) fn deprecate_vars(origin: Option<&super::Origin>) {
+    register(VARS, "2.24");
     let place = origin
         .map(|origin| format!("{}\n\n", crate::render::source_context(origin)))
         .unwrap_or_default();
     deprecate_once(&format!(
-        "The internal \"vars\" dictionary is deprecated. This feature will be removed from ansible-core version 2.24.\n{place}Use the `vars` and `varnames` lookups instead."
+        "{VARS} This feature will be removed from ansible-core version 2.24.\n{place}Use the `vars` and `varnames` lookups instead."
     ));
 }
 
+/// The deprecations of what the condition `text` written at `origin` read.
+pub(crate) fn deprecate_reads(
+    read: crate::template::Reads,
+    text: &str,
+    origin: Option<&super::Origin>,
+) {
+    if read.play_hosts() && text.contains("play_hosts") {
+        deprecate_play_hosts(origin);
+    }
+    if read.injected_fact() {
+        deprecate_injected_fact(origin);
+    }
+    if read.vars() {
+        deprecate_vars(origin);
+    }
+}
+
 /// The deprecations of what rendering a task's arguments read, placed at each argument that
-/// names it: one read through another variable is not placed.
+/// names it: one read through another variable is not placed, and the task only registers it.
 pub(crate) fn deprecate_arg_reads(
     task: &super::PlayTask,
     args: &crate::value::Map<String, Value>,
     read: crate::template::Reads,
 ) {
+    let [mut play_hosts, mut fact, mut vars] =
+        [read.play_hosts(), read.injected_fact(), read.vars()];
     for (key, value) in args {
         let Some(text) = value.as_str() else {
             continue;
@@ -100,13 +121,25 @@ pub(crate) fn deprecate_arg_reads(
         let at = || task.value_origins.get(&format!("args.{key}"));
         if read.play_hosts() && text.contains("play_hosts") {
             deprecate_play_hosts(at());
+            play_hosts = false;
         }
         // A fact is named by its `ansible_` prefix in nearly every template that reads one.
         if read.injected_fact() && text.contains("ansible_") && text.contains("{{") {
             deprecate_injected_fact(at());
+            fact = false;
         }
         if read.vars() && text.contains("vars") && text.contains("{{") {
             deprecate_vars(at());
+            vars = false;
+        }
+    }
+    for (unplaced, msg, version) in [
+        (play_hosts, PLAY_HOSTS, "2.23"),
+        (fact, INJECTED_FACT, "2.24"),
+        (vars, VARS, "2.24"),
+    ] {
+        if unplaced {
+            register(msg, version);
         }
     }
 }
@@ -114,13 +147,14 @@ pub(crate) fn deprecate_arg_reads(
 /// The deprecation the reference prints where a value that reads `play_hosts` was written, once
 /// per place for the whole run: its display keeps every deprecation it printed.
 pub(crate) fn deprecate_play_hosts(origin: Option<&super::Origin>) {
+    register(PLAY_HOSTS, "2.23");
     static SAID: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
         std::sync::LazyLock::new(Default::default);
     let place = origin
         .map(|origin| format!("{}\n\n", crate::render::source_context(origin)))
         .unwrap_or_default();
     let text = format!(
-        "The `play_hosts` magic variable is deprecated. This feature will be removed from ansible-core version 2.23.\n{place}Use `ansible_play_batch` instead."
+        "{PLAY_HOSTS} This feature will be removed from ansible-core version 2.23.\n{place}Use `ansible_play_batch` instead."
     );
     if SAID.lock().expect("said lock").insert(text.clone()) {
         print_deprecation(&text);
@@ -128,15 +162,33 @@ pub(crate) fn deprecate_play_hosts(origin: Option<&super::Origin>) {
 }
 
 thread_local! {
-    /// The deprecations printed on this thread since the last [`take_shown_deprecations`], as a
-    /// registered result holds them: the reference registers each one in the result of the task
-    /// it was raised for, however many times it is printed.
+    /// The deprecations printed on this thread, as a registered result holds them: the reference
+    /// registers each one in the result of the task it was raised for, however many times it is
+    /// printed. [`shown_by`] reads them.
     static SHOWN: std::cell::RefCell<Vec<Value>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// The deprecations [`deprecate_conditional_template`] raised on this thread since the last call.
-pub(crate) fn take_shown_deprecations() -> Vec<Value> {
-    SHOWN.with_borrow_mut(std::mem::take)
+const INJECTED_FACT: &str = "INJECT_FACTS_AS_VARS default to `True` is deprecated, top-level facts will not be auto injected after the change.";
+const VARS: &str = "The internal \"vars\" dictionary is deprecated.";
+const PLAY_HOSTS: &str = "The `play_hosts` magic variable is deprecated.";
+
+/// Notes one of ansible-core's own deprecations for [`shown_by`].
+fn register(msg: &str, version: &str) {
+    SHOWN.with_borrow_mut(|shown| {
+        shown.push(crate::value::json!({
+            "msg": msg,
+            "collection_name": "ansible.builtin",
+            "version": version,
+            "deprecator": {"resolved_name": "ansible.builtin", "type": null},
+        }));
+    });
+}
+
+/// Runs `run` and gives the deprecations it printed on this thread, for the result to register.
+pub(crate) fn shown_by<T>(run: impl FnOnce() -> T) -> (T, Vec<Value>) {
+    SHOWN.with_borrow_mut(Vec::clear);
+    let out = run();
+    (out, SHOWN.with_borrow_mut(std::mem::take))
 }
 
 /// Notes deprecations shown on this thread, in the shape a registered result holds them.
@@ -171,14 +223,10 @@ pub(crate) fn deprecate_conditional_template(origin: Option<&super::Origin>) {
     let text = format!(
         "Conditionals should not be surrounded by templating delimiters such as {{{{ }}}} or {{% %}}. This feature will be removed from ansible-core version 2.23.{place}"
     );
-    SHOWN.with_borrow_mut(|shown| {
-        shown.push(crate::value::json!({
-            "msg": "Conditionals should not be surrounded by templating delimiters such as {{ }} or {% %}.",
-            "collection_name": "ansible.builtin",
-            "version": "2.23",
-            "deprecator": {"resolved_name": "ansible.builtin", "type": null},
-        }));
-    });
+    register(
+        "Conditionals should not be surrounded by templating delimiters such as {{ }} or {% %}.",
+        "2.23",
+    );
     if SAID.lock().expect("said lock").insert(text.clone()) {
         print_deprecation(&text);
     }

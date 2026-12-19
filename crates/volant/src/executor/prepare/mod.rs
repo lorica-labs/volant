@@ -267,29 +267,31 @@ pub(super) fn prepare(
         // reaches it. Measured on ansible-core 2.19.12: `failed: [h] (item=2)` between two items
         // that ran, then `One or more items failed`; an item behind a `break_when` that ended
         // the loop shows nothing. A task with no item fails as a whole.
-        let rendered = if index > 0 && previous.is_some() {
-            Ok(previous::waiting())
+        let (rendered, deprecations) = if index > 0 && previous.is_some() {
+            (Ok(previous::waiting()), Vec::new())
         } else {
-            render_fields(
-                task,
-                plan,
-                templar,
-                &vars,
-                &fields::Noting {
-                    prepare: crate::profile::next_prepare(),
-                    host,
-                    later_item: index > 0,
-                    item: index,
-                    loop_names: [
-                        options.loop_var.as_str(),
-                        task.index_var.as_deref().unwrap_or_default(),
-                        "ansible_loop",
-                    ],
-                    defer: index > 0 && defers(task, &options, carry.as_ref()),
-                },
-                &mut loop_error,
-                warnings,
-            )
+            crate::playbook::shown_by(|| {
+                render_fields(
+                    task,
+                    plan,
+                    templar,
+                    &vars,
+                    &fields::Noting {
+                        prepare: crate::profile::next_prepare(),
+                        host,
+                        later_item: index > 0,
+                        item: index,
+                        loop_names: [
+                            options.loop_var.as_str(),
+                            task.index_var.as_deref().unwrap_or_default(),
+                            "ansible_loop",
+                        ],
+                        defer: index > 0 && defers(task, &options, carry.as_ref()),
+                    },
+                    &mut loop_error,
+                    warnings,
+                )
+            })
         };
         let fields = match rendered {
             Ok(fields) => fields,
@@ -332,6 +334,7 @@ pub(super) fn prepare(
             notify,
             label_error,
             deferred: fields.deferred,
+            deprecations,
             previous: previous.clone(),
             escalation: None,
             delegate: None,

@@ -265,16 +265,14 @@ fn deprecated(tag: &Value) -> Option<Deprecated> {
 /// result.
 pub(super) fn noting_reads(run: impl FnOnce() -> TaskResult) -> TaskResult {
     crate::template::take_deprecated_reads();
-    crate::playbook::take_shown_deprecations();
-    let mut result = run();
+    let mut result = super::noted::noting(run);
     add_read_deprecations(&mut result);
     result
 }
 
 fn add_read_deprecations(result: &mut TaskResult) {
-    let printed = crate::playbook::take_shown_deprecations();
     let read = crate::template::take_deprecated_reads();
-    if read.is_empty() && printed.is_empty() {
+    if read.is_empty() {
         return;
     }
     let shown = read.iter().map(|d| {
@@ -295,13 +293,10 @@ fn add_read_deprecations(result: &mut TaskResult) {
         .entry("deprecations".into())
         .or_insert_with(|| Value::Array(Arc::default()));
     if let Value::Array(list) = list {
-        Arc::make_mut(list).extend(printed);
         Arc::make_mut(list).extend(shown);
     }
-    if !read.is_empty() {
-        let shown = result.0.entry(SHOW_KEY.into());
-        shown.or_insert(Value::Bool(true));
-    }
+    let shown = result.0.entry(SHOW_KEY.into());
+    shown.or_insert(Value::Bool(true));
 }
 
 /// Marks a result whose deprecations a module sent through the agent, which nothing has shown

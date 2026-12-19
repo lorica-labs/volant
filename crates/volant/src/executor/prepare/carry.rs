@@ -257,16 +257,19 @@ pub(in crate::executor) fn render_deferred(
         defer: false,
     };
     // Its `when` again too: the facts the items before it set may decide it.
-    let fields = super::fields::render_fields(
-        task,
-        plan,
-        templar,
-        &item.vars,
-        &at,
-        &mut None,
-        &mut warnings,
-    )
-    .unwrap_or_else(|err| super::failed_fields(task, &err));
+    let (fields, deprecations) = crate::playbook::shown_by(|| {
+        super::fields::render_fields(
+            task,
+            plan,
+            templar,
+            &item.vars,
+            &at,
+            &mut None,
+            &mut warnings,
+        )
+    });
+    let fields = fields.unwrap_or_else(|err| super::failed_fields(task, &err));
+    item.deprecations = deprecations;
     if fields.skipped.is_some() {
         item.notify.clear();
     }
@@ -333,6 +336,7 @@ mod tests {
         crate::executor::prepare::Item {
             deferred: false,
             escalation: None,
+            deprecations: Vec::new(),
             previous: None,
             delegate: None,
             element: Some(json!(0)),

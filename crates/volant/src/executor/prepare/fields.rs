@@ -67,37 +67,9 @@ pub(super) fn render_fields(
     let mut skipped = None;
     crate::vault::begin_failures();
     for condition in &task.when {
-        crate::profile::count(crate::profile::Counter::RenderWhen, 1);
         at.note(templar, condition, true);
         // A conditional that cannot be evaluated yields to a kept loop error, as there.
-        let (held, read) = if condition.starts_with(crate::playbook::NOT_A_CONDITION) {
-            let sentence = crate::playbook::MUST_BE_STRINGS;
-            (
-                Err(TemplateError(sentence.into())),
-                crate::template::Reads::default(),
-            )
-        } else {
-            crate::template::watch_reads(|| templar.condition(condition, vars))
-        };
-        if read.play_hosts() && condition.contains("play_hosts") {
-            crate::playbook::deprecate_play_hosts(task.value_origins.get("when"));
-        }
-        if read.injected_fact() {
-            crate::playbook::deprecate_injected_fact(task.value_origins.get("when"));
-        }
-        if read.vars() {
-            crate::playbook::deprecate_vars(task.value_origins.get("when"));
-        }
-        // Measured on ansible-core 2.19.12: a condition that is one template is rendered first,
-        // and deprecated when it renders to anything but an expression.
-        if held.is_ok()
-            && crate::playbook::possibly_all_template(condition.trim())
-            && templar
-                .render(condition.trim(), vars)
-                .is_ok_and(|rendered| !rendered.is_string())
-        {
-            crate::playbook::deprecate_conditional_template(task.value_origins.get("when"));
-        }
+        let held = crate::executor::run::holds(task, "when", condition, vars, templar);
         let holds = match held {
             // A condition that reads an unknown value takes the recorded branch.
             Err(e) if crate::template::unknown::reason_in(&e.0).is_some() => {

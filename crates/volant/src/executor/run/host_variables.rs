@@ -3,7 +3,7 @@
 
 use super::task_fails;
 use crate::value::{Map, TaskResult, Value};
-use crate::vars::VarStore;
+use crate::vars::{HostVars, VarStore};
 
 /// The key the helper puts them under on the plugin's result: `{layer: {name: value}}`.
 pub(crate) const HOST_VARIABLES_KEY: &str = "_volant_host_variables";
@@ -22,6 +22,13 @@ fn layer<'a>(result: &'a TaskResult, name: &str) -> Option<&'a Map<String, Value
 /// takes the place of the result's `ansible_facts`.
 pub(super) fn facts_of(result: &TaskResult) -> Option<&Map<String, Value>> {
     layer(result, "CACHEABLE_FACT").or_else(|| result.0.get("ansible_facts")?.as_object())
+}
+
+/// Lays one layer over the variables the conditions of the result read.
+pub(super) fn lay_layer(vars: &mut HostVars, result: &TaskResult, name: &str) {
+    for (key, value) in layer(result, name).into_iter().flatten() {
+        vars.insert_from_host(key.clone(), value.clone());
+    }
 }
 
 /// Gives the layers other than the facts to the hosts they are for, in the reference's order, as

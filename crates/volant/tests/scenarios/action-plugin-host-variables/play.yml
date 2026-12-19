@@ -34,3 +34,34 @@
         msg:
           - "{{ mine is defined }} {{ theirs is defined }}"
           - "{{ hostvars.h2.mine is defined }} {{ hostvars.h2.theirs is defined }}"
+    # The conditions of the task read what its own plugin gave, the layer laid last first.
+    - give:
+        REGISTER_VARS: {seen: registered, last: registered}
+        CACHEABLE_FACT: {seen_fact: 1, last: cacheable}
+        INCLUDE_VARS: {seen_include: 2, last: include}
+        EPHEMERAL_FACT: {seen_ephemeral: 3, last: ephemeral}
+      changed_when:
+        - seen == 'registered' and last == 'registered'
+        - ansible_facts.seen_fact == 1
+        - seen_include + seen_ephemeral == 5
+      failed_when: seen is not defined
+    - give:
+        REGISTER_VARS: {broken: true}
+      failed_when: broken | default(false)
+      ignore_errors: true
+    - give:
+        REGISTER_VARS: {ready: true}
+      until: ready is defined
+      retries: 1
+      delay: 0
+    - give:
+        REGISTER_VARS: {stop: "{{ item }}"}
+      loop: [1, 2]
+      loop_control: {break_when: stop is defined}
+    - give:
+        REGISTER_VARS: {own: 1}
+        EPHEMERAL_FACT: {sent: 1}
+        CACHEABLE_FACT: {sent_fact: 1}
+      changed_when: own is defined and sent is not defined and ansible_facts.sent_fact is not defined
+      delegate_to: h2
+      delegate_facts: true

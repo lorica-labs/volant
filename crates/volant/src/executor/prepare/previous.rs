@@ -86,7 +86,7 @@ impl Previous {
         if self.facts {
             for (_, result) in before {
                 if let Some(facts) = result.0.get("ansible_facts").and_then(Value::as_object) {
-                    vars.carried_facts(facts);
+                    vars.returned_facts(facts);
                 }
             }
         }

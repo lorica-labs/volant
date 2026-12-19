@@ -1,0 +1,5 @@
+# A fact read under its injected name, `vars` and `play_hosts` are deprecated, and the result of the
+# task that read one registers it: from `when`, an argument, `var`, the other conditions, each item
+# of a loop and a task that is skipped or fails.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

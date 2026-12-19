@@ -18,6 +18,7 @@ mod judge;
 mod links;
 mod local;
 mod marked;
+mod noted;
 mod output;
 pub(crate) use output::splitlines;
 mod plugin;
@@ -35,6 +36,7 @@ pub(super) use async_job::{AgentLook, Polled, SHOWN, announce_retry, poll_job, p
 pub(super) use batch::{first_batch_id, run_agent_batch};
 
 pub(super) use channel::Relinker;
+pub(super) use conditions::holds;
 pub(crate) use controller::utc_timestamp;
 pub(super) use controller::{interrupted, pause_lines};
 pub(in crate::executor) use exported::export_order;
@@ -51,6 +53,7 @@ pub(super) use judge::{break_after, broke_before, empty_loop_result, finish, loo
 pub use links::LocalPool;
 pub(super) use links::{item_link, link_for, release_at_barrier, reset_host};
 pub(super) use local::{run_local, set_fact_names};
+pub(super) use noted::{note_ahead, register_noted};
 pub(super) use output::asks_to_be_hidden;
 pub(in crate::executor) use output::display_line;
 pub(crate) use output::{DEPRECATION_TEXT, RAISED_FAIL, RAISED_SKIP, drop_internal_keys};

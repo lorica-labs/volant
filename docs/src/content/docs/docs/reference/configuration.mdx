@@ -232,7 +232,7 @@ A list of directories (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `-M`
 </Option>
 
 <Option name="module_strict_utf8_response" id="defaults-module-strict-utf8-response" default="true" env="ANSIBLE_MODULE_STRICT_UTF8_RESPONSE">
-  Whether `from_json` refuses a string that holds a lone surrogate, such as `\udc80`. Off, the value keeps it and prints with `?` in its place, with a warning.
+  Whether a module's result with text that is not UTF-8 fails its task, and whether `from_json` refuses a string that holds a lone surrogate, such as `\udc80`. Off, the text holds `?` for each run of invalid bytes, with a warning. `raw` and `script` are never refused.
 </Option>
 
 <Option name="show_custom_stats" id="defaults-show-custom-stats" default="false" env="ANSIBLE_SHOW_CUSTOM_STATS">

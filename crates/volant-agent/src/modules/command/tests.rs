@@ -586,7 +586,8 @@ fn output_lines_come_back_from_bytes_that_are_and_are_not_text() {
         tx.send(Some(chunk.to_vec())).unwrap();
     }
     tx.send(None).unwrap();
-    let text = spawn::collect_output(&rx, None, &|| false).unwrap();
-    assert_eq!(lines(&text), json!(["a", "\u{fffd}", "last"]));
+    let (text, refused) = spawn::collect_output(&rx, None, &|| false).unwrap();
+    assert_eq!(lines(&text), json!(["a", "?", "last"]));
+    assert!(refused.is_some());
     assert_eq!(lines(""), json!([]));
 }

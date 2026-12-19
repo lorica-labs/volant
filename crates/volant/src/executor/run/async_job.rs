@@ -239,6 +239,10 @@ pub(in crate::executor) async fn poll_job(
                 "the agent answered no status for job {jid}"
             )));
         };
+        // An answer refused for its text is raised, and nothing more is asked of the job.
+        if status.0.contains_key(super::RAISED_KEY) {
+            return Polled::Done(status);
+        }
         // Every answer the agent gives is a parsed one, so a failure ends the wait as the
         // reference's does for a result it could parse.
         if ["finished", "failed", "skipped"]

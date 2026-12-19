@@ -260,14 +260,8 @@ mod imp {
         program: &Path,
         args: &[&str],
     ) -> Result<(i32, String), Stop> {
-        let (rc, stdout) = crate::natives::runtime::run(env, clock, program, args)?
-            .ok_or_else(|| format!("{} could not be started", program.display()))?;
-        if stdout.contains('\u{fffd}') {
-            return Err(
-                format!("{} printed something that is not UTF-8", program.display()).into(),
-            );
-        }
-        Ok((rc, stdout))
+        let ran = crate::natives::runtime::run_utf8(env, clock, program, args)?;
+        Ok(ran.ok_or_else(|| format!("{} could not be started", program.display()))?)
     }
 
     /// `get_best_parsable_locale`: the first of the reference's preferences `locale -a` lists,

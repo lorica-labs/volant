@@ -10,7 +10,7 @@ use std::thread;
 use std::time::Instant;
 
 use serde_json::{Map, Value, json};
-use volant_protocol::TaskResult;
+use volant_protocol::{TaskResult, surrogates::NOT_UTF8};
 
 use super::argv::argv_arg;
 #[cfg(unix)]
@@ -445,14 +445,13 @@ pub(crate) fn execute(
     // All three pipes wait under what is left of the same deadline, and an output pipe no longer
     // than a quiet second (`collect_output`): a descendant that outlived the process it was forked
     // from still holds them, and the reference takes what came before it went quiet, as here.
-    // Only the endings below kill the group,
-    // and the success path is not one of them: a write left blocked there is never unblocked by an
-    // `EPIPE` that nothing sends. The three calls run before the match, and the `else` asks a
-    // fourth time, which is what the latch above is for.
+    // Only the endings below kill the group, and the success path is not one of them: a write left
+    // blocked there is never unblocked by an `EPIPE` that nothing sends. The three calls run before
+    // the match, and the `else` asks a fourth time, which is what the latch above is for.
     //
     // A write the deadline cut short reports the timeout, never a success over a truncated stdin -
     // which is what the reference reports for the same command.
-    let (Some(mut stdout), Some(mut stderr), Some(_)) = (
+    let (Some((mut stdout, refused)), Some((mut stderr, refused_too)), Some(_)) = (
         collect_output(&stdout, deadline, cancelled),
         collect_output(&stderr, deadline, cancelled),
         // Nothing to wait for when the command was given no `stdin:`: its input is `/dev/null`.
@@ -478,6 +477,7 @@ pub(crate) fn execute(
 
     // In the module's order, which a play iterating over the result sees.
     let mut result = Map::new();
+    result.extend((refused.or(refused_too)).map(|why| (NOT_UTF8.into(), json!(why))));
     let (stdout_lines, stderr_lines) = (lines(&stdout), lines(&stderr));
     // Moved in: `json!` would copy each output.
     result.insert("stdout".into(), Value::String(stdout));

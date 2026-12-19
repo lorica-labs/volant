@@ -11,6 +11,7 @@ use std::sync::mpsc;
 use std::time::Instant;
 
 use serde_json::{Map, Value};
+use volant_protocol::{TaskResult, surrogates::NOT_UTF8};
 
 use crate::modules::command::CANCEL_POLL;
 use crate::modules::{Context, Run};
@@ -176,6 +177,26 @@ pub fn run(
         .map(|(rc, stdout, _)| (rc, stdout)))
 }
 
+/// [`run`], for output that reaches the result: one that is not UTF-8 hands back, as `?` stands
+/// in it for bytes the module would keep.
+pub fn run_utf8(
+    env: &BTreeMap<String, String>,
+    clock: Clock,
+    program: &Path,
+    args: &[&str],
+) -> Result<Option<(i32, String)>, Stop> {
+    match started(env, clock, program, args)? {
+        Ok(result) if result.0.contains_key(NOT_UTF8) => {
+            Err(format!("{} printed something that is not UTF-8", program.display()).into())
+        }
+        Ok(result) => {
+            let (rc, stdout, _) = output(&result);
+            Ok(Some((rc, stdout)))
+        }
+        Err(_) => Ok(None),
+    }
+}
+
 /// [`run`], with the standard error as well, and, for a program that could not be started, the
 /// `errno` Python's `OSError` would carry.
 pub fn run_output(
@@ -184,6 +205,27 @@ pub fn run_output(
     program: &Path,
     args: &[&str],
 ) -> Result<Result<(i32, String, String), i32>, Stop> {
+    Ok(started(env, clock, program, args)?.map(|result| output(&result)))
+}
+
+/// The exit code, standard output and standard error of a command that started.
+fn output(result: &TaskResult) -> (i32, String, String) {
+    let text = |key: &str| result.0[key].as_str().unwrap_or_default().to_string();
+    (code(result).unwrap_or(-1), text("stdout"), text("stderr"))
+}
+
+fn code(result: &TaskResult) -> Option<i32> {
+    i32::try_from(result.0["rc"].as_i64()?).ok()
+}
+
+/// The result of the command as the executor gives it, or the `errno` of one that could not be
+/// started.
+fn started(
+    env: &BTreeMap<String, String>,
+    clock: Clock,
+    program: &Path,
+    args: &[&str],
+) -> Result<Result<TaskResult, i32>, Stop> {
     let timeout = match clock.deadline {
         Some(deadline) => Some(
             deadline
@@ -206,18 +248,8 @@ pub fn run_output(
         Run::Cancelled => Err(Stop::Cancelled),
         Run::Done(result) if result.0.contains_key("timedout") => Err(Stop::TimedOut),
         // Only a command that started has a `start`.
-        Run::Done(result) if result.0.contains_key("start") => Ok(Ok((
-            result.0["rc"]
-                .as_i64()
-                .and_then(|rc| i32::try_from(rc).ok())
-                .unwrap_or(-1),
-            result.0["stdout"].as_str().unwrap_or_default().to_string(),
-            result.0["stderr"].as_str().unwrap_or_default().to_string(),
-        ))),
-        Run::Done(result) => Ok(Err(result.0["rc"]
-            .as_i64()
-            .and_then(|rc| i32::try_from(rc).ok())
-            .unwrap_or(1))),
+        Run::Done(result) if result.0.contains_key("start") => Ok(Ok(result)),
+        Run::Done(result) => Ok(Err(code(&result).unwrap_or(1))),
     }
 }
 

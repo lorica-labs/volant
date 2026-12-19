@@ -1,2 +1,2 @@
-# Bytes that are not UTF-8 become text with a `?` for each byte that is not, as ansible-core 2.19.12 prints them.
+# Bytes that are not UTF-8 become text with a `?` for each run of bytes that are not, as ansible-core 2.19.12 prints them.
 args: [-i, inv.ini, play.yml]

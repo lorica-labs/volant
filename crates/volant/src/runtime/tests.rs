@@ -398,15 +398,14 @@ exit {code}
     assert_eq!(resolve::pick(&list(&[&without]), || None), None);
 }
 
-/// Started as `ansible-playbook`, the implicit localhost's Python is the one on the `#!` line of
-/// the next `ansible-playbook` on `PATH`, past Volant's own link; a `#!/usr/bin/env` line or a
-/// missing interpreter gives none.
+/// Started as `ansible-playbook`, the implicit localhost's Python is on the `#!` line of the next
+/// one on `PATH`; `#!/usr/bin/env`, a missing interpreter or a shell's wrapper gives none.
 #[test]
 fn the_playbook_python_is_read_from_the_program_the_link_hides() {
     let tmp = scratch();
     let python = tmp.path().join("python3");
     fs::write(&python, "").unwrap();
-    let dirs = ["links", "venv", "env", "gone"].map(|dir| {
+    let dirs = ["links", "venv", "env", "gone", "wrapper"].map(|dir| {
         fs::create_dir(tmp.path().join(dir)).unwrap();
         tmp.path().join(dir)
     });
@@ -419,6 +418,9 @@ fn the_playbook_python_is_read_from_the_program_the_link_hides() {
     .unwrap();
     fs::write(dirs[2].join("tool"), "#!/usr/bin/env python3\n").unwrap();
     fs::write(dirs[3].join("tool"), "#!/nowhere/python3\n").unwrap();
+    let shell = tmp.path().join("sh");
+    fs::write(&shell, "").unwrap();
+    fs::write(dirs[4].join("tool"), format!("#!{}\n", shell.display())).unwrap();
     let shadowed = |own: &Path, list: &[&PathBuf]| {
         let path = std::env::join_paths(list).unwrap();
         resolve::shadowed("tool".as_ref(), &own.canonicalize().unwrap(), &path)
@@ -427,6 +429,7 @@ fn the_playbook_python_is_read_from_the_program_the_link_hides() {
     assert_eq!(shadowed(&own_link, &[&dirs[0], &dirs[1]]), Some(found));
     assert_eq!(shadowed(&own_link, &[&dirs[0], &dirs[2], &dirs[1]]), None);
     assert_eq!(shadowed(&own_link, &[&dirs[3]]), None);
+    assert_eq!(shadowed(&own_link, &[&dirs[4], &dirs[1]]), None);
     assert_eq!(shadowed(&own_link, &[&dirs[0]]), None);
 }
 

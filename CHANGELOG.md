@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.6](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.5...v0.1.0-beta.6) - 2026-12-26
+
+### Added
+
+- run a collection's playbook by its name ([#2084](https://github.com/lorica-labs/volant/pull/2084))
+
+### Fixed
+
+- take no playbook Python from a shell wrapper's first line ([#2082](https://github.com/lorica-labs/volant/pull/2082))
+- refuse module text that is not UTF-8 as ansible-core does ([#2080](https://github.com/lorica-labs/volant/pull/2080))
+- refuse auto_legacy and vaultid as ansible-core 2.22.1 does ([#2079](https://github.com/lorica-labs/volant/pull/2079))
+- *(command)* order the keys of a command that cannot start ([#2076](https://github.com/lorica-labs/volant/pull/2076))
+- *(bridge)* give action plugins the passwords of their link ([#2075](https://github.com/lorica-labs/volant/pull/2075))
+- judge and register what a task's own result gives ([#2073](https://github.com/lorica-labs/volant/pull/2073))
+- word a false msg and a bad become_exe as ansible-core 2.22.1 ([#2074](https://github.com/lorica-labs/volant/pull/2074))
+
 ## [0.1.0-beta.5](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.4...v0.1.0-beta.5) - 2026-12-19
 
 Volant now follows ansible-core 2.22.1. Until 0.1.0-beta.4 it followed 2.19.12. A playbook that relies on what ansible-core 2.20, 2.21 or 2.22 changed behaves as it does under 2.22.1. The [compatibility page](https://volant.sh/docs/start/compatibility/) lists the known differences.

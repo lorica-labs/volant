@@ -110,6 +110,22 @@ fn a_resolution(#[case] asked: &[(&str, &str)], #[case] want: &[(&str, &str)]) {
     );
 }
 
+/// The name becomes the path an install empties, so one that is a path is refused.
+#[rstest]
+#[case::absolute("acme./etc")]
+#[case::parents("acme.../../x")]
+#[case::no_namespace("acme")]
+fn a_name_that_is_not_a_collection_name_is_refused(#[case] name: &str) {
+    assert!(
+        resolve(
+            &[Request::direct(name, "*")],
+            &mut galaxy(),
+            &Options::default()
+        )
+        .is_err()
+    );
+}
+
 #[test]
 fn pre_releases_count_with_pre() {
     let options = Options {

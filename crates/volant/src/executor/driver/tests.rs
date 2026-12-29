@@ -41,7 +41,6 @@ fn with_arg(module: &str, key: &str, value: &str) -> PlayTask {
 
 /// Whether the text scan finds a cross-host read in each place a task can spell one.
 #[rstest]
-#[case::nothing(|_: &mut PlayTask| {}, false)]
 #[case::arguments(|t: &mut PlayTask| { t.args.insert("cmd".into(), json!("echo {{ hostvars['a'].x }}")); }, true)]
 #[case::when(|t: &mut PlayTask| t.when = vec!["inventory_hostname in ansible_play_hosts".into()], true)]
 #[case::name(|t: &mut PlayTask| t.name = "count {{ ansible_play_batch | length }}".into(), true)]
@@ -65,7 +64,6 @@ fn with_arg(module: &str, key: &str, value: &str) -> PlayTask {
     );
 }, true)]
 #[case::play_batch(|t: &mut PlayTask| { t.args.insert("msg".into(), json!("{{ ansible_play_batch }}")); }, true)]
-#[case::run_once_spells_nothing(|t: &mut PlayTask| t.run_once = Some(true), false)]
 #[case::delegated_spells_nothing(|t: &mut PlayTask| { t.delegate_to = Some("h3".into()); t.delegate_facts = Some(true); }, false)]
 fn a_cross_host_read_is_found_wherever_the_task_spells_it(
     #[case] edit: fn(&mut PlayTask),

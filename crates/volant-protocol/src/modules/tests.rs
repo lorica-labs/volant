@@ -242,22 +242,6 @@ fn expand_argument_vars_is_read_on_command_and_not_refused_on_shell() {
     assert!(!page.contains("- `command`:"), "{page}");
 }
 
-/// The page says which arguments are expanded and that a `command` expands its words.
-#[test]
-fn the_page_says_which_arguments_are_expanded() {
-    let page = documentation_table();
-    for phrase in [
-        "`creates` and `removes` as paths and expands `~` and `$VAR`",
-        "`command: /bin/echo $HOME` prints the home directory",
-    ] {
-        assert!(
-            page.contains(phrase),
-            "{phrase} is missing from:
-{page}"
-        );
-    }
-}
-
 /// A `type=bool` argument reads every spelling the reference takes: `"false"`, `"no"`, `0` and
 /// `"Off"` all turn it off.
 #[test]

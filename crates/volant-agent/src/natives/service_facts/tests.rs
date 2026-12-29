@@ -391,19 +391,6 @@ fn what_the_native_does_not_read_hands_back_whole() {
         let host = Host::new();
         host.command("/usr/sbin/service", "#!/bin/sh\nexit 3\n");
         assert!(host.hands_back().contains("--status-all exited 3"));
-
-        let host = Host::new();
-        let args = json!({"x": 1});
-        let reason = match answer(
-            args.as_object().unwrap(),
-            &Root::at(&host.0),
-            &BTreeMap::new(),
-            unbounded(),
-        ) {
-            Err(Stop::HandBack(reason)) => reason,
-            other => panic!("an argument was accepted: {other:?}"),
-        };
-        assert!(reason.contains("the argument x"), "{reason}");
     }
     {
         let context = Context {

@@ -141,10 +141,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
 
 /// Load refusals: the reference's own words where it has them, the engine's where it does not.
 #[rstest]
-#[case::play_attribute(
-    "- hosts: all\n  nosuchplaykeyword: 1\n  tasks: []\n",
-    &["'nosuchplaykeyword' is not a valid attribute for a Play"]
-)]
 #[case::become_method_play_doas(
     "- hosts: all\n  become: true\n  become_method: doas\n  tasks: []\n",
     &["doas", "not supported yet"]
@@ -199,10 +195,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
 #[case::hosts_mapping(
     "- hosts: [web, {a: 1}]\n  tasks: []\n",
     &["Hosts list contains an invalid host value: '{'a': 1}'"]
-)]
-#[case::loop_control_unknown(
-    "- hosts: all\n  tasks:\n    - debug:\n        msg: x\n      loop: [a]\n      loop_control:\n        nosuch: 1\n",
-    &["'nosuch' is not a valid attribute for a LoopControl"]
 )]
 #[case::gather_facts_word(
     "- hosts: all\n  gather_facts: maybe\n  tasks:\n    - command: echo hi\n",

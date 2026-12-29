@@ -1,0 +1,7 @@
+- hosts: localhost
+  gather_facts: false
+  roles: [r]
+  post_tasks:
+    - debug: msg=notify
+      changed_when: true
+      notify: "r : topic"

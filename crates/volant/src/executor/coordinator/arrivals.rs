@@ -5,7 +5,7 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::compile::{Compiled, Grafted, Section, Step};
+use crate::compile::{Compiled, Grafted, Section, Step, StepKind};
 use crate::executor::include::IncludeGroup;
 use crate::render::Renderer;
 use crate::roles::RoleKind;
@@ -176,8 +176,8 @@ pub(super) fn arrivals(
 // when that instance does not allow duplicates. A role whose tasks all skipped, or that the host
 // could not be reached for, runs again at its next instance.
 
-/// The role identities each host has completed.
-pub(in crate::executor) type Completed = Arc<HashMap<String, HashSet<String>>>;
+/// The role identities each host has completed, and the instance it completed each with.
+pub(in crate::executor) type Completed = Arc<HashMap<String, HashMap<String, usize>>>;
 
 #[derive(Default)]
 pub(in crate::executor) struct Completion {
@@ -228,10 +228,10 @@ impl Completion {
     /// has completed that role.
     pub(super) fn task_done(&mut self, host: &str, index: usize, compiled: &Compiled) {
         self.read(compiled);
-        let Some(id) = self
+        let Some((role, id)) = self
             .ends
             .get(&index)
-            .and_then(|r| self.roles.get(*r)?.0.as_ref())
+            .and_then(|r| Some((*r, self.roles.get(*r)?.0.as_ref()?)))
         else {
             return;
         };
@@ -239,7 +239,9 @@ impl Completion {
             return;
         }
         let mut done = (*self.done).clone();
-        done.entry(host.to_string()).or_default().insert(id.clone());
+        done.entry(host.to_string())
+            .or_default()
+            .insert(id.clone(), role);
         self.done = Arc::new(done);
     }
 
@@ -249,16 +251,20 @@ impl Completion {
     }
 
     pub(super) fn completed(&self, host: &str, id: &str) -> bool {
-        self.done.get(host).is_some_and(|done| done.contains(id))
+        self.done
+            .get(host)
+            .is_some_and(|done| done.contains_key(id))
     }
 
     /// Whether `host` leaves `step` out, for the election of a `run_once` runner.
     pub(super) fn skips(&self, step: &Step, host: &str) -> bool {
-        step.role
-            .and_then(|r| self.roles.get(r))
-            .is_some_and(|(id, unique)| {
-                *unique && id.as_ref().is_some_and(|id| self.completed(host, id))
+        step.role.is_some_and(|role| {
+            self.roles.get(role).is_some_and(|(id, unique)| {
+                *unique
+                    && !matches!(step.kind, StepKind::Handler(_))
+                    && left_out(&self.done, host, id.as_ref(), role)
             })
+        })
     }
 
     fn read(&mut self, compiled: &Compiled) {
@@ -283,6 +289,14 @@ impl Completion {
             .map(|role| (role.dedup.clone(), role.unique))
             .collect();
     }
+}
+
+/// Whether `host` completed the identity `id` with another instance than `role`. An instance never
+/// leaves out its own steps: the host is past its last step before the tasks an `include_tasks`
+/// standing there brings in are run.
+pub(super) fn left_out(done: &Completed, host: &str, id: Option<&String>, role: usize) -> bool {
+    id.and_then(|id| done.get(host)?.get(id))
+        .is_some_and(|by| *by != role)
 }
 
 /// The identity a host completes by running `step`, if `step` belongs to a role.

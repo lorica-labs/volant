@@ -479,21 +479,17 @@ pub(super) fn shared<'a>(
 }
 
 /// Whether `host` leaves `step` out: its role instance does not allow duplicates, and the host
-/// has completed an instance with the same identity.
+/// has completed another instance with the same identity. A handler is never left out.
 pub(in crate::executor) fn already_ran(
     compiled: &Compiled,
     step: &crate::compile::Step,
     host: &str,
     progress: &Progress,
 ) -> bool {
-    let Some(role) = step.role.and_then(|r| compiled.roles.get(r)) else {
+    let Some((index, role)) = step.role.and_then(|r| Some((r, compiled.roles.get(r)?))) else {
         return false;
     };
     role.unique
-        && role.dedup.as_ref().is_some_and(|id| {
-            progress
-                .completed_roles
-                .get(host)
-                .is_some_and(|done| done.contains(id))
-        })
+        && !matches!(step.kind, crate::compile::StepKind::Handler(_))
+        && super::arrivals::left_out(&progress.completed_roles, host, role.dedup.as_ref(), index)
 }

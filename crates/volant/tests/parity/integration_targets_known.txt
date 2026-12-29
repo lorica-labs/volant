@@ -9,6 +9,7 @@ ansible-vault  #2114
 callback_default  #2120
 config  #2094
 copy  #2119
+data_tagging_controller  #2126
 debugger  #2101
 expect  #2102
 filter_core  #2105

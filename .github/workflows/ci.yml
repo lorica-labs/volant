@@ -895,14 +895,24 @@ jobs:
       fail-fast: false
       # The runner has docker, podman and buildah, and chroot needs nothing: their tests share one
       # job and one build. kind and LXD each take a job of their own to set up.
+      #
+      # `sources` names the release tags of `collections` and of what they depend on, for when
+      # Galaxy is down.
       matrix:
         include:
           - runtimes: docker podman buildah chroot
             collections: community.docker==4.8.5 containers.podman==1.18.0 community.general==11.4.2
+            sources: >-
+              git+https://github.com/ansible-collections/community.docker.git,4.8.5
+              git+https://github.com/ansible-collections/community.library_inventory_filtering.git,1.1.5
+              git+https://github.com/containers/ansible-podman-collections.git,1.18.0
+              git+https://github.com/ansible-collections/community.general.git,11.4.2
           - runtimes: kubectl
             collections: kubernetes.core==6.2.0
+            sources: git+https://github.com/ansible-collections/kubernetes.core.git,6.2.0
           - runtimes: lxd
             collections: community.general==11.4.2
+            sources: git+https://github.com/ansible-collections/community.general.git,11.4.2
     env:
       # Each image pinned by the digest of its index, so every architecture gets the same one.
       ALPINE: docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
@@ -922,9 +932,16 @@ jobs:
       # An artifact keeps no file modes, so the agents are made executable again; the archive
       # keeps its own.
       - run: chmod +x target/agents/* target/agents-debug/* target/test-natives/*
+      - id: collections
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .collections
+          key: container-collections-${{ matrix.collections }}
       - name: Install the controller Python and the plugins' collections
         env:
+          CACHED: ${{ steps.collections.outputs.cache-hit }}
           COLLECTIONS: ${{ matrix.collections }}
+          SOURCES: ${{ matrix.sources }}
         run: |
           set -euo pipefail
           # ansible-core 2.22 needs Python 3.13 or later.
@@ -933,14 +950,12 @@ jobs:
           # with ansible-playbook's output fail on that line: stay on the release before it.
           .venv/bin/python -m pip install ansible-core==2.22.1 cryptography==50.0.2
           read -ra collections <<<"$COLLECTIONS"
-          # With its response cache, ansible-galaxy cannot retry a request Galaxy refused: it reads
-          # back the empty entry the first try left, and stops on `KeyError: 'results'`.
-          for attempt in 1 2 3; do
-            .venv/bin/ansible-galaxy collection install --no-cache -p "$PWD/.collections" "${collections[@]}" && break
-            [ "$attempt" -lt 3 ] || exit 1
-            echo "::warning::Galaxy failed; trying again"
-            sleep 15
-          done
+          read -ra sources <<<"$SOURCES"
+          if [ "$CACHED" != true ] &&
+            ! .venv/bin/ansible-galaxy collection install -p "$PWD/.collections" "${collections[@]}"; then
+            echo "::warning::Galaxy failed; installing the pinned collections from their release tags"
+            .venv/bin/ansible-galaxy collection install --force --no-deps -p "$PWD/.collections" "${sources[@]}"
+          fi
           echo "VOLANT_PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
           echo "ANSIBLE_COLLECTIONS_PATH=$PWD/.collections" >> "$GITHUB_ENV"
       - name: Point the tests at the pinned images

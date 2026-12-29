@@ -51,8 +51,8 @@ yaml-corpus:
     pin="$(cat crates/volant/tests/parity/ANSIBLE_PACKAGE)"
     dir="target/parity/ansible-$pin"
     [ -d "$dir/ansible_collections" ] || uv pip install --python "$py" --target "$dir" --no-deps "ansible==$pin"
-    cargo build --release -p volant --example yaml_dump
-    "$py" crates/volant/tests/parity/yaml_corpus.py target/yaml-corpus target/release/examples/yaml_dump "$dir"
+    cargo build --profile quick -p volant --example yaml_dump
+    "$py" crates/volant/tests/parity/yaml_corpus.py target/yaml-corpus target/quick/examples/yaml_dump "$dir"
 
 # Run ansible-core's integration targets, from its source at the tag of the reference
 # ansible-core, under the reference and under Volant, and print one line per target. The targets
@@ -67,8 +67,8 @@ integration-targets *args: _integration-image
     tag="v$("$py" -c 'import ansible.release; print(ansible.release.__version__)')"
     src="target/integration/ansible-$tag"
     [ -d "$src/test/integration" ] || git clone -q --depth 1 --branch "$tag" https://github.com/ansible/ansible "$src"
-    cargo build --release -p volant -p volant-agent
-    "$py" crates/volant/tests/parity/integration_targets.py "$src" target/integration/work target/release/volant crates/volant/tests/parity/integration_targets_known.txt {{args}}
+    cargo build --profile quick -p volant -p volant-agent
+    "$py" crates/volant/tests/parity/integration_targets.py "$src" target/integration/work target/quick/volant crates/volant/tests/parity/integration_targets_known.txt {{args}}
 
 # Build the image `integration-targets` runs containers from, only when its Containerfile changed:
 # the sha256 of the file is the image's `volant.integration.sha` label.

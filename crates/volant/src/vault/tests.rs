@@ -213,6 +213,37 @@ mod files {
         );
     }
 
+    #[rstest]
+    #[case::found("kr-client.sh", "dev", Ok("pw-dev"))]
+    #[case::unknown(
+        "kr-client.sh",
+        "gone",
+        Err("did not find a secret for vault-id=gone: b'no gone\\n'")
+    )]
+    #[case::failed(
+        "kr-client",
+        "broken",
+        Err("returned non-zero (3) when getting secret for vault-id=broken: b''")
+    )]
+    fn a_client_script_gets_the_vault_id(
+        #[case] name: &str,
+        #[case] id: &str,
+        #[case] want: Result<&str, &str>,
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        let body = b"#!/bin/sh\n[ $1 = --vault-id ] || exit 9\ncase $2 in dev) echo pw-$2;; \
+            gone) echo no $2 >&2; exit 2;; *) exit 3;; esac\n";
+        let script = write(dir.path(), name, body, 0o700);
+        let got = load(&request(&script, id)).map_err(|e| e.message);
+        match want {
+            Ok(secret) => assert_eq!(got.unwrap().first(), Some(secret.as_bytes())),
+            Err(why) => assert_eq!(
+                got.unwrap_err(),
+                format!("Vault password client script {} {why}", script.display())
+            ),
+        }
+    }
+
     #[test]
     fn missing_directory_and_empty_files_are_refused() {
         let dir = tempfile::tempdir().unwrap();

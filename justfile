@@ -171,6 +171,10 @@ test-touched base="origin/main":
                 # A crate with tests/integration.rs holds its test files as modules of that one binary.
                 if (name != "integration" && system("test -f crates/" c "/tests/integration.rs") == 0) print "(package(" c ") & binary(integration) & test(/^" name "::/))"
                 else print "(package(" c ") & binary(" name "))"
+            } else if (rest ~ /^tests\/scenarios\/[^\/]+\//) {
+                # A scenario has two readers: its own case in `reference`, and the replay of the recorded ones.
+                name = $5; gsub(/[^A-Za-z0-9]/, "_", name)
+                print "(package(" c ") & (test(/_tests_scenarios_" name "_case_yml$/) | test(/^shadow_golden::/)))"
             } else if (rest ~ /^tests\//) {
                 print "(package(" c ") & kind(test))"
             }

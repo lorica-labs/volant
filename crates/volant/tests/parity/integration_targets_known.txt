@@ -4,7 +4,7 @@
 ansiballz_python  #2095
 ansible-galaxy-collection-cli  #2098
 ansible-inventory  #2096
-ansible-pull  #2117
+ansible-pull  #2127
 ansible-vault  #2114
 callback_default  #2120
 config  #2094
@@ -13,7 +13,7 @@ data_tagging_controller  #2126
 debugger  #2101
 expect  #2102
 filter_core  #2105
-handlers  #2118
+handlers  #2128
 inventory  #2121
 inventory_toml  #2107
 lineinfile  #2111

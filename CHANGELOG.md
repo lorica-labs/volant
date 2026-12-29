@@ -8,19 +8,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.1.0-beta.6](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.5...v0.1.0-beta.6) - 2026-12-29
 
+This release fixes differences with ansible-core 2.22.1 that were left in 0.1.0-beta.5.
+
+### Breaking changes
+
+- A task fails when its module returns text that is not UTF-8, such as a command that prints Latin-1, as under ansible-core. `failed_when: false` does not rescue it. Set `ANSIBLE_MODULE_STRICT_UTF8_RESPONSE=false` to let the task pass: each run of invalid bytes then reads `?` ([#2080](https://github.com/lorica-labs/volant/pull/2080))
+- `auto_legacy` and `auto_legacy_silent` are read as the path of an interpreter, so a task that runs in Python fails with `The module interpreter 'auto_legacy' was not found.` Use `auto` or `auto_silent` ([#2079](https://github.com/lorica-labs/volant/pull/2079))
+- The `vault` and `unvault` filters refuse `vaultid`, and any other keyword they do not take. Use `vault_id` ([#2079](https://github.com/lorica-labs/volant/pull/2079))
+
 ### Added
 
-- run a collection's playbook by its name ([#2084](https://github.com/lorica-labs/volant/pull/2084))
+- run a collection's playbook by its name, as in `volant playbook acme.demo.site` or `import_playbook: acme.demo.site`. It comes before a local file of the same name ([#2084](https://github.com/lorica-labs/volant/pull/2084))
 
 ### Fixed
 
-- take no playbook Python from a shell wrapper's first line ([#2082](https://github.com/lorica-labs/volant/pull/2082))
-- refuse module text that is not UTF-8 as ansible-core does ([#2080](https://github.com/lorica-labs/volant/pull/2080))
-- refuse auto_legacy and vaultid as ansible-core 2.22.1 does ([#2079](https://github.com/lorica-labs/volant/pull/2079))
-- *(command)* order the keys of a command that cannot start ([#2076](https://github.com/lorica-labs/volant/pull/2076))
-- *(bridge)* give action plugins the passwords of their link ([#2075](https://github.com/lorica-labs/volant/pull/2075))
-- judge and register what a task's own result gives ([#2073](https://github.com/lorica-labs/volant/pull/2073))
-- word a false msg and a bad become_exe as ansible-core 2.22.1 ([#2074](https://github.com/lorica-labs/volant/pull/2074))
+- give action plugins the password of `-k`, `-K`, their password files or the host's variables when they ask for the connection or become password. They got `None` ([#2075](https://github.com/lorica-labs/volant/pull/2075))
+- let `changed_when`, `failed_when`, `until` and `break_when` read the variables that the task's own action plugin set with `register_host_variables`. Volant could say `ok` where ansible-core says `changed` ([#2073](https://github.com/lorica-labs/volant/pull/2073))
+- list in a registered result the deprecation of a fact read as `ansible_<name>`, of `vars` and of `play_hosts`, and print the warning from every condition and from `assert` ([#2073](https://github.com/lorica-labs/volant/pull/2073))
+- say `Unknown error.` when a failed task's `msg` is false, zero, empty or null ([#2074](https://github.com/lorica-labs/volant/pull/2074))
+- show the shell's own message when a `become_exe` does not exist or cannot run over a local connection ([#2074](https://github.com/lorica-labs/volant/pull/2074))
+- list the keys of a `command` result in ansible-core's order when the program cannot start or `chdir` cannot be entered ([#2076](https://github.com/lorica-labs/volant/pull/2076))
+- leave the arguments of a refused `vault`, `unvault`, `register_secret` or `mask_secrets` call out of the masked secrets. Their text became `$REDACTED$` in the rest of the output ([#2079](https://github.com/lorica-labs/volant/pull/2079))
+- look in the playbook's collection first for the short names of modules and roles, when the playbook is inside an installed collection ([#2084](https://github.com/lorica-labs/volant/pull/2084))
+- run local Python modules when a shell wrapper named `ansible-playbook` comes first on `PATH`. They failed with `/bin/sh could not start a python server` ([#2082](https://github.com/lorica-labs/volant/pull/2082))
 
 ## [0.1.0-beta.5](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.4...v0.1.0-beta.5) - 2026-12-19
 

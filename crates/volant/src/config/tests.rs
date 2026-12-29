@@ -570,6 +570,11 @@ fn volant_runtime_in_the_environment_sets_the_mode() {
 #[case::link_in_a_plain_directory(0o755, "link", "none", true, true, "cwd", false)]
 #[case::env_file_wins_and_is_quiet(0o777, "file", "file", true, true, "env", false)]
 #[case::env_file_in_a_plain_directory(0o755, "file", "file", true, true, "env", false)]
+#[case::env_directory(0o755, "file", "directory", true, true, "directory", false)]
+#[case::env_empty(0o755, "file", "empty", true, true, "cwd", false)]
+#[case::env_empty_reads_a_writable_directory(0o777, "file", "empty", true, true, "cwd", false)]
+#[case::env_without_a_file(0o755, "file", "gone", true, true, "cwd", false)]
+#[case::env_without_a_file_warns(0o777, "file", "gone", true, true, "home", true)]
 fn the_working_directory_is_a_source_unless_world_writable(
     #[case] mode: u32,
     #[case] in_cwd: &str,
@@ -590,6 +595,7 @@ fn the_working_directory_is_a_source_unless_world_writable(
     let system = root.path().join("system.cfg");
     let env_file = other.join("env.cfg");
     std::fs::write(&env_file, "").unwrap();
+    std::fs::write(other.join("ansible.cfg"), "").unwrap();
     match in_cwd {
         "file" => std::fs::write(cwd.join("ansible.cfg"), "").unwrap(),
         "link" => std::os::unix::fs::symlink(&env_file, cwd.join("ansible.cfg")).unwrap(),
@@ -606,6 +612,9 @@ fn the_working_directory_is_a_source_unless_world_writable(
     }
     let explicit = match explicit {
         "file" => Some(env_file.clone()),
+        "directory" => Some(other.clone()),
+        "empty" => Some(PathBuf::new()),
+        "gone" => Some(other.join("gone")),
         _ => None,
     };
     std::fs::set_permissions(&cwd, std::fs::Permissions::from_mode(mode)).unwrap();
@@ -621,6 +630,7 @@ fn the_working_directory_is_a_source_unless_world_writable(
         "home" => Some(home.join(".ansible.cfg")),
         "system" => Some(system),
         "env" => Some(env_file),
+        "directory" => Some(other.join("ansible.cfg")),
         _ => None,
     };
     assert_eq!(found.path, expected, "the file read");

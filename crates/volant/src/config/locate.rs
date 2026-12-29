@@ -51,9 +51,10 @@ pub(super) fn current() -> Located {
 
 /// `explicit` (`ANSIBLE_CONFIG`), then `cwd/ansible.cfg`, `home/.ansible.cfg` and `system`.
 ///
-/// A set `ANSIBLE_CONFIG` ends the search, whether or not it names a file. `cwd` is skipped
-/// when its mode has the world-writable bit; a working directory that cannot be read is
-/// skipped too, without a warning.
+/// `ANSIBLE_CONFIG` may name a directory, whose `ansible.cfg` is read; an empty one names `cwd`.
+/// One that leads to no file leaves the search to the others. `cwd` is skipped when its mode has
+/// the world-writable bit; a working directory that cannot be read is skipped too, without a
+/// warning.
 pub(super) fn find(
     explicit: Option<&OsStr>,
     cwd: &Path,
@@ -64,12 +65,23 @@ pub(super) fn find(
     let world_writable = is_world_writable(cwd);
     let skipped = world_writable && in_cwd.exists();
     if let Some(explicit) = explicit {
-        let path = PathBuf::from(explicit);
-        let used = path.is_file();
-        return Located {
-            path: used.then_some(path),
-            skipped: skipped && !used,
+        let path = explicit
+            .to_str()
+            .and_then(crate::dirs::expand_tilde)
+            .unwrap_or_else(|| PathBuf::from(explicit));
+        let named = if path.as_os_str().is_empty() {
+            cwd.join("ansible.cfg")
+        } else if cwd.join(&path).is_dir() {
+            path.join("ansible.cfg")
+        } else {
+            path
         };
+        if cwd.join(&named).is_file() {
+            return Located {
+                path: Some(named),
+                skipped: false,
+            };
+        }
     }
     let mut candidates = Vec::new();
     if !world_writable {

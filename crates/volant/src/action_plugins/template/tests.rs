@@ -8,7 +8,7 @@ use crate::value::json;
 use super::*;
 use crate::action_plugins::{Step, Sub};
 use crate::config::HostNamedPaths;
-use crate::testing::{scratch, write};
+use crate::testing::{scratch, with_context, write};
 
 struct Scratch(tempfile::TempDir);
 
@@ -92,37 +92,12 @@ fn start_mode(
     item_vars: &HostVars,
 ) -> Box<dyn Plugin> {
     let args = map(args);
-    let running = HostVars::default();
-    let templar = crate::template::Templar::new(dir.to_path_buf());
-    let origin = crate::compile::Origin {
-        file_dir: dir.to_path_buf(),
-        ..crate::compile::Origin::default()
-    };
-    let mut warnings = Vec::new();
-    start(Context {
-        link: &crate::action_plugins::LinkFacts::default(),
-        args: &args,
-        args_untrusted: untrusted,
-        running_vars: &running,
-        delegated: false,
-        escalated: false,
-        local: false,
-        item_vars,
-        templar: &templar,
-        origin: &origin,
-        playbook_dir: dir,
-        host_named_paths: mode,
-        host_named_dest_dirs: None,
-        warnings: &mut warnings,
-
-        environment: None,
-        timeout: None,
-        check_mode: false,
-        diff: false,
-        no_log: false,
-        async_val: 0,
-        action: "probe",
-        module_defaults: &[],
+    with_context(&args, untrusted, dir, |cx| {
+        start(Context {
+            item_vars,
+            host_named_paths: mode,
+            ..cx
+        })
     })
 }
 

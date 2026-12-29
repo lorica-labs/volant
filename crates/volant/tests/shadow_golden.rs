@@ -4,6 +4,8 @@
 //! second parity check, through the replay this time.
 #![cfg(unix)]
 
+#[path = "common/fixture_copy.rs"]
+mod fixture_copy;
 #[path = "common/process.rs"]
 mod process;
 
@@ -14,19 +16,6 @@ use std::time::Duration;
 /// Scenarios the replay cannot answer yet, left out of `just golden shadow`, with the issue that
 /// will bring them in.
 const NOT_YET: &[(&str, &str)] = &[];
-
-fn copy(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).expect("mkdir");
-    for entry in std::fs::read_dir(from).expect("read the scenario") {
-        let entry = entry.expect("entry");
-        let target = to.join(entry.file_name());
-        if entry.file_type().expect("type").is_dir() {
-            copy(&entry.path(), &target);
-        } else {
-            std::fs::copy(entry.path(), target).expect("copy");
-        }
-    }
-}
 
 #[test]
 fn every_recorded_scenario_replays_with_no_divergence() {
@@ -50,7 +39,7 @@ fn every_recorded_scenario_replays_with_no_divergence() {
         );
         let dir = tempfile::tempdir().expect("temp dir");
         let copied = dir.path().join(name);
-        copy(&tests.join("scenarios").join(name), &copied);
+        fixture_copy::copy_dir(&tests.join("scenarios").join(name), &copied);
         let mut command = Command::new(env!("CARGO_BIN_EXE_volant"));
         command
             .args(["shadow", "replay", "--json", "--ledger"])

@@ -3,6 +3,8 @@
 //! `record` callback writes the run it sees without changing it.
 #![cfg(unix)]
 
+#[path = "common/fixture_copy.rs"]
+mod fixture_copy;
 #[path = "common/process.rs"]
 mod process;
 #[path = "common/python.rs"]
@@ -44,24 +46,11 @@ fn run(command: &mut Command) -> Output {
 /// The sample play, copied into a scratch directory.
 fn sample() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp dir");
-    copy(
+    fixture_copy::copy_dir(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/compat"),
         dir.path(),
     );
     dir
-}
-
-fn copy(from: &Path, to: &Path) {
-    for entry in std::fs::read_dir(from).expect("read the sample") {
-        let entry = entry.expect("entry");
-        let target = to.join(entry.file_name());
-        if entry.file_type().expect("type").is_dir() {
-            std::fs::create_dir_all(&target).expect("mkdir");
-            copy(&entry.path(), &target);
-        } else {
-            std::fs::copy(entry.path(), target).expect("copy");
-        }
-    }
 }
 
 /// The sample play in `dir`, with the collection of the repository, recorded to `record` or run

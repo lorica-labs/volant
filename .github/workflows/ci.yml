@@ -57,8 +57,8 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      # Only a run of this workflow, on a branch of this repository, that passed as a whole counts.
-      # When the lookup fails, the jobs run.
+      # Only a run of this workflow, on a branch of this repository, whose `ci` job passed counts. When
+      # the lookup fails, the jobs run.
       - id: tested
         if: github.event_name == 'merge_group'
         env:
@@ -70,8 +70,10 @@ jobs:
             --jq '.artifacts[].workflow_run | select(.head_repository_id == .repository_id) | .id') || runs=
           for run in $runs; do
             passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
-              --jq '.path == ".github/workflows/ci.yml" and .event == "pull_request" and .conclusion == "success"') || passed=
-            if [ "$passed" = true ]; then
+              --jq '.path == ".github/workflows/ci.yml" and .event == "pull_request"') &&
+              passed="$passed $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                --jq 'any(.jobs[]; .name == "ci" and .conclusion == "success")')" || passed=
+            if [ "$passed" = "true true" ]; then
               echo "::notice::Run $run tested this tree on this base."
               echo tested=true >> "$GITHUB_OUTPUT"
               break

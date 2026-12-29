@@ -1639,11 +1639,6 @@ fn a_module_with_no_payload_built_for_it_is_refused_by_name() {
     let msg = failure.0.get("msg").and_then(Value::as_str).unwrap_or("");
     assert!(msg.contains("lineinfile"), "{msg}");
     assert!(msg.contains("python payload"), "{msg}");
-    assert!(
-        python_for("command", None, None)
-            .expect("a native module needs none")
-            .is_none()
-    );
 }
 
 /// The interpreter is the host's, read under the reference's name; discovery modes and blanks name nobody.

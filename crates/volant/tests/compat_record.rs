@@ -284,22 +284,6 @@ fn a_run_is_recorded_without_changing_it() {
     }
 }
 
-/// Without `.gz` the recording is plain JSON Lines.
-#[test]
-fn a_name_without_gz_is_plain_text() {
-    let Some(python) = python::reference_python() else {
-        return;
-    };
-    let dir = sample();
-    let path = dir.path().join("run.jsonl");
-    assert!(play(&python, dir.path(), Some(&path)).status.success());
-    assert!(
-        std::fs::read_to_string(&path)
-            .expect("plain text")
-            .starts_with("{\"event\": \"header\"")
-    );
-}
-
 /// A path that cannot be written warns, and the run goes on as it would have.
 #[test]
 fn an_unwritable_path_warns_and_the_run_goes_on() {

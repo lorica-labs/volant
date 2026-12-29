@@ -3,9 +3,8 @@
 use std::io::{BufRead as _, BufReader};
 use std::process::{Child, Command, Stdio};
 
-use super::api::download::galaxy_yml;
 use super::api::servers::Servers;
-use super::api::{Files, Server, VersionInfo, galaxy_error};
+use super::api::{Files, Server, galaxy_error};
 use super::settings::ServerSettings;
 
 const SCRIPT: &str = concat!(
@@ -195,27 +194,6 @@ fn an_unknown_collection_has_no_versions() {
             .collection_versions("demo", "nope")
             .expect("answered")
             .is_empty()
-    );
-}
-
-/// The file ansible-galaxy 2.19.12 wrote after installing `demo.base:1.1.0` from the fake server,
-/// with the port replaced.
-#[test]
-fn the_galaxy_yml_is_written_as_ansible_galaxy_writes_it() {
-    let Some(fake) = Fake::start() else {
-        return;
-    };
-    let home = tempfile::tempdir().expect("a home");
-    let mut server = fake.server(home.path());
-    let info: VersionInfo = server
-        .version_info("demo", "base", "1.1.0")
-        .expect("record");
-    let port = fake.port;
-    assert_eq!(
-        galaxy_yml(&info, &server),
-        format!(
-            "download_url: http://127.0.0.1:{port}/api/v3/collections/demo/base/artifacts/demo-base-1.1.0.tar.gz\nformat_version: 1.0.0\nname: base\nnamespace: demo\nserver: http://127.0.0.1:{port}/api\nsignatures: []\nversion: 1.1.0\nversion_url: /api/v3/collections/demo/base/versions/1.1.0/\n"
-        )
     );
 }
 

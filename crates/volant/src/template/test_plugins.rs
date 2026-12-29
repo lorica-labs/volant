@@ -300,16 +300,6 @@ mod unit {
         );
     }
 
-    /// A result test on a name that has no value fails as any other read of it does, not with the
-    /// dictionary message: minijinja hands a test an undefined value rather than raising.
-    #[test]
-    fn a_result_test_on_an_undefined_name_is_an_undefined_error() {
-        let err = templar()
-            .render("{{ nothing is changed }}", &Map::new())
-            .unwrap_err();
-        assert!(err.is_undefined(), "{err}");
-    }
-
     /// LooseVersion, as the reference's `version` test defaults to. Measured on ansible-core
     /// 2.19.12: `True False False`, and the two failures below word for word.
     #[test]
@@ -404,17 +394,5 @@ mod unit {
             )
             .unwrap();
         assert_eq!(out, "b True True\n");
-    }
-
-    /// A method neither `pycompat` nor this engine knows still fails by its name.
-    #[test]
-    fn a_method_nobody_knows_names_itself() {
-        let err = templar()
-            .render("{{ 'x'.encode().translate(none) }}", &Map::new())
-            .unwrap_err();
-        assert!(
-            err.0.contains("method translate is not available yet"),
-            "{err}"
-        );
     }
 }

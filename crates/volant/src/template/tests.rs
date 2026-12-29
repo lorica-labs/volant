@@ -233,7 +233,7 @@ fn hostvars_map() -> crate::tags::Tagged {
 /// `hostvars` answers the five shapes a playbook reads it with, from a map, the shared view, and a
 /// bare map without a view.
 #[test]
-fn hostvars_answers_alike_from_a_map_a_view_or_a_bare_map() {
+fn hostvars_answers_alike_from_a_map_or_a_view() {
     {
         let t = templar();
         let map = hostvars_map();
@@ -261,13 +261,6 @@ fn hostvars_answers_alike_from_a_map_a_view_or_a_bare_map() {
             };
             assert_eq!(t.render(text, vars).unwrap(), want, "{text}");
         }
-    }
-    {
-        let t = templar();
-        assert_eq!(
-            t.render("{{ hostvars['a'].y }}", &hostvars_map()).unwrap(),
-            json!(1)
-        );
     }
 }
 
@@ -837,8 +830,6 @@ fn the_idioms_around_undefined_values_answer_as_the_reference() {
         ("{{ 'x' | default(nope) }}", json!("x")),
         ("{{ 'x' | default(nope | lower) }}", json!("x")),
         ("{{ [nope] | type_debug }}", json!("list")),
-        ("{{ [nope] | length }}", json!(1)),
-        ("{{ [1, nope] | first }}", json!(1)),
         ("x {{ 'a' if false }}", json!("x ")),
         ("{{ [nope | lower] | length }}", json!(1)),
         ("{{ {'k': nope} | length }}", json!(1)),

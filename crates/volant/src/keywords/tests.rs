@@ -1,29 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::*;
 
-/// Sorted and free of duplicates, so a missing keyword is easy to spot and the lookups above
-/// cannot be shadowed by a second row.
-#[test]
-fn the_tables_are_sorted_and_free_of_duplicates() {
-    for table in [
-        TASK_KEYWORDS,
-        PLAY_KEYWORDS,
-        LOOP_CONTROL_KEYWORDS,
-        BLOCK_KEYWORDS,
-        HANDLER_KEYWORDS,
-    ] {
-        let names: Vec<&str> = table.iter().map(|k| k.name).collect();
-        let mut sorted = names.clone();
-        sorted.sort_unstable();
-        sorted.dedup();
-        assert_eq!(names, sorted);
-    }
-    let mut sections = BLOCK_SECTIONS.to_vec();
-    sections.sort_unstable();
-    sections.dedup();
-    assert_eq!(BLOCK_SECTIONS, sections.as_slice());
-}
-
 /// The keyword tables are ansible-core 2.19.12's own `fattributes` lists, less two internal
 /// spellings and plus the keys it resolves first.
 #[test]
@@ -225,6 +202,10 @@ fn the_block_sections_are_block_keywords_and_not_task_keywords() {
         assert!(task_keyword(section).is_none(), "{section}");
         assert!(block_keyword(section).is_some(), "{section}");
     }
+    let mut sections = BLOCK_SECTIONS.to_vec();
+    sections.sort_unstable();
+    sections.dedup();
+    assert_eq!(BLOCK_SECTIONS, sections.as_slice());
 }
 
 /// `run_once` is the only keyword any table declares a barrier.

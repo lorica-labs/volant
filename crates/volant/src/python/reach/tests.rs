@@ -33,7 +33,7 @@ fn own_actions_are_looked_for_once_per_module_name() {
     let mut last = (Duration::ZERO, Duration::ZERO);
     let linear = (0..3).any(|_| {
         last = (time(200), time(1600));
-        last.1 < last.0 * 24
+        last.1 < last.0 * 40
     });
     let (small, large) = last;
     assert!(

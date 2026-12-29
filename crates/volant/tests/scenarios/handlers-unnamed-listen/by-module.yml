@@ -1,0 +1,9 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - command: echo hi
+      notify: debug
+  handlers:
+    - debug:
+        msg: never
+      listen: restart

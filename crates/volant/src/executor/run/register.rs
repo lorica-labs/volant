@@ -194,6 +194,10 @@ pub(in crate::executor) fn notified_handlers(
         .handlers
         .iter()
         .map(|h| {
+            // A handler written without a name answers to its topics alone.
+            if !h.task.named {
+                return None;
+            }
             let name = &h.task.name;
             if !Templar::is_template(name) {
                 return Some(name.clone());

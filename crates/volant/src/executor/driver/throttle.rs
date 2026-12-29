@@ -30,9 +30,9 @@ impl Turn {
 }
 
 /// A turn at `gate`, waiting for one to be given back.
-#[cfg(test)]
 pub(super) async fn wait_for_turn(gate: &Arc<Gate>, limit: usize) -> Turn {
     loop {
+        // Registered before the count is read, so a turn given back in between is not missed.
         let freed = gate.freed.notified();
         tokio::pin!(freed);
         freed.as_mut().enable();
@@ -187,15 +187,8 @@ impl Driver<'_> {
             if self.stopped() {
                 return None;
             }
-            // Registered before the count is read, so a turn given back in between is not missed.
-            let freed = gate.freed.notified();
-            tokio::pin!(freed);
-            freed.as_mut().enable();
-            if let Some(turn) = Turn::take(&gate, limit) {
-                return Some(Some(turn));
-            }
             tokio::select! {
-                () = freed => {}
+                biased;
                 res = self.stop.changed(), if !self.stop_broken => {
                     if res.is_err() {
                         self.stop_broken = true;
@@ -203,6 +196,7 @@ impl Driver<'_> {
                         return None;
                     }
                 }
+                turn = wait_for_turn(&gate, limit) => return Some(Some(turn)),
             }
         }
     }

@@ -270,11 +270,14 @@ jobs:
       - if: matrix.os == 'ubuntu-latest'
         name: Remove the runner's ansible-core
         run: if command -v ansible-playbook; then pipx uninstall ansible-core; fi
-      # Debian 13 has Python 3.13: the helper needs 3.11 or newer.
+      # Debian 13 has Python 3.13: the helper needs 3.11 or newer. WSL 2 is what Windows installs, and
+      # main tests with it. A pull request and the merge queue test with WSL 1, which starts a
+      # program without going through a virtual machine: the same tests take a third less time.
       - if: matrix.os == 'windows-latest'
         uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
         with:
           distribution: Debian-13
+          wsl-version: ${{ github.event_name == 'push' && 2 || 1 }}
           additional-packages: python3
       - if: matrix.os == 'windows-latest'
         name: The WSL distribution

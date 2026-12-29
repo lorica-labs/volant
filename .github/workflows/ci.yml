@@ -315,10 +315,12 @@ jobs:
           exit $tests.ExitCode
       - if: matrix.os == 'macos-latest'
         name: The windows extras install into the runtime
+        # The binary the tests built: `cargo run -p volant` builds another one, with the features of
+        # that one package.
         run: |
           set -euo pipefail
-          cargo run -q -p volant --bin volant -- runtime install --extras windows
-          "$(cargo run -q -p volant --bin volant -- runtime path)" -c "import winrm, pypsrp"
+          target/debug/volant runtime install --extras windows
+          "$(target/debug/volant runtime path)" -c "import winrm, pypsrp"
       # volant.exe as the release builds it, the Linux agents inside, then a local play with no
       # agent beside it: the embedded agent reaches WSL and the task runs there. Seven minutes of
       # fat LTO: a pull request runs it when it changes how the release is built, as the release

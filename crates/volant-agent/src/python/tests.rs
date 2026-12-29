@@ -8,7 +8,8 @@ use serde_json::{Map, Value};
 use volant_protocol::{PythonPayload, TaskResult};
 
 use super::frame::{self, encoded, result};
-use super::server::{SERVER, child_environment};
+use super::pool::child_environment;
+use super::server::SERVER;
 use super::{Server, Timing, batch_started, run};
 use crate::testing::{args, done, scratch};
 use std::sync::atomic::Ordering;

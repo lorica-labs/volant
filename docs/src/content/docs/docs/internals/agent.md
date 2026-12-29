@@ -56,7 +56,7 @@ Before every connection, Volant asks the cached agent for its version. A version
 
 The upload checks free space with `df` first, and wants room for twice the agent plus a megabyte. It writes to a temporary name that includes the remote shell's process ID, checks the byte count, then renames into place. A transfer cut short never lands under the final name, and two runs uploading to the same host at once cannot mix their bytes.
 
-A local host runs the installed agent and uploads none. Its blobs and staged files still go under the configured `remote_tmp`; a `remote_tmp` set on the host with `ansible_remote_tmp` is not read for it, and an agent running under `become` there uses the temporary directory.
+A local host runs the installed agent and uploads none. Its blobs and staged files still go under the configured `remote_tmp`; a `remote_tmp` set on the host with `ansible_remote_tmp` is not read for it, and an agent running under `become` there uses the temporary directory. On every connection, a Python module keeps its own temporary files under the host's `remote_tmp`, `ansible_remote_tmp` included, and removes them when it ends.
 
 When Python modules have run, `<remote_tmp>/volant-blobs-<version>-<uid>` sits beside the agent directory and holds the module payloads. To clear both caches, remove the two directories. Nothing else is left behind:
 

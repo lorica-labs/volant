@@ -147,6 +147,18 @@ pub(super) fn startup_environment(
         .collect()
 }
 
+/// What a server starts with: the task's environment, plus `PYTHONPERFSUPPORT=1` when profiling.
+pub(super) fn child_environment(
+    environment: &BTreeMap<String, String>,
+    perf: bool,
+) -> BTreeMap<String, String> {
+    let mut all = environment.clone();
+    if perf {
+        all.insert("PYTHONPERFSUPPORT".into(), "1".into());
+    }
+    all
+}
+
 #[derive(Default)]
 struct Servers {
     live: HashMap<Key, Server>,

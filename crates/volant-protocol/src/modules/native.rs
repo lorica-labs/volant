@@ -148,6 +148,10 @@ pub const INJECT_INVOCATION_ARG: &str = "_ansible_inject_invocation";
 pub const SYSLOG_FACILITY_ARG: &str = "_ansible_syslog_facility";
 pub const SELINUX_SPECIAL_FS_ARG: &str = "_ansible_selinux_special_fs";
 
+/// The host's `remote_tmp` as it was written, `~` and all: a Python module expands it as the user
+/// it runs as and puts its own temporary directory there. Without it the module uses the system's.
+pub const REMOTE_TMP_ARG: &str = "_ansible_remote_tmp";
+
 /// The events `DISPLAY_TRACEBACK` names, for which a Python module sends its traceback.
 pub const TRACEBACKS_ARG: &str = "_ansible_tracebacks_for";
 

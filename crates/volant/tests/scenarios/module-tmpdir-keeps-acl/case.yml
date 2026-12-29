@@ -1,0 +1,6 @@
+# A Python module's temporary directory is under the host's `remote_tmp`, not the system's, here
+# another file system: the file `lineinfile` or `replace` writes there is renamed over the old one,
+# which keeps its ACL. The directory is its user's alone and goes with the module, killed or not.
+args: [-i, inv.ini, play.yml]
+needs: [ansible-core, unix-controller]
+env: {"TMPDIR": "/dev/shm"}

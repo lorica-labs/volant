@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What ansible-core's `_update_module_args` hands a module about the host it runs on: whether it
 //! logs to the system log, under which facility, which file systems it treats as unable to keep an
-//! SELinux context, and whether it returns its arguments.
+//! SELinux context, where it keeps its temporary files, and whether it returns its arguments.
 
 use std::sync::LazyLock;
 
 use crate::value::{Map, Value};
 use volant_protocol::modules::{
-    INJECT_INVOCATION_ARG, NO_LOG_ARG, SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG, TRACEBACKS_ARG,
+    INJECT_INVOCATION_ARG, NO_LOG_ARG, REMOTE_TMP_ARG, SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG,
+    TRACEBACKS_ARG,
 };
 
 use super::callback_flag;
@@ -27,6 +28,16 @@ static NO_TARGET_SYSLOG: LazyLock<bool> = LazyLock::new(|| {
 static INJECT_INVOCATION: LazyLock<bool> = LazyLock::new(|| {
     setting("ANSIBLE_INJECT_INVOCATION", "defaults", "inject_invocation")
         .is_some_and(|value| callback_flag(&value))
+});
+
+/// The configured `remote_tmp`, a blank one read as unset.
+static REMOTE_TMP: LazyLock<String> = LazyLock::new(|| {
+    let set = |value: String| Some(value.trim().to_string()).filter(|tmp| !tmp.is_empty());
+    std::env::var("ANSIBLE_REMOTE_TMP")
+        .ok()
+        .and_then(set)
+        .or_else(|| file_value("defaults", "remote_tmp").and_then(set))
+        .unwrap_or_else(|| super::DEFAULT_REMOTE_TMP.to_string())
 });
 
 /// The host's variable `name` as a boolean, else `configured`.
@@ -57,7 +68,7 @@ static SELINUX_SPECIAL_FS: LazyLock<Option<Vec<String>>> = LazyLock::new(|| {
 });
 
 /// Puts those settings among a module's arguments, each only where it differs from what
-/// `AnsibleModule` does without it. `no_log` is the task's own.
+/// `AnsibleModule` does without it, which `remote_tmp` always does. `no_log` is the task's own.
 pub(crate) fn target_args<V: HostSettings + ?Sized>(
     vars: &V,
     no_log: bool,
@@ -66,12 +77,19 @@ pub(crate) fn target_args<V: HostSettings + ?Sized>(
     for key in [
         NO_LOG_ARG,
         INJECT_INVOCATION_ARG,
+        REMOTE_TMP_ARG,
         SYSLOG_FACILITY_ARG,
         SELINUX_SPECIAL_FS_ARG,
         TRACEBACKS_ARG,
     ] {
         args.swap_remove(key);
     }
+    let remote_tmp = host_setting(vars, "ansible_remote_tmp")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|tmp| !tmp.is_empty())
+        .unwrap_or(&REMOTE_TMP);
+    args.insert(REMOTE_TMP_ARG.into(), remote_tmp.into());
     let tracebacks = super::tracebacks();
     if !tracebacks.is_empty() {
         args.insert(TRACEBACKS_ARG.into(), tracebacks.into());

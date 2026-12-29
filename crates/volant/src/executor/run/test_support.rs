@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
+use volant_protocol::modules::REMOTE_TMP_ARG;
 use volant_protocol::{BatchOutcome, Task, ToAgent};
 
 pub(super) fn local_item(args: Value) -> Item {
@@ -285,6 +286,13 @@ pub(super) fn batches_sent(agent: &FakeAgent) -> Vec<&[Task]> {
             _ => None,
         })
         .collect()
+}
+
+/// What a module got, without the `remote_tmp` every module is told.
+pub(super) fn own_args(task: &Task) -> Value {
+    let mut args = task.args.clone();
+    assert!(args.remove(REMOTE_TMP_ARG).is_some(), "{args:?}");
+    Value::from(serde_json::Value::Object(args))
 }
 
 pub(super) fn union_named(hash: &str) -> Union {

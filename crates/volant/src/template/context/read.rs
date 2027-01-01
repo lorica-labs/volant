@@ -85,7 +85,7 @@ impl Context {
             .cloned()
     }
 
-    fn fail(&self, error: TemplateError) {
+    pub(super) fn fail(&self, error: TemplateError) {
         self.failure
             .lock()
             .expect("template failure")
@@ -206,9 +206,11 @@ impl Context {
                 (minijinja::Value::UNDEFINED, false)
             }
             // A `!vault` the run cannot open is handed on, for `unvault` to open with its own
-            // secret; any other use fails the render.
+            // secret; any other use fails the render. So is a template that reads one.
             Err(error) if error.0.starts_with(crate::vault::UNDECRYPTABLE) => {
-                if let Some(ciphertext) = raw.as_str().and_then(crate::yaml::vault_text) {
+                let read = self.unopened.lock().expect("template unopened").take();
+                let own = raw.as_str().and_then(crate::yaml::vault_text);
+                if let Some(ciphertext) = own.or(read) {
                     (self.undecryptable(ciphertext, error), false)
                 } else {
                     self.fail(error);
@@ -303,6 +305,7 @@ impl Context {
                 tainted: Arc::clone(&self.tainted),
                 memo: Memo::default(),
                 templar: self.templar.clone(),
+                reader: Arc::downgrade(self),
             });
             return Some((view, true));
         }

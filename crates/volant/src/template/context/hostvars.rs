@@ -28,6 +28,8 @@ pub(in crate::template) struct Hostvars {
     pub(super) tainted: Tainted,
     pub(super) memo: Memo,
     pub(super) templar: Templar,
+    /// The render that reads this.
+    pub(super) reader: std::sync::Weak<super::Context>,
 }
 
 impl Object for Hostvars {
@@ -95,6 +97,7 @@ impl Hostvars {
                 converted: None,
             },
             Some(view.converted),
+            self.reader.clone(),
         );
         HostView {
             ctx,

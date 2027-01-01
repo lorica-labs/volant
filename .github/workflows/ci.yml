@@ -360,10 +360,12 @@ jobs:
           exit $tests.ExitCode
       - if: runner.os == 'macOS'
         name: The windows extras install into the runtime
+        # The binary the tests built: `cargo run -p volant` builds another one, with the features of
+        # that one package.
         run: |
           set -euo pipefail
-          cargo run -q -p volant --bin volant -- runtime install --extras windows
-          "$(cargo run -q -p volant --bin volant -- runtime path)" -c "import winrm, pypsrp"
+          target/debug/volant runtime install --extras windows
+          "$(target/debug/volant runtime path)" -c "import winrm, pypsrp"
       - if: matrix.os == 'ubuntu-latest' && github.event_name == 'push'
         run: cargo nextest run --workspace --no-run
       - if: matrix.os == 'ubuntu-latest' && github.event_name == 'push'

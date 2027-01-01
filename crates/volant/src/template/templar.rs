@@ -416,14 +416,13 @@ impl Templar {
         }
         super::tagged::set_result(ctx, Some(&value));
         super::audit::answered(ctx, &value);
-        let out = super::pymethods::bytes::to_json(&value)
-            .map_err(|e| TemplateError(super::pymethods::bytes::result_error(&e)))?;
+        let out = super::pymethods::bytes::to_json(&value);
         // The members of a lazy value render as the value is written out: a failure of one is
         // the expression's.
         if let Some(error) = take_failure(ctx) {
             return Err(error);
         }
-        Ok(out)
+        out.map_err(|e| TemplateError(super::pymethods::bytes::result_error(&e)))
     }
 
     /// A `when` clause. Ansible accepts `{{ }}` around it with a warning; the result must be a

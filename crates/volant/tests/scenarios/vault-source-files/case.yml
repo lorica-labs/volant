@@ -1,0 +1,9 @@
+# `copy`, `template`, `unarchive` and `script` of an encrypted file no vault secret opens, and `copy` of a directory that holds one.
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-i, inv.ini, --vault-password-file, pw, play.yml]
+  - args: [-i, inv.ini, dir.yml]
+stderr: true
+# The reference's own Python warns on stderr about its dependencies.
+env: {PYTHONWARNINGS: ignore}
+needs: [ansible-core]

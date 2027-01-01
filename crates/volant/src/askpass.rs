@@ -5,7 +5,8 @@
 //! the program or in anything sent to the host: only the file's path is. A password a host
 //! names in `ansible_password` or one of its aliases takes the same way, in a file of its own
 //! in the same directory. A plugin the controller's helper runs reads the run's password off its
-//! play context, as the reference's plugins do.
+//! play context, as the reference's plugins do, and a task's templates read it as
+//! `ansible_password`: a module gets it only when the task's arguments name it.
 //!
 //! `ssh` closes every descriptor above 2 before it starts its askpass, so a descriptor the run
 //! holds cannot carry the password and a path has to. The files sit in a directory of their
@@ -22,14 +23,16 @@ use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
+use crate::transport::Secret;
+
 /// The environment variable that turns this program into an askpass for one `ssh` call.
 const FILE_ENV: &str = "VOLANT_ASKPASS_FILE";
 
 /// The start of the name of a run's private directory: `volant-askpass-<pid>-<random>`.
 const DIR_PREFIX: &str = "volant-askpass-";
 
-/// The file that holds the password of `-k` or `--connection-password-file`.
-static FILE: OnceLock<PathBuf> = OnceLock::new();
+/// The password of `-k` or `--connection-password-file`, and the file that holds it.
+static RUN: OnceLock<(Secret, PathBuf)> = OnceLock::new();
 
 /// The run's private directory, made the first time a password needs a file, and removed with
 /// [`Installed`].
@@ -83,7 +86,7 @@ pub fn install(password: Option<&str>) -> std::io::Result<Installed> {
     let installed = Installed(());
     if let Some(password) = password {
         let file = file_of(password)?;
-        FILE.set(file)
+        RUN.set((Secret::new(password), file))
             .map_err(|_| std::io::Error::other("a connection password is already installed"))?;
     }
     Ok(installed)
@@ -273,15 +276,16 @@ fn owner_pid(name: &str) -> Option<i32> {
     pid.parse().ok().filter(|pid| *pid > 0)
 }
 
-/// The password of `-k` or `--connection-password-file`, as a plugin's play context carries it.
+/// The password of `-k` or `--connection-password-file`, as a plugin's play context and a task's
+/// `ansible_password` carry it.
 pub fn run_password() -> Option<String> {
-    std::fs::read_to_string(FILE.get()?).ok()
+    RUN.get().map(|(password, _)| password.expose().to_string())
 }
 
 /// Whether an `ssh` call with this source has a password to offer.
 pub fn offers(source: Source<'_>) -> bool {
     match source {
-        Source::Run => FILE.get().is_some(),
+        Source::Run => RUN.get().is_some(),
         Source::Variable(password) => !password.is_empty(),
     }
 }
@@ -289,7 +293,7 @@ pub fn offers(source: Source<'_>) -> bool {
 /// The environment an `ssh` call of this run is started with, empty when it has no password.
 pub fn environment(source: Source<'_>) -> std::io::Result<Vec<(&'static str, OsString)>> {
     let file = match source {
-        Source::Run => FILE.get().cloned(),
+        Source::Run => RUN.get().map(|(_, file)| file.clone()),
         Source::Variable("") => None,
         Source::Variable(password) => Some(file_of(password)?),
     };

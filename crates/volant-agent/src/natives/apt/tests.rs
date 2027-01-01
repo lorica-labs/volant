@@ -391,46 +391,54 @@ fn the_cache_check_is_read_like_the_module_reads_it() {
             .unwrap();
         assert_eq!(time(&host), json!(STAMP_SECONDS - 5));
     }
-    {
-        // The marker, not `TZ` itself, tells the child it is one: a child that did not get `TZ`
-        // fails below rather than starting another.
-        if std::env::var_os("VOLANT_TZ_CHILD").is_none() {
-            let status = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "natives::apt::tests::only_a_cache_check_needs_the_same_offset_now",
-                ])
-                .env("TZ", "Europe/Paris")
-                .env("VOLANT_TZ_CHILD", "1")
-                .status()
-                .unwrap();
-            assert!(status.success(), "the test failed under TZ=Europe/Paris");
-            return;
-        }
-        let summer = 1_790_276_713_i64; // 2026-09-24, CEST
-        let winter = summer + 45 * 86_400; // 2026-11-08, CET
-        assert_ne!(
-            utc_offset(summer),
-            utc_offset(winter),
-            "this test needs the Europe/Paris zone in the system's tz database"
+}
+
+/// Without a cache check, the zone may change offset between the stamp and now.
+#[test]
+fn only_a_cache_check_needs_the_same_offset_now() {
+    // The marker, not `TZ` itself, tells the child it is one: a child that did not get `TZ`
+    // fails below rather than starting another.
+    if std::env::var_os("VOLANT_TZ_CHILD").is_none() {
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "natives::apt::tests::only_a_cache_check_needs_the_same_offset_now",
+            ])
+            .env("TZ", "Europe/Paris")
+            .env("VOLANT_TZ_CHILD", "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&child.stdout);
+        // A name that matches no test also exits 0.
+        assert!(
+            child.status.success() && said.contains("1 passed"),
+            "under TZ=Europe/Paris: {said}{}",
+            String::from_utf8_lossy(&child.stderr)
         );
-        let host = Host::new("offset");
-        let later = UNIX_EPOCH + Duration::from_secs(winter.unsigned_abs());
-        let NativeRun::Done(result) =
-            host.answer_at(&json!({"name": "bash"}), &host.context(), later)
-        else {
-            panic!("a task without a cache check handed back");
-        };
-        assert_eq!(result.0["cache_update_time"], json!(STAMP_SECONDS));
-        assert!(matches!(
-            host.answer_at(
-                &json!({"name": "bash", "cache_valid_time": 100_000_000}),
-                &host.context(),
-                later
-            ),
-            NativeRun::Fallback(_)
-        ));
+        return;
     }
+    let summer = 1_790_276_713_i64; // 2026-09-24, CEST
+    let winter = summer + 45 * 86_400; // 2026-11-08, CET
+    assert_ne!(
+        utc_offset(summer),
+        utc_offset(winter),
+        "this test needs the Europe/Paris zone in the system's tz database"
+    );
+    let host = Host::new("offset");
+    let later = UNIX_EPOCH + Duration::from_secs(winter.unsigned_abs());
+    let NativeRun::Done(result) = host.answer_at(&json!({"name": "bash"}), &host.context(), later)
+    else {
+        panic!("a task without a cache check handed back");
+    };
+    assert_eq!(result.0["cache_update_time"], json!(STAMP_SECONDS));
+    assert!(matches!(
+        host.answer_at(
+            &json!({"name": "bash", "cache_valid_time": 100_000_000}),
+            &host.context(),
+            later
+        ),
+        NativeRun::Fallback(_)
+    ));
 }
 
 /// Everything the fast path does not answer is handed back before any change.

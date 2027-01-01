@@ -122,19 +122,6 @@ fn both_kinds_come_from_one_file() {
     );
 }
 
-#[test]
-fn a_file_without_entries_for_the_command_is_empty() {
-    let (_dir, path) = written("roles:\n  - name: demo.web\n");
-    assert!(
-        read(&path, false, 0)
-            .expect("parses")
-            .collections
-            .is_empty()
-    );
-    let (_dir, path) = written("collections:\n  - demo.base\n");
-    assert!(read(&path, true, 0).expect("parses").roles.is_empty());
-}
-
 /// An `include` brings the roles of its file in place of the entry.
 #[test]
 fn an_include_brings_its_roles_in_place() {

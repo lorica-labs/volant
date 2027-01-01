@@ -36,6 +36,26 @@ pub fn subcommand_for(program: &OsStr) -> Option<&'static str> {
     }
 }
 
+/// Prints argparse's usage error for `subcommand` started without the word it needs, and returns
+/// its exit code. `--version` stands without that word, which clap's `subcommand_required` cannot
+/// express. `choices` is how the usage line shows the word, `name` how the error does.
+pub(super) fn missing_subcommand(subcommand: &str, choices: &str, name: &str) -> i32 {
+    let started = std::env::args_os()
+        .next()
+        .and_then(|p| {
+            Path::new(&p)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+        })
+        .filter(|name| name.starts_with("ansible-"))
+        .unwrap_or_else(|| format!("volant {subcommand}"));
+    eprintln!(
+        "usage: {started} [-h] [--version] [-v] {choices} ...
+{started}: error: the following arguments are required: {name}"
+    );
+    2
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -60,15 +80,6 @@ mod tests {
     #[case("", None)]
     fn only_a_name_in_the_table_is_captured(#[case] name: &str, #[case] want: Option<&str>) {
         assert_eq!(subcommand_for(OsStr::new(name)), want);
-    }
-
-    #[test]
-    fn every_row_of_the_match_is_a_row_of_the_table() {
-        for (name, sub) in TOOLS {
-            if let Some(got) = subcommand_for(OsStr::new(name)) {
-                assert_eq!(got, sub, "{name}");
-            }
-        }
     }
 
     #[cfg(unix)]

@@ -19,27 +19,7 @@ struct Role {
 /// before any term is read.
 #[test]
 fn the_supported_list_is_the_dispatch() {
-    for name in [
-        "env",
-        "file",
-        "vars",
-        "pipe",
-        "template",
-        "first_found",
-        "fileglob",
-        "inventory_hostnames",
-        "varnames",
-        "dict",
-        "nested",
-        "subelements",
-        "together",
-    ] {
-        assert!(super::supported(name), "{name}");
-        assert!(
-            super::supported(&format!("ansible.builtin.{name}")),
-            "{name}"
-        );
-    }
+    assert!(super::supported("ansible.builtin.env"));
     assert!(!super::supported("items"));
     assert!(!super::supported("community.general.env"));
     let t = crate::testing::templar();

@@ -1,0 +1,4 @@
+{
+  "code": 0,
+  "stdout": "\nPLAY [localhost] ***************************************************************\n\nTASK [r : debug] ***************************************************************\nok: [localhost] => {\n    \"msg\": \"first\"\n}\n\nTASK [r : include_tasks] *******************************************************\nincluded: <golden-tmp>/roles/r/tasks/more.yml for localhost\n\nTASK [r : debug] ***************************************************************\nok: [localhost] => {\n    \"msg\": \"included\"\n}\n\nTASK [handled : command] *******************************************************\nchanged: [localhost]\n\nRUNNING HANDLER [handled : say] ************************************************\nok: [localhost] => {\n    \"msg\": \"handler\"\n}\n\nPLAY RECAP *********************************************************************\nlocalhost                  : ok=5    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+}

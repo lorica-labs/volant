@@ -3,12 +3,13 @@
 //! into the roles path (`GalaxyRole.install`).
 
 use std::io::Read as _;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use crate::value::json;
 
 use super::{Options, Role};
-use crate::galaxy::Failure;
+use crate::galaxy::{Failure, crosses_link};
+use crate::roles::folded;
 
 /// A git role as a tarball: the clone checked out at the version, archived without `.git`
 /// unless `-g` keeps it (`scm_archive_resource`).
@@ -205,6 +206,7 @@ pub(super) fn extract(role: &Role, archive: &Path, force: bool) -> Result<(), Fa
     // The reference checks each member against the archive's top directory taken from the
     // working directory, and names that path in its error.
     let resolved = crate::galaxy::resolve(&parent);
+    let root = folded(&role.path);
     for member in &members {
         let symlink = member.kind == tar::EntryType::Symlink;
         if !(symlink
@@ -218,23 +220,29 @@ pub(super) fn extract(role: &Role, archive: &Path, force: bool) -> Result<(), Fa
         let rel = member.name.replacen(parent.as_str(), "", 1);
         let rel = rel.trim_start_matches('/');
         let full = resolved.join(rel);
-        if !folded(&full).starts_with(&resolved) {
+        let inner = folded(&full);
+        let Ok(inner) = inner.strip_prefix(&resolved) else {
             return Err(Failure::error(format!(
                 "Invalid name for tarfile member: path {} is not a subpath of the role {}",
                 full.display(),
                 resolved.display()
             )));
+        };
+        let target = root.join(inner);
+        if crosses_link(&root, &target) {
+            return Err(through_link(&target));
         }
-        let target = role.path.join(rel);
         if let Some(dir) = target.parent() {
             std::fs::create_dir_all(dir).map_err(io)?;
         }
         if symlink {
             let link = member.link.clone().unwrap_or_default();
-            let full = resolved
-                .join(Path::new(rel).parent().unwrap_or(Path::new("")))
-                .join(&link);
-            if !folded(&full).starts_with(&resolved) {
+            // Checked where the link will be: the archive's top directory may be `/`.
+            let from = target.parent().unwrap_or(&root);
+            if !folded(&from.join(&link)).starts_with(&root) {
+                let full = resolved
+                    .join(inner.parent().unwrap_or(Path::new("")))
+                    .join(&link);
                 return Err(Failure::error(format!(
                     "Invalid linkname for tarfile member: path {} is not a subpath of the role {}",
                     full.display(),
@@ -259,7 +267,17 @@ pub(super) fn extract(role: &Role, archive: &Path, force: bool) -> Result<(), Fa
         #[cfg(not(unix))]
         let _ = member.mode;
     }
+    if crosses_link(&root, &root.join("meta/.galaxy_install_info")) {
+        return Err(through_link(&root.join("meta/.galaxy_install_info")));
+    }
     write_install_info(role).map_err(io)
+}
+
+fn through_link(path: &Path) -> Failure {
+    Failure::error(format!(
+        "Invalid name for tarfile member: path {} goes through a symbolic link of the role",
+        path.display()
+    ))
 }
 
 /// `meta/.galaxy_install_info`: the UTC install date as `%c` prints it, and the version.
@@ -274,19 +292,4 @@ fn write_install_info(role: &Role) -> std::io::Result<()> {
         meta.join(".galaxy_install_info"),
         format!("install_date: '{date}'\n{version}"),
     )
-}
-
-/// `path` with `.` and `..` folded out, symbolic links left alone.
-fn folded(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for part in path.components() {
-        match part {
-            Component::ParentDir => {
-                out.pop();
-            }
-            Component::CurDir => {}
-            other => out.push(other),
-        }
-    }
-    out
 }

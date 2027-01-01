@@ -330,7 +330,12 @@ fn install_one(
     tarball.install(&dest)?;
     remove_source_metadata(output, namespace, name);
     if let Some((info, at)) = source {
-        write_source_metadata(output, &info, &galaxy_yml(&info, &index.servers.list[at]))?;
+        write_source_metadata(
+            output,
+            fqcn,
+            version,
+            &galaxy_yml(&info, &index.servers.list[at]),
+        )?;
     }
     println!("{shown} was installed successfully");
     Ok(())
@@ -401,11 +406,13 @@ fn remove_source_metadata(output: &Path, namespace: &str, name: &str) {
 
 /// `<namespace>.<name>-<version>.info/GALAXY.yml`, the directory `0755` and the file `0644`
 /// (`write_source_metadata`).
-fn write_source_metadata(output: &Path, info: &VersionInfo, yaml: &str) -> Result<(), Failure> {
-    let dir = output.join(format!(
-        "{}.{}-{}.info",
-        info.namespace, info.name, info.version
-    ));
+fn write_source_metadata(
+    output: &Path,
+    fqcn: &str,
+    version: &str,
+    yaml: &str,
+) -> Result<(), Failure> {
+    let dir = output.join(format!("{fqcn}-{version}.info"));
     let io = |e: std::io::Error| Failure::error(e.to_string());
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(io)?;

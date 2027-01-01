@@ -51,8 +51,8 @@ yaml-corpus:
     pin="$(cat crates/volant/tests/parity/ANSIBLE_PACKAGE)"
     dir="target/parity/ansible-$pin"
     [ -d "$dir/ansible_collections" ] || uv pip install --python "$py" --target "$dir" --no-deps "ansible==$pin"
-    cargo build --release -p volant --example yaml_dump
-    "$py" crates/volant/tests/parity/yaml_corpus.py target/yaml-corpus target/release/examples/yaml_dump "$dir"
+    cargo build --profile quick -p volant --example yaml_dump
+    "$py" crates/volant/tests/parity/yaml_corpus.py target/yaml-corpus target/quick/examples/yaml_dump "$dir"
 
 # Run ansible-core's integration targets, from its source at the tag of the reference
 # ansible-core, under the reference and under Volant, and print one line per target. The targets
@@ -67,8 +67,8 @@ integration-targets *args: _integration-image
     tag="v$("$py" -c 'import ansible.release; print(ansible.release.__version__)')"
     src="target/integration/ansible-$tag"
     [ -d "$src/test/integration" ] || git clone -q --depth 1 --branch "$tag" https://github.com/ansible/ansible "$src"
-    cargo build --release -p volant -p volant-agent
-    "$py" crates/volant/tests/parity/integration_targets.py "$src" target/integration/work target/release/volant crates/volant/tests/parity/integration_targets_known.txt {{args}}
+    cargo build --profile quick -p volant -p volant-agent
+    "$py" crates/volant/tests/parity/integration_targets.py "$src" target/integration/work target/quick/volant crates/volant/tests/parity/integration_targets_known.txt {{args}}
 
 # Build the image `integration-targets` runs containers from, only when its Containerfile changed:
 # the sha256 of the file is the image's `volant.integration.sha` label.
@@ -171,6 +171,10 @@ test-touched base="origin/main":
                 # A crate with tests/integration.rs holds its test files as modules of that one binary.
                 if (name != "integration" && system("test -f crates/" c "/tests/integration.rs") == 0) print "(package(" c ") & binary(integration) & test(/^" name "::/))"
                 else print "(package(" c ") & binary(" name "))"
+            } else if (rest ~ /^tests\/scenarios\/[^\/]+\//) {
+                # A scenario has two readers: its own case in `reference`, and the replay of the recorded ones.
+                name = $5; gsub(/[^A-Za-z0-9]/, "_", name)
+                print "(package(" c ") & (test(/_tests_scenarios_" name "_case_yml$/) | test(/^shadow_golden::/)))"
             } else if (rest ~ /^tests\//) {
                 print "(package(" c ") & kind(test))"
             }

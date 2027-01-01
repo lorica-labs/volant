@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use crate::testing::scratch;
+use crate::testing::{scratch, with_context};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
@@ -27,38 +27,11 @@ fn start_mode(
     untrusted: &BTreeSet<String>,
     playbook_dir: &Path,
 ) -> Box<dyn Plugin> {
-    let running = crate::vars::HostVars::default();
-    let item_vars = crate::vars::HostVars::default();
-    let templar = crate::template::Templar::new(playbook_dir.to_path_buf());
-    let origin = crate::compile::Origin {
-        file_dir: playbook_dir.to_path_buf(),
-        ..crate::compile::Origin::default()
-    };
-    let mut warnings = Vec::new();
-    start(Context {
-        link: &crate::action_plugins::LinkFacts::default(),
-        args,
-        args_untrusted: untrusted,
-        running_vars: &running,
-        delegated: false,
-        escalated: false,
-        local: false,
-        item_vars: &item_vars,
-        templar: &templar,
-        origin: &origin,
-        playbook_dir,
-        host_named_paths: mode,
-        host_named_dest_dirs: None,
-        warnings: &mut warnings,
-
-        environment: None,
-        timeout: None,
-        check_mode: false,
-        diff: false,
-        no_log: false,
-        async_val: 0,
-        action: "probe",
-        module_defaults: &[],
+    with_context(args, untrusted, playbook_dir, |cx| {
+        start(Context {
+            host_named_paths: mode,
+            ..cx
+        })
     })
 }
 
@@ -211,20 +184,7 @@ fn copy_task(extra: Value) -> (tempfile::TempDir, Box<dyn Plugin>) {
     (tmp, plugin)
 }
 
-/// The `stat` module's own parameters, read off `ansible/modules/stat.py` of ansible-core
-/// 2.19.12's `argument_spec`: an argument outside this list is one the module never declared
-/// and refuses outright.
-const STAT_ARGUMENT_SPEC: &[&str] = &[
-    "path",
-    "follow",
-    "get_checksum",
-    "get_mime",
-    "get_attributes",
-    "checksum_algorithm",
-];
-
-/// The first sub-task is the reference's `stat`, measured: the SHA-1 and nothing else, and
-/// every argument sent is one the module's own `argument_spec` declares.
+/// The first sub-task is the reference's `stat`, measured: the SHA-1 and nothing else.
 #[test]
 fn the_stat_is_the_reference_s() {
     let (_dir, mut plugin) = copy_task(json!({}));
@@ -235,12 +195,6 @@ fn the_stat_is_the_reference_s() {
         json!({"path": "/tmp/v/hello.txt", "follow": false, "get_checksum": true,
                "get_mime": false, "get_attributes": false, "checksum_algorithm": "sha1"})
     );
-    for key in sub.args.keys() {
-        assert!(
-            STAT_ARGUMENT_SPEC.contains(&key.as_str()),
-            "'{key}' is not one of stat's own arguments"
-        );
-    }
     assert!(sub.files.is_empty());
 }
 

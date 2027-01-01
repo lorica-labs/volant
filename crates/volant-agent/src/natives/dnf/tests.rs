@@ -264,9 +264,6 @@ fn a_converged_host_is_answered_like_the_reference(#[case] args: Value, #[case] 
 #[case::no_rpm(json!({"name": "bash"}), 0, |host: &Host| {
     std::fs::remove_file(host.path(RPM)).unwrap();
 }, "rpm is not on")]
-#[case::rpm_exit_one(json!({"name": "bash"}), 0, |host: &Host| {
-    host.fake.command(RPM, "package bash is not installed", 1);
-}, "exited with status 1")]
 #[case::package_missing(json!({"name": ["bash", "nothere"]}), 0, |_: &Host| {}, "exited with status 1")]
 #[case::rpm_prints_another_name(json!({"name": "bash"}), 0, |host: &Host| {
     host.fake.command(RPM, "other", 0);

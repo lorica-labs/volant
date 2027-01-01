@@ -46,38 +46,16 @@ fn start_naming(
         unreachable!()
     };
     let untrusted = named.iter().map(ToString::to_string).collect();
-    let running = crate::vars::HostVars::default();
-    let templar = crate::template::Templar::new(std::path::PathBuf::from("."));
-    let origin = crate::compile::Origin::default();
-    let mut warnings = Vec::new();
-    start(
-        name,
-        &[],
-        Context {
-            link: &LinkFacts::default(),
-            args: &args,
-            args_untrusted: &untrusted,
-            running_vars: &running,
-            delegated: false,
-            escalated: false,
-            local: false,
-            item_vars: &running,
-            templar: &templar,
-            origin: &origin,
-            playbook_dir: std::path::Path::new("/pb"),
-            host_named_paths: mode,
-            host_named_dest_dirs: None,
-            warnings: &mut warnings,
-            environment: None,
-            timeout: None,
-            check_mode: false,
-            diff: false,
-            no_log: false,
-            async_val: 0,
-            action: "probe",
-            module_defaults: &[],
-        },
-    )
+    crate::testing::with_context(&args, &untrusted, std::path::Path::new("/pb"), |cx| {
+        start(
+            name,
+            &[],
+            Context {
+                host_named_paths: mode,
+                ..cx
+            },
+        )
+    })
 }
 
 /// The message of an item that fails at once.
@@ -321,37 +299,19 @@ fn the_play_context_describes_the_link_the_module_runs_over(
     #[case] local: bool,
     #[case] want: Value,
 ) {
-    let args = Map::new();
-    let untrusted = std::collections::BTreeSet::new();
-    let vars = crate::vars::HostVars::default();
-    let templar = crate::template::Templar::new(std::path::PathBuf::from("."));
-    let origin = crate::compile::Origin::default();
-    let mut warnings = Vec::new();
-    let ctx = Context {
-        link: &link,
-        args: &args,
-        args_untrusted: &untrusted,
-        running_vars: &vars,
-        delegated: false,
-        escalated: false,
-        local,
-        item_vars: &vars,
-        templar: &templar,
-        origin: &origin,
-        playbook_dir: std::path::Path::new("."),
-        warnings: &mut warnings,
-        host_named_paths: HostNamedPaths::Allow,
-        host_named_dest_dirs: None,
-        environment: None,
-        timeout: None,
-        check_mode: false,
-        diff: false,
-        no_log: false,
-        async_val: 0,
-        action: "probe",
-        module_defaults: &[],
-    };
-    assert_eq!(play_context_of(&ctx, running.as_object().unwrap()), want);
+    crate::testing::with_context(
+        &Map::new(),
+        &std::collections::BTreeSet::new(),
+        std::path::Path::new("."),
+        |cx| {
+            let ctx = Context {
+                link: &link,
+                local,
+                ..cx
+            };
+            assert_eq!(play_context_of(&ctx, running.as_object().unwrap()), want);
+        },
+    );
 }
 
 /// A module the plugin wraps as a job starts as one with the plugin's limit, and the plugin polls

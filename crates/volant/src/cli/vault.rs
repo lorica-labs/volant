@@ -39,23 +39,7 @@ pub fn vault(args: VaultArgs) -> i32 {
         return 0;
     }
     let Some(command) = args.command else {
-        // `--version` is the one argument that stands without a subcommand, which clap's own
-        // `subcommand_required` cannot express, so the usage error is worded here, as argparse
-        // words it, with the program as started.
-        let started = std::env::args_os()
-            .next()
-            .and_then(|p| {
-                Path::new(&p)
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-            })
-            .filter(|name| name.starts_with("ansible-"))
-            .unwrap_or_else(|| "volant vault".to_string());
-        eprintln!(
-            "usage: {started} [-h] [--version] [-v] {{encrypt,decrypt,view}} ...
-{started}: error: the following arguments are required: action"
-        );
-        return 2;
+        return super::program::missing_subcommand("vault", "{encrypt,decrypt,view}", "action");
     };
     match execute(command) {
         Ok(()) => 0,

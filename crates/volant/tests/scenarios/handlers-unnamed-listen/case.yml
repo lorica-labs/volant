@@ -1,0 +1,5 @@
+# Every unnamed handler that listens for a topic runs, two of the same module included, and none of
+# them answers to its module's name.
+runs:
+  - args: [play.yml]
+  - args: [by-module.yml]

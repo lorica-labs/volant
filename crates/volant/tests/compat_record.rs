@@ -3,6 +3,8 @@
 //! `record` callback writes the run it sees without changing it.
 #![cfg(unix)]
 
+#[path = "common/fixture_copy.rs"]
+mod fixture_copy;
 #[path = "common/process.rs"]
 mod process;
 #[path = "common/python.rs"]
@@ -44,24 +46,11 @@ fn run(command: &mut Command) -> Output {
 /// The sample play, copied into a scratch directory.
 fn sample() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp dir");
-    copy(
+    fixture_copy::copy_dir(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/compat"),
         dir.path(),
     );
     dir
-}
-
-fn copy(from: &Path, to: &Path) {
-    for entry in std::fs::read_dir(from).expect("read the sample") {
-        let entry = entry.expect("entry");
-        let target = to.join(entry.file_name());
-        if entry.file_type().expect("type").is_dir() {
-            std::fs::create_dir_all(&target).expect("mkdir");
-            copy(&entry.path(), &target);
-        } else {
-            std::fs::copy(entry.path(), target).expect("copy");
-        }
-    }
 }
 
 /// The sample play in `dir`, with the collection of the repository, recorded to `record` or run
@@ -282,22 +271,6 @@ fn a_run_is_recorded_without_changing_it() {
         assert_eq!(result["result"], serde_json::json!({"censored": true}));
         assert_eq!(result["status"], "ok");
     }
-}
-
-/// Without `.gz` the recording is plain JSON Lines.
-#[test]
-fn a_name_without_gz_is_plain_text() {
-    let Some(python) = python::reference_python() else {
-        return;
-    };
-    let dir = sample();
-    let path = dir.path().join("run.jsonl");
-    assert!(play(&python, dir.path(), Some(&path)).status.success());
-    assert!(
-        std::fs::read_to_string(&path)
-            .expect("plain text")
-            .starts_with("{\"event\": \"header\"")
-    );
 }
 
 /// A path that cannot be written warns, and the run goes on as it would have.

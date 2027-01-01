@@ -1,0 +1,3 @@
+# A role's handler reads the `vars:` of the include_role that brought it in, rendered when it runs.
+# The flush looks the handler up, so the last include's runs.
+args: [-i, inv.ini, play.yml]

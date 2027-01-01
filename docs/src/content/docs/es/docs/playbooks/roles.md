@@ -1,5 +1,5 @@
 ---
-sourceHash: 227064af1e12
+sourceHash: 589a69ce4d7c
 title: Roles, includes e imports
 description: Dónde busca Volant los roles, cómo funcionan las dependencias, las especificaciones de argumentos y las variables de un rol, y cómo los imports y los includes traen otros archivos a un play.
 ---
@@ -29,7 +29,7 @@ Un rol que nadie encuentra detiene la ejecución con el código de salida 1, y e
 
 El nombre es una ruta dentro del directorio correspondiente, con o sin extensión (`install`, `install.yml`, `sub/install`). Un nombre que sale de ese directorio, como `../../../x` o una ruta absoluta fuera de él, detiene la ejecución con `Failed loading ''...'' for role (name) as it is not inside the expected role path`. Volant sigue un enlace simbólico dentro del directorio adonde apunte, como hace ansible-core.
 
-El directorio `handlers/` de un rol se lee junto con sus tareas. En un flush, los handlers del rol se ejecutan antes que los del propio play.
+El directorio `handlers/` de un rol se lee junto con sus tareas. En un flush, los handlers de la lista `roles:` se ejecutan antes que los del propio play, y los de un rol importado o incluido, después.
 
 ## Dependencias
 

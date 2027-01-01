@@ -1,5 +1,5 @@
 ---
-sourceHash: 99c12c127f15
+sourceHash: 71ecb2fed36e
 title: Configuration
 description: Les paramètres d'ansible.cfg et les variables d'environnement que Volant lit, section par section, avec leurs valeurs par défaut.
 ---
@@ -11,7 +11,7 @@ Volant lit le même `ansible.cfg` qu'`ansible-playbook`, et s'arrête au premier
 
 <Steps>
 
-1. le fichier nommé par `ANSIBLE_CONFIG`
+1. le fichier nommé par `ANSIBLE_CONFIG`, ou l'`ansible.cfg` du répertoire qu'il nomme
 2. `./ansible.cfg`
 3. `~/.ansible.cfg`
 4. `/etc/ansible/ansible.cfg`
@@ -21,6 +21,8 @@ Volant lit le même `ansible.cfg` qu'`ansible-playbook`, et s'arrête au premier
 Volant ignore `./ansible.cfg` quand le répertoire de travail est accessible en écriture à d'autres utilisateurs (bit de mode `o+w`), comme le fait `ansible-playbook`. Un autre utilisateur local pourrait y avoir déposé le fichier. Le sticky bit et le propriétaire du répertoire n'y changent rien. Volant affiche `[WARNING]: Ansible is being run in a world writable directory (...), ignoring it as an ansible.cfg source.` sur la sortie d'erreur et continue avec le fichier suivant. Un fichier nommé par `ANSIBLE_CONFIG` est lu quel que soit le mode du répertoire de travail.
 
 Pour chaque paramètre, la variable d'environnement l'emporte sur le fichier, et l'option de ligne de commande l'emporte sur les deux. Les clés que Volant n'utilise pas sont ignorées, comme Ansible ignore celles dont il ne se sert pas.
+
+Une variable définie mais vide n'est pas ignorée, comme dans Ansible : un nombre prend sa valeur par défaut même si le fichier en donne une autre, un interrupteur est désactivé, et un paramètre à liste de mots fixe, comme `gathering`, est refusé avec le code 5. `ANSIBLE_HOST_KEY_CHECKING` fait exception : Ansible désactive la vérification quand la variable est vide, alors que Volant garde la valeur du fichier ou la valeur par défaut.
 
 Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution continue avec les valeurs par défaut. Volant affiche d'abord un avertissement, ce qu'Ansible ne fait pas : un fichier que vous avez écrit et que le processus ne peut pas ouvrir mérite une ligne, et un avertissement ne change pas le code de sortie.
 

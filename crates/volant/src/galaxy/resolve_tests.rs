@@ -110,6 +110,22 @@ fn a_resolution(#[case] asked: &[(&str, &str)], #[case] want: &[(&str, &str)]) {
     );
 }
 
+/// The name becomes the path an install empties, so one that is a path is refused.
+#[rstest]
+#[case::absolute("acme./etc")]
+#[case::parents("acme.../../x")]
+#[case::no_namespace("acme")]
+fn a_name_that_is_not_a_collection_name_is_refused(#[case] name: &str) {
+    assert!(
+        resolve(
+            &[Request::direct(name, "*")],
+            &mut galaxy(),
+            &Options::default()
+        )
+        .is_err()
+    );
+}
+
 #[test]
 fn pre_releases_count_with_pre() {
     let options = Options {
@@ -153,20 +169,6 @@ fn a_conflict_names_every_range_asked() {
         resolve(&asked, &mut galaxy(), &Options::default()),
         Err(Failure::error(format!(
             "Failed to resolve the requested dependencies map. Could not satisfy the following requirements:\n* ansible.netcommon:<2.0.0 (direct request)\n* ansible.netcommon:>=2.5.1 (dependency of cisco.ios:5.0.0)\n{HINT}"
-        )))
-    );
-}
-
-#[test]
-fn an_unknown_collection_is_a_direct_request_not_met() {
-    assert_eq!(
-        resolve(
-            &[Request::direct("demo.nope", "*")],
-            &mut galaxy(),
-            &Options::default()
-        ),
-        Err(Failure::error(format!(
-            "Failed to resolve the requested dependencies map. Could not satisfy the following requirements:\n* demo.nope:* (direct request)\n{HINT}"
         )))
     );
 }

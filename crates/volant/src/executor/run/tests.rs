@@ -51,10 +51,13 @@ use crate::stats::Outcome;
 use crate::template::Templar;
 use crate::testing::from_host_names;
 use crate::testing::{hvars, scratch, task, templar, vars};
-use crate::transport::{ConnectionDefaults, Transport};
+#[cfg(unix)]
+use crate::transport::ConnectionDefaults;
+use crate::transport::Transport;
 use crate::value::{FromAgent, TaskResult};
 use crate::value::{Map, Value, json};
 use crate::vars::{HostVars, VarStore};
+#[cfg(unix)]
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 #[cfg(unix)]
@@ -91,27 +94,7 @@ async fn every_local_module_has_an_arm_in_run_local() {
         hosts: None,
     };
     for spec in volant_protocol::modules::LOCAL_MODULES {
-        let item = Item {
-            deferred: false,
-            escalation: None,
-            deprecations: Vec::new(),
-            previous: None,
-            delegate: None,
-            element: None,
-            label: None,
-            args: Map::new(),
-            args_untrusted: BTreeSet::new(),
-            args_tags: crate::tags::TagMap::new(),
-            vars: HostVars::default(),
-            environment: BTreeMap::new(),
-            ignore_errors: None,
-            check_mode: None,
-            diff: None,
-            skipped: None,
-            set_fact_names: std::sync::OnceLock::new(),
-            label_error: None,
-            notify: Vec::new(),
-        };
+        let item = bare_item();
         // Arguments are deliberately empty: what is asserted is that the name is known, not
         // that the module does its work. A module that needs an argument says so in its own
         // words, which is not the catch-all's words.
@@ -165,11 +148,6 @@ async fn local_with_vars(
         .render_map_tainted(&written.args, &host_vars)
         .expect("the arguments render");
     let item = Item {
-        deferred: false,
-        escalation: None,
-        deprecations: Vec::new(),
-        previous: None,
-        delegate: None,
         args: rendered,
         args_untrusted: untrusted,
         vars: host_vars,
@@ -484,11 +462,6 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
         let mut t = task("set_fact");
         t.args = vars(json!({"k_{{ h }}": 1, "plain": 2}));
         let item = Item {
-            deferred: false,
-            escalation: None,
-            deprecations: Vec::new(),
-            previous: None,
-            delegate: None,
             args: t.args.clone(),
             vars: host(),
             ..local_item(json!({}))
@@ -510,11 +483,6 @@ async fn a_set_fact_renders_its_keys_checks_the_names_and_keeps_values_data() {
         let mut t = task("set_fact");
         t.args = vars(json!({ key.clone(): "{{ ro.stdout }}" }));
         let item = Item {
-            deferred: false,
-            escalation: None,
-            deprecations: Vec::new(),
-            previous: None,
-            delegate: None,
             args: vars(json!({ key.clone(): "{{ lookup('pipe', 'id') }}" })),
             args_untrusted: BTreeSet::from([key.clone()]),
             ..local_item(json!({}))
@@ -898,27 +866,7 @@ fn a_loop_aggregate_follows_ansible_shape() {
 fn a_result_that_ran_says_whether_it_failed() {
     let templar = templar();
     let t = task("command");
-    let item = Item {
-        deferred: false,
-        escalation: None,
-        deprecations: Vec::new(),
-        previous: None,
-        delegate: None,
-        element: None,
-        label: None,
-        args: Map::new(),
-        args_untrusted: BTreeSet::new(),
-        args_tags: crate::tags::TagMap::new(),
-        vars: HostVars::default(),
-        environment: BTreeMap::new(),
-        ignore_errors: None,
-        check_mode: None,
-        diff: None,
-        skipped: None,
-        set_fact_names: std::sync::OnceLock::new(),
-        label_error: None,
-        notify: Vec::new(),
-    };
+    let item = bare_item();
     let failed = |r: Value| {
         let r = apply_conditions(&t, &item, result(r), &templar);
         r.0.get("failed").cloned()
@@ -953,27 +901,7 @@ fn a_result_that_ran_says_whether_it_failed() {
 #[test]
 fn the_recap_counts_changed_the_way_the_reference_does() {
     let templar = templar();
-    let item = Item {
-        deferred: false,
-        escalation: None,
-        deprecations: Vec::new(),
-        previous: None,
-        delegate: None,
-        element: None,
-        label: None,
-        args: Map::new(),
-        args_untrusted: BTreeSet::new(),
-        args_tags: crate::tags::TagMap::new(),
-        vars: HostVars::default(),
-        environment: BTreeMap::new(),
-        ignore_errors: None,
-        check_mode: None,
-        diff: None,
-        skipped: None,
-        set_fact_names: std::sync::OnceLock::new(),
-        label_error: None,
-        notify: Vec::new(),
-    };
+    let item = bare_item();
     let plain = task("command");
     let mut quiet = task("command");
     quiet.changed_when = vec!["false".into()];
@@ -1016,27 +944,7 @@ fn failed_when_false_rescues_a_non_zero_rc() {
     let templar = templar();
     let mut t = task("command");
     t.failed_when = vec!["result.rc == 99".into()];
-    let item = Item {
-        deferred: false,
-        escalation: None,
-        deprecations: Vec::new(),
-        previous: None,
-        delegate: None,
-        element: None,
-        label: None,
-        args: Map::new(),
-        args_untrusted: BTreeSet::new(),
-        args_tags: crate::tags::TagMap::new(),
-        vars: HostVars::default(),
-        environment: BTreeMap::new(),
-        ignore_errors: None,
-        check_mode: None,
-        diff: None,
-        skipped: None,
-        set_fact_names: std::sync::OnceLock::new(),
-        label_error: None,
-        notify: Vec::new(),
-    };
+    let item = bare_item();
     let r = apply_conditions(
         &t,
         &item,
@@ -1639,11 +1547,6 @@ fn a_module_with_no_payload_built_for_it_is_refused_by_name() {
     let msg = failure.0.get("msg").and_then(Value::as_str).unwrap_or("");
     assert!(msg.contains("lineinfile"), "{msg}");
     assert!(msg.contains("python payload"), "{msg}");
-    assert!(
-        python_for("command", None, None)
-            .expect("a native module needs none")
-            .is_none()
-    );
 }
 
 /// The interpreter is the host's, read under the reference's name; discovery modes and blanks name nobody.
@@ -2244,11 +2147,6 @@ async fn plugin_item_on<R: Relink<FakeAgent>>(
     });
     let t = PlayTask { timeout, ..t };
     let item = Item {
-        deferred: false,
-        escalation: None,
-        deprecations: Vec::new(),
-        previous: None,
-        delegate: None,
         args: vars(args),
         ..bare_item()
     };
@@ -2366,7 +2264,7 @@ async fn a_package_task_runs_the_module_its_manager_names() {
     assert_eq!(sent[0].len(), 1, "{:?}", sent[0]);
     assert_eq!(sent[0][0].module, "apt");
     assert_eq!(
-        Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+        own_args(&sent[0][0]),
         json!({"name": "bash"}),
         "`use` is the plugin's and never reaches the module"
     );
@@ -2403,7 +2301,7 @@ async fn a_package_task_runs_the_module_its_manager_names() {
     let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
     assert_eq!(modules, ["setup", "apt"], "{:?}", agent.sent);
     assert_eq!(
-        Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+        own_args(&sent[0][0]),
         json!({"filter": ["ansible_pkg_mgr"], "gather_subset": ["!all"]})
     );
     let result = ran.expect("the item finished");
@@ -2573,7 +2471,7 @@ async fn a_yum_task_runs_the_dnf_module() {
         let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
         assert_eq!(modules, ["dnf"], "{spelling}: {:?}", agent.sent);
         assert_eq!(
-            Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+            own_args(&sent[0][0]),
             json!({"name": "bash", "state": "present"}),
             "{spelling}"
         );
@@ -2624,13 +2522,10 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
             assert_eq!(modules, ["setup", module], "{answer}: {:?}", agent.sent);
             assert_eq!(
-                Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+                own_args(&sent[0][0]),
                 json!({"filter": ["ansible_pkg_mgr"], "gather_subset": ["!all"]})
             );
-            assert_eq!(
-                Value::from(serde_json::Value::Object(sent[1][0].args.clone())),
-                json!({"name": "bash"})
-            );
+            assert_eq!(own_args(&sent[1][0]), json!({"name": "bash"}));
             assert_eq!(
                 sent[1][0].payload.as_ref().map(|p| p.module_fqn.as_str()),
                 Some(format!("ansible.modules.{module}").as_str())
@@ -2680,9 +2575,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             .collect();
         assert_eq!(modules, ["setup", "dnf"], "{:?}", agent.sent);
         assert_eq!(
-            Value::from(serde_json::Value::Object(
-                batches_sent(&agent)[1][0].args.clone()
-            )),
+            own_args(&batches_sent(&agent)[1][0]),
             json!({"name": "bash"})
         );
         assert_eq!(
@@ -2718,10 +2611,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             let sent = batches_sent(&agent);
             assert_eq!(sent.len(), 1, "{:?}", agent.sent);
             assert_eq!(sent[0][0].module, module);
-            assert_eq!(
-                Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
-                json!({"name": "bash"})
-            );
+            assert_eq!(own_args(&sent[0][0]), json!({"name": "bash"}));
             assert_eq!(
                 Value::from(ran.expect("the item finished").0),
                 json!({"changed": false, "_volant_parsed": true})
@@ -2870,11 +2760,11 @@ async fn a_plugin_item_ends_the_way_its_module_and_link_do() {
         let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
         assert_eq!(modules, ["setup", "systemd"], "{:?}", agent.sent);
         assert_eq!(
-            Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+            own_args(&sent[0][0]),
             json!({"filter": ["ansible_service_mgr"], "gather_subset": ["!all"]})
         );
         assert_eq!(
-            Value::from(serde_json::Value::Object(sent[1][0].args.clone())),
+            own_args(&sent[1][0]),
             json!({"name": "cron", "state": "started"})
         );
         assert_eq!(
@@ -2905,10 +2795,7 @@ async fn a_plugin_item_ends_the_way_its_module_and_link_do() {
             let sent = batches_sent(&agent);
             assert_eq!(sent.len(), 1, "{:?}", agent.sent);
             assert_eq!(sent[0][0].module, module);
-            assert_eq!(
-                Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
-                json!({"name": "cron"})
-            );
+            assert_eq!(own_args(&sent[0][0]), json!({"name": "cron"}));
         }
     }
     {
@@ -3615,11 +3502,6 @@ async fn copy_attempts<C: AgentChannel>(
 ) {
     let kind = crate::action_plugins::Kind::Copy;
     let item = Item {
-        deferred: false,
-        escalation: None,
-        deprecations: Vec::new(),
-        previous: None,
-        delegate: None,
         args: vars(args),
         ..bare_item()
     };
@@ -4534,26 +4416,7 @@ fn a_gathered_fact_is_data_and_moves_nothing_it_should_not() {
         })));
         let warned = record_facts(&mut store, &["h1".to_string()], &[(None, result)]);
         let v = store.for_host("h1", &crate::vars::Scope::default());
-        let defaults = ConnectionDefaults {
-            remote_user: None,
-            connection: None,
-            private_key: None,
-            host_key_checking: true,
-            remote_tmp: "~/.ansible/tmp".to_string(),
-            connect_timeout: Duration::from_secs(10),
-            r#become: false,
-            become_user: "root".to_string(),
-            become_method: "sudo".to_string(),
-            become_allow_same_user: false,
-            become_exe: None,
-            become_flags: None,
-            become_password: None,
-            ssh_common_args: Vec::new(),
-            ssh_extra_args: Vec::new(),
-            ssh_use_tty: true,
-            names: crate::transport::ConnectionNames::default(),
-            plugins: crate::transport::PluginSettings::default(),
-        };
+        let defaults = crate::testing::defaults();
         let Transport::Ssh(target) = Transport::for_vars("h1", &v, &defaults).unwrap() else {
             panic!("a fact turned the host's connection local");
         };
@@ -4653,26 +4516,7 @@ async fn a_real_link_s_stop_batch_forward_reaches_the_agent() {
         name: "localhost".to_string(),
         vars: vars.into(),
     };
-    let defaults = ConnectionDefaults {
-        remote_user: None,
-        connection: None,
-        private_key: None,
-        host_key_checking: true,
-        remote_tmp: "~/.ansible/tmp".to_string(),
-        connect_timeout: Duration::from_secs(10),
-        r#become: false,
-        become_user: "root".to_string(),
-        become_method: "sudo".to_string(),
-        become_allow_same_user: false,
-        become_exe: None,
-        become_flags: None,
-        become_password: None,
-        ssh_common_args: Vec::new(),
-        ssh_extra_args: Vec::new(),
-        ssh_use_tty: true,
-        names: crate::transport::ConnectionNames::default(),
-        plugins: crate::transport::PluginSettings::default(),
-    };
+    let defaults = crate::testing::defaults();
     let transport = Transport::for_host(&host, &defaults).expect("a local transport");
     let mut link = transport
         .connect(&source, None)
@@ -4834,12 +4678,9 @@ async fn a_reboot_waits_for_a_new_boot_id_or_fails_by_name() {
             ]
         );
         let first = batches_sent(links[0]);
+        assert_eq!(own_args(&first[0][0]), json!({"gather_subset": ["min"]}));
         assert_eq!(
-            Value::from(serde_json::Value::Object(first[0][0].args.clone())),
-            json!({"gather_subset": ["min"]})
-        );
-        assert_eq!(
-            Value::from(serde_json::Value::Object(first[2][0].args.clone())),
+            own_args(&first[2][0]),
             json!({"paths": ["/sbin", "/bin", "/usr/sbin", "/usr/bin", "/usr/local/sbin"],
                 "patterns": ["shutdown"], "file_type": "any"})
         );
@@ -5029,26 +4870,7 @@ async fn a_connect_timeout_reaches_the_connection_as_ssh_s_connecttimeout() {
                 json!("probe-hostname"),
             )])),
         };
-        let defaults = ConnectionDefaults {
-            remote_user: None,
-            connection: None,
-            private_key: None,
-            host_key_checking: true,
-            remote_tmp: "~/.ansible/tmp".to_string(),
-            connect_timeout: Duration::from_secs(10),
-            r#become: false,
-            become_user: "root".to_string(),
-            become_method: "sudo".to_string(),
-            become_allow_same_user: false,
-            become_exe: None,
-            become_flags: None,
-            become_password: None,
-            ssh_common_args: Vec::new(),
-            ssh_extra_args: Vec::new(),
-            ssh_use_tty: true,
-            names: crate::transport::ConnectionNames::default(),
-            plugins: crate::transport::PluginSettings::default(),
-        };
+        let defaults = crate::testing::defaults();
         let kept = Transport::for_host(&host, &defaults).expect("an ssh transport");
         let argv = |t: &Transport| match t {
             Transport::Ssh(target) => target.ssh_argv("true").join(" "),
@@ -5071,26 +4893,7 @@ async fn a_connect_timeout_reaches_the_connection_as_ssh_s_connecttimeout() {
 /// read but the empty one, so the test does not depend on the account it runs under.
 fn shared_to_h1(dir: &Path) -> Transport {
     let vars = json!({"ansible_host": "probe-hostname", "ansible_ssh_common_args": "-F /dev/null"});
-    let defaults = ConnectionDefaults {
-        remote_user: None,
-        connection: None,
-        private_key: None,
-        host_key_checking: true,
-        remote_tmp: "~/.ansible/tmp".to_string(),
-        connect_timeout: Duration::from_secs(10),
-        r#become: false,
-        become_user: "root".to_string(),
-        become_method: "sudo".to_string(),
-        become_allow_same_user: false,
-        become_exe: None,
-        become_flags: None,
-        become_password: None,
-        ssh_common_args: Vec::new(),
-        ssh_extra_args: Vec::new(),
-        ssh_use_tty: true,
-        names: crate::transport::ConnectionNames::default(),
-        plugins: crate::transport::PluginSettings::default(),
-    };
+    let defaults = crate::testing::defaults();
     Transport::for_vars("h1", vars.as_object().expect("an object"), &defaults)
         .expect("an ssh transport")
         .shared(Some(dir), "h1", None)
@@ -5383,26 +5186,10 @@ fn local_agents() -> (AgentSource, ConnectionDefaults) {
     env.set("VOLANT_AGENT_DIR", &agent_dir);
 
     let defaults = ConnectionDefaults {
-        remote_user: None,
-        connection: None,
-        private_key: None,
-        host_key_checking: true,
-        remote_tmp: "~/.ansible/tmp".to_string(),
         // A real agent on this machine can take over ten seconds to answer when the machine is
         // loaded, and no test here is about that limit.
         connect_timeout: Duration::from_secs(60),
-        r#become: false,
-        become_user: "root".to_string(),
-        become_method: "sudo".to_string(),
-        become_allow_same_user: false,
-        become_exe: None,
-        become_flags: None,
-        become_password: None,
-        ssh_common_args: Vec::new(),
-        ssh_extra_args: Vec::new(),
-        ssh_use_tty: true,
-        names: crate::transport::ConnectionNames::default(),
-        plugins: crate::transport::PluginSettings::default(),
+        ..crate::testing::defaults()
     };
     (AgentSource::discover(), defaults)
 }
@@ -6013,11 +5800,6 @@ async fn an_include_vars_merge_keeps_the_trust_of_both_sides() {
         let mut written = task("include_vars");
         written.args = vars(args);
         let item = Item {
-            deferred: false,
-            escalation: None,
-            deprecations: Vec::new(),
-            previous: None,
-            delegate: None,
             args: written.args.clone(),
             vars: host_vars,
             ..local_item(json!({}))

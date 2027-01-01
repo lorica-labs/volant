@@ -1,0 +1,24 @@
+- hosts: h1
+  gather_facts: false
+  vars:
+    ansible_remote_tmp: "{{ playbook_dir }}/tmp"
+  tasks:
+    - copy: {content: "TEST\n", dest: "{{ playbook_dir }}/{{ item }}", mode: "0644"}
+      loop: [line, text]
+    - command: /usr/bin/python3 acl.py set line text
+      args: {chdir: "{{ playbook_dir }}"}
+    - lineinfile: {path: "{{ playbook_dir }}/line", regexp: TEST, line: UPDATE}
+    - replace: {path: "{{ playbook_dir }}/text", regexp: TEST, replace: UPDATE}
+    - command: /usr/bin/python3 acl.py get line text
+      args: {chdir: "{{ playbook_dir }}"}
+      register: acl
+    - debug: {var: acl.stdout_lines}
+    - own_tmpdir: {under: "{{ ansible_remote_tmp }}"}
+      register: own
+    - debug: {msg: "under remote_tmp {{ own.under }}, mode {{ own.mode }}"}
+    - own_tmpdir: {under: "{{ ansible_remote_tmp }}", sleep: 60}
+      timeout: 2
+      ignore_errors: true
+    - find: {paths: "{{ ansible_remote_tmp }}", patterns: kept, recurse: true}
+      register: left
+    - debug: {msg: "{{ left.matched }} left"}

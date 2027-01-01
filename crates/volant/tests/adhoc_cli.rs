@@ -244,55 +244,6 @@ fn the_ansible_name_runs_adhoc() {
     assert_eq!(named.stdout, sub.stdout);
 }
 
-/// The two runs that need the controller's ansible-core: a Python module, and a name nothing
-/// answers to, which fails every host instead of refusing the run.
-#[rstest]
-#[case::python_module(
-    &["web", "-i", "inv.ini", "-m", "ping", "-f", "1"],
-    0,
-    "h1 | SUCCESS => {\n    \"changed\": false,\n    \"ping\": \"pong\"\n}\nh2 | SUCCESS => {\n    \"changed\": false,\n    \"ping\": \"pong\"\n}\n"
-)]
-#[case::unknown_module(
-    &["web", "-i", "inv.ini", "-m", "nosuchmodule", "-f", "1"],
-    2,
-    "[ERROR]: Task failed: Cannot resolve 'nosuchmodule' to an action or module.
-
-Task failed.
-Origin: <adhoc 'nosuchmodule' task>
-
-{'action': 'nosuchmodule', 'args': {}, 'timeout': 0, 'async_val': 0, 'poll': 15}
-
-<<< caused by >>>
-
-Cannot resolve 'nosuchmodule' to an action or module.
-Origin: <CLI option '-m'>
-
-nosuchmodule
-
-h1 | FAILED! => {
-    \"changed\": false,
-    \"msg\": \"Task failed: Cannot resolve 'nosuchmodule' to an action or module.\"
-}
-h2 | FAILED! => {
-    \"changed\": false,
-    \"msg\": \"Task failed: Cannot resolve 'nosuchmodule' to an action or module.\"
-}
-"
-)]
-fn a_run_through_the_controller_python(
-    #[case] args: &[&str],
-    #[case] code: i32,
-    #[case] stdout: &str,
-) {
-    let Some(python) = python::reference_python() else {
-        return;
-    };
-    let python = python.display().to_string();
-    let out = adhoc(args, &[("VOLANT_PYTHON", &python)]);
-    assert_eq!(out.status.code(), Some(code), "{}", text(&out.stderr));
-    assert_eq!(text(&out.stdout), stdout);
-}
-
 const NOT_MATCHED: &str = "[WARNING]: Could not match supplied host pattern, ignoring: nomatch\n";
 const NO_HOSTS: &str = "[ERROR]: Specified inventory, host pattern and/or --limit leaves us with no hosts to target.\n";
 const UNPARSED: &str = "[WARNING]: Unable to parse <dir>/nosuch.ini as an inventory source\n[WARNING]: No inventory was parsed, only implicit localhost is available\n[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'\n";

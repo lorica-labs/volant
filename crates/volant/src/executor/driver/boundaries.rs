@@ -368,6 +368,9 @@ pub(in crate::executor) fn mark_boundaries(
         defs.add(&role.vars);
         defs.add(&role.params);
     }
+    // What an include handed its role's handlers as written may read another host too.
+    let handed = c.handlers.iter().filter_map(|h| h.include_params.as_ref());
+    handed.for_each(|params| defs.add(&params.written));
     let crossing = defs.crossing();
     if crossing != marks.crossing {
         marks.own.clear();

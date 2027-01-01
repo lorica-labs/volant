@@ -57,6 +57,36 @@ pub(super) fn integer(name: &str, origin: &str, value: &str) -> anyhow::Result<i
     })
 }
 
+/// The integer setting `name` as the variable `var` gives it, `None` when it is not set. A
+/// variable that is set and empty gives `default`, ansible-core's own, whatever the file says.
+pub(super) fn env_integer(name: &str, var: &str, default: i64) -> anyhow::Result<Option<i64>> {
+    match std::env::var(var) {
+        Ok(value) if value.is_empty() => Ok(Some(default)),
+        Ok(value) => integer(name, &format!("env: {var}"), &value).map(Some),
+        Err(_) => Ok(None),
+    }
+}
+
+/// A setting with a closed list of words, refused with the reference's own words otherwise.
+pub(super) fn choice<'v>(
+    name: &str,
+    origin: &str,
+    value: &'v str,
+    valid: &[&str],
+) -> anyhow::Result<&'v str> {
+    let value = value.trim();
+    if valid.contains(&value) {
+        return Ok(value);
+    }
+    Err(crate::stats::Refusal::at(
+        5,
+        format!(
+            "Config '{name}' from '{origin}' has an invalid value '{value}'. Valid values are: {}.",
+            valid.join(", ")
+        ),
+    ))
+}
+
 /// The fact cache plugin a setting names, with the two the engine has by their short names. Any
 /// other is ansible-core's to load when the run starts.
 pub(super) fn cache_plugin(value: &str) -> String {
@@ -71,16 +101,21 @@ pub(super) fn cache_plugin(value: &str) -> String {
 
 /// The `gathering` policy: one of the three words the reference knows, refused otherwise.
 pub(super) fn gathering(value: &str, origin: &str) -> anyhow::Result<String> {
-    match value.trim() {
-        "" => Ok("implicit".to_string()),
-        word @ ("implicit" | "explicit" | "smart") => Ok(word.to_string()),
-        other => Err(crate::stats::Refusal::at(
-            5,
-            format!(
-                "Config 'DEFAULT_GATHERING' from '{origin}' has an invalid value: Invalid value provided for 'gathering': '{other}'; expected one of implicit, explicit, smart"
-            ),
-        )),
-    }
+    let valid = ["implicit", "explicit", "smart"];
+    choice("DEFAULT_GATHERING", origin, value, &valid).map(str::to_string)
+}
+
+/// `hash_behaviour`: whether a variable set at two levels merges its dictionaries.
+pub(super) fn hash_merge(value: &str, origin: &str) -> anyhow::Result<bool> {
+    let valid = ["replace", "merge"];
+    Ok(choice("DEFAULT_HASH_BEHAVIOUR", origin, value, &valid)? == "merge")
+}
+
+/// `duplicate_dict_key`: what a key written twice in a YAML mapping does.
+pub(super) fn duplicate_key(value: &str, origin: &str) -> anyhow::Result<Option<String>> {
+    let valid = ["error", "warn", "ignore"];
+    let word = choice("DUPLICATE_YAML_DICT_KEY", origin, value, &valid)?;
+    Ok(Some(word.to_string()))
 }
 
 /// `[volant] shadow_runs`: a whole number of at least 1, refused otherwise.
@@ -209,8 +244,12 @@ pub(crate) fn callback_flag(value: &str) -> bool {
 ///
 /// The reference reads every word it does not know as `false`; `native_modules = maybe` read that
 /// way would turn natives off without a word, and a comparison run between the two paths would
-/// compare nothing.
+/// compare nothing. For a setting of ansible-core's, an empty word is `false` there and here: CI systems
+/// export variables with no value.
 pub(super) fn boolean(name: &str, origin: &str, value: &str) -> anyhow::Result<bool> {
+    if value.trim().is_empty() && !name.starts_with("VOLANT_") {
+        return Ok(false);
+    }
     switch(value).ok_or_else(|| {
         crate::stats::Refusal::at(
             5,

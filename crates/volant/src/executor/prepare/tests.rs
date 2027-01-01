@@ -429,6 +429,7 @@ fn a_templated_ignore_errors_is_rendered_per_item_and_in_includes() {
         values.insert("item".into(), json!(false));
         step.include_params = Some(Arc::new(IncludeParams {
             values: values.into(),
+            ..IncludeParams::default()
         }));
         step.task.loop_items = Some(json!([true]));
         assert_eq!(verdicts(&step, &store), [Some(true)]);
@@ -449,6 +450,7 @@ fn a_templated_ignore_errors_is_rendered_per_item_and_in_includes() {
         values.insert("lenient".into(), json!(true));
         step.include_params = Some(Arc::new(IncludeParams {
             values: values.into(),
+            ..IncludeParams::default()
         }));
         assert_eq!(verdicts(&step, &store), [Some(true)]);
     }

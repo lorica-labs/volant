@@ -8,6 +8,8 @@ pub(in crate::executor) struct IncludeGroup {
     /// What two hosts have to agree on to share one `included:` line. See
     /// [`crate::compile::IncludeRequest::key`].
     pub(in crate::executor) key: String,
+    /// See [`crate::compile::IncludeRequest::written_key`].
+    pub(in crate::executor) written: String,
     /// What that line names: the file's absolute path, or the role's bare name.
     pub(in crate::executor) what: String,
     /// The loop item's label, for the `=> (item=...)` the line carries.

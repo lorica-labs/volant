@@ -31,10 +31,12 @@ if sys.path and sys.path[0] in ("", "."):
     del sys.path[0]
 
 import ast
+import atexit
 import importlib.util
 import json
 import os
 import selectors
+import shutil
 import struct
 import time
 
@@ -143,21 +145,60 @@ def write_result(stream, header, stdout, sizes):
     stream.flush()
 
 
-def warn_on_tmpdir(basic, warning):
-    """Gives `warning` the first time the module asks for its temporary directory.
+def make_remote_tmp(remote_tmp, maker):
+    """Makes `remote_tmp` as the reference's `umask 77 && mkdir -p` does: an absolute one as the
+    user `maker`, who needs it without `become` too, and one under `~` as this user, whose home it
+    is in. The module itself says why when it cannot be made."""
+    path = os.path.expanduser(os.path.expandvars(remote_tmp))
+    if os.path.exists(path):
+        return
+    mask = os.umask(0o077)
+    uid, gid = os.geteuid(), os.getegid()
+    try:
+        if maker != uid and os.path.isabs(remote_tmp):
+            import pwd
 
-    The reference's module makes `remote_tmp` at that moment when it is missing, and warns. Here
-    the agent's upload made it, and the agent sends the warning for the module that would have.
+            os.setegid(pwd.getpwuid(maker).pw_gid)
+            os.seteuid(maker)
+        os.makedirs(path)
+    except (KeyError, OSError):
+        pass
+    finally:
+        if os.geteuid() != uid:
+            os.seteuid(uid)
+        if os.getegid() != gid:
+            os.setegid(gid)
+        os.umask(mask)
+
+
+def watch_tmpdir(basic, warning, maker, notes_w):
+    """Follows the first time the module asks for its temporary directory.
+
+    The reference's module makes `remote_tmp` at that moment when it is missing, and warns. When
+    the agent's upload made it, the agent sends the `warning` for the module that would have; and
+    when the reference makes it before the module runs, as the user `maker`, so does this.
+
+    The directory's path goes to the server on `notes_w`: a module that is killed never removes it,
+    and what it holds may be secret.
     """
     cls = getattr(basic, "AnsibleModule", None)
-    if not warning or cls is None:
+    if cls is None or not hasattr(cls, "tmpdir"):
         return
     plain = cls.tmpdir
 
     def tmpdir(self):
-        if self._tmpdir is None:
+        if self._tmpdir is not None:
+            return self._tmpdir
+        if warning:
             self.warn(warning)
-        return plain.fget(self)
+        if maker is not None and self._remote_tmp:
+            make_remote_tmp(self._remote_tmp, maker)
+        path = plain.fget(self)
+        try:
+            os.write(notes_w, json.dumps({"tmpdir": path}).encode() + b"\n")
+        except OSError:
+            pass
+        return path
 
     cls.tmpdir = property(tmpdir)
 
@@ -200,19 +241,24 @@ def child_timing(forked, started, running, marks, ended):
     }
 
 
-def read_timing(fd):
-    """What the child wrote on its timing pipe, read once it has exited.
+def read_notes(fd):
+    """What the child wrote on its notes pipe, read once it has exited: its temporary directory
+    when it made one, then its timing, a line each.
 
     Non-blocking, and never to the end of the pipe: a process the module left behind can hold
     the write end open for as long as it lives, and waiting for it would hang the task.
     """
     try:
         os.set_blocking(fd, False)
-        return json.loads(os.read(fd, 4096))
+        lines = [json.loads(line) for line in os.read(fd, 65536).splitlines()]
     except (OSError, ValueError):
-        return None
+        lines = []
     finally:
         os.close(fd)
+    notes = {}
+    for line in lines:
+        notes.update(line)
+    return notes
 
 
 def always_run(body):
@@ -615,7 +661,7 @@ def fingerprint(blob):
     return marks
 
 
-def run_child(request, blob, loader, basic, spec, out_w, err_w, timing_w, forked):
+def run_child(request, blob, loader, basic, spec, out_w, err_w, notes_w, forked):
     """The forked half. Never returns: it exits the process."""
     started = time.monotonic_ns()
     running = None
@@ -643,7 +689,7 @@ def run_child(request, blob, loader, basic, spec, out_w, err_w, timing_w, forked
             os.environ[key] = value
         set_open_file_limit(request.get("rlimit_nofile") or 0)
         timed_module_init(basic, marks)
-        warn_on_tmpdir(basic, request.get("made_tmp"))
+        watch_tmpdir(basic, request.get("made_tmp"), request.get("tmp_maker"), notes_w)
         if spec is not None:
             sys.meta_path.insert(0, KnownSpec(request["module_fqn"], spec))
         running = time.monotonic_ns()
@@ -674,6 +720,12 @@ def run_child(request, blob, loader, basic, spec, out_w, err_w, timing_w, forked
         code = 99
     finally:
         ended = time.monotonic_ns()
+        # `os._exit` skips these too: the module's temporary directory is removed by one, and a
+        # session a module opened with a remote service is closed by another.
+        try:
+            atexit._run_exitfuncs()
+        except BaseException:
+            pass
         # Without this the module's own result is discarded: os._exit skips the buffer, so a
         # module that printed its result and exited emits nothing at all.
         for stream in (sys.stdout, sys.stderr):
@@ -684,8 +736,11 @@ def run_child(request, blob, loader, basic, spec, out_w, err_w, timing_w, forked
         # A few dozen bytes into an empty pipe: never blocks, and a timing lost is only that.
         try:
             os.write(
-                timing_w,
-                json.dumps(child_timing(forked, started, running, marks, ended)).encode(),
+                notes_w,
+                json.dumps(
+                    {"timing": child_timing(forked, started, running, marks, ended)}
+                ).encode()
+                + b"\n",
             )
         except Exception:
             pass
@@ -723,7 +778,7 @@ def main():
             return 0
         out_r, out_w = os.pipe()
         err_r, err_w = os.pipe()
-        timing_r, timing_w = os.pipe()
+        notes_r, notes_w = os.pipe()
         # Flush before forking: measured, a child inherits the parent's unflushed buffer and
         # re-emits it, so the parent's bytes would arrive prefixed to the module's result.
         sys.stdout.flush()
@@ -733,12 +788,12 @@ def main():
         if pid == 0:
             os.close(out_r)
             os.close(err_r)
-            os.close(timing_r)
+            os.close(notes_r)
             spec = specs.get(request["module_fqn"])
-            run_child(request, blob, _loader, basic, spec, out_w, err_w, timing_w, forked)
+            run_child(request, blob, _loader, basic, spec, out_w, err_w, notes_w, forked)
         os.close(out_w)
         os.close(err_w)
-        os.close(timing_w)
+        os.close(notes_w)
         try:
             os.setpgid(pid, pid)
         except OSError:
@@ -749,7 +804,9 @@ def main():
         write_frame(stdout, {"started": pid})
         kept, sizes = drain({"stdout": out_r, "stderr": err_r})
         _, status = os.waitpid(pid, 0)
-        timing = read_timing(timing_r)
+        notes = read_notes(notes_r)
+        if notes.get("tmpdir"):
+            shutil.rmtree(notes["tmpdir"], ignore_errors=True)
         preload = request["module_fqn"] not in preimported and request.get("preload", True)
         write_result(
             stdout,
@@ -758,7 +815,7 @@ def main():
                 "exit": os.WEXITSTATUS(status) if os.WIFEXITED(status) else None,
                 "signal": os.WTERMSIG(status) if os.WIFSIGNALED(status) else None,
                 "stderr": kept["stderr"].decode("utf-8", "replace"),
-                "timing": timing,
+                "timing": notes.get("timing"),
                 "preloading": preload,
             },
             kept["stdout"],

@@ -336,8 +336,10 @@ fn an_answer_over_the_cap_reaches_the_plugin_as_an_error() {
         return;
     }
     let bridge = bridge_with("asks", &Arc::new(AtomicUsize::new(0)));
-    let (_, ended) = act(&bridge, later(), |_| {
-        Reply::Value(json!("x".repeat(MAX_FRAME_LEN)))
+    // One answer is enough: an unoptimised build takes seconds to write each.
+    let (_, ended) = act(&bridge, later(), |ask| match ask {
+        Ask::Command { .. } => Reply::Value(json!("x".repeat(MAX_FRAME_LEN))),
+        _ => answers(ask),
     });
     let ended = ended.expect("a value");
     let error = ended[0]["reply"]["error"].as_str().unwrap_or_default();

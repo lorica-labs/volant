@@ -1,0 +1,4 @@
+- name: say
+  debug: {msg: "say {{ who }}"}
+- debug: {msg: "unnamed {{ who }}"}
+  listen: topic

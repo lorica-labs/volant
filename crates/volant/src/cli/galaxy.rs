@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The `galaxy` command: the options of `ansible-galaxy` 2.19.12, its install directories, the
-//! checks it makes before any work, then the subcommand. `role init` is refused until it is
-//! native, and the commands that need a Galaxy account are always refused.
+//! checks it makes before any work, then the subcommand. The commands that need a Galaxy
+//! account are refused.
 
 mod args;
 
@@ -38,7 +38,7 @@ pub fn galaxy(args: GalaxyArgs) -> i32 {
         return 0;
     }
     let Some(kind) = args.kind else {
-        return 2;
+        return super::program::missing_subcommand("galaxy", "TYPE", "TYPE");
     };
     if args.verbose >= 2 {
         crate::render::print_verbose(&super::version::block("ansible-galaxy", &[]));
@@ -59,9 +59,9 @@ pub fn galaxy(args: GalaxyArgs) -> i32 {
 #[expect(clippy::too_many_lines)]
 fn run(kind: &Kind, verbose: u8) -> Result<i32, Failure> {
     let config = Config::load().map_err(|e| Failure::error(e.to_string()))?;
-    let name = match kind {
+    match kind {
         Kind::Collection(Collection::Install(install)) => {
-            return collection_install(install, &config, verbose);
+            collection_install(install, &config, verbose)
         }
         Kind::Collection(Collection::Download {
             common,
@@ -78,14 +78,14 @@ fn run(kind: &Kind, verbose: u8) -> Result<i32, Failure> {
                 ..install::Options::default()
             };
             let cache = (cache.no_cache, cache.clear_response_cache);
-            return collection_download(
+            collection_download(
                 common,
                 (collection, requirements.as_deref()),
                 download_path.as_deref(),
                 (options, cache),
                 &config,
                 verbose,
-            );
+            )
         }
         Kind::Collection(Collection::Verify {
             common,
@@ -97,7 +97,7 @@ fn run(kind: &Kind, verbose: u8) -> Result<i32, Failure> {
             ..
         }) => {
             let flags = (*offline, *ignore_errors);
-            return collection_verify(
+            collection_verify(
                 common,
                 collections_path,
                 requirements.as_deref(),
@@ -105,7 +105,7 @@ fn run(kind: &Kind, verbose: u8) -> Result<i32, Failure> {
                 flags,
                 &config,
                 verbose,
-            );
+            )
         }
         Kind::Collection(Collection::Init {
             force,
@@ -116,14 +116,15 @@ fn run(kind: &Kind, verbose: u8) -> Result<i32, Failure> {
             ..
         }) => {
             let paths = (init_path.as_deref(), collection_skeleton.as_deref());
-            return galaxy::init::given(collection_name, paths, *force, extra_vars, &config);
+            let name = (collection_name.as_str(), None);
+            galaxy::init::given(name, paths, *force, extra_vars, &config)
         }
         Kind::Collection(Collection::Build {
             force,
             output_path,
             collection,
             ..
-        }) => return collection_build(collection, output_path.as_deref(), *force, verbose),
+        }) => collection_build(collection, output_path.as_deref(), *force, verbose),
         Kind::Collection(Collection::List {
             collections_path,
             format,
@@ -134,13 +135,13 @@ fn run(kind: &Kind, verbose: u8) -> Result<i32, Failure> {
                 .iter()
                 .map(|p| galaxy::resolve(p))
                 .collect();
-            return inventory::list(
+            inventory::list(
                 &given,
                 &configured_collections(&config),
                 collection.as_deref(),
                 format.as_deref().unwrap_or("human"),
                 verbose,
-            );
+            )
         }
         Kind::Role(Role::Install {
             common,
@@ -161,37 +162,48 @@ fn run(kind: &Kind, verbose: u8) -> Result<i32, Failure> {
                 keep_scm_meta: *keep_scm_meta,
                 verbose,
             };
-            return role_install(
+            role_install(
                 common,
                 (role_name, requirements.as_deref()),
                 roles_path.as_deref(),
                 options,
                 &config,
-            );
+            )
         }
         Kind::Role(Role::List {
             roles_path, role, ..
         }) => {
             let paths = galaxy::roles_paths(roles_path.as_deref(), &config.roles_path);
-            return role::list(&paths, role.as_deref());
+            role::list(&paths, role.as_deref())
         }
-        Kind::Role(Role::Init { .. }) => "role init",
+        // `--offline` asks for what is always so: `init` asks no server.
+        Kind::Role(Role::Init {
+            force,
+            init_path,
+            role_skeleton,
+            role_type,
+            extra_vars,
+            role_name,
+            ..
+        }) => {
+            let role_type = role_type.as_deref().unwrap_or("default");
+            let paths = (init_path.as_deref(), role_skeleton.as_deref());
+            let name = (role_name.as_str(), Some(role_type));
+            galaxy::init::given(name, paths, *force, extra_vars, &config)
+        }
         Kind::Role(Role::Remove {
             roles_path, role, ..
         }) => {
             let paths = galaxy::roles_paths(roles_path.as_deref(), &config.roles_path);
-            return role::remove(role, &paths.first().cloned().unwrap_or_default());
+            role::remove(role, &paths.first().cloned().unwrap_or_default())
         }
-        Kind::Collection(Collection::Publish { .. }) => return Err(refused("collection publish")),
-        Kind::Role(Role::Delete { .. }) => return Err(refused("role delete")),
-        Kind::Role(Role::Search { .. }) => return Err(refused("role search")),
-        Kind::Role(Role::Import { .. }) => return Err(refused("role import")),
-        Kind::Role(Role::Setup { .. }) => return Err(refused("role setup")),
-        Kind::Role(Role::Info { .. }) => return Err(refused("role info")),
-    };
-    Err(Failure::error(format!(
-        "volant galaxy {name} is not supported yet"
-    )))
+        Kind::Collection(Collection::Publish { .. }) => Err(refused("collection publish")),
+        Kind::Role(Role::Delete { .. }) => Err(refused("role delete")),
+        Kind::Role(Role::Search { .. }) => Err(refused("role search")),
+        Kind::Role(Role::Import { .. }) => Err(refused("role import")),
+        Kind::Role(Role::Setup { .. }) => Err(refused("role setup")),
+        Kind::Role(Role::Info { .. }) => Err(refused("role info")),
+    }
 }
 
 /// `role install`: the roles named or listed, into the first roles path
@@ -469,23 +481,4 @@ fn refused(name: &str) -> Failure {
 }
 
 #[cfg(test)]
-mod tests {
-    /// `role` goes first only when no kind is named and the arguments are not a plain question.
-    #[test]
-    fn an_unnamed_kind_is_a_role() {
-        let run = |args: &[&str]| -> Vec<String> {
-            super::implicit_role(args.iter().map(Into::into).collect())
-                .into_iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect()
-        };
-        assert_eq!(
-            run(&["install", "-r", "r.yml"]),
-            ["role", "install", "-r", "r.yml"]
-        );
-        assert_eq!(run(&["collection", "list"]), ["collection", "list"]);
-        assert_eq!(run(&["-v", "role", "list"]), ["-v", "role", "list"]);
-        assert_eq!(run(&["--version"]), ["--version"]);
-        assert!(run(&[]).is_empty());
-    }
-}
+mod tests;

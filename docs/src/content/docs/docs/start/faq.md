@@ -25,7 +25,7 @@ ansible-core 2.22.1. Volant's tests replay recordings of ansible-core and compar
 
 ## How much faster is it?
 
-It depends on how much of a run is Ansible's own overhead. On four Galaxy roles applied to two converged hosts, Volant took 0.481 s where ansible-core 2.19.12 with pipelining took 27.647 s, 57 times faster. On k3s-ansible, where the hosts restart services and run install scripts, it took 23.979 s against 52.736 s, 2.2 times faster. See [Performance](/docs/project/performance/).
+It depends on how much of a run is Ansible's own overhead. On four Galaxy roles applied to two converged hosts, Volant took 0.506 s where ansible-core 2.22.1 with pipelining took 30.948 s, 61 times faster. On k3s-ansible, where the hosts restart services and run install scripts, it took 24.956 s against 52.669 s, 2.1 times faster. See [Performance](/docs/project/performance/).
 
 ## Will my playbook run?
 

@@ -5,7 +5,7 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::compile::{Compiled, Grafted, Section, Step};
+use crate::compile::{Compiled, Grafted, Section, Step, StepKind};
 use crate::executor::include::IncludeGroup;
 use crate::render::Renderer;
 use crate::roles::RoleKind;
@@ -47,8 +47,9 @@ impl Line {
 }
 
 /// What was asked for, the hosts that asked, and among them the ones the steps are spliced in
-/// for, then the ones that run them in `recovery`.
-type Group = (IncludeGroup, Vec<String>, [Vec<String>; 2]);
+/// for, then the ones that run them in `recovery`. Last, how many items written the same the first
+/// host asked for in front of it.
+type Group = (IncludeGroup, Vec<String>, [Vec<String>; 2], usize);
 
 pub(super) struct Arrivals {
     /// The hosts that asked, in the order the play lists them.
@@ -90,11 +91,14 @@ pub(super) fn arrivals(
         // A host that asks for the same include twice, a loop over `[foo, foo]` say, joins a
         // second group: measured on ansible-core 2.19.12, the file is included once per item.
         let mut seen: HashMap<String, usize> = HashMap::new();
+        let mut written: HashMap<String, usize> = HashMap::new();
         for mut group in groups {
             let refused = std::mem::take(&mut group.refused);
             let nth = seen.entry(group.key.clone()).or_default();
             let key = format!("{}\0{nth}", group.key);
             *nth += 1;
+            let same = written.entry(group.written.clone()).or_default();
+            let before = std::mem::replace(same, *same + 1);
             let runs = match &group.role_id {
                 Some(id) => {
                     let ran = completion.completed(&host, id);
@@ -106,7 +110,7 @@ pub(super) fn arrivals(
             let slot = match grouped.entry(key.clone()) {
                 Entry::Vacant(slot) => {
                     order.push(key);
-                    slot.insert((group, Vec::new(), [Vec::new(), Vec::new()]))
+                    slot.insert((group, Vec::new(), [Vec::new(), Vec::new()], before))
                 }
                 Entry::Occupied(slot) => slot.into_mut(),
             };
@@ -120,7 +124,7 @@ pub(super) fn arrivals(
     let mut lines = Vec::new();
     let mut expansions = Vec::new();
     for key in order {
-        let (group, hosts, runners) = grouped.remove(&key).expect("a key just inserted");
+        let (group, hosts, runners, before) = grouped.remove(&key).expect("a key just inserted");
         let announced = group.expanded.announced.clone();
         lines.push(Line {
             what: group.what,
@@ -143,6 +147,7 @@ pub(super) fn arrivals(
                 params: group.params.clone(),
                 hosts: hosts.into(),
                 section,
+                item: (group.written.clone(), before),
             });
         };
         // One copy of the steps unless the hosts run them in two places.
@@ -176,8 +181,8 @@ pub(super) fn arrivals(
 // when that instance does not allow duplicates. A role whose tasks all skipped, or that the host
 // could not be reached for, runs again at its next instance.
 
-/// The role identities each host has completed.
-pub(in crate::executor) type Completed = Arc<HashMap<String, HashSet<String>>>;
+/// The role identities each host has completed, and the instance it completed each with.
+pub(in crate::executor) type Completed = Arc<HashMap<String, HashMap<String, usize>>>;
 
 #[derive(Default)]
 pub(in crate::executor) struct Completion {
@@ -228,10 +233,10 @@ impl Completion {
     /// has completed that role.
     pub(super) fn task_done(&mut self, host: &str, index: usize, compiled: &Compiled) {
         self.read(compiled);
-        let Some(id) = self
+        let Some((role, id)) = self
             .ends
             .get(&index)
-            .and_then(|r| self.roles.get(*r)?.0.as_ref())
+            .and_then(|r| Some((*r, self.roles.get(*r)?.0.as_ref()?)))
         else {
             return;
         };
@@ -239,7 +244,9 @@ impl Completion {
             return;
         }
         let mut done = (*self.done).clone();
-        done.entry(host.to_string()).or_default().insert(id.clone());
+        done.entry(host.to_string())
+            .or_default()
+            .insert(id.clone(), role);
         self.done = Arc::new(done);
     }
 
@@ -249,16 +256,20 @@ impl Completion {
     }
 
     pub(super) fn completed(&self, host: &str, id: &str) -> bool {
-        self.done.get(host).is_some_and(|done| done.contains(id))
+        self.done
+            .get(host)
+            .is_some_and(|done| done.contains_key(id))
     }
 
     /// Whether `host` leaves `step` out, for the election of a `run_once` runner.
     pub(super) fn skips(&self, step: &Step, host: &str) -> bool {
-        step.role
-            .and_then(|r| self.roles.get(r))
-            .is_some_and(|(id, unique)| {
-                *unique && id.as_ref().is_some_and(|id| self.completed(host, id))
+        step.role.is_some_and(|role| {
+            self.roles.get(role).is_some_and(|(id, unique)| {
+                *unique
+                    && !matches!(step.kind, StepKind::Handler(_))
+                    && left_out(&self.done, host, id.as_ref(), role)
             })
+        })
     }
 
     fn read(&mut self, compiled: &Compiled) {
@@ -283,6 +294,14 @@ impl Completion {
             .map(|role| (role.dedup.clone(), role.unique))
             .collect();
     }
+}
+
+/// Whether `host` completed the identity `id` with another instance than `role`. An instance never
+/// leaves out its own steps: the host is past its last step before the tasks an `include_tasks`
+/// standing there brings in are run.
+pub(super) fn left_out(done: &Completed, host: &str, id: Option<&String>, role: usize) -> bool {
+    id.and_then(|id| done.get(host)?.get(id))
+        .is_some_and(|by| *by != role)
 }
 
 /// The identity a host completes by running `step`, if `step` belongs to a role.

@@ -35,4 +35,4 @@ Remove the `strategy` setting, or set it back to `linear`, `free` or `host_pinne
 
 ## Speed
 
-Mitogen's figures come from its own documentation and user reports. Volant's come from two workloads measured against ansible-core 2.19.12 with pipelining: 57 times faster on four converged Galaxy roles, 2.2 times on k3s-ansible. The two have not been measured on the same machines yet; a benchmark that runs ansible-core, Mitogen and Volant on the same workloads is in progress, and its figures will be published on the [performance page](/docs/project/performance/).
+Mitogen's figures come from its own documentation and user reports. Volant's come from two workloads measured against ansible-core 2.22.1 with pipelining: 61 times faster on four converged Galaxy roles, 2.1 times on k3s-ansible. The two have not been measured on the same machines yet; a benchmark that runs ansible-core, Mitogen and Volant on the same workloads is in progress, and its figures will be published on the [performance page](/docs/project/performance/).

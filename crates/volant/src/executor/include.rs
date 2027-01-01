@@ -236,6 +236,7 @@ pub(super) fn resolve_include(
                     }
                     groups.push(IncludeGroup {
                         key: request.key(),
+                        written: request.written_key(),
                         unique: matches!(&request.target, IncludeTarget::Role(e) if e.unique),
                         role_id: request.role_id,
                         what: request.what,

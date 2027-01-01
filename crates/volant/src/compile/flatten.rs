@@ -264,6 +264,7 @@ pub(crate) fn compile_with(
         blocks: Vec::new(),
         roles: Vec::new(),
         handlers: Vec::new(),
+        own_handlers: Vec::new(),
         search,
         file_dir: play.dir.clone(),
         role_dir: None,
@@ -401,6 +402,7 @@ pub(crate) fn compile_with(
     builder.flush_point(mark);
     mark = builder.steps.len();
     let pre_tasks_read = builder.announced.len();
+    let mut brought = vec![builder.handlers.len()];
     let mut seen: Seen = Vec::new();
     for entry in &play.roles {
         builder.role(
@@ -413,14 +415,16 @@ pub(crate) fn compile_with(
         )?;
     }
     let roles_read = builder.announced.len();
+    brought.push(builder.handlers.len());
     builder.items(&play.tasks, &empty, None, Section::Body, None)?;
     builder.flush_point(mark);
     mark = builder.steps.len();
+    brought.push(builder.handlers.len());
     builder.items(&play.post_tasks, &empty, None, Section::Body, None)?;
     builder.flush_point(mark);
-    // The play's own handlers run behind every role's, measured. Every keyword the play carries
-    // in `empty` reaches a handler as it reaches a task, the way it reaches a handler out of a
-    // role: `no_log`, `environment`, `timeout`, the play's check and diff modes (`--check` and
+    // The play's own handlers run behind those of the `roles:` list, measured. Every
+    // keyword the play carries in `empty` reaches a handler as it reaches a task, the way it
+    // reaches a handler out of a role: `no_log`, `environment`, `timeout`, the play's check and diff modes (`--check` and
     // `--diff` among them: a handler that ran for real under `--check` would change the host)
     // and the rest.
     let tasks_read = builder.announced.len();
@@ -456,7 +460,17 @@ pub(crate) fn compile_with(
         lay_under(role, &exported, None);
     }
     let mut steps = builder.steps;
-    let mut handlers = builder.handlers;
+    // Then those of the imports, in the reference's load order: see [`Compiled::handlers`].
+    let mut handlers = builder.own_handlers;
+    let imported = &builder.handlers;
+    for part in [
+        &imported[brought[0]..brought[1]],
+        &imported[..brought[0]],
+        &imported[brought[2]..],
+        &imported[brought[1]..brought[2]],
+    ] {
+        handlers.extend_from_slice(part);
+    }
     crate::collection::resolve_all(&mut steps, &mut handlers, search);
     let mut unselected = builder.unselected;
     crate::collection::resolve_all(&mut unselected, &mut [], search);

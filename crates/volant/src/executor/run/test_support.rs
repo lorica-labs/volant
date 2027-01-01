@@ -17,29 +17,13 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
+use volant_protocol::modules::REMOTE_TMP_ARG;
 use volant_protocol::{BatchOutcome, Task, ToAgent};
 
 pub(super) fn local_item(args: Value) -> Item {
     Item {
-        deferred: false,
-        escalation: None,
-        deprecations: Vec::new(),
-        previous: None,
-        delegate: None,
-        element: None,
-        label: None,
         args: vars(args),
-        args_untrusted: BTreeSet::new(),
-        args_tags: crate::tags::TagMap::new(),
-        vars: HostVars::default(),
-        environment: BTreeMap::new(),
-        ignore_errors: None,
-        check_mode: None,
-        diff: None,
-        skipped: None,
-        set_fact_names: std::sync::OnceLock::new(),
-        label_error: None,
-        notify: Vec::new(),
+        ..bare_item()
     }
 }
 
@@ -287,6 +271,13 @@ pub(super) fn batches_sent(agent: &FakeAgent) -> Vec<&[Task]> {
         .collect()
 }
 
+/// What a module got, without the `remote_tmp` every module is told.
+pub(super) fn own_args(task: &Task) -> Value {
+    let mut args = task.args.clone();
+    assert!(args.remove(REMOTE_TMP_ARG).is_some(), "{args:?}");
+    Value::from(serde_json::Value::Object(args))
+}
+
 pub(super) fn union_named(hash: &str) -> Union {
     Union {
         hash: hash.to_string(),
@@ -347,7 +338,7 @@ pub(super) fn modules_sent(agent: &FakeAgent) -> Vec<&str> {
         .collect()
 }
 
-pub(super) fn bare_item() -> Item {
+pub(in crate::executor) fn bare_item() -> Item {
     Item {
         deferred: false,
         escalation: None,

@@ -1,0 +1,10 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - import_role: {name: r}
+      vars: {who: first}
+    - import_role: {name: r}
+      vars: {who: second}
+  handlers:
+    - name: say
+      debug: {msg: play}

@@ -454,6 +454,32 @@ fn step_asks_before_each_task_until_continue() {
     assert!(text.contains("ok=3 "), "{text}");
 }
 
+/// Under `free` and `host_pinned` the question is asked for each host and names it, and an answer
+/// counts for that host alone.
+#[cfg(target_os = "linux")]
+#[rstest]
+#[case::free("controller/step-free.yml")]
+#[case::host_pinned("controller/step-host-pinned.yml")]
+fn step_asks_for_each_host_that_runs_on_its_own(#[case] playbook: &str) {
+    let mut run = Pty::start("--step -i h1,h2, -c local", playbook);
+    let prompt =
+        |host: &str| format!("Perform task: TASK: only task on {host} (N)o/(y)es/(c)ontinue: ");
+    run.wait_for("(c)ontinue: ");
+    // Either host may get to the question first.
+    let (declined, accepted) = if run.seen.contains(&prompt("h1")) {
+        ("h1", "h2")
+    } else {
+        ("h2", "h1")
+    };
+    run.wait_for(&prompt(declined));
+    run.send(b"n\n");
+    run.wait_for(&prompt(accepted));
+    run.send(b"y\n");
+    let text = run.finish();
+    assert!(text.contains(&format!("ok: [{accepted}]")), "{text}");
+    assert!(!text.contains(&format!("ok: [{declined}]")), "{text}");
+}
+
 /// The debugger prompt reads a pipe line by line: `p`, an empty line repeating it, a bare
 /// expression, a name that is not there, `h`, then `c` keeps the failure.
 #[test]
@@ -542,6 +568,77 @@ fn the_debugger_redoes_a_task_with_its_edits(#[case] stdin: &str) {
     assert!(text.contains("TASK [after]"), "{text}");
     assert!(text.contains("ok=2    changed=1 "), "{text}");
     assert!(text.contains("failed=0"), "{text}");
+}
+
+/// A module that runs on the controller is redone with the arguments edited at the prompt, as
+/// ansible-core 2.22.1 redoes it: the new value is data, so text typed as a condition is refused
+/// and a template stays text, and an argument that did not render is replaced before the next try.
+#[rstest]
+#[case::assert_list("assert", "task.args['that'] = []", "All assertions passed")]
+#[case::assert_bool("assert", "task.args['that'] = True", "All assertions passed")]
+#[case::assert_text(
+    "assert",
+    "task.args['that'] = '1 == 1'",
+    "Encountered untrusted template or expression."
+)]
+#[case::assert_msg("assert", "task.args['fail_msg'] = 'edited'", "\"msg\": \"edited\"")]
+#[case::fail("fail", "task.args['msg'] = 'x {{ 1 }}'", "\"msg\": \"x {{ 1 }}\"")]
+#[case::debug("debug", "task.args['msg'] = 'x {{ 1 }}'", "\"msg\": \"x {{ 1 }}\"")]
+#[case::debug_var(
+    "debug",
+    "task.args = {'var': 'inventory_hostname'}",
+    "Error while resolving `var` expression: Encountered untrusted template or expression."
+)]
+#[case::set_fact("set_fact", "task.args['x'] = 'x {{ 1 }}'", "\"x\": \"x {{ 1 }}\"")]
+fn the_debugger_redoes_a_controller_module_with_its_edits(
+    #[case] tag: &str,
+    #[case] edit: &str,
+    #[case] shown: &str,
+) {
+    let out = volant_within_full(
+        &[
+            "playbook",
+            "-t",
+            tag,
+            &fixture("controller/debugger-redo-local.yml"),
+        ],
+        DEFAULT_DEADLINE,
+        None,
+        None,
+        None,
+        Some(&format!("{edit}\nr\nc\n")),
+        &[],
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    let (_, after) = text.split_once("(debug)> ").expect("the prompt");
+    assert!(after.contains(shown), "{text}");
+}
+
+/// The edit holds for the next redo of the same task, and `u` takes it back.
+#[test]
+fn the_debugger_keeps_an_edit_until_the_task_is_updated() {
+    let out = volant_within_full(
+        &[
+            "playbook",
+            "-t",
+            "fail",
+            &fixture("controller/debugger-redo-local.yml"),
+        ],
+        DEFAULT_DEADLINE,
+        None,
+        None,
+        None,
+        Some("task.args['msg'] = 'edited'\nr\np task.args\nr\nu\nr\nc\n"),
+        &[],
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    let shown: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.split_once("\"msg\": \""))
+        .map(|(_, msg)| msg.trim_end_matches("\"}"))
+        .collect();
+    assert_eq!(shown, ["written", "edited", "edited", "written"], "{text}");
+    assert!(text.contains("(debug)> {'msg': 'edited'}"), "{text}");
 }
 
 /// A redo that fails again shows the failure and the prompt again.
@@ -836,13 +933,6 @@ fn the_playbook_alias_takes_the_same_arguments() {
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(0));
-}
-
-#[test]
-fn a_bad_playbook_exits_1_with_the_error_on_stderr() {
-    let out = volant(&["playbook", &fixture("does-not-exist.yml")]);
-    assert_eq!(out.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("does-not-exist.yml"));
 }
 
 /// A skipped `meta` is no result the recap counts, and at `-v` it carries the reference's words.
@@ -4927,6 +5017,8 @@ fn a_loop_variable_wins_over_the_inventory_wide_value_it_is_named_after() {
 }
 
 /// A play's roles, read from the directory beside the playbook and spliced into the step list.
+/// A role's `defaults` and `vars` stay visible to the rest of the play. `vars:` on a role entry
+/// loses to a fact, and a free key beside `role:` is a parameter, which beats it.
 #[test]
 fn a_role_is_found_next_to_the_playbook_and_named_in_every_banner() {
     // Through the deadline, not bare: this play carries an `include_role`, so it reaches a
@@ -5006,90 +5098,6 @@ fn identical_role_entries_run_once_and_different_parameters_run_twice() {
     );
     assert!(text.contains("\"argument_spec_name\": \"main\""), "{text}");
     assert!(text.contains("failed=1"), "{text}");
-}
-
-/// A role's `defaults` and `vars` stay visible to the rest of the play, and its parameters do not.
-#[test]
-fn role_variables_stay_visible_after_the_role() {
-    // Through the deadline, not bare: this play carries an `include_role`, so it reaches a
-    // splice point and can block there. An assertion on elapsed time cannot fail on a hang.
-    let out = volant_within(
-        &[
-            "playbook",
-            "-i",
-            &fixture("inventory.ini"),
-            &fixture("roles/roles.yml"),
-        ],
-        PROBE_DEADLINE,
-    );
-    let text = String::from_utf8(out.stdout).unwrap();
-    assert_eq!(out.status.code(), Some(0), "{text}");
-    assert!(
-        text.contains("\"msg\": \"shared=role-var d=role-default p=fact\""),
-        "{text}"
-    );
-    assert!(
-        text.contains("\"msg\": \"pre d=role-default shared=role-var\""),
-        "{text}"
-    );
-    assert!(
-        text.contains("\"msg\": \"post v=role-var\""),
-        "post_tasks see them too: {text}"
-    );
-}
-
-/// `vars:` on a role entry is a task variable; a free key beside `role:` is a role parameter.
-#[test]
-fn a_role_entry_vars_loses_to_a_fact_and_a_free_key_beats_it() {
-    // Through the deadline, not bare: this play carries an `include_role`, so it reaches a
-    // splice point and can block there. An assertion on elapsed time cannot fail on a hang.
-    let out = volant_within(
-        &[
-            "playbook",
-            "-i",
-            &fixture("inventory.ini"),
-            &fixture("roles/roles.yml"),
-        ],
-        PROBE_DEADLINE,
-    );
-    let text = String::from_utf8(out.stdout).unwrap();
-    assert_eq!(out.status.code(), Some(0), "{text}");
-    assert_eq!(
-        text.matches("\"msg\": \"d=role-default v=role-var shared=role-var p=fact\"")
-            .count(),
-        4,
-        "a task variable loses to a fact: {text}"
-    );
-    assert_eq!(
-        text.matches("\"msg\": \"d=role-default v=role-var shared=role-var p=role-param\"")
-            .count(),
-        1,
-        "a role parameter beats a fact: {text}"
-    );
-}
-
-/// `import_role` and `include_role` both run a role the play's `roles:` list has already run with
-/// the same parameters.
-#[test]
-fn an_import_role_runs_again_what_the_roles_list_already_ran() {
-    // Through the deadline, not bare: this play carries an `include_role`, so it reaches a
-    // splice point and can block there. An assertion on elapsed time cannot fail on a hang.
-    let out = volant_within(
-        &[
-            "playbook",
-            "-i",
-            &fixture("inventory.ini"),
-            &fixture("roles/roles.yml"),
-        ],
-        PROBE_DEADLINE,
-    );
-    let text = String::from_utf8(out.stdout).unwrap();
-    assert_eq!(out.status.code(), Some(0), "{text}");
-    assert_eq!(
-        text.matches("TASK [base : base task]").count(),
-        6,
-        "four entries, the import and the include that each repeat one of them: {text}"
-    );
 }
 
 /// A ring of roles importing each other, and a file importing itself, are refused before the

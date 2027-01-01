@@ -121,7 +121,7 @@ fn the_pinned_runtime_installs_and_imports_ansible_core() {
     probe(&done.python, &manifest.ansible_core).unwrap();
     let record: crate::value::Value =
         serde_json::from_str(&fs::read_to_string(done.dir.join(RECORD)).unwrap()).unwrap();
-    assert_eq!(record["ansible_core"], "2.19.12");
+    assert_eq!(record["ansible_core"], manifest.ansible_core.as_str());
     assert_eq!(list(&runtimes), [manifest.id()]);
     assert_eq!(install(&runtimes, &manifest).unwrap(), done);
     assert!(remove(&runtimes, &manifest.id()).unwrap());

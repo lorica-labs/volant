@@ -1,5 +1,5 @@
 ---
-sourceHash: 227064af1e12
+sourceHash: 589a69ce4d7c
 title: Rôles, includes et imports
 description: Où Volant cherche les rôles, comment fonctionnent les dépendances, les spécifications d'arguments et les variables de rôle, et comment les imports et les includes amènent d'autres fichiers dans un play.
 ---
@@ -29,7 +29,7 @@ Un rôle que personne ne trouve arrête l'exécution avec le code de sortie 1, e
 
 Le nom est un chemin sous le répertoire correspondant, avec ou sans son extension (`install`, `install.yml`, `sub/install`). Un nom qui sort de ce répertoire, comme `../../../x` ou un chemin absolu hors de lui, arrête l'exécution avec `Failed loading ''...'' for role (name) as it is not inside the expected role path`. Volant suit un lien symbolique situé dans le répertoire, où qu'il pointe, comme le fait ansible-core.
 
-Le répertoire `handlers/` d'un rôle est lu avec ses tâches. Lors d'un flush, les handlers du rôle s'exécutent avant ceux du play.
+Le répertoire `handlers/` d'un rôle est lu avec ses tâches. Lors d'un flush, les handlers de la liste `roles:` s'exécutent avant ceux du play, et ceux d'un rôle importé ou inclus après eux.
 
 ## Dépendances
 

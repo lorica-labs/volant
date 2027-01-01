@@ -10,7 +10,7 @@ Volant reads the same `ansible.cfg` as `ansible-playbook`, and stops at the firs
 
 <Steps>
 
-1. the file named by `ANSIBLE_CONFIG`
+1. the file named by `ANSIBLE_CONFIG`, or the `ansible.cfg` of the directory it names
 2. `./ansible.cfg`
 3. `~/.ansible.cfg`
 4. `/etc/ansible/ansible.cfg`
@@ -20,6 +20,8 @@ Volant reads the same `ansible.cfg` as `ansible-playbook`, and stops at the firs
 Volant skips `./ansible.cfg` when the working directory is writable by other users (mode bit `o+w`), as `ansible-playbook` does. Another local user could have put the file there. The sticky bit and the owner of the directory change nothing. Volant prints `[WARNING]: Ansible is being run in a world writable directory (...), ignoring it as an ansible.cfg source.` on standard error and continues with the next file. A file named by `ANSIBLE_CONFIG` is read whatever the mode of the working directory.
 
 For each setting, the environment variable beats the file, and the command-line option beats both. Keys Volant does not use are ignored, as Ansible ignores the ones it does not use.
+
+A variable that is set but empty is not ignored, as in Ansible: a number takes its default even when the file gives another, a switch is off, and a setting with a fixed list of words, such as `gathering`, is refused with exit 5. `ANSIBLE_HOST_KEY_CHECKING` is the exception: Ansible turns the check off when it is empty, while Volant keeps the value from the file or the default.
 
 A file that exists but cannot be read is skipped, and the run continues with the defaults. Volant prints a warning first, which Ansible does not: a file you wrote that the process cannot open deserves a line, and a warning does not change the exit code.
 

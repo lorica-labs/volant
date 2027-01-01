@@ -1,0 +1,80 @@
+- hosts: localhost
+  gather_facts: false
+  vars_files: [vars.yml]
+  tasks:
+    - debug: {msg: "{{ x | to_yaml() }}"}
+    - debug: {msg: "{{ x | to_yaml(vault_behavior='decrypt') }}"}
+    - debug: {msg: "{{ x | to_yaml(vault_behavior=none) }}"}
+    - debug: {msg: "{{ x | to_yaml(vault_behavior='keep_encrypted') }}"}
+    - debug: {msg: "{{ x | to_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ x | to_yaml(vault_behavior='fail') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ x | to_yaml(vault_behavior='nope') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [x, 1] | to_yaml() }}"}
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior='decrypt') }}"}
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior=none) }}"}
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior='keep_encrypted') }}"}
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior='fail') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior='nope') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_yaml() }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_yaml(vault_behavior='decrypt') }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_yaml(vault_behavior=none) }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_yaml(vault_behavior='keep_encrypted') }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_yaml(vault_behavior='fail') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_yaml(vault_behavior='nope') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1} | to_yaml() }}"}
+    - debug: {msg: "{{ {'a': 1} | to_yaml(vault_behavior='decrypt') }}"}
+    - debug: {msg: "{{ {'a': 1} | to_yaml(vault_behavior=none) }}"}
+    - debug: {msg: "{{ {'a': 1} | to_yaml(vault_behavior='keep_encrypted') }}"}
+    - debug: {msg: "{{ {'a': 1} | to_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ {'a': 1} | to_yaml(vault_behavior='fail') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1} | to_yaml(vault_behavior='nope') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ x | to_nice_yaml() }}"}
+    - debug: {msg: "{{ x | to_nice_yaml(vault_behavior='decrypt') }}"}
+    - debug: {msg: "{{ x | to_nice_yaml(vault_behavior=none) }}"}
+    - debug: {msg: "{{ x | to_nice_yaml(vault_behavior='keep_encrypted') }}"}
+    - debug: {msg: "{{ x | to_nice_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ x | to_nice_yaml(vault_behavior='fail') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ x | to_nice_yaml(vault_behavior='nope') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [x, 1] | to_nice_yaml() }}"}
+    - debug: {msg: "{{ [x, 1] | to_nice_yaml(vault_behavior='decrypt') }}"}
+    - debug: {msg: "{{ [x, 1] | to_nice_yaml(vault_behavior=none) }}"}
+    - debug: {msg: "{{ [x, 1] | to_nice_yaml(vault_behavior='keep_encrypted') }}"}
+    - debug: {msg: "{{ [x, 1] | to_nice_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ [x, 1] | to_nice_yaml(vault_behavior='fail') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [x, 1] | to_nice_yaml(vault_behavior='nope') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_nice_yaml() }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_nice_yaml(vault_behavior='decrypt') }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_nice_yaml(vault_behavior=none) }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_nice_yaml(vault_behavior='keep_encrypted') }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_nice_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_nice_yaml(vault_behavior='fail') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'k': x, 'z': [1, 2]} | to_nice_yaml(vault_behavior='nope') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1} | to_nice_yaml() }}"}
+    - debug: {msg: "{{ {'a': 1} | to_nice_yaml(vault_behavior='decrypt') }}"}
+    - debug: {msg: "{{ {'a': 1} | to_nice_yaml(vault_behavior=none) }}"}
+    - debug: {msg: "{{ {'a': 1} | to_nice_yaml(vault_behavior='keep_encrypted') }}"}
+    - debug: {msg: "{{ {'a': 1} | to_nice_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ {'a': 1} | to_nice_yaml(vault_behavior='fail') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ {'a': 1} | to_nice_yaml(vault_behavior='nope') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior='keep_encrypted', canonical=true) }}"}
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior='keep_encrypted', default_style='|') }}"}
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior='keep_encrypted', default_flow_style=true) }}"}
+    - debug: {msg: "{{ [x, 1] | to_yaml(vault_behavior='keep_encrypted', width=20) }}"}

@@ -1,0 +1,3 @@
+# `vault_behavior` of to_yaml and to_nice_yaml: each of its values, on a vaulted value alone, in a
+# list and in a mapping, and on plain data.
+args: [--vault-password-file, pw_right, play.yml]

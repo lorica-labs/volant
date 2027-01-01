@@ -186,7 +186,7 @@ const MANIFEST: &str =
 #[case::defaults("null", &["README.md", "notes.txt", "plugins/modules/x.py"])]
 #[case::excluded("{directives: [exclude README.md, global-exclude m.?, prune plugins]}", &["notes.txt"])]
 #[case::grafted(
-    "{omit_default_directives: true, directives: [graft plugins, global-exclude '*.py[c]', recursive-include tests o*/l?g]}",
+    "{omit_default_directives: true, directives: [graft plugins, 'global-exclude *.py[c]', recursive-include tests o*/l?g]}",
     &["plugins/modules/x.py", "tests/output/log"]
 )]
 #[case::outside("{omit_default_directives: true, directives: [include ../* /etc/hostname]}", &[])]

@@ -87,8 +87,12 @@ pub fn register(
         add_filter(env, "title", f::title);
         add_filter(env, "capitalize", f::capitalize);
         add_filter(env, "replace", jinja::replace);
-        add_filter(env, "length", f::length);
-        add_filter(env, "count", f::length);
+        for name in ["length", "count"] {
+            add_filter(env, name, |v: Value| {
+                super::context::set_aside(&v);
+                f::length(&v)
+            });
+        }
         add_filter(env, "dictsort", f::dictsort);
         add_filter(env, "items", f::items);
         add_filter(env, "reverse", f::reverse);
@@ -218,8 +222,11 @@ pub fn register(
     add_filter(env, "to_uuid", to_uuid);
     // Measured on ansible-core 2.19.12: `nope | type_debug` is `UndefinedMarker`.
     add_filter(env, "type_debug", |v: Value| {
+        super::context::set_aside(&v);
         if v.is_undefined() {
             "UndefinedMarker"
+        } else if super::context::is_vault(&v) {
+            "VaultExceptionMarker"
         } else if let Some(at) = v.downcast_object_ref::<super::clock::DateTime>() {
             if at.is_date() { "date" } else { "datetime" }
         } else if v.downcast_object_ref::<super::clock::TimeDelta>().is_some() {
@@ -234,6 +241,10 @@ pub fn register(
             "bytes"
         } else if let Some(class) = super::protomatter::object_type(&v) {
             class
+        } else if v.kind() == ValueKind::Seq {
+            "list"
+        } else if v.kind() == ValueKind::Map {
+            "dict"
         } else {
             super::type_name(&json(&v))
         }
@@ -403,6 +414,15 @@ fn string(state: &State, value: Value) -> Result<Value, Error> {
 /// value is written.
 fn undecrypted(state: &State, value: &Value, taken: Option<&str>, reason: &str) -> Error {
     let cause = crate::vault::sentence(reason);
+    place_failure(state, value, &cause, taken);
+    let message = format!("Unable to decrypt: {cause}");
+    crate::bridge::remember_chain(&message, vec!["Unable to decrypt.".into(), cause]);
+    invalid(message)
+}
+
+/// Remembers that the failure `cause` words is about `value`, at the place it is written, or at
+/// the `!vault` of `ciphertext`.
+pub(super) fn place_failure(state: &State, value: &Value, cause: &str, ciphertext: Option<&str>) {
     let origin = crate::tags::get(super::tagged::tags_of(state, value))
         .origin
         .and_then(crate::tags::origin_place)
@@ -411,15 +431,13 @@ fn undecrypted(state: &State, value: &Value, taken: Option<&str>, reason: &str) 
             line: line as usize,
             col: col as usize,
         });
-    crate::vault::fail_at(&cause, origin, taken);
-    let message = format!("Unable to decrypt: {cause}");
-    crate::bridge::remember_chain(&message, vec!["Unable to decrypt.".into(), cause]);
-    invalid(message)
+    crate::vault::fail_at(cause, origin, ciphertext);
 }
 
 /// `text`, tagged `VaultedValue` with the ciphertext it was decrypted from or encrypted to.
 fn vaulted(state: &State, text: String, ciphertext: &str) -> Value {
-    let out = Value::from(text);
+    // An allocation of its own, by which the render finds the tag again.
+    let out = Value::from(std::sync::Arc::<str>::from(text));
     let set = crate::tags::TagSet {
         vaulted: Some(std::sync::Arc::from(ciphertext)),
         ..crate::tags::TagSet::default()

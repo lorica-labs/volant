@@ -242,7 +242,7 @@ pub(super) fn start(
             Some(dir)
         }
         Ok(None) => None,
-        Err(msg) => return super::copy::failing(msg),
+        Err(failed) => return failed,
     };
     crate::python::crossing::args_in(&mut forwarded);
     // An argument no managed host gave is the play's, trusted as a template as the reference's

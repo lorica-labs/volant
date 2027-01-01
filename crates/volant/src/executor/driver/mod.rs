@@ -34,16 +34,15 @@ use super::run::{
     Relinker, Replayed, RetryLine, announce_retry, asked_interpreter, break_after, broke_before,
     discovers_interpreter, discovery_due, fact_targets, failed_result_value, failed_task_value,
     fallback, finish, interrupted, item_by_item, item_link, judge_attempt, link_for,
-    local_timed_out, notified_handlers, pause_lines, poll_job, polls, python_for, record_facts,
-    record_host_variables, record_inventory_results, record_local_facts, record_registered,
-    refusal, release_at_barrier, replayed, retry_plans, run_agent_batch, run_local,
-    running_host_vars, settle, shown, silent_discovery, stamp_discovery, step_task, step_tasks,
-    take_warnings, task_fails,
+    local_timed_out, pause_lines, poll_job, polls, python_for, record_facts, record_host_variables,
+    record_inventory_results, record_local_facts, record_registered, refusal, release_at_barrier,
+    replayed, retry_plans, run_agent_batch, run_local, running_host_vars, settle, shown,
+    silent_discovery, stamp_discovery, step_task, step_tasks, take_warnings, task_fails,
 };
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
 use messages::{dump_of, meta_done};
-use notified::{Notified, announce_notified, saved_lines, sits_out};
+use notified::{Notified, sits_out};
 
 mod boundaries;
 mod host;
@@ -151,11 +150,6 @@ pub(super) async fn drive_host(
     // The handlers this host has asked for and not yet run. Never twice: measured, a handler
     // notified by two tasks runs once.
     let mut notified = Notified::default();
-    // Set while this host is walking the handler steps of one flush point. What it is for is the
-    // end of that walk: measured on ansible-core 2.19.12, a handler that notifies a handler
-    // **defined before it** runs nothing - neither in that flush nor in the next one - so the
-    // notifications a flush raised die with it.
-    let mut in_flush = false;
     // Set when a host that failed carries on for its handlers alone, which is what
     // `force_handlers` asks for. Every step but a notified handler is reported and not run.
     let mut handlers_only = false;
@@ -264,6 +258,7 @@ pub(super) async fn drive_host(
             if handlers_only {
                 break 'run;
             }
+            let last_flush = notified.failed_at(&c.steps[index]);
             // A `rescue` takes this failure: the host jumps into it and stays in the play,
             // which is why `failed` was never set for it. The two variables the recovery
             // reads are written on the way in, and they outlive the block and the play -
@@ -292,7 +287,7 @@ pub(super) async fn drive_host(
                 // the inner `always`, then the outer one, and only then leaves the play. A
                 // `cleanup` already in hand is left where it is: a failure raised while
                 // draining one `always` still has to finish leaving through the ones outside.
-                failed_index = Some(index);
+                failed_index = (!last_flush).then_some(index);
                 forgivable = plan.force_handlers;
                 match after_failure(&c, index) {
                     Some((next, end)) => {
@@ -522,6 +517,7 @@ pub(super) async fn drive_host(
                         pos,
                         &format!("{}|{:?}", task.name, step.role),
                         &debugger::step_label(&step.kind, &label),
+                        plan.strategy.free().then_some(name.as_str()),
                         &mut driver.stop,
                     )
                     .await
@@ -550,19 +546,12 @@ pub(super) async fn drive_host(
                 && !declined
                 && !handlers_only
                 && runner.as_deref().is_some_and(|h| h != name);
-            // Leaving a flush point's handlers behind: every index the flush was asked for goes,
-            // reached or not, so a handler runs once per notification. Measured on ansible-core
-            // 2.19.12, both halves - `first handler` notified twice runs once and does **not**
-            // come back at the next flush, and a handler notified by a handler defined **before**
-            // it runs in neither flush.
-            if in_flush && !matches!(step.kind, StepKind::Handler(_)) {
-                notified.end_flush();
-                in_flush = false;
-            }
+            // Leaving a flush point's handlers behind, see `Notified`.
+            notified.end_flush(step, handlers_only);
             // A flush point. This is the one step whose successors are not known yet, so the
             // host reports it and then waits for the coordinator to put the handler steps in
             // behind it. Reading the list before that would walk straight past them.
-            if let StepKind::Flush { explicit } = step.kind {
+            if let StepKind::Flush { explicit, .. } = step.kind {
                 if !batch.is_empty() {
                     break;
                 }
@@ -642,8 +631,9 @@ pub(super) async fn drive_host(
                 // Measured: a failed host's handlers run where its section ends, not at a `meta`.
                 skipped_flush |= explicit && handlers_only;
                 if !skipped_flush && !masked_out {
-                    notified.look_up(&driver, &c, &templar, &store);
-                    announce_notified(&tx, &name, pos, &c, &notified).await;
+                    driver
+                        .open_flush(&mut notified, pos, &c, &templar, &store)
+                        .await;
                 }
                 driver.task_done(pos).await;
                 // `n` is the length of the list this host is walking, read before the word it
@@ -675,9 +665,6 @@ pub(super) async fn drive_host(
                     };
                     pos = next;
                     break;
-                }
-                if !masked_out {
-                    in_flush = true;
                 }
                 let Some(next) = driver.advance(pos).await else {
                     break 'run;
@@ -860,15 +847,15 @@ pub(super) async fn drive_host(
             let live = driver.progress.borrow().clone();
             // A module named by a template is the one it renders to for this host, from here on.
             let with_module;
-            let (step, task) =
-                match rendered::with_module(step, &name, &plan, &live, &templar, &store) {
-                    Some(copy) => {
-                        rendered.insert(pos, copy.clone());
-                        with_module = copy;
-                        (&with_module, &with_module.task)
-                    }
-                    None => (step, task),
-                };
+            let copy = rendered::with_module(step, &name, &plan, &live, &templar, &store);
+            let (step, task) = match debugger::without_edited(copy, step, pos, edited.as_ref()) {
+                Some(copy) => {
+                    rendered.insert(pos, copy.clone());
+                    with_module = copy;
+                    (&with_module, &with_module.task)
+                }
+                None => (step, task),
+            };
             // Where a registered variable lands. A `run_once` step is run by one host for the
             // whole batch, so what it registered is written for every live host of the batch:
             // measured on ansible-core 2.19.12, `register: o` under `run_once: true` on h1
@@ -1232,29 +1219,13 @@ pub(super) async fn drive_host(
                     }
                     drop(gate);
                     settle(task, &items, &mut results, &templar);
-                    let handlers = || driver.handler_names(&c, &templar, &store);
-                    let to_notify = match notified_handlers(&c, task, &items, handlers, &results) {
-                        Ok((found, notes)) => {
-                            for message in notes {
-                                let _ = tx
-                                    .send(Event::Warning {
-                                        host: name.clone(),
-                                        index: pos,
-                                        message,
-                                        censored: false,
-                                    })
-                                    .await;
-                            }
-                            found
-                        }
-                        Err(reason) => {
-                            // The task's banner is the last line the reference prints.
-                            driver.banner(pos).await;
-                            options.abort.raise(reason);
-                            break 'run;
-                        }
+                    let (at, vars, abort) = ((pos, task), (&*templar, &*store), &options.abort);
+                    let heard =
+                        driver.hear(&notified, &c, at, &items, &results, vars, verbosity, abort);
+                    let Some(mut heard) = heard.await else {
+                        break 'run;
                     };
-                    let saved = saved_lines(verbosity, &to_notify, &items);
+                    let notices = std::mem::take(&mut heard.lines);
                     let warnings = take_warnings(&mut results, task.censors());
                     for message in &warnings {
                         let _ = tx
@@ -1300,7 +1271,7 @@ pub(super) async fn drive_host(
                         dump,
                         rescuable,
                         delegate.as_deref(),
-                        Hold::new(&plan, &mut permit).with_saved(&saved),
+                        Hold::new(&plan, &mut permit).with_notices(notices),
                     )
                     .await
                     {
@@ -1308,7 +1279,7 @@ pub(super) async fn drive_host(
                         failed_at = Some((pos, result));
                         break;
                     }
-                    notified.add(to_notify, step, &driver, &c, &templar, &store);
+                    notified.add(heard, step);
                     let Some(next) = driver.advance(pos).await else {
                         break 'run;
                     };
@@ -2177,29 +2148,12 @@ pub(super) async fn drive_host(
                     break;
                 }
                 settle(task, items, &mut results, &templar);
-                let handlers = || driver.handler_names(&c, &templar, &store);
-                let to_notify = match notified_handlers(&c, task, items, handlers, &results) {
-                    Ok((found, notes)) => {
-                        for message in notes {
-                            let _ = tx
-                                .send(Event::Warning {
-                                    host: name.clone(),
-                                    index: *index,
-                                    message,
-                                    censored: false,
-                                })
-                                .await;
-                        }
-                        found
-                    }
-                    Err(reason) => {
-                        // The task's banner is the last line the reference prints.
-                        driver.banner(*index).await;
-                        options.abort.raise(reason);
-                        break 'run;
-                    }
+                let (at, vars, abort) = ((*index, task), (&*templar, &*store), &options.abort);
+                let heard = driver.hear(&notified, &c, at, items, &results, vars, verbosity, abort);
+                let Some(mut heard) = heard.await else {
+                    break 'run;
                 };
-                let saved = saved_lines(verbosity, &to_notify, items);
+                let notices = std::mem::take(&mut heard.lines);
                 let live = driver.progress.borrow().live_hosts.clone();
                 let targets = fact_targets(task, &name, &live);
                 let fact_hosts = match (task.delegates_facts(), &batch_delegate) {
@@ -2318,7 +2272,7 @@ pub(super) async fn drive_host(
                     batch_delegate.as_deref(),
                     Hold::new(&plan, &mut permit)
                         .with_turn(&mut gate)
-                        .with_saved(&saved),
+                        .with_notices(notices),
                 )
                 .await
                 {
@@ -2326,7 +2280,7 @@ pub(super) async fn drive_host(
                     failed_at = Some((*index, result));
                     break;
                 }
-                notified.add(to_notify, &c.steps[*index], &driver, &c, &templar, &store);
+                notified.add(heard, &c.steps[*index]);
                 if undecided == Some(*index) {
                     undecided_reported = true;
                 }

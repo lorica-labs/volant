@@ -109,7 +109,7 @@ localhost                  : ok=1    changed=1    unreachable=0    failed=0    s
 | **Hosts** | INI, YAML, TOML, script and plugin inventories, `group_vars` and `host_vars`, the full host-pattern grammar, SSH with keys, `become` through `sudo`, Windows hosts over `winrm` and `psrp`, fact gathering with a `jsonfile` cache |
 | **Run modes** | `--check` and `--diff`, vault (`!vault`, vaulted files, `--ask-vault-pass`, `--vault-id`), SSH passwords with `-k` or `ansible_password` |
 | **Listings** | `--list-tasks`, `--list-tags`, `--list-hosts` and `--syntax-check`, byte for byte like Ansible |
-| **Galaxy** | `volant galaxy` installs, builds, downloads, lists and verifies collections, and installs, lists and removes roles, with no Python |
+| **Galaxy** | `volant galaxy` installs, builds, downloads, lists and verifies collections, and creates, installs, lists and removes roles, with no Python |
 
 Not there yet: connection plugins other than `ssh`, `local`, `winrm`, `psrp` and the network ones, `become` methods other than `sudo`, `su` and `runas`, and a few templating features. See [Will my playbook run?](https://volant.sh/docs/start/compatibility/) and the [roadmap](https://volant.sh/docs/project/roadmap/).
 

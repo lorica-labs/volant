@@ -1,5 +1,5 @@
 ---
-sourceHash: f029cd15cfb7
+sourceHash: ce8f530bd098
 title: Tests
 description: Cómo se comprueba Volant contra ansible-core, los tipos de respuesta grabada y cómo añadir un escenario.
 ---
@@ -76,9 +76,9 @@ Para comprobar las omisiones, dé a `VOLANT_WSL_DISTRO` un nombre que ninguna di
 
 ## Los objetivos de integración de ansible-core
 
-`just integration-targets` ejecuta los objetivos de integración de ansible-core, tomados de su código en la etiqueta del ansible-core de referencia, bajo ansible-core y bajo Volant. Son playbooks llenos de `assert` que comprueban el comportamiento del propio ansible-core: un objetivo que pasa bajo ansible-core y falla bajo Volant es una diferencia, aunque no haya salida que comparar. Cada objetivo se ejecuta como lo ejecuta `ansible-test integration`: un objetivo de rol como un play en `testhost` con `ansible_connection=local`, un objetivo de script como su `runme.sh`, con los nombres de comando `ansible-*` de Volant primero en el `PATH`. Los objetivos que cambian la máquina (`destructive`, `needs/root`) y todos los objetivos de script se ejecutan cada uno en un contenedor desechable, como root. Se omiten los objetivos que necesitan ssh, un servidor HTTP de prueba, un contenedor privilegiado, una nube, Windows o un equipo de red. La receta imprime una línea por objetivo y guarda el registro de cada ejecución en `target/integration/work/`.
+`just integration-targets` ejecuta los objetivos de integración de ansible-core, tomados de su código en la etiqueta del ansible-core de referencia, bajo ansible-core y bajo Volant. Son playbooks llenos de `assert` que comprueban el comportamiento del propio ansible-core: un objetivo que pasa bajo ansible-core y falla bajo Volant es una diferencia, aunque no haya salida que comparar. Cada objetivo se ejecuta como lo ejecuta `ansible-test integration`: un objetivo de rol como un play en `testhost` con `ansible_connection=local`, un objetivo de script como su `runme.sh`, con los nombres de comando `ansible-*` de Volant primero en el `PATH`. Cada ejecución recibe su propio contenedor desechable, como root y con systemd, a partir de la imagen que usa `ansible-test`. Se omiten los objetivos que necesitan ssh, un servidor HTTP de prueba, un contenedor privilegiado, una nube, Windows o un equipo de red, y también los que prueban el propio `ansible-test`. La receta imprime una línea por objetivo y guarda el registro de cada ejecución en `target/integration/work/`.
 
-`crates/volant/tests/parity/integration_targets_known.txt` lista cada objetivo que difiere con la incidencia que lo sigue. La receta falla con cualquier otro objetivo que difiera, y con uno listado que ahora pasa, para que la lista se mantenga al día. `--only <objetivo>...` ejecuta algunos objetivos, `--no-container` omite los que necesitan un contenedor y `--jobs` fija cuántos se ejecutan a la vez. El flujo `Integration targets` la ejecuta cada semana.
+`crates/volant/tests/parity/integration_targets_known.txt` lista cada objetivo que difiere con la incidencia que lo sigue. La receta falla con cualquier otro objetivo que difiera, y con uno listado que ahora pasa, para que la lista se mantenga al día. `--only <objetivo>...` ejecuta algunos objetivos y `--jobs` fija cuántos se ejecutan a la vez. El flujo `Integration targets` la ejecuta cada semana.
 
 ## Ejecutarlos
 

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The colour and deprecation settings, read from the environment and turned into a choice.
 
-use super::{Config, settings::boolean};
+use super::{
+    Config,
+    settings::{boolean, env_integer},
+};
 
 impl Config {
     /// The colour choice of the run. `--no-color` beats `force_color`, which beats `nocolor`
@@ -32,12 +35,7 @@ pub(super) fn read_env(config: &mut Config) -> anyhow::Result<()> {
         let cwd = std::env::current_dir().unwrap_or_default();
         config.log_path = Some(super::expand_home(path.trim(), &cwd));
     }
-    if let Ok(level) = std::env::var("ANSIBLE_LOG_VERBOSITY") {
-        let level = super::integer(
-            "DEFAULT_LOG_VERBOSITY",
-            "env: ANSIBLE_LOG_VERBOSITY",
-            level.trim(),
-        )?;
+    if let Some(level) = env_integer("DEFAULT_LOG_VERBOSITY", "ANSIBLE_LOG_VERBOSITY", 0)? {
         config.log_verbosity = u8::try_from(level.max(0)).unwrap_or(u8::MAX);
     }
     if let Ok(flag) = std::env::var("ANSIBLE_DEPRECATION_WARNINGS") {

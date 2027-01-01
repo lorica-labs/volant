@@ -66,6 +66,9 @@ pub(in crate::executor) struct PlayPlan {
 /// The part of a [`PlayPlan`] its hosts fill in as they go.
 #[derive(Default)]
 pub(in crate::executor) struct Kept {
+    /// The arguments a host's debugger prompt changed, by host and step.
+    pub(in crate::executor) edits:
+        Mutex<HashMap<(String, usize), crate::executor::debugger::Edits>>,
     /// One gate per step carrying a `throttle`, made by the first host to reach it; each host
     /// brings its own limit to it, as each does in the reference. A step's
     /// index names it for as long as the play runs: a splice only moves the steps behind a point

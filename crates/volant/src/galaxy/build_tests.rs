@@ -177,3 +177,74 @@ fn an_installed_collection_reads_from_its_manifest() {
     assert!(source.check_version().is_ok());
     assert!(source.dependencies().is_empty());
 }
+
+const MANIFEST: &str =
+    "namespace: acme\nname: demo\nversion: 1.0.0\nreadme: README.md\nauthors: [a]\nmanifest: ";
+
+/// The files each set of directives leaves, as ansible-core 2.22.1 lists them.
+#[rstest::rstest]
+#[case::defaults("null", &["README.md", "notes.txt", "plugins/modules/x.py"])]
+#[case::excluded("{directives: [exclude README.md, global-exclude m.?, prune plugins]}", &["notes.txt"])]
+#[case::grafted(
+    "{omit_default_directives: true, directives: [graft plugins, global-exclude '*.py[c]', recursive-include tests o*/l?g]}",
+    &["plugins/modules/x.py", "tests/output/log"]
+)]
+#[case::outside("{omit_default_directives: true, directives: [include ../* /etc/hostname]}", &[])]
+fn manifest_directives_pick_the_files(#[case] manifest: &str, #[case] files: &[&str]) {
+    let dir = tempfile::tempdir().expect("a directory");
+    let src = dir.path().join("src");
+    tree(&src, &format!("{MANIFEST}{manifest}\n"));
+    let dest = dir.path().join("installed");
+    Source::read(&src)
+        .expect("a source")
+        .install(&dest, 0)
+        .expect("installed");
+    let listed = std::fs::read_to_string(dest.join("FILES.json")).expect("read");
+    let listed: serde_json::Value = serde_json::from_str(&listed).expect("JSON");
+    let named = |kind: &str| -> Vec<String> {
+        listed["files"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .filter(|f| f["ftype"] == kind)
+            .map(|f| f["name"].as_str().expect("a name").to_string())
+            .collect()
+    };
+    assert_eq!(named("file"), files);
+    // `.` is listed a second time as soon as a file is, as the reference writes it.
+    let dots = named("dir").iter().filter(|n| *n == ".").count();
+    assert_eq!(dots, 1 + usize::from(!files.is_empty()));
+}
+
+#[rstest::rstest]
+#[case("{directives: ['']}", "Invalid manifest directive: empty directive")]
+#[case(
+    "{directives: [bogus x]}",
+    "Invalid manifest directive: unknown action 'bogus'"
+)]
+#[case(
+    "{directives: [graft]}",
+    "Invalid manifest directive: 'graft' expects a single <dir_pattern>"
+)]
+#[case(
+    "{directives: [recursive-include a]}",
+    "Invalid manifest directive: 'recursive-include' expects <dir> <pattern1> <pattern2> ..."
+)]
+#[case("{directives: ['include a[.]b']}", "does not support a '.' inside []")]
+#[case(
+    "{directives: abc}",
+    "\"manifest.directives\" must be a list, got: str"
+)]
+#[case("{omit_default_directives: true}", "but no directives were defined")]
+#[case("{foo: 1}", "got an unexpected keyword argument 'foo'")]
+#[case("abc", "argument after ** must be a mapping, not str")]
+fn a_wrong_manifest_is_refused(#[case] manifest: &str, #[case] said: &str) {
+    let dir = tempfile::tempdir().expect("a directory");
+    let src = dir.path().join("src");
+    tree(&src, &format!("{MANIFEST}{manifest}\n"));
+    let failure = Source::read(&src)
+        .expect("a source")
+        .build(dir.path(), false, 0)
+        .expect_err("refused");
+    assert!(failure.message.contains(said), "{}", failure.message);
+}

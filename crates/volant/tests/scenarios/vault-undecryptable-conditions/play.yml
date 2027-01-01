@@ -1,0 +1,32 @@
+- hosts: something
+  gather_facts: false
+  ignore_errors: true
+  tasks:
+    - debug: {msg: "{{ [enc, 1][1] }} {{ {'a': enc, 'b': 2}.b }} {{ {'a': enc, 'b': 2}['b'] }} {{ (enc, 4)[1] }}"}
+    - debug: {msg: "{{ [enc, 3] | last }} {{ [5, enc] | first }} {{ [[enc, 1], 2][0][1] }}"}
+    - debug: {msg: "{{ [enc, 1][0] }}"}
+    - debug: {msg: "{{ [enc, 1][0] == 'a' }}"}
+    - debug: {msg: "{{ [enc, 1][1] }} {{ enc }}"}
+    - debug: {msg: "{{ [enc ~ 'x', 1][1] }}"}
+    - debug: {msg: "{{ [enc == 'a', 1][1] }}"}
+    - debug: {msg: "{% set l = [enc, 1] %}{% if l[0] == 'a' %}a{% endif %}{{ l[1] }}"}
+    - debug: {msg: "{% set l = [enc, 1] %}{% if l == [2, 1] %}a{% endif %}{{ l[1] }}"}
+    - debug: {msg: "{{ [enc, 1][1] }}{{ enc == 'a' }}"}
+    - debug: {msg: "{% set s = enc %}{{ [s, 1][1] }}{{ s == 'a' }}"}
+    - debug: {msg: "{% set s = [enc] %}{{ [s, 1][1] }}{{ s == ['a'] }}"}
+    - debug: {msg: ran}
+      when: "[enc, true][1]"
+    - debug: {msg: no}
+      when: enc == "a"
+    - debug: {msg: no}
+      when: enc
+    - debug: {msg: no}
+      changed_when: enc == "a"
+    - debug: {msg: no}
+      failed_when: enc == "a"
+    - debug: {msg: no}
+      until: enc == "a"
+      retries: 1
+      delay: 0
+    - assert: {that: enc == "a"}
+    - assert: {that: [true, enc == "a"]}

@@ -164,13 +164,10 @@ fn that_key(item: Option<usize>) -> String {
 /// Measured on ansible-core 2.19.12: a condition of `that` that cannot be evaluated is raised,
 /// with a cause at the `that` value, the item of it when it is written as a list.
 fn condition_raised(task: &PlayTask, err: &TemplateError, item: Option<usize>) -> TaskResult {
-    super::retry::raised(
-        &conditional_error(err),
-        vec![super::retry::conditional_cause(
-            err,
-            task.value_origins.get(&that_key(item)),
-        )],
-    )
+    let at = task.value_origins.get(&that_key(item));
+    let mut chain = vec![super::retry::conditional_cause(err, at)];
+    crate::executor::prepare::undecryptable::behind(&mut chain);
+    super::retry::raised(&conditional_error(err), chain)
 }
 
 /// What `int()` makes of a value, or the message Python raises.

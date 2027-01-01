@@ -1006,6 +1006,7 @@ fn a_graft_puts_in_the_expansion_s_own_steps() {
             params,
             hosts,
             section: None,
+            item: (String::new(), 0),
         }],
     );
     let put: Vec<*const Step> = base.steps[1..=own.len()].iter().map(Arc::as_ptr).collect();
@@ -1014,6 +1015,34 @@ fn a_graft_puts_in_the_expansion_s_own_steps() {
         base.steps[1].hosts.as_deref(),
         Some(&["h1".to_string()][..])
     );
+}
+
+/// Two hosts whose `vars:` rendered to different values each get a copy of the tasks of one
+/// include, and the play its handlers once, with the values as written; another item brings its own.
+#[test]
+fn the_copies_of_one_include_bring_its_handlers_in_once() {
+    let mut base = compiled("- hosts: all\n  tasks:\n    - debug: msg=a\n");
+    let role = "- hosts: all\n  tasks:\n    - debug: msg=x\n  handlers:\n    - debug: msg=h\n";
+    let parent = Step::clone(&base.steps[0]);
+    let copy = |host: &str, item: &str| {
+        let mut params = IncludeParams::default();
+        params.set("who".into(), host.into(), None);
+        params
+            .written
+            .insert("who".into(), "{{ inventory_hostname }}".into(), None);
+        Grafted {
+            expanded: Box::new(compiled(role)),
+            params,
+            hosts: Arc::from(vec![host.to_string()]),
+            section: None,
+            item: (item.to_string(), 0),
+        }
+    };
+    let copies = vec![copy("h1", "x"), copy("h2", "x"), copy("h1", "y")];
+    graft(&mut base, 1, &parent, copies);
+    assert_eq!(base.handlers.len(), 2);
+    let params = base.handlers[0].include_params.as_ref().unwrap();
+    assert_eq!(params.values["who"], "{{ inventory_hostname }}");
 }
 
 /// A notify takes the first handler of a name and every listener; a block's notify reaches

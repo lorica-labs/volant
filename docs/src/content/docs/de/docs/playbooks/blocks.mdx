@@ -1,5 +1,5 @@
 ---
-sourceHash: 5c1ab19d7160
+sourceHash: dcaf714664d1
 title: Blöcke und Handler
 description: Wie ein Fehler durch Blöcke wandert, was rescue und always tun und wann Handler laufen.
 ---
@@ -82,9 +82,9 @@ Ein Flush-Punkt in einer `include_tasks`-Datei läuft nur für die Hosts, deren 
 
 ### Wie notify einen Handler findet
 
-`notify` nennt einen Handler. Der Name erreicht den ersten Handler, dessen `name` passt, und jeden Handler, der ihn unter `listen` aufführt. Diese Asymmetrie stammt von Ansible, und sie ist der Grund, warum eine Rolle, die dreimal angewendet wird, einen Handler beisteuert statt drei.
+`notify` nennt einen Handler. Der Name erreicht einen einzigen Handler, dessen `name` passt, und jeden Handler, der ihn unter `listen` aufführt. Eine Rolle, die dreimal angewendet wird, führt einen benannten Handler also einmal aus, mit den Variablen ihrer letzten Verwendung, und einen Handler ohne Namen dreimal, wie in Ansible.
 
-Handler laufen in der Reihenfolge, in der sie definiert sind, nicht in der Reihenfolge, in der sie benachrichtigt wurden. Eine Rolle, die in `roles:` oder per `import_role` genannt wird, stellt ihre Handler vor die des Plays. Eine Rolle, die per `include_role` eingebracht wird, stellt sie dahinter, wie in Ansible.
+Handler laufen in der Reihenfolge, in der sie definiert sind, nicht in der Reihenfolge, in der sie benachrichtigt wurden: die der Liste `roles:`, die des Plays, die jedes `import_role` und dann die jedes `include_role`, sobald es gelaufen ist, wie in Ansible.
 
 Ein Task benachrichtigt nur, wenn er `changed` meldet. Bei einer Schleife entscheidet das Gesamtergebnis, ein geändertes Element genügt also. Nach einem Flush werden die Benachrichtigungen gelöscht, ein Handler läuft also beim nächsten Flush nicht erneut, es sei denn, etwas benachrichtigt ihn wieder.
 
@@ -92,7 +92,9 @@ Eine `handlers:`-Liste darf ein `import_tasks` enthalten, in einem Play oder in 
 
 Ein Handler darf auch ein `include_tasks` sein. Benachrichtigt, bindet er seine Datei beim Flush ein: `included:` erscheint unter seinem `RUNNING HANDLER`-Banner, dann laufen die Tasks der Datei als Handler für die Hosts, die ihn benachrichtigt haben. Der Handler einer Rolle sucht seine Datei im Verzeichnis `tasks/` der Rolle, wie ein Task der Rolle, und seine Tasks finden die Templates und Dateien der Rolle. Ein als Handler geschriebenes `include_role` beendet den Lauf, bevor etwas läuft, mit Exit-Code 4, wie in Ansible.
 
-Teilen sich zwei Handler einen Namen, antwortet der aus der zuletzt definierten Liste, wobei die Liste des Plays nach denen aller Rollen kommt, und innerhalb einer Liste der erste. Der Handler einer Rolle antwortet auch auf `<rolle> : <name>`. Jeder Handler, der auf den Namen hört, läuft, außer einem zweiten Listener mit demselben Namen wie ein bereits gefundener.
+Teilen sich zwei Handler einen Namen, antwortet der aus der zuletzt definierten Liste, in der obigen Reihenfolge, und innerhalb einer Liste der erste. Der Handler einer Rolle antwortet auch auf `<rolle> : <name>`. Jeder Handler, der auf den Namen hört, läuft, außer einem zweiten Listener mit demselben Namen wie ein bereits gefundener. Gesucht wird beim Flush, daher kann eine Rolle, die nach dem `notify` eingebunden wird, den Handler noch liefern.
+
+Ein Handler eines `include_role` liest die `vars:` dieser Anweisung. Sie werden gerendert, wenn der Handler läuft, er sieht also die Werte zum Zeitpunkt des Flush.
 
 ### Keywords aus dem Play
 

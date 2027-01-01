@@ -199,8 +199,7 @@ impl Builder<'_> {
             unique,
             own: None,
         });
-        // The role's handlers, before its tasks are walked, so a role imported by another one
-        // contributes its handlers in front of the importer's. Their keywords are merged the way
+        // The role's handlers, before its tasks are walked. Their keywords are merged the way
         // a task's are: a `when` or a `become` written on the role entry reaches them too.
         let outer_role = self.role_dir.replace(path.clone());
         let handlers_read = self.announced.len();

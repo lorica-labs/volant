@@ -1,0 +1,15 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - set_fact: {late: before, who: fact}
+    - include_role: {name: r}
+      vars: {who: "{{ late }} {{ item }}"}
+      loop: [x, y]
+    - set_fact: {late: after}
+    - meta: flush_handlers
+    - include_role: {name: outer}
+      vars: {from: outer}
+    - include_role: {name: r, public: true}
+      vars: {who: include}
+    - import_role: {name: r}
+      vars: {who: import}

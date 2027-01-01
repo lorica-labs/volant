@@ -1,0 +1,5 @@
+# Of a role brought in twice, the last one's handler runs, with its variables, and wins over one of
+# the play when an import brought it in; a handler without a name runs once for each.
+runs:
+  - args: [-i, inv.ini, roles.yml]
+  - args: [-i, inv.ini, import.yml]

@@ -29,11 +29,13 @@ impl Builder<'_> {
             if short_name(&handler.task.module) != "import_tasks" {
                 let mut origin = (*self.origin()).clone();
                 origin.file_dir = dir.to_path_buf();
-                self.handlers.push(Handler {
+                self.own_handlers.push(Handler {
                     task,
                     listen: handler.listen.clone(),
                     role,
                     origin: std::sync::Arc::new(origin),
+                    include_params: None,
+                    nested: false,
                 });
                 continue;
             }

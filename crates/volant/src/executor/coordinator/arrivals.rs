@@ -47,8 +47,9 @@ impl Line {
 }
 
 /// What was asked for, the hosts that asked, and among them the ones the steps are spliced in
-/// for, then the ones that run them in `recovery`.
-type Group = (IncludeGroup, Vec<String>, [Vec<String>; 2]);
+/// for, then the ones that run them in `recovery`. Last, how many items written the same the first
+/// host asked for in front of it.
+type Group = (IncludeGroup, Vec<String>, [Vec<String>; 2], usize);
 
 pub(super) struct Arrivals {
     /// The hosts that asked, in the order the play lists them.
@@ -90,11 +91,14 @@ pub(super) fn arrivals(
         // A host that asks for the same include twice, a loop over `[foo, foo]` say, joins a
         // second group: measured on ansible-core 2.19.12, the file is included once per item.
         let mut seen: HashMap<String, usize> = HashMap::new();
+        let mut written: HashMap<String, usize> = HashMap::new();
         for mut group in groups {
             let refused = std::mem::take(&mut group.refused);
             let nth = seen.entry(group.key.clone()).or_default();
             let key = format!("{}\0{nth}", group.key);
             *nth += 1;
+            let same = written.entry(group.written.clone()).or_default();
+            let before = std::mem::replace(same, *same + 1);
             let runs = match &group.role_id {
                 Some(id) => {
                     let ran = completion.completed(&host, id);
@@ -106,7 +110,7 @@ pub(super) fn arrivals(
             let slot = match grouped.entry(key.clone()) {
                 Entry::Vacant(slot) => {
                     order.push(key);
-                    slot.insert((group, Vec::new(), [Vec::new(), Vec::new()]))
+                    slot.insert((group, Vec::new(), [Vec::new(), Vec::new()], before))
                 }
                 Entry::Occupied(slot) => slot.into_mut(),
             };
@@ -120,7 +124,7 @@ pub(super) fn arrivals(
     let mut lines = Vec::new();
     let mut expansions = Vec::new();
     for key in order {
-        let (group, hosts, runners) = grouped.remove(&key).expect("a key just inserted");
+        let (group, hosts, runners, before) = grouped.remove(&key).expect("a key just inserted");
         let announced = group.expanded.announced.clone();
         lines.push(Line {
             what: group.what,
@@ -143,6 +147,7 @@ pub(super) fn arrivals(
                 params: group.params.clone(),
                 hosts: hosts.into(),
                 section,
+                item: (group.written.clone(), before),
             });
         };
         // One copy of the steps unless the hosts run them in two places.

@@ -39,8 +39,8 @@ pub(crate) use run::run;
 pub use run::{Mismatch, Run};
 pub use settings::HostNamedPaths;
 use settings::{
-    boolean, cache_plugin, forks, gathering, host_named_dest_dirs, host_named_paths, integer,
-    runtime_mode, timeout_secs,
+    boolean, cache_plugin, duplicate_key, env_integer, forks, gathering, hash_merge,
+    host_named_dest_dirs, host_named_paths, runtime_mode, timeout_secs,
 };
 pub(crate) use settings::{callback_flag, switch, task_debugger};
 pub use vars_plugins::VarsPlugins;
@@ -327,12 +327,8 @@ impl Config {
             let origin = "env: ANSIBLE_GENERATOR_USE_EXTRA_VARS";
             plugins.generator_use_extra_vars = Some(boolean("use_extra_vars", origin, &value)?);
         }
-        if let Ok(t) = std::env::var("ANSIBLE_TIMEOUT") {
-            let origin = "env: ANSIBLE_TIMEOUT";
-            config.timeout = Duration::from_secs(timeout_secs(
-                integer("DEFAULT_TIMEOUT", origin, &t)?,
-                origin,
-            )?);
+        if let Some(n) = env_integer("DEFAULT_TIMEOUT", "ANSIBLE_TIMEOUT", 10)? {
+            config.timeout = Duration::from_secs(timeout_secs(n, "env: ANSIBLE_TIMEOUT")?);
         }
         if let Ok(user) = std::env::var("ANSIBLE_REMOTE_USER") {
             config.remote_user = Some(user);
@@ -340,6 +336,7 @@ impl Config {
         if let Ok(key) = std::env::var("ANSIBLE_PRIVATE_KEY_FILE") {
             config.private_key_file = Some(PathBuf::from(key));
         }
+        // An empty variable turns the check off under ansible-core; here it says nothing.
         if let Ok(flag) = std::env::var("ANSIBLE_HOST_KEY_CHECKING")
             && let Some(on) = switch(&flag)
         {
@@ -359,14 +356,14 @@ impl Config {
         // refuses them from every source and the single check at startup is what says so
         // (exit 2, measured). A value that is not an integer at all is a different refusal
         // with a different code, and `integer` raises it.
-        if let Ok(n) = std::env::var("ANSIBLE_FORKS") {
-            config.forks = forks(integer("DEFAULT_FORKS", "env: ANSIBLE_FORKS", &n)?);
+        if let Some(n) = env_integer("DEFAULT_FORKS", "ANSIBLE_FORKS", 5)? {
+            config.forks = forks(n);
         }
         if let Ok(flag) = std::env::var("ANSIBLE_BECOME") {
             config.r#become = callback_flag(&flag);
         }
         if let Ok(behaviour) = std::env::var("ANSIBLE_HASH_BEHAVIOUR") {
-            crate::vars::set_hash_merge(behaviour.trim() == "merge");
+            crate::vars::set_hash_merge(hash_merge(&behaviour, "env: ANSIBLE_HASH_BEHAVIOUR")?);
         }
         if let Ok(flag) = std::env::var("ANSIBLE_FORCE_HANDLERS") {
             config.force_handlers = callback_flag(&flag);
@@ -376,7 +373,8 @@ impl Config {
                 boolean("LOCALHOST_WARNING", "env: ANSIBLE_LOCALHOST_WARNING", &flag)?;
         }
         if let Ok(mode) = std::env::var("ANSIBLE_DUPLICATE_YAML_DICT_KEY") {
-            config.duplicate_dict_key = Some(mode);
+            config.duplicate_dict_key =
+                duplicate_key(&mode, "env: ANSIBLE_DUPLICATE_YAML_DICT_KEY")?;
         }
         crate::yaml::set_duplicate_keys(config.duplicate_dict_key.as_deref().unwrap_or("warn"));
         if let Ok(names) = std::env::var("ANSIBLE_FACTS_MODULES") {
@@ -421,12 +419,9 @@ impl Config {
         if let Ok(value) = std::env::var("ANSIBLE_CACHE_PLUGIN_CONNECTION") {
             config.fact_caching_connection = Some(expand_home(value.trim(), &cwd));
         }
-        if let Ok(value) = std::env::var("ANSIBLE_CACHE_PLUGIN_TIMEOUT") {
-            config.fact_caching_timeout = integer(
-                "CACHE_PLUGIN_TIMEOUT",
-                "env: ANSIBLE_CACHE_PLUGIN_TIMEOUT",
-                &value,
-            )?;
+        let (name, var) = ("CACHE_PLUGIN_TIMEOUT", "ANSIBLE_CACHE_PLUGIN_TIMEOUT");
+        if let Some(seconds) = env_integer(name, var, 86400)? {
+            config.fact_caching_timeout = seconds;
         }
         if let Ok(value) = std::env::var("ANSIBLE_CACHE_PLUGIN_PREFIX") {
             config.fact_caching_prefix = value;

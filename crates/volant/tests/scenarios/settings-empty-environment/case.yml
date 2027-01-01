@@ -1,0 +1,15 @@
+# An environment variable set to nothing, as CI systems export them: an integer setting takes
+# ansible-core's default and a switch is off, whatever `ansible.cfg` says.
+args: [-i, inv.ini, play.yml]
+forks: null
+stderr: true
+env:
+  ANSIBLE_FORKS: ""
+  ANSIBLE_TIMEOUT: ""
+  ANSIBLE_TASK_TIMEOUT: ""
+  ANSIBLE_VERBOSITY: ""
+  ANSIBLE_CALLBACK_RESULT_INDENTATION: ""
+  ANSIBLE_LOCALHOST_WARNING: ""
+  ANSIBLE_INVENTORY_UNPARSED_WARNING: ""
+  ANSIBLE_ERROR_ON_MISSING_HANDLER: ""
+  ANSIBLE_HOST_KEY_CHECKING: ""

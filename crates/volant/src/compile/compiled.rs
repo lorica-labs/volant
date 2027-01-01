@@ -78,8 +78,9 @@ pub(crate) fn beside_or_in_role(file_dir: &Path, role_dir: Option<&Path>, name: 
 /// the handlers are searched one list at a time, the play's own list and each role instance's,
 /// the **last** list first and each list from its top. So a play handler named `h` wins over a
 /// role's, and of two handlers named `h` in one list the first runs. A role's handler also
-/// answers to `<role> : <name>` and `<collection>.<role> : <name>`. Every handler listening for
-/// the name runs, but of two listeners with the same name only the one searched first does.
+/// answers to `<role> : <name>` and `<collection>.<role> : <name>`, and so do the topics it
+/// listens for. Every handler listening for the name runs, but of two listeners with the same
+/// name only the one searched first does.
 ///
 /// `names` is what each handler's `name` renders to for the host asking, one per handler in
 /// order, `None` for one that does not render: a handler name may be a template, `listen` never is.
@@ -111,10 +112,7 @@ pub(crate) fn resolve_notify(c: &Compiled, name: &str, names: &[Option<String>])
         kept.push(role);
         true
     });
-    let answers = |i: usize| {
-        let Some(own) = names.get(i).and_then(Option::as_deref) else {
-            return false;
-        };
+    let matches = |i: usize, own: &str| {
         own == name
             || c.handlers[i]
                 .role
@@ -125,10 +123,14 @@ pub(crate) fn resolve_notify(c: &Compiled, name: &str, names: &[Option<String>])
                 })
     };
     let searched = || lists.iter().rev().flatten().copied();
-    let mut found: Vec<usize> = searched().find(|i| answers(*i)).into_iter().collect();
+    let named = |i: &usize| {
+        let own = names.get(*i).and_then(Option::as_deref);
+        own.is_some_and(|own| matches(*i, own))
+    };
+    let mut found: Vec<usize> = searched().find(named).into_iter().collect();
     let mut seen: Vec<&str> = Vec::new();
     for i in searched() {
-        if c.handlers[i].listen.iter().any(|l| l == name) {
+        if c.handlers[i].listen.iter().any(|l| matches(i, l)) {
             if let Some(own) = names.get(i).and_then(Option::as_deref) {
                 if seen.contains(&own) {
                     continue;

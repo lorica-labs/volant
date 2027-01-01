@@ -173,8 +173,8 @@ pub(super) struct Hold<'a> {
     pub(super) by_default: bool,
     pub(super) permit: Option<&'a mut Option<OwnedSemaphorePermit>>,
     pub(super) turn: Option<&'a mut Option<ThrottleTurn>>,
-    /// The handler names a `-vv` run says it saved a notification for, in front of the task's line.
-    pub(super) saved: &'a [String],
+    /// The lines about what the task notified, in front of its own.
+    pub(super) notices: Vec<super::coordinator::Event>,
 }
 
 impl<'a> Hold<'a> {
@@ -183,12 +183,12 @@ impl<'a> Hold<'a> {
             by_default: by_default(plan.strategy),
             permit: (!plan.strategy.pinned()).then_some(permit),
             turn: None,
-            saved: &[],
+            notices: Vec::new(),
         }
     }
 
-    pub(super) fn with_saved(mut self, saved: &'a [String]) -> Self {
-        self.saved = saved;
+    pub(super) fn with_notices(mut self, notices: Vec<super::coordinator::Event>) -> Self {
+        self.notices = notices;
         self
     }
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: dcaf714664d1
+sourceHash: 2d9dddb835f2
 title: Blöcke und Handler
 description: Wie ein Fehler durch Blöcke wandert, was rescue und always tun und wann Handler laufen.
 ---
@@ -86,7 +86,7 @@ Ein Flush-Punkt in einer `include_tasks`-Datei läuft nur für die Hosts, deren 
 
 Handler laufen in der Reihenfolge, in der sie definiert sind, nicht in der Reihenfolge, in der sie benachrichtigt wurden: die der Liste `roles:`, die des Plays, die jedes `import_role` und dann die jedes `include_role`, sobald es gelaufen ist, wie in Ansible.
 
-Ein Task benachrichtigt nur, wenn er `changed` meldet. Bei einer Schleife entscheidet das Gesamtergebnis, ein geändertes Element genügt also. Nach einem Flush werden die Benachrichtigungen gelöscht, ein Handler läuft also beim nächsten Flush nicht erneut, es sei denn, etwas benachrichtigt ihn wieder.
+Ein Task benachrichtigt nur, wenn er `changed` meldet. Bei einer Schleife entscheidet das Gesamtergebnis, ein geändertes Element genügt also. Nach einem Flush werden die Benachrichtigungen gelöscht, ein Handler läuft also beim nächsten Flush nicht erneut, es sei denn, etwas benachrichtigt ihn wieder. Ein Handler, den ein späterer Handler benachrichtigt oder der sich selbst benachrichtigt, war in diesem Flush schon an der Reihe und läuft beim nächsten.
 
 Eine `handlers:`-Liste darf ein `import_tasks` enthalten, in einem Play oder in einer Rolle. Die Handler der genannten Datei treten mit seinen Keywords an seine Stelle und werden über ihren Namen und über `listen` benachrichtigt. Die Datei wird neben der Datei gesucht, die die Anweisung enthält. In einer Rolle wird sie danach im `tasks/` der Rolle, im Verzeichnis der Rolle selbst und im `handlers/` des Playbooks gesucht. Das Verzeichnis des Playbooks kommt zuletzt.
 
@@ -102,7 +102,7 @@ Ein Handler in der Liste `handlers:` des Plays übernimmt die Task-Keywords des 
 
 ### Wenn ein Handler fehlschlägt
 
-Ein fehlschlagender Handler nimmt den Host wie jeder andere fehlschlagende Task heraus, und er stoppt die Handler nach ihm im selben Flush. Ein Flush, der in einem Block geschrieben ist, gehört zu diesem Block, sodass ein Handler, der dort fehlschlägt, vom `rescue` des Blocks aufgefangen wird.
+Ein fehlschlagender Handler nimmt den Host wie jeder andere fehlschlagende Task heraus, und er stoppt die Handler nach ihm im selben Flush. Ein Flush, der in einem Block geschrieben ist, gehört zu diesem Block, sodass ein Handler, der dort fehlschlägt, vom `rescue` des Blocks aufgefangen wird. Die Handler, die er gestoppt hat, bleiben benachrichtigt und laufen beim nächsten Flush.
 
 ### force_handlers
 

@@ -1,0 +1,1 @@
+- debug: {msg: "r {{ x | default(0) }}"}

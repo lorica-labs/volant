@@ -2,7 +2,7 @@
 //! The settings that change what a run prints: which result lines show, the banner's arguments,
 //! the verbosity and the diffs a run starts with, and the `[colors]`.
 
-use super::settings::{callback_flag, integer};
+use super::settings::{callback_flag, env_integer, integer};
 
 /// `display_skipped_hosts`, `display_ok_hosts`, `display_included_hosts`, `display_args_to_stdout`,
 /// `display_failed_stderr`, `check_mode_markers`, `show_per_host_start`, `verbosity`,
@@ -114,7 +114,9 @@ impl Display {
             ("defaults", "display_failed_stderr") => self.failed_stderr = callback_flag(value),
             ("defaults", "check_mode_markers") => self.check_markers = callback_flag(value),
             ("defaults", "show_per_host_start") => self.per_host_start = callback_flag(value),
-            ("defaults", "verbosity") => self.verbosity = verbosity(origin, value)?,
+            ("defaults", "verbosity") => {
+                self.verbosity = clamped(integer("DEFAULT_VERBOSITY", origin, value)?);
+            }
             ("diff", "always") => self.diff_always = callback_flag(value),
             // A name the reference does not know raises at the first line that wants it; here
             // the setting is left out and the default colour stays.
@@ -141,8 +143,8 @@ impl Display {
         self.check_markers = flag("ANSIBLE_CHECK_MODE_MARKERS").unwrap_or(self.check_markers);
         self.per_host_start = flag("ANSIBLE_SHOW_PER_HOST_START").unwrap_or(self.per_host_start);
         self.diff_always = flag("ANSIBLE_DIFF_ALWAYS").unwrap_or(self.diff_always);
-        if let Ok(value) = std::env::var("ANSIBLE_VERBOSITY") {
-            self.verbosity = verbosity("env: ANSIBLE_VERBOSITY", &value)?;
+        if let Some(level) = env_integer("DEFAULT_VERBOSITY", "ANSIBLE_VERBOSITY", 0)? {
+            self.verbosity = clamped(level);
         }
         for (name, value) in std::env::vars() {
             if let Some(key) = name.strip_prefix("ANSIBLE_COLOR_") {
@@ -153,9 +155,8 @@ impl Display {
     }
 }
 
-fn verbosity(origin: &str, value: &str) -> anyhow::Result<u8> {
-    let level = integer("DEFAULT_VERBOSITY", origin, value)?;
-    Ok(u8::try_from(level.max(0)).unwrap_or(u8::MAX))
+fn clamped(level: i64) -> u8 {
+    u8::try_from(level.max(0)).unwrap_or(u8::MAX)
 }
 
 /// The verbosity a run starts with and whether it shows diffs, read before the command line is

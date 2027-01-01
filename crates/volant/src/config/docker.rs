@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use crate::transport::{ChrootSettings, DockerSettings, PodmanSettings};
 
-use super::settings::{boolean, integer, timeout_secs};
+use super::settings::{boolean, env_integer, integer, timeout_secs};
 
 /// One key of `[docker_connection]`; a key the plugin does not read is left alone.
 pub(super) fn ini(
@@ -48,12 +48,9 @@ pub(super) fn env(docker: &mut DockerSettings) -> anyhow::Result<()> {
     if let Ok(dir) = std::env::var("ANSIBLE_DOCKER_WORKING_DIR") {
         docker.working_dir = Some(dir);
     }
-    if let Ok(seconds) = std::env::var("ANSIBLE_DOCKER_TIMEOUT") {
-        let origin = "env: ANSIBLE_DOCKER_TIMEOUT";
-        docker.timeout = Some(Duration::from_secs(timeout_secs(
-            integer("DOCKER_TIMEOUT", origin, &seconds)?,
-            origin,
-        )?));
+    if let Some(n) = env_integer("DOCKER_TIMEOUT", "ANSIBLE_DOCKER_TIMEOUT", 10)? {
+        let seconds = timeout_secs(n, "env: ANSIBLE_DOCKER_TIMEOUT")?;
+        docker.timeout = Some(Duration::from_secs(seconds));
     }
     Ok(())
 }

@@ -22,7 +22,7 @@ use super::limits::check;
 mod methods;
 mod ops;
 pub(in crate::template::pymethods) use methods::{THROUGH_STR, through_str};
-pub(crate) use ops::{add, is_keeping, keeping, slice};
+pub(crate) use ops::{add, is_keeping, keeping, keeping_dates, keeps_dates, slice};
 
 /// Set when a template first made a bytes value. A result is walked for bytes only after that,
 /// so a run that never calls `encode` pays nothing.

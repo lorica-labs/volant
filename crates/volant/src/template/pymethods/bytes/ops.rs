@@ -98,6 +98,25 @@ pub(crate) fn keeping<T>(render: impl FnOnce() -> T) -> T {
     out
 }
 
+thread_local! {
+    /// Set while the values of a `set_fact` or a `debug` render, see [`keeping_dates`].
+    static KEEP_DATES: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `render` with each `date`, `datetime` and `time` kept as the wrapper it loads as, where
+/// bytes are read as their text.
+pub(crate) fn keeping_dates<T>(render: impl FnOnce() -> T) -> T {
+    let before = KEEP_DATES.replace(true);
+    let out = render();
+    KEEP_DATES.set(before);
+    out
+}
+
+/// Whether a date is to stay one in what a render hands back.
+pub(crate) fn keeps_dates() -> bool {
+    KEEP.get() || KEEP_DATES.get()
+}
+
 /// What a bytes value becomes in a result: while [`keeping`], the wrapper a `!!binary` value
 /// loads as, which reads back as the same bytes; otherwise `None`, and it is read as its text.
 pub(super) fn kept(bytes: &Bytes) -> Option<Value> {

@@ -80,11 +80,11 @@ pub(in crate::template) fn from_wrapper(text: &str) -> Option<Value> {
     from_iso(&crate::yaml::date_text(text)?)
 }
 
-/// What a `date` or a `datetime` becomes in a loop's items: the wrapper, so the item reads back
-/// as the same value. `None` outside a loop's list, where a result shows its ISO text.
+/// What a date becomes in a loop's items, a fact or what `debug` registers: the wrapper, so it
+/// reads back as the same value. `None` elsewhere, where a result shows its ISO text.
 pub(in crate::template) fn kept(value: &Value) -> Option<String> {
     let at = value.downcast_object_ref::<DateTime>()?;
-    crate::template::pymethods::bytes::is_keeping()
+    crate::template::pymethods::bytes::keeps_dates()
         .then(|| crate::yaml::date_data(&at.isoformat('T', Timespec::Auto)))
 }
 

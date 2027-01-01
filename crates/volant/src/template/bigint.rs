@@ -341,7 +341,8 @@ pub(crate) fn json_text(value: &crate::value::Value) -> String {
         })
 }
 
-fn dates_as_text(value: &crate::value::Value) -> crate::value::Value {
+/// `value` with each date the loader wrapped read as its ISO text.
+pub(crate) fn dates_as_text(value: &crate::value::Value) -> crate::value::Value {
     use crate::value::Value as Json;
     match value {
         Json::String(s) => crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::from),

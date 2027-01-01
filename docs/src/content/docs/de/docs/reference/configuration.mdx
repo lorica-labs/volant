@@ -22,6 +22,8 @@ Volant überspringt `./ansible.cfg`, wenn das Arbeitsverzeichnis für andere Ben
 
 Für jede Einstellung schlägt die Umgebungsvariable die Datei, und die Kommandozeilenoption schlägt beide. Schlüssel, die Volant nicht verwendet, werden ignoriert, so wie Ansible die ignoriert, die es nicht verwendet.
 
+Eine gesetzte, aber leere Variable wird wie in Ansible nicht ignoriert: Eine Zahl nimmt ihren Standardwert an, auch wenn die Datei einen anderen nennt, ein Schalter ist aus, und eine Einstellung mit fester Wortliste, etwa `gathering`, wird mit Exit-Code 5 abgelehnt. Die Ausnahme ist `ANSIBLE_HOST_KEY_CHECKING`: Ansible schaltet die Prüfung ab, wenn die Variable leer ist, Volant behält den Wert aus der Datei oder den Standardwert.
+
 Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und der Lauf geht mit den Standardwerten weiter. Volant gibt zuvor eine Warnung aus, was Ansible nicht tut: Eine Datei, die Sie geschrieben haben und die der Prozess nicht öffnen kann, verdient eine Zeile, und eine Warnung ändert den Exit-Code nicht.
 
 ### Unter Windows

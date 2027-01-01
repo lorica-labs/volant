@@ -145,6 +145,7 @@ fn fallback(setting: &str, run: &Fallbacks<'_>, delegate: Option<&str>) -> Optio
             .as_deref()
             .or(defaults.remote_user.as_deref())
             .map(Value::from),
+        "password" => crate::askpass::run_password().map(Value::from),
         "port" => defaults.plugins.paramiko.defaults_port.map(Value::from),
         "pipelining" => Some(Value::Bool(run.pipelining)),
         "timeout" => Some(Value::from(defaults.connect_timeout.as_secs())),

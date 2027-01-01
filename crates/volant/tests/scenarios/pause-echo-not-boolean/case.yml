@@ -1,0 +1,3 @@
+# `pause` refuses an `echo` that is no boolean, with the sentence and in the order of its argument spec.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

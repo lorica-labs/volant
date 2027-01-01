@@ -46,6 +46,13 @@ pub(super) fn int_argument(name: &str, value: &Value) -> Result<i64, String> {
         .map_err(|why| mistyped(name, value, "int", &why))
 }
 
+/// The sentence a `bool` argument is refused with, or nothing when it is one.
+pub(super) fn bool_argument(name: &str, value: &Value) -> Result<(), String> {
+    types::convert(value, "bool")
+        .map(drop)
+        .map_err(|why| mistyped(name, value, "bool", &why))
+}
+
 /// The name an action's refusal gives it, measured on ansible-core 2.19.12: the plugin's full
 /// import path under `ansible.builtin.`, the bare name written bare or under `ansible.legacy.`.
 pub(super) fn action_name(module: &str, long: &str) -> String {

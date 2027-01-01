@@ -2,6 +2,7 @@
 //! An enabled inventory plugin no builtin answers to: one in an `inventory_plugins/` beside the
 //! playbook or a role, or a collection's, which the controller's ansible-core loads and runs.
 
+use super::earlier::earlier;
 use super::{Inventory, InventoryPlugin, ParseCx, PluginError, Source};
 
 /// What [`Adjacent::parse`] answers for a source the plugin's `verify_file` refused: the chain
@@ -29,7 +30,13 @@ impl InventoryPlugin for Adjacent {
     ) -> Result<(), PluginError> {
         let answer = cx
             .helper()
-            .inventory(self.0, source.text(), true, &cx.config.extra_vars)
+            .inventory(
+                self.0,
+                source.text(),
+                true,
+                &cx.config.extra_vars,
+                &earlier(into),
+            )
             .map_err(|e| super::auto::failed(e.to_string()))?;
         if answer
             .get("declined")

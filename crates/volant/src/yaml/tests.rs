@@ -354,8 +354,8 @@ fn an_integer_past_pythons_digit_limit_is_refused() {
     );
 }
 
-/// A date or a naive datetime loads in the wrapper a read turns into a `date` or a `datetime`; one
-/// with a time zone loads as the string ansible-core prints for it.
+/// A timestamp loads in the wrapper a read turns into a `date` or a `datetime`, with the time zone
+/// it was written with.
 #[test]
 fn a_date_is_the_text_ansible_core_prints_for_it() {
     assert_loads_as(&[
@@ -367,11 +367,11 @@ fn a_date_is_the_text_ansible_core_prints_for_it() {
         ),
         (
             "a: 2020-01-02T10:11:12Z\n",
-            json!({"a": "2020-01-02T10:11:12+00:00"}),
+            json!({"a": date_data("2020-01-02T10:11:12+00:00")}),
         ),
         (
             "a: 2020-01-02t10:11:12.5+01:00\n",
-            json!({"a": "2020-01-02T10:11:12.500000+01:00"}),
+            json!({"a": date_data("2020-01-02T10:11:12.500000+01:00")}),
         ),
         (
             "a: !!timestamp 2020-1-2\n",
@@ -379,15 +379,15 @@ fn a_date_is_the_text_ansible_core_prints_for_it() {
         ),
         (
             "a: !!timestamp '2020-01-02 10:11:12 -5'\n",
-            json!({"a": "2020-01-02T10:11:12-05:00"}),
+            json!({"a": date_data("2020-01-02T10:11:12-05:00")}),
         ),
         (
             "a: !!timestamp '2020-01-02 10:11:12 +05:30'\n",
-            json!({"a": "2020-01-02T10:11:12+05:30"}),
+            json!({"a": date_data("2020-01-02T10:11:12+05:30")}),
         ),
         (
             "a: !!timestamp 2020-01-02t10:11:12.123456789Z\n",
-            json!({"a": "2020-01-02T10:11:12.123456+00:00"}),
+            json!({"a": date_data("2020-01-02T10:11:12.123456+00:00")}),
         ),
     ]);
 }

@@ -78,6 +78,9 @@ enum Segment {
 
 /// The Python name of the type a value has.
 fn py_type(value: &minijinja::Value) -> &'static str {
+    if let Some(date) = value.downcast_object_ref::<super::clock::DateTime>() {
+        return date.type_name();
+    }
     match value.kind() {
         ValueKind::Undefined => "Undefined",
         ValueKind::None => "NoneType",

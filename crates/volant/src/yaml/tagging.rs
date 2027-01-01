@@ -121,6 +121,16 @@ pub(crate) fn unsafe_markers(value: &Value, origin: tags::OriginId) -> (Value, O
                 Some(TagTree::Leaf(set(false))),
             )
         }
+        // A vaulted value an inventory plugin of the helper took from an earlier source.
+        Value::Object(map)
+            if map.len() == 1 && map.get("__volant_vault").is_some_and(Value::is_string) =>
+        {
+            let cipher = map["__volant_vault"].as_str().unwrap_or_default();
+            (
+                Value::from(super::vault_data(cipher)),
+                Some(TagTree::Leaf(set(true))),
+            )
+        }
         Value::Object(map) => {
             let mut kids = Vec::new();
             let out = map

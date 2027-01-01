@@ -1,5 +1,5 @@
 ---
-sourceHash: b864e65d8f9a
+sourceHash: 03a7ae90e90a
 title: Schleifen und Wiederholungen
 description: loop, with_items und loop_control sowie wie until, retries und delay einen Task wiederholen.
 ---
@@ -100,7 +100,7 @@ Drei Wiederholungen mit der Standardverzögerung verbringen fünfzehn Sekunden m
 
 Ein Task mit Schleife wiederholt jedes Element für sich und beendet die Versuche eines Elements, bevor er das nächste beginnt.
 
-`until`, `retries` und `delay` werden bei `include_tasks` und `include_role` vor der ersten Verbindung abgelehnt. Ansible lehnt sie dort ebenfalls ab, wenn es das Playbook lädt. `include_vars` ist ein gewöhnliches Modul und wiederholt wie jeder andere Task.
+`until`, `retries` und `delay` werden bei `include_tasks` und `include_role` vor der ersten Verbindung abgelehnt, wie in Ansible. Siehe [Keywords eines Includes](/de/docs/playbooks/roles/#keywords-eines-includes). `include_vars` ist ein gewöhnliches Modul und wiederholt wie jeder andere Task.
 
 ## Unterschiede zu Ansible
 

@@ -1,0 +1,5 @@
+# A !vault value no secret opens: an item of a list or a mapping the template writes is read when
+# another one cannot be, and a condition that reads the value fails as an expression does, with the
+# place of the condition, then that of the value.
+env: {ANSIBLE_PYTHON_INTERPRETER: auto_silent}
+args: [-i, inv.yml, play.yml]

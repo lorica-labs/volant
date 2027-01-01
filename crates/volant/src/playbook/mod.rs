@@ -9,6 +9,7 @@ mod deferred;
 mod deprecations;
 mod fields;
 mod import;
+mod include;
 mod keywords;
 mod load;
 mod model;
@@ -35,6 +36,7 @@ pub use fields::Debugger;
 pub(crate) use fields::{
     MUST_BE_STRINGS, MUST_BE_STRINGS_HELP, NOT_A_CONDITION, broken_condition, invalid_variable_name,
 };
+pub(crate) use include::set_invalid_attribute_failed;
 pub use keywords::{BECOME_METHODS, Flag, META, is_meta};
 pub(crate) use keywords::{
     names_no_action, possibly_all_template, python_repr, python_str_repr, stray_raw_params,

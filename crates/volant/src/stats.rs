@@ -306,8 +306,8 @@ impl Refusal {
         match err.downcast_ref::<Self>() {
             Some(r) if r.plain || r.unresolved.is_some() => r.show(),
             _ => {
-                if let Some(located) = err.downcast_ref::<crate::playbook::Located>() {
-                    say(&format!("[ERROR]: {}\n", located.text()));
+                if let Some(text) = placed(err) {
+                    say(&format!("[ERROR]: {text}\n"));
                 } else {
                     // ansible-core 2.19 prints every error that stops a run behind `[ERROR]:`,
                     // and a message of several lines ends with a blank line.
@@ -337,13 +337,22 @@ impl Refusal {
             .any(<dyn std::error::Error + 'static>::is::<Refusal>)
         {
             err
-        } else if let Some(located) = err.downcast_ref::<crate::playbook::Located>() {
+        } else if let Some(text) = placed(&err) {
             // A load error that names its own exit code keeps it.
             let code = err.downcast_ref::<Refusal>().map_or(code, |own| own.code);
-            Refusal::plain(code, located.text())
+            Refusal::plain(code, text)
         } else {
             Refusal::at(code, format!("{err:#}"))
         }
+    }
+}
+
+/// The text of a load error that names the place it is about.
+fn placed(err: &anyhow::Error) -> Option<String> {
+    use crate::playbook::{Located, TaskFileRefused};
+    match err.downcast_ref::<TaskFileRefused>() {
+        Some(TaskFileRefused(text, true)) => Some(text.clone()),
+        _ => err.downcast_ref::<Located>().map(Located::text),
     }
 }
 
@@ -355,11 +364,14 @@ impl std::fmt::Display for Refusal {
 
 impl std::error::Error for Refusal {}
 
-/// The exit status an error out of a run gives the process: whatever refusal it carries, or 1.
+/// The exit status an error out of a run gives the process: whatever refusal it carries, 4 for an
+/// included file that does not read as tasks, or 1.
 pub fn error_code(err: &anyhow::Error) -> i32 {
+    use crate::playbook::TaskFileRefused;
+    let refused = matches!(err.downcast_ref(), Some(TaskFileRefused(_, true)));
     err.chain()
         .find_map(|e| e.downcast_ref::<Refusal>())
-        .map_or(1, |refusal| refusal.code)
+        .map_or(if refused { 4 } else { 1 }, |refusal| refusal.code)
 }
 
 /// ansible-playbook's exit status: 4 when a host is unreachable, else 2 when one failed. The

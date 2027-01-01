@@ -56,9 +56,9 @@
       "tasks": 1,
       "reasons": [
         {
-          "kind": "unsupported",
-          "code": 1,
-          "message": "task 'Retry an include inside an include': keyword 'retries' is not supported yet on 'include_tasks'",
+          "kind": "invalid",
+          "code": 4,
+          "message": "'retries' is not a valid attribute for a TaskInclude",
           "file": "tasks/bad.yml",
           "line": 1
         }
@@ -82,13 +82,13 @@
     {
       "path": "unsupported.yml",
       "verdict": "refused",
-      "plays": 1,
+      "plays": 0,
       "tasks": 0,
       "reasons": [
         {
-          "kind": "unsupported",
+          "kind": "invalid",
           "code": 4,
-          "message": "play 1: task 'Retry an include': keyword 'until' is not supported yet on 'include_tasks'",
+          "message": "'until' is not a valid attribute for a TaskInclude",
           "file": "unsupported.yml",
           "line": 4
         }

@@ -1,0 +1,4 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_tasks: a{{ 1 if n|int == 2 else 2 }}.yml

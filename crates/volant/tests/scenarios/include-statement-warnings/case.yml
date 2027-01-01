@@ -1,0 +1,3 @@
+# `invalid_task_attribute_failed` off: a keyword an include does not take is a warning.
+stderr: true
+args: [-i, inv.ini, play.yml]

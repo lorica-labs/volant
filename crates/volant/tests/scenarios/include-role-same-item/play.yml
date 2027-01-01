@@ -1,0 +1,19 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_role: {name: r, allow_duplicates: false}
+      loop: [a, a]
+    - include_role: {name: r, allow_duplicates: false}
+      loop: [b, c, b]
+      vars: {x: "{{ item }}"}
+    - include_role: {name: r, allow_duplicates: false}
+      loop: [c, d]
+      vars: {x: "{{ item }}"}
+    - include_role: {name: r, allow_duplicates: false}
+      loop: [e, "{{ ['e', 'f'][n | int - 1] }}"]
+      vars: {x: "{{ item }}"}
+    - include_role: {name: s, allow_duplicates: false}
+      loop: [a, a]
+    - include_role: {name: r}
+      loop: [g, g]
+      vars: {x: "{{ item }}"}

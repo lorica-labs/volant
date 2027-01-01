@@ -1,5 +1,5 @@
 ---
-sourceHash: b864e65d8f9a
+sourceHash: 03a7ae90e90a
 title: 循环与重试
 description: loop、with_items 和 loop_control，以及 until、retries 和 delay 如何重复运行一个 task。
 ---
@@ -100,7 +100,7 @@ lookup 在控制节点上找到的路径属于 playbook 自己的内容；部分
 
 带循环的 task 对每一项分别重试，并在开始下一项之前完成当前一项的所有尝试。
 
-`until`、`retries` 和 `delay` 在 `include_tasks` 和 `include_role` 上会在第一次连接之前被拒绝。Ansible 在加载 playbook 时也会在这里拒绝它们。`include_vars` 是普通模块，像其他 task 一样重试。
+`until`、`retries` 和 `delay` 在 `include_tasks` 和 `include_role` 上会在第一次连接之前被拒绝，与 Ansible 相同。参见 [include 的关键字](/zh-cn/docs/playbooks/roles/#include-的关键字)。`include_vars` 是普通模块，像其他 task 一样重试。
 
 ## 与 Ansible 的差异
 

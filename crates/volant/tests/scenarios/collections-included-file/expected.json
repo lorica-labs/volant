@@ -1,0 +1,12 @@
+[
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [include_tasks] ***********************************************************\nincluded: <golden-tmp>/inc.yml for h1\n\nTASK [hello] *******************************************************************\nok: [h1]\n\nTASK [hello] *******************************************************************\nok: [h1]\n\nTASK [hello] *******************************************************************\nok: [h1]\n\nTASK [hello] *******************************************************************\nok: [h1]\n\nTASK [include_tasks] ***********************************************************\nincluded: <golden-tmp>/plain.yml for h1\n\nTASK [hello] *******************************************************************\nok: [h1]\n\nTASK [include_tasks] ***********************************************************\nincluded: <golden-tmp>/plain.yml for h1\n\nTASK [hello] *******************************************************************\nok: [h1]\n\nTASK [hello] *******************************************************************\nok: [h1]\n\nPLAY RECAP *********************************************************************\nh1                         : ok=10   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: couldn't resolve module/action 'hello'. This often indicates a misspelling, missing collection, or incorrect module path.\nOrigin: <golden-tmp>/plain.yml:1:3\n\n1 - hello:\n    ^ column 3\n\n",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [include_tasks] ***********************************************************\n"
+  }
+]

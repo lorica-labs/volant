@@ -1,5 +1,5 @@
 ---
-sourceHash: e943e5be68c9
+sourceHash: 9d5ec5d75fe4
 title: Rôles, includes et imports
 description: Où Volant cherche les rôles, comment fonctionnent les dépendances, les spécifications d'arguments et les variables de rôle, et comment les imports et les includes amènent d'autres fichiers dans un play.
 ---
@@ -142,6 +142,10 @@ Un `notify` dans un fichier inclus qui ne nomme aucun handler met fin à l'exéc
 Les tags de `apply` sont sur les tâches incluses et non sur l'instruction. Avec `--tags install`, l'instruction ne s'exécute que si elle porte un tag que la sélection retient, ici `always`, et alors les tâches incluses s'exécutent. Un `when` dans `apply` est vérifié pour chaque tâche incluse, et un `when` sur l'instruction est vérifié une fois. Les `vars` de `apply` sont des variables de bloc : les `vars:` de l'instruction elle-même l'emportent donc sur elles.
 
 Une clé d'`apply` qu'un bloc n'a pas arrête l'exécution avec le code de sortie 4 quand l'instruction s'exécute, après sa bannière, comme dans ansible-core. Un `apply` qui n'est pas un mapping arrête le chargement.
+
+#### Mots-clés d'un include
+
+`include_tasks` et `include_role` acceptent `args`, `collections`, `debugger`, `ignore_errors`, `loop` et `with_*`, `loop_control`, `name`, `no_log`, `register`, `run_once`, `tags`, `timeout`, `vars` et `when`. En handler, `include_tasks` accepte aussi `listen`. Tout autre mot-clé termine l'exécution avec le code 4 et le message d'ansible-core, `'delegate_to' is not a valid attribute for a TaskInclude`. Pour donner un tel mot-clé aux tâches qu'un include apporte, écrivez-le sous `apply:` ou sur un bloc autour de l'instruction. [`invalid_task_attribute_failed`](/fr/docs/reference/configuration/#defaults-invalid-task-attribute-failed) fait du refus un avertissement.
 
 #### Options de rôle
 

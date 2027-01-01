@@ -1,5 +1,5 @@
 ---
-sourceHash: ae22ed06b482
+sourceHash: 89ec3f959ede
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -224,6 +224,10 @@ Una lista de directorios (`roles_path`, `collections_path`, `ANSIBLE_LIBRARY`, `
 
 <Option name="duplicate_dict_key" id="defaults-duplicate-dict-key" default="warn" env="ANSIBLE_DUPLICATE_YAML_DICT_KEY">
   Qué recibe una clave YAML escrita dos veces en un mismo mapeo: `warn` conserva el último valor y muestra dónde está la segunda clave, `error` rechaza el archivo, `ignore` conserva el último valor sin decir nada.
+</Option>
+
+<Option name="invalid_task_attribute_failed" id="defaults-invalid-task-attribute-failed" default="true" env="ANSIBLE_INVALID_TASK_ATTRIBUTE_FAILED">
+  Si una palabra clave que una sentencia no acepta termina la ejecución: `delegate_to` en un `include_tasks`, o `listen` en una tarea. Desactivado, la ejecución avisa con `Ignoring invalid attribute: delegate_to` e ignora la palabra clave.
 </Option>
 
 <Option name="facts_modules" id="defaults-facts-modules" default="smart" env="ANSIBLE_FACTS_MODULES">
@@ -476,7 +480,7 @@ Estos ajustes de ansible-core no cambian nada aquí.
 
 - `jinja2_extensions`, `null_representation`, `error_on_undefined_vars` y `[jinja2] dont_type_filters` están obsoletos y no hacen nada. Volant avisa igual que ansible-core cuando están definidos, y también de los demás ajustes que ansible-core marca como obsoletos: `allow_unsafe_lookups`, `jinja2_native`, `ansible_managed` y sus variables de entorno.
 - `action_warnings` y `system_warnings`: ansible-core 2.22.1 mostró los mismos avisos de módulos y de inventario con ellos desactivados.
-- `allow_embedded_templates`, `invalid_task_attribute_failed` y `playbook_vars_root`: ansible-core 2.22.1 dio el mismo resultado al cambiarlos, con una plantilla dentro de una cadena, una palabra clave de play desconocida y un playbook importado.
+- `allow_embedded_templates` y `playbook_vars_root`: ansible-core 2.22.1 dio el mismo resultado al cambiarlos, con una plantilla dentro de una cadena y un playbook importado.
 - `agnostic_become_prompt` cambia el texto de la petición de contraseña de `sudo`, y Volant define la suya.
 - `log_filter` filtra loggers de Python, y el controlador no tiene ninguno.
 - `become_plugins` indica un directorio de plugins become. Volant solo ejecuta los métodos que conoce.

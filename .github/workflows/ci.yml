@@ -32,10 +32,20 @@ jobs:
   # manifests, the build script, the toolchain, the entry points, the command line, the managed
   # runtime, the container scripts. Only then do the release builds and the containers run on a
   # pull request; a push to main runs them every time, so main catches what the paths miss.
+  #
+  # A pull request that was up to date with main enters the merge queue as the very tree its own run
+  # tested, on the same base: the queue then reuses that result, and every job below is skipped. The
+  # `ci` job of a passing pull request leaves an artifact named after the two trees, and the workflow
+  # file is part of the tree, so the jobs that passed are the ones that would run here.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # To look the artifact and its run up.
+      actions: read
     outputs:
+      tested: ${{ steps.tested.outputs.tested }}
       code: ${{ steps.diff.outputs.code }}
       build: ${{ steps.diff.outputs.build }}
       containers: ${{ steps.diff.outputs.containers }}
@@ -47,7 +57,30 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      # Only a run of this workflow, on a branch of this repository, whose `ci` job passed counts. When
+      # the lookup fails, the jobs run.
+      - id: tested
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name="tested-$(git rev-parse 'HEAD^1^{tree}')-$(git rev-parse 'HEAD^{tree}')"
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name" \
+            --jq '.artifacts[].workflow_run | select(.head_repository_id == .repository_id) | .id') || runs=
+          for run in $runs; do
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
+              --jq '.path == ".github/workflows/ci.yml" and .event == "pull_request"') &&
+              passed="$passed $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                --jq 'any(.jobs[]; .name == "ci" and .conclusion == "success")')" || passed=
+            if [ "$passed" = "true true" ]; then
+              echo "::notice::Run $run tested this tree on this base."
+              echo tested=true >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
       - id: diff
+        if: steps.tested.outputs.tested != 'true'
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = push ]; then
@@ -162,6 +195,8 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: "1"
 
   lint:
+    needs: changes
+    if: needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1079,6 +1114,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # The merge commit and its first parent, whose trees name the artifact below.
+          fetch-depth: 2
           persist-credentials: false
           sparse-checkout: .github/workflows
       - name: Every other job of the workflow is in needs
@@ -1095,3 +1132,19 @@ jobs:
             if ."test-macos".result == "abandoned" and ."test-macos-intel".result == "success"
             then del(."test-macos") else . end
             | all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" > /dev/null
+      # What the merge queue looks up before it tests the same tree again (see `changes`).
+      - if: github.event_name == 'pull_request'
+        id: tree
+        run: |
+          set -euo pipefail
+          name="tested-$(git rev-parse 'HEAD^1^{tree}')-$(git rev-parse 'HEAD^{tree}')"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "$GITHUB_SHA" > "$RUNNER_TEMP/tested"
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.tree.outputs.name }}
+          path: ${{ runner.temp }}/tested
+          retention-days: 14
+          # A rerun of the run uploads it again.
+          overwrite: true

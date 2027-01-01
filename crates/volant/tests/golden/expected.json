@@ -3530,7 +3530,7 @@
       "needs": [
         "xkcdpass"
       ],
-      "template": "{{ lookup('community.general.random_words', numwords=2, delimiter='-') is match('^[A-Za-z]+-[A-Za-z]+$') }}"
+      "template": "{{ lookup('community.general.random_words', numwords=2, delimiter=' ') is match('^[A-Za-z-]+ [A-Za-z-]+$') }}"
     },
     "result": true
   },

@@ -408,10 +408,14 @@ pub(super) fn module_args(module: &str, value: &Yaml) -> anyhow::Result<Map<Stri
                 args.insert("_raw_params".into(), Value::from(raw));
             }
         }
-        // Every free-form module keeps its line whole but `include_vars`, whose line is `key=value`
-        // pairs like a module's, the words without `=` being the file: the reference's `parse_kv`.
+        // Every free-form module keeps its line whole but those that include a file, whose line is
+        // `key=value` pairs like a module's, the words without `=` being the file (`parse_kv`).
         Yaml::Value(Scalar::String(s))
-            if is_free_form(module) && short_name(module) != "include_vars" =>
+            if is_free_form(module)
+                && !matches!(
+                    short_name(module),
+                    "include_vars" | "include_tasks" | "import_tasks"
+                ) =>
         {
             args.insert("_raw_params".into(), Value::from(s.to_string()));
         }

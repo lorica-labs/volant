@@ -7,7 +7,7 @@ use sha2::{Digest as _, Sha256};
 use super::Failure;
 use super::artifact::Tarball;
 
-/// A tarball of `files` (name, mode, content), with the manifest and the `FILES.json` that list
+/// A tarball of `files` (name, mode, content; a name that ends with `/` is a directory), with the manifest and the `FILES.json` that list
 /// them under `extra_listed` too.
 fn tarball(
     dir: &Path,
@@ -23,7 +23,9 @@ fn tarball(
         listed.push(crate::value::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": "", "format": 1}));
     }
     for (name, _, data) in files {
-        listed.push(crate::value::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": format!("{:x}", Sha256::digest(data)), "format": 1}));
+        let ftype = if name.ends_with('/') { "dir" } else { "file" };
+        let name = name.trim_end_matches('/');
+        listed.push(crate::value::json!({"name": name, "ftype": ftype, "chksum_type": "sha256", "chksum_sha256": format!("{:x}", Sha256::digest(data)), "format": 1}));
     }
     for name in extra_listed {
         listed.push(crate::value::json!({"name": name, "ftype": "file", "chksum_type": "sha256", "chksum_sha256": "", "format": 1}));
@@ -142,6 +144,34 @@ fn a_link_that_leaves_the_collection_is_refused() {
         ))
     );
     assert!(!dest.exists());
+}
+
+#[test]
+fn a_directory_that_leaves_the_collection_is_refused() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let path = tarball(dir.path(), &[("../../out/", 0o755, b"")], &[], &[]);
+    let (tar, _) = Tarball::open(&path).expect("opens");
+    let root = dir.path().join("cols/ansible_collections");
+    assert_eq!(
+        tar.install(&root.join("acme/demo")),
+        Err(Failure::error(
+            "Cannot extract directory '../../out' in collection: path is outside of collection '../../out'"
+        ))
+    );
+    assert!(!root.join("out").exists());
+}
+
+/// Each link stays inside by its text, and together they lead out.
+#[cfg(unix)]
+#[test]
+fn a_file_is_not_written_through_a_link() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let links = [("a", "."), ("a/b", "..")];
+    let path = tarball(dir.path(), &[("b/evil", 0o644, b"x\n")], &[], &links);
+    let (tar, _) = Tarball::open(&path).expect("opens");
+    let namespace = dir.path().join("cols/ansible_collections/acme");
+    assert!(tar.install(&namespace.join("demo")).is_err());
+    assert!(!namespace.exists());
 }
 
 /// A link listed before the file it points to reads as that file once installed: a link where

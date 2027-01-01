@@ -68,7 +68,21 @@ impl<'a> Settings<'a> {
 
     /// `GALAXY_COLLECTION_SKELETON_IGNORE`: what `collection init` leaves out of a skeleton.
     pub fn collection_skeleton_ignore(&self) -> Vec<String> {
-        self.galaxy("collection_skeleton_ignore").map_or_else(
+        self.skeleton_ignore("collection_skeleton_ignore")
+    }
+
+    /// `GALAXY_ROLE_SKELETON`: the skeleton `role init` starts from without `--role-skeleton`.
+    pub fn role_skeleton(&self) -> Option<String> {
+        self.galaxy("role_skeleton")
+    }
+
+    /// `GALAXY_ROLE_SKELETON_IGNORE`: what `role init` leaves out of a skeleton.
+    pub fn role_skeleton_ignore(&self) -> Vec<String> {
+        self.skeleton_ignore("role_skeleton_ignore")
+    }
+
+    fn skeleton_ignore(&self, key: &str) -> Vec<String> {
+        self.galaxy(key).map_or_else(
             || vec!["^.git$".to_string(), "^.*/.git_keep$".to_string()],
             |v| v.split(',').map(|p| p.trim().to_string()).collect(),
         )

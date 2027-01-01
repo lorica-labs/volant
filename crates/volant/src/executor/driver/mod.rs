@@ -1764,6 +1764,7 @@ pub(super) async fn drive_host(
                         origin: &step.origin,
                         items,
                         templar: &templar,
+                        resolved: &plan.steps().resolved,
                         pause,
                         plans: plans.as_deref(),
                         kind,

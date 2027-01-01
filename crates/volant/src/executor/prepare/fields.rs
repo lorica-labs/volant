@@ -405,7 +405,7 @@ fn render_args(
 /// One `module_defaults` value as the mapping it stands for: a mapping with each of its values
 /// rendered, or a whole template that renders to one. The names that read something a managed
 /// host wrote go into `untrusted`, so the arguments they become are never rendered again.
-fn render_default(
+pub(crate) fn render_default(
     templar: &Templar,
     vars: &HostVars,
     key: &str,

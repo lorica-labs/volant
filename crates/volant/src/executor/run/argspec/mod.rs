@@ -46,6 +46,13 @@ pub(super) fn int_argument(name: &str, value: &Value) -> Result<i64, String> {
         .map_err(|why| mistyped(name, value, "int", &why))
 }
 
+/// The sentence a `bool` argument is refused with, or nothing when it is one.
+pub(super) fn bool_argument(name: &str, value: &Value) -> Result<(), String> {
+    types::convert(value, "bool")
+        .map(drop)
+        .map_err(|why| mistyped(name, value, "bool", &why))
+}
+
 /// The name an action's refusal gives it, measured on ansible-core 2.19.12: the plugin's full
 /// import path under `ansible.builtin.`, the bare name written bare or under `ansible.legacy.`.
 pub(super) fn action_name(module: &str, long: &str) -> String {
@@ -189,6 +196,18 @@ fn shell_expand_refusal(task: &PlayTask) -> Option<TaskResult> {
     Some(r)
 }
 
+/// What a task reports for a module ansible-core could not build, such as one importing a
+/// `module_utils` that is not there. Measured on ansible-core 2.22.1: it fails after its `when`,
+/// item by item, `ignore_errors` and `rescue` take it, and neither `failed_when` nor `retries`
+/// changes it.
+pub(super) fn unbuilt_failure(module: &str) -> Option<TaskResult> {
+    let why = crate::python::unbuilt(module)?;
+    let mut r = TaskResult::failed_with(format!("Task failed: {why}"));
+    r.0.insert("changed".into(), json!(false));
+    r.0.insert("exception".into(), json!("(traceback unavailable)"));
+    Some(r)
+}
+
 /// What each item of a task reports when the task asks for `async` and its action does not
 /// support it, the raw parameters it was given are refused, or its action cannot be resolved: the
 /// failure the reference raises before the action runs, so neither `failed_when` nor `retries`
@@ -196,6 +215,13 @@ fn shell_expand_refusal(task: &PlayTask) -> Option<TaskResult> {
 pub(in crate::executor) fn refusal(task: &PlayTask) -> Option<TaskResult> {
     unresolved_action_refusal(task)
         .or_else(|| raw_params_refusal(task))
+        // An action plugin fails where it runs the module (`interpreter::sub_task`).
+        .or_else(|| {
+            crate::action_plugins::kind(&task.module)
+                .is_none()
+                .then(|| unbuilt_failure(&task.module))
+                .flatten()
+        })
         .or_else(|| shell_expand_refusal(task))
         .or_else(|| super::async_job::async_refusal(task))
 }

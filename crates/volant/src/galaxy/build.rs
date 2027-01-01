@@ -18,6 +18,7 @@ use super::Failure;
 use super::version::Version;
 
 mod files;
+mod manifest;
 
 use files::{copy_link, executable, inner_link, make_dir, python_json, set_mode, walk};
 
@@ -143,14 +144,11 @@ impl Source {
         if info["version"].is_null() || info["version"] == json!("") {
             Arc::make_mut(&mut info)["version"] = json!("*");
         }
-        if info.contains_key("manifest") {
-            if !info["build_ignore"].as_array().is_none_or(Vec::is_empty) {
-                return Err(Failure::error(
-                    "\"build_ignore\" and \"manifest\" are mutually exclusive",
-                ));
-            }
+        if info.contains_key("manifest")
+            && !info["build_ignore"].as_array().is_none_or(Vec::is_empty)
+        {
             return Err(Failure::error(
-                "volant galaxy cannot build a collection whose galaxy.yml has a manifest key yet",
+                "\"build_ignore\" and \"manifest\" are mutually exclusive",
             ));
         }
         Ok(Self {
@@ -252,8 +250,20 @@ impl Source {
     }
 
     /// The entries of `FILES.json`: `.` and the tree without what is ignored, sorted by name as
-    /// ansible-galaxy 2.22.1 sorts them (`_build_files_manifest`).
+    /// ansible-galaxy 2.22.1 sorts them (`_build_files_manifest`). A `manifest` key picks the
+    /// files with its directives instead.
     fn files(&self, verbose: u8) -> Result<Vec<Entry>, Failure> {
+        // An installed collection's `collection_info` has no such key.
+        if let Some(manifest) = self.info.get("manifest") {
+            let (namespace, name) = (self.namespace(), self.name());
+            return manifest::files(
+                &self.path,
+                manifest,
+                &self.text("license_file"),
+                (&namespace, &name),
+                verbose,
+            );
+        }
         let mut patterns: Vec<String> = IGNORED.iter().map(|p| (*p).to_string()).collect();
         patterns.push(format!("{}-{}-*.tar.gz", self.namespace(), self.name()));
         patterns.extend(

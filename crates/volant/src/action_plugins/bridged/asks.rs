@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What each ask of the helper becomes on the host, and what the host answers.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -10,7 +11,7 @@ use volant_protocol::modules::short_name;
 
 use super::super::wrapper::WRAPPER;
 use super::super::{Kind, Step, Sub, is_gone};
-use super::helpers::{command_reply, failure_or, plain_path, raw};
+use super::helpers::{command_reply, failure_or, plain_path, raw, write_private};
 use super::{Bridged, Pending};
 use crate::bridge::{Ask, BridgeError, Reply, TmpOp};
 use crate::executor::PARSED_KEY;
@@ -184,7 +185,31 @@ impl Bridged {
                     })
                 },
             ))),
+            Ask::Vaulted { path } => Err(self.decrypted(&path)),
         }
+    }
+
+    /// The reply to a plugin that reads the vaulted controller file `path`: a plain copy under the
+    /// same file name, in a private directory removed with the action.
+    fn decrypted(&mut self, path: &Path) -> Reply {
+        let secrets = crate::vault::run_secrets();
+        if secrets.is_empty() {
+            return Reply::Value(Value::Null);
+        }
+        let mut copy = || -> std::io::Result<Reply> {
+            let Ok(plain) = crate::vault::decrypt(&std::fs::read(path)?, &secrets) else {
+                return Ok(Reply::Value(Value::Bool(false)));
+            };
+            let dir = tempfile::tempdir()?;
+            let copy = dir.path().join(path.file_name().unwrap_or_default());
+            write_private(&copy, &plain)?;
+            let shown = crate::python::crossing::path_in(&copy.display().to_string());
+            self.vaulted.push(dir);
+            Ok(Reply::Value(Value::from(shown)))
+        };
+        copy().unwrap_or_else(|err| {
+            Reply::Error(format!("could not decrypt {}: {err}", path.display()))
+        })
     }
 
     /// The reply a sub-task's result makes to the ask it answered.

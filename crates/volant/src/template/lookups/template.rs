@@ -91,6 +91,7 @@ pub(super) fn render_template(
     // The lookup's own search path for includes: the file's directory, then `<p>/templates` and
     // `<p>` for each entry of `ansible_search_path`.
     let mut options = options.clone();
+    options.path = Some(path.to_path_buf());
     options.include_path = path.parent().map(Path::to_path_buf).into_iter().collect();
     options
         .include_path

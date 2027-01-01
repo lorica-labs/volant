@@ -142,6 +142,21 @@ impl super::Item {
     }
 }
 
+/// The shell ansible-core's own connection `name` loads. `None` for any other, a collection's for
+/// one: its plugin picks the shell, so the helper names it once it loaded the connection.
+fn shell_of(name: &str) -> Option<&'static str> {
+    let short = name
+        .strip_prefix("ansible.builtin.")
+        .or_else(|| name.strip_prefix("ansible.legacy."))
+        .unwrap_or(name);
+    match short {
+        "ssh" | "local" | "paramiko_ssh" => Some("sh"),
+        "winrm" => Some("cmd"),
+        "psrp" => Some("powershell"),
+        _ => None,
+    }
+}
+
 fn for_action(vars: &HostVars) -> HostVars {
     let mut vars = vars.clone();
     let Some(Value::Array(added)) = vars.get(crate::template::TEMPLATES_ONLY).cloned() else {
@@ -153,10 +168,9 @@ fn for_action(vars: &HostVars) -> HostVars {
         }
     }
     if vars.get("ansible_shell_type").is_none() {
-        let shell = match vars.get("ansible_connection").and_then(Value::as_str) {
-            Some("winrm") => "cmd",
-            Some("psrp") => "powershell",
-            _ => "sh",
+        let connection = vars.get("ansible_connection").and_then(Value::as_str);
+        let Some(shell) = connection.and_then(shell_of) else {
+            return vars;
         };
         vars.insert("ansible_shell_type".into(), Value::from(shell));
         super::vars::apart_from_vars(&mut vars, "ansible_shell_type");
@@ -233,6 +247,40 @@ mod tests {
     use crate::transport::{ConnectionKeywords, Transport};
     use crate::value::Value;
     use crate::vars::HostVars;
+
+    /// The shell each connection of ansible-core loads, by every name of it, and none for a
+    /// connection that picks its own. A shell the user set stays.
+    #[rstest::rstest]
+    #[case::short("winrm", None, Some("cmd"))]
+    #[case::builtin("ansible.builtin.winrm", None, Some("cmd"))]
+    #[case::legacy("ansible.legacy.psrp", None, Some("powershell"))]
+    #[case::ssh("ansible.builtin.ssh", None, Some("sh"))]
+    #[case::collection("acme.tools.winrm", None, None)]
+    #[case::set("acme.tools.winrm", Some("cmd"), Some("cmd"))]
+    fn an_action_reads_the_shell_its_connection_loads(
+        #[case] connection: &str,
+        #[case] set: Option<&str>,
+        #[case] read: Option<&str>,
+    ) {
+        let mut vars = HostVars::default();
+        vars.insert("ansible_connection".into(), Value::from(connection));
+        if let Some(shell) = set {
+            vars.insert("ansible_shell_type".into(), Value::from(shell));
+        }
+        let run = super::Fallbacks {
+            defaults: &crate::testing::defaults(),
+            keywords: &ConnectionKeywords::default(),
+            pipelining: false,
+        };
+        super::update_vars(&mut vars, None, &run);
+        let seen = super::for_action(&vars);
+        let shell = seen.get("ansible_shell_type").and_then(Value::as_str);
+        assert_eq!(shell, read);
+        // Only the user's reaches the play context, which would force it on the connection.
+        let sent = crate::action_plugins::bridged::task_vars_of(&seen);
+        let sent = sent.get("ansible_shell_type").and_then(Value::as_str);
+        assert_eq!(sent, set);
+    }
 
     /// Measured on ansible-core 2.19.12: `[paramiko_connection] timeout = 2` keeps a paramiko
     /// connection's timeout at 2 although the task's templates read `ansible_ssh_timeout` as 10.

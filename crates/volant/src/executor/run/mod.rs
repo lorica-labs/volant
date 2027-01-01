@@ -9,6 +9,7 @@ mod channel;
 mod conditions;
 mod controller;
 mod deprecation;
+pub(crate) use deprecation::deprecated_read;
 mod exported;
 mod failed;
 mod host_variables;

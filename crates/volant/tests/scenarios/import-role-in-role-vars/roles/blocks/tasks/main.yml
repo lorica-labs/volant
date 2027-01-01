@@ -1,0 +1,4 @@
+- block:
+    - import_role: {name: inner}
+      vars: {w: statement}
+  vars: {v: inside}

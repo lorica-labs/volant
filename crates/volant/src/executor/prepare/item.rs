@@ -289,7 +289,10 @@ pub(super) fn environment_for(
             Value::Object(map) => {
                 let mut kept = Map::new();
                 for (key, value) in map.iter() {
-                    match templar.render_value(value, vars) {
+                    let written = |_: &str| crate::template::written_at(key, value.as_str()?);
+                    match crate::template::placing(value.as_str(), &written, || {
+                        templar.render_value(value, vars)
+                    }) {
                         Ok(value) => drop(kept.insert(key.clone(), value)),
                         Err(e) if e.is_undefined() && e.0.contains("ansible_env") => {}
                         Err(e) => return Err(keyword(e)),

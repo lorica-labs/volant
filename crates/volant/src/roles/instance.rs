@@ -52,6 +52,9 @@ pub struct RoleVars {
     /// What the role itself says, set aside when the rest of the play's values were first laid
     /// under it, so that a variable another role publishes later can be laid under it again.
     pub own: Option<Box<OwnVars>>,
+    /// What the play and the role entries around it say, for the handlers of a role that a file
+    /// it includes, or a role it includes, imports.
+    pub keywords: Option<std::sync::Arc<crate::playbook::PlayTask>>,
 }
 
 impl RoleVars {

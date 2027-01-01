@@ -84,7 +84,7 @@ impl Object for LoopView {
 
 pub(super) use current::CurrentTask;
 pub(super) use held::{
-    PLUGIN_FAILED, any_vault_held, capture, is_vault, set_aside, start_capturing,
+    PLUGIN_FAILED, any_vault_held, capture, is_vault, picked, set_aside, start_capturing,
     take as take_vault, take_error, trip as trip_vault, unreadable,
 };
 pub(super) use hostvars::Hostvars;
@@ -405,6 +405,7 @@ impl Object for Context {
             self.tainted.store(true, Ordering::Relaxed);
         }
         if let Some(value) = self.memo.lookup(key) {
+            super::audit::read_in(self, &value);
             return Some(value);
         }
         let Some((value, keep)) = self.read(key) else {
@@ -415,6 +416,7 @@ impl Object for Context {
         if keep {
             self.memo.store(key, &value);
         }
+        super::audit::read_in(self, &value);
         Some(value)
     }
 

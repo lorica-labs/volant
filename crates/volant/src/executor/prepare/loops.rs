@@ -149,8 +149,12 @@ pub(super) fn loop_list(
 ) -> Result<(LoopItems, bool), TemplateError> {
     crate::profile::count(crate::profile::Counter::RenderLoop, 1);
     // A bytes item stays bytes, as the reference's loop item does.
-    let (rendered, tainted, tree) =
-        crate::template::keeping_bytes(|| templar.render_value_tagged(raw, vars))?;
+    let (rendered, tainted, tree) = crate::template::keeping_bytes(|| {
+        let origin_of = |path: &str| task.value_origins.get(&format!("loop{path}")).cloned();
+        crate::template::placing(raw.as_str(), &origin_of, || {
+            templar.render_value_tagged(raw, vars)
+        })
+    })?;
     // A loop over an unknown value goes over the items the recording looped over.
     let recorded = rendered
         .as_str()

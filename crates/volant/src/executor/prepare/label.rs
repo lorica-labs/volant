@@ -28,11 +28,22 @@ pub(super) fn label_for(
         (Some(el), Some(template)) if reads_register(task, template, templar) => {
             (Some(display(el)), None)
         }
-        (Some(el), Some(template)) => match templar.render(template, vars) {
+        (Some(el), Some(template)) => match rendered_label(task, template, vars, templar) {
             Ok(label) => (Some(shown(&label, el)), None),
             Err(e) => (Some(display(el)), Some(not_templated(&e))),
         },
     }
+}
+
+fn rendered_label(
+    task: &PlayTask,
+    template: &str,
+    vars: &HostVars,
+    templar: &Templar,
+) -> Result<Value, TemplateError> {
+    crate::template::placed(task.value_origins.get("loop_control.label"), || {
+        templar.render(template, vars)
+    })
 }
 
 /// A rendered label as the line shows it. Measured on ansible-core 2.22.1: one that renders to
@@ -73,7 +84,7 @@ pub(in crate::executor) fn label_after(
     }
     let mut vars = item.vars.clone();
     crate::executor::run::lay_registered(&mut vars, task, Some(element), result, None);
-    match templar.render(template, &vars) {
+    match rendered_label(task, template, &vars, templar) {
         Ok(label) => Some(shown(&label, element)),
         Err(e) => {
             label_warned(task, &not_templated(&e), result);

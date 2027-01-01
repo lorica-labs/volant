@@ -260,43 +260,46 @@ fn deprecated(tag: &Value) -> Option<Deprecated> {
     })
 }
 
-/// The result `run` gives, with the deprecations its templates raised, as ansible-core registers
-/// them: those already printed, then the deprecated values they read, which are shown with the
-/// result.
-pub(super) fn noting_reads(run: impl FnOnce() -> TaskResult) -> TaskResult {
-    crate::template::take_deprecated_reads();
-    let mut result = super::noted::noting(run);
-    add_read_deprecations(&mut result);
-    result
-}
-
-fn add_read_deprecations(result: &mut TaskResult) {
-    let read = crate::template::take_deprecated_reads();
-    if read.is_empty() {
-        return;
+/// Prints the deprecation of a value the template `text`, written at `origin`, read, and notes it
+/// for the result of the task to register.
+pub(crate) fn deprecated_read(
+    found: &Deprecated,
+    text: &str,
+    origin: Option<&crate::playbook::Origin>,
+) {
+    // Without a place, the message says which template read the value.
+    let mut msg = found.msg.clone();
+    if origin.is_none() {
+        let template = crate::playbook::python_str_repr(text);
+        msg = format!("While processing {template}: {msg}");
     }
-    let shown = read.iter().map(|d| {
-        let (resolved, kind) = match &d.deprecator {
-            Some((name, kind)) => (json!(name), (!kind.is_empty()).then(|| json!(kind))),
-            None => (Value::Null, None),
-        };
-        registered(
-            d.msg.clone(),
-            resolved,
-            kind.unwrap_or(Value::Null),
-            d.date.clone().map(Value::from),
-            d.version.clone().map(Value::from),
-        )
-    });
-    let list = result
-        .0
-        .entry("deprecations".into())
-        .or_insert_with(|| Value::Array(Arc::default()));
-    if let Value::Array(list) = list {
-        Arc::make_mut(list).extend(shown);
-    }
-    let shown = result.0.entry(SHOW_KEY.into());
-    shown.or_insert(Value::Bool(true));
+    let (resolved, kind) = found
+        .deprecator
+        .as_ref()
+        .map_or((None, None), |(name, kind)| {
+            (
+                Some(name.as_str()),
+                (!kind.is_empty()).then_some(kind.as_str()),
+            )
+        });
+    let (version, date) = (found.version.as_deref(), found.date.as_deref());
+    let said = join_sentences(&msg, &removal(resolved, kind, version, date));
+    let place = match origin {
+        Some(at) => crate::render::source_context(at),
+        None => format!("Origin: <unknown>\n\n{text}"),
+    };
+    let help = found
+        .help_text
+        .as_ref()
+        .map_or_else(String::new, |help| format!("\n\n{help}"));
+    crate::playbook::note_shown_deprecation(registered(
+        msg,
+        json!(resolved),
+        json!(kind),
+        date.map(Value::from),
+        version.map(Value::from),
+    ));
+    crate::playbook::deprecate_once(&format!("{said}\n{place}{help}"));
 }
 
 /// Marks a result whose deprecations a module sent through the agent, which nothing has shown

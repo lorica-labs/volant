@@ -415,7 +415,7 @@ fn copy_gets_the_template_s_name_and_none_of_its_options() {
         json!({"dest": "/tmp/o", "mode": "0640", "owner": "root", "follow": false,
                "_original_basename": "opts.j2",
                "checksum": volant_protocol::encoding::sha1_hex(b"x\n"),
-               "_ansible_module_name": "ansible.legacy.copy"})
+               "_ansible_module_name": "ansible.legacy.copy", "_volant_source_name": ".source"})
     );
 }
 

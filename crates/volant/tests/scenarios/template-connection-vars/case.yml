@@ -1,6 +1,7 @@
 # The connection names a template file, `debug: var`, `assert` and the conditions on a result read:
 # those a variable sets, and the few the connection adds, which are fewer than an argument reads.
 # The password of the command line is never one of them.
+# A connection that picks its own shell keeps it, and a Python action reads its name.
 needs: [ansible-core]
 env: {ANSIBLE_PYTHON_INTERPRETER: auto_silent}
 runs:
@@ -9,3 +10,4 @@ runs:
   - args: [-i, plain.ini, -e, ansible_password=extraword, -e, ansible_user=extra, play.yml]
   - args: [-i, set.ini, play.yml]
   - args: [-i, plain.ini, vars.yml]
+  - args: [-i, plain.ini, --connection-password-file, password, shell.yml]

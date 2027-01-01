@@ -14,7 +14,7 @@
 //! already has. The result the plugin ends with goes down the one road every remote result takes,
 //! so no host value reaches the variables by a way of its own.
 
-mod bridged;
+pub(crate) mod bridged;
 pub(crate) mod copy;
 mod dnf;
 pub(crate) mod facts_modules;

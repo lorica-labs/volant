@@ -1,5 +1,5 @@
 ---
-sourceHash: 589a69ce4d7c
+sourceHash: 1be1f0b47623
 title: Rollen, Includes und Imports
 description: Wo Volant nach Rollen sucht, wie Abhängigkeiten, Argument-Specs und Rollenvariablen funktionieren und wie Imports und Includes andere Dateien in ein Play holen.
 ---
@@ -68,13 +68,15 @@ Eine Rolle liefert drei Schichten von Variablen, die in der [Rangfolge](/de/docs
 `vars:` an einem Rolleneintrag ist kein Rollenparameter. Es wird wie ein gewöhnliches Task-Keyword weitergereicht. Die beiden Schreibweisen sehen ähnlich aus, prüfen Sie also, welche Sie verwendet haben, wenn eine Rolle einen Wert liest, den Sie nicht erwartet haben.
 :::
 
-Die `defaults` und `vars` einer Rolle sind für das ganze Play sichtbar, sodass `pre_tasks` und spätere Rollen sie lesen können. Für die eigenen Schritte der Rolle werden ihre Werte wieder obenauf gelegt. Rollenparameter bleiben innerhalb der Rolle und der Rollen, von denen sie abhängt.
+Die `defaults` und `vars` einer Rolle sind für das ganze Play sichtbar, sodass `pre_tasks` und spätere Rollen sie lesen können. Für die eigenen Schritte der Rolle werden ihre Werte wieder obenauf gelegt. Rollenparameter bleiben innerhalb der Rolle, der Rollen, von denen sie abhängt, und der Rollen, die ihre Tasks einbringen.
 
 Eine Abhängigkeit liest auch, was die Rollen über ihr halten. Ihre `vars` liegen über der `vars/main.yml` ihrer Eltern und über der `vars/main.yml` ihrer eigenen Abhängigkeiten, die gegen die der Eltern gewinnt. Ihre `defaults` laufen umgekehrt: erst die ihrer Abhängigkeiten, dann die ihrer Eltern, dann ihre eigenen. Ihre Parameter liegen über den Parametern ihrer Eltern, sodass eine Abhängigkeit ohne Parameter dieses Namens den des nächsten Elternteils liest.
 
 Ein `import_role` mit `public: false` behält sie für sich, und ein `include_role` tut das, sofern es nicht `public: true` sagt. Siehe [Rollenoptionen](#rollenoptionen). [`private_role_vars`](/de/docs/reference/configuration/#defaults-private-role-vars) ändert diese Standardwerte.
 
 Eine Rolle, die ein `include_role` aus einer anderen Rolle heraus einbringt, liest die Parameter dieser Rolle, über den `vars:` der Anweisung, sowie ihre `vars` und `defaults`, egal wie viele Includes dazwischen liegen.
+
+Eine Rolle, die ein `import_role` aus einer anderen Rolle heraus einbringt, liest die Parameter dieser Rolle auf dieselbe Weise. Ihre Tasks übernehmen auch die Schlüsselwörter und `vars:` aller Blöcke und Importe um diese andere Rolle herum. Ihre Handler tun das nicht, wie in Ansible: Sie übernehmen die Blöcke innerhalb der anderen Rolle, die `vars:` der Anweisungen und das, was das Play und die Rolleneinträge sagen.
 
 ## Imports und Includes
 

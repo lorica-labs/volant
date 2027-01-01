@@ -11,7 +11,7 @@ use crate::roles::{RoleEntry, RoleVars};
 
 use super::builder::{Builder, sorted};
 use super::flatten::unknown_options;
-use super::inherit::{extend, merge};
+use super::inherit::{Around, extend, merge};
 use super::model::{Compiled, Handler, IncludeParams, Step};
 /// What one host asked for at an include step, for one item of its loop.
 #[derive(Debug, Clone)]
@@ -127,6 +127,8 @@ pub(crate) fn expand_include(
         }
         None => {}
     }
+    let role = parent.role.and_then(|i| base.roles.get(i));
+    let around = Around::new(&inherited, &base.inherited, role);
     let mut builder = Builder {
         steps: Vec::new(),
         unselected: Vec::new(),
@@ -158,11 +160,8 @@ pub(crate) fn expand_include(
         IncludeTarget::File(path) => {
             let tasks = crate::playbook::parse_tasks_file(path)?;
             builder.file_dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
-            builder.outer_role = parent
-                .role
-                .and_then(|i| base.roles.get(i))
-                .map(RoleVars::full_name);
-            builder.items(&tasks, &inherited, None, parent.section, None)?;
+            builder.outer_role = role;
+            builder.items(&tasks, &around, None, parent.section, None)?;
         }
         IncludeTarget::Role(entry) => {
             // A fresh `seen` list, as for `import_role`: measured, an `include_role` runs its role
@@ -176,20 +175,20 @@ pub(crate) fn expand_include(
                 .chain(&parent.origin.parent_roles)
                 .cloned()
                 .collect();
-            if let Some(role) = parent.role.and_then(|i| base.roles.get(i)) {
+            if let Some(role) = role {
                 builder
                     .role_chain
                     .push(super::role_entry::ChainLink::of(role));
             }
             builder.role(
                 entry,
-                &inherited,
+                &around,
                 &mut Vec::new(),
                 None,
                 parent.section,
                 crate::roles::RoleKind::Include,
             )?;
-            lay_under_nested(&mut builder.handlers, &request.vars);
+            lay_under_nested(&mut builder.handlers, &request.vars, parent, role);
         }
     }
     let announced = std::mem::take(&mut builder.announced);
@@ -228,12 +227,26 @@ pub(crate) fn expand_include(
 }
 
 /// Lays what an `include_role` hands down under the `vars:` of the handlers its role's own imports
-/// brought in: see [`Handler::nested`].
-fn lay_under_nested(handlers: &mut [Handler], params: &IncludeParams) {
+/// brought in: see [`Handler::nested`]. What a block or an include around the statement says is not
+/// for them.
+fn lay_under_nested(
+    handlers: &mut [Handler],
+    params: &IncludeParams,
+    parent: &Step,
+    role: Option<&RoleVars>,
+) {
     if handlers.is_empty() {
         return;
     }
-    let handed = params.for_handlers().values;
+    let holds =
+        |vars: Option<&crate::tags::Tagged>, name: &str| vars.is_some_and(|v| v.contains_key(name));
+    let blocks = parent.origin.inherited.as_ref().map(|i| &i.vars);
+    let outer = parent.include_params.as_ref().map(|p| &p.values);
+    let mut handed = params.for_handlers().values;
+    handed.retain(|name, _| {
+        let further = holds(outer, name) && !parent.task.vars.contains_key(name);
+        holds(role.map(|r| &r.params), name) || !holds(blocks, name) && !further
+    });
     for handler in handlers {
         let own = std::mem::replace(&mut handler.task.vars, handed.clone());
         extend(&mut handler.task.vars, &own);

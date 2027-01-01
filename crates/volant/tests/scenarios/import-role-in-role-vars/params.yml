@@ -1,0 +1,22 @@
+# The parameters win over a fact, the `vars:` of the import and the variables of its role.
+- hosts: h1
+  gather_facts: false
+  pre_tasks:
+    - set_fact: {v: fact}
+  roles:
+    - {role: outer, v: param}
+
+- hosts: h1
+  gather_facts: false
+  roles:
+    - {role: outermost, v: two-up, when: v == 'two-up'}
+
+- hosts: h1
+  gather_facts: false
+  roles:
+    - {role: blocks, v: param, w: param}
+
+- hosts: h1
+  gather_facts: false
+  roles:
+    - {role: including, v: param}

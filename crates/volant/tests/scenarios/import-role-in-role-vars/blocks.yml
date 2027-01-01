@@ -1,0 +1,38 @@
+- hosts: h1
+  gather_facts: false
+  vars: {v: play}
+  tasks:
+    - block:
+        - import_role: {name: outer}
+      vars: {v: block}
+      no_log: true
+
+- hosts: h1
+  gather_facts: false
+  vars: {v: play}
+  tasks:
+    - block:
+        - import_role: {name: blocks}
+      vars: {v: block}
+
+# Of an import the play writes, the handlers read the block.
+- hosts: h1
+  gather_facts: false
+  vars: {v: play}
+  tasks:
+    - block:
+        - import_role: {name: inner}
+      vars: {v: block}
+
+- hosts: h1
+  gather_facts: false
+  vars: {v: play}
+  tasks:
+    - block:
+        - include_role: {name: outer}
+      vars: {v: block}
+
+- hosts: h1
+  gather_facts: false
+  roles:
+    - {role: outer, vars: {v: entry}}

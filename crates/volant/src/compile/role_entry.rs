@@ -2,6 +2,8 @@
 //! One role entry read into the play: its dependencies, what it inherits along their chain, its
 //! handlers, its argument-spec check and its tasks.
 
+use std::sync::Arc;
+
 use crate::value::Value;
 
 use crate::playbook::PlayTask;
@@ -11,15 +13,13 @@ use crate::tags::Tagged;
 
 use super::builder::{Builder, DEPTH, RECURSION, Seen, identity};
 use super::flatten::validation;
-use super::inherit::{extend, merge};
+use super::inherit::{Around, extend, merge};
 use super::model::{Section, Step, StepKind};
 
-/// One role of a dependency chain: its own `defaults` and `vars`, and its parameters over those
-/// of the roles above it.
+/// One role of a dependency chain: its own `defaults` and `vars`.
 pub(super) struct ChainLink {
     defaults: Tagged,
     vars: Tagged,
-    params: Tagged,
 }
 
 impl ChainLink {
@@ -38,11 +38,7 @@ impl ChainLink {
         extend(&mut defaults, own_defaults);
         let mut vars = role.inherited_vars.clone();
         extend(&mut vars, own_vars);
-        Self {
-            defaults,
-            vars,
-            params: Tagged::default(),
-        }
+        Self { defaults, vars }
     }
 }
 
@@ -119,13 +115,13 @@ impl Builder<'_> {
     pub(super) fn role(
         &mut self,
         entry: &RoleEntry,
-        inherited: &PlayTask,
+        around: &Around,
         seen: &mut Seen,
         block: Option<usize>,
         section: Section,
         kind: RoleKind,
     ) -> anyhow::Result<()> {
-        let path = self.locate(entry, inherited, kind)?;
+        let path = self.locate(entry, &around.all, kind)?;
         let role = crate::roles::load(&path, &entry.name, &entry.from)?;
         let key = identity(entry);
         // A role brought in twice is compiled twice: whether a host runs it again is decided
@@ -140,13 +136,14 @@ impl Builder<'_> {
         if self.depth > DEPTH {
             return Err(Refusal::at(1, RECURSION));
         }
-        let mut kw = merge(inherited, &entry.keywords);
+        let mut around = around.entry(entry);
         // A role does not inherit the play's `collections`: it searches its own `meta/main.yml`
         // list, which may be empty, and a block or task inside it may still write another.
-        let collections = kw.collections.insert(role.collections.clone());
+        let mut collections = role.collections.clone();
         if crate::roles::identity(&path, "").1.is_none() {
-            self.search.prefer_default(collections);
+            self.search.prefer_default(&mut collections);
         }
+        around.search_in(&collections);
         // What this role lends is settled for it and for the roles it depends on, and restored
         // before its tasks are read: an `import_role` written in them is a statement of its own.
         let outer_exporting = self.exporting;
@@ -155,21 +152,21 @@ impl Builder<'_> {
             && !(kind == RoleKind::Entry && crate::roles::private_role_vars() == Some(true));
         self.exporting = outer_exporting && public;
         let exporting = self.exporting;
-        let mut params = self
-            .role_chain
-            .last()
-            .map(|link| link.params.clone())
-            .unwrap_or_default();
-        extend(&mut params, &entry.params);
         self.parent_roles.insert(0, path.clone());
         self.role_chain.push(ChainLink {
             defaults: role.defaults.clone(),
             vars: role.vars.clone(),
-            params: params.clone(),
         });
         let dependencies: anyhow::Result<()> =
             role.dependencies.iter().try_for_each(|dependency| {
-                self.role(dependency, &kw, seen, block, section, RoleKind::Dependency)
+                self.role(
+                    dependency,
+                    &around,
+                    seen,
+                    block,
+                    section,
+                    RoleKind::Dependency,
+                )
             });
         self.role_chain.pop();
         self.parent_roles.remove(0);
@@ -191,26 +188,33 @@ impl Builder<'_> {
             kind,
             defaults: role.defaults,
             vars: role.vars,
-            params,
+            params: around.params.clone(),
             inherited_defaults,
             inherited_vars,
             public: exporting,
             dedup,
             unique,
             own: None,
+            keywords: Some(Arc::new(around.roles.clone())),
         });
         // The role's handlers, before its tasks are walked. Their keywords are merged the way
         // a task's are: a `when` or a `become` written on the role entry reaches them too.
         let outer_role = self.role_dir.replace(path.clone());
         let handlers_read = self.announced.len();
-        let pushed = self.push_handlers(&role.handlers, &kw, &path.join("handlers"), Some(index));
+        let pushed = self.push_handlers(
+            &role.handlers,
+            &around.handlers,
+            &path.join("handlers"),
+            Some(index),
+        );
+        around.handlers.clone_from(&around.roles);
         let tasks_read = self.announced.len();
         self.role_dir = outer_role;
         pushed?;
         // `rolespec_validate: false` leaves the check out, whatever the role ships.
         if let Some(spec) = role.argument_spec.filter(|_| entry.validate) {
             let task = merge(
-                &kw,
+                &around.all,
                 &validation(entry, &path, spec, role.argument_spec_description),
             );
             self.push(Step {
@@ -226,7 +230,7 @@ impl Builder<'_> {
         }
         let previous = std::mem::replace(&mut self.file_dir, path.join("tasks"));
         let outer_role = self.role_dir.replace(path);
-        let result = self.items(&role.tasks, &kw, block, section, Some(index));
+        let result = self.items(&role.tasks, &around, block, section, Some(index));
         // `-vv` names the role's task files before its handler files, the reference's load order.
         self.announced[handlers_read..].rotate_left(tasks_read - handlers_read);
         self.file_dir = previous;

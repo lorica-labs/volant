@@ -15,7 +15,7 @@ use crate::stats::Refusal;
 use super::compiled::{FLUSH_HANDLERS, beside_or_in_role, meta_action};
 use super::flatten::{import_options, import_role_entry};
 use super::include::{include_options, include_role_options};
-use super::inherit::merge;
+use super::inherit::Around;
 use super::model::{
     BlockSpan, Handler, IncludeKind, IncludeParams, Origin, Section, Step, StepKind,
 };
@@ -155,7 +155,7 @@ pub(super) struct Builder<'a> {
     pub(super) announced: Vec<String>,
     /// The role a file an include brought in was written in, which an `import_role` in it names
     /// as its parent: the steps of that file carry no role of this compilation's own.
-    pub(super) outer_role: Option<String>,
+    pub(super) outer_role: Option<&'a RoleVars>,
 }
 
 impl Builder<'_> {
@@ -208,16 +208,16 @@ impl Builder<'_> {
     pub(super) fn items(
         &mut self,
         items: &[TaskOrBlock],
-        inherited: &PlayTask,
+        around: &Around,
         block: Option<usize>,
         section: Section,
         role: Option<usize>,
     ) -> anyhow::Result<()> {
         for item in items {
             match item {
-                TaskOrBlock::Task(task) => self.task(task, inherited, block, section, role)?,
+                TaskOrBlock::Task(task) => self.task(task, around, block, section, role)?,
                 TaskOrBlock::Block(inner) => {
-                    self.block(inner, inherited, block, section, role)?;
+                    self.block(inner, around, block, section, role)?;
                 }
             }
         }
@@ -229,72 +229,14 @@ impl Builder<'_> {
     fn task(
         &mut self,
         task: &PlayTask,
-        inherited: &PlayTask,
+        around: &Around,
         block: Option<usize>,
         section: Section,
         role: Option<usize>,
     ) -> anyhow::Result<()> {
         match short_name(&task.module) {
-            "import_tasks" => return self.import_tasks(task, inherited, block, section, role),
-            "import_role" => {
-                let mut entry = import_role_entry(&self.rendered_flags(task))?;
-                // A role nobody has is refused at its `name`, as a `roles:` entry is at its own.
-                entry.keywords.origin = task.value_origins.get("args.name").cloned();
-                // A templated name renders while the play compiles, as an import's path does:
-                // measured, `import_playbook`'s `vars:` name the role a play of it imports.
-                entry.name = self.import_path(&entry.name, &task.vars)?;
-                let from = &mut entry.from;
-                for file in [
-                    &mut from.tasks,
-                    &mut from.vars,
-                    &mut from.defaults,
-                    &mut from.handlers,
-                ] {
-                    *file = self.import_path(file, &task.vars)?;
-                }
-                let key = identity_with(&entry, &task.vars);
-                if entry.unique && self.imported.contains(&key) {
-                    return Ok(());
-                }
-                self.imported.push(key);
-                let parent = role
-                    .and_then(|r| self.roles.get(r))
-                    .map(RoleVars::full_name)
-                    .or_else(|| self.outer_role.clone())
-                    .zip(self.role_dir.clone())
-                    .map(|(name, dir)| IncludeParams::parent_role(&name, &dir));
-                let (start, brought) = (self.steps.len(), self.handlers.len());
-                let outer_handlers = std::mem::take(&mut self.own_handlers);
-                // A fresh `seen` list: measured, `import_role` runs its role even when the
-                // play's `roles:` list has already run it with the same parameters. Its
-                // dependencies still deduplicate against each other.
-                self.role(
-                    &entry,
-                    &self.merged(inherited, task),
-                    &mut self.played.clone(),
-                    block,
-                    section,
-                    RoleKind::Import,
-                )?;
-                let own = std::mem::replace(&mut self.own_handlers, outer_handlers);
-                let nested = role.is_some();
-                self.handlers
-                    .extend(own.into_iter().map(|h| Handler { nested, ..h }));
-                if let Some(parent) = parent {
-                    let steps = self.steps[start..].iter_mut();
-                    let handlers = self.handlers[brought..].iter_mut();
-                    for params in steps
-                        .map(|step| &mut step.include_params)
-                        .chain(handlers.map(|handler| &mut handler.include_params))
-                    {
-                        *params = Some(Arc::new(match &params {
-                            Some(own) => own.under(&parent),
-                            None => parent.clone(),
-                        }));
-                    }
-                }
-                return Ok(());
-            }
+            "import_tasks" => return self.import_tasks(task, around, block, section, role),
+            "import_role" => return self.import_role(task, around, block, section, role),
             // Measured: written as a task rather than in the list of plays, the reference fails
             // the task with `Action 'ansible.builtin.import_playbook' does not support raw
             // params.`, exit 2. This refuses before the play instead of during it, so nothing
@@ -307,7 +249,8 @@ impl Builder<'_> {
             }
             _ => {}
         }
-        let task = self.merged(inherited, task);
+        let own = &task.vars;
+        let task = self.merged(&around.all, task);
         let kind = match crate::playbook::is_meta(&task) {
             true if meta_action(&task) == FLUSH_HANDLERS => StepKind::Flush { explicit: true },
             true => StepKind::Meta,
@@ -330,7 +273,11 @@ impl Builder<'_> {
         };
         let mut origin = self.origin();
         if matches!(kind, StepKind::Include(_)) {
-            Arc::make_mut(&mut origin).inherited = Some(Arc::new(inherited.clone()));
+            let mut outside = around.all.clone();
+            for name in own.keys() {
+                outside.vars.remove(name);
+            }
+            Arc::make_mut(&mut origin).inherited = Some(Arc::new(outside));
         }
         self.push(Step {
             kind,
@@ -345,12 +292,81 @@ impl Builder<'_> {
         Ok(())
     }
 
+    /// `import_role`: the role's own steps and handlers, compiled where the statement stands.
+    fn import_role(
+        &mut self,
+        task: &PlayTask,
+        around: &Around,
+        block: Option<usize>,
+        section: Section,
+        role: Option<usize>,
+    ) -> anyhow::Result<()> {
+        let mut entry = import_role_entry(&self.rendered_flags(task))?;
+        // A role nobody has is refused at its `name`, as a `roles:` entry is at its own.
+        entry.keywords.origin = task.value_origins.get("args.name").cloned();
+        // A templated name renders while the play compiles, as an import's path does:
+        // measured, `import_playbook`'s `vars:` name the role a play of it imports.
+        entry.name = self.import_path(&entry.name, &task.vars)?;
+        let from = &mut entry.from;
+        for file in [
+            &mut from.tasks,
+            &mut from.vars,
+            &mut from.defaults,
+            &mut from.handlers,
+        ] {
+            *file = self.import_path(file, &task.vars)?;
+        }
+        let key = identity_with(&entry, &task.vars);
+        if entry.unique && self.imported.contains(&key) {
+            return Ok(());
+        }
+        self.imported.push(key);
+        let parent = role
+            .and_then(|r| self.roles.get(r))
+            .or(self.outer_role)
+            .zip(self.role_dir.as_deref())
+            .map(|(role, dir)| IncludeParams::parent_role(role, dir));
+        let mut inside = self.inside(around, task);
+        inside.roles.vars.overlay(&task.vars);
+        let (start, brought) = (self.steps.len(), self.handlers.len());
+        let outer_handlers = std::mem::take(&mut self.own_handlers);
+        // A fresh `seen` list: measured, `import_role` runs its role even when the
+        // play's `roles:` list has already run it with the same parameters. Its
+        // dependencies still deduplicate against each other.
+        self.role(
+            &entry,
+            &inside,
+            &mut self.played.clone(),
+            block,
+            section,
+            RoleKind::Import,
+        )?;
+        let own = std::mem::replace(&mut self.own_handlers, outer_handlers);
+        let nested = role.is_some();
+        self.handlers
+            .extend(own.into_iter().map(|h| Handler { nested, ..h }));
+        if let Some(parent) = parent {
+            let steps = self.steps[start..].iter_mut();
+            let handlers = self.handlers[brought..].iter_mut();
+            for params in steps
+                .map(|step| &mut step.include_params)
+                .chain(handlers.map(|handler| &mut handler.include_params))
+            {
+                *params = Some(Arc::new(match &params {
+                    Some(own) => own.under(&parent),
+                    None => parent.clone(),
+                }));
+            }
+        }
+        Ok(())
+    }
+
     /// `import_tasks`: the file's own task list, compiled where the statement stands, with the
     /// statement's keywords folded into every task of it.
     fn import_tasks(
         &mut self,
         task: &PlayTask,
-        inherited: &PlayTask,
+        around: &Around,
         block: Option<usize>,
         section: Section,
         role: Option<usize>,
@@ -399,7 +415,7 @@ impl Builder<'_> {
         }
         let imported =
             crate::playbook::parse_tasks_file(&path).map_err(crate::playbook::imported_refusal)?;
-        let merged = self.merged(inherited, task);
+        let merged = self.inside(around, task);
         // The imported file's own directory, for the imports it carries itself, put back
         // afterwards so the rest of the importing file still reads against its own.
         let previous = std::mem::replace(
@@ -412,25 +428,15 @@ impl Builder<'_> {
         result
     }
 
-    /// [`merge`], with the playbook's collection in front of a list `inner` writes.
-    pub(super) fn merged(&self, outer: &PlayTask, inner: &PlayTask) -> PlayTask {
-        let mut task = merge(outer, inner);
-        if inner.collections.is_some() {
-            self.search
-                .prefer_default(task.collections.get_or_insert_default());
-        }
-        task
-    }
-
     fn block(
         &mut self,
         b: &Block,
-        inherited: &PlayTask,
+        around: &Around,
         parent: Option<usize>,
         section: Section,
         role: Option<usize>,
     ) -> anyhow::Result<()> {
-        let merged = self.merged(inherited, &b.keywords);
+        let merged = self.inside(around, &b.keywords);
         // Reserved before the sections are walked, so a block nested inside this one gets an
         // identifier of its own and can name this one as its parent.
         let id = self.blocks.len();

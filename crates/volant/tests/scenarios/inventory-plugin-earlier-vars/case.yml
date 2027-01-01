@@ -1,0 +1,7 @@
+# An inventory plugin of the playbook's reads the hosts, the groups and the variables of the source
+# before it, and what it leaves alone keeps its value and its place.
+forks: 1
+runs:
+  - args: [-i, 1.yml, -i, 2.yml, play.yml]
+env: {ANSIBLE_INVENTORY_ENABLED: "auto,yaml"}
+needs: [ansible-core]

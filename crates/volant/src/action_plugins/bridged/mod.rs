@@ -59,9 +59,9 @@ pub(super) struct Bridged {
     pending: Option<Pending>,
     /// The temporary directories made for this action and not yet removed.
     tmps: Vec<String>,
-    /// Holds the decrypted vaulted `src` for as long as the plugin may read it; the helper has no
-    /// secret of its own.
-    _vault_src: Option<tempfile::TempDir>,
+    /// Holds the decrypted copies of vaulted files for as long as the plugin may read them; the
+    /// helper has no secret of its own.
+    vaulted: Vec<tempfile::TempDir>,
     /// The item's result, held while the directories left behind are removed.
     ending: Option<TaskResult>,
     timeout: Option<u64>,
@@ -393,7 +393,7 @@ pub(super) fn start(
         ready,
         pending: None,
         tmps: Vec::new(),
-        _vault_src: vault_src,
+        vaulted: vault_src.into_iter().collect(),
         ending: None,
         timeout,
         deadline,

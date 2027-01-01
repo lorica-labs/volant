@@ -1,0 +1,92 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: {msg: "{{ aware }}"}
+    - debug: {msg: "{{ aware | type_debug }}"}
+    - debug: {msg: "{{ aware | string }}"}
+    - debug: {msg: "{{ offset }}"}
+    - debug: {msg: "{{ offset | type_debug }}"}
+    - debug: {msg: "{{ offset | string }}"}
+    - debug: {msg: "{{ naive }}"}
+    - debug: {msg: "{{ naive | type_debug }}"}
+    - debug: {msg: "{{ naive | string }}"}
+    - debug: {msg: "{{ spaced }}"}
+    - debug: {msg: "{{ spaced | type_debug }}"}
+    - debug: {msg: "{{ spaced | string }}"}
+    - debug: {msg: "{{ day }}"}
+    - debug: {msg: "{{ day | type_debug }}"}
+    - debug: {msg: "{{ day | string }}"}
+    - debug: {msg: "{{ clock }}"}
+    - debug: {msg: "{{ clock | type_debug }}"}
+    - debug: {msg: "{{ clock | string }}"}
+    - debug: {msg: "{{ fine }}"}
+    - debug: {msg: "{{ fine | type_debug }}"}
+    - debug: {msg: "{{ fine | string }}"}
+    - debug: {msg: "{{ many }}"}
+    - debug: {msg: "{{ many | type_debug }}"}
+    - debug: {msg: "{{ many | string }}"}
+    - debug: {msg: "{{ yaml_aware }}"}
+    - debug: {msg: "{{ yaml_aware | type_debug }}"}
+    - debug: {msg: "{{ yaml_aware | string }}"}
+    - debug: {msg: "{{ yaml_offset }}"}
+    - debug: {msg: "{{ yaml_offset | type_debug }}"}
+    - debug: {msg: "{{ yaml_offset | string }}"}
+    - debug: {msg: "{{ 'x ' ~ aware ~ ' ' ~ clock }}"}
+    - debug: {msg: "{{ aware.year }}"}
+    - debug: {msg: "{{ aware.tzinfo | type_debug }}"}
+    - debug: {msg: "{{ aware.tzinfo | string }}"}
+    - debug: {msg: "{{ offset.tzinfo | string }}"}
+    - debug: {msg: "{{ offset.hour }}"}
+    - debug: {msg: "{{ clock.hour }}"}
+    - debug: {msg: "{{ clock.minute }}"}
+    - debug: {msg: "{{ clock.second }}"}
+    - debug: {msg: "{{ fine.microsecond }}"}
+    - debug: {msg: "{{ aware == yaml_aware }}"}
+    - debug: {msg: "{{ offset == yaml_offset }}"}
+    - debug: {msg: "{{ naive == yaml_naive }}"}
+    - debug: {msg: "{{ day == yaml_day }}"}
+    - debug: {msg: "{{ aware == naive }}"}
+    - debug: {msg: "{{ clock < fine }}"}
+    - debug: {msg: "{{ clock == clock }}"}
+    - debug: {msg: "{{ clock == day }}"}
+    - debug: {msg: "{{ (aware - offset) | type_debug }}"}
+    - debug: {msg: "{{ (aware - offset).total_seconds() }}"}
+    - debug: {msg: "{{ aware.isoformat() }}"}
+    - debug: {msg: "{{ clock.isoformat() }}"}
+    - debug: {msg: "{{ clock.isoformat('minutes') }}"}
+    - debug: {msg: "{{ aware.strftime('%Y %z %Z') }}"}
+    - debug: {msg: "{{ clock.strftime('%H:%M:%S %f') }}"}
+    - debug: {msg: "{{ offset.strftime('%z|%Z') }}"}
+    - debug: {msg: "{{ aware.timestamp() }}"}
+    - debug: {msg: "{{ offset.timestamp() }}"}
+    - debug: {msg: "{{ aware | to_json }}"}
+    - debug: {msg: "{{ clock | to_json }}"}
+    - debug: {msg: "{{ {'a': clock, 'b': aware} }}"}
+    - debug: {msg: "{{ many | to_json }}"}
+    - debug: {msg: "{{ aware | to_yaml }}"}
+    - debug: {msg: "{{ offset | to_nice_yaml }}"}
+    - debug: {msg: "{{ clock.replace(hour=3) }}"}
+    - debug: {msg: "{{ aware.replace(hour=3) }}"}
+    - debug: {msg: "{{ aware.replace(tzinfo=none) }}"}
+    - debug: {msg: "{{ aware.replace(tzinfo=offset.tzinfo) }}"}
+    - debug: {msg: "{{ clock is string }}"}
+    - debug: {msg: "{{ clock | default(3) }}"}
+    - debug: {msg: "{{ [clock, fine] | sort }}"}
+    - debug: {msg: "{{ [aware, offset] | max }}"}
+    - debug: {msg: "{{ hostvars.h1.clock | type_debug }}"}
+    - debug: {msg: "{{ hostvars.h1.aware | type_debug }}"}
+    - debug: {msg: "{{ aware.utcoffset().total_seconds() }}"}
+    - debug: {msg: "{{ aware.tzinfo }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ aware < naive }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ aware - naive }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ clock.year }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ clock | to_yaml }}"}
+      ignore_errors: true
+    - debug: {var: clock}
+    - debug: {var: aware}
+    - debug: {msg: "{{ item | type_debug }} {{ item }}"}
+      loop: "{{ [aware, clock, day] }}"

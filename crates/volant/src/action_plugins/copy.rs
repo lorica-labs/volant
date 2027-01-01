@@ -16,10 +16,11 @@ use crate::value::TaskResult;
 use crate::value::{Map, Value};
 use std::sync::Arc;
 use volant_protocol::encoding::sha1_hex;
+use volant_protocol::modules::SOURCE_NAME_ARG;
 
 use super::files::{
-    Payload, ansible_bool, check_host_named, local_mode, not_found, open_source, search_paths,
-    unreadable, unreadable_failure,
+    Payload, ansible_bool, check_host_named, inside, local_mode, not_found, open_source,
+    search_paths, source_name, unreadable, unreadable_failure,
 };
 use super::{Context, Plugin, Step, Sub, lost};
 use crate::executor::as_bool_value;
@@ -250,14 +251,6 @@ pub(crate) fn copy_bytes(of: CopyOf) -> Box<dyn Plugin> {
     })
 }
 
-fn inside(dir: &str, name: &str) -> String {
-    if dir.ends_with('/') {
-        format!("{dir}{name}")
-    } else {
-        format!("{dir}/{name}")
-    }
-}
-
 /// The `stat` the reference runs, measured: a SHA-1 unless `force` is off, in which case a
 /// destination that exists is left alone whatever it holds.
 ///
@@ -422,6 +415,7 @@ impl Copy {
         if !truthy(args.get("checksum")) {
             args.insert("checksum".into(), Value::from(self.checksum.clone()));
         }
+        args.insert(SOURCE_NAME_ARG.into(), source_name(&self.dest_file).into());
         // The name the module's own messages call it by, which is the reference's.
         args.insert(
             "_ansible_module_name".into(),

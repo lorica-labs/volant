@@ -13,7 +13,7 @@ use crate::template::Templar;
 
 use super::builder::{Builder, Seen, statically_imported};
 use super::include::role_flag;
-use super::inherit::{extend, lay_under};
+use super::inherit::{Around, extend, lay_under};
 use super::model::{Compiled, Section, Step, StepKind};
 use super::tags::TagSelection;
 /// The check the reference inserts in front of a role that ships `meta/argument_specs.yml`.
@@ -397,8 +397,9 @@ pub(crate) fn compile_with(
     // flush it has no business in. Whether the play has a handler at all is not known yet - a
     // role read below contributes its own - so all three are always there. A play with nothing
     // to flush pays three steps that report and show nothing.
+    let around = Around::new(&empty, &empty, None);
     let mut mark = builder.steps.len();
-    builder.items(&play.pre_tasks, &empty, None, Section::Body, None)?;
+    builder.items(&play.pre_tasks, &around, None, Section::Body, None)?;
     builder.flush_point(mark);
     mark = builder.steps.len();
     let pre_tasks_read = builder.announced.len();
@@ -407,7 +408,7 @@ pub(crate) fn compile_with(
     for entry in &play.roles {
         builder.role(
             entry,
-            &empty,
+            &around,
             &mut seen,
             None,
             Section::Body,
@@ -416,11 +417,11 @@ pub(crate) fn compile_with(
     }
     let roles_read = builder.announced.len();
     brought.push(builder.handlers.len());
-    builder.items(&play.tasks, &empty, None, Section::Body, None)?;
+    builder.items(&play.tasks, &around, None, Section::Body, None)?;
     builder.flush_point(mark);
     mark = builder.steps.len();
     brought.push(builder.handlers.len());
-    builder.items(&play.post_tasks, &empty, None, Section::Body, None)?;
+    builder.items(&play.post_tasks, &around, None, Section::Body, None)?;
     builder.flush_point(mark);
     // The play's own handlers run behind those of the `roles:` list, measured. Every
     // keyword the play carries in `empty` reaches a handler as it reaches a task, the way it

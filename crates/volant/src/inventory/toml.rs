@@ -87,6 +87,38 @@ fn item_value(item: &Item) -> Value {
     }
 }
 
+/// `at` as Python's `isoformat` writes the value `tomllib` makes of it: a `datetime`, aware when
+/// it has an offset, a `date` or a `time`, to the microsecond.
+fn iso(at: &toml_edit::Datetime) -> String {
+    use std::fmt::Write as _;
+    let mut text = at.date.map(|day| day.to_string()).unwrap_or_default();
+    if let Some(time) = at.time {
+        if !text.is_empty() {
+            text.push('T');
+        }
+        _ = write!(
+            text,
+            "{:02}:{:02}:{:02}",
+            time.hour,
+            time.minute,
+            time.second.unwrap_or(0)
+        );
+        let micros = time.nanosecond.unwrap_or(0) / 1000;
+        if micros != 0 {
+            _ = write!(text, ".{micros:06}");
+        }
+    }
+    match at.offset {
+        None => {}
+        Some(toml_edit::Offset::Z) => text.push_str("+00:00"),
+        Some(toml_edit::Offset::Custom { minutes }) => {
+            let (sign, of) = (if minutes < 0 { '-' } else { '+' }, minutes.abs());
+            _ = write!(text, "{sign}{:02}:{:02}", of / 60, of % 60);
+        }
+    }
+    text
+}
+
 fn value(v: &toml_edit::Value) -> Value {
     use toml_edit::Value as T;
     match v {
@@ -96,7 +128,7 @@ fn value(v: &toml_edit::Value) -> Value {
             crate::value::Number::from_f64(*f.value()).map_or(Value::Null, Value::Number)
         }
         T::Boolean(b) => Value::Bool(*b.value()),
-        T::Datetime(d) => Value::String(d.value().to_string().into()),
+        T::Datetime(d) => Value::from(crate::yaml::date_data(&iso(d.value()))),
         T::Array(a) => Value::Array(a.iter().map(value).collect::<Vec<_>>().into()),
         T::InlineTable(t) => Value::Object(
             t.iter()

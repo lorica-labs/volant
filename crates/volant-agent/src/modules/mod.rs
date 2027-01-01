@@ -14,8 +14,8 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 use volant_protocol::modules::{
     ArgStatus, CHECK_MODE_ARG, DIFF_ARG, INJECT_INVOCATION_ARG, MODULE_TMP_ARG, ModuleSpec,
-    NO_LOG_ARG, REMOTE_TMP_ARG, RLIMIT_NOFILE_ARG, SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG,
-    TRACEBACKS_ARG, arg_bool, short_name,
+    NO_LOG_ARG, REMOTE_TMP_ARG, RLIMIT_NOFILE_ARG, SELINUX_SPECIAL_FS_ARG, SOURCE_NAME_ARG,
+    SYSLOG_FACILITY_ARG, TRACEBACKS_ARG, arg_bool, short_name,
 };
 use volant_protocol::{ExecPath, Ran, StagedFile, Task, TaskResult};
 
@@ -297,10 +297,19 @@ fn staged(
     module: impl FnOnce(&Map<String, Value>) -> Run,
 ) -> Run {
     let remote_tmp = crate::blobs::remote_tmp();
+    // The controller's, which no module takes: what the staged `src` is to be called.
+    let source_name = args.remove(SOURCE_NAME_ARG);
+    let source_name = source_name.as_ref().and_then(Value::as_str);
     let mut paths = Vec::new();
     let mut refused = None;
     for file in files {
-        match crate::blobs::take(&remote_tmp, &file.blob) {
+        let taken = crate::blobs::take(&remote_tmp, &file.blob).and_then(|at| {
+            match source_name.filter(|_| file.arg == "src") {
+                Some(name) => crate::blobs::named(at, name),
+                None => Ok(at),
+            }
+        });
+        match taken {
             Ok(path) => {
                 args.insert(
                     file.arg.clone(),
@@ -322,7 +331,15 @@ fn staged(
         None => module(&args),
     };
     for path in paths {
-        match std::fs::remove_file(&path) {
+        let removed = std::fs::remove_file(&path);
+        // The directory `named` made, once it is empty; the connection's end removes the rest.
+        if let Some(dir) = path
+            .parent()
+            .filter(|dir| dir.extension() == Some("d".as_ref()))
+        {
+            let _ = std::fs::remove_dir(dir);
+        }
+        match removed {
             Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
                 // A staged file that outlives its task may hold a rendered secret, so failing to
                 // remove it is the task's failure rather than a note nobody reads. A cancelled

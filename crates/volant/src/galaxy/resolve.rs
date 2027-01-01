@@ -8,6 +8,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::Failure;
+use super::requirements::is_collection_name;
 use super::version::{Version, is_pin, is_pre_release, meets};
 
 /// What the resolver asks of the servers or of the tarballs at hand.
@@ -80,7 +81,15 @@ struct State {
 }
 
 impl State {
-    fn ask(&mut self, request: Request) {
+    /// Refuses a name that is not `namespace.name` here, where the ones an archive or a server
+    /// gives all pass: the name becomes a path that an install empties first.
+    fn ask(&mut self, request: Request) -> Result<(), Failure> {
+        if !is_collection_name(&request.fqcn) {
+            return Err(Failure::error(format!(
+                "Invalid collection name '{}', name must be in the format <namespace>.<collection>. \nPlease make sure namespace and collection name contains characters from [a-zA-Z0-9_] only.",
+                request.fqcn
+            )));
+        }
         if !self.criteria.contains_key(&request.fqcn) {
             self.order.push(request.fqcn.clone());
         }
@@ -88,6 +97,7 @@ impl State {
             .entry(request.fqcn.clone())
             .or_default()
             .push(request);
+        Ok(())
     }
 }
 
@@ -121,7 +131,7 @@ pub fn resolve(
     // Each request asks the index again, as `resolvelib` calls `find_matches` for each: the
     // servers see the same requests.
     for request in requests {
-        state.ask(request.clone());
+        state.ask(request.clone())?;
         let asked = state.criteria[&request.fqcn].clone();
         let found = resolver.matches(&request.fqcn, &asked)?;
         if found.is_empty() {
@@ -168,7 +178,7 @@ impl Resolver<'_> {
                     fqcn: dependency.clone(),
                     range,
                     parent: Some((fqcn.clone(), version.clone())),
-                });
+                })?;
                 let asked = next.criteria[&dependency].clone();
                 let found = self.matches(&dependency, &asked)?;
                 let met = !found.is_empty()

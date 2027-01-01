@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use crate::testing::scratch;
+use crate::testing::{scratch, with_context};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -49,35 +49,14 @@ fn start_within(
     let Value::Object(args) = args else {
         unreachable!()
     };
-    let running = HostVars::default();
-    let dir = std::env::temp_dir();
-    let templar = crate::template::Templar::new(dir.clone());
-    let origin = crate::compile::Origin::default();
-    let mut warnings = Vec::new();
-    start(Context {
-        link: &crate::action_plugins::LinkFacts::default(),
-        args: &args,
-        args_untrusted: untrusted,
-        running_vars: &running,
-        delegated: false,
-        escalated,
-        local: false,
-        item_vars,
-        templar: &templar,
-        origin: &origin,
-        playbook_dir: &dir,
-        host_named_paths: mode,
-        host_named_dest_dirs: dirs,
-        warnings: &mut warnings,
-
-        environment: None,
-        timeout: None,
-        check_mode: false,
-        diff: false,
-        no_log: false,
-        async_val: 0,
-        action: "probe",
-        module_defaults: &[],
+    with_context(&args, untrusted, &std::env::temp_dir(), |cx| {
+        start(Context {
+            item_vars,
+            escalated,
+            host_named_paths: mode,
+            host_named_dest_dirs: dirs,
+            ..cx
+        })
     })
 }
 

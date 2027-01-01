@@ -11,13 +11,13 @@
     reason = "the shared helpers include some this file does not use"
 )]
 mod common;
+#[path = "common/unheld.rs"]
+mod unheld;
 
 use std::process::Command;
 
-use serde_json::{Map, Value, json};
-use volant_protocol::{
-    ExecPath, FromAgent, PROTOCOL_VERSION, PythonPayload, Ran, Task, TaskResult, ToAgent,
-};
+use serde_json::{Value, json};
+use volant_protocol::{ExecPath, FromAgent, PROTOCOL_VERSION, Ran, Task, TaskResult, ToAgent};
 
 /// What `package_facts` makes of python-apt's cache: every installed package, with its
 /// installed version's details and first origin.
@@ -46,7 +46,10 @@ fn package_facts_answers_as_python_apt_reads_this_machine() {
     }
     for _ in 0..5 {
         let before = python_apt();
-        let (result, ran) = run_one(&mut agent, task(json!({})));
+        let (result, ran) = run_one(
+            &mut agent,
+            unheld::task("ansible.modules.package_facts", json!({})),
+        );
         if python_apt() != before {
             eprintln!("the packages changed during the attempt: trying again");
             continue;
@@ -126,24 +129,4 @@ fn run_one(agent: &mut common::Agent, task: Task) -> (TaskResult, Ran) {
         Some(FromAgent::BatchDone { batch: 1, .. })
     ));
     answer
-}
-
-/// A `package_facts` task whose payload the agent does not hold: the Python path shows as that
-/// path's own failure.
-fn task(args: Value) -> Task {
-    Task {
-        module: "package_facts".into(),
-        args: args.as_object().unwrap().clone(),
-        ignore_errors: true,
-        payload: Some(PythonPayload {
-            blob: "0".repeat(64),
-            module_fqn: "ansible.modules.package_facts".into(),
-            profile: "legacy".into(),
-            rlimit_nofile: 0,
-            extensions: Map::new(),
-            secrets: Vec::new(),
-            interpreter: "/usr/bin/python3".into(),
-        }),
-        ..Task::default()
-    }
 }

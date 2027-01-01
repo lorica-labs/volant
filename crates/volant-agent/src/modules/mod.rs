@@ -14,8 +14,8 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 use volant_protocol::modules::{
     ArgStatus, CHECK_MODE_ARG, DIFF_ARG, INJECT_INVOCATION_ARG, MODULE_TMP_ARG, ModuleSpec,
-    NO_LOG_ARG, RLIMIT_NOFILE_ARG, SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG, TRACEBACKS_ARG,
-    arg_bool, short_name,
+    NO_LOG_ARG, REMOTE_TMP_ARG, RLIMIT_NOFILE_ARG, SELINUX_SPECIAL_FS_ARG, SYSLOG_FACILITY_ARG,
+    TRACEBACKS_ARG, arg_bool, short_name,
 };
 use volant_protocol::{ExecPath, Ran, StagedFile, Task, TaskResult};
 
@@ -55,6 +55,9 @@ pub struct Context {
     /// The warning the module gives when it needs a temporary directory, as the reference's
     /// would have made `remote_tmp` to hold it: see [`crate::made_tmp`].
     pub made_tmp: Option<String>,
+    /// The user to make a missing `remote_tmp` as before the module does: see
+    /// [`crate::made_tmp::maker`].
+    pub tmp_maker: Option<u32>,
 }
 
 impl Context {
@@ -120,8 +123,13 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
     let no_log = args.remove(NO_LOG_ARG) == Some(Value::Bool(true));
     let invocation = args.remove(INJECT_INVOCATION_ARG) == Some(Value::Bool(true));
     let pipelined = args.remove(MODULE_TMP_ARG) == Some(Value::Bool(true));
-    let python_only = [SYSLOG_FACILITY_ARG, SELINUX_SPECIAL_FS_ARG, TRACEBACKS_ARG]
-        .map(|key| args.remove(key).map(|value| (key.to_string(), value)));
+    let python_only = [
+        REMOTE_TMP_ARG,
+        SYSLOG_FACILITY_ARG,
+        SELINUX_SPECIAL_FS_ARG,
+        TRACEBACKS_ARG,
+    ]
+    .map(|key| args.remove(key).map(|value| (key.to_string(), value)));
     let rlimit_nofile = args
         .remove(RLIMIT_NOFILE_ARG)
         .and_then(|n| n.as_u64())
@@ -144,6 +152,7 @@ pub fn run(task: &Task, cancelled: &dyn Fn() -> bool) -> (Run, Ran) {
         if task.job.is_none() {
             context.made_tmp = crate::made_tmp::warning(&context.remote_tmp, pipelined);
         }
+        context.tmp_maker = crate::made_tmp::maker(pipelined);
         ran.path = ExecPath::Python;
         // The module the payload resolved to, not the name the playbook wrote: a bare `stat`
         // under a play's `collections:` can be another collection's module, and only the

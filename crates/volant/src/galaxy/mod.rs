@@ -114,6 +114,15 @@ pub fn resolve(path: &str) -> PathBuf {
     crate::roles::folded(&crate::config::expand_home(path, &cwd))
 }
 
+/// Whether `path`, or a directory between `root` and it, is a symbolic link. An archive's links
+/// are checked by their text, which says where they lead only while no other link comes before:
+/// after `a -> .`, the link `a/b -> ..` leads out of `root`. So nothing is written through one.
+fn crosses_link(root: &Path, path: &Path) -> bool {
+    path.ancestors()
+        .take_while(|p| *p != root)
+        .any(Path::is_symlink)
+}
+
 /// The `ansible_collections` directory a collections path stands for: the path itself when it
 /// already ends with it (`validate_collection_path`).
 pub fn collections_root(path: &Path) -> PathBuf {

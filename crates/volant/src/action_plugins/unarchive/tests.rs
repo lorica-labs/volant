@@ -7,7 +7,7 @@ use crate::value::json;
 
 use super::*;
 use crate::config::HostNamedPaths;
-use crate::testing::scratch;
+use crate::testing::{scratch, with_context};
 
 /// A scratch directory holding `files/` and an existing `dest/`.
 fn layout() -> tempfile::TempDir {
@@ -32,38 +32,11 @@ fn start_mode(
     untrusted: &BTreeSet<String>,
     dir: &Path,
 ) -> Box<dyn Plugin> {
-    let running = crate::vars::HostVars::default();
-    let item_vars = crate::vars::HostVars::default();
-    let templar = crate::template::Templar::new(dir.to_path_buf());
-    let origin = Origin {
-        file_dir: dir.to_path_buf(),
-        ..Origin::default()
-    };
-    let mut warnings = Vec::new();
-    start(Context {
-        link: &crate::action_plugins::LinkFacts::default(),
-        args,
-        args_untrusted: untrusted,
-        running_vars: &running,
-        delegated: false,
-        escalated: false,
-        local: false,
-        item_vars: &item_vars,
-        templar: &templar,
-        origin: &origin,
-        playbook_dir: dir,
-        host_named_paths: mode,
-        host_named_dest_dirs: None,
-        warnings: &mut warnings,
-
-        environment: None,
-        timeout: None,
-        check_mode: false,
-        diff: false,
-        no_log: false,
-        async_val: 0,
-        action: "probe",
-        module_defaults: &[],
+    with_context(args, untrusted, dir, |cx| {
+        start(Context {
+            host_named_paths: mode,
+            ..cx
+        })
     })
 }
 

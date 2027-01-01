@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use crate::testing::scratch;
+use crate::testing::{scratch, with_context};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
@@ -27,38 +27,11 @@ fn start_mode(
     untrusted: &BTreeSet<String>,
     playbook_dir: &Path,
 ) -> Box<dyn Plugin> {
-    let running = crate::vars::HostVars::default();
-    let item_vars = crate::vars::HostVars::default();
-    let templar = crate::template::Templar::new(playbook_dir.to_path_buf());
-    let origin = crate::compile::Origin {
-        file_dir: playbook_dir.to_path_buf(),
-        ..crate::compile::Origin::default()
-    };
-    let mut warnings = Vec::new();
-    start(Context {
-        link: &crate::action_plugins::LinkFacts::default(),
-        args,
-        args_untrusted: untrusted,
-        running_vars: &running,
-        delegated: false,
-        escalated: false,
-        local: false,
-        item_vars: &item_vars,
-        templar: &templar,
-        origin: &origin,
-        playbook_dir,
-        host_named_paths: mode,
-        host_named_dest_dirs: None,
-        warnings: &mut warnings,
-
-        environment: None,
-        timeout: None,
-        check_mode: false,
-        diff: false,
-        no_log: false,
-        async_val: 0,
-        action: "probe",
-        module_defaults: &[],
+    with_context(args, untrusted, playbook_dir, |cx| {
+        start(Context {
+            host_named_paths: mode,
+            ..cx
+        })
     })
 }
 

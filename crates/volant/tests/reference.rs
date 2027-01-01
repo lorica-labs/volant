@@ -523,27 +523,6 @@ fn normalise(stdout: &str, unordered: &[regex::Regex]) -> String {
         .collect()
 }
 
-/// A copy of `from` under `to`, links kept as links.
-fn copy_dir(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).expect("the copy is writable");
-    for entry in std::fs::read_dir(from).expect("the scenario lists") {
-        let entry = entry.expect("the scenario lists");
-        let target = to.join(entry.file_name());
-        let kind = entry.file_type().expect("an entry has a type");
-        if kind.is_dir() {
-            copy_dir(&entry.path(), &target);
-        } else if kind.is_symlink() {
-            let link = std::fs::read_link(entry.path()).expect("the link reads");
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(link, &target).expect("the link copies");
-            #[cfg(not(unix))]
-            panic!("{}: a link in a scenario needs unix", link.display());
-        } else {
-            fixture_copy::copy_file(&entry.path(), &target);
-        }
-    }
-}
-
 /// The links under `dir` whose target does not exist.
 fn dangling_links(dir: &Path, found: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).expect("the directory lists") {
@@ -678,7 +657,7 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
                     format!("volant-scenario-{pid}-{name}")
                 });
                 let _ = std::fs::remove_dir_all(&copy);
-                copy_dir(dir, &copy);
+                fixture_copy::copy_dir(dir, &copy);
                 make_links(&copy, &spec.links);
                 let own = copy.join("ansible.cfg");
                 let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_volant"));
@@ -788,23 +767,11 @@ fn a_scenario_matches_the_reference(#[files("tests/scenarios/*/case.yml")] case:
 #[expect(clippy::too_many_lines)]
 fn inventory_sources_match_the_reference() {
     use volant::inventory::{Note, PluginConfig, Source, load_sources};
-    fn copy_tree(from: &Path, to: &Path) {
-        std::fs::create_dir_all(to).unwrap();
-        for entry in std::fs::read_dir(from).unwrap() {
-            let entry = entry.unwrap();
-            let target = to.join(entry.file_name());
-            if entry.file_type().unwrap().is_dir() {
-                copy_tree(&entry.path(), &target);
-            } else {
-                fixture_copy::copy_file(&entry.path(), &target);
-            }
-        }
-    }
     let expected: Value =
         serde_json::from_str(include_str!("golden/expected_inventory.json")).unwrap();
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().canonicalize().unwrap().join("inventories");
-    copy_tree(
+    fixture_copy::copy_dir(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/inventories"),
         &root,
     );

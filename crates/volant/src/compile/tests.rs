@@ -798,6 +798,7 @@ fn expansion(dir: &Path, play: &str, sel: &TagSelection) -> Option<anyhow::Resul
         let request = IncludeRequest {
             target,
             what: String::new(),
+            args: crate::value::Map::new(),
             vars: IncludeParams::default(),
             label: None,
             role_id: None,
@@ -1023,8 +1024,8 @@ fn a_graft_puts_in_the_expansion_s_own_steps() {
     );
 }
 
-/// Two hosts whose `vars:` rendered to different values each get a copy of the tasks of one
-/// include, and the play its handlers once, with the values as written; another item brings its own.
+/// Two hosts that ask for the same item apart, under `free` say, each get a copy of its tasks, and
+/// the play its handlers once; another item brings its own.
 #[test]
 fn the_copies_of_one_include_bring_its_handlers_in_once() {
     let mut base = compiled("- hosts: all\n  tasks:\n    - debug: msg=a\n");
@@ -1032,9 +1033,8 @@ fn the_copies_of_one_include_bring_its_handlers_in_once() {
     let parent = Step::clone(&base.steps[0]);
     let copy = |host: &str, item: &str| {
         let mut params = IncludeParams::default();
-        params.set("who".into(), host.into(), None);
         params
-            .written
+            .values
             .insert("who".into(), "{{ inventory_hostname }}".into(), None);
         Grafted {
             expanded: Box::new(compiled(role)),

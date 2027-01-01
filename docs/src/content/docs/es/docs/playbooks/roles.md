@@ -112,7 +112,7 @@ Las demás palabras clave que ansible-core 2.22 acepta en la entrada, como `igno
 
 ### Includes dinámicos
 
-De lo que dice la propia sentencia, solo sus `vars:` viajan al archivo incluido. Esas variables entran en el nivel de los parámetros de rol del [orden de precedencia](/es/docs/variables/precedence/), por encima de los facts y por debajo de `--extra-vars`, y se acumulan a través de includes anidados. Un valor que lee un nombre aún no definido baja tal como está escrito y se renderiza cuando una tarea de abajo lo lee, como en Ansible. Los `tags` de la propia sentencia se quedan en la sentencia, y su `when` se evalúa solo para ella.
+De lo que dice la propia sentencia, solo sus `vars:` viajan al archivo incluido. Esas variables entran en el nivel de los parámetros de rol del [orden de precedencia](/es/docs/variables/precedence/), por encima de los facts y por debajo de `--extra-vars`, y se acumulan a través de includes anidados. Bajan tal como están escritas, y cada tarea incluida las renderiza para su propio host cuando se ejecuta, como en Ansible. Los hosts que incluyen el mismo archivo o rol para el mismo elemento del bucle ejecutan sus tareas juntos, aunque un valor cambie de un host a otro. Los `tags` de la propia sentencia se quedan en la sentencia, y su `when` se evalúa solo para ella.
 
 Lo que dicen las capas que rodean la sentencia sí llega a las tareas incluidas: el play, la entrada del rol que trajo el archivo y los bloques que lo envuelven. Sus `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` y `vars` se aplican a todas las tareas incluidas, y el valor propio de una tarea gana al heredado. Es la regla de ansible-core 2.22, que se salta un padre cargado dinámicamente y pregunta al abuelo. Un `check_mode: true` heredado se rechaza en el archivo incluido en lugar de descartarse.
 
@@ -145,7 +145,7 @@ Una clave de `apply` que un bloque no tiene detiene la ejecución con el código
 
 Con `public: true`, los `defaults` y `vars` de un `include_role` son visibles para todo lo que se ejecuta después de la sentencia, y también para los demás hosts, porque ansible-core guarda la lista de roles públicos en el play y no en el host. Una tarea que se ejecutó antes de la sentencia no lee nada de ella, y un include con `when: false` no aporta nada.
 
-Con `allow_duplicates: false`, la sentencia muestra su línea `included:` y no ejecuta nada para un host al que ya se le ha traído un rol idéntico. Dos sentencias son idénticas cuando nombran el mismo rol, los mismos archivos y las mismas `vars:`, y, en un bucle, el mismo elemento bajo la misma variable de bucle. `rolespec_validate: false` omite la comprobación de la especificación de argumentos. Cuenta un `import_role` o un `include_role` anterior de ese rol. Un rol de `roles:` no cuenta, como en Ansible.
+Con `allow_duplicates: false`, la sentencia muestra su línea `included:` y no ejecuta nada para un host al que ya se le ha traído un rol idéntico. Dos sentencias son idénticas cuando nombran el mismo rol, los mismos archivos y las mismas `vars:` tal como están escritas, y, en un bucle, el mismo elemento bajo la misma variable de bucle. `rolespec_validate: false` omite la comprobación de la especificación de argumentos. Cuenta un `import_role` o un `include_role` anterior de ese rol. Un rol de `roles:` no cuenta, como en Ansible.
 
 Cada opción de las cuatro sentencias, tal como las leen Volant y ansible-core 2.22.1:
 

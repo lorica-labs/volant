@@ -1,0 +1,3 @@
+- debug: msg="{{ v }}"
+- set_fact: {x: "after {{ n }}"}
+- debug: msg="{{ v }}"

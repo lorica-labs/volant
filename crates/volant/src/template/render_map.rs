@@ -94,7 +94,18 @@ impl Templar {
             super::markup::take();
             super::written::forget_path();
             let outer = crate::bridge::rendering::rendering_at(origin);
-            let rendered = self.render_value_in(value, &ctx, &tainted, &mut any, tagging);
+            let placed = |path: &str| {
+                let (path, line, col) =
+                    crate::tags::origin_place(origin_of?(&format!("{key}{path}"))?)?;
+                Some(crate::playbook::Origin {
+                    path,
+                    line: line as usize,
+                    col: col as usize,
+                })
+            };
+            let rendered = super::audit::resolving(value.as_str(), &placed, || {
+                self.render_value_in(value, &ctx, &tainted, &mut any, tagging)
+            });
             crate::bridge::rendering::rendering_at(outer);
             let (rendered, tree) = rendered.map_err(|err| {
                 // Measured on ansible-core 2.19.12: a plugin's failure names the value it
@@ -154,7 +165,7 @@ impl Templar {
         Ok(match value {
             Value::String(s) => {
                 take_result(ctx);
-                let out = self.render_in(s, ctx, tainted)?;
+                let out = super::audit::template(Some(s), || self.render_in(s, ctx, tainted))?;
                 *any |= tainted.load(Ordering::Relaxed);
                 let tree = match tagging {
                     Some(t) if Templar::is_template(s) => with_origin(take_result(ctx), t.origin),
@@ -166,9 +177,10 @@ impl Templar {
                 let mut out = Vec::with_capacity(items.len());
                 let mut kids = Vec::new();
                 for (i, v) in items.iter().enumerate() {
-                    let (item, tree) = self
-                        .render_value_in(v, ctx, tainted, any, tagging)
-                        .inspect_err(|err| super::written::failed_under(&err.0, &i.to_string()))?;
+                    let (item, tree) = super::audit::step(&i, || {
+                        self.render_value_in(v, ctx, tainted, any, tagging)
+                    })
+                    .inspect_err(|err| super::written::failed_under(&err.0, &i.to_string()))?;
                     out.push(item);
                     kids.extend(tree.map(|t| (i, t)));
                 }
@@ -181,9 +193,10 @@ impl Templar {
                 let mut out = Map::new();
                 let mut kids = Vec::new();
                 for (k, v) in map.iter() {
-                    let (item, tree) = self
-                        .render_value_in(v, ctx, tainted, any, tagging)
-                        .inspect_err(|err| super::written::failed_under(&err.0, k))?;
+                    let (item, tree) = super::audit::step(k, || {
+                        self.render_value_in(v, ctx, tainted, any, tagging)
+                    })
+                    .inspect_err(|err| super::written::failed_under(&err.0, k))?;
                     out.insert(k.clone(), item);
                     kids.extend(tree.map(|t| (k.clone(), t)));
                 }

@@ -160,6 +160,10 @@ pub const TRACEBACKS_ARG: &str = "_ansible_tracebacks_for";
 /// missing. The agent takes it out of the arguments with the ones above.
 pub const MODULE_TMP_ARG: &str = "_volant_module_tmp";
 
+/// The name the agent gives the staged `src` of a task, `.source` and the extension of the
+/// destination as the reference names it. The agent takes it off before any module reads it.
+pub const SOURCE_NAME_ARG: &str = "_volant_source_name";
+
 /// The file the agent's upload leaves in the agent's directory when it had to create
 /// `remote_tmp`. The agent removes it when it starts, and the first module that would have
 /// created `remote_tmp` in the reference says so as that module does.

@@ -10419,6 +10419,125 @@
       ],
       "stderr": "[WARNING]: Failed to parse inventory with 'toml' plugin: Invalid \"children\" entry for \"db\" group, requires a list, found \"<class 'dict'>\" instead.\n\nFailed to parse inventory with 'toml' plugin.\n\n<<< caused by >>>\n\nInvalid \"children\" entry for \"db\" group, requires a list, found \"<class 'dict'>\" instead.\nOrigin: <inventory plugin 'toml' with source '<golden-tmp>/bad_children.toml'>\n\n[WARNING]: Unable to parse <golden-tmp>/bad_children.toml as an inventory source\n[WARNING]: No inventory was parsed, only implicit localhost is available\n"
     },
+    "toml_dates": {
+      "args": [],
+      "cli_only": false,
+      "dumps": {
+        "export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "{\n    \"_meta\": {\n        \"hostvars\": {\n            \"h1\": {\n                \"aware\": \"2020-01-01T12:42:42+00:00\",\n                \"day\": \"2020-01-01\",\n                \"many\": [\n                    \"2020-01-01\",\n                    {\n                        \"at\": \"2020-01-01T12:42:42+00:00\"\n                    }\n                ],\n                \"naive\": \"1979-05-27T07:32:00.500000\",\n                \"offset\": \"1979-05-27T00:32:00.999999-07:00\"\n            }\n        },\n        \"profile\": \"inventory_legacy\"\n    },\n    \"all\": {\n        \"children\": [\n            \"ungrouped\"\n        ]\n    },\n    \"ungrouped\": {\n        \"hosts\": [\n            \"h1\"\n        ]\n    }\n}\n"
+        },
+        "host_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "{\n    \"aware\": \"2020-01-01T12:42:42+00:00\",\n    \"day\": \"2020-01-01\",\n    \"many\": [\n        \"2020-01-01\",\n        {\n            \"at\": \"2020-01-01T12:42:42+00:00\"\n        }\n    ],\n    \"naive\": \"1979-05-27T07:32:00.500000\",\n    \"offset\": \"1979-05-27T00:32:00.999999-07:00\"\n}\n"
+        },
+        "host_toml": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "aware = 2020-01-01 12:42:42+00:00\noffset = 1979-05-27 00:32:00.999999-07:00\nnaive = 1979-05-27 07:32:00.500000\nday = 2020-01-01\nmany = [\n    2020-01-01,\n    { at = 2020-01-01 12:42:42+00:00 },\n]\n"
+        },
+        "host_toml_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "aware = 2020-01-01 12:42:42+00:00\noffset = 1979-05-27 00:32:00.999999-07:00\nnaive = 1979-05-27 07:32:00.500000\nday = 2020-01-01\nmany = [\n    2020-01-01,\n    { at = 2020-01-01 12:42:42+00:00 },\n]\n"
+        },
+        "host_yaml": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "aware: 2020-01-01 12:42:42+00:00\nday: 2020-01-01\nmany:\n- 2020-01-01\n- at: 2020-01-01 12:42:42+00:00\nnaive: 1979-05-27 07:32:00.500000\noffset: 1979-05-27 00:32:00.999999-07:00\n"
+        },
+        "host_yaml_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "aware: 2020-01-01 12:42:42+00:00\nday: 2020-01-01\nmany:\n- 2020-01-01\n- at: 2020-01-01 12:42:42+00:00\nnaive: 1979-05-27 07:32:00.500000\noffset: 1979-05-27 00:32:00.999999-07:00\n"
+        },
+        "toml": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "[ungrouped.hosts.h1]\naware = 2020-01-01 12:42:42+00:00\noffset = 1979-05-27 00:32:00.999999-07:00\nnaive = 1979-05-27 07:32:00.500000\nday = 2020-01-01\nmany = [\n    2020-01-01,\n    { at = 2020-01-01 12:42:42+00:00 },\n]\n"
+        },
+        "toml_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "[ungrouped.hosts.h1]\naware = 2020-01-01 12:42:42+00:00\noffset = 1979-05-27 00:32:00.999999-07:00\nnaive = 1979-05-27 07:32:00.500000\nday = 2020-01-01\nmany = [\n    2020-01-01,\n    { at = 2020-01-01 12:42:42+00:00 },\n]\n"
+        },
+        "yaml": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "all:\n  children:\n    ungrouped:\n      hosts:\n        h1:\n          aware: 2020-01-01 12:42:42+00:00\n          day: 2020-01-01\n          many:\n          - 2020-01-01\n          - at: 2020-01-01 12:42:42+00:00\n          naive: 1979-05-27 07:32:00.500000\n          offset: 1979-05-27 00:32:00.999999-07:00\n"
+        },
+        "yaml_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "all:\n  children:\n    ungrouped:\n      hosts:\n        h1:\n          aware: 2020-01-01 12:42:42+00:00\n          day: 2020-01-01\n          many:\n          - 2020-01-01\n          - at: 2020-01-01 12:42:42+00:00\n          naive: 1979-05-27 07:32:00.500000\n          offset: 1979-05-27 00:32:00.999999-07:00\n"
+        }
+      },
+      "env": {},
+      "graphs": {
+        "graph": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "@all:\n  |--@ungrouped:\n  |  |--h1\n"
+        },
+        "graph_vars": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "@all:\n  |--@ungrouped:\n  |  |--h1\n  |  |  |--{aware = 2020-01-01 12:42:42+00:00}\n  |  |  |--{day = 2020-01-01}\n  |  |  |--{many = [datetime.date(2020, 1, 1), {'at': datetime.datetime(2020, 1, 1, 12, 42, 42, tzinfo=datetime.timezone.utc)}]}\n  |  |  |--{naive = 1979-05-27 07:32:00.500000}\n  |  |  |--{offset = 1979-05-27 00:32:00.999999-07:00}\n"
+        },
+        "graph_vars_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "@all:\n  |--@ungrouped:\n  |  |--h1\n  |  |  |--{aware = 2020-01-01 12:42:42+00:00}\n  |  |  |--{day = 2020-01-01}\n  |  |  |--{many = [datetime.date(2020, 1, 1), {'at': datetime.datetime(2020, 1, 1, 12, 42, 42, tzinfo=datetime.timezone.utc)}]}\n  |  |  |--{naive = 1979-05-27 07:32:00.500000}\n  |  |  |--{offset = 1979-05-27 00:32:00.999999-07:00}\n"
+        }
+      },
+      "host": {
+        "name": "h1",
+        "rc": 0,
+        "stdout": "{\n    \"aware\": \"2020-01-01T12:42:42+00:00\",\n    \"day\": \"2020-01-01\",\n    \"many\": [\n        \"2020-01-01\",\n        {\n            \"at\": \"2020-01-01T12:42:42+00:00\"\n        }\n    ],\n    \"naive\": \"1979-05-27T07:32:00.500000\",\n    \"offset\": \"1979-05-27T00:32:00.999999-07:00\"\n}\n"
+      },
+      "hosts": [
+        "h1"
+      ],
+      "list": {
+        "_meta": {
+          "hostvars": {
+            "h1": {
+              "aware": "2020-01-01T12:42:42+00:00",
+              "day": "2020-01-01",
+              "many": [
+                "2020-01-01",
+                {
+                  "at": "2020-01-01T12:42:42+00:00"
+                }
+              ],
+              "naive": "1979-05-27T07:32:00.500000",
+              "offset": "1979-05-27T00:32:00.999999-07:00"
+            }
+          },
+          "profile": "inventory_legacy"
+        },
+        "all": {
+          "children": [
+            "ungrouped"
+          ]
+        },
+        "ungrouped": {
+          "hosts": [
+            "h1"
+          ]
+        }
+      },
+      "list_stdout": "{\n    \"_meta\": {\n        \"hostvars\": {\n            \"h1\": {\n                \"aware\": \"2020-01-01T12:42:42+00:00\",\n                \"day\": \"2020-01-01\",\n                \"many\": [\n                    \"2020-01-01\",\n                    {\n                        \"at\": \"2020-01-01T12:42:42+00:00\"\n                    }\n                ],\n                \"naive\": \"1979-05-27T07:32:00.500000\",\n                \"offset\": \"1979-05-27T00:32:00.999999-07:00\"\n            }\n        },\n        \"profile\": \"inventory_legacy\"\n    },\n    \"all\": {\n        \"children\": [\n            \"ungrouped\"\n        ]\n    },\n    \"ungrouped\": {\n        \"hosts\": [\n            \"h1\"\n        ]\n    }\n}\n",
+      "needs": [],
+      "nosuch": null,
+      "rc": 0,
+      "sources": [
+        "dates.toml"
+      ],
+      "stderr": ""
+    },
     "toml_empty": {
       "args": [],
       "cli_only": false,
@@ -11031,6 +11150,120 @@
         "basic.yml"
       ],
       "stderr": "[WARNING]: Skipping unexpected key \"lonely\" in group \"solo\", only \"vars\", \"children\" and \"hosts\" are valid\n"
+    },
+    "toml_times": {
+      "args": [],
+      "cli_only": false,
+      "dumps": {
+        "export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "{\n    \"_meta\": {\n        \"hostvars\": {\n            \"h1\": {\n                \"clock\": \"12:42:42\",\n                \"fine\": \"00:32:00.999999\",\n                \"many\": [\n                    \"12:42:42\"\n                ]\n            }\n        },\n        \"profile\": \"inventory_legacy\"\n    },\n    \"all\": {\n        \"children\": [\n            \"ungrouped\"\n        ]\n    },\n    \"ungrouped\": {\n        \"hosts\": [\n            \"h1\"\n        ]\n    }\n}\n"
+        },
+        "host_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "{\n    \"clock\": \"12:42:42\",\n    \"fine\": \"00:32:00.999999\",\n    \"many\": [\n        \"12:42:42\"\n    ]\n}\n"
+        },
+        "host_toml": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "clock = 12:42:42\nfine = 00:32:00.999999\nmany = [\n    12:42:42,\n]\n"
+        },
+        "host_toml_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "clock = 12:42:42\nfine = 00:32:00.999999\nmany = [\n    12:42:42,\n]\n"
+        },
+        "host_yaml": {
+          "rc": 250,
+          "stderr": "[ERROR]: Unexpected Exception, this is probably a bug: ('cannot represent an object', datetime.time(12, 42, 42))",
+          "stdout": ""
+        },
+        "host_yaml_export": {
+          "rc": 250,
+          "stderr": "[ERROR]: Unexpected Exception, this is probably a bug: ('cannot represent an object', datetime.time(12, 42, 42))",
+          "stdout": ""
+        },
+        "toml": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "[ungrouped.hosts.h1]\nclock = 12:42:42\nfine = 00:32:00.999999\nmany = [\n    12:42:42,\n]\n"
+        },
+        "toml_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "[ungrouped.hosts.h1]\nclock = 12:42:42\nfine = 00:32:00.999999\nmany = [\n    12:42:42,\n]\n"
+        },
+        "yaml": {
+          "rc": 250,
+          "stderr": "[ERROR]: Unexpected Exception, this is probably a bug: ('cannot represent an object', datetime.time(12, 42, 42))",
+          "stdout": ""
+        },
+        "yaml_export": {
+          "rc": 250,
+          "stderr": "[ERROR]: Unexpected Exception, this is probably a bug: ('cannot represent an object', datetime.time(12, 42, 42))",
+          "stdout": ""
+        }
+      },
+      "env": {},
+      "graphs": {
+        "graph": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "@all:\n  |--@ungrouped:\n  |  |--h1\n"
+        },
+        "graph_vars": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "@all:\n  |--@ungrouped:\n  |  |--h1\n  |  |  |--{clock = 12:42:42}\n  |  |  |--{fine = 00:32:00.999999}\n  |  |  |--{many = [datetime.time(12, 42, 42)]}\n"
+        },
+        "graph_vars_export": {
+          "rc": 0,
+          "stderr": "",
+          "stdout": "@all:\n  |--@ungrouped:\n  |  |--h1\n  |  |  |--{clock = 12:42:42}\n  |  |  |--{fine = 00:32:00.999999}\n  |  |  |--{many = [datetime.time(12, 42, 42)]}\n"
+        }
+      },
+      "host": {
+        "name": "h1",
+        "rc": 0,
+        "stdout": "{\n    \"clock\": \"12:42:42\",\n    \"fine\": \"00:32:00.999999\",\n    \"many\": [\n        \"12:42:42\"\n    ]\n}\n"
+      },
+      "hosts": [
+        "h1"
+      ],
+      "list": {
+        "_meta": {
+          "hostvars": {
+            "h1": {
+              "clock": "12:42:42",
+              "fine": "00:32:00.999999",
+              "many": [
+                "12:42:42"
+              ]
+            }
+          },
+          "profile": "inventory_legacy"
+        },
+        "all": {
+          "children": [
+            "ungrouped"
+          ]
+        },
+        "ungrouped": {
+          "hosts": [
+            "h1"
+          ]
+        }
+      },
+      "list_stdout": "{\n    \"_meta\": {\n        \"hostvars\": {\n            \"h1\": {\n                \"clock\": \"12:42:42\",\n                \"fine\": \"00:32:00.999999\",\n                \"many\": [\n                    \"12:42:42\"\n                ]\n            }\n        },\n        \"profile\": \"inventory_legacy\"\n    },\n    \"all\": {\n        \"children\": [\n            \"ungrouped\"\n        ]\n    },\n    \"ungrouped\": {\n        \"hosts\": [\n            \"h1\"\n        ]\n    }\n}\n",
+      "needs": [],
+      "nosuch": null,
+      "rc": 0,
+      "sources": [
+        "times.toml"
+      ],
+      "stderr": ""
     },
     "toml_values": {
       "args": [],

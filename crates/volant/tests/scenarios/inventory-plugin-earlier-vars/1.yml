@@ -1,0 +1,17 @@
+all:
+  vars: {site: paris}
+  children:
+    web:
+      vars: {tier: front, ansible_group_priority: 5}
+      hosts:
+        host1:
+          a: 1
+          title: "n-{{ a }}"
+          raw: !unsafe "{{ a }}"
+          made: 2020-01-01
+          nested: {k: [1, {trusted: x}]}
+        localhost: {ansible_connection: local}
+    db:
+      children: {web: }
+      hosts:
+        host2: {b: two}

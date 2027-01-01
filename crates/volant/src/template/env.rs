@@ -44,6 +44,7 @@ pub(super) fn environment(base_dir: PathBuf, bridge: Option<&Arc<Bridge>>) -> En
             return Err(minijinja::Error::from(ErrorKind::UndefinedError));
         }
         note_emit(out, value);
+        super::audit::read_whole(state, value);
         if value.is_none() || super::omit::is(value) {
             return Ok(());
         }
@@ -141,7 +142,9 @@ pub(super) fn container_repr(value: &minijinja::Value) -> Option<String> {
 /// `default`, `is defined` or a use decides. The VM's own lookup fails on an undefined parent.
 pub(super) fn chained_attr(name: String) -> minijinja::Value {
     minijinja::Value::from_function(
-        move |parent: minijinja::Value| -> Result<minijinja::Value, minijinja::Error> {
+        move |state: &State,
+              parent: minijinja::Value|
+              -> Result<minijinja::Value, minijinja::Error> {
             if parent.is_undefined() {
                 return Ok(minijinja::Value::UNDEFINED);
             }
@@ -156,6 +159,7 @@ pub(super) fn chained_attr(name: String) -> minijinja::Value {
                 }
                 super::missing::note_missed_read(&parent, &minijinja::Value::from(name.as_str()));
             }
+            super::audit::read(state, &read);
             Ok(super::unknown::censored_read(&parent, read))
         },
     )
@@ -163,6 +167,7 @@ pub(super) fn chained_attr(name: String) -> minijinja::Value {
 
 /// `parent[key]`, chained like [`chained_attr`].
 fn chained_item(
+    state: &State,
     parent: minijinja::Value,
     key: minijinja::Value,
 ) -> Result<minijinja::Value, minijinja::Error> {
@@ -173,6 +178,7 @@ fn chained_item(
     if read.is_undefined() {
         super::missing::note_missed_read(&parent, &key);
     }
+    super::audit::read(state, &read);
     Ok(super::unknown::censored_read(&parent, read))
 }
 
@@ -261,7 +267,9 @@ pub(super) fn mutable_attr(name: String) -> minijinja::Value {
             if let Some(read) = super::pymethods::numbers::attribute(&parent, &name) {
                 return Ok(read);
             }
-            Ok(made_mutable(state, known(parent.get_attr(&name)?)))
+            let read = known(parent.get_attr(&name)?);
+            super::audit::read(state, &read);
+            Ok(made_mutable(state, read))
         },
     )
 }
@@ -285,10 +293,9 @@ fn mutable_item(
     if parent.is_undefined() {
         return Ok(minijinja::Value::UNDEFINED);
     }
-    Ok(made_mutable(
-        state,
-        known(super::keys::item(&parent, &key)?),
-    ))
+    let read = known(super::keys::item(&parent, &key)?);
+    super::audit::read(state, &read);
+    Ok(made_mutable(state, read))
 }
 
 pub(crate) fn type_name(v: &Value) -> &'static str {

@@ -117,9 +117,29 @@ pub(super) fn entry_origins(
     }
 }
 
+/// Where each condition of a list of them and each template of the loop was written.
+pub(super) fn list_origins(
+    task: &Yaml<'_>,
+    loop_node: Option<&Yaml<'_>>,
+    out: &mut std::collections::BTreeMap<String, Origin>,
+) {
+    for key in ["when", "changed_when", "failed_when", "until"] {
+        if let Some(Yaml::Sequence(items)) = crate::yaml::field(task, key) {
+            for (i, item) in items.iter().enumerate() {
+                if let Some(origin) = value_origin(item) {
+                    out.insert(format!("{key}[{i}]"), origin);
+                }
+            }
+        }
+    }
+    if let Some(node) = loop_node {
+        nested_origins(node, "loop", out);
+    }
+}
+
 /// Where each template inside the list or mapping `node` was written, under the path of
 /// [`crate::template::nested_path`] after `path`.
-pub(super) fn nested_origins(
+fn nested_origins(
     node: &Yaml<'_>,
     path: &str,
     out: &mut std::collections::BTreeMap<String, Origin>,

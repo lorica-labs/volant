@@ -271,11 +271,23 @@ impl Templar {
                 (inside, line, said)
             })
         };
-        let rendered = if options.include_path.is_empty() {
-            render()
-        } else {
-            super::include::with_search_path(options.include_path.clone(), render)
-        };
+        let rendered = super::audit::held(
+            Some(&normalized),
+            || {
+                options.name.as_deref().map(|name| crate::playbook::Origin {
+                    path: name.into(),
+                    line: 0,
+                    col: 0,
+                })
+            },
+            || {
+                if options.include_path.is_empty() {
+                    render()
+                } else {
+                    super::include::with_search_path(options.include_path.clone(), render)
+                }
+            },
+        );
         let (mut rendered, emitted) = match take_failure(&ctx) {
             Some(error) => {
                 FAILED_LINE.set(0);

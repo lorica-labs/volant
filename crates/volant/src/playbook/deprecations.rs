@@ -191,6 +191,11 @@ pub(crate) fn shown_by<T>(run: impl FnOnce() -> T) -> (T, Vec<Value>) {
     (out, SHOWN.with_borrow_mut(std::mem::take))
 }
 
+/// Notes one deprecation shown on this thread, in the shape a registered result holds it.
+pub(crate) fn note_shown_deprecation(said: Value) {
+    SHOWN.with_borrow_mut(|shown| shown.push(said));
+}
+
 /// Notes deprecations shown on this thread, in the shape a registered result holds them.
 pub(crate) fn note_shown_deprecations(said: Vec<Value>) {
     // The helper printed them, with the line that says how to silence them the first time.

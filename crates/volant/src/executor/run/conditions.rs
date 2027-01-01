@@ -140,8 +140,10 @@ pub(in crate::executor) fn holds(
         return Err(TemplateError(crate::playbook::MUST_BE_STRINGS.into()));
     }
     crate::profile::count(crate::profile::Counter::RenderWhen, 1);
-    let (held, read) = crate::template::watch_reads(|| templar.condition(text, vars));
     let at = task.value_origins.get(key);
+    let (held, read) = crate::template::watch_reads(|| {
+        crate::template::placed(at, || templar.condition(text, vars))
+    });
     crate::playbook::deprecate_reads(read, text, at);
     if held.is_ok()
         && crate::playbook::possibly_all_template(text.trim())

@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+mod audit;
 mod bigint;
 mod bridged;
 mod clock;
@@ -50,7 +51,7 @@ pub(crate) mod unknown;
 mod version;
 mod vm;
 mod written;
-pub(crate) use tagged::take_deprecated_reads;
+pub(crate) use audit::{placed, resolving as placing};
 pub(crate) use written::{inner_origin, nested_path, note as note_written, written_at};
 mod yaml_dump;
 pub(crate) use pymethods::format::float::repr as python_float_repr;

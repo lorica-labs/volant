@@ -161,9 +161,12 @@ impl Context {
         let mut from_host = false;
         // A variable that is another one holding a lazy value is that value, still lazy.
         let (rendered, passed) = super::lazy::passing(&ctx, || {
-            crate::template::vm::apart(|| {
-                self.templar
-                    .render_read(raw, tree, &ctx, &self.tainted, &mut from_host)
+            let written = || self.written(key, raw, tree);
+            crate::template::audit::held(raw.as_str(), written, || {
+                crate::template::vm::apart(|| {
+                    self.templar
+                        .render_read(raw, tree, &ctx, &self.tainted, &mut from_host)
+                })
             })
         });
         from_host |= self.tainted.load(Ordering::Relaxed);
@@ -233,6 +236,26 @@ impl Context {
                 self.fail(error);
                 (minijinja::Value::UNDEFINED, false)
             }
+        }
+    }
+
+    /// Where the template `raw` the variable `key` holds was written.
+    fn written(
+        &self,
+        key: &str,
+        raw: &Value,
+        tree: Option<&TagTree>,
+    ) -> Option<crate::playbook::Origin> {
+        let tagged = tree
+            .and_then(|tree| crate::tags::get(tree.own()).origin)
+            .and_then(crate::tags::origin_place);
+        match tagged {
+            Some((path, line, col)) => Some(crate::playbook::Origin {
+                path,
+                line: line as usize,
+                col: col as usize,
+            }),
+            None => crate::template::written::written_at(key, raw.as_str()?),
         }
     }
 

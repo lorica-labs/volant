@@ -81,7 +81,7 @@ pub(crate) enum IncludeTarget {
 ///
 /// The indices inside it are its own: a block it lays out is numbered from zero and a role it
 /// reads is numbered from zero, because nothing here knows where the result will land.
-/// [`super::graft`] is what rebases them onto the running play, and it is the only caller.
+/// [`super::graft()`] is what rebases them onto the running play, and it is the only caller.
 ///
 /// What comes down from the statement is measured, and it is less than the plan assumed: only its
 /// `vars:`. The tags written on the statement stop there (`--tags inc` runs the include and not

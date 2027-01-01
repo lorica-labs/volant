@@ -1,0 +1,3 @@
+- include_role: {name: r}
+  vars: {who: "nested in {{ from }}"}
+- meta: flush_handlers

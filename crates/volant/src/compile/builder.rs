@@ -99,9 +99,12 @@ pub(super) struct Builder<'a> {
     pub(super) unselected: Vec<Step>,
     pub(super) blocks: Vec<BlockSpan>,
     pub(super) roles: Vec<RoleVars>,
-    /// Every role's handlers, in the order the roles run. The play's own are appended behind
-    /// them, once, when the walk is over.
+    /// The handlers of the roles the `import_role` statements read so far brought in, one written
+    /// in an imported role in front of that role's.
     pub(super) handlers: Vec<Handler>,
+    /// The handlers of the statement or list being read: the `roles:` list and then the play's
+    /// own, or the role of an `import_role` behind its dependencies.
+    pub(super) own_handlers: Vec<Handler>,
     pub(super) search: &'a RoleSearch,
     /// The directory relative paths are read against: the playbook's, then a role's `tasks/`
     /// while its tasks are being compiled, then the directory of an imported file while its own
@@ -260,7 +263,8 @@ impl Builder<'_> {
                     .or_else(|| self.outer_role.clone())
                     .zip(self.role_dir.clone())
                     .map(|(name, dir)| IncludeParams::parent_role(&name, &dir));
-                let start = self.steps.len();
+                let (start, brought) = (self.steps.len(), self.handlers.len());
+                let outer_handlers = std::mem::take(&mut self.own_handlers);
                 // A fresh `seen` list: measured, `import_role` runs its role even when the
                 // play's `roles:` list has already run it with the same parameters. Its
                 // dependencies still deduplicate against each other.
@@ -272,9 +276,18 @@ impl Builder<'_> {
                     section,
                     RoleKind::Import,
                 )?;
+                let own = std::mem::replace(&mut self.own_handlers, outer_handlers);
+                let nested = role.is_some();
+                self.handlers
+                    .extend(own.into_iter().map(|h| Handler { nested, ..h }));
                 if let Some(parent) = parent {
-                    for step in &mut self.steps[start..] {
-                        step.include_params = Some(Arc::new(match &step.include_params {
+                    let steps = self.steps[start..].iter_mut();
+                    let handlers = self.handlers[brought..].iter_mut();
+                    for params in steps
+                        .map(|step| &mut step.include_params)
+                        .chain(handlers.map(|handler| &mut handler.include_params))
+                    {
+                        *params = Some(Arc::new(match &params {
                             Some(own) => own.under(&parent),
                             None => parent.clone(),
                         }));

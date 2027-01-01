@@ -1,5 +1,5 @@
 ---
-sourceHash: 227064af1e12
+sourceHash: 589a69ce4d7c
 title: Role、include 与 import
 description: Volant 在哪里查找 role，依赖、参数规范和 role 变量如何工作，以及 import 和 include 如何把其他文件带入 play。
 ---
@@ -29,7 +29,7 @@ description: Volant 在哪里查找 role，依赖、参数规范和 role 变量�
 
 名字是对应目录下的路径，可以带扩展名，也可以不带（`install`、`install.yml`、`sub/install`）。离开该目录的名字，例如 `../../../x` 或目录之外的绝对路径，会让运行停止，并给出 `Failed loading ''...'' for role (name) as it is not inside the expected role path`。目录内的符号链接无论指向哪里，Volant 都会跟随，与 ansible-core 一致。
 
-role 的 `handlers/` 目录与它的 task 一起读取。在刷新时，role 的 handler 先于 play 自己的 handler 运行。
+role 的 `handlers/` 目录与它的 task 一起读取。在刷新时，`roles:` 列表的 handler 先于 play 自己的 handler 运行，导入或引入的 role 的 handler 则在其后运行。
 
 ## 依赖
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 5c1ab19d7160
+sourceHash: dcaf714664d1
 title: Blocs et handlers
 description: Comment un échec se propage à travers les blocs, ce que font rescue et always, et quand les handlers s'exécutent.
 ---
@@ -82,9 +82,9 @@ Un point de flush dans un fichier `include_tasks` ne s'exécute que pour les hô
 
 ### Comment notify trouve un handler
 
-`notify` nomme un handler. Le nom atteint le premier handler dont le `name` correspond, et tous les handlers qui le listent sous `listen`. Cette asymétrie vient d'Ansible, et c'est pourquoi un rôle appliqué trois fois apporte un seul handler plutôt que trois.
+`notify` nomme un handler. Le nom atteint un seul handler dont le `name` correspond, et tous les handlers qui le listent sous `listen`. Un rôle appliqué trois fois exécute donc un handler nommé une fois, avec les variables de sa dernière utilisation, et un handler sans nom trois fois, comme dans Ansible.
 
-Les handlers s'exécutent dans l'ordre où ils sont définis, pas dans l'ordre où ils ont été notifiés. Un rôle nommé dans `roles:` ou par `import_role` place ses handlers devant ceux du play. Un rôle amené par `include_role` les place derrière, comme dans Ansible.
+Les handlers s'exécutent dans l'ordre où ils sont définis, pas dans l'ordre où ils ont été notifiés : ceux de la liste `roles:`, ceux du play, ceux de chaque `import_role`, puis ceux de chaque `include_role` une fois qu'il s'est exécuté, comme dans Ansible.
 
 Une tâche ne notifie que lorsqu'elle signale `changed`. Pour une boucle, c'est le résultat global qui décide : un seul élément modifié suffit. Une fois un flush exécuté, les notifications sont effacées : un handler ne s'exécute donc pas de nouveau au flush suivant, sauf si quelque chose le notifie encore.
 
@@ -92,7 +92,9 @@ Une liste `handlers:` peut contenir un `import_tasks`, dans un play ou dans un r
 
 Un handler peut aussi être un `include_tasks`. Notifié, il inclut son fichier au moment du flush : `included:` s'affiche sous sa bannière `RUNNING HANDLER`, puis les tâches du fichier s'exécutent comme handlers pour les hôtes qui l'ont notifié. Le handler d'un rôle cherche son fichier dans le répertoire `tasks/` du rôle, comme une tâche du rôle, et ses tâches trouvent les templates et les fichiers du rôle. Un `include_role` écrit comme handler arrête l'exécution avant que rien ne tourne, avec le code de sortie 4, comme dans Ansible.
 
-Quand deux handlers portent le même nom, c'est celui de la dernière liste définie qui répond, la liste du play passant après celles de tous les rôles, et dans une même liste le premier. Le handler d'un rôle répond aussi à `<rôle> : <nom>`. Tout handler qui écoute ce nom s'exécute, sauf un second listener portant le même nom qu'un handler déjà trouvé.
+Quand deux handlers portent le même nom, c'est celui de la dernière liste définie qui répond, dans l'ordre ci-dessus, et dans une même liste le premier. Le handler d'un rôle répond aussi à `<rôle> : <nom>`. Tout handler qui écoute ce nom s'exécute, sauf un second listener portant le même nom qu'un handler déjà trouvé. La recherche a lieu au flush : un rôle inclus après le `notify` peut donc encore fournir le handler.
+
+Un handler d'un `include_role` lit les `vars:` de cette instruction. Elles sont rendues quand le handler s'exécute, il voit donc les valeurs du moment du flush.
 
 ### Mots-clés hérités du play
 

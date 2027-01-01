@@ -71,47 +71,29 @@ pub(crate) fn beside_or_in_role(file_dir: &Path, role_dir: Option<&Path>, name: 
         .unwrap_or(beside)
 }
 
-/// The handlers one name notifies, in definition order: one carrying it as its name, and every
-/// one listening for it.
+/// The handlers one name notifies, in the order they are found: one carrying it as its name, then
+/// every one listening for it.
 ///
-/// Measured on ansible-core 2.19.12 and read off `StrategyBase.search_handlers_by_notification`:
+/// Measured on ansible-core 2.22.1 and read off `StrategyBase.search_handlers_by_notification`:
 /// the handlers are searched one list at a time, the play's own list and each role instance's,
-/// the **last** list first and each list from its top. So a play handler named `h` wins over a
-/// role's, and of two handlers named `h` in one list the first runs. A role's handler also
+/// the **last** list first and each list from its top. So of a role brought in twice the last
+/// one's handler runs, a play handler named `h` wins over one of the `roles:` list, and of two
+/// handlers named `h` in one list the first runs. A role's handler also
 /// answers to `<role> : <name>` and `<collection>.<role> : <name>`, and so do the topics it
 /// listens for. Every handler listening for the name runs, but of two listeners with the same
-/// name only the one searched first does.
+/// name only the one searched first does. One written without a name is never a repeat, so it runs
+/// once for each instance of its role.
 ///
 /// `names` is what each handler's `name` renders to for the host asking, one per handler in
 /// order, `None` for one that does not render: a handler name may be a template, `listen` never is.
 pub(crate) fn resolve_notify(c: &Compiled, name: &str, names: &[Option<String>]) -> Vec<usize> {
-    // The lists in the order they were defined, each a run of handlers of one role instance or of
-    // the play.
-    // A role brought in again adds a copy of its list, which the reference does not search: it
-    // holds one list per role. Measured with the `include-role-duplicates` scenario, a handler
-    // three includes of one role notify runs once.
-    let role_of = |i: usize| {
-        c.handlers[i]
-            .role
-            .and_then(|r| c.roles.get(r))
-            .map(crate::roles::RoleVars::full_name)
-    };
-    let mut lists: Vec<Vec<usize>> = Vec::new();
-    for (i, handler) in c.handlers.iter().enumerate() {
-        match lists.last_mut() {
-            Some(list) if c.handlers[list[0]].role == handler.role => list.push(i),
-            _ => lists.push(vec![i]),
-        }
+    // A list is a run of handlers of one role instance or of the play.
+    let mut searched: Vec<usize> = Vec::with_capacity(c.handlers.len());
+    let mut end = c.handlers.len();
+    for list in c.handlers.chunk_by(|a, b| a.role == b.role).rev() {
+        searched.extend(end - list.len()..end);
+        end -= list.len();
     }
-    let mut kept: Vec<Option<String>> = Vec::new();
-    lists.retain(|list| {
-        let role = role_of(list[0]);
-        if role.is_some() && kept.contains(&role) {
-            return false;
-        }
-        kept.push(role);
-        true
-    });
     let matches = |i: usize, own: &str| {
         own == name
             || c.handlers[i]
@@ -122,26 +104,28 @@ pub(crate) fn resolve_notify(c: &Compiled, name: &str, names: &[Option<String>])
                         || name == format!("{} : {own}", role.full_name())
                 })
     };
-    let searched = || lists.iter().rev().flatten().copied();
     let named = |i: &usize| {
         let own = names.get(*i).and_then(Option::as_deref);
         own.is_some_and(|own| matches(*i, own))
     };
-    let mut found: Vec<usize> = searched().find(named).into_iter().collect();
+    let mut found: Vec<usize> = searched.iter().copied().find(named).into_iter().collect();
     let mut seen: Vec<&str> = Vec::new();
-    for i in searched() {
+    for i in searched {
         if c.handlers[i].listen.iter().any(|l| matches(i, l)) {
-            if let Some(own) = names.get(i).and_then(Option::as_deref) {
+            // A name that does not render is compared as written, measured.
+            let task = &c.handlers[i].task;
+            let own = names.get(i).and_then(Option::as_deref);
+            if let Some(own) = own.or(task.named.then_some(task.name.as_str())) {
                 if seen.contains(&own) {
                     continue;
                 }
                 seen.push(own);
             }
-            found.push(i);
+            if !found.contains(&i) {
+                found.push(i);
+            }
         }
     }
-    found.sort_unstable();
-    found.dedup();
     found
 }
 
@@ -176,7 +160,9 @@ pub(crate) fn handler_steps(c: &Compiled, at: usize) -> Vec<Step> {
                 depth: c.steps[at].origin.depth,
                 ..(*h.origin).clone()
             }),
-            include_params: c.steps[at].include_params.clone(),
+            // Not the flush's, measured: a flush in an `include_tasks` hands its `vars:` to no
+            // handler.
+            include_params: h.include_params.clone(),
             hosts: c.steps[at].hosts.clone(),
         })
         .collect()

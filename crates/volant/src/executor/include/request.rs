@@ -115,7 +115,7 @@ pub(super) fn include_request(
                 // statement says `vars: {p: statement}` reads `param` there.
                 for (key, value) in &parent.params {
                     let tree = parent.params.tree(key).cloned();
-                    vars.values.insert(key.clone(), value.clone(), tree);
+                    vars.set(key.clone(), value.clone(), tree);
                 }
                 prepend(
                     &mut vars,
@@ -155,14 +155,19 @@ fn own_vars(
             Ok((value, tainted)) => {
                 own.insert(key.clone(), value.clone());
                 let tree = tainted.then(|| crate::tags::from_host(None));
-                vars.values.insert(key.clone(), value, tree);
+                let written = value != *raw;
+                vars.set(key.clone(), value, tree);
+                if written {
+                    let tree = task.vars.tree(key).cloned();
+                    vars.written.insert(key.clone(), raw.clone(), tree);
+                }
             }
             // Measured on ansible-core 2.19.12: a value that reads a name not defined yet goes
             // down as written, and renders when a task below reads it.
             Err(err) if err.is_undefined() => {
                 own.insert(key.clone(), raw.clone());
                 let tree = task.vars.tree(key).cloned();
-                vars.values.insert(key.clone(), raw.clone(), tree);
+                vars.set(key.clone(), raw.clone(), tree);
             }
             Err(err) => {
                 return Err(TaskResult::failed_with(format!("Task failed: {}", err.0)));
@@ -200,7 +205,7 @@ fn bind_loop(task: &PlayTask, item: &Item, vars: &mut IncludeParams, own: &mut M
     for name in bound {
         if let Some(value) = item.vars.get_whole(name) {
             let tree = item.vars.tree(name).cloned();
-            vars.values.insert(name.to_string(), value.clone(), tree);
+            vars.set(name.to_string(), value.clone(), tree);
             own.insert(name.to_string(), value);
         }
     }

@@ -5,11 +5,12 @@ use crate::value::{Map, Value, json};
 use std::sync::Arc;
 use volant_protocol::modules::short_name;
 
-use crate::compile::Compiled;
+use crate::compile::{Compiled, Handler};
 use crate::executor::prepare::{Item, display};
 use crate::playbook::PlayTask;
 use crate::tags::{Children, TagSet, TagSetId, TagTree};
 use crate::template::Templar;
+use crate::vars::HostVars;
 
 use super::judge::{empty_loop_result, loops, task_fails};
 use super::output::python_falsy;
@@ -155,8 +156,9 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
     Value::from(agg)
 }
 
-/// The handlers one finished task asks for, if it changed anything and did not fail, and the
-/// warnings looking them up gave.
+/// The names one finished task notifies, if it changed anything and did not fail, and the
+/// warnings looking them up gave. Which handlers they stand for is settled at the flush, see
+/// `Notified` in the driver.
 ///
 /// Measured on ansible-core 2.19.12 and each half worth stating: a task that came back `ok`
 /// notifies nothing, a name notified twice runs its handler once, and for a loop it is the
@@ -167,30 +169,51 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
 /// one host's business, and the flush the coordinator opens is the same flush whether this host
 /// has anything to run in it or not.
 ///
-/// The names come from [`Item::notify`], rendered before the task ran. A handler's `name` may be
-/// a template too, rendered here against the first item's variables; `listen` never is. One that
-/// does not render answers to nothing by name and warns, as the reference does, unless it
-/// listens for a topic. What a host's variables render to is only ever compared with the handler
-/// names, never templated again. A name no handler answers to is the `Err`: the reference raises
-/// it from its strategy (`ERROR_ON_MISSING_HANDLER`, on by default), so it ends the run rather
-/// than failing the task - no `ignore_errors` and no `rescue` can take it, and it is measured to
-/// come after the notifying task's banner and before its result line.
+/// The names come from [`Item::notify`], rendered before the task ran, and are looked up among
+/// `names`, what [`handler_names`] gives. What a host's variables render to is only ever compared
+/// with the handler names, never templated again. A name no handler answers to is the `Err`: the
+/// reference raises it from its strategy (`ERROR_ON_MISSING_HANDLER`, on by default), so it ends
+/// the run rather than failing the task - no `ignore_errors` and no `rescue` can take it, and it is
+/// measured to come after the notifying task's banner and before its result line.
 pub(in crate::executor) fn notified_handlers(
     compiled: &Compiled,
     task: &PlayTask,
     items: &[Item],
-    templar: &Templar,
+    names: impl FnOnce() -> (Vec<Option<String>>, Vec<String>),
     results: &[(Option<Value>, TaskResult)],
-) -> Result<(Vec<usize>, Vec<String>), String> {
-    let none = (Vec::new(), Vec::new());
-    let Some(vars) = items.first().map(|i| &i.vars) else {
-        return Ok(none);
-    };
+) -> Result<(Vec<String>, Vec<String>), String> {
     if task.notify.is_empty() || task_fails(results) || !results.iter().any(|(_, r)| r.changed()) {
-        return Ok(none);
+        return Ok((Vec::new(), Vec::new()));
     }
+    let (names, mut warnings) = names();
+    let mut notified = Vec::new();
+    for name in items.iter().flat_map(|i| &i.notify) {
+        if crate::compile::resolve_notify(compiled, name, &names).is_empty() {
+            let missing = format!(
+                "The requested handler '{name}' was not found in either the main handlers list nor in the listening handlers list"
+            );
+            if crate::config::run().error_on_missing_handler {
+                return Err(missing);
+            }
+            warnings.push(missing);
+        } else if !notified.contains(name) {
+            notified.push(name.clone());
+        }
+    }
+    Ok((notified, warnings))
+}
+
+/// What the name of each handler renders to, with the variables `vars` gives for the handler, and
+/// the warnings of those that do not render. A handler's `name` may be a template; `listen` never
+/// is. One that does not render answers to nothing by name and warns, as the reference does,
+/// unless it listens for a topic.
+pub(in crate::executor) fn handler_names(
+    compiled: &Compiled,
+    templar: &Templar,
+    vars: impl Fn(&Handler) -> HostVars,
+) -> (Vec<Option<String>>, Vec<String>) {
     let mut warnings = Vec::new();
-    let names: Vec<Option<String>> = compiled
+    let names = compiled
         .handlers
         .iter()
         .map(|h| {
@@ -202,7 +225,7 @@ pub(in crate::executor) fn notified_handlers(
             if !Templar::is_template(name) {
                 return Some(name.clone());
             }
-            match templar.render(name, vars) {
+            match templar.render(name, &vars(h)) {
                 Ok(Value::String(rendered)) => Some(rendered.to_string()),
                 Ok(other) => Some(display(&other)),
                 Err(e) => {
@@ -217,23 +240,7 @@ pub(in crate::executor) fn notified_handlers(
             }
         })
         .collect();
-    let mut notified = Vec::new();
-    for name in items.iter().flat_map(|i| &i.notify) {
-        let found = crate::compile::resolve_notify(compiled, name, &names);
-        if found.is_empty() {
-            let missing = format!(
-                "The requested handler '{name}' was not found in either the main handlers list nor in the listening handlers list"
-            );
-            if crate::config::run().error_on_missing_handler {
-                return Err(missing);
-            }
-            warnings.push(missing);
-        }
-        // Not deduplicated here, deliberately: what makes a handler run once is the driver
-        // taking **every** copy of its index off the list when it runs it.
-        notified.extend(found);
-    }
-    Ok((notified, warnings))
+    (names, warnings)
 }
 
 /// What the reference's `raw` action warns of a task that sets `environment`, which it does not

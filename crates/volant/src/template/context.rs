@@ -84,7 +84,7 @@ impl Object for LoopView {
 
 pub(super) use current::CurrentTask;
 pub(super) use held::{
-    PLUGIN_FAILED, any_vault_held, capture, is_vault, set_aside, start_capturing,
+    PLUGIN_FAILED, any_vault_held, capture, is_vault, picked, set_aside, start_capturing,
     take as take_vault, take_error, trip as trip_vault, unreadable,
 };
 pub(super) use hostvars::Hostvars;

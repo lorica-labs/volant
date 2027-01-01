@@ -1,0 +1,11 @@
+- hosts: l
+  gather_facts: false
+  tasks:
+    - copy: {src: secret, dest: "{{ playbook_dir }}/out"}
+      ignore_errors: true
+    - template: {src: secret.j2, dest: "{{ playbook_dir }}/out"}
+      ignore_errors: true
+    - unarchive: {src: a.tar, dest: "{{ playbook_dir }}"}
+      ignore_errors: true
+    - script: run.sh
+      ignore_errors: true

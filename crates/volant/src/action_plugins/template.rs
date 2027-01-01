@@ -268,8 +268,11 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<(PathBuf, usize)>) -> Resu
     let mut bytes = std::fs::read(found)
         .map_err(|err| format!("could not read src={}: {err}", found.display()))?;
     if crate::vault::is_encrypted(&bytes) {
-        bytes = crate::vault::decrypt(&bytes, &crate::vault::run_secrets())
-            .map_err(|err| format!("could not read src={}: {err}", found.display()))?;
+        bytes = crate::vault::decrypt(&bytes, &crate::vault::run_secrets()).map_err(|err| {
+            // Chained at the file, as a lookup that fails while it renders is.
+            *lookup_in = Some((found.clone(), 0));
+            crate::vault::sentence(&err.0)
+        })?;
     }
     let text = String::from_utf8(bytes)
         .map_err(|_| format!("could not read src={} as utf-8", found.display()))?;

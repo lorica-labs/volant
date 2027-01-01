@@ -1,0 +1,3 @@
+- hosts: l
+  gather_facts: false
+  roles: [r]

@@ -1,0 +1,27 @@
+[
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Decryption failed (no vault secrets were found that could decrypt).\nOrigin: <golden-tmp>/roles/r/vars/main.yml\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Attempting to decrypt but no vault secrets found.\nOrigin: <golden-tmp>/roles/r/vars/main.yml\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Decryption failed (no vault secrets were found that could decrypt).\nOrigin: <golden-tmp>/roles/d/defaults/main.yml\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 1,
+    "stderr": "[ERROR]: Decryption failed (no vault secrets were found that could decrypt).\nOrigin: <golden-tmp>/roles/r/vars/main.yml\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 2,
+    "stderr": "",
+    "stdout": "\nPLAY [l] ***********************************************************************\n\nTASK [include_role : r] ********************************************************\n[ERROR]: Decryption failed (no vault secrets were found that could decrypt).\nOrigin: <golden-tmp>/roles/r/vars/main.yml\n\nfatal: [l]: FAILED! => {\"changed\": false, \"msg\": \"Decryption failed (no vault secrets were found that could decrypt).\"}\n\nPLAY RECAP *********************************************************************\nl                          : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+  }
+]

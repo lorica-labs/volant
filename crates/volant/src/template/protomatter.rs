@@ -156,6 +156,9 @@ fn markers(env: &mut Environment<'static>) {
             if super::context::take_error(&value).is_some() {
                 return Value::from("CapturedExceptionMarker");
             }
+            if super::context::take_vault(&value).is_some() {
+                return Value::from("VaultExceptionMarker");
+            }
             let tagged = !tags_of(state, &value).is_none();
             Value::from(true_type(&value, tagged))
         },

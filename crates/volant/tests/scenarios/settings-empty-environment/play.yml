@@ -1,0 +1,9 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug:
+        var: ansible_forks
+    - debug:
+        msg: no handler answers
+      changed_when: true
+      notify: nobody

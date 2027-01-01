@@ -55,6 +55,7 @@ use connect::{
     connect_for, delegate_for, delegate_of_item, item_transports, refuse_item_delegates, unplugged,
 };
 use escalation::{escalation_for, plugin_kind};
+pub(crate) use fields::render_default;
 use fields::{failed_fields, render_fields};
 use item::notify_for;
 pub(in crate::executor) use loops::extended;

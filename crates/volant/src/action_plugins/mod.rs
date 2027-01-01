@@ -402,6 +402,7 @@ pub(crate) struct Context<'a> {
     pub action: &'a str,
     /// The task's `module_defaults`, which a plugin applies to the module it picks itself.
     pub module_defaults: &'a [Value],
+    pub resolved: &'a crate::collection::Resolved,
 }
 
 /// The plugin for `kind`. A written one given a shape it does not take hands the item to

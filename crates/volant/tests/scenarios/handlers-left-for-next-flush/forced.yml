@@ -1,0 +1,35 @@
+- hosts: h1
+  gather_facts: false
+  force_handlers: true
+  tasks:
+    - name: notifies three
+      debug: msg=one
+      changed_when: true
+      notify: [second, fails, behind]
+    - meta: flush_handlers
+  handlers:
+    - name: first
+      debug: msg=first
+    - name: second
+      debug: msg=second
+      changed_when: true
+      notify: first
+    - name: fails
+      fail: msg=no
+    - name: behind
+      debug: msg=behind
+
+# The flush at the end of a section is the last one of a host that fails in it.
+- hosts: h1
+  gather_facts: false
+  force_handlers: true
+  tasks:
+    - name: notifies two
+      debug: msg=one
+      changed_when: true
+      notify: [fails, behind]
+  handlers:
+    - name: fails
+      fail: msg=no
+    - name: behind
+      debug: msg=behind

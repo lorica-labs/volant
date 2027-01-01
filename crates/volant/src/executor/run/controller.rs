@@ -14,7 +14,7 @@ use crate::preflight::PROMPT_REFUSED;
 use crate::tags::TagTree;
 use crate::template::{Templar, TemplateError};
 
-use super::argspec::{mistyped, unchanged_failure, unsupported};
+use super::argspec::{bool_argument, mistyped, unchanged_failure, unsupported};
 use super::output::python_falsy;
 use super::retry::{PYTIME_OUT_OF_RANGE, conditional_error};
 
@@ -203,6 +203,10 @@ fn pause_duration(module: &str, item: &Item) -> Result<Option<(i64, &'static str
         (Some(v), None) => ("minutes", v, 60),
         (None, seconds) => ("seconds", seconds.unwrap_or(&Value::Null), 1),
     };
+    // The reference's spec checks `echo` before either duration.
+    if let Some(echo) = item.args.get("echo") {
+        bool_argument("echo", echo).map_err(unchanged_failure)?;
+    }
     let asked = match value {
         Value::Null => None,
         v => match python_int(v) {

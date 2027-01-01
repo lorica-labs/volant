@@ -334,28 +334,13 @@ mod tests {
         let mut vars = HostVars::default();
         vars.insert("x".into(), x.clone());
         crate::executor::prepare::Item {
-            deferred: false,
-            escalation: None,
-            deprecations: Vec::new(),
-            previous: None,
-            delegate: None,
             element: Some(json!(0)),
-            label: None,
             args: json!({"x": x, "cacheable": true})
                 .as_object()
                 .cloned()
                 .unwrap(),
-            args_untrusted: std::collections::BTreeSet::new(),
-            args_tags: crate::tags::TagMap::new(),
             vars,
-            environment: std::collections::BTreeMap::new(),
-            ignore_errors: None,
-            check_mode: None,
-            diff: None,
-            skipped: None,
-            set_fact_names: std::sync::OnceLock::new(),
-            label_error: None,
-            notify: Vec::new(),
+            ..crate::executor::run::test_support::bare_item()
         }
     }
 

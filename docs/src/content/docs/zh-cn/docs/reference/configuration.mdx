@@ -1,5 +1,5 @@
 ---
-sourceHash: bbf77ffd42b9
+sourceHash: 89ec3f959ede
 title: 配置
 description: Volant 读取的 ansible.cfg 设置和环境变量，按段列出，并附带默认值。
 ---
@@ -21,6 +21,8 @@ Volant 读取与 `ansible-playbook` 相同的 `ansible.cfg`，并在找到的第
 当工作目录可被其他用户写入（权限位 `o+w`）时，Volant 会跳过 `./ansible.cfg`，与 `ansible-playbook` 一样。其他本地用户可能在那里放了这个文件。粘滞位和目录的所有者都不会改变这一点。Volant 会在标准错误上打印 `[WARNING]: Ansible is being run in a world writable directory (...), ignoring it as an ansible.cfg source.`，然后继续读取下一个文件。`ANSIBLE_CONFIG` 指定的文件则不论工作目录的权限如何都会读取。
 
 对于每个设置，环境变量优先于文件，命令行选项又优先于两者。Volant 用不到的键会被忽略，就像 Ansible 忽略它用不到的键一样。
+
+已设置但为空的变量不会被忽略，与 Ansible 一样：数字采用默认值，即使文件中给出了别的值；开关视为关闭；只接受固定词语的设置（例如 `gathering`）会被拒绝，退出码为 5。`ANSIBLE_HOST_KEY_CHECKING` 是例外：变量为空时 Ansible 会关闭检查，而 Volant 保留文件中的值或默认值。
 
 存在但无法读取的文件会被跳过，运行使用默认值继续。Volant 会先打印一条警告，这一点 Ansible 不会做：你写的文件进程却打不开，值得提示一行，而警告不会改变退出码。
 

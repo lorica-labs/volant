@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use super::paths::{expand_home, path_list};
 use super::settings::{
-    boolean, cache_plugin, callback_flag, forks, gathering, host_named_dest_dirs, host_named_paths,
-    integer, runtime_mode, shadow_coverage, shadow_runs, switch, timeout_secs,
+    boolean, cache_plugin, callback_flag, duplicate_key, forks, gathering, hash_merge,
+    host_named_dest_dirs, host_named_paths, integer, runtime_mode, shadow_coverage, shadow_runs,
+    switch, timeout_secs,
 };
 use super::{Config, tag_list};
 
@@ -161,7 +162,7 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
                 }
                 "shadow_runs" => config.shadow_runs = shadow_runs(value, origin)?,
                 "shadow_coverage" => config.shadow_coverage = shadow_coverage(value, origin)?,
-                "locked" => config.locked = boolean("locked", origin, value)?,
+                "locked" => config.locked = boolean("VOLANT_LOCKED", origin, value)?,
                 "wsl_distro" => {
                     config.wsl_distro = Some(value.trim().to_string()).filter(|d| !d.is_empty());
                 }
@@ -294,14 +295,14 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             "private_role_vars" => {
                 crate::roles::set_private_role_vars(callback_flag(value));
             }
-            "hash_behaviour" => crate::vars::set_hash_merge(value.trim() == "merge"),
+            "hash_behaviour" => crate::vars::set_hash_merge(hash_merge(value, origin)?),
             "force_handlers" => {
                 config.force_handlers = callback_flag(value);
             }
             "localhost_warning" => {
                 config.localhost_warning = boolean("LOCALHOST_WARNING", origin, value.trim())?;
             }
-            "duplicate_dict_key" => config.duplicate_dict_key = Some(value.trim().to_string()),
+            "duplicate_dict_key" => config.duplicate_dict_key = duplicate_key(value, origin)?,
             "facts_modules" => config.facts_modules = tag_list(value.trim()),
             "module_strict_utf8_response" => {
                 STRICT_UTF8.store(callback_flag(value), std::sync::atomic::Ordering::Relaxed);

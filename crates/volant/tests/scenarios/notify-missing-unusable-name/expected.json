@@ -1,0 +1,12 @@
+[
+  {
+    "code": 1,
+    "stderr": "[WARNING]: Handler 'handler {{ nope }}' is unusable because it has no listen topics and the name could not be templated (host-specific variables are not supported in handler names). The error: 'nope' is undefined\n[ERROR]: The requested handler 'missing' was not found in either the main handlers list nor in the listening handlers list\n",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [debug] *******************************************************************\n"
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [debug] *******************************************************************\nchanged: [h1] => {\n    \"msg\": \"notify\"\n}\n\nRUNNING HANDLER [first] ********************************************************\nok: [h1] => {\n    \"msg\": \"first\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  }
+]

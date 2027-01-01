@@ -1,0 +1,3 @@
+# `service` and `package` take the `module_defaults` of the module the host selects, under the task's own arguments and the defaults of `service` itself.
+needs: [ansible-core, systemd]
+args: [-i, inv.ini, play.yml]

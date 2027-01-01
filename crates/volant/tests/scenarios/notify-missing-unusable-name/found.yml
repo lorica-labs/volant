@@ -1,0 +1,11 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: msg=notify
+      changed_when: true
+      notify: first
+  handlers:
+    - name: first
+      debug: msg=first
+    - name: "handler {{ nope }}"
+      debug: msg=ran

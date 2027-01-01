@@ -122,7 +122,7 @@ pub(super) async fn report_task(
     dump: Dump,
     rescuable: bool,
     delegate: Option<&str>,
-    hold: Hold<'_>,
+    mut hold: Hold<'_>,
 ) -> Option<TaskResult> {
     // Measured on ansible-core 2.19.12: a task delegated to its own host shows no arrow,
     // `changed: [h1]` under `delegate_to: h1`, as the default callback's `host_label` compares the
@@ -195,23 +195,13 @@ pub(super) async fn report_task(
         }
         _ => None,
     };
-    // `-vv` only, and the caller passes nothing below it. Measured on ansible-core 2.19.12: a
-    // loop's lines come after its items, a single result's before its line.
-    let say_saved = || async {
-        for name in hold.saved {
-            let _ = tx
-                .send(Event::Display {
-                    host: host.to_string(),
-                    index,
-                    line: format!("Notification for handler {name} has been saved."),
-                    shade: crate::executor::coordinator::Shade::Plain,
-                    banner: true,
-                })
-                .await;
-        }
-    };
+    // Measured on ansible-core 2.19.12: a loop's lines about what it notified come after its
+    // items, a single result's before its line.
+    let mut notices = std::mem::take(&mut hold.notices);
     if !is_loop {
-        say_saved().await;
+        for line in notices.drain(..) {
+            let _ = tx.send(line).await;
+        }
     }
     let written = task.register.projections().iter();
     let reserved: Vec<String> = written
@@ -342,8 +332,8 @@ pub(super) async fn report_task(
             })
             .await;
     }
-    if is_loop {
-        say_saved().await;
+    for line in notices {
+        let _ = tx.send(line).await;
     }
     let mut failure = first_failure.map(|r| without_error(&r));
     if is_loop {
@@ -385,7 +375,7 @@ pub(super) async fn report_task(
                 censored: whole_hidden,
                 delegate: delegate.map(str::to_string),
                 error,
-                task_origin: None,
+                task_origin: task.origin.clone(),
             })
             .await;
     }

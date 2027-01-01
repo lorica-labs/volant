@@ -21,6 +21,8 @@ Volant skips `./ansible.cfg` when the working directory is writable by other use
 
 For each setting, the environment variable beats the file, and the command-line option beats both. Keys Volant does not use are ignored, as Ansible ignores the ones it does not use.
 
+A variable that is set but empty is not ignored, as in Ansible: a number takes its default even when the file gives another, a switch is off, and a setting with a fixed list of words, such as `gathering`, is refused with exit 5. `ANSIBLE_HOST_KEY_CHECKING` is the exception: Ansible turns the check off when it is empty, while Volant keeps the value from the file or the default.
+
 A file that exists but cannot be read is skipped, and the run continues with the defaults. Volant prints a warning first, which Ansible does not: a file you wrote that the process cannot open deserves a line, and a warning does not change the exit code.
 
 ### On Windows

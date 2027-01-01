@@ -1,0 +1,11 @@
+# A role's vars or defaults file that no vault secret opens ends the run with exit 1, its reason at the file.
+runs:
+  - args: [-i, inv.ini, --vault-password-file, pw, r.yml]
+  - args: [-i, inv.ini, r.yml]
+  - args: [-i, inv.ini, --vault-password-file, pw, d.yml]
+  - args: [-i, inv.ini, --vault-password-file, pw, import.yml]
+  - args: [-i, inv.ini, --vault-password-file, pw, include.yml]
+stderr: true
+# The reference's own Python warns on stderr about its dependencies.
+env: {PYTHONWARNINGS: ignore}
+needs: [ansible-core]

@@ -27,9 +27,9 @@ impl Renderer {
     }
 
     /// The `task path:` line in front of a failed task's `fatal:` line, below `-vv` and when
-    /// `show_task_path_on_failure` is on. Measured on ansible-core 2.19.12: it follows the
+    /// `show_task_path_on_failure` is on. Measured on ansible-core 2.22.1: it follows the
     /// `[ERROR]` block, and a loop item's `failed:` line, an unreachable host and a task that no
-    /// file holds get none.
+    /// file holds get none. A loop has it above its `One or more items failed` line.
     pub fn failure_path(&mut self, origin: Option<&crate::playbook::Origin>) {
         if self.path_on_failure
             && self.minimal.is_none()

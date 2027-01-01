@@ -425,9 +425,19 @@ pub(super) async fn debugging(
         session.args = args;
     }
     session.ran.clone_from(&session.args);
+    // The task keeps what an earlier prompt of this host changed, until `u` puts it back.
+    let key = (host.to_string(), index);
+    let earlier = plan.kept.edits.lock().expect("edits lock").remove(&key);
+    if let Some(edits) = earlier {
+        edits.apply(&mut session.args);
+    }
     loop {
         let answer =
             debugger::ask(&mut session, out, &options.abort, &mut options.stop.clone()).await;
+        if let debugger::Answer::Redo(Some(edits)) = &answer {
+            let mut kept = plan.kept.edits.lock().expect("edits lock");
+            kept.insert(key.clone(), edits.clone());
+        }
         if waits || !matches!(answer, debugger::Answer::Redo(_)) {
             return answer;
         }

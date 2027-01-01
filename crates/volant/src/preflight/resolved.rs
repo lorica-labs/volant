@@ -282,7 +282,10 @@ pub(crate) fn check_built(
 ) -> anyhow::Result<()> {
     for task in set_aside(expanded).filter(|task| action_plugins::kind(&task.module).is_none()) {
         let (name, module) = (&task.name, &task.module);
-        if !union.is_some_and(|u| u.modules.contains_key(crate::python::payload_key(module))) {
+        // One ansible-core could not build is the task's own failure when it runs.
+        if !union.is_some_and(|u| u.modules.contains_key(crate::python::payload_key(module)))
+            && crate::python::unbuilt(module).is_none()
+        {
             match crate::python::missing(module) {
                 // Failed by the task when it runs (`argspec::refusal`).
                 Some(_) if resolved_at_run(task) => continue,

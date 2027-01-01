@@ -49,7 +49,7 @@ impl Lazy {
             let earlier = ctx.failed.load(std::sync::atomic::Ordering::Relaxed);
             let value = self.get_value(&key).unwrap_or_default();
             let failed = !earlier && ctx.failed.load(std::sync::atomic::Ordering::Relaxed);
-            let forgiven = failed && {
+            let forgiven = failed && !super::held::is_vault(&value) && {
                 let mut failure = ctx.failure.lock().expect("template failure");
                 let vault = failure
                     .as_ref()

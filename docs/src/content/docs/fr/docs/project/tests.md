@@ -1,5 +1,5 @@
 ---
-sourceHash: f029cd15cfb7
+sourceHash: ce8f530bd098
 title: Tests
 description: Comment Volant est vérifié par rapport à ansible-core, les types de réponse enregistrée, et comment ajouter un scénario.
 ---
@@ -76,9 +76,9 @@ Pour vérifier les omissions, donnez à `VOLANT_WSL_DISTRO` un nom qu'aucune dis
 
 ## Les cibles d'intégration d'ansible-core
 
-`just integration-targets` exécute les cibles d'intégration d'ansible-core, prises dans ses sources au tag de l'ansible-core de référence, sous ansible-core et sous Volant. Ce sont des playbooks remplis d'`assert` qui vérifient le comportement d'ansible-core lui-même : une cible qui passe sous ansible-core et échoue sous Volant est une différence, même sans sortie à comparer. Chaque cible s'exécute comme `ansible-test integration` l'exécute : une cible de rôle comme un play sur `testhost` avec `ansible_connection=local`, une cible de script comme son `runme.sh`, avec les noms de commande `ansible-*` de Volant en tête du `PATH`. Les cibles qui modifient la machine (`destructive`, `needs/root`) et toutes les cibles de script s'exécutent chacune dans un conteneur jetable, en root. Les cibles qui demandent ssh, un serveur HTTP de test, un conteneur privilégié, un cloud, Windows ou un équipement réseau sont ignorées. La recette affiche une ligne par cible et garde le journal de chaque exécution sous `target/integration/work/`.
+`just integration-targets` exécute les cibles d'intégration d'ansible-core, prises dans ses sources au tag de l'ansible-core de référence, sous ansible-core et sous Volant. Ce sont des playbooks remplis d'`assert` qui vérifient le comportement d'ansible-core lui-même : une cible qui passe sous ansible-core et échoue sous Volant est une différence, même sans sortie à comparer. Chaque cible s'exécute comme `ansible-test integration` l'exécute : une cible de rôle comme un play sur `testhost` avec `ansible_connection=local`, une cible de script comme son `runme.sh`, avec les noms de commande `ansible-*` de Volant en tête du `PATH`. Chaque exécution a son propre conteneur jetable, en root et avec systemd, à partir de l'image qu'utilise `ansible-test`. Les cibles qui demandent ssh, un serveur HTTP de test, un conteneur privilégié, un cloud, Windows ou un équipement réseau sont ignorées, de même que celles qui testent `ansible-test` lui-même. La recette affiche une ligne par cible et garde le journal de chaque exécution sous `target/integration/work/`.
 
-`crates/volant/tests/parity/integration_targets_known.txt` liste chaque cible qui diffère avec le ticket qui la suit. La recette échoue sur toute autre cible qui diffère, et sur une cible listée qui passe désormais, pour que la liste reste à jour. `--only <cible>...` exécute certaines cibles, `--no-container` saute celles qui demandent un conteneur, et `--jobs` fixe combien s'exécutent à la fois. Le workflow `Integration targets` la lance chaque semaine.
+`crates/volant/tests/parity/integration_targets_known.txt` liste chaque cible qui diffère avec le ticket qui la suit. La recette échoue sur toute autre cible qui diffère, et sur une cible listée qui passe désormais, pour que la liste reste à jour. `--only <cible>...` exécute certaines cibles et `--jobs` fixe combien s'exécutent à la fois. Le workflow `Integration targets` la lance chaque semaine.
 
 ## Les lancer
 

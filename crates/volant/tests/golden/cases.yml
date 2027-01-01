@@ -550,7 +550,7 @@
 - {bridge: true, needs: [fqdn], template: "{{ '-bad-' is community.general.fqdn_valid }}"}
 - {bridge: true, needs: [petname], template: "{{ lookup('community.general.random_pet', words=2, prefix='x', separator='-') is match('^x-[a-z]+-[a-z]+$') }}"}
 - {bridge: true, needs: [petname], template: "{{ lookup('community.general.random_pet', words='x') }}"}
-- {bridge: true, needs: [xkcdpass], template: "{{ lookup('community.general.random_words', numwords=2, delimiter='-') is match('^[A-Za-z]+-[A-Za-z]+$') }}"}
+- {bridge: true, needs: [xkcdpass], template: "{{ lookup('community.general.random_words', numwords=2, delimiter=' ') is match('^[A-Za-z-]+ [A-Za-z-]+$') }}"}
 - {bridge: true, needs: [xkcdpass], template: "{{ lookup('community.general.random_words', numwords='x') }}"}
 - {bridge: true, needs: [passlib], template: "{{ 'x' | password_hash('sha512', 'saltsalt') }}"}
 - {bridge: true, needs: [passlib], template: "{{ 'x' | password_hash('sha256', 'saltsalt') }}"}

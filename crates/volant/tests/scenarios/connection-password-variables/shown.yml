@@ -1,0 +1,13 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: a fact
+      set_fact: kept="{{ ansible_password }}"
+    - name: the fact read
+      debug: var=kept
+    - name: a failure
+      fail: msg="bad {{ ansible_password }}"
+      ignore_errors: true
+    - name: an item
+      debug: msg="{{ ansible_password }}"
+      loop: [a]

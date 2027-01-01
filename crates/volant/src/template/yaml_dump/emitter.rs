@@ -5,6 +5,7 @@ use minijinja::Value;
 use minijinja::value::ValueKind;
 
 use super::scalar::{analyze, is_break, is_collection, is_printable, scalar_text};
+use super::vaulted::ciphertext;
 
 mod anchors;
 use anchors::Anchors;
@@ -72,6 +73,12 @@ fn run(value: &Value, mut e: Emitter) -> String {
     e.out
 }
 
+/// Whether the representer's `best_style` counts `v`: a scalar that asks for no style, which the
+/// ciphertext of a `!vault` does.
+fn is_unstyled_scalar(v: &Value) -> bool {
+    !is_collection(v) && ciphertext(v).is_none()
+}
+
 enum Style {
     Plain,
     Single,
@@ -111,7 +118,7 @@ impl Emitter {
                 let only_scalars = || {
                     entries
                         .iter()
-                        .all(|(k, v)| !is_collection(k) && !is_collection(v))
+                        .all(|(k, v)| is_unstyled_scalar(k) && is_unstyled_scalar(v))
                 };
                 if self.flow(entries.is_empty(), only_scalars) {
                     self.flow_mapping(&entries);
@@ -121,7 +128,7 @@ impl Emitter {
             }
             ValueKind::Seq | ValueKind::Iterable => {
                 let items: Vec<Value> = v.try_iter().map(Iterator::collect).unwrap_or_default();
-                if self.flow(items.is_empty(), || !items.iter().any(is_collection)) {
+                if self.flow(items.is_empty(), || items.iter().all(is_unstyled_scalar)) {
                     self.flow_sequence(&items);
                 } else {
                     self.block_sequence(&items, mapping);
@@ -258,7 +265,9 @@ impl Emitter {
     }
 
     fn scalar(&mut self, v: &Value, simple_key: bool) {
-        if let Some(style) = self.style {
+        if let Some(cipher) = ciphertext(v) {
+            self.vault(cipher, simple_key);
+        } else if let Some(style) = self.style {
             self.styled_scalar(v, simple_key, style);
         } else if !(self.inventory && self.tagged_scalar(v, simple_key)) {
             self.scalar_text(v, simple_key);

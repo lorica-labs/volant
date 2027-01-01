@@ -22,7 +22,9 @@ use crate::value::TaskResult;
 use crate::value::{Map, Value};
 
 use super::copy::{failing_with, stat, stat_of};
-use super::files::{Payload, ansible_bool, check_host_named, not_found, search_paths};
+use super::files::{
+    Payload, ansible_bool, check_host_named, not_found, open_vaulted, search_paths,
+};
 use super::{Context, Plugin, Step, Sub, lost};
 use crate::compile::Origin;
 use crate::config::HostNamedPaths;
@@ -204,16 +206,9 @@ impl Unarchive {
         if let Payload::Bytes(bytes) = &mut payload
             && decrypt
             && crate::vault::is_encrypted(bytes)
+            && let Err(failed) = open_vaulted(bytes, found, "unarchive")
         {
-            match crate::vault::decrypt(bytes, &crate::vault::run_secrets()) {
-                Ok(plain) => *bytes = plain,
-                Err(err) => {
-                    return Step::Done(TaskResult::failed_with(format!(
-                        "could not read src={}: {err}",
-                        found.display()
-                    )));
-                }
-            }
+            return Step::Done(failed);
         }
         let blob = match payload.blob() {
             Ok(blob) => blob,

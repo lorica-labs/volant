@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Run ansible-core's integration targets under the reference and under Volant.
 
 Each target runs the way `ansible-test integration` runs it (`command_integration_role` and

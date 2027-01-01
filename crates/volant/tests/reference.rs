@@ -438,6 +438,14 @@ fn normalise(stdout: &str, unordered: &[regex::Regex]) -> String {
     // Whole seconds waited, as `wait_for_connection` counts them: a slow machine adds one.
     let waited = regex::Regex::new(r#""elapsed": [0-9]+"#).expect("the pattern compiles");
     let stdout = waited.replace_all(&stdout, r#""elapsed": <time>"#);
+    // The words a boolean refusal lists are a Python set's, in another order every run.
+    let booleans =
+        regex::Regex::new(r#"(Valid booleans include: )([^\n"]+)"#).expect("the pattern compiles");
+    let stdout = booleans.replace_all(&stdout, |found: &regex::Captures<'_>| {
+        let mut words: Vec<&str> = found[2].split(", ").collect();
+        words.sort_unstable();
+        format!("{}{}", &found[1], words.join(", "))
+    });
     // The play and task ids of the `json` callback, drawn anew by every run.
     let ids = regex::Regex::new(
         r#""id": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""#,

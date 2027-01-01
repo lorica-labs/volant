@@ -1,0 +1,22 @@
+- hosts: l
+  gather_facts: false
+  tasks:
+    - pause: {echo: "yes please", seconds: 1}
+      ignore_errors: true
+    - pause: {echo: 5, seconds: 1}
+      ignore_errors: true
+    - pause: {echo: [a, true], seconds: 1}
+      ignore_errors: true
+    - pause: {echo: {a: 1}, seconds: 1}
+      ignore_errors: true
+    - pause: {echo: "", seconds: 1}
+      ignore_errors: true
+    - pause: {echo: null, seconds: 1}
+      ignore_errors: true
+    - pause: {echo: maybe, seconds: hello}
+      ignore_errors: true
+    - pause: {echo: maybe, seconds: 1, minutes: 1}
+      ignore_errors: true
+    - pause: {echo: maybe, seconds: 1, nonsense: 1}
+      ignore_errors: true
+    - pause: {echo: " Off ", seconds: 1}

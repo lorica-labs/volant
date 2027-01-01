@@ -1,0 +1,3 @@
+# A module whose module_utils import cannot be found fails its task when the task runs, so `when`, `rescue` and `ignore_errors` apply, for a `library/` module and for one that overrides a builtin.
+needs: [ansible-core]
+args: [-i, inv.ini, play.yml]

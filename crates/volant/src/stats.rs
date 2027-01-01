@@ -338,6 +338,8 @@ impl Refusal {
         {
             err
         } else if let Some(text) = placed(&err) {
+            // A load error that names its own exit code keeps it.
+            let code = err.downcast_ref::<Refusal>().map_or(code, |own| own.code);
             Refusal::plain(code, text)
         } else {
             Refusal::at(code, format!("{err:#}"))

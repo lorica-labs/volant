@@ -1,0 +1,5 @@
+- hosts: l
+  gather_facts: false
+  tasks:
+    - copy: {src: dir/, dest: "{{ playbook_dir }}/outdir/"}
+      ignore_errors: true

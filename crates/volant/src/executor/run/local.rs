@@ -93,6 +93,8 @@ async fn controller_side(
     };
     let mut warnings = Vec::new();
     let link = crate::action_plugins::LinkFacts::default();
+    // These plugins pick no module, so no `module_defaults` is looked up for one.
+    let resolved = crate::collection::Resolved::default();
     let mut plugin = start(
         kind,
         Context {
@@ -119,6 +121,7 @@ async fn controller_side(
             async_val: task.async_val,
             action: &task.module,
             module_defaults: &task.module_defaults,
+            resolved: &resolved,
         },
     );
     let mut last = None;

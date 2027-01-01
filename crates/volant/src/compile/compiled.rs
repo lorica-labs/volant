@@ -86,7 +86,7 @@ pub(crate) fn beside_or_in_role(file_dir: &Path, role_dir: Option<&Path>, name: 
 ///
 /// `names` is what each handler's `name` renders to for the host asking, one per handler in
 /// order, `None` for one that does not render: a handler name may be a template, `listen` never is.
-pub(crate) fn resolve_notify(c: &Compiled, name: &str, names: &[Option<String>]) -> Vec<usize> {
+pub(crate) fn resolve_notify(c: &Compiled, name: &str, names: &[Option<String>]) -> Resolved {
     // A list is a run of handlers of one role instance or of the play.
     let mut searched: Vec<usize> = Vec::with_capacity(c.handlers.len());
     let mut end = c.handlers.len();
@@ -108,7 +108,9 @@ pub(crate) fn resolve_notify(c: &Compiled, name: &str, names: &[Option<String>])
         let own = names.get(*i).and_then(Option::as_deref);
         own.is_some_and(|own| matches(*i, own))
     };
-    let mut found: Vec<usize> = searched.iter().copied().find(named).into_iter().collect();
+    let at = searched.iter().position(named);
+    let passed = searched[..at.unwrap_or(searched.len())].to_vec();
+    let mut found: Vec<usize> = at.map(|at| searched[at]).into_iter().collect();
     let mut seen: Vec<&str> = Vec::new();
     for i in searched {
         if c.handlers[i].listen.iter().any(|l| matches(i, l)) {
@@ -126,7 +128,15 @@ pub(crate) fn resolve_notify(c: &Compiled, name: &str, names: &[Option<String>])
             }
         }
     }
-    found
+    Resolved { found, passed }
+}
+
+/// What [`resolve_notify`] found for one name.
+pub(crate) struct Resolved {
+    pub found: Vec<usize>,
+    /// The handlers the search by name went over without a match. The reference renders a name
+    /// when it gets to it, so it warns of these alone.
+    pub passed: Vec<usize>,
 }
 
 /// The steps a flush point at `at` inserts behind itself: one per handler, in definition order.
@@ -144,8 +154,23 @@ pub(crate) fn resolve_notify(c: &Compiled, name: &str, names: &[Option<String>])
 /// `include_tasks` only one host asked for is spliced in for that host alone; handler steps left
 /// unmasked behind it would be walked by every host of the batch, and each of them would run the
 /// handlers **it** had notified, at a flush it was never asked to perform.
+///
+/// Measured on ansible-core 2.22.1, a handler a flush leaves notified runs at the next one, and a
+/// play flushes after each of its three sections, the empty ones too. So where sections with
+/// nothing in them follow, and something can be left, the next flush point comes behind the
+/// handlers. Nobody else pays for it: it is a step every host has to report through.
 pub(crate) fn handler_steps(c: &Compiled, at: usize) -> Vec<Step> {
     let (block, section) = (c.steps[at].block, c.steps[at].section);
+    let next = match c.steps[at].kind {
+        StepKind::Flush { explicit, then } if then > 0 && leaves_handlers(c) => Some(Step {
+            kind: StepKind::Flush {
+                explicit,
+                then: then - 1,
+            },
+            ..(*c.steps[at]).clone()
+        }),
+        _ => None,
+    };
     c.handlers
         .iter()
         .enumerate()
@@ -165,7 +190,19 @@ pub(crate) fn handler_steps(c: &Compiled, at: usize) -> Vec<Step> {
             include_params: h.include_params.clone(),
             hosts: c.steps[at].hosts.clone(),
         })
+        .chain(next)
         .collect()
+}
+
+/// Whether a flush can end with a handler still notified: one that a handler behind it notified,
+/// itself or from the file it includes, or one in front of a handler whose failure a `rescue`
+/// took.
+fn leaves_handlers(c: &Compiled) -> bool {
+    !c.handlers.is_empty() && c.blocks.iter().any(|b| !b.rescue.is_empty())
+        || c.handlers.iter().any(|h| {
+            !h.task.notify.is_empty()
+                || volant_protocol::modules::include_module(&h.task.module).is_some()
+        })
 }
 
 /// Every `meta` action ansible-core 2.19.12 accepts. `flush_handlers` compiles into a flush point of

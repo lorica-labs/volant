@@ -191,10 +191,17 @@ impl Builder<'_> {
     /// removed would leave the handlers a selected task notified with nowhere to run.
     pub(super) fn flush_point(&mut self, mark: usize) {
         if self.steps.len() == mark {
+            // What the handlers of the flush point before this one leave still has to run here.
+            if let Some(StepKind::Flush { then, .. }) = self.steps.last_mut().map(|s| &mut s.kind) {
+                *then += 1;
+            }
             return;
         }
         self.steps.push(Step {
-            kind: StepKind::Flush { explicit: false },
+            kind: StepKind::Flush {
+                explicit: false,
+                then: 0,
+            },
             task: PlayTask::empty(),
             block: None,
             section: Section::Body,
@@ -309,7 +316,10 @@ impl Builder<'_> {
         }
         let task = self.merged(inherited, task);
         let kind = match crate::playbook::is_meta(&task) {
-            true if meta_action(&task) == FLUSH_HANDLERS => StepKind::Flush { explicit: true },
+            true if meta_action(&task) == FLUSH_HANDLERS => StepKind::Flush {
+                explicit: true,
+                then: 0,
+            },
             true => StepKind::Meta,
             // The two dynamic statements become a step of their own rather than a task: nothing
             // runs them on a host, and the arguments they carry are refused here, before the

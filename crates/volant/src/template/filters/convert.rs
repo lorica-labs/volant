@@ -125,9 +125,11 @@ pub(super) fn ternary(
     {
         return none_val;
     }
-    if truthy(&json(&value)) {
-        true_val
+    let (chosen, other) = if truthy(&json(&value)) {
+        (true_val, false_val)
     } else {
-        false_val
-    }
+        (false_val, true_val)
+    };
+    super::super::context::set_aside(&other);
+    chosen
 }

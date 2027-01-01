@@ -1,5 +1,5 @@
 ---
-sourceHash: bbf77ffd42b9
+sourceHash: 89ec3f959ede
 title: Configuración
 description: Los ajustes de ansible.cfg y las variables de entorno que lee Volant, sección por sección, con sus valores por defecto.
 ---
@@ -21,6 +21,8 @@ Volant lee el mismo `ansible.cfg` que `ansible-playbook` y se queda con el prime
 Volant omite `./ansible.cfg` cuando otros usuarios pueden escribir en el directorio de trabajo (bit de modo `o+w`), como hace `ansible-playbook`. Otro usuario local podría haber puesto allí el archivo. El sticky bit y el propietario del directorio no cambian nada. Volant imprime `[WARNING]: Ansible is being run in a world writable directory (...), ignoring it as an ansible.cfg source.` en la salida de error y continúa con el archivo siguiente. Un archivo que nombra `ANSIBLE_CONFIG` se lee sea cual sea el modo del directorio de trabajo.
 
 En cada ajuste, la variable de entorno gana al archivo y la opción de la línea de comandos gana a ambos. Las claves que Volant no usa se ignoran, como Ansible ignora las que no usa.
+
+Una variable definida pero vacía no se ignora, como en Ansible: un número toma su valor por defecto aunque el archivo dé otro, un interruptor queda desactivado, y un ajuste con una lista fija de palabras, como `gathering`, se rechaza con el código 5. La excepción es `ANSIBLE_HOST_KEY_CHECKING`: Ansible desactiva la comprobación cuando está vacía, mientras que Volant conserva el valor del archivo o el valor por defecto.
 
 Un archivo que existe pero no se puede leer se omite, y la ejecución continúa con los valores por defecto. Volant imprime antes un aviso, cosa que Ansible no hace: un archivo que escribiste y que el proceso no puede abrir merece una línea, y un aviso no cambia el código de salida.
 

@@ -2,204 +2,324 @@
 
 Each target runs the way `ansible-test integration` runs it (`command_integration_role` and
 `command_integration_script` in ansible-core 2.22): a role target as a one-play playbook on
-`testhost` with `ansible_connection=local`, a script target as its `runme.sh`, both in a fresh
-copy of `test/integration` per engine, with ansible-test's environment. Volant runs as the
-`ansible-*` program names `volant shims install` links, first on `PATH`.
+`testhost` with `ansible_connection=local`, a script target as its `runme.sh`. Each run gets a
+container of its own, from the image ansible-test uses, as root and with systemd as its init. The
+container holds a copy of ansible-core's source, so a target that writes there or changes the
+machine disturbs no other. ansible-test's environment, its `virtualenv.sh`, its constraints file and
+its test collections come from that source; its coverage and JUnit reports are left out.
 
-A target that changes the machine (`destructive`, `needs/root`) and every script target run in a
-throwaway container, one per target and engine, as root. The targets this machine cannot run
-(`needs/ssh`, `needs/httptester`, `needs/privileged`, `cloud/`, `windows`, `network`) are skipped.
-So are the targets of a deliberate difference.
+The reference is that source, run by the image's Python. Volant runs as the `ansible-*` program names
+`volant shims install` links, first on `PATH`, and its helper uses the same Python and source.
+
+`skip_reason` names the targets this does not run, and why.
 
 One line per target. The run fails on a target that passes under the reference and fails under
 Volant, unless the known file lists it with the issue that tracks it, and on a listed target that
 now passes, so the list loses it.
 
-Usage: integration_targets.py ANSIBLE_SRC WORK VOLANT KNOWN [--only NAME ...] [--jobs N]
-       [--no-container]
+VOLANT and AGENT are the two binaries, the agent as the static one Volant sends to a host.
+
+Usage: integration_targets.py ANSIBLE_SRC WORK VOLANT AGENT KNOWN
+                              [--only NAME ...] [--jobs N] [-v]
 """
 
 import argparse
 import concurrent.futures
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 
-IMAGE = "volant-integration:24.04"
+PYTHON = "3.14"
 TIMEOUT = 20 * 60
-SKIPPED = ("needs/ssh", "needs/httptester", "needs/privileged", "cloud/", "windows", "network/")
-UNRUN = ("disabled", "unsupported", "hidden", "unstable")
+ENGINES = ("reference", "volant")
+
+ROOT = "/root/ansible"
+INTEGRATION = ROOT + "/test/integration"
+# Where ansible-test puts it: `entry_points` finds the source from it.
+OUTPUT = ROOT + "/test/results/.tmp/output_dir"
+INJECTOR = ROOT + "/test/lib/ansible_test/_util/target/injector"
+SHIMS = "/opt/volant/shims"
+PYTHON_DIR = "/opt/python"
+
+# Targets that need a host this runner does not have, by alias.
+UNMET = {
+    "needs/ssh": "needs an ssh target",
+    "needs/httptester": "needs ansible-test's HTTP test server",
+    "needs/privileged": "needs a privileged container",
+    "cloud/": "needs a cloud",
+    "network/": "needs a network device",
+    "windows": "needs a Windows host",
+    "disabled": "disabled in ansible-core",
+    "unsupported": "unsupported in ansible-core",
+    "unstable": "unstable in ansible-core",
+    "hidden": "runs only as a dependency of other targets",
+}
 # Targets of a deliberate difference, listed in the compatibility page's known gaps.
 DIFFERENT = ("ansiballz_debugging", "stacktrace_dump")
-# Targets that write into the reference's own install, which every container mounts: run one at a
-# time after the rest, so that no other target imports what they leave there for a while.
-# `ansible-test-vendoring` puts a broken `packaging` in `ansible/_vendor/`, and
-# `ansible-test-sanity-import` a `demo` package there. `plugin_loader` puts a deprecated module and
-# connection in `ansible/modules/` and `ansible/plugins/connection/`, and `win_app_control` signed
-# PowerShell files in `ansible/`; both take them away again, under the other engine's run too.
-ALONE = ("ansible-test-sanity-import", "ansible-test-vendoring", "plugin_loader", "win_app_control")
+# Targets that need another image than the default one: they do nothing on its Ubuntu, or need a
+# program it does not have (`rsync` for `apt`, `ip` for `gathering_facts`, `file` for `stat`).
+IMAGES = {"apt": "ubuntu", "gathering_facts": "ubuntu", "stat": "ubuntu", "dnf": "fedora",
+          "dnf-latest": "fedora", "dnf-oldest": "fedora", "rpm_key": "fedora",
+          "yum_repository": "fedora"}
+# What a target finds on the machines of ansible-core's CI and not in a new container: a package an
+# earlier target installs, a line in `/etc/fstab`, the bus `hostnamectl` talks to and a
+# `/etc/hostname` that Docker does not mount.
+PREPARE = {
+    "dnf-oldest": "dnf install -y python3-libdnf5",
+    "hostname": "apt-get update && apt-get install -y dbus && umount /etc/hostname",
+    "mount_facts": "echo 'tmpfs /tmp tmpfs defaults 0 0' >> /etc/fstab",
+}
 
-# The host's own directories, which no container may mount.
-SYSTEM = ("/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/var")
+# Waits for the cgroup file system to be writable, which systemd needs and only a privileged
+# container can arrange, then starts the image's init.
+INIT = "until [ -w /sys/fs/cgroup/cgroup.procs ]; do sleep 0.1; done; exec /sbin/init"
+
+# What ansible-test prepares in its container: the source without its git history, a `python` that
+# runs the chosen interpreter, the services a package starts, pip outside a virtual environment, and
+# an ssh key that opens a session on the container itself.
+SETUP = """
+set -eu
+systemctl is-system-running --wait >/dev/null || true
+cp -R --preserve=mode,links,timestamps /src %(root)s
+rm -rf %(root)s/.git /usr/sbin/policy-rc.d /usr/lib/python%(version)s/EXTERNALLY-MANAGED \
+  /usr/lib64/python%(version)s/EXTERNALLY-MANAGED
+mkdir -p %(python_dir)s %(shims)s
+printf '#!/bin/sh\\nexec /usr/bin/python%(version)s "$@"\\n' > %(python_dir)s/python
+chmod 755 %(python_dir)s/python
+sed -i '1s|.*|#!/usr/bin/env python|' %(injector)s/python.py
+chmod 755 %(injector)s/python.py
+mkdir -p %(output)s
+mkdir -m 0700 -p /root/.ssh
+ssh-keygen -q -t rsa -N '' -f /root/.ssh/id_rsa
+cp /root/.ssh/id_rsa.pub /root/.ssh/authorized_keys
+for key in /etc/ssh/ssh_host_*_key.pub; do echo "localhost $(cat "$key")"; done > /root/.ssh/known_hosts
+cp %(root)s/test/lib/ansible_test/_data/ansible.cfg %(integration)s/ansible-test.cfg
+printf '%%s\\n' "$1" > %(integration)s/inventory
+if [ -x /opt/volant/volant ]; then /opt/volant/volant shims install --dir %(shims)s >/dev/null; fi
+""" % {"root": ROOT, "output": OUTPUT, "injector": INJECTOR, "version": PYTHON,
+       "python_dir": PYTHON_DIR, "integration": INTEGRATION, "shims": SHIMS}
+
+INVENTORY = ("[testgroup]\ntesthost ansible_connection=local ansible_pipelining=yes "
+             "ansible_python_interpreter=/usr/bin/python%s" % PYTHON)
 
 
-def aliases(target_dir):
+def aliases(targets, name):
     """The target's aliases, comments and blank lines left out."""
-    path = os.path.join(target_dir, "aliases")
+    path = os.path.join(targets, name, "aliases")
     if not os.path.exists(path):
         return []
     with open(path) as handle:
         return [line.split("#")[0].strip() for line in handle if line.split("#")[0].strip()]
 
 
-def kind_of(target_dir, names):
-    """`role`, `script` or None for a target this run does not run."""
-    if os.path.basename(target_dir) in DIFFERENT:
-        return None
-    if any(name in UNRUN or name.startswith(SKIPPED) for name in names):
-        return None
-    if os.path.exists(os.path.join(target_dir, "runme.sh")):
+def kind_of(targets, name):
+    """`script` or `role`, or None for a directory that is neither."""
+    if os.path.exists(os.path.join(targets, name, "runme.sh")):
         return "script"
-    if os.path.exists(os.path.join(target_dir, "tasks", "main.yml")):
+    if os.path.exists(os.path.join(targets, name, "tasks", "main.yml")):
         return "role"
     return None
 
 
-def environment(integration, output_dir, inventory, path_first, python):
-    """ansible-test's `ansible_environment` and `integration_environment`, coverage left out."""
+def skip_reason(name, names):
+    """Why this run leaves the target out, or None to run it. The rules on a target's name are
+    ansible-test's own (`IntegrationTarget`)."""
+    if name in DIFFERENT:
+        return "a deliberate difference"
+    if name == "ansible-test" or name.startswith("ansible-test-"):
+        # It runs `ansible-test`, which Volant does not replace, and which starts the ansible-core
+        # of its own source: both engines would run the same programs.
+        return "tests ansible-test itself"
+    if name.startswith("win_"):
+        return UNMET["windows"]
+    if name.startswith(("setup_", "prepare_")):
+        return UNMET["hidden"]
+    for alias, reason in UNMET.items():
+        if any(n == alias.rstrip("/") or n.startswith(alias.rstrip("/") + "/") for n in names):
+            return reason
+    return None
+
+
+def images(src):
+    """The names and references of ansible-test's images, from its own list."""
+    found = {}
+    with open(os.path.join(src, "test/lib/ansible_test/_data/completion/docker.txt")) as handle:
+        for line in handle:
+            name, *pairs = line.split()
+            values = dict(pair.split("=", 1) for pair in pairs)
+            if values.get("context", "ansible-core") == "ansible-core":
+                found[name] = values["image"]
+                if "alias" in values:
+                    found[values["alias"]] = values["image"]
+    return found
+
+
+def version(src):
+    """The version of ansible-core's source."""
+    with open(os.path.join(src, "lib/ansible/release.py")) as handle:
+        return re.search(r"^__version__ = '(.+)'$", handle.read(), re.M).group(1)
+
+
+def environment(src, name, names, kind, engine):
+    """ansible-test's `ansible_environment`, `integration_environment` and
+    `get_python_injector_env`, with the reference's programs behind Volant's own."""
+    cwd = "%s/targets/%s" % (INTEGRATION, name) if kind == "script" else INTEGRATION
+    path = [INJECTOR, PYTHON_DIR]
+    path += [SHIMS] if engine == "volant" else []
+    path += [ROOT + "/bin", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"]
     env = {
-        "HOME": os.environ.get("HOME", "/root"),
-        "LANG": "C.UTF-8",
-        "LC_ALL": "C.UTF-8",
-        "PATH": path_first + os.pathsep + os.path.dirname(python) + os.pathsep
-        + "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "LC_ALL": "en_US.UTF-8",
+        "PATH": ":".join(path),
+        "PYTHONPATH": ROOT + "/lib",
+        "PAGER": "/bin/cat",
+        "ANSIBLE_CONFIG": INTEGRATION + "/ansible-test.cfg",
+        "ANSIBLE_DEPRECATION_WARNINGS": "false",
+        "ANSIBLE_DEVEL_WARNING": "false",
         "ANSIBLE_FORCE_COLOR": "false",
         "ANSIBLE_FORCE_HANDLERS": "true",
+        "ANSIBLE_HOST_KEY_CHECKING": "false",
         "ANSIBLE_HOST_PATTERN_MISMATCH": "error",
         "ANSIBLE_INVENTORY": "/dev/null",
-        "ANSIBLE_DEPRECATION_WARNINGS": "false",
-        "ANSIBLE_HOST_KEY_CHECKING": "false",
-        "ANSIBLE_RETRY_FILES_ENABLED": "false",
-        "ANSIBLE_CONFIG": os.path.join(integration, "ansible-test.cfg"),
+        "ANSIBLE_INVENTORY_PLUGIN_EXTS": ".yaml, .yml, .json, .winrm, .networking",
         "ANSIBLE_LIBRARY": "/dev/null",
-        "ANSIBLE_DEVEL_WARNING": "false",
+        "ANSIBLE_PLAYBOOK_DIR": cwd,
         "ANSIBLE_PYTHON_INTERPRETER": "/set/ansible_python_interpreter/in/inventory",
-        "PAGER": "/bin/cat",
-        "ANSIBLE_TEST_ANSIBLE_VERSION": "2.22",
-        "OUTPUT_DIR": output_dir,
-        "INVENTORY_PATH": inventory,
-        "ANSIBLE_PLAYBOOK_DIR": integration,
-        "ANSIBLE_ROLES_PATH": os.path.join(integration, "targets"),
+        "ANSIBLE_PYTHON_MODULE_RLIMIT_NOFILE": "1024",
+        "ANSIBLE_RETRY_FILES_ENABLED": "false",
+        "ANSIBLE_TEST_ANSIBLE_LIB_ROOT": ROOT + "/lib/ansible",
+        "ANSIBLE_TEST_ANSIBLE_VERSION": version(src),
+        "ANSIBLE_TEST_CI": "",
+        "ANSIBLE_TEST_COVERAGE": "",
+        "ANSIBLE_TEST_PYTHON_INTERPRETER": "/usr/bin/python" + PYTHON,
+        "ANSIBLE_TEST_PYTHON_VERSION": PYTHON,
+        "ANSIBLE_WORKER_SHUTDOWN_POLL_COUNT": "100",
+        "ANSIBLE_WORKER_SHUTDOWN_POLL_DELAY": "0.1",
+        "INVENTORY_PATH": INTEGRATION + "/inventory",
+        "JUNIT_OUTPUT_DIR": ROOT + "/test/results/junit",
+        "JUNIT_REPLACE_OUT_OF_TREE_PATH": "out-of-tree:",
+        "JUNIT_TASK_RELATIVE_PATH": ROOT,
+        "OUTPUT_DIR": OUTPUT,
     }
+    if kind == "role":
+        env["ANSIBLE_ROLES_PATH"] = INTEGRATION + "/targets"
+    if engine == "volant":
+        # By name, like the `#!/usr/bin/env python` of the reference's programs: a target that
+        # activates a virtual environment puts its own first.
+        env["VOLANT_PYTHON"] = "python"
+    roots = collection_roots(os.path.join(src, "test/integration/targets"), name)
+    if roots:
+        env["ANSIBLE_COLLECTIONS_PATH"] = ":".join(
+            "%s/targets/%s" % (INTEGRATION, root) for root in roots)
+    for alias in names:
+        if alias.startswith("env/set/"):
+            key, value = alias[len("env/set/"):].split("/", 1)
+            env[key] = value
     return env
 
 
-def remove(path):
-    """`path` and everything under it, a file an earlier run's container left as root included."""
-    try:
-        shutil.rmtree(path)
-    except PermissionError:
-        subprocess.run(["docker", "run", "--rm", "-v", "%s:/gone" % path, IMAGE, "sh", "-c",
-                        "rm -rf /gone/* /gone/.[!.]*"], check=True)
-        shutil.rmtree(path)
+def collection_roots(targets, name):
+    """The targets, among this one and those it depends on, that hold a collection of their own
+    (`get_collection_roots_needed`). A dependency is a `needs/target` or `setup` alias, or a role of
+    `meta/main.yml`."""
+    seen, queue = set(), [name]
+    while queue:
+        target = queue.pop()
+        if target in seen or not os.path.isdir(os.path.join(targets, target)):
+            continue
+        seen.add(target)
+        queue += [n.split("/", 2)[2] for n in aliases(targets, target)
+                  if n.startswith(("needs/target/", "setup/once/", "setup/always/"))]
+        meta = os.path.join(targets, target, "meta", "main.yml")
+        if os.path.exists(meta):
+            with open(meta) as handle:
+                words = handle.read().replace("role:", " ").split()
+            queue += [word.strip("'\"") for word in words]
+    return sorted(t for t in seen if os.path.isdir(os.path.join(
+        targets, t, "ansible_collections", "ansible_test", t.replace("-", "_"))))
 
 
-def prepare(src, work, engine, python):
-    """A fresh copy of `test/integration` for one engine, with its inventory and config."""
-    integration = os.path.join(work, engine, "integration")
-    if os.path.exists(os.path.join(work, engine)):
-        remove(os.path.join(work, engine))
-    shutil.copytree(os.path.join(src, "test", "integration"), integration, symlinks=True)
-    with open(os.path.join(integration, "inventory"), "w") as handle:
-        handle.write(
-            "[testgroup]\ntesthost ansible_connection=local ansible_pipelining=yes "
-            "ansible_python_interpreter=%s\n" % python
-        )
-    open(os.path.join(integration, "ansible-test.cfg"), "w").close()
-    return integration
-
-
-def commands(integration, target, names, kind, output_dir, verbose):
-    """The commands one target runs: its setup targets, then itself, each with its cwd. `verbose`
-    `-v` flags go to each, as ansible-test hands them to `runme.sh`."""
+def commands(targets, name, names, kind, verbose):
+    """The commands one target runs: its setup targets, then itself. Each is the text of a playbook
+    for a role, or None for `runme.sh`, with its directory and its command."""
     flags = ["-" + "v" * verbose] if verbose else []
-    targets = os.path.join(integration, "targets")
     setups = [n.split("/", 2)[2] for n in names if n.startswith(("setup/once/", "setup/always/"))]
-    out = []
-    for name in setups + [target]:
-        if name != target or kind == "role":
-            setup_names = aliases(os.path.join(targets, name))
-            facts = "gather_facts/no" not in setup_names
-            play = [{"hosts": "testhost", "gather_facts": facts, "vars": {"output_dir": output_dir},
-                     "roles": [name]}]
-            playbook = os.path.join(integration, "%s--%s-play.json" % (target, name))
-            text = json.dumps(play, indent=4, sort_keys=True)
-            with open(playbook, "w") as handle:
-                handle.write(text)
-            out.append((["ansible-playbook", playbook, "-i", "inventory"] + flags, integration))
-        else:
-            out.append((["./runme.sh"] + flags, os.path.join(targets, target)))
-    return out
+    for target in setups + [name]:
+        if kind_of(targets, target) == "script":
+            yield None, "%s/targets/%s" % (INTEGRATION, target), ["./runme.sh"] + flags
+            continue
+        play = {"hosts": "testhost", "gather_facts": "gather_facts/no" not in aliases(targets, target),
+                "vars": {"output_dir": OUTPUT}, "roles": [target]}
+        playbook = "%s-play.yml" % target
+        yield (json.dumps([play], indent=4, sort_keys=True), INTEGRATION,
+               ["ansible-playbook", playbook, "-i", "inventory"] + flags)
 
 
-def run_one(src, work, engine, bins, python, target, kind, names, container, verbose):
-    """Pass, fail or timeout for one target under one engine, with the log beside it."""
-    integration = os.path.join(work, engine, "integration")
-    output_dir = os.path.join(work, engine, "output", target)
-    shutil.rmtree(output_dir, ignore_errors=True)
-    os.makedirs(output_dir)
-    env = environment(integration, output_dir, os.path.join(integration, "inventory"), bins, python)
+def start(container, name, image, src, binaries, engine, names, log):
+    """Start the container and prepare it. The options are those of ansible-test's
+    `get_docker_init_config`."""
+    options = ["--cgroupns", "private", "--tmpfs", "/tmp:exec", "--tmpfs", "/run:exec",
+               "--tmpfs", "/run/lock", "-v", os.path.realpath(src) + ":/src:ro"]
+    if "skip/docker" in names:
+        # ansible-core runs these in virtual machines: they mount file systems, change the host
+        # name or load firewall rules.
+        options += ["--cap-add", "SYS_ADMIN", "--cap-add", "NET_ADMIN",
+                    "--security-opt", "apparmor=unconfined"]
     if engine == "volant":
-        env["VOLANT_PYTHON"] = python
-    log = os.path.join(work, engine, "logs", target + ".log")
-    os.makedirs(os.path.dirname(log), exist_ok=True)
-    status = "pass"
-    with open(log, "w") as handle:
-        for cmd, cwd in commands(integration, target, names, kind, output_dir, verbose):
-            if container:
-                cmd = docker(cmd, cwd, env, work, bins, python, target, engine)
-            try:
-                done = subprocess.run(cmd, cwd=cwd, env=None if container else env, stdout=handle,
+        # Twice the agent: under one name for the host Volant runs on, under the other for a host it
+        # is sent to.
+        volant, agent = map(os.path.realpath, binaries)
+        for path, program in ((volant, "volant"), (agent, "volant-agent"),
+                              (agent, os.path.basename(agent))):
+            options += ["-v", "%s:/opt/volant/%s:ro" % (path, program)]
+
+    def docker(*args):
+        return subprocess.run(["docker", *args], check=True, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=log, timeout=120, text=True).stdout.strip()
+
+    docker("run", "-d", "--name", container, *options, image, "sh", "-c", INIT)
+    pid = docker("inspect", "--format", "{{.State.Pid}}", container)
+    docker("run", "--rm", "--pid", "host", "--privileged", image, "nsenter", "-t", pid, "-m", "-p",
+           "mount", "-o", "remount,rw", "/sys/fs/cgroup/")
+    docker("exec", container, "sh", "-c", SETUP, "sh", INVENTORY)
+    if name in PREPARE:
+        docker("exec", container, "sh", "-c", PREPARE[name])
+
+
+def run_one(src, work, engine, binaries, name, names, kind, image, verbose, keep):
+    """Pass, fail or timeout for one target under one engine, with the log beside it."""
+    targets = os.path.join(src, "test/integration/targets")
+    container = "volant-it-%s-%s-%d" % (engine, name, os.getpid())
+    env = [arg for key, value in environment(src, name, names, kind, engine).items()
+           for arg in ("-e", "%s=%s" % (key, value))]
+    with open(os.path.join(work, engine, "logs", name + ".log"), "w") as log:
+        try:
+            start(container, name, image, src, binaries, engine, names, log)
+            for playbook, cwd, cmd in commands(targets, name, names, kind, verbose):
+                prepare = "rm -rf %s && mkdir %s" % (OUTPUT, OUTPUT)
+                if playbook:
+                    prepare += " && cat > %s/%s" % (INTEGRATION, cmd[1])
+                subprocess.run(["docker", "exec", "-i", container, "sh", "-c", prepare], check=True,
+                               input=playbook or "", stdout=log, stderr=log, text=True, timeout=120)
+                done = subprocess.run(["docker", "exec", "-w", cwd, *env, container, *cmd],
+                                      stdin=subprocess.DEVNULL, stdout=log,
                                       stderr=subprocess.STDOUT, timeout=TIMEOUT)
-            except subprocess.TimeoutExpired:
-                status = "timeout"
-                break
-            if done.returncode != 0:
-                status = "fail"
-                break
-    return status
-
-
-def docker(cmd, cwd, env, work, bins, python, target, engine):
-    """`cmd` in a throwaway container, as root, with the work tree, the engine and the reference's
-    interpreter mounted at their own paths."""
-    mounts = {os.path.realpath(work), os.path.dirname(os.path.dirname(python))}
-    mounts.update(os.path.dirname(os.path.realpath(os.path.join(bins, b))) for b in os.listdir(bins))
-    real = os.path.realpath(python)
-    mounts.add(os.path.dirname(os.path.dirname(real)))
-    for extra in os.environ.get("VOLANT_INTEGRATION_MOUNTS", "").split(os.pathsep):
-        if extra:
-            mounts.add(extra)
-    # A system directory of the host would hide the image's own and be shared by the containers
-    # that run at the same time, which a target that removes a package then breaks for the others.
-    shared = [m for m in mounts if m == "/" or any(m == d or m.startswith(d + "/") for d in SYSTEM)]
-    if shared:
-        raise SystemExit("would mount the host's %s into the containers: run the reference from a "
-                         "Python outside it (`uv tool install --managed-python`)" % ", ".join(sorted(shared)))
-    out = ["docker", "run", "--rm", "--name", "volant-it-%s-%s-%d" % (engine, target, os.getpid()),
-           "-w", cwd]
-    for mount in sorted(mounts):
-        out += ["-v", "%s:%s" % (mount, mount)]
-    for key, value in env.items():
-        if key != "HOME":
-            out += ["-e", "%s=%s" % (key, value)]
-    # What the target wrote as root goes back to the user running this, so the next run can remove
-    # it: the target's own directory, or the whole copy for a role, and its output directory.
-    owner = "%d:%d" % (os.getuid(), os.getgid())
-    give_back = '"$@"; rc=$?; chown -R %s "$PWD" "$OUTPUT_DIR"; exit $rc' % owner
-    return out + [IMAGE, "sh", "-c", give_back, "sh"] + cmd
+                if done.returncode != 0:
+                    return "fail"
+            return "pass"
+        except subprocess.TimeoutExpired:
+            return "timeout"
+        except subprocess.CalledProcessError as error:
+            log.write("the container did not start: %s\n" % error)
+            return "broken"
+        finally:
+            if keep:
+                subprocess.run(["docker", "cp", "%s:%s" % (container, OUTPUT),
+                                os.path.join(work, engine, "output", name)], stdout=log, stderr=log)
+            subprocess.run(["docker", "rm", "-f", container], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
 
 
 def main():
@@ -207,74 +327,57 @@ def main():
     parser.add_argument("src")
     parser.add_argument("work")
     parser.add_argument("volant")
+    parser.add_argument("agent")
     parser.add_argument("known")
     parser.add_argument("--only", nargs="*", default=[])
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
-    parser.add_argument("--no-container", action="store_true")
     parser.add_argument("-v", "--verbose", action="count", default=0)
     args = parser.parse_args()
 
-    python = sys.executable
-    reference = os.path.dirname(python)
-    work = os.path.realpath(args.work)
-    # `volant shims install` keeps a link already there, which an earlier run may have pointed at
-    # another build.
-    shims = os.path.join(work, "shims")
-    shutil.rmtree(shims, ignore_errors=True)
-    os.makedirs(shims)
-    subprocess.run([args.volant, "shims", "install", "--dir", shims], check=True,
-                   stdout=subprocess.DEVNULL)
-    engines = {"reference": reference, "volant": shims}
-    for engine in engines:
-        prepare(args.src, work, engine, python)
+    shutil.rmtree(args.work, ignore_errors=True)
+    for engine in ENGINES:
+        os.makedirs(os.path.join(args.work, engine, "logs"))
+        os.makedirs(os.path.join(args.work, engine, "output"))
 
-    targets_dir = os.path.join(args.src, "test", "integration", "targets")
-    plan = []
-    for target in sorted(os.listdir(targets_dir)):
-        if args.only and target not in args.only:
+    targets = os.path.join(args.src, "test/integration/targets")
+    known_images = images(args.src)
+    plan, skipped = [], {}
+    for name in sorted(os.listdir(targets)):
+        if args.only and name not in args.only or kind_of(targets, name) is None:
             continue
-        names = aliases(os.path.join(targets_dir, target))
-        kind = kind_of(os.path.join(targets_dir, target), names)
-        if kind is None:
+        names = aliases(targets, name)
+        reason = skip_reason(name, names)
+        if reason:
+            skipped.setdefault(reason, []).append(name)
             continue
-        container = kind == "script" or "destructive" in names or "needs/root" in names
-        if container and args.no_container:
-            continue
-        plan.append((target, kind, names, container))
+        image = known_images[IMAGES.get(name, "default")]
+        plan.append((name, names, kind_of(targets, name), image))
 
     known = {}
-    if os.path.exists(args.known):
-        with open(args.known) as handle:
-            for line in handle:
-                line = line.split("#", 1)
-                name = line[0].strip()
-                if name:
-                    known[name] = line[1].strip() if len(line) > 1 else ""
+    with open(args.known) as handle:
+        for line in handle:
+            name, _, issue = line.partition("#")
+            if name.strip():
+                known[name.strip()] = issue.strip()
 
-    runs = [(target, kind, names, container, engine, bins)
-            for target, kind, names, container in plan
-            for engine, bins in engines.items()]
+    # Pulled once, before the containers that use them start side by side.
+    for image in sorted({image for *_, image in plan}):
+        subprocess.run(["docker", "pull", "-q", image], check=True)
+
     results = {}
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         futures = {
-            pool.submit(run_one, args.src, work, engine, bins, python, target, kind, names, container,
-                        args.verbose):
-            (target, engine)
-            for target, kind, names, container, engine, bins in runs
-            if target not in ALONE
+            pool.submit(run_one, args.src, args.work, engine, (args.volant, args.agent), name,
+                        names, kind, image, args.verbose, bool(args.only)): (name, engine)
+            for name, names, kind, image in plan for engine in ENGINES
         }
         for future in concurrent.futures.as_completed(futures):
-            target, engine = futures[future]
-            results.setdefault(target, {})[engine] = future.result()
-    for target, kind, names, container, engine, bins in runs:
-        if target in ALONE:
-            results.setdefault(target, {})[engine] = run_one(
-                args.src, work, engine, bins, python, target, kind, names, container, args.verbose)
+            results[futures[future]] = future.result()
 
     new, fixed, counts = [], [], {"both": 0, "differ": 0, "reference fails": 0}
-    for target, _, _, container in plan:
-        ref, vol = results[target]["reference"], results[target]["volant"]
-        where = "container" if container else "host"
+    broken = sorted({name for (name, _), result in results.items() if result == "broken"})
+    for name, *_ in plan:
+        ref, vol = results[name, "reference"], results[name, "volant"]
         if ref != "pass":
             verdict = "reference fails"
         elif vol == "pass":
@@ -283,19 +386,22 @@ def main():
             verdict = "differ"
         counts[verdict] += 1
         note = ""
-        if verdict == "differ" and target not in known:
-            new.append(target)
+        if verdict == "differ" and name not in known:
+            new.append(name)
             note = "  NEW"
         elif verdict == "differ":
-            note = "  #" + known[target]
-        elif verdict == "both" and target in known:
-            fixed.append(target)
+            note = "  #" + known[name]
+        elif verdict == "both" and name in known:
+            fixed.append(name)
             note = "  FIXED, drop it from the known file"
-        print("%-40s %-9s reference=%-7s volant=%-7s%s" % (target, where, ref, vol, note))
+        print("%-40s reference=%-7s volant=%-7s%s" % (name, ref, vol, note))
+    for reason, left_out in sorted(skipped.items()):
+        print("not run, %s: %s" % (reason, ", ".join(left_out)))
     print("%d targets: %d pass under both, %d differ, %d fail under the reference"
           % (len(plan), counts["both"], counts["differ"], counts["reference fails"]))
-    print("logs: %s/<engine>/logs/<target>.log" % work)
-    if new or fixed:
+    print("logs: %s/<engine>/logs/<target>.log" % args.work)
+    if new or fixed or broken:
+        print("container that did not start: %s" % (", ".join(broken) or "none"))
         print("new differences: %s" % (", ".join(new) or "none"))
         print("listed but passing: %s" % (", ".join(fixed) or "none"))
         sys.exit(1)

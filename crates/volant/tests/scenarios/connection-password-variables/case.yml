@@ -1,0 +1,7 @@
+# The password of `--connection-password-file` is `ansible_password` and `ansible_ssh_pass` in a
+# task's templates and module arguments, and no line of the run shows it.
+runs:
+  - args: [-i, inv.ini, --connection-password-file, pw, play.yml]
+  - args: [-i, inv.ini, --connection-password-file, pw, -vvv, shown.yml]
+  - args: [-i, inv.ini, without.yml]
+needs: ["ansible-core"]

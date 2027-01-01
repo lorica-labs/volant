@@ -26,7 +26,10 @@ pub(crate) enum StepKind {
     /// It is the one step whose *successors* are not known when the play is compiled: the
     /// coordinator inserts the handler steps behind it once every host has reported it, so a
     /// driver that has reported it waits before reading the list again.
-    Flush { explicit: bool },
+    ///
+    /// `then` is how many sections with nothing in them follow an implicit one before the next
+    /// that has a flush point of its own, see [`handler_steps`](super::handler_steps).
+    Flush { explicit: bool, then: u8 },
     /// One handler of [`Compiled::handlers`], spliced in behind a flush point. It runs for a host
     /// that notified it and reports nothing for a host that did not.
     Handler(usize),

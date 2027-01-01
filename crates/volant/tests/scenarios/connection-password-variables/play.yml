@@ -1,0 +1,37 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: both names
+      debug: msg="{{ ansible_password }} {{ ansible_ssh_pass }}"
+    - name: the value itself
+      debug: msg="{{ ansible_password | length }} {{ ansible_password == ansible_ssh_pass }} {{ ansible_password | hash('sha1') }}"
+    - name: a module argument
+      ping: data="{{ ansible_password }}"
+      register: out
+    - name: the registered result
+      debug: var=out
+    - name: a module gets the value
+      debug: msg="{{ out.ping | length }}"
+    - name: kept apart
+      debug: msg="{{ hostvars[inventory_hostname].ansible_password | default('U') }}"
+    - name: a diff
+      copy: content="{{ ansible_password }}" dest=./out.txt
+      diff: true
+      check_mode: true
+    - name: the task's own variable wins
+      debug: msg="{{ ansible_password }} {{ ansible_ssh_pass | length }}"
+      vars: {ansible_password: mine}
+    - name: a lookup by name
+      debug: msg="{{ lookup('vars', 'ansible_password') | length }}"
+    - name: a delegated task
+      debug: msg="{{ ansible_password | length }}"
+      delegate_to: 127.0.0.1
+    - name: a condition
+      debug: msg=ran
+      when: ansible_password | length == 12
+- hosts: localhost
+  gather_facts: false
+  vars: {ansible_ssh_pass: from-play}
+  tasks:
+    - name: the play's variable decides for both
+      debug: msg="{{ ansible_password | default('U') }} {{ ansible_ssh_pass }}"

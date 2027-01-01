@@ -35,6 +35,7 @@ pub(in crate::executor) struct PluginStart<'a> {
     /// connection and play context.
     pub(in crate::executor) link: &'a crate::action_plugins::LinkFacts,
     pub(in crate::executor) templar: &'a Templar,
+    pub(in crate::executor) resolved: &'a crate::collection::Resolved,
     pub(in crate::executor) origin: &'a crate::compile::Origin,
     pub(in crate::executor) playbook_dir: &'a std::path::Path,
     /// What the task does with a controller file a managed host named.
@@ -79,6 +80,7 @@ impl PluginStart<'_> {
             async_val: task.async_val,
             action: &task.module,
             module_defaults: &task.module_defaults,
+            resolved: self.resolved,
         }
     }
 }

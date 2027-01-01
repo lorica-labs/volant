@@ -219,7 +219,15 @@ pub(super) fn hear_section(
     plan: &PlayPlan,
     out: &mut Renderer,
 ) {
-    let implicit = |step: &Step| matches!(step.kind, StepKind::Flush { explicit: false });
+    let implicit = |step: &Step| {
+        matches!(
+            step.kind,
+            StepKind::Flush {
+                explicit: false,
+                ..
+            }
+        )
+    };
     if !out.hears_python() || !(implicit(step) || index == 0) {
         return;
     }
@@ -297,19 +305,15 @@ pub(super) fn arrived(event: Event, stats: &mut Stats) -> Event {
     event
 }
 
-/// A line a step printed as it ran. The lines under no banner are the `default` callback's own
-/// `NOTIFIED HANDLER` lines.
-fn display(line: &str, shade: Shade, banner: bool, out: &mut Renderer) {
-    if !banner {
-        out.hear_notified(line);
-        if !out.verbose_at(2) {
-            return;
-        }
-    }
-    if !banner && out.shows_every_result() {
-        return;
-    }
+/// A line a step printed as it ran.
+fn display(line: &str, shade: Shade, out: &mut Renderer) {
     match shade {
+        Shade::Notified => {
+            out.hear_notified(line);
+            if out.verbose_at(2) && !out.shows_every_result() {
+                out.display(line);
+            }
+        }
         Shade::Plain => out.display(line),
         Shade::Debug => out.debug(line),
         Shade::Verbose(level) => out.verbose(level, line),
@@ -367,14 +371,8 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
         }
         return;
     }
-    if let Event::Display {
-        line,
-        shade,
-        banner,
-        ..
-    } = &event
-    {
-        display(line, *shade, *banner, out);
+    if let Event::Display { line, shade, .. } = &event {
+        display(line, *shade, out);
         return;
     }
     if let Event::UnreachableIgnored {

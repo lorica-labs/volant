@@ -212,6 +212,11 @@ class ShippedAsItself(RuntimeError):
     copies it and its arguments file to the host and runs it there."""
 
 
+class Unbuildable(RuntimeError):
+    """A module ansible-core cannot build, such as one importing a `module_utils` that is not
+    there. The reference fails the task that runs it with this sentence, so the run goes on."""
+
+
 def shipped_as_itself(name):
     """Whether the module `name` is one `ShippedAsItself` stands for."""
     try:
@@ -271,7 +276,7 @@ def build(name):
             task_vars={"ansible_python_interpreter": "/usr/bin/python3"},
         )
     except Exception as failure:
-        raise RuntimeError("building module %r: %s" % (name, failure))
+        raise Unbuildable(str(failure))
     # Measured on ansible-core 2.19.12: a `library/a.py` that only prints its JSON runs, copied
     # with its arguments file. A documentation stub runs the same way there and says nothing.
     if built.module_style in ("non_native_want_json", "binary", "old"):
@@ -339,12 +344,16 @@ def union(modules):
     entries = {}
     owners = {}
     facts_by_module = {}
+    unbuilt = {}
     for name in modules:
         try:
             with deprecations_kept() as said:
                 raw, found = build(name)
             found["deprecations"] = said
             found["registered"] = said.registered
+        except Unbuildable as failure:
+            unbuilt[name] = str(failure)
+            continue
         except ShippedAsItself:
             raise RuntimeError(
                 "module %r at %s is a script ansible-core copies to the host as it is, which "
@@ -364,7 +373,10 @@ def union(modules):
     return {
         "zip_b64": base64.b64encode(blob).decode(),
         "modules": facts_by_module,
-        "sources": sources(time.time_ns()) if mapped else None,
+        "unbuilt": unbuilt,
+        # A run that could not build a module keeps no union: the `module_utils` it lacks is no
+        # source, so nothing would say when it appears.
+        "sources": sources(time.time_ns()) if mapped and not unbuilt else None,
         # The interpreter that built this, whatever launched it: a shim or a wrapper is
         # something else, and the controller files the union only under the one that ran.
         "interpreter": os.path.realpath(sys.executable),
@@ -710,6 +722,9 @@ def resolve_one(name):
         # Run by ansible-core's `normal` action plugin, as the reference runs every module with
         # no plugin of its own.
         return {"action_plugin": "ansible.builtin.normal", "with_module": False}
+    except Unbuildable:
+        # A module like any other here: `union` keeps why, and the task that runs it says it.
+        pass
     except RuntimeError as unbuildable:
         return {"unusable": str(unbuildable)}
     owner = module.plugin_resolved_collection

@@ -1,0 +1,8 @@
+# A flush goes over the handlers once: one that a later handler notifies, or that notifies itself,
+# runs at the next flush, which is there even when the play has no `post_tasks`. After a handler
+# that failed and a `rescue`, the next flush starts behind that handler. `-vv` names a role's
+# handler with its role.
+runs:
+  - args: [-vv, -i, inv.ini, earlier.yml]
+  - args: [-i, inv.ini, rescued.yml]
+  - args: [-i, inv.ini, forced.yml]

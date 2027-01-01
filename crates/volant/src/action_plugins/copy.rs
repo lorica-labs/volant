@@ -18,8 +18,8 @@ use std::sync::Arc;
 use volant_protocol::encoding::sha1_hex;
 
 use super::files::{
-    Payload, ansible_bool, check_host_named, local_mode, not_found, search_paths, unreadable,
-    unreadable_failure,
+    Payload, ansible_bool, check_host_named, local_mode, not_found, open_source, search_paths,
+    unreadable, unreadable_failure,
 };
 use super::{Context, Plugin, Step, Sub, lost};
 use crate::executor::as_bool_value;
@@ -88,7 +88,10 @@ pub(super) fn unwritten(ctx: &Context<'_>) -> bool {
 
 pub(super) fn start(ctx: Context<'_>) -> Box<dyn Plugin> {
     match source(&ctx) {
-        Ok(Some(of)) => copy_bytes(of),
+        Ok(Some(mut of)) => match open_source(&mut of) {
+            Ok(()) => copy_bytes(of),
+            Err(failed) => failing_with(failed),
+        },
         // Measured: with `remote_src` the module runs alone, with the task's arguments as they
         // are, and no `stat` before it.
         Ok(None) => Box::new(Then(Some(Sub::run("copy", ctx.args.clone())))),
@@ -161,15 +164,7 @@ fn source(ctx: &Context<'_>) -> Result<Option<CopyOf>, String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let mut payload = Payload::read(found).map_err(unreadable)?;
-    // A vaulted source is sent as plain text unless `decrypt: false` asks for it as it is.
-    if let Payload::Bytes(bytes) = &mut payload
-        && flag(args, "decrypt", true)
-        && crate::vault::is_encrypted(bytes)
-    {
-        *bytes = crate::vault::decrypt(bytes, &crate::vault::run_secrets())
-            .map_err(|err| format!("could not read src={}: {err}", found.display()))?;
-    }
+    let payload = Payload::read(found).map_err(unreadable)?;
     let mut args = args.clone();
     args.insert(
         "src".into(),

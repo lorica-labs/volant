@@ -291,6 +291,9 @@ pub(crate) fn to_json(value: &Value) -> Result<crate::value::Value, serde_json::
             Ok(Json::from(map))
         }
         _ => {
+            if let Some(why) = super::context::unreadable(value) {
+                return Err(serde::ser::Error::custom(why));
+            }
             if value.is_safe() {
                 super::markup::note();
             }

@@ -5,19 +5,20 @@
 //! representer is PyYAML's and the emitter is **libyaml's**. The emitter below keeps the state
 //! both share (`column`, `whitespace`, `indention`, the indent stack) and PyYAML's function
 //! names, cut down to what a document of plain data reaches: no tags and no block scalars but
-//! for the callbacks' literal blocks and the inventory's `!vault`, and anchors only in the
+//! for the callbacks' literal blocks and a `!vault` value, and anchors only in the
 //! inventory's document. Where libyaml and `emitter.py` differ, libyaml is followed: no `...` after a plain
 //! root scalar, a character outside the Basic Multilingual Plane or `\x85` is not printable (the
 //! string is double-quoted, `"\U0001F600"`, `"\N"`), a double-quoted string folds only at a
 //! space, and a key is simple up to 128 bytes, the empty one included.
 
 use minijinja::value::Kwargs;
-use minijinja::{Environment, Value};
+use minijinja::{Environment, State, Value};
 
 use super::add_filter;
 
 mod emitter;
 mod scalar;
+mod vaulted;
 
 use emitter::{dump, emit};
 
@@ -75,13 +76,15 @@ pub(crate) fn mapping(entries: impl IntoIterator<Item = (String, Value)>) -> Val
 pub fn register(env: &mut Environment<'static>) {
     // `to_yaml` keeps PyYAML's default flow style (`None`: a collection of scalars inline),
     // `to_nice_yaml` asks for block style everywhere. Both sort keys.
-    add_filter(env, "to_yaml", |v: Value, kwargs: Kwargs| {
-        dump(&v, None, kwargs, 2, None)
+    add_filter(env, "to_yaml", |state: &State, v: Value, kwargs: Kwargs| {
+        dump(state, "to_yaml", v, None, kwargs, 2, None)
     });
     add_filter(
         env,
         "to_nice_yaml",
-        |v: Value, indent: Option<usize>, kwargs: Kwargs| dump(&v, indent, kwargs, 4, Some(false)),
+        |state: &State, v: Value, indent: Option<usize>, kwargs: Kwargs| {
+            dump(state, "to_nice_yaml", v, indent, kwargs, 4, Some(false))
+        },
     );
 }
 

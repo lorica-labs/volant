@@ -1,5 +1,5 @@
 ---
-sourceHash: 946227ca345e
+sourceHash: 4d0e1e8e020c
 title: Vault
 description: Comment Volant lit les données d'Ansible Vault, d'où il tire les mots de passe, et pourquoi ils ne quittent jamais le processus du contrôleur.
 ---
@@ -27,7 +27,7 @@ Un mot de passe donné sans label, et un en-tête `1.1`, sont sous le label de `
 - Les filtres `vault` et `unvault`, les tests `vault_encrypted` et `vaulted_file`, et le lookup `unvault`.
 - Un `src` chiffré de `copy`, `template` et `script`, et une archive chiffrée d'`unarchive`. L'exécution la déchiffre dans un répertoire temporaire privé avant que le plugin ne la lise. `decrypt: false` sur `copy` ou `unarchive` garde le texte chiffré.
 
-Une valeur `!vault` qu'aucun secret n'ouvre fait échouer la tâche qui la lit, avec les trois blocs qu'ansible-core affiche. `debug: var=x` se termine avec 2, avec la cause à la ligne où la valeur est écrite. `is vault_encrypted` répond pour les variables de l'hôte courant. Comme dans ansible-core, le filtre `unvault` ouvre quand même une telle valeur avec son propre secret, et un secret qui ne l'ouvre pas échoue avec `Unable to decrypt` et la cause à la valeur.
+Une valeur `!vault` qu'aucun secret n'ouvre fait échouer la tâche qui utilise son contenu, avec les trois blocs qu'ansible-core affiche. `debug: var=x` se termine avec 2, avec la cause à la ligne où la valeur est écrite. La lire n'est pas l'utiliser : `is vault_encrypted` est vrai et `type_debug` donne `VaultExceptionMarker`, pour une variable de l'hôte courant comme pour une variable lue à travers `hostvars`. Comme dans ansible-core, le filtre `unvault` ouvre quand même une telle valeur avec son propre secret, et un secret qui ne l'ouvre pas échoue avec `Unable to decrypt` et la cause à la valeur.
 
 ## Les secrets restent sur le contrôleur
 

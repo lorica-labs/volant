@@ -1,0 +1,20 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_tasks: show.yml
+      vars: {v: "{{ inventory_hostname }}"}
+    - include_tasks: show.yml
+      vars: {v: "{{ item }}-{{ n }}"}
+      loop: [x, x]
+    - include_tasks: show.yml
+      vars: {v: "{{ item }}"}
+      loop: ["{{ n }}", same]
+    - include_tasks: {file: "{{ 'show' if n == 2 else 'other' }}.yml"}
+      vars: {v: "{{ n }}"}
+    - name: late
+      set_fact: {x: "before {{ n }}"}
+    - include_tasks: late.yml
+      vars: {v: "{{ x }}"}
+    - include_tasks: loop.yml
+      vars: {v: "p-{{ item }}"}
+      loop: [outer]

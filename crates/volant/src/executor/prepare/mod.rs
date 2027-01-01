@@ -104,6 +104,7 @@ pub(super) fn prepare(
     );
     let previous = Previous::of(task, &merged, templar);
     let mut carry = carries.then(|| Carry::new(merged.clone()));
+    let rebound = loops::built_from_rebound(task, &merged);
     let mut base = resolved(merged, templar);
     // Measured on ansible-core 2.19.12: `environment` reads the task's layers as written,
     // outermost first, whatever a variable of that name holds, and renders their templates.
@@ -244,6 +245,9 @@ pub(super) fn prepare(
                 } else {
                     vars.insert("ansible_loop".into(), Value::from(ansible_loop));
                 }
+            }
+            for (name, template) in &rebound {
+                vars.insert_tagged(name.clone(), template.clone(), rebound.tree(name).cloned());
             }
             // Variables naming the loop variable could not resolve before it was bound. One of
             // them may be built from the item, so this pass widens the set the same way.

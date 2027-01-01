@@ -265,7 +265,7 @@ pub(super) fn reads_across_hosts(task: &PlayTask) -> bool {
 /// Names are pooled over every host, role and layer: a name that reads another host anywhere is
 /// treated as reading one everywhere. That is wider than any one host's view and never narrower.
 #[derive(Debug, Clone, Default)]
-pub(in crate::executor) struct Definitions(Vec<(String, bool, BTreeSet<String>)>);
+pub(in crate::executor) struct Definitions(BTreeSet<(String, bool, BTreeSet<String>)>);
 
 impl Definitions {
     /// The `vars_files` of every host, once per file rather than once per host naming it: the
@@ -295,7 +295,7 @@ impl Definitions {
                 }
             }
             direct |= DYNAMIC_READS.iter().any(|w| named.contains(*w));
-            self.0.push((name.clone(), direct, named));
+            self.0.insert((name.clone(), direct, named));
         }
     }
 
@@ -332,6 +332,8 @@ impl Definitions {
 pub(in crate::executor) struct Marks {
     crossing: BTreeSet<String>,
     own: HashMap<*const Step, (Arc<Step>, bool)>,
+    /// The `vars:` of the include statements seen so far, which render in the tasks they bring in.
+    handed: Definitions,
 }
 
 /// Marks the steps of `c` that read what another host did, so that `is_boundary` stops the
@@ -342,7 +344,8 @@ pub(in crate::executor) struct Marks {
 /// A step reads another host when its own text names one ([`reads_across_hosts`]); when an
 /// expression of it reads a variable by a name only known at render time ([`DYNAMIC_READS`]);
 /// when it names a variable whose static definition reads another host, however deep
-/// ([`Definitions::crossing`] over `base`, the play's roles and their parameters); when it is a
+/// ([`Definitions::crossing`] over `base`, the play's roles and their parameters, and the `vars:` of
+/// the include statements); when it is a
 /// `template` whose file does any of that, or whose file cannot be read here; when it runs on
 /// another host (`delegate_to`); when it reads a controller file behind a task that can write
 /// one; from the first task that writes its facts onto the host it delegated to on; and when it
@@ -368,9 +371,12 @@ pub(in crate::executor) fn mark_boundaries(
         defs.add(&role.vars);
         defs.add(&role.params);
     }
-    // What an include handed its role's handlers as written may read another host too.
-    let handed = c.handlers.iter().filter_map(|h| h.include_params.as_ref());
-    handed.for_each(|params| defs.add(&params.written));
+    for step in &c.steps {
+        if step.include_kind().is_some() && !marks.own.contains_key(&Arc::as_ptr(step)) {
+            marks.handed.add(&step.task.vars);
+        }
+    }
+    defs.0.extend(marks.handed.0.iter().cloned());
     let crossing = defs.crossing();
     if crossing != marks.crossing {
         marks.own.clear();

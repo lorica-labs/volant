@@ -90,8 +90,7 @@ pub(crate) struct Handler {
     /// Where it was written: a role's handler resolves an `include_tasks` file, a template or a
     /// lookup's file in its role, wherever the flush that runs it stands.
     pub origin: Arc<Origin>,
-    /// What the statements that brought its role in handed down, see
-    /// [`IncludeParams::for_handlers`].
+    /// What the statements that brought its role in handed down.
     pub include_params: Option<Arc<IncludeParams>>,
     /// Whether an `import_role` written in a role brought it in. The reference reads it with that
     /// role, before an include around the two hands anything down: measured on ansible-core 2.22.1,
@@ -163,18 +162,15 @@ impl Origin {
 
 /// What an include statement hands down, with the provenance of each name beside the values.
 ///
-/// The values are rendered on the driver, against the variables of the item that asked for the
-/// include, and travel to the steps below as text. A name rendered from a managed host's output
-/// is data, and the text it holds is whatever that host wrote: without this set travelling with
-/// the values, the merged map of every step the statement brought in resolves it as if the
+/// The statement's `vars:` travel as written, and every task and handler below renders them for
+/// its own host when it runs: measured on ansible-core 2.22.1, `vars: {who: "{{ x }}"}` reads the
+/// `x` a `set_fact` between the statement and the task left. What the loop bound is a value. An
+/// item that came from a managed host's output is data, which its provenance says: without it the
+/// merged map of every step the statement brought in would resolve the item's text as if the
 /// playbook had written it.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct IncludeParams {
     pub values: crate::tags::Tagged,
-    /// The names of `values` a `vars:` gave a template, as written. A handler renders them when it
-    /// runs: measured on ansible-core 2.22.1, `vars: {who: "{{ x }}"}` reads the `x` of the flush in
-    /// the role's handler, and each host reads its own.
-    pub written: crate::tags::Tagged,
     /// Which statement of the play this is, or brought the step in: the same for the copies that
     /// two hosts got of one statement. `None` for a statement the play itself holds.
     pub place: Option<u64>,
@@ -195,22 +191,6 @@ impl IncludeParams {
             values: values.into(),
             ..Self::default()
         }
-    }
-
-    /// Hands `name` down, over what a statement further out gave it.
-    pub fn set(&mut self, name: String, value: Value, tree: Option<crate::tags::TagTree>) {
-        self.written.remove(&name);
-        self.values.insert(name, value, tree);
-    }
-
-    /// What a handler reads: the same names, those of `written` not rendered yet.
-    pub fn for_handlers(&self) -> Self {
-        let mut out = self.clone();
-        for (name, value) in &self.written {
-            let tree = self.written.tree(name).cloned();
-            out.values.insert(name.clone(), value.clone(), tree);
-        }
-        out
     }
 
     /// These parameters inside `outer`'s: what `outer` hands down, with the parent roles these

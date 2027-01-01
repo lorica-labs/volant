@@ -294,18 +294,15 @@ pub(super) fn start(
     // there is one. What the plugin reads as `task_vars` is the task's own host, and the delegate's
     // variables are in `ansible_delegated_vars`, as the reference hands them over.
     let running = ctx.running_vars.flat();
-    let mut task_vars = if ctx.delegated {
-        let mut own = ctx.item_vars.flat();
+    let mut task_vars = ctx.item_vars.flat();
+    if ctx.delegated {
         // Under the delegate's name, as `VariableManager._get_delegated_vars` files them.
         let delegate = ctx.link.delegate.clone().unwrap_or_default();
-        own.insert(
+        task_vars.insert(
             "ansible_delegated_vars".into(),
             json!({ delegate: Value::from(running.clone()) }),
         );
-        own
-    } else {
-        running.clone()
-    };
+    }
     // An interpreter setting that rendered to `omit` is not set: `_get_shebang` keeps the module's
     // own line, or discovers for Python.
     task_vars.retain(|name, value| {
@@ -337,12 +334,7 @@ pub(super) fn start(
         .as_str()
         .unwrap_or_default()
         .to_string();
-    let from = if ctx.delegated {
-        ctx.item_vars
-    } else {
-        ctx.running_vars
-    };
-    let templated = crate::python::crossing::templates_in(&mut task_vars, from);
+    let templated = crate::python::crossing::templates_in(&mut task_vars, ctx.item_vars);
     if !templated.is_empty() {
         task_vars.insert("_volant_templated".into(), json!(templated));
     }

@@ -101,11 +101,11 @@ async fn controller_side(
             link: &link,
             args: &item.args,
             args_untrusted: &item.args_untrusted,
-            running_vars: &item.vars,
+            running_vars: item.action_vars(),
             delegated: false,
             escalated: false,
             local: true,
-            item_vars: &item.vars,
+            item_vars: item.action_vars(),
             templar,
             origin: &step.origin,
             playbook_dir: std::path::Path::new("."),
@@ -378,8 +378,9 @@ fn local_result(
                 }
                 crate::vault::begin_failures();
                 crate::template::take_markup();
-                let (evaluated, read) =
-                    crate::template::watch_reads(|| templar.evaluate_tagged(var, &item.vars));
+                let (evaluated, read) = crate::template::watch_reads(|| {
+                    templar.evaluate_tagged(var, item.action_vars())
+                });
                 let markup = crate::template::take_markup();
                 if read.play_hosts() {
                     crate::playbook::deprecate_play_hosts(task.value_origins.get("var"));
@@ -390,7 +391,7 @@ fn local_result(
                 if read.vars() {
                     crate::playbook::deprecate_vars(task.value_origins.get("var"));
                 }
-                let render = |text: &str| templar.render(text, &item.vars);
+                let render = |text: &str| templar.render(text, item.action_vars());
                 let evaluated = evaluated.and_then(|(v, tree)| match crate::vault::unread(&v) {
                     Some(failed) => Err(crate::template::TemplateError(failed)),
                     None => undecryptable_in(&v, tree.as_ref(), &render).map_or(Ok((v, tree)), Err),
@@ -455,8 +456,9 @@ fn local_result(
                     }
                     Err(e) => {
                         // A list or mapping keeps its undefined items, each marked.
-                        let (shown, said) =
-                            templar.evaluate_marked(var, &item.vars).unwrap_or_else(|| {
+                        let (shown, said) = templar
+                            .evaluate_marked(var, item.action_vars())
+                            .unwrap_or_else(|| {
                                 let marker = format!("<< error 1 - {} >>", e.0);
                                 (Value::from(marker), vec![e.0.clone()])
                             });

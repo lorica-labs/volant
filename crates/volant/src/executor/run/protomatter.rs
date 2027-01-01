@@ -26,7 +26,7 @@ pub(super) fn debug(task: &PlayTask, item: &Item, templar: &Templar) -> Map<Stri
     let mut warnings = Vec::new();
     let results: Vec<Value> = expressions
         .iter()
-        .map(|expr| match templar.evaluate(expr, &item.vars) {
+        .map(|expr| match templar.evaluate(expr, item.action_vars()) {
             Ok(value) => value,
             Err(err) => {
                 let number = warnings.len() + 1;

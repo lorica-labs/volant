@@ -116,6 +116,56 @@ pub(super) fn update_vars(vars: &mut HostVars, delegate: Option<&str>, run: &Fal
     }
 }
 
+/// The names of [`SETTINGS`] an action plugin still reads: `C.COMMON_CONNECTION_VARS` without the
+/// password, which ansible-core keeps out.
+const IN_ACTION: [&str; 10] = [
+    "ansible_connection",
+    "ansible_host",
+    "ansible_module_compression",
+    "ansible_pipelining",
+    "ansible_port",
+    "ansible_private_key_file",
+    "ansible_shell_executable",
+    "ansible_shell_type",
+    "ansible_timeout",
+    "ansible_user",
+];
+
+impl super::Item {
+    /// The variables the item's action reads, which are not those its arguments and keywords were
+    /// rendered with: a file `template` renders, `debug: var`, `assert`, and the conditions on the
+    /// result. Measured on ansible-core 2.22.1, the names [`update_vars`] added are not among
+    /// them: the connection adds its own (`ConnectionBase.update_vars`), which are [`IN_ACTION`].
+    /// A name the user set stays.
+    pub(in crate::executor) fn action_vars(&self) -> &HostVars {
+        self.action_vars.get_or_init(|| for_action(&self.vars))
+    }
+}
+
+fn for_action(vars: &HostVars) -> HostVars {
+    let mut vars = vars.clone();
+    let Some(Value::Array(added)) = vars.get(crate::template::TEMPLATES_ONLY).cloned() else {
+        return vars;
+    };
+    for name in added.iter().filter_map(Value::as_str) {
+        if !IN_ACTION.contains(&name) {
+            vars.map.remove(name);
+        }
+    }
+    if vars.get("ansible_shell_type").is_none() {
+        let shell = match vars.get("ansible_connection").and_then(Value::as_str) {
+            Some("winrm") => "cmd",
+            Some("psrp") => "powershell",
+            _ => "sh",
+        };
+        vars.insert("ansible_shell_type".into(), Value::from(shell));
+        super::vars::apart_from_vars(&mut vars, "ansible_shell_type");
+        let list = crate::template::TEMPLATES_ONLY;
+        super::vars::listed_under(&mut vars, list, "ansible_shell_type");
+    }
+    vars
+}
+
 /// A setting's value when no variable sets it: the task's keyword, the command line,
 /// `ansible.cfg`, ansible-core's default. A delegate with no address of its own is reached at its
 /// name, and with no user of its own as the task's user.

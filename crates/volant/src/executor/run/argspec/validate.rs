@@ -36,9 +36,10 @@ pub(in crate::executor::run) fn validate_argument_spec(item: &Item) -> TaskResul
     };
     // `combine_vars(args_from_vars, provided_arguments)`: what the host has under a name the
     // spec knows, then the entry's own on top.
+    let vars = item.action_vars();
     let mut params: Params = spec
         .keys()
-        .filter_map(|name| Some((name.clone(), item.vars.get(name.as_str())?.clone())))
+        .filter_map(|name| Some((name.clone(), vars.get(name.as_str())?.clone())))
         .collect();
     if let Some(Value::Object(provided)) = item.args.get("provided_arguments") {
         params.extend(Map::clone(provided));

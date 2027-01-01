@@ -1,0 +1,10 @@
+# The connection names a template file, `debug: var`, `assert` and the conditions on a result read:
+# those a variable sets, and the few the connection adds, which are fewer than an argument reads.
+# The password of the command line is never one of them.
+env: {ANSIBLE_PYTHON_INTERPRETER: auto_silent}
+runs:
+  - args: [-i, plain.ini, play.yml]
+  - args: [-i, plain.ini, --connection-password-file, password, -u, cliuser, -T, "33", --private-key, /nokey, play.yml]
+  - args: [-i, plain.ini, -e, ansible_password=extraword, -e, ansible_user=extra, play.yml]
+  - args: [-i, set.ini, play.yml]
+  - args: [-i, plain.ini, vars.yml]

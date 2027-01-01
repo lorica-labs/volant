@@ -280,16 +280,6 @@ fn system_dirs(text: &str) -> String {
 /// Copies the files a case's run reads, every file of its directory but `case.yml` and
 /// `expected.json`, into `tmp`, and returns their names.
 pub fn copy_inputs(name: &str, tmp: &Path) -> Vec<String> {
-    fn copy(from: &Path, to: &Path) {
-        if from.is_dir() {
-            std::fs::create_dir_all(to).expect("a directory");
-            for entry in std::fs::read_dir(from).expect("readable").flatten() {
-                copy(&entry.path(), &to.join(entry.file_name()));
-            }
-        } else {
-            std::fs::copy(from, to).expect("copied");
-        }
-    }
     let dir = Path::new(CASES).join(name);
     let mut names: Vec<String> = std::fs::read_dir(&dir)
         .expect("readable")
@@ -299,7 +289,7 @@ pub fn copy_inputs(name: &str, tmp: &Path) -> Vec<String> {
         .collect();
     names.sort();
     for input in &names {
-        copy(&dir.join(input), &tmp.join(input));
+        copy_tree(&dir.join(input), &tmp.join(input));
     }
     names
 }

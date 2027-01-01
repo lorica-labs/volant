@@ -11,16 +11,19 @@
 #[cfg(target_os = "linux")]
 mod setup_exits;
 
+#[path = "common/unheld.rs"]
+mod unheld;
+use unheld::task;
+
 use std::io::{BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use volant_protocol::encoding::b64_decode;
 use volant_protocol::frame::{read_frame, write_frame};
 use volant_protocol::{
-    BlobEncoding, ExecPath, FromAgent, PROTOCOL_VERSION, PythonPayload, Ran, StagedFile, Task,
-    TaskResult, ToAgent,
+    BlobEncoding, ExecPath, FromAgent, PROTOCOL_VERSION, Ran, StagedFile, Task, TaskResult, ToAgent,
 };
 
 /// Through the real agent binary a native runs, hands back or is skipped as the task asks, and a
@@ -264,24 +267,6 @@ fn assert_python_ran(result: &TaskResult) {
         msg.starts_with(&format!("payload {}", "0".repeat(64))),
         "not the Python path's answer: {msg}"
     );
-}
-
-fn task(module_fqn: &str, args: Value) -> Task {
-    Task {
-        module: module_fqn.rsplit('.').next().unwrap().into(),
-        args: args.as_object().unwrap().clone(),
-        ignore_errors: true,
-        payload: Some(PythonPayload {
-            blob: "0".repeat(64),
-            module_fqn: module_fqn.into(),
-            profile: "legacy".into(),
-            rlimit_nofile: 0,
-            extensions: Map::new(),
-            secrets: Vec::new(),
-            interpreter: "/nonexistent/python3".into(),
-        }),
-        ..Task::default()
-    }
 }
 
 /// The interpreter the hand-back test runs its module under.

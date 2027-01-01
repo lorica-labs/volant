@@ -7,17 +7,20 @@
 //! native golden.
 #![cfg(target_os = "linux")]
 
+#[path = "common/unheld.rs"]
+mod unheld;
+
 use std::io::{BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use volant_protocol::frame::{read_frame, write_frame};
 use volant_protocol::{
-    BatchOutcome, BlobEncoding, ExecPath, FromAgent, PROTOCOL_VERSION, PythonPayload, Ran,
-    StagedFile, Task, TaskResult, ToAgent,
+    BatchOutcome, BlobEncoding, ExecPath, FromAgent, PROTOCOL_VERSION, Ran, StagedFile, Task,
+    TaskResult, ToAgent,
 };
 
 /// A changed `copy` moves the staged file over `dest`: the content arrives, the staged file is
@@ -162,28 +165,17 @@ fn ssh_root_replacing_a_file_keeps_its_owner() {
 /// A `copy` task as the action plugin sends it, with `src` staged from `hash`, and a payload the
 /// agent does not hold: the Python path would show as that path's own failure.
 fn copy_task(args: Value, hash: &str, timeout: Option<u64>) -> Task {
-    let mut args = args.as_object().unwrap().clone();
-    args.insert("_original_basename".into(), "file.txt".into());
-    args.insert("follow".into(), false.into());
+    let mut task = unheld::task("ansible.modules.copy", args);
+    task.args
+        .insert("_original_basename".into(), "file.txt".into());
+    task.args.insert("follow".into(), false.into());
     Task {
-        module: "copy".into(),
-        args,
-        ignore_errors: true,
         timeout,
         files: vec![StagedFile {
             arg: "src".into(),
             blob: hash.into(),
         }],
-        payload: Some(PythonPayload {
-            blob: "0".repeat(64),
-            module_fqn: "ansible.modules.copy".into(),
-            profile: "legacy".into(),
-            rlimit_nofile: 0,
-            extensions: Map::new(),
-            secrets: Vec::new(),
-            interpreter: "/usr/bin/python3".into(),
-        }),
-        ..Task::default()
+        ..task
     }
 }
 

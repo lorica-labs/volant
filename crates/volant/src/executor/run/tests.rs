@@ -2361,7 +2361,7 @@ async fn a_package_task_runs_the_module_its_manager_names() {
     assert_eq!(sent[0].len(), 1, "{:?}", sent[0]);
     assert_eq!(sent[0][0].module, "apt");
     assert_eq!(
-        Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+        own_args(&sent[0][0]),
         json!({"name": "bash"}),
         "`use` is the plugin's and never reaches the module"
     );
@@ -2398,7 +2398,7 @@ async fn a_package_task_runs_the_module_its_manager_names() {
     let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
     assert_eq!(modules, ["setup", "apt"], "{:?}", agent.sent);
     assert_eq!(
-        Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+        own_args(&sent[0][0]),
         json!({"filter": ["ansible_pkg_mgr"], "gather_subset": ["!all"]})
     );
     let result = ran.expect("the item finished");
@@ -2568,7 +2568,7 @@ async fn a_yum_task_runs_the_dnf_module() {
         let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
         assert_eq!(modules, ["dnf"], "{spelling}: {:?}", agent.sent);
         assert_eq!(
-            Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+            own_args(&sent[0][0]),
             json!({"name": "bash", "state": "present"}),
             "{spelling}"
         );
@@ -2619,13 +2619,10 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
             assert_eq!(modules, ["setup", module], "{answer}: {:?}", agent.sent);
             assert_eq!(
-                Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+                own_args(&sent[0][0]),
                 json!({"filter": ["ansible_pkg_mgr"], "gather_subset": ["!all"]})
             );
-            assert_eq!(
-                Value::from(serde_json::Value::Object(sent[1][0].args.clone())),
-                json!({"name": "bash"})
-            );
+            assert_eq!(own_args(&sent[1][0]), json!({"name": "bash"}));
             assert_eq!(
                 sent[1][0].payload.as_ref().map(|p| p.module_fqn.as_str()),
                 Some(format!("ansible.modules.{module}").as_str())
@@ -2675,9 +2672,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             .collect();
         assert_eq!(modules, ["setup", "dnf"], "{:?}", agent.sent);
         assert_eq!(
-            Value::from(serde_json::Value::Object(
-                batches_sent(&agent)[1][0].args.clone()
-            )),
+            own_args(&batches_sent(&agent)[1][0]),
             json!({"name": "bash"})
         );
         assert_eq!(
@@ -2713,10 +2708,7 @@ async fn a_dnf_task_runs_the_backend_it_names_or_fails_in_the_reference_s_words(
             let sent = batches_sent(&agent);
             assert_eq!(sent.len(), 1, "{:?}", agent.sent);
             assert_eq!(sent[0][0].module, module);
-            assert_eq!(
-                Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
-                json!({"name": "bash"})
-            );
+            assert_eq!(own_args(&sent[0][0]), json!({"name": "bash"}));
             assert_eq!(
                 Value::from(ran.expect("the item finished").0),
                 json!({"changed": false, "_volant_parsed": true})
@@ -2865,11 +2857,11 @@ async fn a_plugin_item_ends_the_way_its_module_and_link_do() {
         let modules: Vec<&str> = sent.iter().map(|b| b[0].module.as_str()).collect();
         assert_eq!(modules, ["setup", "systemd"], "{:?}", agent.sent);
         assert_eq!(
-            Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
+            own_args(&sent[0][0]),
             json!({"filter": ["ansible_service_mgr"], "gather_subset": ["!all"]})
         );
         assert_eq!(
-            Value::from(serde_json::Value::Object(sent[1][0].args.clone())),
+            own_args(&sent[1][0]),
             json!({"name": "cron", "state": "started"})
         );
         assert_eq!(
@@ -2900,10 +2892,7 @@ async fn a_plugin_item_ends_the_way_its_module_and_link_do() {
             let sent = batches_sent(&agent);
             assert_eq!(sent.len(), 1, "{:?}", agent.sent);
             assert_eq!(sent[0][0].module, module);
-            assert_eq!(
-                Value::from(serde_json::Value::Object(sent[0][0].args.clone())),
-                json!({"name": "cron"})
-            );
+            assert_eq!(own_args(&sent[0][0]), json!({"name": "cron"}));
         }
     }
     {
@@ -4829,12 +4818,9 @@ async fn a_reboot_waits_for_a_new_boot_id_or_fails_by_name() {
             ]
         );
         let first = batches_sent(links[0]);
+        assert_eq!(own_args(&first[0][0]), json!({"gather_subset": ["min"]}));
         assert_eq!(
-            Value::from(serde_json::Value::Object(first[0][0].args.clone())),
-            json!({"gather_subset": ["min"]})
-        );
-        assert_eq!(
-            Value::from(serde_json::Value::Object(first[2][0].args.clone())),
+            own_args(&first[2][0]),
             json!({"paths": ["/sbin", "/bin", "/usr/sbin", "/usr/bin", "/usr/local/sbin"],
                 "patterns": ["shutdown"], "file_type": "any"})
         );

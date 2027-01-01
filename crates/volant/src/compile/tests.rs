@@ -158,7 +158,13 @@ fn a_templated_serial_is_rendered_first() {
 /// are about is where the playbook's own steps landed. The flush points have a test of their
 /// own, `each_section_ends_with_a_flush_point_that_nothing_lists`.
 fn structural(step: &Step) -> bool {
-    matches!(step.kind, StepKind::Flush { explicit: false })
+    matches!(
+        step.kind,
+        StepKind::Flush {
+            explicit: false,
+            ..
+        }
+    )
 }
 
 fn names(c: &Compiled) -> Vec<&str> {
@@ -1082,9 +1088,9 @@ fn a_notify_takes_the_first_handler_of_that_name_and_every_listener() {
         .iter()
         .map(|h| Some(h.task.name.clone()))
         .collect();
-    assert_eq!(resolve_notify(&c, "twice", &names), [0, 2]);
-    assert_eq!(resolve_notify(&c, "listening", &names), [2]);
-    assert!(resolve_notify(&c, "nobody", &names).is_empty());
+    assert_eq!(resolve_notify(&c, "twice", &names).found, [0, 2]);
+    assert_eq!(resolve_notify(&c, "listening", &names).found, [2]);
+    assert!(resolve_notify(&c, "nobody", &names).found.is_empty());
     assert_eq!(c.steps[1].task.notify, ["h"]);
     assert_eq!(c.steps[2].task.notify, ["own"]);
 }
@@ -1251,16 +1257,17 @@ fn each_section_ends_with_a_flush_point_that_nothing_lists() {
 "#,
     );
     let kinds: Vec<StepKind> = c.steps.iter().map(|s| s.kind).collect();
+    let flush = |explicit| StepKind::Flush { explicit, then: 0 };
     assert_eq!(
         kinds,
         [
             StepKind::Task,
-            StepKind::Flush { explicit: false },
+            flush(false),
             StepKind::Task,
-            StepKind::Flush { explicit: true },
-            StepKind::Flush { explicit: false },
+            flush(true),
+            flush(false),
             StepKind::Task,
-            StepKind::Flush { explicit: false },
+            flush(false),
         ]
     );
     let listed: Vec<&str> = (0..c.steps.len())

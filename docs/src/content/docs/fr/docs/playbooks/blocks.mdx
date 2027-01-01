@@ -1,5 +1,5 @@
 ---
-sourceHash: dcaf714664d1
+sourceHash: 2d9dddb835f2
 title: Blocs et handlers
 description: Comment un échec se propage à travers les blocs, ce que font rescue et always, et quand les handlers s'exécutent.
 ---
@@ -86,7 +86,7 @@ Un point de flush dans un fichier `include_tasks` ne s'exécute que pour les hô
 
 Les handlers s'exécutent dans l'ordre où ils sont définis, pas dans l'ordre où ils ont été notifiés : ceux de la liste `roles:`, ceux du play, ceux de chaque `import_role`, puis ceux de chaque `include_role` une fois qu'il s'est exécuté, comme dans Ansible.
 
-Une tâche ne notifie que lorsqu'elle signale `changed`. Pour une boucle, c'est le résultat global qui décide : un seul élément modifié suffit. Une fois un flush exécuté, les notifications sont effacées : un handler ne s'exécute donc pas de nouveau au flush suivant, sauf si quelque chose le notifie encore.
+Une tâche ne notifie que lorsqu'elle signale `changed`. Pour une boucle, c'est le résultat global qui décide : un seul élément modifié suffit. Une fois un flush exécuté, les notifications sont effacées : un handler ne s'exécute donc pas de nouveau au flush suivant, sauf si quelque chose le notifie encore. Un handler notifié par un handler placé après lui, ou par lui-même, a déjà eu son tour dans ce flush et s'exécute au suivant.
 
 Une liste `handlers:` peut contenir un `import_tasks`, dans un play ou dans un rôle. Les handlers du fichier qu'il nomme prennent sa place, avec ses mots-clés, et sont notifiés par leur nom et par `listen`. Le fichier est cherché à côté du fichier qui contient l'instruction. Dans un rôle, il est ensuite cherché dans le `tasks/` du rôle, dans le répertoire du rôle lui-même et dans le `handlers/` du playbook. Le répertoire du playbook vient en dernier.
 
@@ -102,7 +102,7 @@ Un handler de la liste `handlers:` du play prend les mots-clés de tâche du pla
 
 ### Quand un handler échoue
 
-Un handler en échec retire l'hôte comme n'importe quelle autre tâche en échec, et il arrête les handlers qui le suivent dans le même flush. Un flush écrit dans un bloc appartient à ce bloc : un handler qui échoue là est donc attrapé par le `rescue` du bloc.
+Un handler en échec retire l'hôte comme n'importe quelle autre tâche en échec, et il arrête les handlers qui le suivent dans le même flush. Un flush écrit dans un bloc appartient à ce bloc : un handler qui échoue là est donc attrapé par le `rescue` du bloc. Les handlers qu'il a arrêtés restent notifiés et s'exécutent au flush suivant.
 
 ### force_handlers
 

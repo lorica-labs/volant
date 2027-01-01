@@ -98,7 +98,10 @@ pub(crate) fn listed(c: &Compiled, index: usize) -> bool {
         return false;
     }
     match c.steps[index].kind {
-        StepKind::Flush { explicit: false } | StepKind::Handler(_) => return false,
+        StepKind::Flush {
+            explicit: false, ..
+        }
+        | StepKind::Handler(_) => return false,
         _ => {}
     }
     ancestors(c, index).all(|(_, section)| section == Section::Body)

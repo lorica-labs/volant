@@ -85,7 +85,7 @@ A flush point inside an `include_tasks` file runs only for the hosts whose own s
 
 Handlers run in the order they are defined, not the order they were notified: those of the `roles:` list, the play's own, those of each `import_role`, then those of each `include_role` once it has run, as in Ansible.
 
-A task notifies only when it reports `changed`. For a loop, the overall result decides, so one changed item is enough. Once a flush has run, the notifications are cleared, so a handler does not run again at the next flush unless something notifies it again.
+A task notifies only when it reports `changed`. For a loop, the overall result decides, so one changed item is enough. Once a flush has run, the notifications are cleared, so a handler does not run again at the next flush unless something notifies it again. A handler that a later handler notifies, or that notifies itself, has had its turn in that flush and runs at the next one.
 
 A `handlers:` list may hold an `import_tasks`, in a play or in a role. The handlers of the file it names take its place, with its keywords, and are notified by name and by `listen`. The file is looked for beside the file that wrote the statement. In a role it is then looked for in the role's `tasks/`, in the role's own directory and in the playbook's `handlers/`. The playbook's directory comes last.
 
@@ -101,7 +101,7 @@ A handler in the play's `handlers:` list takes the play's task keywords as a tas
 
 ### When a handler fails
 
-A failing handler removes the host like any other failing task, and it stops the handlers after it in the same flush. A flush written inside a block belongs to that block, so a handler that fails there is caught by the block's `rescue`.
+A failing handler removes the host like any other failing task, and it stops the handlers after it in the same flush. A flush written inside a block belongs to that block, so a handler that fails there is caught by the block's `rescue`. The handlers it stopped stay notified and run at the next flush.
 
 ### force_handlers
 

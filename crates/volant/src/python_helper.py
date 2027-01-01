@@ -2420,6 +2420,40 @@ def event_fields(event):
     return fields
 
 
+def open_vaulted(ident, loader):
+    """`loader.get_real_file` for a run whose vault secrets stay with the controller: a vaulted
+    file is read through the decrypted copy the controller makes of it. Where the controller makes
+    none, ansible-core's own loader raises its error."""
+    from ansible.parsing.vault import VaultSecret, is_encrypted_file
+
+    own = loader.get_real_file
+
+    def get_real_file(file_path, decrypt=True):
+        if decrypt:
+            path = loader.path_dwim(file_path)
+            try:
+                with open(path, "rb") as stream:
+                    vaulted = is_encrypted_file(stream)
+            except OSError:
+                vaulted = False
+            if vaulted:
+                reply = ask(ident, "vaulted", path=path)
+                if "error" in reply:
+                    from ansible.errors import AnsibleError
+
+                    raise AnsibleError(str(reply["error"]))
+                copy = reply.get("value")
+                if isinstance(copy, str):
+                    return copy
+                if copy is False:
+                    # No secret of the run opens it: one that opens nothing makes the loader
+                    # say so in its own words.
+                    loader.set_vault_secrets([("default", VaultSecret(os.urandom(32)))])
+        return own(file_path, decrypt=decrypt)
+
+    return get_real_file
+
+
 def run_action(ident, request):
     """One task's action plugin, run as ansible-core's `TaskExecutor` runs it: the plugin
     `action_loader` finds for `name`, given the task, the play context and the stand-in
@@ -2512,6 +2546,7 @@ def run_action(ident, request):
             groups = task_vars.get("groups")
             names = groups.get("all", []) if isinstance(groups, dict) else []
             loader = DataLoader()
+            loader.get_real_file = open_vaulted(ident, loader)
             anchor = task_vars.get("playbook_dir")
             if isinstance(anchor, str) and anchor:
                 loader.set_basedir(anchor)

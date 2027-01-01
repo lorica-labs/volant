@@ -1,0 +1,17 @@
+[
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nPLAY [l] ***********************************************************************\n\nTASK [copy] ********************************************************************\nchanged: [l]\n\nTASK [copy] ********************************************************************\nok: [l]\n\nTASK [copy] ********************************************************************\nchanged: [l]\n\nTASK [command] *****************************************************************\nchanged: [l]\n\nTASK [debug] *******************************************************************\nok: [l] => {\n    \"copied.stdout_lines\": [\n        \"==> plain-out/secret <==\",\n        \"plain text\",\n        \"\",\n        \"==> plain-out/sub/deeper <==\",\n        \"plain text\",\n        \"\",\n        \"==> plain-out/plain <==\",\n        \"plain\",\n        \"\",\n        \"==> kept-out/secret <==\",\n        \"$ANSIBLE_VAULT;1.1;AES256\",\n        \"\",\n        \"==> kept-out/sub/deeper <==\",\n        \"$ANSIBLE_VAULT;1.1;AES256\"\n    ]\n}\n\nPLAY RECAP *********************************************************************\nl                          : ok=5    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 2,
+    "stderr": "",
+    "stdout": "\nPLAY [l] ***********************************************************************\n\nTASK [copy] ********************************************************************\n[ERROR]: Task failed: Decryption failed (no vault secrets were found that could decrypt).\n\nTask failed.\nOrigin: <golden-tmp>/tree.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - copy: {src: tree/, dest: \"{{ playbook_dir }}/refused-out/\"}\n        ^ column 7\n\n<<< caused by >>>\n\nDecryption failed (no vault secrets were found that could decrypt).\nOrigin: <golden-tmp>/files/tree/secret\n\nfatal: [l]: FAILED! => {\"changed\": false, \"msg\": \"Task failed: Decryption failed (no vault secrets were found that could decrypt).\"}\n\nPLAY RECAP *********************************************************************\nl                          : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+  },
+  {
+    "code": 2,
+    "stderr": "",
+    "stdout": "\nPLAY [l] ***********************************************************************\n\nTASK [copy] ********************************************************************\n[ERROR]: Task failed: A vault password or secret must be specified to decrypt <golden-tmp>/files/tree/secret\nOrigin: <golden-tmp>/tree.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - copy: {src: tree/, dest: \"{{ playbook_dir }}/refused-out/\"}\n        ^ column 7\n\nfatal: [l]: FAILED! => {\"changed\": false, \"msg\": \"Task failed: A vault password or secret must be specified to decrypt <golden-tmp>/files/tree/secret\"}\n\nPLAY RECAP *********************************************************************\nl                          : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   \n\n"
+  }
+]

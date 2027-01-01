@@ -1,0 +1,12 @@
+- hosts: l
+  gather_facts: false
+  tasks:
+    - copy: {src: tree/, dest: "{{ playbook_dir }}/plain-out/"}
+    - copy: {src: tree/, dest: "{{ playbook_dir }}/plain-out/"}
+    - copy: {src: tree/, dest: "{{ playbook_dir }}/kept-out/", decrypt: false}
+    - command:
+        cmd: head -n 1 plain-out/secret plain-out/sub/deeper plain-out/plain kept-out/secret kept-out/sub/deeper
+        chdir: "{{ playbook_dir }}"
+      register: copied
+    - debug:
+        var: copied.stdout_lines

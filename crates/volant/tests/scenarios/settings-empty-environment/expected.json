@@ -1,0 +1,5 @@
+{
+  "code": 0,
+  "stderr": "[WARNING]: The requested handler 'nobody' was not found in either the main handlers list nor in the listening handlers list\n",
+  "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"ansible_forks\": 5\n}\n\nTASK [debug] *******************************************************************\nchanged: [h1] => {\n    \"msg\": \"no handler answers\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+}

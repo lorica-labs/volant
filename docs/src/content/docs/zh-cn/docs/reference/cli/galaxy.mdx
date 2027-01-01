@@ -1,10 +1,10 @@
 ---
-sourceHash: a45b57826aea
+sourceHash: 2f1209aa3c97
 title: volant galaxy
-description: ansible-galaxy 的选项由 Volant 自己检查，其子命令正逐个改为原生实现。
+description: Volant 自己（无需 Python）执行的 ansible-galaxy 子命令，以及它拒绝执行的子命令。
 ---
 
-`volant galaxy` 接受 ansible-core 2.22.1 中 `ansible-galaxy` 的子命令和选项，为它编写的脚本和 CI 任务无需修改命令行。它正在 Volant 中重写，不再依赖 Python 运行时。目前它解析选项并完成 `ansible-galaxy` 最先做的检查，然后在子命令的原生版本完成之前拒绝执行。
+`volant galaxy` 接受 ansible-core 2.22.1 中 `ansible-galaxy` 的子命令和选项，为它编写的脚本和 CI 任务无需修改命令行。它用 Rust 编写，不需要 Python 运行时。它解析选项，完成 `ansible-galaxy` 最先做的检查，然后执行子命令。需要 Galaxy 账号的子命令会被拒绝。
 
 ```sh
 volant galaxy collection <download|init|build|publish|install|list|verify> [OPTIONS]
@@ -39,6 +39,12 @@ tar 包 URL、命名空间目录和签名在原生实现之前都会被拒绝：
 ## 创建集合
 
 `collection init <namespace>.<name> [--init-path DIR] [--collection-skeleton DIR] [-e VARS] [-f]` 在 `DIR/<namespace>/<name>` 下写入一个新集合（`DIR` 默认为 `./`），并输出 `- Collection <namespace>.<name> was created successfully`。没有 skeleton 时，它写入 ansible-core 2.22.1 的默认 skeleton：`galaxy.yml`、`README.md`、`meta/runtime.yml`、`plugins/README.md`，以及空的 `docs/` 和 `roles/` 目录。`--collection-skeleton` 或 `GALAXY_COLLECTION_SKELETON` 指定一个改为复制的 skeleton 目录。其中的 `.j2` 文件用 `--extra-vars` 渲染并去掉扩展名，`playbooks/*/templates` 和 `roles/*/templates` 下的除外。链接仍然是链接，`GALAXY_COLLECTION_SKELETON_IGNORE` 匹配的内容会被跳过。集合目录已存在时会报错，除非给出 `-f`，它会先清空该目录。消息和退出码与 `ansible-galaxy` 相同。
+
+## 创建角色
+
+`role init <name> [--init-path DIR] [--role-skeleton DIR] [--type TYPE] [-e VARS] [--offline] [-f]`（`ansible-galaxy init <name>` 也是这个意思）在 `DIR/<name>` 下写入一个新角色（`DIR` 默认为 `./`），并输出 `- Role <name> was created successfully`。没有 skeleton 时，它按 `--type` 写入 ansible-core 2.22.1 的 skeleton：`default`、`container`、`apb` 或 `network`。其他类型会失败：`[ERROR]: - the role type '<type>' has no skeleton, cannot init role (use default, container, apb or network)`。`--role-skeleton` 或 `GALAXY_ROLE_SKELETON` 指定一个用来代替它的 skeleton 目录。其中的 `.j2` 文件用 `--extra-vars` 渲染并去掉扩展名，`templates/` 下的除外。链接保持为链接，匹配 `GALAXY_ROLE_SKELETON_IGNORE` 的内容会被忽略。角色目录已存在时报错，除非给出 `-f`，它会先清空该目录。无论是否给出 `--offline`，都不会访问任何服务器。消息和退出码与 `ansible-galaxy` 一致。
+
+有一种情况不同（角色和集合都是如此）：当 skeleton 中有一个链接与某个 `.j2` 文件渲染后的名称相同时，`ansible-galaxy` 会通过该链接写入，而 Volant 会报错停止。
 
 ## 构建集合
 
@@ -93,6 +99,6 @@ tar 包 URL、命名空间目录和签名在原生实现之前都会被拒绝：
 
 ## 被拒绝的子命令
 
-尚未原生实现的子命令以 `[ERROR]: volant galaxy <subcommand> is not supported yet` 失败，退出码 1。`collection publish` 以及 `role delete`、`search`、`import`、`setup` 和 `info` 需要 Galaxy 账号或服务器的角色数据库，会一直被拒绝：`[ERROR]: volant galaxy <subcommand> is not supported`，退出码 1。
+`collection publish` 以及 `role delete`、`search`、`import`、`setup` 和 `info` 需要 Galaxy 账号或服务器的角色数据库，会被拒绝：`[ERROR]: volant galaxy <subcommand> is not supported`，退出码 1。
 
 `volant runtime install --collections` 仍使用运行时自带的 `ansible-galaxy` 安装集合。

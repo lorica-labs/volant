@@ -1,0 +1,14 @@
+- hosts: localhost
+  gather_facts: false
+  debugger: on_failed
+  tasks:
+    - assert: {that: "false"}
+      tags: assert
+    - fail: {msg: written}
+      tags: fail
+    - debug: {msg: "{{ nope }}"}
+      tags: debug
+    - set_fact: {x: "{{ nope }}"}
+      tags: set_fact
+    - debug: {var: x}
+      tags: set_fact

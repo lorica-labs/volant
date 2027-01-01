@@ -1,0 +1,66 @@
+- hosts: something
+  gather_facts: false
+  tasks:
+    - debug: {msg: "{{ enc | type_debug }}"}
+    - debug: {msg: "{{ enc | default('d') | type_debug }}"}
+    - debug: {msg: "{{ enc | mandatory | type_debug }}"}
+    - debug: {msg: "{{ enc is vault_encrypted }}"}
+    - debug: {msg: "{{ false | ternary(enc, 'x') }}"}
+    - debug: {msg: "{{ true | ternary(enc, 'x') | type_debug }}"}
+    - debug: {msg: "{{ [enc] | length }}"}
+    - debug: {msg: "{{ [enc] | type_debug }}"}
+    - debug: {msg: "{{ [enc] | first | type_debug }}"}
+    - debug: {msg: "{{ enc.foo | type_debug }}"}
+    - debug: {msg: "{{ enc | upper | type_debug }}"}
+    - debug: {msg: "{{ cont | type_debug }}"}
+    - debug: {msg: "{{ cont.enc | type_debug }}"}
+    - debug: {msg: "{{ cont.other }}"}
+    - debug: {msg: "{{ cont | length }}"}
+    - debug: {msg: "{{ lst[1] }}"}
+    - debug: {msg: "{{ lst | map('type_debug') | list }}"}
+    - debug: {msg: "{{ alias | type_debug }}"}
+    - debug: {msg: "{{ text | type_debug }}"}
+    - debug: {msg: "{{ true or enc }}"}
+    - debug: {msg: "{{ [enc] | to_yaml }}"}
+    - debug: {msg: "{{ cont | to_nice_yaml }}"}
+    - debug: {msg: "{{ lst | to_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ enc }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ enc is defined }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ enc | default('d') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ enc ~ 'x' }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ enc == 'a' }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [enc] }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ enc | to_json }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ enc | to_yaml }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [enc] | to_json }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ enc | b64encode }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 'x' if enc else 'y' }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ enc is string }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 'a' in enc }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ cont }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ lst }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ text }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ alias | default('d') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [enc] | select('vault_encrypted') | first }}"}
+      ignore_errors: true
+    - debug: {var: cont}
+      ignore_errors: true
+    - debug: {var: lst}
+      ignore_errors: true

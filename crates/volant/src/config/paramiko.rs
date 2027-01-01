@@ -44,14 +44,18 @@ pub(super) fn ini(
 }
 
 /// The environment, which wins over the file. Where ansible-core lists more than one variable,
-/// the later one wins, so they are read in that order. A variable only the plugin read never stops
-/// a run, see [`unread`].
+/// the later one wins, so they are read in that order. An empty one says nothing, and a variable
+/// only the plugin read never stops a run, see [`unread`].
 pub(super) fn env(paramiko: &mut ParamikoSettings) -> anyhow::Result<()> {
     let read = |name: &str| {
         std::env::var(name)
             .ok()
+            .filter(|value| !value.is_empty())
             .map(|value| (format!("env: {name}"), value))
     };
+    if std::env::var("ANSIBLE_REMOTE_PORT").is_ok_and(|port| port.is_empty()) {
+        paramiko.defaults_port = None;
+    }
     if let Some((_, user)) = read("ANSIBLE_PARAMIKO_REMOTE_USER") {
         paramiko.remote_user = Some(user);
     }

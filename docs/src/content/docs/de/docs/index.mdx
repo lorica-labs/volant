@@ -1,5 +1,5 @@
 ---
-sourceHash: "771804926768"
+sourceHash: 068110ce945e
 title: Warum Volant
 description: Was Volant ist, woher die Geschwindigkeit kommt und was es verspricht.
 ---
@@ -61,17 +61,17 @@ Volant zahlt diese Kosten einmal pro Lauf:
 
 ## Gemessen
 
-Diese Zahlen stammen aus zwei realen Workloads gegen zwei Ubuntu-24.04-Hosts. Der erste wendet vier veröffentlichte Galaxy-Rollen an, `geerlingguy.security`, `nginx`, `git` und `pip`, und zwar auf Hosts, die sie bereits angewendet haben. Der zweite ist das offizielle k3s-ansible-Playbook gegen einen installierten Cluster. Jeder Wert ist der Median aus drei Durchläufen, gemessen am 2026-12-08 mit `just bench` und `just bench-k3s`, und beide Engines beendeten jeden Durchlauf mit demselben Recap. Der Vergleich läuft mit ansible-core 2.19.12 und `pipelining = True`.
+Diese Zahlen stammen aus zwei realen Workloads gegen zwei Ubuntu-24.04-Hosts. Der erste wendet vier veröffentlichte Galaxy-Rollen an, `geerlingguy.security`, `nginx`, `git` und `pip`, und zwar auf Hosts, die sie bereits angewendet haben. Der zweite ist das offizielle k3s-ansible-Playbook gegen einen installierten Cluster. Jeder Wert ist der Median aus drei Durchläufen, gemessen am 2026-12-19 mit `just bench` und `just bench-k3s`, und beide Engines beendeten jeden Durchlauf mit demselben Recap. Der Vergleich läuft mit ansible-core 2.22.1 und `pipelining = True`.
 
 <BarChart
   title="Zwei Workloads, zwei konvergierte Hosts"
-  subtitle="Median aus drei Durchläufen, 2026-12-08. Kürzer ist schneller."
+  subtitle="Median aus drei Durchläufen, 2026-12-19. Kürzer ist schneller."
   unit="s"
   decimals={3}
-  series={[{ name: 'ansible-core 2.19.12, pipelining' }, { name: 'Volant', accent: true }]}
+  series={[{ name: 'ansible-core 2.22.1, pipelining' }, { name: 'Volant', accent: true }]}
   rows={[
-    { label: 'Vier Galaxy-Rollen', values: [27.647, 0.481] },
-    { label: 'k3s-ansible', values: [52.736, 23.979] },
+    { label: 'Vier Galaxy-Rollen', values: [30.948, 0.506] },
+    { label: 'k3s-ansible', values: [52.669, 24.956] },
   ]}
 />
 

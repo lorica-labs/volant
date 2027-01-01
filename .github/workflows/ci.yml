@@ -32,10 +32,20 @@ jobs:
   # manifests, the build script, the toolchain, the entry points, the command line, the managed
   # runtime, the container scripts. Only then do the release builds and the containers run on a
   # pull request; a push to main runs them every time, so main catches what the paths miss.
+  #
+  # A pull request that was up to date with main enters the merge queue as the very tree its own run
+  # tested, on the same base: the queue then reuses that result, and every job below is skipped. The
+  # `ci` job of a passing pull request leaves an artifact named after the two trees, and the workflow
+  # file is part of the tree, so the jobs that passed are the ones that would run here.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # To look the artifact and its run up.
+      actions: read
     outputs:
+      tested: ${{ steps.tested.outputs.tested }}
       code: ${{ steps.diff.outputs.code }}
       build: ${{ steps.diff.outputs.build }}
       containers: ${{ steps.diff.outputs.containers }}
@@ -47,7 +57,30 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      # Only a run of this workflow, on a branch of this repository, whose `ci` job passed counts. When
+      # the lookup fails, the jobs run.
+      - id: tested
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name="tested-$(git rev-parse 'HEAD^1^{tree}')-$(git rev-parse 'HEAD^{tree}')"
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name" \
+            --jq '.artifacts[].workflow_run | select(.head_repository_id == .repository_id) | .id') || runs=
+          for run in $runs; do
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
+              --jq '.path == ".github/workflows/ci.yml" and .event == "pull_request"') &&
+              passed="$passed $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                --jq 'any(.jobs[]; .name == "ci" and .conclusion == "success")')" || passed=
+            if [ "$passed" = "true true" ]; then
+              echo "::notice::Run $run tested this tree on this base."
+              echo tested=true >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
       - id: diff
+        if: steps.tested.outputs.tested != 'true'
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = push ]; then
@@ -162,6 +195,8 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: "1"
 
   lint:
+    needs: changes
+    if: needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -209,7 +244,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 60 || 40 }}
+    timeout-minutes: 40
     env: &test-env
       # Many tests spend their time waiting on a child process or a timer, not on a core: more
       # test threads than the runner has cores keeps the cores busy.
@@ -316,28 +351,6 @@ jobs:
           set -euo pipefail
           cargo run -q -p volant --bin volant -- runtime install --extras windows
           "$(cargo run -q -p volant --bin volant -- runtime path)" -c "import winrm, pypsrp"
-      # volant.exe as the release builds it, the Linux agents inside, then a local play with no
-      # agent beside it: the embedded agent reaches WSL and the task runs there. Seven minutes of
-      # fat LTO: a pull request runs it when it changes how the release is built, as the release
-      # builds below.
-      - if: matrix.os == 'windows-latest' && needs.changes.outputs.build == 'true'
-        name: Smoke test of the release build
-        shell: bash
-        run: |
-          set -euo pipefail
-          agents="$RUNNER_TEMP/embed-agents"
-          mkdir -p "$agents"
-          RUSTFLAGS='' CARGO_BUILD_WARNINGS=warn cargo zigbuild --locked -p volant-agent --profile dist --target x86_64-unknown-linux-musl
-          cp target/x86_64-unknown-linux-musl/dist/volant-agent "$agents/volant-agent-x86_64-unknown-linux-musl"
-          cp target/x86_64-unknown-linux-musl/dist/volant-agent "$agents/volant-agent-aarch64-unknown-linux-musl"
-          VOLANT_EMBED_AGENTS_DIR="$agents" cargo build --locked -p volant --profile dist
-          work="$RUNNER_TEMP/smoke"
-          mkdir -p "$work"
-          cp target/dist/volant.exe "$work/"
-          cd "$work"
-          ./volant.exe --version
-          printf -- '- hosts: localhost\n  connection: local\n  gather_facts: false\n  tasks:\n    - command: uname -s\n      register: system\n    - assert:\n        that: system.stdout == "Linux"\n' > site.yml
-          env -u VOLANT_AGENT_DIR ./volant.exe playbook -i localhost, site.yml
       - if: matrix.os == 'ubuntu-latest' && github.event_name == 'push'
         run: cargo nextest run --workspace --no-run
       - if: matrix.os == 'ubuntu-latest' && github.event_name == 'push'
@@ -680,6 +693,54 @@ jobs:
           name: command-names-output
           path: ${{ runner.temp }}/command-names/out
           retention-days: 3
+
+  # volant.exe as the release builds it, the Linux agents inside, then a local play with no agent
+  # beside it: the embedded agent reaches WSL and the task runs there. A job of its own, so the
+  # tests do not wait for it.
+  windows-binary:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # As in runtime-binary: fat LTO took this build from under two minutes to eight, and the
+      # release builds keep it.
+      CARGO_PROFILE_DIST_LTO: "off"
+      CARGO_PROFILE_DIST_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Debian-13
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.15.2
+          use-cache: false
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: cargo-zigbuild@0.23.4
+      - name: Smoke test of the release build
+        shell: bash
+        run: |
+          set -euo pipefail
+          agents="$RUNNER_TEMP/embed-agents"
+          mkdir -p "$agents"
+          RUSTFLAGS='' CARGO_BUILD_WARNINGS=warn cargo zigbuild --locked -p volant-agent --profile dist --target x86_64-unknown-linux-musl
+          cp target/x86_64-unknown-linux-musl/dist/volant-agent "$agents/volant-agent-x86_64-unknown-linux-musl"
+          cp target/x86_64-unknown-linux-musl/dist/volant-agent "$agents/volant-agent-aarch64-unknown-linux-musl"
+          VOLANT_EMBED_AGENTS_DIR="$agents" cargo build --locked -p volant --profile dist
+          work="$RUNNER_TEMP/smoke"
+          mkdir -p "$work"
+          cp target/dist/volant.exe "$work/"
+          cd "$work"
+          ./volant.exe --version
+          printf -- '- hosts: localhost\n  connection: local\n  gather_facts: false\n  tasks:\n    - command: uname -s\n      register: system\n    - assert:\n        that: system.stdout == "Linux"\n' > site.yml
+          env -u VOLANT_AGENT_DIR ./volant.exe playbook -i localhost, site.yml
 
   # The glibc controller as a release builds it: cargo-zigbuild, with the glibc floor of the
   # release in the target. aarch64 is built here too and checked on its ELF tables.
@@ -1028,6 +1089,7 @@ jobs:
       - test-macos-intel
       - refactor-guard
       - runtime-binary
+      - windows-binary
       - glibc-floor
       - heap
       - ssh-tests
@@ -1039,6 +1101,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # The merge commit and its first parent, whose trees name the artifact below.
+          fetch-depth: 2
           persist-credentials: false
           sparse-checkout: .github/workflows
       - name: Every other job of the workflow is in needs
@@ -1055,3 +1119,19 @@ jobs:
             if ."test-macos".result == "abandoned" and ."test-macos-intel".result == "success"
             then del(."test-macos") else . end
             | all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" > /dev/null
+      # What the merge queue looks up before it tests the same tree again (see `changes`).
+      - if: github.event_name == 'pull_request'
+        id: tree
+        run: |
+          set -euo pipefail
+          name="tested-$(git rev-parse 'HEAD^1^{tree}')-$(git rev-parse 'HEAD^{tree}')"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "$GITHUB_SHA" > "$RUNNER_TEMP/tested"
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.tree.outputs.name }}
+          path: ${{ runner.temp }}/tested
+          retention-days: 14
+          # A rerun of the run uploads it again.
+          overwrite: true

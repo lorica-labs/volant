@@ -1,5 +1,5 @@
 ---
-sourceHash: b864e65d8f9a
+sourceHash: 03a7ae90e90a
 title: Boucles et nouvelles tentatives
 description: loop, with_items et loop_control, et comment until, retries et delay répètent une tâche.
 ---
@@ -100,7 +100,7 @@ Trois nouvelles tentatives avec le délai par défaut font quinze secondes d'att
 
 Une tâche en boucle réessaie chaque élément séparément et termine les tentatives d'un élément avant de commencer le suivant.
 
-`until`, `retries` et `delay` sont rejetés sur `include_tasks` et `include_role`, avant la première connexion. Ansible les y rejette aussi, quand il charge le playbook. `include_vars` est un module ordinaire et réessaie comme n'importe quelle autre tâche.
+`until`, `retries` et `delay` sont rejetés sur `include_tasks` et `include_role`, avant la première connexion, comme dans Ansible. Voir [Mots-clés d'un include](/fr/docs/playbooks/roles/#mots-clés-dun-include). `include_vars` est un module ordinaire et réessaie comme n'importe quelle autre tâche.
 
 ## Différences avec Ansible
 

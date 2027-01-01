@@ -1,0 +1,2 @@
+- debug: {msg: never}
+  when: false

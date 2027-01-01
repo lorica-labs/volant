@@ -73,12 +73,6 @@ fn task_play(body: &str) -> String {
 
 /// Everything the pre-flight refuses is refused at exit 4, naming what it refuses.
 #[rstest]
-#[case::until_on_include_tasks(task_play("      include_tasks: inc.yml\n      until: false\n"), &["keyword 'until' is not supported yet on 'include_tasks'"])]
-#[case::retries_on_include_tasks(task_play("      include_tasks: inc.yml\n      retries: 2\n"), &["keyword 'retries' is not supported yet on 'include_tasks'"])]
-#[case::delay_on_include_tasks(task_play("      include_tasks: inc.yml\n      delay: 1\n"), &["keyword 'delay' is not supported yet on 'include_tasks'"])]
-#[case::until_on_include_role(task_play("      include_role:\n        name: r\n      until: false\n"), &["keyword 'until' is not supported yet on 'include_role'"])]
-#[case::retries_on_include_role(task_play("      include_role:\n        name: r\n      retries: 2\n"), &["keyword 'retries' is not supported yet on 'include_role'"])]
-#[case::delay_on_include_role(task_play("      include_role:\n        name: r\n      delay: 1\n"), &["keyword 'delay' is not supported yet on 'include_role'"])]
 #[case::strategy_unknown("- hosts: all\n  strategy: mitogen_free\n  tasks:\n    - command: echo hi\n".to_string(), &["strategy 'mitogen_free' is not supported yet"])]
 fn the_preflight_refuses_by_name(#[case] text: String, #[case] needles: &[&str]) {
     let got = refusal(&text);

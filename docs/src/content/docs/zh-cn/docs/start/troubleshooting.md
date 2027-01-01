@@ -1,5 +1,5 @@
 ---
-sourceHash: 4804bc7a6b67
+sourceHash: 5b6941437acf
 title: 运行失败时
 description: 找出失败的 task 和原因，用 ansible-playbook 运行同一个 playbook 做对比，并报告你的发现。
 ---
@@ -20,7 +20,7 @@ description: 找出失败的 task 和原因，用 ansible-playbook 运行同一�
 
 | 消息 | 怎么办 |
 |---|---|
-| `task 'NAME': keyword 'KEYWORD' is not supported yet on 'MODULE'` | 在[关键字](/zh-cn/docs/reference/keywords/)中查看这个关键字。删掉它，或者暂时让这个 play 继续使用 `ansible-playbook`。 |
+| `'KEYWORD' is not a valid attribute for a TaskInclude` | include 不接受这个关键字。把它写在 [`apply:`](/zh-cn/docs/playbooks/roles/#include-的关键字) 下，或写在包住该 include 的 block 上。 |
 | `task 'NAME': argument 'ARGUMENT' is not supported yet on 'MODULE'` | 在[模块](/zh-cn/docs/reference/modules/)中查看这个模块。大部分被拒绝的参数都能在那里找到变通办法。 |
 | `couldn't resolve module/action 'NAME'` | 检查拼写。如果模块来自某个 collection，用 `volant runtime install --collections NAMESPACE.COLLECTION` 安装它。 |
 | `strategy 'NAME' is not supported yet` | 使用 `linear`、`free`、`host_pinned` 或 `debug`。策略插件只有在继承其中之一且不添加任何内容时才会运行。 |

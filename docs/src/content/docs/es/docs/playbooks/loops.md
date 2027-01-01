@@ -1,5 +1,5 @@
 ---
-sourceHash: b864e65d8f9a
+sourceHash: 03a7ae90e90a
 title: Bucles y reintentos
 description: loop, with_items y loop_control, y cómo until, retries y delay repiten una tarea.
 ---
@@ -100,7 +100,7 @@ Tres reintentos con el retardo por defecto gastan quince segundos de espera entr
 
 Una tarea con bucle reintenta cada elemento por separado y termina los intentos de un elemento antes de empezar con el siguiente.
 
-`until`, `retries` y `delay` se rechazan en `include_tasks` e `include_role`, antes de la primera conexión. Ansible también los rechaza ahí, al cargar el playbook. `include_vars` es un módulo normal y se reintenta como cualquier otra tarea.
+`until`, `retries` y `delay` se rechazan en `include_tasks` e `include_role`, antes de la primera conexión, como en Ansible. Consulta [Palabras clave de un include](/es/docs/playbooks/roles/#palabras-clave-de-un-include). `include_vars` es un módulo normal y se reintenta como cualquier otra tarea.
 
 ## Diferencias con Ansible
 

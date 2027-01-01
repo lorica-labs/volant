@@ -19,7 +19,7 @@ Most of what this release cannot run is named before Volant connects to anything
 
 | Message | What to do |
 |---|---|
-| `task 'NAME': keyword 'KEYWORD' is not supported yet on 'MODULE'` | Check the keyword in [Keywords](/docs/reference/keywords/). Remove it, or keep this play under `ansible-playbook` for now. |
+| `'KEYWORD' is not a valid attribute for a TaskInclude` | An include does not take this keyword. Put it under [`apply:`](/docs/playbooks/roles/#keywords-of-an-include), or on a block around the include. |
 | `task 'NAME': argument 'ARGUMENT' is not supported yet on 'MODULE'` | Check the module in [Modules](/docs/reference/modules/). Most refused arguments have a workaround there. |
 | `couldn't resolve module/action 'NAME'` | Check the spelling. If the module comes from a collection, install it with `volant runtime install --collections NAMESPACE.COLLECTION`. |
 | `strategy 'NAME' is not supported yet` | Use `linear`, `free`, `host_pinned` or `debug`. A strategy plugin runs only when it subclasses one of them and adds nothing. |

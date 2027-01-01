@@ -1,5 +1,5 @@
 ---
-sourceHash: f029cd15cfb7
+sourceHash: ce8f530bd098
 title: 测试
 description: Volant 如何对照 ansible-core 进行检查，各种已记录的应答，以及如何添加场景。
 ---

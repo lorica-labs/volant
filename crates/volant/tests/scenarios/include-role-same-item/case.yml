@@ -1,0 +1,3 @@
+# `allow_duplicates: false` under a loop: an item the loop names twice runs its role once, beside
+# the other items and across statements. A role whose tasks were all skipped has not run.
+args: [-i, inv.ini, play.yml]

@@ -1,6 +1,6 @@
 ---
 title: Volant vs ansible-playbook
-description: How Volant compares with ansible-playbook. The same playbooks, inventories and options, runs 2 to 57 times faster on the measured workloads, and what Volant does not support yet.
+description: How Volant compares with ansible-playbook. The same playbooks, inventories and options, runs 2 to 61 times faster on the measured workloads, and what Volant does not support yet.
 ---
 
 Volant is not a new automation language. It runs the playbooks, roles, inventories and `ansible.cfg` you already have, and takes the options of `ansible-playbook`. The difference is the engine underneath: Volant is written in Rust and keeps one connection and one agent per host for the whole run, where `ansible-playbook` starts a Python interpreter on the host for every task.
@@ -19,7 +19,7 @@ Volant is not a new automation language. It runs the playbooks, roles, inventori
 
 ## Speed
 
-On four Galaxy roles applied to two converged Ubuntu hosts, Volant took 0.481 s where ansible-core 2.19.12 with `pipelining = True` took 27.647 s. On the official k3s-ansible playbook, which restarts services and runs install scripts on every pass, it took 23.979 s against 52.736 s. The gap is largest where `ansible-playbook` spends its time on the machinery around each module, and smallest where the playbook does real work on the host. The [performance page](/docs/project/performance/) has the method and the commands that reproduce both figures.
+On four Galaxy roles applied to two converged Ubuntu hosts, Volant took 0.506 s where ansible-core 2.22.1 with `pipelining = True` took 30.948 s. On the official k3s-ansible playbook, which restarts services and runs install scripts on every pass, it took 24.956 s against 52.669 s. The gap is largest where `ansible-playbook` spends its time on the machinery around each module, and smallest where the playbook does real work on the host. The [performance page](/docs/project/performance/) has the method and the commands that reproduce both figures.
 
 ## Compatibility
 

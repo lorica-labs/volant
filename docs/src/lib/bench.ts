@@ -2,8 +2,8 @@
 // and the recipes that reproduce them are described. Update both together, and public/og.png, the
 // share picture, which shows the roles workload. The name and detail of
 // each workload are in the site strings (`performance.workloads` in src/i18n/ui/en.ts), by id.
-export const measuredOn = '2026-12-08';
-export const reference = 'ansible-core 2.19.12';
+export const measuredOn = '2026-12-19';
+export const reference = 'ansible-core 2.22.1';
 
 export interface Workload {
   id: 'roles' | 'k3s';
@@ -16,14 +16,14 @@ export interface Workload {
 export const workloads: Workload[] = [
   {
     id: 'roles',
-    volant: 0.481,
-    ansible: 27.647,
+    volant: 0.506,
+    ansible: 30.948,
     recipe: 'just bench',
   },
   {
     id: 'k3s',
-    volant: 23.979,
-    ansible: 52.736,
+    volant: 24.956,
+    ansible: 52.669,
     recipe: 'just bench-k3s',
   },
 ];

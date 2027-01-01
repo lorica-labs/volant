@@ -5,7 +5,7 @@ use clap::{ArgAction, Args, Parser, Subcommand};
 
 /// Install and list roles and collections, with the arguments of ansible-galaxy.
 #[derive(Parser, Debug)]
-#[command(disable_version_flag = true, subcommand_required = true)]
+#[command(disable_version_flag = true, subcommand_required = false)]
 pub struct GalaxyArgs {
     /// Show the program's version, configuration file and search paths, and exit.
     #[arg(long)]

@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 
 use sha2::{Digest as _, Sha256};
 
-use super::Failure;
+use super::{Failure, crosses_link};
 
 /// A tarball read into memory, member by member. A name given twice keeps its last member, as
 /// `tarfile.getmember` does.
@@ -184,14 +184,17 @@ impl Tarball {
                 "Cannot extract tar entry '{name}' as it will be placed outside the collection directory"
             )));
         }
-        make_dirs(parent).map_err(io)?;
-        if member.kind == tar::EntryType::Symlink {
-            return self.link(name, member, &target, dest);
-        }
         let partial = target.with_file_name(format!(
             ".{}.volant-partial",
             target.file_name().unwrap_or_default().to_string_lossy()
         ));
+        if crosses_link(dest, &target) || crosses_link(dest, &partial) {
+            return Err(through_link(name));
+        }
+        make_dirs(parent).map_err(io)?;
+        if member.kind == tar::EntryType::Symlink {
+            return self.link(name, member, &target, dest);
+        }
         std::fs::write(&partial, &member.data).map_err(io)?;
         std::fs::rename(&partial, &target).map_err(io)?;
         #[cfg(unix)]
@@ -213,7 +216,15 @@ impl Tarball {
                 "Unable to extract '{name}' from collection"
             )));
         };
-        let target = dest.join(name);
+        let target = folded(&dest.join(name));
+        if !is_child(&target, dest) {
+            return Err(Failure::error(format!(
+                "Cannot extract directory '{name}' in collection: path is outside of collection '{name}'"
+            )));
+        }
+        if crosses_link(dest, &target) {
+            return Err(through_link(name));
+        }
         if let Some(parent) = target.parent() {
             make_dirs(parent).map_err(io)?;
         }
@@ -331,6 +342,12 @@ fn make_dirs(dir: &Path) -> std::io::Result<()> {
         builder.mode(0o755);
     }
     builder.create(dir)
+}
+
+fn through_link(name: &str) -> Failure {
+    Failure::error(format!(
+        "Cannot extract tar entry '{name}': its path goes through a symbolic link of the collection"
+    ))
 }
 
 fn io(error: std::io::Error) -> Failure {

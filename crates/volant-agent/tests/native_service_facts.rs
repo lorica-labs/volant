@@ -11,14 +11,16 @@
     reason = "the shared helpers include some this file does not use"
 )]
 mod common;
+#[path = "common/unheld.rs"]
+mod unheld;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use serde_json::Map;
+use serde_json::json;
 use volant_protocol::{
-    BatchOutcome, ExecPath, FromAgent, PROTOCOL_VERSION, PythonPayload, Task, TaskResult, ToAgent,
+    BatchOutcome, ExecPath, FromAgent, PROTOCOL_VERSION, Task, TaskResult, ToAgent,
 };
 
 /// A directory holding a `service` that hangs, first on the agent's `PATH`, so the SysV listing
@@ -140,18 +142,5 @@ fn a_cancel_stops_a_hung_listing() {
 /// A `service_facts` task whose payload the agent does not hold: the Python path would show as
 /// that path's own failure.
 fn task() -> Task {
-    Task {
-        module: "service_facts".into(),
-        ignore_errors: true,
-        payload: Some(PythonPayload {
-            blob: "0".repeat(64),
-            module_fqn: "ansible.modules.service_facts".into(),
-            profile: "legacy".into(),
-            rlimit_nofile: 0,
-            extensions: Map::new(),
-            secrets: Vec::new(),
-            interpreter: "/usr/bin/python3".into(),
-        }),
-        ..Task::default()
-    }
+    unheld::task("ansible.modules.service_facts", json!({}))
 }

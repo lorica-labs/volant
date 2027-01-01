@@ -16,19 +16,6 @@ mod process;
 #[path = "common/fixture_copy.rs"]
 mod fixture_copy;
 
-fn copy_tree(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for entry in std::fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            copy_tree(&entry.path(), &target);
-        } else {
-            fixture_copy::copy_file(&entry.path(), &target);
-        }
-    }
-}
-
 /// Runs `volant inventory` in `cwd` with the case's sources and environment: exit code, stdout
 /// and stderr, the directory's path shown as the recording shows it.
 fn run(cwd: &Path, case: &Value, extra: &[&str]) -> (i32, String, String) {
@@ -110,7 +97,7 @@ fn the_command_prints_the_bytes_the_reference_printed(
         serde_json::from_str(include_str!("golden/expected_inventory.json")).unwrap();
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().canonicalize().unwrap().join("inventories");
-    copy_tree(
+    fixture_copy::copy_dir(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/inventories"),
         &root,
     );

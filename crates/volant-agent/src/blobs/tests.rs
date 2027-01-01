@@ -454,3 +454,15 @@ fn the_sweep_removes_a_dead_servers_half_written_code_cache() {
     assert!(!dead.exists());
     assert!(live.exists());
 }
+
+#[rstest::rstest]
+#[case::outside("../x")]
+#[case::below(".source/../x")]
+#[case::other_name("passwd")]
+fn a_staged_file_takes_only_a_source_name(#[case] name: &str) {
+    let dir = scratch();
+    let staged = dir.path().join("blob-0");
+    fs::write(&staged, b"x").unwrap();
+    assert!(named(staged.clone(), name).is_err());
+    assert!(staged.exists());
+}

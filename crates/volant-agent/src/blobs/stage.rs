@@ -152,6 +152,29 @@ pub fn take(remote_tmp: &str, hash: &str) -> io::Result<PathBuf> {
     Ok(staged)
 }
 
+/// Moves the file [`take`] handed back to `name`, in a directory of its own beside it: a module
+/// and its `validate` then see the name the reference gives its temporary source.
+///
+/// `name` starts with [`SOURCE_STEM`] and is one path component, or it is refused.
+pub fn named(staged: PathBuf, name: &str) -> io::Result<PathBuf> {
+    if !name.starts_with(SOURCE_STEM) || name.contains(['/', '\0']) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("'{name}' is no name for a staged source"),
+        ));
+    }
+    let mut dir = staged.clone().into_os_string();
+    dir.push(".d");
+    let dir = PathBuf::from(dir);
+    create_private(&dir)?;
+    let at = dir.join(name);
+    fs::rename(&staged, &at)?;
+    Ok(at)
+}
+
+/// What the name of a renamed source starts with.
+const SOURCE_STEM: &str = ".source";
+
 /// Removes the file this connection staged under `hash`, if any: what a caller does when the
 /// file cannot be used, so a refused secret does not wait for the connection to end.
 pub fn discard(remote_tmp: &str, hash: &str) {

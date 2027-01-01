@@ -9,6 +9,25 @@ use std::time::{SystemTime, UNIX_EPOCH};
 mod agents;
 
 fn main() {
+    println!("cargo:rustc-env=VOLANT_BUILD={}", build_stamp());
+
+    embed_agents();
+
+    // Linux gives the main thread 8 MiB of stack and Windows 1 MiB, which a deep but valid
+    // playbook (fifty `hosts` templates, each naming the next) overflows. The same 8 MiB here.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-bins=/STACK:8388608");
+    }
+}
+
+/// The commit and date `--version` prints: `<sha> <date>`, or `debug build` for a build that does
+/// not inherit from the release profile. Stamping those too would recompile the crate after every
+/// commit, and after every branch update in any worktree of the repository, since they share
+/// `refs/heads`.
+fn build_stamp() -> String {
+    if std::env::var("PROFILE").as_deref() != Ok("release") {
+        return "debug build".to_string();
+    }
     watch_head_and_branch_ref();
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
 
@@ -30,17 +49,7 @@ fn main() {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs() as i64)
         });
-
-    println!("cargo:rustc-env=VOLANT_GIT_SHA={sha}");
-    println!("cargo:rustc-env=VOLANT_BUILD_DATE={}", civil_date(epoch));
-
-    embed_agents();
-
-    // Linux gives the main thread 8 MiB of stack and Windows 1 MiB, which a deep but valid
-    // playbook (fifty `hosts` templates, each naming the next) overflows. The same 8 MiB here.
-    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
-        println!("cargo:rustc-link-arg-bins=/STACK:8388608");
-    }
+    format!("{sha} {}", civil_date(epoch))
 }
 
 /// Writes `embedded_agents.rs` into `OUT_DIR`. With `VOLANT_EMBED_AGENTS_DIR` naming a directory

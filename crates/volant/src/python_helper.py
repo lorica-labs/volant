@@ -929,12 +929,25 @@ def from_iso(text):
     return (datetime.time if ":" in text else datetime.date).fromisoformat(text)
 
 
-def with_markers(value, sent):
-    """`value` from the controller, each mark of an undefined value made a marker, kept in
-    `sent`, and each date one again."""
+def with_dates(value):
+    """`value` from the controller, each date one again. Any other mapping with that key, which
+    only data can hold, stays as it is."""
     if isinstance(value, dict):
         if set(value) == {DATE_MARK}:
-            return from_iso(value[DATE_MARK])
+            try:
+                return from_iso(value[DATE_MARK])
+            except (TypeError, ValueError):
+                return value
+        return {key: with_dates(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [with_dates(item) for item in value]
+    return value
+
+
+def with_markers(value, sent):
+    """`value` from the controller, each mark of an undefined value made a marker, kept in
+    `sent`."""
+    if isinstance(value, dict):
         if set(value) == {UNDEFINED_MARK}:
             from ansible._internal._templating._jinja_common import UndefinedMarker
 
@@ -1487,7 +1500,7 @@ def call(request):
                 if name not in lookup_loader:
                     return {"error": missing}
             return {"value": None}
-        kwargs, marks = request["kwargs"], None
+        args, kwargs, marks = with_dates(args), with_dates(request["kwargs"]), None
         if kind == "lookup":
             from ansible._internal._templating._jinja_plugins import _DirectCall
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 4804bc7a6b67
+sourceHash: 5b6941437acf
 title: Wenn ein Lauf fehlschlägt
 description: Finden Sie den fehlgeschlagenen Task und die Ursache, prüfen Sie dasselbe Playbook unter ansible-playbook und melden Sie, was Sie gefunden haben.
 ---
@@ -20,7 +20,7 @@ Das meiste, was dieses Release nicht ausführen kann, wird benannt, bevor Volant
 
 | Meldung | Was zu tun ist |
 |---|---|
-| `task 'NAME': keyword 'KEYWORD' is not supported yet on 'MODULE'` | Prüfen Sie das Keyword unter [Keywords](/de/docs/reference/keywords/). Entfernen Sie es, oder lassen Sie dieses Play vorerst unter `ansible-playbook`. |
+| `'KEYWORD' is not a valid attribute for a TaskInclude` | Ein Include nimmt dieses Keyword nicht an. Schreiben Sie es unter [`apply:`](/de/docs/playbooks/roles/#keywords-eines-includes) oder an einen Block um das Include. |
 | `task 'NAME': argument 'ARGUMENT' is not supported yet on 'MODULE'` | Prüfen Sie das Modul unter [Module](/de/docs/reference/modules/). Für die meisten abgelehnten Argumente gibt es dort einen Workaround. |
 | `couldn't resolve module/action 'NAME'` | Prüfen Sie die Schreibweise. Stammt das Modul aus einer Collection, installieren Sie sie mit `volant runtime install --collections NAMESPACE.COLLECTION`. |
 | `strategy 'NAME' is not supported yet` | Verwenden Sie `linear`, `free`, `host_pinned` oder `debug`. Ein Strategie-Plugin läuft nur, wenn es von einer davon ableitet und nichts hinzufügt. |

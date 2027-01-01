@@ -1,5 +1,5 @@
 ---
-sourceHash: 4804bc7a6b67
+sourceHash: 5b6941437acf
 title: Cuando una ejecución falla
 description: Encuentra la tarea que falló y por qué, comprueba el mismo playbook con ansible-playbook e informa de lo que encontraste.
 ---
@@ -20,7 +20,7 @@ Casi todo lo que esta versión no puede ejecutar se nombra antes de que Volant s
 
 | Mensaje | Qué hacer |
 |---|---|
-| `task 'NAME': keyword 'KEYWORD' is not supported yet on 'MODULE'` | Consulta la palabra clave en [Palabras clave](/es/docs/reference/keywords/). Quítala, o mantén este play bajo `ansible-playbook` por ahora. |
+| `'KEYWORD' is not a valid attribute for a TaskInclude` | Un include no acepta esta palabra clave. Ponla bajo [`apply:`](/es/docs/playbooks/roles/#palabras-clave-de-un-include), o en un bloque alrededor del include. |
 | `task 'NAME': argument 'ARGUMENT' is not supported yet on 'MODULE'` | Consulta el módulo en [Módulos](/es/docs/reference/modules/). Casi todos los argumentos rechazados tienen una alternativa allí. |
 | `couldn't resolve module/action 'NAME'` | Revisa la ortografía. Si el módulo viene de una colección, instálala con `volant runtime install --collections NAMESPACE.COLLECTION`. |
 | `strategy 'NAME' is not supported yet` | Usa `linear`, `free`, `host_pinned` o `debug`. Un plugin de estrategia solo se ejecuta si hereda de una de ellas y no añade nada. |

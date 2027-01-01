@@ -1,0 +1,7 @@
+# `collections` on a block or a task of a file an include brings in, and around the statement. The
+# list of the statement itself does not reach the file, which ends the run at exit 4.
+needs: [ansible-core]
+stderr: true
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-i, inv.ini, statement.yml]

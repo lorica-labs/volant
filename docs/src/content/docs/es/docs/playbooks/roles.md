@@ -1,5 +1,5 @@
 ---
-sourceHash: 1be1f0b47623
+sourceHash: ae44937894c1
 title: Roles, includes e imports
 description: Dónde busca Volant los roles, cómo funcionan las dependencias, las especificaciones de argumentos y las variables de un rol, y cómo los imports y los includes traen otros archivos a un play.
 ---
@@ -142,6 +142,10 @@ Un `notify` en un archivo incluido que no nombra ningún handler termina la ejec
 Las etiquetas de `apply` están en las tareas incluidas y no en la sentencia. Con `--tags install`, la sentencia solo se ejecuta si lleva una etiqueta que la selección conserva, aquí `always`, y después se ejecutan las tareas incluidas. Un `when` en `apply` se comprueba para cada tarea incluida, y un `when` en la sentencia se comprueba una vez. Las `vars` de `apply` son variables de bloque, así que las `vars:` de la propia sentencia ganan a las de `apply`.
 
 Una clave de `apply` que un bloque no tiene detiene la ejecución con el código de salida 4 cuando se ejecuta la sentencia, tras su banner, como en ansible-core. Un `apply` que no es un mapa detiene la carga.
+
+#### Palabras clave de un include
+
+`include_tasks` e `include_role` aceptan `args`, `collections`, `debugger`, `ignore_errors`, `loop` y `with_*`, `loop_control`, `name`, `no_log`, `register`, `run_once`, `tags`, `timeout`, `vars` y `when`. Como handler, `include_tasks` acepta también `listen`. Cualquier otra palabra clave termina la ejecución con el código 4 y el mensaje de ansible-core, `'delegate_to' is not a valid attribute for a TaskInclude`. Para dar esa palabra clave a las tareas que trae un include, escríbela bajo `apply:` o en un bloque alrededor de la sentencia. [`invalid_task_attribute_failed`](/es/docs/reference/configuration/#defaults-invalid-task-attribute-failed) convierte el rechazo en un aviso.
 
 #### Opciones de rol
 

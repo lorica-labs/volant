@@ -195,6 +195,41 @@ pub(in crate::template) fn set_aside(value: &minijinja::Value) {
     }
 }
 
+/// Takes the undecryptable values of `parent`, a list, a tuple or a mapping the template wrote, when
+/// `read`, the item read from it, is not one: nothing can reach the others any more. What a name
+/// still holds (`{% set %}`) keeps its failure pending, since another use of it may have to fail.
+///
+/// `parent` is an argument of the call that reads the item, so the call's own list holds it too.
+pub(in crate::template) fn picked(parent: &minijinja::Value, read: &minijinja::Value) {
+    if any_vault_held() && !is_vault(read) {
+        drop_unread(parent, 2);
+    }
+}
+
+/// Takes the undecryptable values under `value`, which `holders` places hold when no name does.
+fn drop_unread(value: &minijinja::Value, holders: usize) {
+    // One more than `holders`: the handle counted from.
+    if let Some(held) = value.downcast_object::<Held>() {
+        // The render keeps a handle of each of these, to fail with it at its end.
+        if matches!(held.what, What::Vault(_)) && Arc::strong_count(&held) == holders + 2 {
+            held.taken.store(true, Ordering::Relaxed);
+        }
+    } else if let Some(items) = value.downcast_object::<Vec<minijinja::Value>>() {
+        if Arc::strong_count(&items) == holders + 1 {
+            items.iter().for_each(|v| drop_unread(v, 1));
+        }
+    } else if let Some(items) = value.downcast_object::<minijinja::value::Tuple>() {
+        if Arc::strong_count(&items) == holders + 1 {
+            items.iter().for_each(|v| drop_unread(v, 1));
+        }
+    } else if let Some(map) =
+        value.downcast_object::<indexmap::IndexMap<minijinja::Value, minijinja::Value>>()
+        && Arc::strong_count(&map) == holders + 1
+    {
+        map.values().for_each(|v| drop_unread(v, 1));
+    }
+}
+
 /// The class and message of `value` when it is a captured error, which the caller then takes.
 pub(in crate::template) fn take_error(value: &minijinja::Value) -> Option<(&'static str, String)> {
     let held = value.downcast_object_ref::<Held>()?;

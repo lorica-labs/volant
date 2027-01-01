@@ -13,7 +13,7 @@ pub(in crate::executor) const CONDITIONAL: &str = "Error while evaluating condit
 
 /// What the reference puts before Python's error in a template, and in a condition.
 const RENDERING: &str = "Error rendering template: ";
-const EXPRESSION: &str = "Error rendering expression: ";
+pub(super) const EXPRESSION: &str = "Error rendering expression: ";
 
 /// What the reference puts in front of the error of a `when` it could not evaluate, since
 /// ansible-core 2.22: a link of its own at the condition, merged with the error behind it when
@@ -54,6 +54,9 @@ fn condition_sentence(err: TemplateError) -> TemplateError {
         // ansible-core 2.19.12 for `when: 1 + 'a'`.
         err => match err.0.strip_prefix(RENDERING) {
             Some(python) => TemplateError(format!("{EXPRESSION}{python}")),
+            None if err.0.starts_with(crate::vault::UNDECRYPTABLE) => {
+                TemplateError(format!("{EXPRESSION}{}", err.0))
+            }
             None => err,
         },
     }
@@ -134,6 +137,7 @@ fn when_causes(task: &PlayTask, message: &str) -> Option<Value> {
         let merged = crate::render::concat_message(WHEN_FAILED, msg);
         map.insert("msg".into(), merged.into());
     }
+    super::undecryptable::behind(links);
     Some(Value::Array(chain))
 }
 

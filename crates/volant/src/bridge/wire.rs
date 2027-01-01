@@ -37,6 +37,8 @@ pub enum Ask {
     Tmp(TmpOp),
     /// The variables of another host, which `task_vars` leaves out until a plugin reads them.
     HostVar { host: String },
+    /// A vaulted controller file the plugin reads, for which the controller holds the secrets.
+    Vaulted { path: PathBuf },
 }
 
 /// What happens to an action's temporary directory.
@@ -53,7 +55,9 @@ pub enum TmpOp {
 
 /// The controller's answer to an [`Ask`]. For a `Command` the value is `{rc, stdout, stderr}`,
 /// for a `Module` its result, for `Tmp(Make)` the path, for a `HostVar` `{vars, trusted}` (the
-/// variables, and whether the helper may render them) or `null` when there is no such host.
+/// variables, and whether the helper may render them) or `null` when there is no such host, and
+/// for `Vaulted` the path of a decrypted copy, `null` when the run has no vault secret or `false`
+/// when none of them opens the file.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reply {
     Value(Value),
@@ -135,6 +139,9 @@ impl Ask {
             }),
             Some("hostvar") => Ask::HostVar {
                 host: text("host")?,
+            },
+            Some("vaulted") => Ask::Vaulted {
+                path: crate::python::crossing::path_out(&text("path")?),
             },
             other => return Err(format!("the operation {other:?}")),
         })

@@ -51,8 +51,8 @@ yaml-corpus:
     pin="$(cat crates/volant/tests/parity/ANSIBLE_PACKAGE)"
     dir="target/parity/ansible-$pin"
     [ -d "$dir/ansible_collections" ] || uv pip install --python "$py" --target "$dir" --no-deps "ansible==$pin"
-    cargo build --release -p volant --example yaml_dump
-    "$py" crates/volant/tests/parity/yaml_corpus.py target/yaml-corpus target/release/examples/yaml_dump "$dir"
+    cargo build --profile quick -p volant --example yaml_dump
+    "$py" crates/volant/tests/parity/yaml_corpus.py target/yaml-corpus target/quick/examples/yaml_dump "$dir"
 
 # Run ansible-core's integration targets, from its source at the tag of the reference
 # ansible-core, under the reference and under Volant, and print one line per target. Each run gets a
@@ -66,8 +66,8 @@ integration-targets *args: agent-musl
     tag="v$(cat crates/volant/tests/golden/ANSIBLE_VERSION)"
     src="target/integration/ansible-$tag"
     [ -d "$src/test/integration" ] || git clone -q --depth 1 --branch "$tag" https://github.com/ansible/ansible "$src"
-    cargo build --release -p volant
-    python3 crates/volant/tests/parity/integration_targets.py "$src" target/integration/work target/release/volant target/agents/volant-agent-x86_64-unknown-linux-musl crates/volant/tests/parity/integration_targets_known.txt {{args}}
+    cargo build --profile quick -p volant
+    python3 crates/volant/tests/parity/integration_targets.py "$src" target/integration/work target/quick/volant target/agents/volant-agent-x86_64-unknown-linux-musl crates/volant/tests/parity/integration_targets_known.txt {{args}}
 
 # Regenerate the managed runtime's manifest (crates/volant/src/runtime/manifest.toml): the pinned
 # python-build-standalone builds and, for each platform, the hash-pinned ansible-core wheels.

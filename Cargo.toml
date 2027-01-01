@@ -181,6 +181,13 @@ inherits = "release"
 debug = "line-tables-only"
 strip = false
 
+# Release without link-time optimisation, for the recipes that compare behaviour and measure no
+# time: a cold build takes 169 s in place of 592 s on 8 cores.
+[profile.quick]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+
 # The profile that 'dist' will build with
 [profile.dist]
 inherits = "release"

@@ -6,6 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use super::Secrets;
 use super::format::strip_crlf;
 use super::policy::policy;
+use crate::transport::trace::bytes_repr;
 
 /// Why a secret could not be loaded: the warning line the reference prints first, and the error.
 #[derive(Debug, PartialEq, Eq)]
@@ -91,7 +92,14 @@ pub(crate) fn exit_number(status: std::process::ExitStatus) -> i32 {
     }
 }
 
-fn file_secret(label: &str, path: &Path) -> Result<Vec<u8>, LoadError> {
+/// The reference's `script_is_client`: `something-client` or `something-client.ext`.
+fn is_client(path: &Path) -> bool {
+    path.file_stem()
+        .is_some_and(|stem| stem.to_string_lossy().ends_with("-client"))
+}
+
+/// `named` tells whether the label was written, which a client script gets as `--vault-id`.
+fn file_secret(label: &str, named: bool, path: &Path) -> Result<Vec<u8>, LoadError> {
     let path = absolute(path);
     let getting = |message: String| LoadError {
         warning: format!("Error getting vault password file ({label}): {message}"),
@@ -114,18 +122,37 @@ fn file_secret(label: &str, path: &Path) -> Result<Vec<u8>, LoadError> {
         )));
     }
     let (secret, kind) = if is_executable(&path) {
-        let mut command = crate::wsl::program(&path, &[]);
-        command
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::inherit());
+        let client = is_client(&path);
+        let id = if client && named {
+            &["--vault-id", label][..]
+        } else {
+            &[]
+        };
+        let mut command = crate::wsl::program(&path, id);
+        command.stdin(std::process::Stdio::null());
+        if !client {
+            command.stderr(std::process::Stdio::inherit());
+        }
         let out = crate::wsl::output(&mut command, "a vault password script").map_err(|e| {
                 loading(format!(
-                    "Problem running vault password script {} ({e}). If this is not a script, remove the executable bit from the file.",
+                    "Problem running vault password {}script {} ({e}). If this is not a script, remove the executable bit from the file.",
+                    if client { "client " } else { "" },
                     path.display()
                 ))
             })?;
         if !out.status.success() {
             let rc = exit_number(out.status);
+            if client {
+                let (id, said) = (if named { label } else { "None" }, bytes_repr(&out.stderr));
+                let script = format!("Vault password client script {}", path.display());
+                return Err(loading(if rc == 2 {
+                    format!("{script} did not find a secret for vault-id={id}: {said}")
+                } else {
+                    format!(
+                        "{script} returned non-zero ({rc}) when getting secret for vault-id={id}: {said}"
+                    )
+                }));
+            }
             return Err(loading(format!(
                 "Vault password script {} returned non-zero ({rc}): None",
                 path.display()
@@ -218,28 +245,32 @@ fn gather(
     prompt_when_empty: bool,
 ) -> Result<Vec<(String, Vec<u8>)>, LoadError> {
     let identity = &policy().identity;
-    let mut specs: Vec<(String, Source)> = request
+    let mut specs: Vec<(String, bool, Source)> = request
         .config_ids
         .iter()
         .chain(&request.ids)
-        .map(|s| spec(s, identity))
+        .map(|text| {
+            let (label, source) = spec(text, identity);
+            let named = text.split_once('@').is_some_and(|(id, _)| !id.is_empty());
+            (label, named, source)
+        })
         .collect();
     specs.extend(
         request
             .password_files
             .iter()
             .chain(&request.config_file)
-            .map(|p| (identity.clone(), Source::File(p.clone()))),
+            .map(|p| (identity.clone(), true, Source::File(p.clone()))),
     );
     if request.ask || (prompt_when_empty && specs.is_empty()) {
-        specs.push((identity.clone(), Source::AskPass));
+        specs.push((identity.clone(), true, Source::AskPass));
     }
     let mut secrets = Vec::new();
-    for (label, source) in specs {
+    for (label, named, source) in specs {
         let secret = match source {
             Source::Prompt => prompt_secret(&label, false, new)?,
             Source::AskPass => prompt_secret(&label, true, new)?,
-            Source::File(path) => file_secret(&label, &path)?,
+            Source::File(path) => file_secret(&label, named, &path)?,
         };
         // Masked in everything the run displays, as the reference masks every vault password.
         crate::secrets::register(&String::from_utf8_lossy(&secret));

@@ -1,0 +1,14 @@
+- hello:
+  collections: [my.col]
+- collections: [my.col]
+  block:
+    - hello:
+    - block:
+        - hello:
+      always:
+        - hello:
+- collections: [no.such]
+  block:
+    - collections: [my.col]
+      block:
+        - include_tasks: plain.yml

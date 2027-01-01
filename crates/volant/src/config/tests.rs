@@ -1208,3 +1208,68 @@ fn become_allow_same_user_comes_from_the_file_and_the_environment() {
     env.set("ANSIBLE_BECOME_ALLOW_SAME_USER", "maybe");
     assert!(!Config::load().unwrap().become_allow_same_user);
 }
+
+/// A variable exported with no value, over a file that sets something else. An integer is
+/// ansible-core's default and a switch is off; `host_key_checking` keeps what the file says, where
+/// ansible-core turns the check off.
+#[test]
+fn an_empty_variable_is_the_default_of_a_typed_setting() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("ansible.cfg");
+    std::fs::write(
+        &file,
+        "[defaults]\nforks = 7\ntimeout = 77\ntask_timeout = 8\nverbosity = 2\n\
+         fact_caching_timeout = 9\njson_indent = 1\nlocalhost_warning = true\n",
+    )
+    .unwrap();
+    let mut env = crate::testing::Env::hold();
+    env.set("ANSIBLE_CONFIG", &file);
+    for name in [
+        "ANSIBLE_FORKS",
+        "ANSIBLE_TIMEOUT",
+        "ANSIBLE_TASK_TIMEOUT",
+        "ANSIBLE_VERBOSITY",
+        "ANSIBLE_CACHE_PLUGIN_TIMEOUT",
+        "ANSIBLE_JSON_INDENT",
+        "ANSIBLE_LOG_VERBOSITY",
+        "ANSIBLE_REMOTE_PORT",
+        "ANSIBLE_DOCKER_TIMEOUT",
+        "ANSIBLE_LOCALHOST_WARNING",
+        "ANSIBLE_HOST_KEY_CHECKING",
+        "ANSIBLE_CALLBACK_RESULT_INDENTATION",
+    ] {
+        env.set(name, "");
+    }
+    let config = Config::load().unwrap();
+    assert_eq!(config.forks, 5);
+    assert_eq!(config.timeout, Duration::from_secs(10));
+    assert_eq!(config.run.task_timeout, 0);
+    assert_eq!(config.display.verbosity, 0);
+    assert_eq!(config.fact_caching_timeout, 86400);
+    assert_eq!(config.callbacks.json_indent, Some(4));
+    assert_eq!(config.callbacks.result_indentation, None);
+    assert!(!config.localhost_warning);
+    assert!(config.host_key_checking);
+}
+
+/// A setting with a closed list of words refuses any other, an empty one included.
+#[rstest::rstest]
+#[case("gathering", "DEFAULT_GATHERING", "implicit, explicit, smart")]
+#[case("hash_behaviour", "DEFAULT_HASH_BEHAVIOUR", "replace, merge")]
+#[case("duplicate_dict_key", "DUPLICATE_YAML_DICT_KEY", "error, warn, ignore")]
+fn a_word_outside_the_choices_is_refused(
+    #[case] key: &str,
+    #[case] name: &str,
+    #[case] valid: &str,
+    #[values("", "foo")] word: &str,
+) {
+    let text = format!("[defaults]\n{key} = {word}\n");
+    let err = parse(&text, Path::new("."), "a.cfg").unwrap_err();
+    assert_eq!(crate::stats::error_code(&err), 5);
+    assert_eq!(
+        format!("{err:#}"),
+        format!(
+            "Config '{name}' from 'a.cfg' has an invalid value '{word}'. Valid values are: {valid}."
+        )
+    );
+}

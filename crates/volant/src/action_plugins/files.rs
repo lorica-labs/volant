@@ -11,9 +11,11 @@ use std::collections::BTreeSet;
 
 use std::sync::Arc;
 
+use super::copy::CopyOf;
 use super::{BlobBody, FileBlob};
 use crate::compile::Origin;
 use crate::config::HostNamedPaths;
+use crate::executor::as_bool_value;
 
 /// Where the reference looks for a task's local file, in its order.
 ///
@@ -233,6 +235,76 @@ pub(crate) fn local_mode(path: &Path) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests;
+
+/// Decrypts the controller source `found` in place. The failure is the one ansible-core 2.22.1
+/// gives `action` for a file no vault secret opens.
+pub(crate) fn open_vaulted(
+    bytes: &mut Vec<u8>,
+    found: &Path,
+    action: &str,
+) -> Result<(), TaskResult> {
+    let secrets = crate::vault::run_secrets();
+    let err = match crate::vault::decrypt(bytes, &secrets) {
+        Ok(plain) => {
+            *bytes = plain;
+            return Ok(());
+        }
+        Err(err) => err,
+    };
+    // With no secret at all the loader says so itself, with the file and no cause.
+    let unasked = secrets.is_empty();
+    let why = if unasked {
+        format!(
+            "A vault password or secret must be specified to decrypt {}",
+            found.display()
+        )
+    } else {
+        crate::vault::sentence(&err.0)
+    };
+    // `script` hands the sentence back as its own, with no place for its cause.
+    let script = action == "script";
+    let mut failed = TaskResult::failed_with(if script {
+        why.clone()
+    } else {
+        format!("Task failed: {why}")
+    });
+    failed.0.insert("changed".into(), Value::Bool(false));
+    failed
+        .0
+        .insert(crate::executor::RAISED_KEY.into(), Value::Bool(true));
+    // Without this a `msg` that says no `Task failed: ` is shown as a returned one.
+    if script {
+        let shown = Value::from(format!("Task failed: {why}"));
+        failed.0.insert(crate::render::ERROR_KEY.into(), shown);
+    }
+    if script || !unasked {
+        let at = crate::playbook::Origin {
+            path: found.display().to_string().into(),
+            line: 0,
+            col: 0,
+        };
+        let cause = crate::render::cause(&why, (!script).then_some(&at), None);
+        failed.0.insert(
+            crate::render::CHAIN_KEY.into(),
+            crate::value::json!([cause]),
+        );
+    }
+    Err(failed)
+}
+
+/// [`open_vaulted`] of the source `copy` read, sent as plain text unless `decrypt: false` asks
+/// for it as it is. A `content` names no `src` and stays as written.
+pub(super) fn open_source(of: &mut CopyOf) -> Result<(), TaskResult> {
+    let src = of.args.get("src").and_then(Value::as_str);
+    let decrypt = of.args.get("decrypt").and_then(as_bool_value);
+    if let (Some(found), Payload::Bytes(bytes)) = (src, &mut of.payload)
+        && decrypt.unwrap_or(true)
+        && crate::vault::is_encrypted(bytes)
+    {
+        open_vaulted(bytes, Path::new(found), "copy")?;
+    }
+    Ok(())
+}
 
 /// `.source` and the extension of `dest_file` as Python's `os.path.splitext` reads it, which the
 /// reference names its temporary source with: leading dots begin no extension.

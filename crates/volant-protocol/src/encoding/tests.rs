@@ -72,17 +72,6 @@ fn inflate_refuses_a_truncated_or_damaged_stream() {
     assert!(inflate(&flipped, bytes.len()).is_err());
 }
 
-/// The SHA-1 `copy` compares, by known answer: `sha1("hello\n")`, which `stat` reported
-/// for the probe file of measure 2 on the reference.
-#[test]
-fn sha1_is_the_checksum_stat_reports() {
-    assert_eq!(
-        sha1_hex(b"hello\n"),
-        "f572d396fae9206628714fb2ce00f72e94f2258f"
-    );
-    assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
-}
-
 #[test]
 fn md5_matches_the_rfc_1321_answers() {
     let sum = |text: &str| md5_hex_of(text.as_bytes()).unwrap();

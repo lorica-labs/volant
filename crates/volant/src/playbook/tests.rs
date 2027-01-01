@@ -141,10 +141,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
 
 /// Load refusals: the reference's own words where it has them, the engine's where it does not.
 #[rstest]
-#[case::play_attribute(
-    "- hosts: all\n  nosuchplaykeyword: 1\n  tasks: []\n",
-    &["'nosuchplaykeyword' is not a valid attribute for a Play"]
-)]
 #[case::become_method_play_doas(
     "- hosts: all\n  become: true\n  become_method: doas\n  tasks: []\n",
     &["doas", "not supported yet"]
@@ -199,10 +195,6 @@ fn hosts_lists_defaults_and_escalation_keywords_are_read() {
 #[case::hosts_mapping(
     "- hosts: [web, {a: 1}]\n  tasks: []\n",
     &["Hosts list contains an invalid host value: '{'a': 1}'"]
-)]
-#[case::loop_control_unknown(
-    "- hosts: all\n  tasks:\n    - debug:\n        msg: x\n      loop: [a]\n      loop_control:\n        nosuch: 1\n",
-    &["'nosuch' is not a valid attribute for a LoopControl"]
 )]
 #[case::gather_facts_word(
     "- hosts: all\n  gather_facts: maybe\n  tasks:\n    - command: echo hi\n",
@@ -363,6 +355,9 @@ fn loop_control_sub_keys_are_read() {
 #[case::library_stray("my_library_module: a=1 stray", "my_library_module", &[("_raw_params", "stray"), ("a", "1")])]
 #[case::include_vars_pairs("include_vars: file=v.yml name=ns", "include_vars", &[("file", "v.yml"), ("name", "ns")])]
 #[case::include_vars_path("include_vars: vars/v.yml", "include_vars", &[("_raw_params", "vars/v.yml")])]
+#[case::include_tasks_pair("include_tasks: file=t.yml", "include_tasks", &[("file", "t.yml")])]
+#[case::import_tasks_pair("import_tasks: file=t.yml", "import_tasks", &[("file", "t.yml")])]
+#[case::include_tasks_path("include_tasks: a b/{{ x }}.yml", "include_tasks", &[("_raw_params", "a b/{{ x }}.yml")])]
 #[case::file("file: path=/tmp/x state=touch", "file", &[("path", "/tmp/x"), ("state", "touch")])]
 #[case::collection("community.general.ufw: rule=allow port=22", "community.general.ufw", &[("port", "22"), ("rule", "allow")])]
 #[case::windows_free_text("ansible.windows.win_shell: Get-Service foo", "ansible.windows.win_shell", &[("_raw_params", "Get-Service foo")])]

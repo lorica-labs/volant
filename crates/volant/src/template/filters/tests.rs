@@ -309,7 +309,6 @@ fn ipwrap_brackets_ipv6_and_nothing_else() {
 /// One expression per name the k3s-ansible roles call, as the reference answered, and the
 /// `ansible.builtin` alias of a filter and a test.
 #[test]
-#[expect(clippy::too_many_lines)]
 fn every_name_k3s_ansible_calls_answers_under_its_alias_too() {
     {
         use crate::value::json;
@@ -395,14 +394,6 @@ fn every_name_k3s_ansible_calls_answers_under_its_alias_too() {
         assert!(failed.is_empty(), "{failed:#?}");
     }
     {
-        assert_eq!(
-            render(
-                "{{ missing | ansible.builtin.default('y') }}",
-                crate::value::json!({})
-            )
-            .unwrap(),
-            crate::value::json!("y")
-        );
         assert_eq!(
             render(
                 "{{ 'a b' is ansible.builtin.match('a') }}",

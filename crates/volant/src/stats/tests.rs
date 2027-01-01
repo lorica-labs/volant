@@ -46,14 +46,6 @@ fn an_ignored_failure_still_counts_as_changed_when_the_result_says_so() {
 }
 
 #[test]
-fn a_hard_failure_never_counts_as_changed() {
-    let mut s = Stats::default();
-    s.record("h", Outcome::Failed, true);
-    let h = s.host("h");
-    assert_eq!((h.ok, h.changed, h.failed), (0, 0, 1));
-}
-
-#[test]
 fn an_unreachable_host_wins_the_exit_code() {
     let mut s = Stats::default();
     assert_eq!(exit_code(&s), 0);

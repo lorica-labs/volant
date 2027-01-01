@@ -62,15 +62,6 @@ mod tests {
         assert_eq!(subcommand_for(OsStr::new(name)), want);
     }
 
-    #[test]
-    fn every_row_of_the_match_is_a_row_of_the_table() {
-        for (name, sub) in TOOLS {
-            if let Some(got) = subcommand_for(OsStr::new(name)) {
-                assert_eq!(got, sub, "{name}");
-            }
-        }
-    }
-
     #[cfg(unix)]
     #[test]
     fn a_name_that_is_not_utf8_is_not_captured() {

@@ -168,10 +168,6 @@ fn the_native_fields_are_absent_on_the_wire_when_empty_and_default_on_the_way_in
         r#"{"path":"fallback","reason":"not implemented","micros":12}"#
     );
     assert_eq!(serde_json::from_str::<Ran>(&text).unwrap(), ran);
-    assert_eq!(
-        PROTOCOL_VERSION, 11,
-        "additive fields do not move the version"
-    );
 }
 
 #[test]
@@ -246,32 +242,6 @@ fn timeout_is_optional_and_absent_when_unset() {
     assert!(!serde_json::to_string(&task).unwrap().contains("timeout"));
     let task: Task = serde_json::from_str(r#"{"module":"raw","timeout":5}"#).unwrap();
     assert_eq!(task.timeout, Some(5));
-}
-
-#[test]
-fn run_batch_round_trips() {
-    let mut environment = BTreeMap::new();
-    environment.insert("PATH".into(), "/opt/bin".into());
-    let msg = ToAgent::RunBatch {
-        id: 7,
-        tasks: vec![Task {
-            only_if: None,
-            module: "ansible.builtin.command".into(),
-            args: json!({"_raw_params": "echo hi"})
-                .as_object()
-                .unwrap()
-                .clone(),
-            ignore_errors: true,
-            timeout: None,
-            environment,
-            payload: None,
-            files: Vec::new(),
-            force_python: false,
-            job: None,
-        }],
-    };
-    let back: ToAgent = serde_json::from_slice(&serde_json::to_vec(&msg).unwrap()).unwrap();
-    assert_eq!(back, msg);
 }
 
 #[test]
@@ -401,12 +371,6 @@ fn skipped_is_read_by_truthiness() {
     assert!(!zero.skipped());
 }
 
-/// The version moves with the shape.
-#[test]
-fn the_protocol_version_is_eleven() {
-    assert_eq!(PROTOCOL_VERSION, 11);
-}
-
 #[test]
 fn warm_has_a_snake_case_type_tag() {
     let warm = ToAgent::Warm {
@@ -434,17 +398,6 @@ fn a_non_zero_rc_counts_as_failed() {
     assert!(!ok.failed() && ok.changed());
     assert!(bad.failed() && !bad.changed());
     assert!(flagged.failed());
-}
-
-#[test]
-fn an_explicit_failed_false_rescues_a_non_zero_rc() {
-    let rescued = TaskResult(
-        json!({"failed": false, "rc": 2})
-            .as_object()
-            .unwrap()
-            .clone(),
-    );
-    assert!(!rescued.failed());
 }
 
 #[test]

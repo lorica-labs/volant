@@ -3,7 +3,7 @@ use super::builder::{
     exchange, find_python, helper_args, refusal_for, resolve_exchange, start_from,
 };
 use super::reach::modules_to_build;
-use super::union_build::{gathering_only, no_builder, union_from};
+use super::union_build::{gathering_only, no_builder, union_and_helper, union_from};
 use super::*;
 use crate::runtime::resolve::current;
 use crate::testing::scratch;
@@ -855,9 +855,10 @@ fn the_union_holds_what_a_dynamic_include_may_read() {
 /// native playbooks exactly as before.
 #[test]
 fn a_run_with_no_python_module_builds_nothing() {
-    let none = union_for(&std::collections::BTreeSet::new(), &[], &[], &mut |_| {})
-        .expect("nothing to build");
-    assert!(none.is_none());
+    let (union, helper) =
+        union_and_helper(&std::collections::BTreeSet::new(), &[], &[], &mut |_| {})
+            .expect("nothing to build");
+    assert!(union.is_none() && helper.is_none());
 }
 
 /// The blob is named by the hash of the zip's own bytes, which is the name the agent computes

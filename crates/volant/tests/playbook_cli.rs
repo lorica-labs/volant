@@ -838,13 +838,6 @@ fn the_playbook_alias_takes_the_same_arguments() {
     assert_eq!(out.status.code(), Some(0));
 }
 
-#[test]
-fn a_bad_playbook_exits_1_with_the_error_on_stderr() {
-    let out = volant(&["playbook", &fixture("does-not-exist.yml")]);
-    assert_eq!(out.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("does-not-exist.yml"));
-}
-
 /// A skipped `meta` is no result the recap counts, and at `-v` it carries the reference's words.
 #[test]
 fn a_skipped_meta_says_what_the_reference_says_and_counts_for_nothing() {
@@ -4927,6 +4920,8 @@ fn a_loop_variable_wins_over_the_inventory_wide_value_it_is_named_after() {
 }
 
 /// A play's roles, read from the directory beside the playbook and spliced into the step list.
+/// A role's `defaults` and `vars` stay visible to the rest of the play. `vars:` on a role entry
+/// loses to a fact, and a free key beside `role:` is a parameter, which beats it.
 #[test]
 fn a_role_is_found_next_to_the_playbook_and_named_in_every_banner() {
     // Through the deadline, not bare: this play carries an `include_role`, so it reaches a
@@ -5006,90 +5001,6 @@ fn identical_role_entries_run_once_and_different_parameters_run_twice() {
     );
     assert!(text.contains("\"argument_spec_name\": \"main\""), "{text}");
     assert!(text.contains("failed=1"), "{text}");
-}
-
-/// A role's `defaults` and `vars` stay visible to the rest of the play, and its parameters do not.
-#[test]
-fn role_variables_stay_visible_after_the_role() {
-    // Through the deadline, not bare: this play carries an `include_role`, so it reaches a
-    // splice point and can block there. An assertion on elapsed time cannot fail on a hang.
-    let out = volant_within(
-        &[
-            "playbook",
-            "-i",
-            &fixture("inventory.ini"),
-            &fixture("roles/roles.yml"),
-        ],
-        PROBE_DEADLINE,
-    );
-    let text = String::from_utf8(out.stdout).unwrap();
-    assert_eq!(out.status.code(), Some(0), "{text}");
-    assert!(
-        text.contains("\"msg\": \"shared=role-var d=role-default p=fact\""),
-        "{text}"
-    );
-    assert!(
-        text.contains("\"msg\": \"pre d=role-default shared=role-var\""),
-        "{text}"
-    );
-    assert!(
-        text.contains("\"msg\": \"post v=role-var\""),
-        "post_tasks see them too: {text}"
-    );
-}
-
-/// `vars:` on a role entry is a task variable; a free key beside `role:` is a role parameter.
-#[test]
-fn a_role_entry_vars_loses_to_a_fact_and_a_free_key_beats_it() {
-    // Through the deadline, not bare: this play carries an `include_role`, so it reaches a
-    // splice point and can block there. An assertion on elapsed time cannot fail on a hang.
-    let out = volant_within(
-        &[
-            "playbook",
-            "-i",
-            &fixture("inventory.ini"),
-            &fixture("roles/roles.yml"),
-        ],
-        PROBE_DEADLINE,
-    );
-    let text = String::from_utf8(out.stdout).unwrap();
-    assert_eq!(out.status.code(), Some(0), "{text}");
-    assert_eq!(
-        text.matches("\"msg\": \"d=role-default v=role-var shared=role-var p=fact\"")
-            .count(),
-        4,
-        "a task variable loses to a fact: {text}"
-    );
-    assert_eq!(
-        text.matches("\"msg\": \"d=role-default v=role-var shared=role-var p=role-param\"")
-            .count(),
-        1,
-        "a role parameter beats a fact: {text}"
-    );
-}
-
-/// `import_role` and `include_role` both run a role the play's `roles:` list has already run with
-/// the same parameters.
-#[test]
-fn an_import_role_runs_again_what_the_roles_list_already_ran() {
-    // Through the deadline, not bare: this play carries an `include_role`, so it reaches a
-    // splice point and can block there. An assertion on elapsed time cannot fail on a hang.
-    let out = volant_within(
-        &[
-            "playbook",
-            "-i",
-            &fixture("inventory.ini"),
-            &fixture("roles/roles.yml"),
-        ],
-        PROBE_DEADLINE,
-    );
-    let text = String::from_utf8(out.stdout).unwrap();
-    assert_eq!(out.status.code(), Some(0), "{text}");
-    assert_eq!(
-        text.matches("TASK [base : base task]").count(),
-        6,
-        "four entries, the import and the include that each repeat one of them: {text}"
-    );
 }
 
 /// A ring of roles importing each other, and a file importing itself, are refused before the

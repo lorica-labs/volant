@@ -204,20 +204,17 @@ jobs:
     if: needs.changes.outputs.code == 'true' || needs.changes.outputs.action == 'true'
     strategy:
       fail-fast: false
-      # One macOS job: its tests take under two minutes, and a second shard only repeated the setup
-      # and the build while holding a second macOS runner, of which an account gets five at once.
-      #
       # The Windows leg runs the same tests with a WSL distribution, where a local host, the
       # Python helper and the shell scripts of the scenarios run, as they do for a Windows user.
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
-    env:
+    env: &test-env
       # Many tests spend their time waiting on a child process or a timer, not on a core: more
       # test threads than the runner has cores keeps the cores busy.
       NEXTEST_TEST_THREADS: 8
-    steps:
+    steps: &test-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -283,7 +280,7 @@ jobs:
       # 39 % longer and half again the CPU. Main runs them once under llvm-cov instead, for the
       # coverage figure, which is for information and fails nothing. Main also builds the plain tests, which llvm-cov keeps out of its own target
       # directory: the cache a pull request restores then holds the build it runs.
-      - if: matrix.os == 'macos-latest' || (matrix.os == 'ubuntu-latest' && github.event_name != 'push')
+      - if: runner.os == 'macOS' || (matrix.os == 'ubuntu-latest' && github.event_name != 'push')
         env:
           NEXTEST_PROFILE: ${{ github.event_name != 'push' && 'pr' || 'default' }}
         run: cargo nextest run --workspace --no-tests=fail
@@ -313,7 +310,7 @@ jobs:
             exit 1
           }
           exit $tests.ExitCode
-      - if: matrix.os == 'macos-latest'
+      - if: runner.os == 'macOS'
         name: The windows extras install into the runtime
         run: |
           set -euo pipefail
@@ -350,6 +347,35 @@ jobs:
           volant --version
           test "$(command -v ansible)" = "$RUNNER_TEMP/volant-bin/ansible"
           ansible all -i localhost, -c local -m ping
+
+  # One macOS job: its tests take under two minutes, and a second shard only repeated the setup and
+  # the build while holding a second macOS runner, of which an account gets five at once.
+  test-macos:
+    name: test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.action == 'true'
+    strategy:
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env: *test-env
+    steps: *test-steps
+
+  # GitHub often has no arm64 macOS runner to give, and drops a job that got none in fifteen
+  # minutes: its result is then `abandoned`, which neither a failure nor a cancelled run gives. Only
+  # then do the same tests run on an Intel runner, which comes from another pool.
+  test-macos-intel:
+    name: test (${{ matrix.os }})
+    needs: [changes, test-macos]
+    if: ${{ !cancelled() && needs.test-macos.result == 'abandoned' }}
+    strategy:
+      matrix:
+        os: [macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env: *test-env
+    steps: *test-steps
 
   # The Windows install script passes PSScriptAnalyzer with its default rules, then installs the
   # newest release that has a Windows build the way `irm | iex` runs it, in Windows PowerShell 5.1
@@ -1013,8 +1039,8 @@ jobs:
       - run: just --no-deps container-test ${{ matrix.runtimes }}
 
   # The one check the main ruleset needs from this workflow: it passes when every job above passed
-  # or was skipped, and fails otherwise. A job added above has to be added to `needs` too, which
-  # its first step checks.
+  # or was skipped, and fails otherwise. The macOS tests may pass on either runner. A job added above
+  # has to be added to `needs` too, which its first step checks.
   ci:
     needs:
       - changes
@@ -1024,6 +1050,8 @@ jobs:
       - lint
       - builds
       - test
+      - test-macos
+      - test-macos-intel
       - refactor-guard
       - runtime-binary
       - windows-binary
@@ -1050,4 +1078,7 @@ jobs:
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" > /dev/null
+          jq -e '
+            if ."test-macos".result == "abandoned" and ."test-macos-intel".result == "success"
+            then del(."test-macos") else . end
+            | all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" > /dev/null

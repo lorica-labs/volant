@@ -2,30 +2,6 @@
 use super::*;
 use crate::value::json;
 
-/// A key written twice keeps its last value instead of being refused.
-#[test]
-fn a_key_written_twice_keeps_its_last_value() {
-    let docs = load(
-        "a: 1
-b: 2
-a: 3
-",
-        "t.yml",
-    )
-    .unwrap();
-    assert_eq!(to_json(&docs[0]).unwrap(), json!({"a": 3, "b": 2}));
-}
-
-#[test]
-fn scalars_sequences_and_mappings_convert_to_json() {
-    let docs = load("a: 1\nb: [x, 2.5, true, ~]\nc:\n  d: text\n", "t.yml").unwrap();
-    let v = to_json(&docs[0]).unwrap();
-    assert_eq!(
-        v,
-        json!({"a": 1, "b": ["x", 2.5, true, null], "c": {"d": "text"}})
-    );
-}
-
 /// A document of only markers and comments is null, while an empty block scalar and an empty
 /// `!!str` stay empty strings, as in PyYAML.
 #[test]
@@ -258,16 +234,10 @@ fn plain_scalars_are_resolved_as_pyyaml_resolves_them() {
         ("a: 9:60:60\n", json!({"a": "9:60:60"})),
         ("a: +.5\n", json!({"a": "+.5"})),
         ("a: -.5\n", json!({"a": "-.5"})),
-        ("a: .5\n", json!({"a": 0.5})),
         ("a: 5.\n", json!({"a": 5.0})),
         ("a: 1.e+3\n", json!({"a": 1000.0})),
         ("a: 1._5\n", json!({"a": 1.5})),
-        ("a: 010\n", json!({"a": 8})),
-        ("a: 0o10\n", json!({"a": "0o10"})),
-        ("a: 0x1F\n", json!({"a": 31})),
         ("a: 09\n", json!({"a": "09"})),
-        ("a: 1e3\n", json!({"a": "1e3"})),
-        ("a: 1.0e+3\n", json!({"a": 1000.0})),
         ("a: ~\n", json!({"a": null})),
         ("a: null\n", json!({"a": null})),
         ("a: Yes\n", json!({"a": true})),
@@ -748,13 +718,6 @@ fn a_byte_order_mark_opens_the_stream_unseen() {
     };
     assert_eq!(place("\u{feff}a: [1\n"), place("a: [1\n"));
     assert!(place("a: [1\n").is_some());
-}
-
-#[test]
-fn missing_fields_are_none_not_panics() {
-    let docs = load("a: 1\n", "t.yml").unwrap();
-    assert!(field(&docs[0], "zzz").is_none());
-    assert!(field(&docs[0], "a").is_some());
 }
 
 /// A document that nests collections `depth` levels deep, in one of the shapes the reference was

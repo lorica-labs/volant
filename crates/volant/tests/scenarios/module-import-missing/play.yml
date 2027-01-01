@@ -1,0 +1,34 @@
+- hosts: l
+  gather_facts: false
+  tasks:
+    - debug: msg=before
+    - broken:
+      when: false
+    - block:
+        - broken:
+      rescue:
+        - debug: msg=rescued
+    - ping:
+      ignore_errors: true
+      register: overridden
+    - debug: var=overridden
+    - broken:
+      loop: [1, 2]
+      ignore_errors: true
+    - broken:
+      failed_when: false
+      ignore_errors: true
+      register: forgiven
+    - debug: var=forgiven
+    - broken:
+      retries: 2
+      delay: 0
+      until: false
+      ignore_errors: true
+    - broken:
+      failed_when: "'nothing' in broken_result.msg"
+      register: broken_result
+      ignore_errors: true
+    - include_tasks: included.yml
+    - broken:
+    - debug: msg=unreached

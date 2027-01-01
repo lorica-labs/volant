@@ -11,7 +11,7 @@ use crate::playbook::PlayTask;
 use crate::python::{ModulePayload, Union};
 use crate::vars::HostVars;
 
-use super::argspec::refusal;
+use super::argspec::{refusal, unbuilt_failure};
 use super::plugin::{protocol_task, with_modes};
 
 mod fallback;
@@ -359,7 +359,7 @@ pub(super) fn sub_task(
         });
     }
     let Some(payload) = union.and_then(|union| union.payload(sub.module)) else {
-        return Err(no_payload(sub.module));
+        return Err(unbuilt_failure(sub.module).unwrap_or_else(|| no_payload(sub.module)));
     };
     let interpreter = chosen_interpreter(asked, interpreters)?;
     Ok(Task {

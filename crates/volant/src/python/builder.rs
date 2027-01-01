@@ -9,7 +9,7 @@ use anyhow::{Context, bail};
 use volant_protocol::frame::{read_frame, write_frame};
 
 use super::module_path::module_path;
-use super::types::{HELPER, Natives, Resolved, Union, module_facts, payload_key};
+use super::types::{HELPER, Natives, Resolved, Union, module_facts, note_unbuilt, payload_key};
 use crate::runtime::resolve;
 use crate::spawn::SpawnAlone as _;
 
@@ -327,11 +327,20 @@ pub(super) fn exchange<W: Write, R: Read>(
         // another's, and `prepare` finds what was built for a task by the same function.
         facts.insert(payload_key(name).to_string(), module_facts(name, value)?);
     }
+    let unbuilt = answer.get("unbuilt").and_then(Value::as_object);
+    for (name, why) in unbuilt.into_iter().flatten() {
+        let why = why
+            .as_str()
+            .with_context(|| format!("the python helper gave no sentence for '{name}'"))?;
+        note_unbuilt(name, why);
+    }
     // The answer has to cover the request. Without this the helper - a future one, or one that
     // failed halfway and answered anyway - can report success having built nothing, and every
     // host then receives a blob holding none of the modules its tasks name.
     for asked in modules {
-        if !facts.contains_key(payload_key(asked)) {
+        if !facts.contains_key(payload_key(asked))
+            && !unbuilt.is_some_and(|unbuilt| unbuilt.contains_key(asked.as_str()))
+        {
             bail!("the python helper built no payload for '{asked}'");
         }
     }

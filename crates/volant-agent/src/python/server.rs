@@ -18,6 +18,7 @@ use volant_protocol::{PythonPayload, TaskResult};
 
 use super::Timing;
 use super::frame::{excerpt, fail, ready, reply, result, stale, started, timing};
+use super::pool::child_environment;
 use crate::modules::command::{CANCEL_POLL, kill_group};
 use crate::modules::{Context, Run};
 /// The parent, handed to the interpreter with `-c`. Embedded rather than written to the host:
@@ -30,18 +31,6 @@ static PERF: AtomicBool = AtomicBool::new(false);
 
 pub fn set_perf(on: bool) {
     PERF.store(on, Ordering::Relaxed);
-}
-
-/// What a server starts with: the task's environment, plus `PYTHONPERFSUPPORT=1` when profiling.
-pub(super) fn child_environment(
-    environment: &BTreeMap<String, String>,
-    perf: bool,
-) -> BTreeMap<String, String> {
-    let mut all = environment.clone();
-    if perf {
-        all.insert("PYTHONPERFSUPPORT".into(), "1".into());
-    }
-    all
 }
 
 /// How long a server gets to import `module_utils` and answer `ready`. Measured at 264 ms on the
@@ -371,6 +360,7 @@ impl Server {
             "environment": context.environment,
             "rlimit_nofile": context.rlimit_nofile.unwrap_or(payload.rlimit_nofile),
             "made_tmp": context.made_tmp,
+            "tmp_maker": context.tmp_maker,
             "preload": !self.abandoned.contains(&payload.module_fqn),
         });
         write_frame(&mut self.stdin, &serde_json::to_vec(&request)?)?;

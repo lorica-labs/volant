@@ -70,6 +70,17 @@ pub fn warning(remote_tmp: &str, pipelined: bool) -> Option<String> {
     })
 }
 
+/// The user the reference makes a missing `remote_tmp` as, without a word, before the module runs:
+/// the one who logged in, whom an absolute one has to serve without `become` too. `None` when it
+/// leaves that to the module: with pipelining, and for a `become_user` that is not root.
+pub fn maker(pipelined: bool) -> Option<u32> {
+    if pipelined || (uid() != 0 && escalated()) {
+        return None;
+    }
+    let login = std::env::var("VOLANT_LOGIN_UID").ok();
+    Some(login.and_then(|id| id.trim().parse().ok()).unwrap_or(uid()))
+}
+
 /// Clears the claim once the module's result carries `warning`: the reference's next module
 /// finds the directory.
 pub fn settle(run: &crate::modules::Run, warning: Option<&str>) {

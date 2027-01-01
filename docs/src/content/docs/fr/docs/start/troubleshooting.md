@@ -1,5 +1,5 @@
 ---
-sourceHash: 4804bc7a6b67
+sourceHash: 5b6941437acf
 title: Quand une exécution échoue
 description: Trouvez la tâche qui a échoué et pourquoi, vérifiez le même playbook sous ansible-playbook, et signalez ce que vous avez trouvé.
 ---
@@ -20,7 +20,7 @@ Presque tout ce que cette version ne sait pas exécuter est nommé avant que Vol
 
 | Message | Que faire |
 |---|---|
-| `task 'NAME': keyword 'KEYWORD' is not supported yet on 'MODULE'` | Vérifiez le mot-clé dans [Mots-clés](/fr/docs/reference/keywords/). Retirez-le, ou gardez ce play sous `ansible-playbook` pour l'instant. |
+| `'KEYWORD' is not a valid attribute for a TaskInclude` | Un include n'accepte pas ce mot-clé. Mettez-le sous [`apply:`](/fr/docs/playbooks/roles/#mots-clés-dun-include), ou sur un bloc autour de l'include. |
 | `task 'NAME': argument 'ARGUMENT' is not supported yet on 'MODULE'` | Vérifiez le module dans [Modules](/fr/docs/reference/modules/). La plupart des arguments refusés y ont une solution de contournement. |
 | `couldn't resolve module/action 'NAME'` | Vérifiez l'orthographe. Si le module vient d'une collection, installez-la avec `volant runtime install --collections NAMESPACE.COLLECTION`. |
 | `strategy 'NAME' is not supported yet` | Utilisez `linear`, `free`, `host_pinned` ou `debug`. Un plugin de stratégie ne s'exécute que s'il hérite de l'une d'elles sans rien ajouter. |

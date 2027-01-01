@@ -10,7 +10,7 @@ use crate::playbook::{Apply, PlayTask, TaskFileRefused};
 use crate::roles::{RoleEntry, RoleVars};
 
 use super::builder::{Builder, sorted};
-use super::flatten::unknown_options;
+use super::flatten::{role_named, unknown_options};
 use super::inherit::{extend, merge};
 use super::model::{Compiled, Handler, IncludeParams, Step};
 /// What one host asked for at an include step, for one item of its loop.
@@ -221,13 +221,14 @@ fn lay_under_nested(handlers: &mut [Handler], params: &IncludeParams) {
 /// The role one `include_role` task names, read out of its arguments and whatever the item
 /// rendered for them.
 pub(crate) fn include_role_entry(args: &Map<String, Value>) -> anyhow::Result<RoleEntry> {
-    include_role_options(args)?;
+    include_role_options("include_role", args)?;
+    role_files_are_strings(args)?;
     // Read for its refusal alone: it matters once the role cannot be loaded.
     role_flag(args, "rescuable", true)?;
     let text = |key: &str| args.get(key).and_then(Value::as_str);
     let name = text("name")
         .or_else(|| text("role"))
-        .ok_or_else(|| anyhow::anyhow!("'include_role' takes a role name"))?;
+        .ok_or_else(|| anyhow::anyhow!("'name' is a required field for include_role."))?;
     let from = |key: &str, fallback: &str| text(key).unwrap_or(fallback).to_string();
     Ok(RoleEntry {
         // As for `import_role`: everything the statement says is an argument of the statement,
@@ -302,9 +303,13 @@ pub(crate) fn role_flag(
 /// selectors are honoured: `apply` is read with the statement, `public` and `allow_duplicates` by
 /// the coordinator that splices the role in, `rescuable` where the role cannot be loaded, and
 /// `rolespec_validate` by the compilation of the role.
-pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<()> {
+pub(super) fn include_role_options(
+    statement: &str,
+    args: &Map<String, Value>,
+) -> anyhow::Result<()> {
+    role_named(statement, args)?;
     unknown_options(
-        "include_role",
+        statement,
         args,
         &[
             "name",
@@ -319,8 +324,11 @@ pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<
             "rescuable",
             "apply",
         ],
-        &[],
-    )?;
+    )
+}
+
+/// Refuses a file selector that is no string.
+pub(super) fn role_files_are_strings(args: &Map<String, Value>) -> anyhow::Result<()> {
     // Measured on ansible-core 2.19.12: a list given as `vars_from` stops the playbook as it
     // loads, whether or not any host runs the play, naming the tagged type the loader made.
     for key in ["tasks_from", "vars_from", "defaults_from", "handlers_from"] {
@@ -340,7 +348,15 @@ pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<
 }
 
 /// `include_tasks` takes a file name and `apply`, which the compilation of what the statement
-/// brings in reads from the task.
-pub(super) fn include_options(statement: &str, args: &Map<String, Value>) -> anyhow::Result<()> {
-    unknown_options(statement, args, &["file", "_raw_params", "apply"], &[])
+/// brings in reads from the task. Measured on ansible-core 2.22.1: without a file it is refused
+/// as it loads, naming the action as written.
+pub(super) fn include_options(task: &PlayTask) -> anyhow::Result<()> {
+    unknown_options(&task.module, &task.args, &["file", "_raw_params", "apply"])?;
+    let named = ["file", "_raw_params"]
+        .iter()
+        .any(|key| task.args.get(*key).is_some_and(Value::is_string));
+    if !named {
+        anyhow::bail!("No file specified for {}", task.module);
+    }
+    Ok(())
 }

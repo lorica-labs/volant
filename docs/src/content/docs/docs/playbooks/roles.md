@@ -140,6 +140,10 @@ The tags in `apply` are on the included tasks and not on the statement. With `--
 
 A key of `apply` that a block does not have stops the run with exit code 4 when the statement runs, after its banner, as in ansible-core. An `apply` that is not a mapping stops the load.
 
+#### Keywords of an include
+
+`include_tasks` and `include_role` take `args`, `collections`, `debugger`, `ignore_errors`, `loop` and `with_*`, `loop_control`, `name`, `no_log`, `register`, `run_once`, `tags`, `timeout`, `vars` and `when`. As a handler, `include_tasks` takes `listen` too. Any other keyword ends the run at exit 4 with ansible-core's message, `'delegate_to' is not a valid attribute for a TaskInclude`. To give such a keyword to the tasks an include brings in, write it under `apply:` or on a block around the statement. [`invalid_task_attribute_failed`](/docs/reference/configuration/#defaults-invalid-task-attribute-failed) turns the refusal into a warning.
+
 #### Role options
 
 With `public: true`, the `defaults` and `vars` of an `include_role` are visible to everything that runs after the statement, and to the other hosts too, because ansible-core keeps the list of public roles in the play and not in the host. A task that ran before the statement reads nothing of it, and a `when: false` include lends nothing.

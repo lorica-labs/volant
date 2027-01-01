@@ -1,0 +1,7 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - include_tasks: bad.yml
+      rescue:
+        - debug: {msg: never}

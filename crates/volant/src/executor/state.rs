@@ -53,6 +53,7 @@ pub struct Abort {
     reason: Mutex<Option<String>>,
     code: std::sync::atomic::AtomicI32,
     plain: std::sync::atomic::AtomicBool,
+    told: std::sync::atomic::AtomicBool,
 }
 
 impl Abort {
@@ -62,6 +63,7 @@ impl Abort {
             reason: Mutex::new(None),
             code: std::sync::atomic::AtomicI32::new(1),
             plain: std::sync::atomic::AtomicBool::new(false),
+            told: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -117,6 +119,12 @@ impl Abort {
         }
         kept.get_or_insert(reason);
         self.stop.send_replace(true);
+    }
+
+    /// Whether nobody asked this before: the one host that prints the banner of the statement
+    /// the run ends at.
+    pub(super) fn first_told(&self) -> bool {
+        !self.told.swap(true, std::sync::atomic::Ordering::SeqCst)
     }
 
     pub(super) fn reason(&self) -> Option<String> {

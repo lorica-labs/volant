@@ -1,5 +1,5 @@
 ---
-sourceHash: 589a69ce4d7c
+sourceHash: 9400d231dc46
 title: Role、include 与 import
 description: Volant 在哪里查找 role，依赖、参数规范和 role 变量如何工作，以及 import 和 include 如何把其他文件带入 play。
 ---
@@ -140,6 +140,10 @@ Volant 会在运行之前检查 include 带来的内容。到那时，主机已�
 `apply` 中的 tag 作用于被 include 的 task，而不是这条语句。使用 `--tags install` 时，只有这条语句带有被选择保留的 tag（这里是 `always`），它才会运行，随后被 include 的 task 才会运行。`apply` 中的 `when` 对每个被 include 的 task 检查，语句上的 `when` 只检查一次。`apply` 中的 `vars` 是块变量，所以语句自己的 `vars:` 优先于它们。
 
 `apply` 中有块所没有的键时，语句运行时会在它的横幅之后让运行以退出码 4 停止，与 ansible-core 一致。不是映射的 `apply` 会让加载停止。
+
+#### include 的关键字
+
+`include_tasks` 和 `include_role` 接受 `args`、`collections`、`debugger`、`ignore_errors`、`loop` 和 `with_*`、`loop_control`、`name`、`no_log`、`register`、`run_once`、`tags`、`timeout`、`vars` 和 `when`。作为 handler 时，`include_tasks` 还接受 `listen`。其他任何关键字都会以退出码 4 结束运行，并给出 ansible-core 的消息 `'delegate_to' is not a valid attribute for a TaskInclude`。要把这样的关键字用于 include 引入的 task，请写在 `apply:` 下，或写在包住该语句的 block 上。[`invalid_task_attribute_failed`](/zh-cn/docs/reference/configuration/#defaults-invalid-task-attribute-failed) 会把这种拒绝变成警告。
 
 #### Role 选项
 

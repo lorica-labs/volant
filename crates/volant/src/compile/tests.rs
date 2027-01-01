@@ -1317,7 +1317,7 @@ fn each_section_ends_with_a_flush_point_that_nothing_lists() {
     json!({"name": "r", "rolespec_validate": [true]}),
     Err("Error processing keyword 'rolespec_validate': The value [True] could not be converted to 'bool'.")
 )]
-#[case::include_no_name("include_role", json!({"tasks_from": "a"}), Err("'include_role' takes a role name"))]
+#[case::include_no_name("include_role", json!({"tasks_from": "a"}), Err("'name' is a required field for include_role."))]
 #[case::import_defaults("import_role", json!({"name": "r"}), Ok([true, true, false]))]
 #[case::import_file_selectors(
     "import_role",
@@ -1353,6 +1353,7 @@ fn role_statement_options_are_read_like_the_reference(
         include_role_entry(&args)
     } else {
         flatten::import_role_entry(&PlayTask {
+            module: statement.to_string(),
             args: Arc::unwrap_or_clone(args),
             ..PlayTask::empty()
         })
@@ -1375,7 +1376,11 @@ fn include_tasks_takes_file_and_apply(#[case] args: Value, #[case] accepted: boo
     let Value::Object(args) = args else {
         panic!("arguments are a mapping");
     };
-    assert_eq!(include_options("include_tasks", &args).is_ok(), accepted);
+    let task = PlayTask {
+        args: Arc::unwrap_or_clone(args),
+        ..PlayTask::empty()
+    };
+    assert_eq!(include_options(&task).is_ok(), accepted);
 }
 
 /// A templatable keyword comes down as the layer nearest the task wrote it, in either form, and

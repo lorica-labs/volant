@@ -367,8 +367,9 @@ impl Bridge {
         }
     }
 
-    /// A collection inventory plugin run on `path` by ansible-core, with the run's `-e`: the
-    /// groups, hosts and variables it made, the warnings it said, or the `error` it ended with.
+    /// A collection inventory plugin run on `path` by ansible-core, with the run's `-e` and
+    /// `earlier`, the inventory of the sources before it: the groups, hosts and variables it made
+    /// or changed, the warnings it said, or the `error` it ended with.
     /// `plugin` is run itself when `enabled` says it was, which answers `declined` when its
     /// `verify_file` refuses `path`, else through `auto`.
     ///
@@ -380,6 +381,7 @@ impl Bridge {
         path: &str,
         enabled: bool,
         extra: &crate::tags::Tagged,
+        earlier: &Value,
     ) -> Result<Value, BridgeError> {
         self.request(
             PluginKind::Lookup,
@@ -391,6 +393,7 @@ impl Bridge {
                 "kwargs": {
                     "plugin": enabled.then_some(plugin),
                     "extra": crate::python::crossing::extra_in(extra),
+                    "earlier": earlier,
                 },
             }),
         )

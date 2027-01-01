@@ -38,7 +38,7 @@ pub fn galaxy(args: GalaxyArgs) -> i32 {
         return 0;
     }
     let Some(kind) = args.kind else {
-        return 2;
+        return super::program::missing_subcommand("galaxy", "TYPE", "TYPE");
     };
     if args.verbose >= 2 {
         crate::render::print_verbose(&super::version::block("ansible-galaxy", &[]));

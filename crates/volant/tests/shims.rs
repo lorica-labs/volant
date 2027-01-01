@@ -200,3 +200,31 @@ fn a_tool_name_checks_the_locale(#[case] all: Option<&str>, #[case] code: i32, #
     assert_eq!(out.status.code(), Some(code));
     assert_eq!(String::from_utf8_lossy(&out.stderr), err);
 }
+
+/// `--version` needs no subcommand, and the lack of one is argparse's error for anything else.
+#[rstest]
+#[case::version(&["--version"], 0, "ansible-galaxy [core 2.22.1]", "")]
+#[case::nothing(
+    &[],
+    2,
+    "",
+    "usage: ansible-galaxy [-h] [--version] [-v] TYPE ...\nansible-galaxy: error: the following arguments are required: TYPE\n"
+)]
+fn galaxy_without_a_subcommand(
+    #[case] args: &[&str],
+    #[case] code: i32,
+    #[case] first: &str,
+    #[case] err: &str,
+) {
+    let dir = TempDir::new().expect("dir");
+    let galaxy = dir.path().join("ansible-galaxy");
+    symlink(VOLANT, &galaxy).expect("link");
+    let out = Command::new(&galaxy)
+        .args(args)
+        .env("VOLANT_PYTHON", "/nonexistent/python")
+        .output()
+        .expect("binary runs");
+    assert_eq!(String::from_utf8_lossy(&out.stderr), err);
+    assert_eq!(stdout(&out).lines().next().unwrap_or_default(), first);
+    assert_eq!(out.status.code(), Some(code));
+}

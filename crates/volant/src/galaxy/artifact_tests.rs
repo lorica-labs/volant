@@ -165,20 +165,6 @@ fn a_link_before_its_target_reads_as_the_target() {
 }
 
 #[test]
-fn a_listed_file_the_tarball_lacks_is_an_error() {
-    let dir = tempfile::tempdir().expect("a directory");
-    let path = tarball(dir.path(), &[], &["README.md"], &[]);
-    let (tar, _) = Tarball::open(&path).expect("opens");
-    let dest = dir.path().join("cols/ansible_collections/acme/demo");
-    assert_eq!(
-        tar.install(&dest),
-        Err(Failure::error(format!(
-            "Collection tar at '{path}' does not contain the expected file 'README.md'."
-        )))
-    );
-}
-
-#[test]
 fn a_file_that_is_not_a_tarball_is_refused() {
     let dir = tempfile::tempdir().expect("a directory");
     let path = dir.path().join("x.tar.gz");

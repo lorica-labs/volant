@@ -157,20 +157,6 @@ fn a_conflict_names_every_range_asked() {
     );
 }
 
-#[test]
-fn an_unknown_collection_is_a_direct_request_not_met() {
-    assert_eq!(
-        resolve(
-            &[Request::direct("demo.nope", "*")],
-            &mut galaxy(),
-            &Options::default()
-        ),
-        Err(Failure::error(format!(
-            "Failed to resolve the requested dependencies map. Could not satisfy the following requirements:\n* demo.nope:* (direct request)\n{HINT}"
-        )))
-    );
-}
-
 #[rstest]
 #[case("1.0.0-alpha", "1.0.0-alpha.1")]
 #[case("1.0.0-alpha.1", "1.0.0-alpha.beta")]

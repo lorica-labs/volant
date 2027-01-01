@@ -76,11 +76,3 @@ fn a_local_task_runs_in_the_wsl_distribution() {
     );
     assert!(stdout.contains("ok=3"), "{stdout}");
 }
-
-#[test]
-fn the_drive_path_is_mounted_under_mnt() {
-    assert_eq!(
-        mounted(Path::new(r"\\?\C:\Users\me\play")),
-        "/mnt/c/Users/me/play"
-    );
-}

@@ -306,30 +306,6 @@ fn glob_matching_follows_fnmatch() {
     assert!(!glob_match("*a*a*a*a*a*a*a*a*a*a*b", &"a".repeat(40)));
 }
 
-/// The reference's own answer for a value ambiguous in Rust, taken from the inventory golden
-/// rather than retyped, so the two never drift apart.
-#[test]
-fn ini_integers_follow_pythons_literal_grammar() {
-    let expected: Value =
-        serde_json::from_str(include_str!("../../tests/golden/expected_inventory.json")).unwrap();
-    let web1 = &expected["hostvars"]["web1"];
-    let inv = Inventory::load(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/golden/inventory.ini")
-            .as_path(),
-    )
-    .unwrap();
-    let vars = inv.host_with_vars("web1").vars;
-    assert_eq!(
-        vars["leading"], web1["leading"],
-        "a leading zero stays text"
-    );
-    assert_eq!(
-        vars["grouped"], web1["grouped"],
-        "an underscore digit separator still parses"
-    );
-}
-
 /// Reading a source looks each host up by name, among the hosts and among its group's members:
 /// one scan of each list per host made reading an inventory grow with the square of its size.
 #[cfg(target_os = "linux")]

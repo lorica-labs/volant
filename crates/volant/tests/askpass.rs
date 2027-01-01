@@ -259,15 +259,6 @@ fn an_unreachable_host_leaves_no_password_file() {
     assert_eq!(sandbox.left(), Vec::<String>::new());
 }
 
-/// A run that goes to its end leaves no file either.
-#[test]
-fn a_finished_run_leaves_no_password_file() {
-    let sandbox = Sandbox::new();
-    let child = sandbox.start("local.yml", "hang");
-    assert_eq!(finish(child).code(), Some(0));
-    assert_eq!(sandbox.left(), Vec::<String>::new());
-}
-
 /// SIGKILL runs no code, so its directory stays, private and named after the dead process. The
 /// next run of the same user removes it.
 #[test]

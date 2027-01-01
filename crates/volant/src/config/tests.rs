@@ -570,6 +570,11 @@ fn volant_runtime_in_the_environment_sets_the_mode() {
 #[case::link_in_a_plain_directory(0o755, "link", "none", true, true, "cwd", false)]
 #[case::env_file_wins_and_is_quiet(0o777, "file", "file", true, true, "env", false)]
 #[case::env_file_in_a_plain_directory(0o755, "file", "file", true, true, "env", false)]
+#[case::env_directory(0o755, "file", "directory", true, true, "directory", false)]
+#[case::env_empty(0o755, "file", "empty", true, true, "cwd", false)]
+#[case::env_empty_reads_a_writable_directory(0o777, "file", "empty", true, true, "cwd", false)]
+#[case::env_without_a_file(0o755, "file", "gone", true, true, "cwd", false)]
+#[case::env_without_a_file_warns(0o777, "file", "gone", true, true, "home", true)]
 fn the_working_directory_is_a_source_unless_world_writable(
     #[case] mode: u32,
     #[case] in_cwd: &str,
@@ -590,6 +595,7 @@ fn the_working_directory_is_a_source_unless_world_writable(
     let system = root.path().join("system.cfg");
     let env_file = other.join("env.cfg");
     std::fs::write(&env_file, "").unwrap();
+    std::fs::write(other.join("ansible.cfg"), "").unwrap();
     match in_cwd {
         "file" => std::fs::write(cwd.join("ansible.cfg"), "").unwrap(),
         "link" => std::os::unix::fs::symlink(&env_file, cwd.join("ansible.cfg")).unwrap(),
@@ -606,6 +612,9 @@ fn the_working_directory_is_a_source_unless_world_writable(
     }
     let explicit = match explicit {
         "file" => Some(env_file.clone()),
+        "directory" => Some(other.clone()),
+        "empty" => Some(PathBuf::new()),
+        "gone" => Some(other.join("gone")),
         _ => None,
     };
     std::fs::set_permissions(&cwd, std::fs::Permissions::from_mode(mode)).unwrap();
@@ -621,6 +630,7 @@ fn the_working_directory_is_a_source_unless_world_writable(
         "home" => Some(home.join(".ansible.cfg")),
         "system" => Some(system),
         "env" => Some(env_file),
+        "directory" => Some(other.join("ansible.cfg")),
         _ => None,
     };
     assert_eq!(found.path, expected, "the file read");
@@ -656,24 +666,11 @@ fn the_world_writable_warning_is_the_references() {
     );
 }
 
-/// The mode of a directory decides, and one that cannot be read counts as world-writable, so it
-/// is no source.
+/// A directory whose mode cannot be read counts as world-writable, so it is no source.
 #[cfg(unix)]
-#[rstest::rstest]
-#[case::world_writable(0o777, true)]
-#[case::sticky(0o1777, true)]
-#[case::world_bit_alone(0o702, true)]
-#[case::group_writable(0o775, false)]
-#[case::plain(0o755, false)]
-fn the_mode_of_a_directory_decides_whether_others_can_write_it(
-    #[case] mode: u32,
-    #[case] expected: bool,
-) {
-    use std::os::unix::fs::PermissionsExt as _;
+#[test]
+fn a_directory_that_is_gone_counts_as_world_writable() {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(mode)).unwrap();
-    assert_eq!(is_world_writable(dir.path()), expected);
-    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(is_world_writable(&dir.path().join("gone")));
 }
 

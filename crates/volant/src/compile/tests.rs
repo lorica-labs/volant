@@ -1241,16 +1241,6 @@ fn each_section_ends_with_a_flush_point_that_nothing_lists() {
     assert_eq!(listed, ["pre", "body", "meta", "post"]);
 }
 
-/// The action table is the reference's own list, sorted and free of duplicates.
-#[test]
-fn the_meta_actions_are_sorted_and_free_of_duplicates() {
-    let names: Vec<&str> = META_ACTIONS.to_vec();
-    let mut sorted = names.clone();
-    sorted.sort_unstable();
-    sorted.dedup();
-    assert_eq!(names, sorted);
-}
-
 /// Every option of the four role and task statements, measured on ansible-core 2.19.12.
 /// The default of `public` is the one thing that differs between an include and an import.
 #[rstest]

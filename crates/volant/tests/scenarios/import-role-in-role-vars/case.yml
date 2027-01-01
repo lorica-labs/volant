@@ -1,0 +1,6 @@
+# What a role imported by a role reads: the parameters of the role around it, over every other
+# variable of the play, and in its handlers the keywords of the blocks inside that role but of none
+# around it.
+runs:
+  - args: [-i, inv.ini, params.yml]
+  - args: [-i, inv.ini, blocks.yml]

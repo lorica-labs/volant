@@ -8,7 +8,7 @@ use crate::value::TaskResult;
 
 use super::recap_json::{ansible_json_indented, dumps_indented};
 use super::result::{MODULE_NO_JSON, rc_text, verbose_always};
-use super::{CHANGED, Dump, FAILED, OK, Renderer, SKIPPED};
+use super::{CHANGED, Dump, FAILED, OK, Renderer, SKIPPED, UNLOADED_KEY};
 use crate::stats::Outcome;
 
 impl Renderer {
@@ -46,10 +46,9 @@ impl Renderer {
             }
             Outcome::Failed | Outcome::Rescued | Outcome::Ignored => {
                 let text = format!("{host} | FAILED! => {}", json(body.clone()));
-                // The failure of an ad hoc include carries no `exception` here, and one in the
-                // reference.
+                // The failure of an include carries no `exception` here, and one in the reference.
                 let unavailable = crate::value::Value::from("(traceback unavailable)");
-                let included = self.minimal_include.as_ref().map(|_| &unavailable);
+                let included = (result.0.contains_key(UNLOADED_KEY)).then_some(&unavailable);
                 if let Some(exception) = result.0.get("exception").or(included) {
                     let note = if command && !result.0.contains_key("module_stderr") {
                         oneline_command(host, "FAILED", &body)

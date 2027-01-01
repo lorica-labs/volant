@@ -1,0 +1,27 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_tasks: more.yml
+    - include_tasks: more.yml
+      loop: [1, 2, 3]
+      loop_control: {index_var: i, break_when: item == 2}
+    - include_tasks: more.yml
+      loop: [1, 2]
+      when: item == 2
+    - include_role: {name: r}
+      no_log: true
+    - include_tasks: more.yml
+      loop: [1, 2]
+      no_log: "{{ item == 2 }}"
+    - include_tasks: more.yml
+      run_once: true
+    - include_tasks: more.yml
+      when: false
+    - import_tasks: more.yml
+    - block:
+        - include_role: {name: nosuch}
+      rescue:
+        - debug: {msg: rescued}
+    - meta: flush_handlers
+    - include_tasks: "{{ item }}"
+      loop: [none.yml, more.yml, nope.yml]

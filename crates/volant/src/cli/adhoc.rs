@@ -299,17 +299,6 @@ impl Adhoc {
         Ok(parsed)
     }
 
-    /// The result an ad hoc include shows first: measured on ansible-core 2.22.1, `{"changed":
-    /// false}` for `include_role -a name=r` and `include_tasks` alike, which no longer report the
-    /// file and the arguments.
-    pub(super) fn include_result(&self) -> Option<Map<String, Value>> {
-        volant_protocol::modules::include_module(&self.module)?;
-        Some(Map::from_iter([(
-            "changed".to_string(),
-            Value::Bool(false),
-        )]))
-    }
-
     /// Whether `err` is the run's refusal of this task's module, a name nothing answers to.
     pub(super) fn is_unresolved(&self, err: &anyhow::Error) -> bool {
         err.downcast_ref::<Refusal>()

@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The line an include item shows, and what it counts as.
 
+use std::sync::Arc;
+
 use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 
 use crate::compile::IncludeKind;
+use crate::executor::coordinator::Event;
+use crate::executor::run::registered_value;
 use crate::playbook::PlayTask;
-use crate::render::UNLOADED_KEY;
+use crate::render::{LOOP_RESULTS, UNLOADED_KEY};
 use crate::stats::Outcome;
 
 /// One item of an include statement that has a line to show: a `when` left it out, or resolving
@@ -29,6 +33,106 @@ pub(in crate::executor) struct Shown {
     /// The statement's `ignore_errors` as `prepare` rendered it for this item, when it is a
     /// template; `None` reads the keyword as written.
     pub(super) ignored: Option<bool>,
+}
+
+/// What a statement's driver says of it: its own result, for the callbacks that print every
+/// result, and its items that have a line to show.
+#[derive(Default)]
+pub(in crate::executor) struct Told {
+    pub(super) own: Option<TaskResult>,
+    pub(super) items: Vec<Shown>,
+}
+
+impl Told {
+    /// A statement that failed before any of its items was read.
+    pub(super) fn failed(result: TaskResult) -> Self {
+        Told {
+            own: None,
+            items: vec![Shown {
+                element: None,
+                label: None,
+                result,
+                failed: true,
+                load_failed: false,
+                late: false,
+                ignored: None,
+            }],
+        }
+    }
+
+    /// The event of the statement's own result: it counts nothing and the `default` callback
+    /// shows none of it.
+    pub(super) fn own_event(&self, host: &str, index: usize, task: &PlayTask) -> Option<Event> {
+        let own = self.own.as_ref()?;
+        let hides = crate::executor::report::hides_whole(task);
+        Some(Event::Result {
+            secrets: crate::secrets::generation(),
+            host: host.to_string(),
+            index,
+            label: None,
+            outcome: Outcome::Ok,
+            result: own.clone(),
+            dump: crate::render::Dump::No,
+            show: false,
+            counts: false,
+            censored: task.censors() || (own.0.contains_key(LOOP_RESULTS) && hides),
+            delegate: None,
+            error: None,
+            task_origin: None,
+        })
+    }
+
+    /// Puts the loop's items in the `result` of one whose file could not be loaded.
+    pub(super) fn mark_unloaded(&self, item: &Shown, result: &mut TaskResult) {
+        let items = self.own.as_ref().and_then(|own| own.0.get(LOOP_RESULTS));
+        if let Some(items) = items.filter(|_| item.load_failed) {
+            let items = items.clone();
+            result.0.insert(crate::render::ITEMS_KEY.into(), items);
+        }
+    }
+
+    /// Marks a loop's result whose failures each have a line of their own.
+    pub(super) fn mark_told(&self, result: &mut TaskResult) {
+        if self.own.is_some() {
+            result.0.insert(crate::render::TOLD_KEY.into(), json!(true));
+        }
+    }
+}
+
+/// The statement's own result, when the stdout callback prints one: the entry `register` holds,
+/// or the items of a loop together. `None` for a statement that failed or skipped as a task
+/// does, which prints as one.
+pub(super) fn own_result(
+    task: &PlayTask,
+    is_loop: bool,
+    registered: &[(Option<Value>, TaskResult)],
+    groups: &[super::IncludeGroup],
+    shown: &[Shown],
+) -> Option<TaskResult> {
+    let failed = shown.iter().any(|item| item.failed && !item.load_failed);
+    let asked = !groups.is_empty() || shown.iter().any(|item| item.load_failed);
+    if failed || !asked || !crate::render::every_result_shown() {
+        return None;
+    }
+    let mut own = if is_loop {
+        aggregate(task, registered)
+    } else {
+        registered.first()?.1.clone()
+    };
+    own.0.insert(crate::render::OWN_KEY.into(), json!(true));
+    Some(own)
+}
+
+/// A loop's result, its items where [`LOOP_RESULTS`] keeps them.
+pub(super) fn aggregate(task: &PlayTask, results: &[(Option<Value>, TaskResult)]) -> TaskResult {
+    let Value::Object(mut whole) = registered_value(task, results) else {
+        return TaskResult::default();
+    };
+    let body = Arc::make_mut(&mut whole);
+    if let Some(items) = body.swap_remove("results") {
+        body.insert(LOOP_RESULTS.into(), items);
+    }
+    TaskResult(Arc::unwrap_or_clone(whole))
 }
 
 impl Shown {
@@ -107,7 +211,8 @@ pub(super) fn item_error(
     censored: bool,
 ) -> Option<crate::render::ErrorBlock> {
     if item.load_failed {
-        return (!item.late).then(|| load_error(&item.result));
+        let asked = !item.late || crate::render::every_result_shown();
+        return asked.then(|| load_error(&item.result));
     }
     let placed = [crate::render::CHAIN_KEY, crate::render::ERROR_KEY]
         .iter()

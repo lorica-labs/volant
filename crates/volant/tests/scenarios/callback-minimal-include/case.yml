@@ -1,0 +1,4 @@
+# The `minimal` stdout callback prints an include's own result for each host, before the files and roles
+# that could not be loaded and the tasks of the others.
+env: {"ANSIBLE_STDOUT_CALLBACK": "minimal"}
+args: [-i, inv.ini, play.yml]

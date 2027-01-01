@@ -313,6 +313,7 @@ pub(super) fn show_now(
         switch_header(last, index, &host, plan, progress_tx, state, names, out);
     }
     report_result(event, stats, out);
+    out.show_unloaded();
 }
 
 /// Whether step `index` opens the prompt behind a result of `kind`.

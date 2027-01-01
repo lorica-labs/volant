@@ -10,7 +10,7 @@ volant galaxy collection <download|init|build|publish|install|list|verify> [OPTI
 volant galaxy role <init|remove|delete|list|search|import|setup|info|install> [OPTIONS]
 ```
 
-Every subcommand takes `-s`/`--server`, `--token`/`--api-key`, `-c`/`--ignore-certs`, `--timeout` and `-v`, which can be repeated. `collection download` and `collection install` also take `--clear-response-cache` and `--no-cache`. An unknown option, or a value of the wrong kind, exits with 2 and prints the usage. `volant galaxy --version` prints the version block of `ansible-galaxy`.
+Every subcommand takes `-s`/`--server`, `--token`/`--api-key`, `-c`/`--ignore-certs`, `--timeout` and `-v`, which can be repeated. `collection download` and `collection install` also take `--clear-response-cache` and `--no-cache`. An unknown option, or a value of the wrong kind, exits with 2 and prints the usage. `volant galaxy --version` prints the version block of `ansible-galaxy`. `-c`, or `ignore_certs` under `[galaxy]` (`ANSIBLE_GALAXY_IGNORE`), also turns the certificate check off for the git clone of a role or a collection. The `validate_certs` of a server does not reach git.
 
 ## The first checks
 

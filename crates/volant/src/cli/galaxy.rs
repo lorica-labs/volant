@@ -160,6 +160,7 @@ fn run(kind: &Kind, verbose: u8) -> Result<i32, Failure> {
                 no_deps: *no_deps,
                 ignore_errors: *ignore_errors,
                 keep_scm_meta: *keep_scm_meta,
+                ignore_certs: false,
                 verbose,
             };
             role_install(
@@ -230,6 +231,10 @@ fn role_install(
         return Ok(0);
     }
     let paths = galaxy::roles_paths(roles_path, &config.roles_path);
+    let options = role::Options {
+        ignore_certs: ignore_certs(common, config),
+        ..options
+    };
     let mut servers = servers(
         common,
         (false, false),
@@ -324,7 +329,8 @@ fn collection_download(
             .collect::<Result<_, _>>()?,
     };
     let mut servers = servers(common, cache, config, (verbose, false), &wanted)?;
-    let (wanted, _clones) = install::prepare(&wanted, common.ignore_certs, options.no_deps)?;
+    let (wanted, _clones) =
+        install::prepare(&wanted, ignore_certs(common, config), options.no_deps)?;
     let output = galaxy::resolve(download_path.unwrap_or("./collections"));
     std::fs::create_dir_all(&output).map_err(|e| Failure::error(e.to_string()))?;
     download::collections(wanted, &output, &mut servers, options, verbose)
@@ -368,8 +374,11 @@ fn collection_install(
         (verbose, install.offline),
         &wanted,
     )?;
-    let (wanted, _clones) =
-        install::prepare(&wanted, install.common.ignore_certs, install.no_deps)?;
+    let (wanted, _clones) = install::prepare(
+        &wanted,
+        ignore_certs(&install.common, config),
+        install.no_deps,
+    )?;
     // The runtime's own directory, which Volant appends to the search path, is not one the
     // reference would name.
     let runtime = crate::runtime::collections::active_dir();
@@ -419,6 +428,13 @@ fn configured_collections(config: &Config) -> Vec<std::path::PathBuf> {
         .filter(|p| Some(*p) != runtime.as_ref())
         .cloned()
         .collect()
+}
+
+/// Whether a git clone skips the certificate check: `--ignore-certs` or the setting, never a
+/// server's `validate_certs`, which is about that server's API alone.
+fn ignore_certs(common: &args::Common, config: &Config) -> bool {
+    let env = |name: &str| std::env::var(name).ok();
+    common.ignore_certs || Settings::new(&config.galaxy, &env).ignore_certs()
 }
 
 /// The servers a run asks, from the options, the environment and `ansible.cfg`, and the one the

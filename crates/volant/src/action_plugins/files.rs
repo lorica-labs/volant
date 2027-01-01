@@ -234,6 +234,23 @@ pub(crate) fn local_mode(path: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests;
 
+/// `.source` and the extension of `dest_file` as Python's `os.path.splitext` reads it, which the
+/// reference names its temporary source with: leading dots begin no extension.
+pub(super) fn source_name(dest_file: &str) -> String {
+    let name = dest_file.rsplit('/').next().unwrap_or_default();
+    let stem = name.trim_start_matches('.');
+    let extension = stem.rfind('.').map_or("", |dot| &stem[dot..]);
+    format!(".source{extension}")
+}
+
+pub(super) fn inside(dir: &str, name: &str) -> String {
+    if dir.ends_with('/') {
+        format!("{dir}{name}")
+    } else {
+        format!("{dir}/{name}")
+    }
+}
+
 /// How the reference's loader words a source file it cannot read.
 const UNREADABLE: &str = "an error occurred while trying to read the file ";
 

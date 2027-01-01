@@ -11,7 +11,9 @@ use std::sync::Arc;
 use minijinja::value::{Object, ObjectRepr, ValueKind};
 use minijinja::{Error, State, Value, context};
 
-use super::{DateTime, days_from_civil, no_arguments, python_raise, raise};
+use super::{
+    DateTime, Kind, Zone, days_from_civil, no_arguments, python_raise, raise, same_awareness,
+};
 use crate::template::globals::{Callee, bind, python_type};
 
 const MICROS_PER_DAY: i64 = 86_400_000_000;
@@ -34,6 +36,10 @@ impl TimeDelta {
             seconds: rest / 1_000_000,
             microseconds: rest % 1_000_000,
         }
+    }
+
+    pub(super) fn from_seconds(seconds: i64) -> Self {
+        Self::from_micros(seconds * 1_000_000)
     }
 
     fn micros(self) -> i64 {
@@ -63,7 +69,7 @@ impl TimeDelta {
 
 impl TimeDelta {
     /// Python's `repr`, which names the fields that are not zero.
-    fn python_repr(&self) -> String {
+    pub(super) fn python_repr(&self) -> String {
         let fields: Vec<String> = [
             ("days", self.days),
             ("seconds", self.seconds),
@@ -83,39 +89,69 @@ impl TimeDelta {
 
 /// Python's `repr` of a `datetime`: its fields, the second and microsecond only when set.
 fn datetime_repr(at: &DateTime) -> String {
-    if at.date {
-        return format!("datetime.date({}, {}, {})", at.year, at.month, at.day);
+    let mut fields = Vec::new();
+    if at.kind != Kind::Time {
+        fields.extend([
+            at.year.to_string(),
+            at.month.to_string(),
+            at.day.to_string(),
+        ]);
     }
-    let mut fields = vec![
-        at.year.to_string(),
-        at.month.to_string(),
-        at.day.to_string(),
-        at.hour.to_string(),
-        at.minute.to_string(),
-    ];
+    if at.kind == Kind::Date {
+        return format!("datetime.date({})", fields.join(", "));
+    }
+    fields.extend([at.hour.to_string(), at.minute.to_string()]);
     if at.second != 0 || at.microsecond != 0 {
         fields.push(at.second.to_string());
     }
     if at.microsecond != 0 {
         fields.push(at.microsecond.to_string());
     }
-    format!("datetime.datetime({})", fields.join(", "))
+    if let Some(zone) = at.zone {
+        fields.push(format!("tzinfo={}", zone.python_repr()));
+    }
+    format!("datetime.{}({})", at.type_name(), fields.join(", "))
+}
+
+/// The first value `found` answers for, among `value` and what it holds.
+fn first_in<T>(value: &Value, found: &impl Fn(&Value) -> Option<T>) -> Option<T> {
+    if let Some(out) = found(value) {
+        return Some(out);
+    }
+    if !matches!(value.kind(), ValueKind::Seq | ValueKind::Map) {
+        return None;
+    }
+    value.try_iter().ok()?.find_map(|item| {
+        first_in(&item, found).or_else(|| {
+            (value.kind() == ValueKind::Map)
+                .then(|| value.get_item(&item).ok())
+                .flatten()
+                .and_then(|v| first_in(&v, found))
+        })
+    })
 }
 
 fn holds_clock(value: &Value) -> bool {
-    if value.downcast_object_ref::<DateTime>().is_some()
-        || value.downcast_object_ref::<TimeDelta>().is_some()
-    {
-        return true;
-    }
-    matches!(value.kind(), ValueKind::Seq | ValueKind::Map)
-        && value.try_iter().is_ok_and(|mut items| {
-            items.any(|item| {
-                holds_clock(&item)
-                    || (value.kind() == ValueKind::Map
-                        && value.get_item(&item).is_ok_and(|v| holds_clock(&v)))
-            })
-        })
+    let clock = |v: &Value| {
+        (v.downcast_object_ref::<DateTime>().is_some()
+            || v.downcast_object_ref::<TimeDelta>().is_some())
+        .then_some(())
+    };
+    first_in(value, &clock).is_some()
+}
+
+/// Whether `value` is or holds a `date`, a `datetime` or a `time`.
+pub(in crate::template) fn holds_date(value: &Value) -> bool {
+    let date = |v: &Value| v.downcast_object_ref::<DateTime>().map(|_| ());
+    first_in(value, &date).is_some()
+}
+
+/// Python's `repr` of the first `time` in `value`, which YAML has no type for.
+pub(in crate::template) fn time_in(value: &Value) -> Option<String> {
+    first_in(value, &|v: &Value| {
+        let at = v.downcast_object_ref::<DateTime>()?;
+        (at.kind == Kind::Time).then(|| datetime_repr(at))
+    })
 }
 
 fn repr_of(value: &Value) -> String {
@@ -190,11 +226,6 @@ impl Object for TimeDelta {
     }
 }
 
-/// The microseconds since the epoch the fields of `at` stand for, read as UTC.
-fn micros_of(at: &DateTime) -> i64 {
-    at.utc_seconds() * 1_000_000 + i64::from(at.microsecond)
-}
-
 fn at_micros(total: i64) -> DateTime {
     let micros = u32::try_from(total.rem_euclid(1_000_000)).unwrap_or(0);
     DateTime::from_utc(total.div_euclid(1_000_000), micros)
@@ -203,10 +234,10 @@ fn at_micros(total: i64) -> DateTime {
 /// Python's name for an operand, as `unsupported operand type(s)` writes it.
 fn operand_type(value: &Value) -> &'static str {
     if let Some(at) = value.downcast_object_ref::<DateTime>() {
-        if at.date {
-            "datetime.date"
-        } else {
-            "datetime.datetime"
+        match at.kind {
+            Kind::DateTime => "datetime.datetime",
+            Kind::Date => "datetime.date",
+            Kind::Time => "datetime.time",
         }
     } else if value.downcast_object_ref::<TimeDelta>().is_some() {
         "datetime.timedelta"
@@ -230,22 +261,33 @@ fn arith(state: &State, left: &Value, right: &Value, add: bool) -> Result<Value,
         return Ok(Value::from(n));
     }
     let at = |v: &Value| v.downcast_object_ref::<DateTime>().copied();
+    // A `time` takes part in no arithmetic.
+    let moment = |v: &Value| at(v).filter(|at| at.kind != Kind::Time);
     let span = |v: &Value| v.downcast_object_ref::<TimeDelta>().map(|d| d.micros());
     // A `date` moves by whole days only, as Python's `date + timedelta` does.
     let shift = |moment: DateTime, by: i64| {
-        let by = if moment.date {
+        let by = if moment.kind == Kind::Date {
             by.div_euclid(MICROS_PER_DAY) * MICROS_PER_DAY
         } else {
             by
         };
-        let mut out = at_micros(micros_of(&moment) + by);
-        out.date = moment.date;
-        Value::from_object(out)
+        let naive = DateTime {
+            zone: None,
+            ..moment
+        };
+        Value::from_object(DateTime {
+            kind: moment.kind,
+            zone: moment.zone,
+            ..at_micros(naive.instant() + by)
+        })
     };
-    let result = match (at(left), span(left), at(right), span(right)) {
-        (Some(a), _, Some(b), _) if !add && a.date == b.date => Some(Value::from_object(
-            TimeDelta::from_micros(micros_of(&a) - micros_of(&b)),
-        )),
+    let result = match (moment(left), span(left), moment(right), span(right)) {
+        (Some(a), _, Some(b), _) if !add && a.kind == b.kind => {
+            same_awareness(&a, &b, "subtract")?;
+            Some(Value::from_object(TimeDelta::from_micros(
+                a.instant() - b.instant(),
+            )))
+        }
         (Some(a), _, _, Some(d)) => Some(shift(a, if add { d } else { -d })),
         (_, Some(d), Some(a), _) if add => Some(shift(a, d)),
         (_, Some(a), _, Some(b)) => Some(Value::from_object(TimeDelta::from_micros(if add {
@@ -289,10 +331,10 @@ pub(in crate::template) fn sub(state: &State, left: Value, right: Value) -> Resu
 }
 
 impl DateTime {
-    /// `replace(year=, month=, day=, hour=, minute=, second=, microsecond=)`, checked as Python
-    /// checks a new `datetime`.
+    /// `replace(year=, month=, day=, hour=, minute=, second=, microsecond=, tzinfo=)`, with the
+    /// fields the type has, checked as Python checks a new `datetime`.
     pub(super) fn replace_method(&self, args: &[Value]) -> Result<Value, Error> {
-        const NAMES: [&str; 7] = [
+        const NAMES: [&str; 8] = [
             "year",
             "month",
             "day",
@@ -300,8 +342,32 @@ impl DateTime {
             "minute",
             "second",
             "microsecond",
+            "tzinfo",
         ];
-        let given = bind(Callee::Native, "replace", &NAMES, args)?;
+        // Each type takes its own fields, in this order; the others keep their value.
+        let [year, month, day, hour, minute, second, microsecond, tzinfo] = NAMES;
+        let mut given: [Option<Value>; 8] = Default::default();
+        match self.kind {
+            Kind::DateTime => given = bind(Callee::Native, "replace", &NAMES, args)?,
+            Kind::Date => {
+                let of_day = bind(Callee::Native, "replace", &[year, month, day], args)?;
+                given[..3].clone_from_slice(&of_day);
+            }
+            Kind::Time => {
+                let names = [hour, minute, second, microsecond, tzinfo];
+                given[3..].clone_from_slice(&bind(Callee::Native, "replace", &names, args)?);
+            }
+        }
+        let zone = match given[7].take() {
+            None => self.zone,
+            Some(none) if none.is_none() => None,
+            Some(zone) => Some(*zone.downcast_object_ref::<Zone>().ok_or_else(|| {
+                raise(format!(
+                    "tzinfo argument must be None or of a tzinfo subclass, not type '{}'",
+                    python_type(&zone)
+                ))
+            })?),
+        };
         let mut fields = [
             self.year,
             i64::from(self.month),
@@ -358,7 +424,8 @@ impl DateTime {
             minute: field(minute),
             second: field(second),
             microsecond: field(microsecond),
-            date: self.date,
+            kind: self.kind,
+            zone,
         }))
     }
 }

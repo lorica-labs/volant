@@ -2,26 +2,32 @@
 //! `now()`, and the Python `datetime` it returns.
 //!
 //! The reference's `now(utc=False, fmt=None)` is `datetime.datetime.now()`, or the same moment in
-//! UTC with the zone dropped, and `strftime(fmt)` of it when `fmt` is given. The value here is
-//! naive too: its fields, no zone. It prints as ISO 8601 with a `T`, which is how it leaves a
+//! UTC with the zone dropped, and `strftime(fmt)` of it when `fmt` is given. The value of `now()`
+//! is naive too; one an inventory or a variable file writes may carry an offset from UTC, and may be
+//! a `date` or a `time` alone. It prints as ISO 8601 with a `T`, which is how it leaves a
 //! template (a task result, `to_json`). Spliced into text, `string` or `~` it prints as Python's
 //! `str` does, with a space.
 
+use std::cmp::Ordering;
 use std::fmt;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use minijinja::value::{Object, ObjectRepr, Rest, ValueKind, ValueOrKwargs};
+use minijinja::value::{DynObject, Object, ObjectRepr, Rest, ValueKind, ValueOrKwargs};
 use minijinja::{Error, ErrorKind, State, Value};
 
 use super::globals::{Callee, bind, python_type};
 
+mod civil;
 mod date;
 mod delta;
 mod strftime;
+mod zone;
 
+use civil::{civil_from_days, days_from_civil, local_epoch, local_fields};
 pub(super) use date::{from_iso, from_wrapper, kept, now_data};
-pub(super) use delta::{TimeDelta, container_repr};
+pub(super) use delta::{TimeDelta, container_repr, holds_date, time_in};
+pub(super) use zone::{Zone, same_awareness};
 #[cfg(test)]
 mod tests;
 
@@ -45,8 +51,18 @@ enum Timespec {
     Microseconds,
 }
 
-/// A moment as a calendar reads it: no zone, microsecond precision. Field order is time order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+/// Which of Python's `datetime` types a value is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    DateTime,
+    /// The day alone, which prints, compares and subtracts as Python's `date` does.
+    Date,
+    /// The time of day alone, its day 1900-01-01 as `strftime` reads it.
+    Time,
+}
+
+/// A moment as a calendar reads it, with microsecond precision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct DateTime {
     year: i64,
     month: u32,
@@ -55,8 +71,9 @@ pub(super) struct DateTime {
     minute: u32,
     second: u32,
     microsecond: u32,
-    /// A `date`: the day alone, which prints, compares and subtracts as Python's `date` does.
-    date: bool,
+    kind: Kind,
+    /// The offset from UTC of an aware value; `None` when naive.
+    zone: Option<Zone>,
 }
 
 impl DateTime {
@@ -72,7 +89,8 @@ impl DateTime {
             minute: u32::try_from(of_day % 3600 / 60).unwrap_or(0),
             second: u32::try_from(of_day % 60).unwrap_or(0),
             microsecond,
-            date: false,
+            kind: Kind::DateTime,
+            zone: None,
         }
     }
 
@@ -115,6 +133,12 @@ impl DateTime {
             + i64::from(self.second)
     }
 
+    /// Microseconds since the epoch: the instant of an aware value, else the fields read as UTC.
+    fn instant(&self) -> i64 {
+        let east = self.zone.map_or(0, |zone| i64::from(zone.0));
+        (self.utc_seconds() - east) * 1_000_000 + i64::from(self.microsecond)
+    }
+
     /// Seconds since the epoch if the fields are the controller's local time, as `timestamp()`
     /// and `%s` read a naive `datetime`.
     fn local_seconds(&self) -> i64 {
@@ -123,7 +147,7 @@ impl DateTime {
 
     /// `isoformat(sep, timespec)`.
     fn isoformat(&self, sep: char, timespec: Timespec) -> String {
-        if self.date {
+        if self.kind == Kind::Date {
             return format!("{:04}-{:02}-{:02}", self.year, self.month, self.day);
         }
         let timespec = match timespec {
@@ -149,43 +173,33 @@ impl DateTime {
                 self.hour, self.minute, self.second, self.microsecond
             ),
         };
+        let zone = self.zone.map(|zone| zone.offset(":")).unwrap_or_default();
+        if self.kind == Kind::Time {
+            return format!("{clock}{zone}");
+        }
         format!(
-            "{:04}-{:02}-{:02}{sep}{clock}",
+            "{:04}-{:02}-{:02}{sep}{clock}{zone}",
             self.year, self.month, self.day
         )
     }
 
-    pub(super) fn is_date(&self) -> bool {
-        self.date
+    pub(super) fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// Python's name for the type.
+    pub(super) fn type_name(&self) -> &'static str {
+        match self.kind {
+            Kind::DateTime => "datetime",
+            Kind::Date => "date",
+            Kind::Time => "time",
+        }
     }
 
     /// Python's `str()`: ISO 8601 with a space.
     pub(super) fn python_str(&self) -> String {
         self.isoformat(' ', Timespec::Auto)
     }
-}
-
-/// The year, month and day of a day count from 1970-01-01 (the proleptic Gregorian calendar).
-fn civil_from_days(days: i64) -> (i64, u32, u32) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let day_of_era = z.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted_month = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
-    let month = if shifted_month < 10 {
-        shifted_month + 3
-    } else {
-        shifted_month - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    (
-        year,
-        u32::try_from(month).unwrap_or(1),
-        u32::try_from(day).unwrap_or(1),
-    )
 }
 
 /// The controller's local time, `datetime.now().strftime(format)`.
@@ -237,73 +251,6 @@ pub(crate) fn utc_now(format: &str) -> String {
     strftime::format(&DateTime::now(true), format)
 }
 
-/// The day count from 1970-01-01 of a calendar date.
-fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
-    let month = i64::from(month);
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let year_of_era = year.rem_euclid(400);
-    let shifted_month = (month + 9) % 12;
-    let day_of_year = (153 * shifted_month + 2) / 5 + i64::from(day) - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    era * 146_097 + day_of_era - 719_468
-}
-
-/// The local calendar fields of an instant, microseconds left at 0.
-#[cfg(unix)]
-fn local_fields(secs: i64) -> Option<DateTime> {
-    // `time_t` is not named: `libc` deprecates the alias on musl.
-    let seconds = secs as _;
-    // SAFETY: `tm` is plain data that `localtime_r` fills, and `seconds` is only read.
-    let tm = unsafe {
-        let mut tm: libc::tm = std::mem::zeroed();
-        if libc::localtime_r(&seconds, &mut tm).is_null() {
-            return None;
-        }
-        tm
-    };
-    let field = |value: libc::c_int| u32::try_from(value).ok();
-    Some(DateTime {
-        year: i64::from(tm.tm_year) + 1900,
-        month: field(tm.tm_mon + 1)?,
-        day: field(tm.tm_mday)?,
-        hour: field(tm.tm_hour)?,
-        minute: field(tm.tm_min)?,
-        second: field(tm.tm_sec)?,
-        microsecond: 0,
-        date: false,
-    })
-}
-
-#[cfg(not(unix))]
-fn local_fields(_secs: i64) -> Option<DateTime> {
-    None
-}
-
-/// `mktime` of the fields: the instant they name on the controller's local clock.
-#[cfg(unix)]
-fn local_epoch(at: &DateTime) -> Option<i64> {
-    let field = |value: u32| libc::c_int::try_from(value).ok();
-    // SAFETY: `tm` is plain data, and `mktime` only reads and normalises it.
-    let seconds = unsafe {
-        let mut tm: libc::tm = std::mem::zeroed();
-        tm.tm_year = libc::c_int::try_from(at.year - 1900).ok()?;
-        tm.tm_mon = field(at.month)? - 1;
-        tm.tm_mday = field(at.day)?;
-        tm.tm_hour = field(at.hour)?;
-        tm.tm_min = field(at.minute)?;
-        tm.tm_sec = field(at.second)?;
-        tm.tm_isdst = -1;
-        libc::mktime(&mut tm)
-    };
-    Some(seconds as i64)
-}
-
-#[cfg(not(unix))]
-fn local_epoch(_at: &DateTime) -> Option<i64> {
-    None
-}
-
 impl Object for DateTime {
     fn repr(self: &Arc<Self>) -> ObjectRepr {
         ObjectRepr::Plain
@@ -315,7 +262,8 @@ impl Object for DateTime {
 
     fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
         let key = key.as_str()?;
-        if self.date && !matches!(key, "year" | "month" | "day") {
+        let of_day = matches!(key, "year" | "month" | "day");
+        if (self.kind == Kind::Date && !of_day) || (self.kind == Kind::Time && of_day) {
             return None;
         }
         Some(match key {
@@ -326,9 +274,18 @@ impl Object for DateTime {
             "minute" => Value::from(self.minute),
             "second" => Value::from(self.second),
             "microsecond" => Value::from(self.microsecond),
-            "tzinfo" => Value::from(()),
+            "tzinfo" => self
+                .zone
+                .map_or_else(|| Value::from(()), Value::from_object),
             _ => return None,
         })
+    }
+
+    /// Two aware values compare by the instant they name. Any others compare by their text, which is
+    /// time order between two of one type and never equal between two of different types.
+    fn custom_cmp(self: &Arc<Self>, other: &DynObject) -> Option<Ordering> {
+        let other = other.downcast_ref::<Self>()?;
+        (self.zone.is_some() && other.zone.is_some()).then(|| self.instant().cmp(&other.instant()))
     }
 
     fn call_method(
@@ -338,13 +295,24 @@ impl Object for DateTime {
         args: &[Value],
     ) -> Result<Value, Error> {
         match method {
-            "timestamp" | "utcoffset" if self.date => Err(Error::from(ErrorKind::UnknownMethod)),
+            "timestamp" if self.kind != Kind::DateTime => {
+                Err(Error::from(ErrorKind::UnknownMethod))
+            }
+            "utcoffset" if self.kind == Kind::Date => Err(Error::from(ErrorKind::UnknownMethod)),
+            "weekday" | "isoweekday" if self.kind == Kind::Time => {
+                Err(Error::from(ErrorKind::UnknownMethod))
+            }
             "strftime" => self.strftime_method(args),
             "isoformat" => self.isoformat_method(args),
             "timestamp" => {
                 no_arguments(method, args)?;
-                let seconds = self.local_seconds() as f64;
-                Ok(Value::from(seconds + f64::from(self.microsecond) / 1e6))
+                let seconds = match self.zone {
+                    Some(zone) => self.utc_seconds() - i64::from(zone.0),
+                    None => self.local_seconds(),
+                };
+                Ok(Value::from(
+                    seconds as f64 + f64::from(self.microsecond) / 1e6,
+                ))
             }
             "weekday" => {
                 no_arguments(method, args)?;
@@ -356,7 +324,10 @@ impl Object for DateTime {
             }
             "utcoffset" => {
                 no_arguments(method, args)?;
-                Ok(Value::from(()))
+                Ok(self.zone.map_or_else(
+                    || Value::from(()),
+                    |zone| Value::from_object(TimeDelta::from_seconds(zone.0.into())),
+                ))
             }
             "replace" => self.replace_method(args),
             _ => Err(Error::from(ErrorKind::UnknownMethod)),
@@ -398,9 +369,14 @@ impl DateTime {
         Ok(Value::from(strftime::format(self, &format)))
     }
 
-    /// `isoformat(sep='T', timespec='auto')`.
+    /// `isoformat(sep='T', timespec='auto')`, without `sep` for a `time`.
     fn isoformat_method(&self, args: &[Value]) -> Result<Value, Error> {
-        let [sep, timespec] = bind(Callee::Native, "isoformat", &["sep", "timespec"], args)?;
+        let [sep, timespec] = if self.kind == Kind::Time {
+            let [timespec] = bind(Callee::Native, "isoformat", &["timespec"], args)?;
+            [None, timespec]
+        } else {
+            bind(Callee::Native, "isoformat", &["sep", "timespec"], args)?
+        };
         let sep = match sep {
             None => 'T',
             Some(sep) => {

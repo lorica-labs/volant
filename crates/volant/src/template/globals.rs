@@ -182,6 +182,8 @@ pub(super) fn unstorable(value: &Value) -> Option<(&'static str, String)> {
         Some((class, value.to_string()))
     } else if let Some(range) = value.downcast_object_ref::<super::env::Range>() {
         Some(("range", range.to_string()))
+    } else if let Some(zone) = value.downcast_object_ref::<super::clock::Zone>() {
+        Some(("timezone", zone.to_string()))
     } else if value
         .downcast_object_ref::<super::context::CurrentTask>()
         .is_some()

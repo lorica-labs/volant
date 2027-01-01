@@ -119,7 +119,7 @@ pub(super) fn entry_origins(
 
 /// Where each template inside the list or mapping `node` was written, under the path of
 /// [`crate::template::nested_path`] after `path`.
-fn nested_origins(
+pub(super) fn nested_origins(
     node: &Yaml<'_>,
     path: &str,
     out: &mut std::collections::BTreeMap<String, Origin>,

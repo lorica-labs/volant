@@ -20,7 +20,7 @@ use super::keywords::{META, connect_keywords, delegation, escalation, flag, kv_a
 use super::load::task_list;
 use super::model::{Block, PlayTask};
 use super::origin::{
-    entry_origins, key_origin, located, located_at_key, task_origin, value_origin,
+    entry_origins, key_origin, located, located_at_key, nested_origins, task_origin, value_origin,
 };
 use super::play::{collections, environment, module_defaults};
 /// A block, with its three sections parsed recursively and its inherited keywords read into a
@@ -378,6 +378,14 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
     if let Some(origin) = key_origin(source.unwrap_or(value)) {
         value_origins.insert("action".to_string(), origin);
     }
+    if loop_with.is_some()
+        && let Some(origin) = loop_node.and_then(key_origin)
+    {
+        value_origins.insert(crate::collection::LOOP_KEY.to_string(), origin);
+    }
+    if let Some(node) = loop_node {
+        nested_origins(node, "loop", &mut value_origins);
+    }
     // Where the `action:` statement's own value starts, which the reference points the cause of a
     // name it cannot resolve at.
     if let Some(origin) = source.and_then(value_origin) {
@@ -407,6 +415,15 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
         }
         if args.contains_key("var") {
             value_origins.entry("var".to_string()).or_insert(line);
+        }
+    }
+    // The reference keeps the `file:` of an include as its `_raw_params`.
+    if include_module(&module) == Some(true)
+        && let Some(file) = args.shift_remove("file")
+    {
+        args.insert("_raw_params".into(), file);
+        if let Some(at) = value_origins.remove("args.file") {
+            value_origins.insert("args._raw_params".into(), at);
         }
     }
     let mut task = PlayTask {

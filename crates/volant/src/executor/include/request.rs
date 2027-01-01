@@ -198,6 +198,8 @@ fn refused_statement(task: &PlayTask, err: &anyhow::Error) -> TaskResult {
     let mut body = Map::new();
     body.insert("changed".into(), json!(false));
     body.insert("msg".into(), json!(format!("Task failed: {text}")));
+    body.insert("failed".into(), json!(true));
+    body.insert("exception".into(), json!("(traceback unavailable)"));
     if let Some((key, sentence)) = text
         .strip_prefix("Error processing keyword '")
         .and_then(|rest| rest.split_once("': "))

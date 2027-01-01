@@ -80,15 +80,11 @@ pub(crate) fn module_facts(name: &str, value: &Value) -> anyhow::Result<ModuleFa
 static REGISTERED: std::sync::Mutex<BTreeMap<String, Vec<Value>>> =
     std::sync::Mutex::new(BTreeMap::new());
 
-/// Keeps the deprecations the modules of `union` register, for [`add_registered`].
-pub(crate) fn note_registered(union: &Union) {
-    // The helper that built them printed them, after the line that says how to silence
-    // deprecations, which the run says once.
-    if union
-        .modules
-        .values()
-        .any(|facts| !facts.deprecations.is_empty())
-    {
+/// Keeps the deprecations the modules of `union` register, for [`add_registered`]. `printed` says
+/// that the helper which built it printed some of them.
+pub(crate) fn note_registered(union: &Union, printed: bool) {
+    // It did after the line that says how to silence deprecations, which the run says once.
+    if printed {
         crate::playbook::note_header_said();
     }
     let mut kept = REGISTERED

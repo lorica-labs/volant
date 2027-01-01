@@ -77,9 +77,6 @@ pub(in crate::executor) fn record_unrun(
         .0
         .entry("changed".into())
         .or_insert(Value::Bool(false));
-    registered
-        .0
-        .insert("exception".into(), Value::from("(traceback unavailable)"));
     record_registered(
         &mut store.lock().expect("vars lock"),
         task,

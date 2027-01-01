@@ -1,5 +1,5 @@
 ---
-sourceHash: f20c6fdcfaf2
+sourceHash: 51c792b0df2d
 title: Die Vorabprüfung
 description: Wie die Prüfung funktioniert, die benennt, was dieses Release noch nicht unterstützt, wann sie läuft und wie sie sich von ansible-core unterscheidet.
 ---
@@ -51,6 +51,6 @@ Auflistungen und `--syntax-check` rufen die Vorabprüfung nie auf, sodass Sie ei
 ## Unterschiede zu Ansible
 
 - `tags` und `timeout` werden geprüft, bevor ihr Wert angesehen wird, sodass `tags: 3` nicht den Typfehler von Ansible bekommt.
-- Ein `with_<name>`, das kein Lookup-Plugin des ansible-core des Controllers ist, wird mit dem Satz von ansible-core abgelehnt, `'with_xyz' is not a valid attribute for a Task`. In einer Datei, die `include_tasks` oder `include_role` liest, während das Play läuft, schlägt das Include für den Host fehl, der es erreicht hat, und das Play stoppt nicht mit Exit 4.
+- Ein `with_<name>`, das kein Lookup-Plugin des ansible-core des Controllers ist, wird mit dem Satz von ansible-core abgelehnt, `'with_xyz' is not a valid attribute for a Task`. Ein Handler oder ein Include wird anstelle von `Task` genannt, so wie ansible-core ihn nennt. Auch eine Datei, die `include_tasks` oder `include_role` liest, während das Play läuft, stoppt den Lauf mit Exit 4, nach den Tasks davor. Ist `invalid_task_attribute_failed` ausgeschaltet, wird der Satz zur Warnung `Ignoring invalid attribute: with_xyz`, und der Task läuft ohne die Schleife.
 - Bei einem Modul, das dieses Release noch nicht unterstützt, werden die Argumente nicht geparst, sodass der Fehler das Modul betrifft und nicht ein `key=value` in der nächsten Zeile.
 - `gather_facts`, `ignore_errors` und `become`, die als etwas anderes als true oder false geschrieben sind, werden beim Laden des Playbooks abgelehnt, einen Schritt früher als Ansible sie ablehnt, mit der Meldung und dem Exit-Code von ansible-core. Ein Template wird nicht abgelehnt: `ignore_errors: "{{ ... }}"` wird gerendert, wenn der Task läuft, für jedes Schleifenelement, und die [Keywords als Templates](/de/docs/playbooks/how-a-play-runs/#keywords-als-templates) werden im selben Moment für jeden Host gerendert. `gather_facts` und `force_handlers` eines Plays werden gerendert, wenn das Play startet. Alle werden nach den Regeln von ansible-core gelesen, und ein Wert, den sie nicht annehmen können, lässt den Task fehlschlagen, oder bei den letzten beiden das Play stoppen, mit der Meldung von ansible-core.

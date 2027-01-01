@@ -268,7 +268,7 @@ pub(in crate::executor) fn render_deferred(
             &mut warnings,
         )
     });
-    let fields = fields.unwrap_or_else(|err| super::failed_fields(task, &err));
+    let fields = fields.unwrap_or_else(|err| super::failed_fields(task, &err, &item.vars, templar));
     item.deprecations = deprecations;
     if fields.skipped.is_some() {
         item.notify.clear();

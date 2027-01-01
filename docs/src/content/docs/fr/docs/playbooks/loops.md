@@ -1,5 +1,5 @@
 ---
-sourceHash: 03a7ae90e90a
+sourceHash: 66b3c2fc99c4
 title: Boucles et nouvelles tentatives
 description: loop, with_items et loop_control, et comment until, retries et delay répètent une tâche.
 ---
@@ -36,7 +36,7 @@ Cette page répond à deux questions : comment répéter une tâche sur une lis
 
 Un lookup intégré est aussi accepté sous la forme `with_ansible.builtin.<name>` et `with_ansible.legacy.<name>`.
 
-L'ansible-core du contrôleur dit si un nom est un lookup, avant la première connexion. Un nom `with_` qui n'en est pas fait échouer le playbook avec `'with_xyz' is not a valid attribute for a Task`, comme dans Ansible. Une tâche avec deux boucles échoue avec `duplicate loop in task: <name>`, et une clé `with_` sans valeur avec `you must specify a value when using with_<name>`.
+L'ansible-core du contrôleur dit si un nom est un lookup, avant la première connexion. Un nom `with_` qui n'en est pas fait échouer le playbook avec `'with_xyz' is not a valid attribute for a Task`, comme dans Ansible. Un `loop_var` ou un `index_var` qui nomme une variable que l'hôte a déjà donne un avertissement, et la boucle s'exécute. Une tâche avec deux boucles échoue avec `duplicate loop in task: <name>`, et une clé `with_` sans valeur avec `you must specify a value when using with_<name>`.
 
 Un lookup qui lève une erreur fait échouer la tâche avec la phrase propre au plugin. Un lookup que Volant exécute lui-même, en Rust (`file`, `unvault`, `vars`, `pipe`, `template` et `first_found`), échoue avec `The lookup plugin '<name>' failed: <reason>` et la chaîne d'ansible-core, aussi dans un `when:` et dans un fichier modèle. `vars` le formule `No variable named '<name>' was found.`, sans partie plugin. Une valeur de boucle qui est un seul modèle lisant une variable non définie échoue avec `'name' is undefined`. Une liste dont un élément lit une variable non définie échoue avec la phrase du moteur pour ce cas, sans la chaîne qu'Ansible affiche.
 

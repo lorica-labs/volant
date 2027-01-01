@@ -148,6 +148,19 @@ pub(super) fn deprecated_callback(name: &str, origin: Option<(String, Option<Str
     ));
 }
 
+/// The notice of a playbook run's stdout callback, when that one is deprecated. Measured on
+/// ansible-core 2.22.1: it comes once the playbook has loaded, so a playbook that does not load
+/// shows its error alone, and a listing shows none. The ad hoc command prints its own once its
+/// pattern is resolved.
+pub(super) fn stdout_deprecation(config: &Config, adhoc: bool) {
+    let named = config.callbacks.stdout.as_deref().filter(|_| !adhoc);
+    if let Some(stdout) = named.and_then(StdoutCallback::named)
+        && stdout.removed_in().is_some()
+    {
+        deprecated_callback(stdout.name(), crate::config::run().stdout_origin);
+    }
+}
+
 /// Loads the run's callbacks, before the first playbook: the stdout one from `stdout_callback`,
 /// the enabled ones from `callbacks_enabled`, as ansible-core 2.19.12's `load_callbacks` does.
 /// `Err(code)` ends the run: a stdout callback this engine does not have, or a `result_format`
@@ -224,10 +237,6 @@ pub(super) fn load_callbacks(
     out.set_stdout_callback(stdout);
     if let Some(indent) = config.callbacks.json_indent {
         out.set_json_indent(indent);
-    }
-    // The ad hoc command prints the notice once its pattern is resolved.
-    if adhoc.is_none() && stdout.removed_in().is_some() {
-        deprecated_callback(stdout.name(), crate::config::run().stdout_origin);
     }
     let kind = if stdout == StdoutCallback::Tree {
         "aggregate"

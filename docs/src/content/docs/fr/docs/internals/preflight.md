@@ -1,5 +1,5 @@
 ---
-sourceHash: f20c6fdcfaf2
+sourceHash: 51c792b0df2d
 title: La vérification préalable
 description: Comment fonctionne la vérification qui nomme ce que cette version ne prend pas encore en charge, quand elle s'exécute et en quoi elle diffère d'ansible-core.
 ---
@@ -51,6 +51,6 @@ Les listes et `--syntax-check` n'appellent jamais la vérification préalable :
 ## Différences avec Ansible
 
 - `tags` et `timeout` sont vérifiés avant que leur valeur soit examinée : `tags: 3` n'obtient donc pas l'erreur de type d'Ansible.
-- Un `with_<name>` qui n'est pas un plugin de lookup de l'ansible-core du contrôleur est refusé avec la phrase d'ansible-core, `'with_xyz' is not a valid attribute for a Task`. Dans un fichier qu'`include_tasks` ou `include_role` lit pendant l'exécution du play, l'include échoue pour l'hôte qui l'a atteint, et le play ne s'arrête pas au code 4.
+- Un `with_<name>` qui n'est pas un plugin de lookup de l'ansible-core du contrôleur est refusé avec la phrase d'ansible-core, `'with_xyz' is not a valid attribute for a Task`. Un handler ou un include est nommé à la place de `Task`, comme ansible-core le nomme. Un fichier qu'`include_tasks` ou `include_role` lit pendant l'exécution du play arrête aussi l'exécution avec le code 4, après les tâches qui précèdent. Quand `invalid_task_attribute_failed` est désactivé, la phrase devient l'avertissement `Ignoring invalid attribute: with_xyz` et la tâche s'exécute sans la boucle.
 - Pour un module que cette version ne prend pas encore en charge, les arguments ne sont pas analysés : l'erreur porte donc sur le module et non sur un `key=value` de la ligne suivante.
 - `gather_facts`, `ignore_errors` et `become` écrits avec autre chose que true ou false sont rejetés au chargement du playbook, une étape plus tôt qu'Ansible, avec le message et le code de sortie d'ansible-core. Un modèle n'est pas rejeté : `ignore_errors: "{{ ... }}"` est rendu quand la tâche s'exécute, pour chaque élément de boucle, et les [mots-clés sous forme de modèle](/fr/docs/playbooks/how-a-play-runs/#mots-clés-sous-forme-de-modèle) sont rendus pour chaque hôte au même moment. `gather_facts` et `force_handlers` d'un play sont rendus au démarrage du play. Tous sont lus avec les règles d'ansible-core, et une valeur qu'ils ne peuvent pas prendre fait échouer la tâche, ou arrête le play pour les deux derniers, avec le message d'ansible-core.

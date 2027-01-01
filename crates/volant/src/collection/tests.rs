@@ -166,7 +166,10 @@ fn only_the_names_the_keyword_table_lacks_are_asked_about() {
         task("xyz"),
     ];
     assert_eq!(
-        lookups_named(&tasks).into_iter().collect::<Vec<_>>(),
-        ["community.general.dependent", "flattened", "xyz"]
+        tasks
+            .iter()
+            .filter_map(loops::lookup_named)
+            .collect::<Vec<_>>(),
+        ["flattened", "community.general.dependent", "xyz"]
     );
 }

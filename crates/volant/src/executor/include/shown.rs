@@ -41,6 +41,8 @@ pub(in crate::executor) struct Shown {
 pub(in crate::executor) struct Told {
     pub(super) own: Option<TaskResult>,
     pub(super) items: Vec<Shown>,
+    /// Every item of a loop, for the callbacks that print the loop's result and not its items.
+    pub(super) results: Vec<(Option<Value>, TaskResult)>,
 }
 
 impl Told {
@@ -48,6 +50,7 @@ impl Told {
     pub(super) fn failed(result: TaskResult) -> Self {
         Told {
             own: None,
+            results: Vec::new(),
             items: vec![Shown {
                 element: None,
                 label: None,
@@ -80,6 +83,17 @@ impl Told {
             error: None,
             task_origin: None,
         })
+    }
+
+    /// The items the loop's result holds: every one when they are kept, else those with a line.
+    pub(super) fn loop_results(&self) -> Vec<(Option<Value>, TaskResult)> {
+        if !self.results.is_empty() {
+            return self.results.clone();
+        }
+        let items = self.items.iter();
+        items
+            .map(|s| (s.element.clone(), s.result.clone()))
+            .collect()
     }
 
     /// Puts the loop's items in the `result` of one whose file could not be loaded.
@@ -173,6 +187,24 @@ pub(super) fn loop_keys(
     }
 }
 
+/// The warnings for a `loop_var` and an `index_var` that take a reserved name. Measured on
+/// ansible-core 2.22.1: they come as the tasks of the file read their variables, so a file with no
+/// task has none, and the loop of an ordinary task has none either.
+pub(super) fn reserved_loop_names(task: &PlayTask) -> Vec<String> {
+    let origin = |key: &str| task.value_origins.get(&format!("loop_control.{key}"));
+    [
+        Some((task.loop_var.as_str(), origin("loop_var"))),
+        task.index_var
+            .as_deref()
+            .map(|name| (name, origin("index_var"))),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|_| task.loop_items.is_some())
+    .filter_map(|(name, at)| crate::vars::reserved::warning(name, at))
+    .collect()
+}
+
 /// The label of an `included:` line. Measured on ansible-core 2.22.1: in a loop `no_log` hides
 /// every item's, a template whatever it renders to, and an include with no loop whose `no_log` is
 /// true shows the same label. A label Python holds false, as the items `0` and `""` are, is left
@@ -217,7 +249,10 @@ pub(super) fn item_error(
     let placed = [crate::render::CHAIN_KEY, crate::render::ERROR_KEY]
         .iter()
         .any(|key| item.result.0.contains_key(*key));
-    (item.failed && placed)
+    // Measured on ansible-core 2.22.1: a callback that prints the loop's result alone prints no
+    // block for an item of it.
+    let hushed = item.element.is_some() && crate::render::every_result_shown();
+    (item.failed && placed && !hushed)
         .then(|| crate::render::ErrorBlock::of(&item.result, task.origin.as_ref(), censored))
 }
 
@@ -333,11 +368,17 @@ fn load_reason(text: &str) -> String {
 
 /// Whether a loop's result is hidden. When it is, the result says which items hide by their own
 /// `no_log`: `UNREAD` is false on one whose template renders to true.
-pub(super) fn hide_items(task: &PlayTask, shown: &[Shown], aggregate: &mut TaskResult) -> bool {
+pub(super) fn hide_items(
+    task: &PlayTask,
+    results: &[(Option<Value>, TaskResult)],
+    aggregate: &mut TaskResult,
+) -> bool {
     let hidden = crate::executor::report::hides_whole(task);
     if hidden {
-        let hides = |s: &Shown| s.result.0.get(crate::render::UNREAD) == Some(&Value::Bool(false));
-        let own = shown.iter().map(|s| json!(task.censors() || hides(s)));
+        let hides = |r: &TaskResult| r.0.get(crate::render::UNREAD) == Some(&Value::Bool(false));
+        let own = results
+            .iter()
+            .map(|(_, r)| json!(task.censors() || hides(r)));
         let own = Value::Array(own.collect::<Vec<_>>().into());
         aggregate.0.insert(crate::render::HIDDEN_ITEMS.into(), own);
     }

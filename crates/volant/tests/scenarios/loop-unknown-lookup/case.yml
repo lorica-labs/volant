@@ -1,0 +1,12 @@
+# A `with_<name>` that names no lookup is an attribute the task does not have: exit 4 at the key, at
+# the statement for an include, and after the banner of the include that brings the file in.
+stderr: true
+needs: [ansible-core]
+runs:
+  - args: [-i, inv.ini, task.yml]
+  - args: [-i, inv.ini, handler.yml]
+  - args: [-i, inv.ini, include.yml]
+  - args: [-i, inv.ini, role.yml]
+  - args: [-i, inv.ini, include-handler.yml]
+  - args: [-i, inv.ini, file.yml]
+  - args: [-i, inv.ini, role-handler.yml]

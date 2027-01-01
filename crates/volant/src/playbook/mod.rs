@@ -35,14 +35,14 @@ pub use fields::Debugger;
 pub(crate) use fields::{
     MUST_BE_STRINGS, MUST_BE_STRINGS_HELP, NOT_A_CONDITION, broken_condition, invalid_variable_name,
 };
-pub(crate) use include::set_invalid_attribute_failed;
+pub(crate) use include::{invalid_attribute_failed, set_invalid_attribute_failed};
 pub use keywords::{BECOME_METHODS, Flag, META, is_meta};
 pub(crate) use keywords::{
     names_no_action, possibly_all_template, python_repr, python_str_repr, stray_raw_params,
 };
 pub(crate) use load::{
     REMOTE_SRC_HELP, TaskFileRefused, base_dir, imported_refusal, parse_handlers_file,
-    parse_tasks_file, unreadable_file, unreadable_line,
+    parse_tasks_file, refused_in_file, unreadable_file, unreadable_line,
 };
 pub use load::{load, load_rendering, parse};
 pub use model::{Apply, Block, HandlerTask, Play, PlayTask, Playbook, TaskOrBlock, Throttle};

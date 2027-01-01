@@ -1,5 +1,5 @@
 ---
-sourceHash: 03a7ae90e90a
+sourceHash: 66b3c2fc99c4
 title: Schleifen und Wiederholungen
 description: loop, with_items und loop_control sowie wie until, retries und delay einen Task wiederholen.
 ---
@@ -36,7 +36,7 @@ Diese Seite beantwortet, wie Sie einen Task mit `loop` und `with_<lookup>` über
 
 Ein eingebautes Lookup wird auch als `with_ansible.builtin.<name>` und `with_ansible.legacy.<name>` akzeptiert.
 
-Das ansible-core des Controllers sagt vor der ersten Verbindung, ob ein Name ein Lookup ist. Ein `with_`-Name, der keines ist, lässt das Playbook wie in Ansible mit `'with_xyz' is not a valid attribute for a Task` fehlschlagen. Ein Task mit zwei Schleifen schlägt mit `duplicate loop in task: <name>` fehl und ein `with_`-Schlüssel ohne Wert mit `you must specify a value when using with_<name>`.
+Das ansible-core des Controllers sagt vor der ersten Verbindung, ob ein Name ein Lookup ist. Ein `with_`-Name, der keines ist, lässt das Playbook wie in Ansible mit `'with_xyz' is not a valid attribute for a Task` fehlschlagen. Ein `loop_var` oder `index_var`, das eine bereits vorhandene Variable des Hosts benennt, ergibt eine Warnung, und die Schleife läuft. Ein Task mit zwei Schleifen schlägt mit `duplicate loop in task: <name>` fehl und ein `with_`-Schlüssel ohne Wert mit `you must specify a value when using with_<name>`.
 
 Ein Lookup, das einen Fehler auslöst, lässt den Task mit dem eigenen Satz des Plugins fehlschlagen. Ein Lookup, das Volant selbst in Rust ausführt (`file`, `unvault`, `vars`, `pipe`, `template` und `first_found`), schlägt mit `The lookup plugin '<name>' failed: <reason>` und der Kette von ansible-core fehl, auch in einem `when:` und in einer Template-Datei. `vars` formuliert es als `No variable named '<name>' was found.`, ohne Plugin-Teil. Ein Schleifenwert, der ein einzelnes Template ist, das eine undefinierte Variable liest, schlägt mit `'name' is undefined` fehl. Eine Liste, deren Element eine undefinierte Variable liest, schlägt mit dem Satz der Engine dafür fehl, ohne die Kette, die Ansible ausgibt.
 

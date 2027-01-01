@@ -1,0 +1,9 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - debug: {msg: a}
+      with_nosuch: [1]
+  handlers:
+    - name: h
+      debug: {msg: c}
+      with_other: [1]

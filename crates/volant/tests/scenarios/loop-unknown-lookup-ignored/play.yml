@@ -1,0 +1,8 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - debug: {msg: a}
+      with_nosuch: [1]
+    - include_role: {name: r}
+      with_nosuch: [1]
+    - include_tasks: bad.yml

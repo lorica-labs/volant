@@ -28,4 +28,6 @@ pub(in crate::executor) struct IncludeGroup {
     /// The `[ERROR]` of each file the items right behind this one could not load, which the
     /// reference prints after this one's `included:` line.
     pub(in crate::executor) refused: Vec<crate::render::ErrorBlock>,
+    /// The warnings behind that line for the reserved names its loop variables take.
+    pub(in crate::executor) reserved: Vec<String>,
 }

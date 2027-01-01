@@ -350,7 +350,9 @@ impl Renderer {
         let (style, line) = match outcome {
             Outcome::Skipped => (SKIPPED, format!("{host} | SKIPPED")),
             Outcome::Ok | Outcome::Changed => {
-                let (style, state) = if outcome == Outcome::Changed {
+                // Measured on ansible-core 2.22.1: the cleanup takes `changed` out of a `debug`'s
+                // result before the callback reads it.
+                let (style, state) = if outcome == Outcome::Changed && dump != Dump::Debug {
                     (CHANGED, "CHANGED")
                 } else {
                     (OK, "SUCCESS")

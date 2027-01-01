@@ -1,0 +1,3 @@
+- debug: {msg: a}
+- debug: {msg: b}
+  with_nosuch: [1]

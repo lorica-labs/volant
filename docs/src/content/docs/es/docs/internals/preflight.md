@@ -1,5 +1,5 @@
 ---
-sourceHash: f20c6fdcfaf2
+sourceHash: 51c792b0df2d
 title: La comprobación previa
 description: Cómo funciona la comprobación que nombra lo que esta versión todavía no admite, cuándo se ejecuta y en qué se diferencia de ansible-core.
 ---
@@ -51,6 +51,6 @@ Los listados y `--syntax-check` nunca llaman a la comprobación previa, así que
 ## Diferencias con Ansible
 
 - `tags` y `timeout` se comprueban antes de mirar su valor, así que `tags: 3` no recibe el error de tipo de Ansible.
-- Un `with_<name>` que no es un plugin lookup del ansible-core del controlador se rechaza con la frase de ansible-core, `'with_xyz' is not a valid attribute for a Task`. En un archivo que `include_tasks` o `include_role` lee mientras el play se ejecuta, el include falla para el host que llegó a él, y el play no se detiene con el código 4.
+- Un `with_<name>` que no es un plugin lookup del ansible-core del controlador se rechaza con la frase de ansible-core, `'with_xyz' is not a valid attribute for a Task`. Un handler o un include se nombra en lugar de `Task`, como lo nombra ansible-core. Un archivo que `include_tasks` o `include_role` lee mientras el play se ejecuta también detiene la ejecución con el código 4, después de las tareas anteriores. Con `invalid_task_attribute_failed` desactivado, la frase es la advertencia `Ignoring invalid attribute: with_xyz` y la tarea se ejecuta sin el bucle.
 - Para un módulo que esta versión todavía no admite, los argumentos no se interpretan, así que el error trata del módulo y no de un `key=value` de la línea siguiente.
 - `gather_facts`, `ignore_errors` y `become` escritos como algo distinto de true o false se rechazan cuando se carga el playbook, un paso antes de que Ansible los rechace, con el mensaje y el código de salida de ansible-core. Una plantilla no se rechaza: `ignore_errors: "{{ ... }}"` se renderiza cuando se ejecuta la tarea, para cada elemento del bucle, y las [palabras clave con plantillas](/es/docs/playbooks/how-a-play-runs/#palabras-clave-con-plantillas) se renderizan para cada host en ese mismo momento. `gather_facts` y `force_handlers` de un play se renderizan cuando el play empieza. Todas se leen con las reglas de ansible-core, y un valor que no pueden tomar hace fallar la tarea, o detiene el play en el caso de las dos últimas, con el mensaje de ansible-core.

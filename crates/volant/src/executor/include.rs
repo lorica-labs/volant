@@ -4,7 +4,7 @@
 use std::sync::Mutex;
 
 use crate::value::TaskResult;
-use crate::value::{Map, Value, json};
+use crate::value::{Map, json};
 use tokio::sync::mpsc;
 
 use crate::compile::{Compiled, IncludeKind, IncludeTarget, Step};
@@ -77,31 +77,23 @@ pub(super) fn resolve_include(
         // ordinary task's is: this arm is reached with the batch empty, so there is nothing to
         // send out first.
         Err(err) => {
-            let mut result = super::prepare::failed_result(&step.task, &err);
-            // Measured: a condition's failure is an unchanged one with no traceback, and carries
-            // the chain a task's own does.
-            if let Some(causes) = super::prepare::undefined::conditional_causes(&step.task, &err.0)
-            {
-                result.0.insert("changed".into(), json!(false));
-                let traceback = "(traceback unavailable)";
-                result.0.insert("exception".into(), traceback.into());
-                result.0.insert(crate::render::CHAIN_KEY.into(), causes);
-            }
-            super::prepare::undefined::mark_keyword(&step.task, &err, &mut result);
             // Registered all the same: measured on ansible-core 2.19.12, `register` on an
             // include whose `when` fails holds a failed result.
-            super::run::record_registered(
-                &mut store.lock().expect("vars lock"),
-                &step.task,
-                &super::run::fact_targets(&step.task, host, &live.live_hosts),
-                &[(None, result.clone())],
-                &[],
-            );
+            let result = super::prepare::unrun_result(&step.task, &err, false);
+            let result = super::run::record_unrun(store, &step.task, host, result);
             return (
                 Vec::new(),
                 Told::failed(result),
                 std::time::Duration::ZERO,
-                hide_after_failure(step, host, plan, live, templar, store, warnings),
+                hide_after_failure(
+                    (step, Some(&err)),
+                    host,
+                    plan,
+                    live,
+                    templar,
+                    store,
+                    warnings,
+                ),
             );
         }
     };
@@ -135,6 +127,8 @@ pub(super) fn resolve_include(
     let pause = pause_of(&step.task, &items, templar);
     let mut passed = 0_u32;
     let mut broke = false;
+    // Measured on ansible-core 2.22.1: one true item, failed or not, covers the whole loop.
+    let mut ignores = false;
     let mut groups = Vec::new();
     let mut shown = Vec::new();
     for (ii, mut item) in items.into_iter().enumerate() {
@@ -147,6 +141,9 @@ pub(super) fn resolve_include(
         if !step.task.register.projections().is_empty() {
             last_vars = Some(item.vars.clone());
         }
+        ignores |= item
+            .ignore_errors
+            .unwrap_or_else(|| step.task.ignores_errors());
         if let Some(skipped) = &item.skipped {
             let mut result = skipped.clone();
             shown::loop_keys(&step.task, &item, &mut result);
@@ -163,7 +160,7 @@ pub(super) fn resolve_include(
                 failed,
                 load_failed: false,
                 late: false,
-                ignored: failed.then_some(false),
+                ignored: None,
             });
             if broke {
                 break;
@@ -186,12 +183,16 @@ pub(super) fn resolve_include(
                 |mut expanded| {
                     crate::preflight::check_built(&expanded, plan.python.as_deref())?;
                     // The lookups of its `with_` loops, which the reference resolves when it
-                    // loads the file: a name that is none fails the include, not a task of it.
-                    plan.steps()
-                        .resolved
+                    // loads the file: a name that is none ends the run, as a keyword does.
+                    let resolved = &plan.steps().resolved;
+                    let bridge = templar.bridge().map(|bridge| &**bridge);
+                    resolved
+                        .settle_loops(&mut expanded, bridge)
+                        .map_err(crate::playbook::refused_in_file)?;
+                    resolved
                         .ensure(
                             crate::collection::tasks_of(&expanded).collect::<Vec<_>>(),
-                            templar.bridge().map(|bridge| &**bridge),
+                            bridge,
                         )
                         .map_err(|e| anyhow::anyhow!(e))?;
                     if plan.strategy.free() {
@@ -203,9 +204,15 @@ pub(super) fn resolve_include(
                 Ok(expanded) => {
                     let mut included = entry;
                     broke = break_after(&step.task, &item, &mut included, &registered, templar);
+                    let broken = included.failed();
+                    if broken {
+                        // A `break_when` that cannot be evaluated fails the item. Measured on
+                        // ansible-core 2.22.1: the result has no `msg`.
+                        included.0.shift_remove("msg");
+                    }
                     registered.push((item.element.clone(), included.clone()));
-                    if included.failed() {
-                        // A `break_when` that cannot be evaluated fails the item.
+                    if broken {
+                        shown::loop_keys(&step.task, &item, &mut included);
                         shown.push(Shown {
                             element: item.element,
                             label: item.label,
@@ -213,10 +220,15 @@ pub(super) fn resolve_include(
                             failed: true,
                             load_failed: false,
                             late: false,
-                            ignored: Some(false),
+                            ignored: None,
                         });
                         break;
                     }
+                    let reserved = if expanded.steps.is_empty() {
+                        Vec::new()
+                    } else {
+                        shown::reserved_loop_names(&step.task)
+                    };
                     groups.push(IncludeGroup {
                         key: request.key(),
                         unique: matches!(&request.target, IncludeTarget::Role(e) if e.unique),
@@ -227,6 +239,7 @@ pub(super) fn resolve_include(
                         expanded: Box::new(expanded),
                         failed: false,
                         refused: Vec::new(),
+                        reserved,
                     });
                     if broke {
                         break;
@@ -258,8 +271,11 @@ pub(super) fn resolve_include(
                     shown::unloaded(err)
                 }
             },
-            Err(result) => {
+            Err(mut result) => {
                 load_failed = shown::not_loaded(&result);
+                if !load_failed {
+                    shown::loop_keys(&step.task, &item, &mut result);
+                }
                 registered.push((
                     item.element.clone(),
                     if load_failed { entry } else { result.clone() },
@@ -286,7 +302,7 @@ pub(super) fn resolve_include(
             // belongs to the executor: measured on ansible-core 2.19.12, a missing file or a
             // mapping instead of a list ends the host at exit 2 whatever the keyword says.
             load_failed,
-            ignored: Some(false),
+            ignored: load_failed.then_some(false),
         });
     }
     let owed = if broke {
@@ -315,9 +331,10 @@ pub(super) fn resolve_include(
             ignored: None,
         });
     }
-    let failed = shown
-        .iter()
-        .any(|s| s.failed && !s.ignored.unwrap_or_else(|| step.task.ignores_errors()));
+    for item in &mut shown {
+        item.ignored.get_or_insert(ignores);
+    }
+    let failed = shown.iter().any(|s| s.failed && s.ignored == Some(false));
     for group in &mut groups {
         group.failed = failed;
     }
@@ -328,10 +345,21 @@ pub(super) fn resolve_include(
         &registered,
         &[],
     );
+    let stands = shown.iter().any(|s| s.failed && !s.load_failed);
+    let every = is_loop && stands && crate::render::every_result_shown();
+    let results = if every {
+        registered.clone()
+    } else {
+        Vec::new()
+    };
     let own = shown::own_result(&step.task, is_loop, &registered, &groups, &shown);
     (
         groups,
-        Told { own, items: shown },
+        Told {
+            own,
+            items: shown,
+            results,
+        },
         pause.unwrap_or_default() * owed,
         copy,
     )
@@ -417,10 +445,7 @@ pub(super) async fn report_include(
         // so a looped include whose items all skip shows `skipping: [h]` and `skipped=1`.
         let skipped = nothing_asked && !any_failed;
         if skipped || any_failed {
-            let results: Vec<(Option<Value>, TaskResult)> = shown
-                .iter()
-                .map(|s| (s.element.clone(), s.result.clone()))
-                .collect();
+            let results = told.loop_results();
             let mut aggregate = if empty {
                 empty_loop_result()
             } else {
@@ -442,7 +467,7 @@ pub(super) async fn report_include(
             } else {
                 classify(&aggregate, !unignored, rescuable)
             };
-            let whole_hidden = shown::hide_items(task, shown, &mut aggregate);
+            let whole_hidden = shown::hide_items(task, &results, &mut aggregate);
             told.mark_told(&mut aggregate);
             let _ = tx
                 .send(Event::Result {

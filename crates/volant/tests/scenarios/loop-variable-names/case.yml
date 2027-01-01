@@ -1,0 +1,4 @@
+# The names a loop variable should not take: one the host has already, one the engine keeps, the same
+# one twice, and for an include a reserved one once a task of the file runs.
+stderr: true
+args: [-i, inv.ini, play.yml]

@@ -26,7 +26,7 @@ use super::debugger::{self, Hold};
 use super::include::{NO_FAILED_VARS, report_include, resolve_include};
 use super::prepare::{
     Item, PlayPlan, Prepared, carry_on, failed_result, label_after, lay_before, lay_received,
-    pause_of, prepare, retry_name,
+    pause_of, prepare, retry_name, unrun_result,
 };
 use super::report::{hides_whole, report_task};
 use super::run::{
@@ -67,7 +67,7 @@ use host::Driver;
 pub(in crate::executor) use pinned::Turns;
 use plugin::{PluginBatch, PluginItems, plugin_step, run_plugin_items};
 use rendered::{NO_WHEN, Rendered, read_as, render_keywords, step_at};
-pub(in crate::executor) use throttle::Turn as ThrottleTurn;
+pub(in crate::executor) use throttle::{Turn as ThrottleTurn, causes as throttle_causes};
 use timings::file_timings;
 use unreachable::{ignore_the_batch, ignore_unreachable, lost_items, register_gone};
 use waits::{Halt, RunOnce};
@@ -2397,40 +2397,7 @@ pub(super) async fn drive_host(
             && let Some((index, err)) = deferred_error
         {
             let task = &step_at(&c, &rendered, index).task;
-            // The reference's own prefix on the `msg` of a task that dies before it runs - a
-            // `when` it cannot evaluate, arguments it cannot render. Measured: a failing `when`
-            // reports `Task failed: Error while evaluating conditional: ...`, so a playbook
-            // testing `'Task failed' in result.msg` must still see it. `failed_when` does not get
-            // it: there the reference leaves `msg` empty and fills `failed_when_result`.
-            let mut result = failed_result(task, &err);
-            // A keyword that did not render fails the task as an unchanged one, `run_once` apart.
-            // Arguments that did not render fail the task as an unchanged one as well.
-            if (rendered.contains_key(&index) && !err.0.contains("'run_once'"))
-                || err.0.starts_with(super::prepare::FINALIZING)
-            {
-                result.0.insert("changed".into(), Value::Bool(false));
-            }
-            if let Some(causes) = debugger::causes(task, &err.0)
-                .or_else(|| throttle::causes(task, &err.0))
-                .or_else(|| super::prepare::undefined::conditional_causes(task, &err.0))
-                .or_else(|| super::prepare::undefined_causes(task, &err.0))
-            {
-                result.0.insert(crate::render::CHAIN_KEY.into(), causes);
-            } else if let Some(detail) = err.0.strip_prefix("Task failed: ")
-                && detail
-                    .starts_with(super::prepare::NOTIFY_FAILED.trim_start_matches("Task failed: "))
-            {
-                // Measured: one cause, the keyword's sentence at where its value was written.
-                result.0.insert(
-                    crate::render::CHAIN_KEY.into(),
-                    crate::value::json!([crate::render::cause(
-                        detail,
-                        task.value_origins.get("notify"),
-                        None
-                    )]),
-                );
-            }
-            super::prepare::undefined::mark_keyword(task, &err, &mut result);
+            let result = unrun_result(task, &err, rendered.contains_key(&index));
             let results = vec![(None, super::run::record_unrun(&store, task, &name, result))];
             // Measured on ansible-core 2.19.12: an undefined variable in a task's arguments
             // fails that task, and a rescue around it takes the failure with the error's own

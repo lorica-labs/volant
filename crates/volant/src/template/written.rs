@@ -58,7 +58,8 @@ thread_local! {
     static NESTED: RefCell<Option<(String, String)>> = const { RefCell::new(None) };
 }
 
-pub(super) fn forget_path() {
+/// Forgets the last such failure, before a value of its own is rendered.
+pub(crate) fn forget_path() {
     NESTED.with(|n| *n.borrow_mut() = None);
 }
 

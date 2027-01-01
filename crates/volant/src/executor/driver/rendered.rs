@@ -10,6 +10,7 @@ use crate::value::Value;
 use tokio::sync::mpsc;
 
 use crate::compile::{Compiled, Step, StepKind};
+use crate::playbook::Flag;
 use crate::template::{Templar, TemplateError};
 use crate::vars::VarStore;
 
@@ -57,20 +58,30 @@ pub(super) async fn render_keywords(
     (plan, live, store): (&PlayPlan, &Progress, &Mutex<VarStore>),
     (templar, tx): (&Templar, &mpsc::Sender<Event>),
 ) -> Result<Prepared, TemplateError> {
-    if !step.task.deferred.any() {
+    let ignores = matches!(step.task.ignore_errors, Some(Flag::Template(_)));
+    if !step.task.deferred.any() && !(ignores && prepared.is_err()) {
         return prepared;
     }
     rendered.remove(&index);
     let mut warnings = Vec::new();
-    let Ok(ready) = &prepared else {
-        // The task failed before its keywords could be read. Its `no_log` still applies.
-        if let Some(copy) =
-            hide_after_failure(step, host, plan, live, templar, store, &mut warnings)
-        {
-            rendered.insert(index, *copy);
+    let ready = match &prepared {
+        Ok(ready) => ready,
+        Err(err) => {
+            // The task failed before its keywords could be read. Its `no_log` still applies.
+            if let Some(copy) = hide_after_failure(
+                (step, Some(err)),
+                host,
+                plan,
+                live,
+                templar,
+                store,
+                &mut warnings,
+            ) {
+                rendered.insert(index, *copy);
+            }
+            say(warnings, host, index, tx).await;
+            return prepared;
         }
-        say(warnings, host, index, tx).await;
-        return prepared;
     };
     warn_of_skipped(&step.task, ready.items(), templar, &mut warnings);
     if matches!(ready, Prepared::Skipped(_)) {
@@ -91,7 +102,7 @@ pub(super) async fn render_keywords(
         // Every item failed before its keywords could be read: their `no_log` still applies,
         // measured on ansible-core 2.19.12 for a loop whose arguments do not render.
         && let Some(copy) =
-            hide_after_failure(step, host, plan, live, templar, store, &mut warnings)
+            hide_after_failure((step, None), host, plan, live, templar, store, &mut warnings)
     {
         rendered.insert(index, *copy);
     }
@@ -201,7 +212,7 @@ pub(super) fn failed_view(
         .iter()
         .filter_map(|key| Some((*key, task.deferred.text(key)?)))
         .chain(flags.into_iter().filter_map(|(key, flag)| match flag {
-            Some(crate::playbook::Flag::Template(raw)) => Some((key, raw.as_str())),
+            Some(Flag::Template(raw)) => Some((key, raw.as_str())),
             _ => None,
         }))
         .collect();

@@ -1,0 +1,18 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - debug: {msg: a}
+      changed_when: true
+    - set_fact: {a: 1}
+      changed_when: true
+    - debug: {msg: "{{ [1, nosuch][item] }}"}
+      loop: [0, 1]
+      ignore_errors: true
+    - include_tasks: "{{ ['more.yml', nosuch][item] }}"
+      loop: [0, 1]
+      ignore_errors: true
+    - include_role: {name: r}
+      loop: [1, 2]
+      loop_control: {break_when: nosuch == 2}
+      ignore_errors: true
+    - include_tasks: "{{ nosuch }}"

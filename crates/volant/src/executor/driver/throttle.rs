@@ -107,7 +107,7 @@ const CONVERT: &str = "Failed to convert the throttle value to an integer: ";
 
 /// The causes under a failed task's error block: the throttle's own, which the reference gives
 /// as the keyword and then the conversion, both at the value; any other failure's.
-pub(super) fn causes(task: &PlayTask, message: &str) -> Option<Value> {
+pub(in crate::executor) fn causes(task: &PlayTask, message: &str) -> Option<Value> {
     let Some(sentence) = message.strip_prefix("Task failed: Error processing keyword 'throttle': ")
     else {
         return crate::executor::prepare::undefined::finalization_causes(task, message);

@@ -1,0 +1,43 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_tasks: "{{ nosuch }}"
+      ignore_errors: true
+      register: o
+    - debug: {var: o}
+    - include_tasks: {file: "{{ nosuch }}"}
+      ignore_errors: "{{ n == 1 }}"
+      when: n == 1
+    - include_role: {name: r, tasks_from: "{{ nosuch }}"}
+      ignore_errors: true
+    - include_tasks: "{{ item }}"
+      loop: [more.yml, "{{ nosuch }}"]
+      ignore_errors: true
+    - debug: {msg: a}
+      loop: [1, "{{ nosuch }}"]
+      ignore_errors: true
+    - include_tasks: "{{ ['more.yml', nosuch][item] }}"
+      loop: [0, 1, 1]
+      ignore_errors: "{{ item == 0 }}"
+      register: o
+    - debug: {msg: "{{ o.results | map(attribute='failed') }}"}
+    - include_tasks: more.yml
+      when: nosuch
+      loop: [1]
+      ignore_errors: true
+    - include_role: {name: r, public: "{{ [1] }}"}
+      loop: [1]
+      ignore_errors: true
+    - include_role: {name: r}
+      loop: [1, 2, 3]
+      loop_control: {break_when: item == 2 and nosuch == 2}
+      ignore_errors: true
+      register: o
+    - debug: {var: o}
+    - block:
+        - include_tasks: "{{ nosuch }}"
+      rescue:
+        - debug: {var: ansible_failed_result}
+    - include_tasks: "{{ ['more.yml', nosuch][item] }}"
+      loop: [0, 1]
+    - debug: {msg: never}

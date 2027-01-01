@@ -43,7 +43,7 @@ pub(crate) fn set_invalid_attribute_failed(refused: bool) {
 }
 
 /// `INVALID_TASK_ATTRIBUTE_FAILED`: `ANSIBLE_INVALID_TASK_ATTRIBUTE_FAILED` wins over the file.
-fn invalid_attribute_failed() -> bool {
+pub(crate) fn invalid_attribute_failed() -> bool {
     std::env::var("ANSIBLE_INVALID_TASK_ATTRIBUTE_FAILED")
         .ok()
         .and_then(|flag| crate::config::switch(&flag))

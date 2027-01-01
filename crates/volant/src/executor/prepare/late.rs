@@ -13,7 +13,7 @@ use crate::value::Value;
 
 use crate::compile::Step;
 use crate::executor::coordinator::Progress;
-use crate::playbook::{Deferred, PlayTask, python_repr};
+use crate::playbook::{Deferred, Flag, PlayTask, python_repr};
 use crate::template::{Templar, TemplateError};
 use crate::value::TaskResult;
 use crate::vars::{HostVars, VarStore};
@@ -92,10 +92,11 @@ pub(super) fn check_become(
 
 /// The step of a task whose preparation failed, with a templated `no_log` read first: a failed
 /// task hides its result as a task that ran does. The keyword is rendered with the variables the
-/// host has, and a value that cannot be read, or is no boolean, hides the result. `None` when the
-/// task wrote no such template. `warnings` takes what the reference says of a value it cannot read.
+/// host has, and a value that cannot be read, or is no boolean, hides the result. A templated
+/// `ignore_errors` is read for `err` with it: see [`super::fields::ignored_after`]. `None` when the
+/// task wrote neither template. `warnings` takes what the reference says of a value it cannot read.
 pub(in crate::executor) fn hide_after_failure(
-    step: &Step,
+    (step, err): (&Step, Option<&TemplateError>),
     host: &str,
     plan: &PlayPlan,
     live: &Progress,
@@ -103,7 +104,10 @@ pub(in crate::executor) fn hide_after_failure(
     store: &Mutex<VarStore>,
     warnings: &mut Vec<String>,
 ) -> Option<Box<Step>> {
-    step.task.deferred.no_log.as_ref()?;
+    let templated = matches!(step.task.ignore_errors, Some(Flag::Template(_)));
+    if step.task.deferred.no_log.is_none() && !templated {
+        return None;
+    }
     let playbook_dir = store
         .lock()
         .expect("vars lock")
@@ -121,9 +125,15 @@ pub(in crate::executor) fn hide_after_failure(
         &step.origin,
         &playbook_dir,
     );
-    let hidden = no_log_or_warn(&step.task, &vars, templar, warnings);
     let mut copy = step.clone();
-    copy.task.no_log = hidden;
+    if step.task.deferred.no_log.is_some() {
+        copy.task.no_log = no_log_or_warn(&step.task, &vars, templar, warnings);
+    }
+    if let Some(ignored) =
+        err.and_then(|err| super::fields::ignored_after(&step.task, err, &vars, templar))
+    {
+        copy.task.ignore_errors = Some(Flag::Fixed(ignored));
+    }
     Some(Box::new(copy))
 }
 

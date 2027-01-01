@@ -294,6 +294,11 @@ async fn run_all(
     // loads a play: a key nothing answers to, or a group nobody declares, stops the run before
     // anything is shown.
     let resolved = Arc::new(collection::Resolved::default());
+    for play in compiled.iter_mut().flatten() {
+        resolved
+            .settle_loops(play, Some(&bridge))
+            .map_err(|e| Refusal::or(4, e))?;
+    }
     resolved
         .ensure(
             compiled
@@ -313,6 +318,7 @@ async fn run_all(
         }
     }
     profile.phase(None, Phase::Union, micros(building));
+    super::announce::stdout_deprecation(&config, matches!(plays, Plays::Adhoc(_)));
 
     let agents = agent::AgentSource::discover().local_tmp_in(&config.remote_tmp);
     // Refused by name before a single host is reached, wherever the method came from.

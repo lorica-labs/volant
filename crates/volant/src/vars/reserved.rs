@@ -95,7 +95,12 @@ pub(crate) fn warn_if_reserved(name: &str, origin: Option<&Origin>) {
 /// carries, or `None`. Measured on ansible-core 2.19.12: it comes as the result is registered,
 /// after the task's own warnings and before its line, at the name, once per place for the run.
 pub(crate) fn register_warning(name: &str, origin: Option<&Origin>) -> Option<String> {
-    is_reserved(name).then(|| format!("{}{}", crate::render::RAW_WARNING, message(name, origin)))
+    warning(name, origin).map(|text| format!("{}{text}", crate::render::RAW_WARNING))
+}
+
+/// The warning for a variable called `name`, written at `origin`, when that is a reserved name.
+pub(crate) fn warning(name: &str, origin: Option<&Origin>) -> Option<String> {
+    is_reserved(name).then(|| message(name, origin))
 }
 
 fn message(name: &str, origin: Option<&Origin>) -> String {

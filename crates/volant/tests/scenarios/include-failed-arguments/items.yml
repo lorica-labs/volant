@@ -1,0 +1,7 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_tasks: "{{ nosuch }}"
+      loop: [1, 2]
+      ignore_errors: "{{ n == 1 }}"
+    - debug: {msg: end}

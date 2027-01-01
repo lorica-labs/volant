@@ -1,5 +1,5 @@
 ---
-sourceHash: 03a7ae90e90a
+sourceHash: 66b3c2fc99c4
 title: 循环与重试
 description: loop、with_items 和 loop_control，以及 until、retries 和 delay 如何重复运行一个 task。
 ---
@@ -36,7 +36,7 @@ description: loop、with_items 和 loop_control，以及 until、retries 和 del
 
 内置的 lookup 也可以写成 `with_ansible.builtin.<name>` 和 `with_ansible.legacy.<name>`。
 
-名称是不是 lookup，由控制节点的 ansible-core 在第一次连接之前判断。不是 lookup 的 `with_` 名称会让 playbook 失败，并给出 `'with_xyz' is not a valid attribute for a Task`，与 Ansible 一致。带有两个循环的 task 会失败，并给出 `duplicate loop in task: <name>`，没有值的 `with_` 键则给出 `you must specify a value when using with_<name>`。
+名称是不是 lookup，由控制节点的 ansible-core 在第一次连接之前判断。不是 lookup 的 `with_` 名称会让 playbook 失败，并给出 `'with_xyz' is not a valid attribute for a Task`，与 Ansible 一致。如果 `loop_var` 或 `index_var` 使用了主机已有的变量名，会给出警告，循环照常运行。带有两个循环的 task 会失败，并给出 `duplicate loop in task: <name>`，没有值的 `with_` 键则给出 `you must specify a value when using with_<name>`。
 
 抛出异常的 lookup 会让 task 失败，并附上插件自己的语句。Volant 用 Rust 自己运行的 lookup（`file`、`unvault`、`vars`、`pipe`、`template` 和 `first_found`）失败时，会给出 `The lookup plugin '<name>' failed: <reason>` 以及 ansible-core 的错误链，在 `when:` 和模板文件中也是如此。`vars` 的措辞是 `No variable named '<name>' was found.`，没有插件那一部分。整个循环值是一个读取未定义变量的模板时，失败为 `'name' is undefined`。列表中某个元素读取了未定义变量时，失败会使用引擎自己对此的措辞，不含 Ansible 打印的错误链。
 

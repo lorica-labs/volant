@@ -1,0 +1,5 @@
+# The `minimal` stdout callback prints the loop's result and no `[ERROR]` block for an item of it, and
+# its own state of a `debug` with `changed_when`.
+stderr: true
+env: {"ANSIBLE_STDOUT_CALLBACK": "minimal"}
+args: [-i, inv.ini, play.yml]

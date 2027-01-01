@@ -1,0 +1,12 @@
+plugin: withvars
+compose:
+  copied: a
+  label: title
+  deep: nested.k[1].trusted
+  year: made.year
+groups:
+  has_a: a is defined
+  from_groups: tier == 'front' and site == 'paris'
+  named: inventory_hostname == 'host2' and group_names == ['db']
+keyed_groups:
+  - {key: b, prefix: b}

@@ -1,0 +1,13 @@
+# A role whose `meta/main.yml` or `meta/argument_specs.yml` no vault secret opens.
+runs:
+  - args: [-i, inv.ini, --vault-password-file, pw, role_main.yml]
+  - args: [-i, inv.ini, role_main.yml]
+  - args: [-i, inv.ini, --vault-password-file, pw, role_spec.yml]
+  - args: [-i, inv.ini, role_spec.yml]
+  - args: [-i, inv.ini, --vault-password-file, pw, include.yml]
+  - args: [-i, inv.ini, include.yml]
+  - args: [-i, inv.ini, --vault-password-file, pw, import.yml]
+stderr: true
+# The reference's own Python warns on stderr about its dependencies.
+env: {PYTHONWARNINGS: ignore}
+needs: [ansible-core]

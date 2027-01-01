@@ -21,7 +21,7 @@ use super::keywords::{META, connect_keywords, delegation, escalation, flag, kv_a
 use super::load::task_list;
 use super::model::{Apply, Block, PlayTask};
 use super::origin::{
-    entry_origins, key_origin, located, located_at_key, task_origin, value_origin,
+    entry_origins, key_origin, list_origins, located, located_at_key, task_origin, value_origin,
 };
 use super::play::{collections, environment, module_defaults};
 /// A block, with its three sections parsed recursively and its inherited keywords read into a
@@ -408,6 +408,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
             value_origins.insert(key.to_string(), origin);
         }
     }
+    list_origins(yaml, loop_node, &mut value_origins);
     if let Some(origin) = key_origin(source.unwrap_or(value)) {
         value_origins.insert("action".to_string(), origin);
     }

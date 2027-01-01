@@ -322,7 +322,7 @@ fn variables(role: &Path, name: &str, sub: &str, from: &str) -> anyhow::Result<T
     Ok(out)
 }
 
-/// A `defaults` or `vars` file no vault secret opens, as ansible-core 2.22.1 ends it: the reason
+/// A `defaults`, `vars` or `meta` file no vault secret opens, as ansible-core 2.22.1 ends it: the reason
 /// at the file, with exit 1. An include that brings the role in reads the reason alone.
 fn at_vaulted_file(err: anyhow::Error) -> anyhow::Error {
     let Some(vault) = err.downcast_ref::<crate::vars::VaultFile>() else {
@@ -358,6 +358,21 @@ fn meta_files(role: &Path, from: &str, required: bool) -> anyhow::Result<Option<
     })
 }
 
+/// The text of `meta/main.yml`, worded as [`at_vaulted_file`] words it when no secret opens it.
+fn meta_text(file: &Path) -> anyhow::Result<String> {
+    crate::vault::read_to_string(file).map_err(|err| {
+        // Only a failed decryption is an `Other` error with a reason of its own.
+        if err.kind() == std::io::ErrorKind::Other && err.get_ref().is_some() {
+            at_vaulted_file(anyhow::Error::new(crate::vars::VaultFile {
+                path: file.to_path_buf(),
+                reason: err.to_string(),
+            }))
+        } else {
+            anyhow::Error::new(err).context(format!("reading {}", file.display()))
+        }
+    })
+}
+
 /// `meta/main.yml`: the roles this one depends on, whether two identical entries run twice, and
 /// the collections its tasks search.
 pub(crate) fn meta(role: &Path) -> anyhow::Result<(Vec<RoleEntry>, bool, Vec<String>)> {
@@ -368,8 +383,7 @@ pub(crate) fn meta(role: &Path) -> anyhow::Result<(Vec<RoleEntry>, bool, Vec<Str
     let mut allow_duplicates = false;
     let mut collections = Vec::new();
     for file in files {
-        let text = crate::vault::read_to_string(&file)
-            .with_context(|| format!("reading {}", file.display()))?;
+        let text = meta_text(&file)?;
         let source = file.display().to_string();
         let docs = crate::yaml::load(&text, &source)?;
         let Some(doc) = docs.first() else {
@@ -425,7 +439,7 @@ fn argument_spec(role: &Path, entry: &str) -> anyhow::Result<ArgumentSpec> {
         return Ok((None, None));
     };
     for file in files {
-        let document = crate::vars::load_vars_file(&file)?;
+        let document = crate::vars::load_vars_file(&file).map_err(at_vaulted_file)?;
         let Some(Value::Object(specs)) = document.get("argument_specs") else {
             continue;
         };

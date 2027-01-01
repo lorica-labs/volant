@@ -1,0 +1,37 @@
+- hosts: l
+  gather_facts: false
+  vars:
+    out: "{{ playbook_dir }}/out"
+    by_name: sh -c 'case "$0" in */.source.service) ;; *) echo "$0"; exit 1;; esac' %s
+  tasks:
+    - file: {path: "{{ out }}/{{ item }}", state: directory}
+      loop: [d, tree]
+    - copy: {content: foo, dest: "{{ out }}/x.txt"}
+      register: text
+    - copy: {src: a.conf, dest: "{{ out }}/noext"}
+      register: bare
+    - copy: {content: foo, dest: "{{ out }}/.bashrc"}
+      register: dotfile
+    - copy: {src: a.conf, dest: "{{ out }}/d/"}
+      register: slashed
+    - copy: {src: a.conf, dest: "{{ out }}/tree"}
+      register: directory
+    - copy: {content: foo, dest: "{{ out }}/a.tar.gz"}
+      register: twice
+    - copy: {content: foo, dest: "{{ out }}/dot."}
+      register: dot
+    - copy: {content: foo, dest: "{{ out }}/..hidden.cfg"}
+      register: hidden
+    - template: {src: t.j2, dest: "{{ out }}/t.yaml"}
+      register: templated
+    - template: {src: t.j2, dest: "{{ out }}/d"}
+      register: templated_into
+    - copy: {src: tree/, dest: "{{ out }}/treed/"}
+      register: tree
+    - copy: {content: new, dest: "{{ out }}/v.service", validate: "{{ by_name }}"}
+      register: checked
+    - debug:
+        msg: "{{ item.src | basename }} {{ item.src != item.src | basename }}"
+      loop: ["{{ text }}", "{{ bare }}", "{{ dotfile }}", "{{ slashed }}", "{{ directory }}", "{{ twice }}", "{{ dot }}", "{{ hidden }}", "{{ templated }}", "{{ templated_into }}", "{{ tree }}", "{{ checked }}"]
+      loop_control:
+        label: "{{ item.dest | basename }}"

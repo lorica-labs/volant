@@ -1,0 +1,8 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - debug: {msg: "{{ group_names }}"}
+    - debug: {msg: "{{ a | default('none') }} {{ title | default('none') }} {{ raw | default('none') }} {{ made | default('none') | type_debug }}"}
+    - debug: {msg: "{{ copied | default('none') }} {{ label | default('none') }} {{ deep | default('none') }} {{ year | default('none') }}"}
+    - debug: {msg: "{{ inventory_file | basename }} {{ tier | default('none') }} {{ site }}"}
+    - debug: {msg: "{{ made | default('none') | hash }}"}

@@ -39,7 +39,7 @@ pub use stage::connection_dir;
 #[cfg(test)]
 use stage::host_component;
 use stage::stage_dir;
-pub use stage::{discard, end_connection, sweep, take};
+pub use stage::{discard, end_connection, named, sweep, take};
 
 /// The `remote_tmp` the agent was started with, which a local link passes.
 static NAMED_TMP: std::sync::OnceLock<String> = std::sync::OnceLock::new();

@@ -74,6 +74,9 @@ fn shown(value: &Value) -> Result<String, String> {
             return crate::vault::reveal(&cipher)
                 .map_err(|reason| crate::vault::undecryptable(&cipher, &reason));
         }
+        if let Some(iso) = crate::yaml::date_text(text) {
+            return Ok(iso.replace('T', " "));
+        }
         return Ok(text.to_string());
     }
     Ok(nested(value))
@@ -86,6 +89,8 @@ fn nested(value: &Value) -> String {
         Value::String(text) => {
             if let Some(cipher) = crate::yaml::vault_text(text) {
                 format!("EncryptedString(ciphertext={})", quoted(&cipher))
+            } else if let Some(date) = crate::template::date_repr(text) {
+                date
             } else {
                 quoted(text)
             }

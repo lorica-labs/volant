@@ -414,8 +414,8 @@ pub(crate) fn binary_data(base64: &str) -> String {
     wrap(base64, "volant_binary")
 }
 
-/// What a timestamp without a time zone loads as: the ISO text Python's `isoformat` writes, read
-/// back as a `date` or a `datetime` when it is rendered.
+/// What a timestamp loads as: the ISO text Python's `isoformat` writes, read back as a `date`, a
+/// `datetime` or a `time` when it is rendered.
 pub(crate) fn date_data(iso: &str) -> String {
     wrap(iso, "volant_date")
 }

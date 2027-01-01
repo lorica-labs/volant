@@ -24,7 +24,7 @@ impl Templar {
         vars: impl Into<Vars<'a>>,
     ) -> Result<(Value, bool), TemplateError> {
         let (ctx, tainted) = context_of(self, vars.into());
-        let value = self.render_once(text, &ctx)?;
+        let value = super::audit::template(Some(text), || self.render_once(text, &ctx))?;
         Ok((value, tainted.load(Ordering::Relaxed)))
     }
 }

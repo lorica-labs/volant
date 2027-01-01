@@ -26,7 +26,8 @@ mod zone;
 
 use civil::{civil_from_days, days_from_civil, local_epoch, local_fields};
 pub(super) use date::{from_iso, from_wrapper, kept, now_data};
-pub(super) use delta::{TimeDelta, container_repr, holds_date, time_in};
+pub(super) use delta::{TimeDelta, container_repr, holds_date};
+pub(crate) use delta::{date_repr, time_in};
 pub(super) use zone::{Zone, same_awareness};
 #[cfg(test)]
 mod tests;

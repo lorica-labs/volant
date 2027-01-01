@@ -90,5 +90,3 @@
     - debug: {var: aware}
     - debug: {msg: "{{ item | type_debug }} {{ item }}"}
       loop: "{{ [aware, clock, day] }}"
-    - set_fact: {kept: "{{ clock }}", moment: "{{ aware }}"}
-    - debug: {msg: "{{ kept | type_debug }} {{ moment | type_debug }}"}

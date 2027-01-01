@@ -87,6 +87,11 @@ impl TimeDelta {
     }
 }
 
+/// Python's `repr` of the date a loader wrapper holds, `None` for any other text.
+pub(crate) fn date_repr(wrapper: &str) -> Option<String> {
+    DateTime::from_iso(&crate::yaml::date_text(wrapper)?).map(|at| datetime_repr(&at))
+}
+
 /// Python's `repr` of a `datetime`: its fields, the second and microsecond only when set.
 fn datetime_repr(at: &DateTime) -> String {
     let mut fields = Vec::new();
@@ -147,7 +152,7 @@ pub(in crate::template) fn holds_date(value: &Value) -> bool {
 }
 
 /// Python's `repr` of the first `time` in `value`, which YAML has no type for.
-pub(in crate::template) fn time_in(value: &Value) -> Option<String> {
+pub(crate) fn time_in(value: &Value) -> Option<String> {
     first_in(value, &|v: &Value| {
         let at = v.downcast_object_ref::<DateTime>()?;
         (at.kind == Kind::Time).then(|| datetime_repr(at))

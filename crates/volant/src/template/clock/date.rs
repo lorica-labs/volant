@@ -12,7 +12,7 @@ impl DateTime {
     /// `2020-01-02` as a `date`, `2020-01-02T03:04:05` and `2020-01-02T03:04:05.000006` as a
     /// `datetime`, aware when an offset such as `+01:00` follows, and `03:04:05` as a `time`.
     /// `None` for anything else.
-    fn from_iso(text: &str) -> Option<Self> {
+    pub(super) fn from_iso(text: &str) -> Option<Self> {
         if !text
             .bytes()
             .all(|b| b.is_ascii_digit() || b"+-T:.".contains(&b))

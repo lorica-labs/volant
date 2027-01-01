@@ -1,0 +1,7 @@
+- name: first
+  debug: msg=first
+  listen: topic
+
+- name: second
+  debug: msg=second
+  listen: [other, topic]

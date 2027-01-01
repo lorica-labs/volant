@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 use super::paths::expand_home;
-use super::settings::{boolean, integer};
+use super::settings::{boolean, choice, env_integer, integer};
 
 /// What a host pattern that matches nothing does: `host_pattern_mismatch`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -126,7 +126,10 @@ impl Run {
         base: &Path,
     ) -> anyhow::Result<()> {
         match (section, key) {
-            ("defaults", "task_timeout") => self.set_timeout(value, origin)?,
+            ("defaults", "task_timeout") => {
+                let seconds = integer("TASK_TIMEOUT", origin, value)?;
+                self.task_timeout = u64::try_from(seconds).unwrap_or(0);
+            }
             ("defaults", "inject_facts_as_vars") => {
                 self.inject_facts = boolean("INJECT_FACTS_AS_VARS", origin, value)?;
                 self.inject_facts_default = false;
@@ -187,8 +190,8 @@ impl Run {
                 .ok()
                 .map(|v| (v, format!("env: {name}")))
         };
-        if let Some((value, origin)) = var("ANSIBLE_TASK_TIMEOUT") {
-            self.set_timeout(&value, &origin)?;
+        if let Some(seconds) = env_integer("TASK_TIMEOUT", "ANSIBLE_TASK_TIMEOUT", 0)? {
+            self.task_timeout = u64::try_from(seconds).unwrap_or(0);
         }
         for (name, setting, flag) in [
             (
@@ -253,12 +256,6 @@ impl Run {
         Ok(())
     }
 
-    fn set_timeout(&mut self, value: &str, origin: &str) -> anyhow::Result<()> {
-        let seconds = integer("TASK_TIMEOUT", origin, value)?;
-        self.task_timeout = u64::try_from(seconds).unwrap_or(0);
-        Ok(())
-    }
-
     /// A blank path is no path: the file then goes beside the playbook.
     fn set_path(&mut self, value: &str, base: &Path) {
         let value = value.trim();
@@ -268,15 +265,12 @@ impl Run {
 
 /// `host_pattern_mismatch`: one of its three words, refused otherwise.
 fn mismatch(value: &str, origin: &str) -> anyhow::Result<Mismatch> {
-    match value.trim() {
-        "warning" => Ok(Mismatch::Warning),
-        "error" => Ok(Mismatch::Error),
-        "ignore" => Ok(Mismatch::Ignore),
-        other => Err(crate::stats::Refusal::at(
-            5,
-            format!(
-                "Config 'HOST_PATTERN_MISMATCH' from '{origin}' has an invalid value: '{other}'; expected one of warning, error, ignore"
-            ),
-        )),
-    }
+    let valid = ["error", "warning", "ignore"];
+    Ok(
+        match choice("HOST_PATTERN_MISMATCH", origin, value, &valid)? {
+            "error" => Mismatch::Error,
+            "ignore" => Mismatch::Ignore,
+            _ => Mismatch::Warning,
+        },
+    )
 }

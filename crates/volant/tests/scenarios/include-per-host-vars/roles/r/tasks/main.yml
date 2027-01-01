@@ -1,0 +1,7 @@
+- debug: msg="{{ v }}"
+  changed_when: true
+  notify: say
+- debug: msg="once {{ v }}"
+  run_once: true
+- include_tasks: nested.yml
+  vars: {w: "{{ v }} nested"}

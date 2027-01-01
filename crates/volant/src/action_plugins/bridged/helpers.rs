@@ -4,8 +4,13 @@
 use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 
-use super::super::Context;
+use super::super::copy::{failing, failing_with};
+use super::super::files::open_vaulted;
+use super::super::{Context, Plugin};
 use crate::bridge::Reply;
+
+/// The private directory that holds the decrypted copy, and the argument's key and value.
+type Decrypted = (tempfile::TempDir, &'static str, String);
 
 /// A vaulted controller `src` of `copy` or `template`, or the script `script` names, decrypted with the run's secrets into a
 /// private directory under its own file name, and the argument to hand the plugin in place of
@@ -14,7 +19,7 @@ use crate::bridge::Reply;
 pub(super) fn decrypted_src(
     name: &str,
     ctx: &Context<'_>,
-) -> Result<Option<(tempfile::TempDir, &'static str, String)>, String> {
+) -> Result<Option<Decrypted>, Box<dyn Plugin>> {
     let args = ctx.args;
     // `script` takes its file as the first word of the free-form line.
     let (key, text) = if name == "script" {
@@ -54,14 +59,15 @@ pub(super) fn decrypted_src(
     let Some(found) = searched.iter().find(|p| p.is_file()) else {
         return Ok(None);
     };
-    let unreadable =
-        |err: &dyn std::fmt::Display| format!("could not read src={}: {err}", found.display());
+    let unreadable = |err: &dyn std::fmt::Display| {
+        failing(format!("could not read src={}: {err}", found.display()))
+    };
     let bytes = std::fs::read(found).map_err(|e| unreadable(&e))?;
     if !crate::vault::is_encrypted(&bytes) {
         return Ok(None);
     }
-    let plain =
-        crate::vault::decrypt(&bytes, &crate::vault::run_secrets()).map_err(|e| unreadable(&e))?;
+    let mut plain = bytes;
+    open_vaulted(&mut plain, found, name).map_err(failing_with)?;
     let dir = tempfile::tempdir().map_err(|e| unreadable(&e))?;
     let path = dir.path().join(found.file_name().unwrap_or_default());
     write_private(&path, &plain).map_err(|e| unreadable(&e))?;

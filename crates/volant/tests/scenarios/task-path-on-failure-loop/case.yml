@@ -1,0 +1,3 @@
+# A failed loop has its `task path:` line above the line that sums it up, and none above an item's.
+args: [-i, inv.ini, play.yml]
+env: {ANSIBLE_SHOW_TASK_PATH_ON_FAILURE: "1"}

@@ -1,0 +1,23 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - name: notifies three
+          debug: msg=one
+          changed_when: true
+          notify: [second, fails, behind]
+        - meta: flush_handlers
+      rescue:
+        - debug: msg=rescued
+    - debug: msg=next
+  handlers:
+    - name: first
+      debug: msg=first
+    - name: second
+      debug: msg=second
+      changed_when: true
+      notify: first
+    - name: fails
+      fail: msg=no
+    - name: behind
+      debug: msg=behind

@@ -189,7 +189,7 @@ pub(super) fn resolve_include(
         let entry = registered_entry();
         let load_failed;
         let mut no_role = true;
-        let result = match include_request(compiled, step, kind, &item, templar) {
+        let result = match include_request(compiled, step, kind, &item) {
             // The file is there and cannot be used: it holds a mapping rather than a list of
             // tasks, its YAML does not parse, or something inside it names a module, an option
             // or a keyword this release refuses. Measured on ansible-core 2.19.12 for the first
@@ -236,7 +236,6 @@ pub(super) fn resolve_include(
                     }
                     groups.push(IncludeGroup {
                         key: request.key(),
-                        written: request.written_key(),
                         unique: matches!(&request.target, IncludeTarget::Role(e) if e.unique),
                         role_id: request.role_id,
                         what: request.what,

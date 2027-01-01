@@ -137,7 +137,6 @@ native_modules = maybe
         "Config 'VOLANT_NATIVE_MODULES' from '/etc/x/ansible.cfg' has an invalid value: Invalid value provided for 'boolean': 'maybe'"
     );
 
-    let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
     env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
     env.set("VOLANT_NATIVE_MODULES", "0");
 
@@ -150,10 +149,6 @@ native_modules = maybe
     );
     env.remove("VOLANT_NATIVE_MODULES");
     assert!(Config::load().unwrap().native_modules);
-    match saved_config {
-        Some(v) => env.set("ANSIBLE_CONFIG", v),
-        None => env.remove("ANSIBLE_CONFIG"),
-    }
 }
 
 #[test]
@@ -180,7 +175,6 @@ vault_password_file = ~/.vault_pass
         assert_eq!(c.vault_password_file, Some(home.join(".vault_pass")));
     }
 
-    let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
     env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
     env.set("ANSIBLE_VAULT_PASSWORD_FILE", "/v/pw");
     env.set("ANSIBLE_VAULT_IDENTITY_LIST", "x@pw1, y@prompt");
@@ -190,13 +184,6 @@ vault_password_file = ~/.vault_pass
     assert_eq!(c.vault_password_file, Some(PathBuf::from("/v/pw")));
     assert_eq!(c.vault_identity_list, ["x@pw1", "y@prompt"]);
     assert_eq!(c.vault_encrypt_identity.as_deref(), Some("y"));
-    env.remove("ANSIBLE_VAULT_ENCRYPT_IDENTITY");
-    env.remove("ANSIBLE_VAULT_PASSWORD_FILE");
-    env.remove("ANSIBLE_VAULT_IDENTITY_LIST");
-    match saved_config {
-        Some(v) => env.set("ANSIBLE_CONFIG", v),
-        None => env.remove("ANSIBLE_CONFIG"),
-    }
 }
 
 /// Connection sharing is on unless the section turns it off; the two keys of the section
@@ -211,17 +198,12 @@ fn the_volant_section_can_turn_connection_sharing_off() {
     assert!(c.batching && !c.ssh_control_master);
     assert!(cfg("[volant]\nssh_control_master = maybe\n", ".").ssh_control_master);
 
-    let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
     env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
     env.set("VOLANT_SSH_CONTROL_MASTER", "0");
 
     assert!(!Config::load().unwrap().ssh_control_master);
     env.remove("VOLANT_SSH_CONTROL_MASTER");
     assert!(Config::load().unwrap().ssh_control_master);
-    match saved_config {
-        Some(v) => env.set("ANSIBLE_CONFIG", v),
-        None => env.remove("ANSIBLE_CONFIG"),
-    }
 }
 
 /// `show_task_path_on_failure` is a callback option: `y`, `t` and `1` are true in any case, every
@@ -247,7 +229,6 @@ fn the_failure_path_switch_reads_the_spellings_of_the_reference() {
         let text = format!("[defaults]\nshow_task_path_on_failure = {word}\n");
         assert_eq!(cfg(&text, ".").show_task_path_on_failure, on, "{word}");
     }
-    let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
     let dir = std::env::temp_dir().join(format!("volant-taskpath-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a scratch dir");
     let file = dir.join("ansible.cfg");
@@ -261,11 +242,6 @@ fn the_failure_path_switch_reads_the_spellings_of_the_reference() {
             on,
             "{word:?}"
         );
-    }
-    env.remove("ANSIBLE_SHOW_TASK_PATH_ON_FAILURE");
-    match saved_config {
-        Some(v) => env.set("ANSIBLE_CONFIG", v),
-        None => env.remove("ANSIBLE_CONFIG"),
     }
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -335,22 +311,12 @@ fn a_blank_remote_tmp_is_refused_wherever_it_comes_from() {
         cfg("[defaults]\nremote_tmp =   \n", ".").remote_tmp,
         DEFAULT_REMOTE_TMP
     );
-    let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
-    let saved_tmp = std::env::var("ANSIBLE_REMOTE_TMP").ok();
     env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
     env.set("ANSIBLE_REMOTE_TMP", "   ");
 
     assert_eq!(Config::load().unwrap().remote_tmp, DEFAULT_REMOTE_TMP);
     env.set("ANSIBLE_REMOTE_TMP", "/var/tmp/v");
     assert_eq!(Config::load().unwrap().remote_tmp, "/var/tmp/v");
-    match saved_config {
-        Some(v) => env.set("ANSIBLE_CONFIG", v),
-        None => env.remove("ANSIBLE_CONFIG"),
-    }
-    match saved_tmp {
-        Some(v) => env.set("ANSIBLE_REMOTE_TMP", v),
-        None => env.remove("ANSIBLE_REMOTE_TMP"),
-    }
 }
 
 /// A zero or negative setting reaches the caller as zero, and a non-number is refused with the
@@ -409,9 +375,6 @@ fn a_negative_timeout_is_refused_rather_than_clamped_to_no_limit() {
 #[test]
 fn the_environment_arm_refuses_a_non_integer_the_same_way() {
     let mut env = crate::testing::Env::hold();
-    let saved_config = std::env::var("ANSIBLE_CONFIG").ok();
-    let saved_forks = std::env::var("ANSIBLE_FORKS").ok();
-    let saved_timeout = std::env::var("ANSIBLE_TIMEOUT").ok();
     env.set("ANSIBLE_CONFIG", "/nonexistent/volant/ansible.cfg");
     env.set("ANSIBLE_FORKS", "-1");
 
@@ -437,18 +400,6 @@ fn the_environment_arm_refuses_a_non_integer_the_same_way() {
     env.set("ANSIBLE_TIMEOUT", "9");
 
     assert_eq!(Config::load().unwrap().timeout, Duration::from_secs(9));
-    match saved_config {
-        Some(v) => env.set("ANSIBLE_CONFIG", v),
-        None => env.remove("ANSIBLE_CONFIG"),
-    }
-    match saved_forks {
-        Some(v) => env.set("ANSIBLE_FORKS", v),
-        None => env.remove("ANSIBLE_FORKS"),
-    }
-    match saved_timeout {
-        Some(v) => env.set("ANSIBLE_TIMEOUT", v),
-        None => env.remove("ANSIBLE_TIMEOUT"),
-    }
 }
 
 #[test]
@@ -1038,9 +989,6 @@ fn the_callback_settings_are_read_from_the_environment() {
     assert!(callbacks.adhoc_loads);
     env.set("ANSIBLE_LOAD_CALLBACK_PLUGINS", "maybe");
     assert!(Config::load().is_err());
-    for (name, _) in names {
-        env.remove(name);
-    }
 }
 
 /// `callback_format_pretty` reads a word that is no boolean as false, from the file and from the
@@ -1069,9 +1017,6 @@ fn pretty_results_is_read_leniently() {
         env.set(name, value);
     }
     assert_eq!(Config::load().unwrap().callbacks.pretty_results, Some(true));
-    for (name, _) in names {
-        env.remove(name);
-    }
 }
 
 /// `json_indent` is a whole number, from the file or the environment.
@@ -1105,9 +1050,6 @@ fn json_indent_is_read_from_the_environment() {
     assert_eq!(Config::load().unwrap().callbacks.json_indent, Some(3));
     env.set("ANSIBLE_JSON_INDENT", "wide");
     assert!(Config::load().is_err());
-    for (name, _) in names {
-        env.remove(name);
-    }
 }
 
 /// `host_group_vars` runs at a stage as `_plugin_should_run` of ansible-core 2.19.12 decides: its
@@ -1247,7 +1189,6 @@ fn the_transport_comes_from_the_file_and_the_environment() {
     assert_eq!(Config::load().unwrap().transport.as_deref(), Some("local"));
     env.set("ANSIBLE_TRANSPORT", "");
     assert_eq!(Config::load().unwrap().transport, None);
-    env.remove("ANSIBLE_TRANSPORT");
 }
 
 /// `become_allow_same_user` is off unless the file or the environment turns it on; an unknown
@@ -1266,5 +1207,69 @@ fn become_allow_same_user_comes_from_the_file_and_the_environment() {
     assert!(Config::load().unwrap().become_allow_same_user);
     env.set("ANSIBLE_BECOME_ALLOW_SAME_USER", "maybe");
     assert!(!Config::load().unwrap().become_allow_same_user);
-    env.remove("ANSIBLE_BECOME_ALLOW_SAME_USER");
+}
+
+/// A variable exported with no value, over a file that sets something else. An integer is
+/// ansible-core's default and a switch is off; `host_key_checking` keeps what the file says, where
+/// ansible-core turns the check off.
+#[test]
+fn an_empty_variable_is_the_default_of_a_typed_setting() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("ansible.cfg");
+    std::fs::write(
+        &file,
+        "[defaults]\nforks = 7\ntimeout = 77\ntask_timeout = 8\nverbosity = 2\n\
+         fact_caching_timeout = 9\njson_indent = 1\nlocalhost_warning = true\n",
+    )
+    .unwrap();
+    let mut env = crate::testing::Env::hold();
+    env.set("ANSIBLE_CONFIG", &file);
+    for name in [
+        "ANSIBLE_FORKS",
+        "ANSIBLE_TIMEOUT",
+        "ANSIBLE_TASK_TIMEOUT",
+        "ANSIBLE_VERBOSITY",
+        "ANSIBLE_CACHE_PLUGIN_TIMEOUT",
+        "ANSIBLE_JSON_INDENT",
+        "ANSIBLE_LOG_VERBOSITY",
+        "ANSIBLE_REMOTE_PORT",
+        "ANSIBLE_DOCKER_TIMEOUT",
+        "ANSIBLE_LOCALHOST_WARNING",
+        "ANSIBLE_HOST_KEY_CHECKING",
+        "ANSIBLE_CALLBACK_RESULT_INDENTATION",
+    ] {
+        env.set(name, "");
+    }
+    let config = Config::load().unwrap();
+    assert_eq!(config.forks, 5);
+    assert_eq!(config.timeout, Duration::from_secs(10));
+    assert_eq!(config.run.task_timeout, 0);
+    assert_eq!(config.display.verbosity, 0);
+    assert_eq!(config.fact_caching_timeout, 86400);
+    assert_eq!(config.callbacks.json_indent, Some(4));
+    assert_eq!(config.callbacks.result_indentation, None);
+    assert!(!config.localhost_warning);
+    assert!(config.host_key_checking);
+}
+
+/// A setting with a closed list of words refuses any other, an empty one included.
+#[rstest::rstest]
+#[case("gathering", "DEFAULT_GATHERING", "implicit, explicit, smart")]
+#[case("hash_behaviour", "DEFAULT_HASH_BEHAVIOUR", "replace, merge")]
+#[case("duplicate_dict_key", "DUPLICATE_YAML_DICT_KEY", "error, warn, ignore")]
+fn a_word_outside_the_choices_is_refused(
+    #[case] key: &str,
+    #[case] name: &str,
+    #[case] valid: &str,
+    #[values("", "foo")] word: &str,
+) {
+    let text = format!("[defaults]\n{key} = {word}\n");
+    let err = parse(&text, Path::new("."), "a.cfg").unwrap_err();
+    assert_eq!(crate::stats::error_code(&err), 5);
+    assert_eq!(
+        format!("{err:#}"),
+        format!(
+            "Config '{name}' from 'a.cfg' has an invalid value '{word}'. Valid values are: {valid}."
+        )
+    );
 }

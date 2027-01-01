@@ -22,6 +22,8 @@ Volant ignore `./ansible.cfg` quand le répertoire de travail est accessible en 
 
 Pour chaque paramètre, la variable d'environnement l'emporte sur le fichier, et l'option de ligne de commande l'emporte sur les deux. Les clés que Volant n'utilise pas sont ignorées, comme Ansible ignore celles dont il ne se sert pas.
 
+Une variable définie mais vide n'est pas ignorée, comme dans Ansible : un nombre prend sa valeur par défaut même si le fichier en donne une autre, un interrupteur est désactivé, et un paramètre à liste de mots fixe, comme `gathering`, est refusé avec le code 5. `ANSIBLE_HOST_KEY_CHECKING` fait exception : Ansible désactive la vérification quand la variable est vide, alors que Volant garde la valeur du fichier ou la valeur par défaut.
+
 Un fichier qui existe mais ne peut pas être lu est ignoré, et l'exécution continue avec les valeurs par défaut. Volant affiche d'abord un avertissement, ce qu'Ansible ne fait pas : un fichier que vous avez écrit et que le processus ne peut pas ouvrir mérite une ligne, et un avertissement ne change pas le code de sortie.
 
 ### Sous Windows

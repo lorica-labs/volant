@@ -33,9 +33,9 @@ pub(crate) use reach::{Named, Reach, check_plugin_order, modules_for_run};
 pub(crate) use types::HELPER;
 #[cfg(test)]
 pub use types::ModuleFacts;
-pub(crate) use types::missing;
 pub use types::{Facts, ModulePayload, Natives, Resolved, Union, is_resolved_name, payload_key};
 pub(crate) use types::{add_registered, module_facts, note_registered};
+pub(crate) use types::{missing, unbuilt};
 pub(crate) use union_build::union_for_run;
 
 #[cfg(test)]

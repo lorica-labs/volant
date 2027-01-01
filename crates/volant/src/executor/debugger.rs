@@ -11,6 +11,7 @@ use crate::value::TaskResult;
 use crate::value::{Map, Value};
 use tokio::sync::{OwnedSemaphorePermit, watch};
 
+use crate::compile::Step;
 use crate::playbook::{Debugger, PlayTask, is_meta};
 use crate::render::Renderer;
 use crate::stats::Outcome;
@@ -93,6 +94,12 @@ impl Edits {
             .collect();
         (!set.is_empty() || !removed.is_empty()).then_some(Edits { set, removed })
     }
+
+    /// Makes the same changes to `args`.
+    pub(super) fn apply(&self, args: &mut Map<String, Value>) {
+        args.retain(|key, _| !self.removed.contains(key));
+        args.extend(self.set.clone());
+    }
 }
 
 /// Whether a result of `kind` opens the prompt under `setting`. Without a setting, the
@@ -166,8 +173,8 @@ pub(super) struct Hold<'a> {
     pub(super) by_default: bool,
     pub(super) permit: Option<&'a mut Option<OwnedSemaphorePermit>>,
     pub(super) turn: Option<&'a mut Option<ThrottleTurn>>,
-    /// The handler names a `-vv` run says it saved a notification for, in front of the task's line.
-    pub(super) saved: &'a [String],
+    /// The lines about what the task notified, in front of its own.
+    pub(super) notices: Vec<super::coordinator::Event>,
 }
 
 impl<'a> Hold<'a> {
@@ -176,12 +183,12 @@ impl<'a> Hold<'a> {
             by_default: by_default(plan.strategy),
             permit: (!plan.strategy.pinned()).then_some(permit),
             turn: None,
-            saved: &[],
+            notices: Vec::new(),
         }
     }
 
-    pub(super) fn with_saved(mut self, saved: &'a [String]) -> Self {
-        self.saved = saved;
+    pub(super) fn with_notices(mut self, notices: Vec<super::coordinator::Event>) -> Self {
+        self.notices = notices;
         self
     }
 
@@ -234,6 +241,26 @@ pub(super) fn redo_of(result: &TaskResult) -> Option<Option<Edits>> {
     Some(set.map(|set| Edits { set, removed }))
 }
 
+/// `copy` of `step` without the arguments the prompt edited before `r`, when it is the step they
+/// were made at; `copy` as it came otherwise. An argument the operator replaced is neither rendered nor read as the playbook wrote it:
+/// [`with_edited`] puts the new one in each item.
+pub(super) fn without_edited(
+    copy: Option<Step>,
+    step: &Step,
+    pos: usize,
+    edited: Option<&(usize, Edits)>,
+) -> Option<Step> {
+    let Some((_, edits)) = edited.filter(|(at, _)| *at == pos) else {
+        return copy;
+    };
+    let mut copy = copy.unwrap_or_else(|| step.clone());
+    let keys = edits.set.keys().chain(&edits.removed);
+    for key in keys {
+        copy.task.args.shift_remove(key);
+    }
+    Some(copy)
+}
+
 /// `prepared` with the edits the prompt made before `r`, when it is the step they were made at;
 /// whatever step is prepared next, they are spent. An edited value was rendered at the prompt
 /// and is not rendered again, and counts as a managed host's, since the operator may have
@@ -250,10 +277,12 @@ pub(super) fn with_edited(
         for item in items {
             for key in &edits.removed {
                 item.args.swap_remove(key);
+                item.args_tags.swap_remove(key);
             }
             for (key, value) in &edits.set {
                 item.args.insert(key.clone(), value.clone());
                 item.args_untrusted.insert(key.clone());
+                item.args_tags.swap_remove(key);
             }
         }
     }
@@ -360,12 +389,13 @@ pub(super) fn step_label(kind: &crate::compile::StepKind, shown: &str) -> String
     format!("{word}: {shown}")
 }
 
-/// `--step`: the answer to "Perform task", asked once per task whichever host reaches it first.
+/// `--step`: the answer to "Perform task", asked once per task whichever host reaches it first,
+/// and once per task and host where the hosts do not wait for each other.
 pub(super) struct Stepper {
     /// Set by `c`: no task is asked about from then on, in this play and the ones behind it.
     carry_on: Arc<AtomicBool>,
     /// Keyed by the step's index and its task, because a splice can put another task on an
-    /// index a host has already been asked about.
+    /// index a host has already been asked about, and by the host when the question names one.
     answers: tokio::sync::Mutex<HashMap<(usize, String), bool>>,
     /// Set once the input ended or the run stopped: nobody is asked again, and the hosts that
     /// come after the first get the same `None` without a prompt of their own.
@@ -381,14 +411,15 @@ impl Stepper {
         }
     }
 
-    /// Whether the task at `index` named `task`, shown as `label`, runs. Anything but `y`, `yes`, `c` and
-    /// `continue` skips it, as the reference does. `None` when the input ended or the run was
-    /// stopped.
+    /// Whether the task at `index` named `task`, shown as `label`, runs, on `host` alone when it
+    /// is given. Anything but `y`, `yes`, `c` and `continue` skips it, as the reference does.
+    /// `None` when the input ended or the run was stopped.
     pub(super) async fn runs(
         &self,
         index: usize,
         task: &str,
         label: &str,
+        host: Option<&str>,
         stop: &mut watch::Receiver<bool>,
     ) -> Option<bool> {
         if self.carry_on.load(Ordering::SeqCst) {
@@ -398,7 +429,7 @@ impl Stepper {
         if self.closed.load(Ordering::SeqCst) {
             return None;
         }
-        let key = (index, task.to_string());
+        let key = (index, format!("{task}|{}", host.unwrap_or_default()));
         if let Some(known) = answers.get(&key) {
             return Some(*known);
         }
@@ -406,7 +437,8 @@ impl Stepper {
         if self.carry_on.load(Ordering::SeqCst) {
             return Some(true);
         }
-        print!("Perform task: {label} (N)o/(y)es/(c)ontinue: ");
+        let on = host.map(|host| format!("on {host} ")).unwrap_or_default();
+        print!("Perform task: {label} {on}(N)o/(y)es/(c)ontinue: ");
         let _ = std::io::Write::flush(&mut std::io::stdout());
         // Only a terminal answers `--step`: a file or a pipe is the end of input at once.
         let line = if std::io::stdin().is_terminal() {

@@ -101,6 +101,26 @@ pub(super) fn loop_options(
     })
 }
 
+/// The variables built from a name `task`'s loop binds again, as written: those of an include whose
+/// own loop bound that name. Measured on ansible-core 2.22.1: `vars: {pkg: "{{ item }}"}` of a
+/// looped include reads the items of a loop in the file it brings in.
+pub(super) fn built_from_rebound(task: &PlayTask, merged: &HostVars) -> crate::tags::Tagged {
+    if task.loop_items.is_none() {
+        return crate::tags::Tagged::default();
+    }
+    let bound: Vec<&str> = [Some(&task.loop_var), task.index_var.as_ref()]
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .chain(task.loop_extended.is_some().then_some("ansible_loop"))
+        .filter(|name| merged.map.get(*name).is_some())
+        .collect();
+    if bound.is_empty() {
+        return crate::tags::Tagged::default();
+    }
+    super::carry::Carry::built_from(&bound, merged)
+}
+
 /// Whether the task's loop is `extended`, rendered against `vars`.
 pub(in crate::executor) fn extended(task: &PlayTask, vars: &HostVars, templar: &Templar) -> bool {
     loop_options(task, vars, templar).is_ok_and(|options| options.extended)

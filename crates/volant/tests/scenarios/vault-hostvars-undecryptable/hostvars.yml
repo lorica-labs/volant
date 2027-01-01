@@ -1,0 +1,66 @@
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - debug: {msg: "{{ hostvars.something.enc | type_debug }}"}
+    - debug: {msg: "{{ hostvars.something.enc | default('d') | type_debug }}"}
+    - debug: {msg: "{{ hostvars.something.enc | mandatory | type_debug }}"}
+    - debug: {msg: "{{ hostvars.something.enc is vault_encrypted }}"}
+    - debug: {msg: "{{ false | ternary(hostvars.something.enc, 'x') }}"}
+    - debug: {msg: "{{ true | ternary(hostvars.something.enc, 'x') | type_debug }}"}
+    - debug: {msg: "{{ [hostvars.something.enc] | length }}"}
+    - debug: {msg: "{{ [hostvars.something.enc] | type_debug }}"}
+    - debug: {msg: "{{ [hostvars.something.enc] | first | type_debug }}"}
+    - debug: {msg: "{{ hostvars.something.enc.foo | type_debug }}"}
+    - debug: {msg: "{{ hostvars.something.enc | upper | type_debug }}"}
+    - debug: {msg: "{{ hostvars.something.cont | type_debug }}"}
+    - debug: {msg: "{{ hostvars.something.cont.enc | type_debug }}"}
+    - debug: {msg: "{{ hostvars.something.cont.other }}"}
+    - debug: {msg: "{{ hostvars.something.cont | length }}"}
+    - debug: {msg: "{{ hostvars.something.lst[1] }}"}
+    - debug: {msg: "{{ hostvars.something.lst | map('type_debug') | list }}"}
+    - debug: {msg: "{{ hostvars.something.alias | type_debug }}"}
+    - debug: {msg: "{{ hostvars.something.text | type_debug }}"}
+    - debug: {msg: "{{ true or hostvars.something.enc }}"}
+    - debug: {msg: "{{ [hostvars.something.enc] | to_yaml }}"}
+    - debug: {msg: "{{ hostvars.something.cont | to_nice_yaml }}"}
+    - debug: {msg: "{{ hostvars.something.lst | to_yaml(vault_behavior='redact') }}"}
+    - debug: {msg: "{{ hostvars.something.enc }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.enc is defined }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.enc | default('d') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.enc ~ 'x' }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.enc == 'a' }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [hostvars.something.enc] }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.enc | to_json }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.enc | to_yaml }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [hostvars.something.enc] | to_json }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.enc | b64encode }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 'x' if hostvars.something.enc else 'y' }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.enc is string }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ 'a' in hostvars.something.enc }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.cont }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.lst }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.text }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ hostvars.something.alias | default('d') }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ [hostvars.something.enc] | select('vault_encrypted') | first }}"}
+      ignore_errors: true
+    - debug: {var: hostvars.something.cont}
+      ignore_errors: true
+    - set_fact: {copied: "{{ hostvars.something.enc }}"}
+      ignore_errors: true

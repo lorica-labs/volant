@@ -317,9 +317,33 @@ fn variables(role: &Path, name: &str, sub: &str, from: &str) -> anyhow::Result<T
     let look = Lookup::named(role, name, sub, from, true);
     let mut out = Tagged::default();
     for file in files(&look)?.unwrap_or_default() {
-        out.overlay(&crate::vars::load_vars_file(&file)?);
+        out.overlay(&crate::vars::load_vars_file(&file).map_err(at_vaulted_file)?);
     }
     Ok(out)
+}
+
+/// A `defaults` or `vars` file no vault secret opens, as ansible-core 2.22.1 ends it: the reason
+/// at the file, with exit 1. An include that brings the role in reads the reason alone.
+fn at_vaulted_file(err: anyhow::Error) -> anyhow::Error {
+    let Some(vault) = err.downcast_ref::<crate::vars::VaultFile>() else {
+        return err;
+    };
+    let at = crate::playbook::Located {
+        message: vault.reason.clone(),
+        origin: crate::playbook::Origin {
+            path: vault.path.display().to_string().into(),
+            line: 0,
+            col: 0,
+        },
+        help: None,
+    };
+    let code = Refusal {
+        code: 1,
+        message: vault.reason.clone(),
+        plain: false,
+        unresolved: None,
+    };
+    anyhow::Error::new(at).context(code)
 }
 
 /// The files of `meta/<from>`, which no entry names and so no entry can steer. `required` puts

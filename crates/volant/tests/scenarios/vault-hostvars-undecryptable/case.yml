@@ -1,0 +1,6 @@
+# A !vault value no secret opens is carried as a marker, read through hostvars or by its own host:
+# only using its content fails, with the value's own origin, and its ciphertext is never a result.
+runs:
+  - args: [-i, inv.yml, hostvars.yml]
+  - args: [-i, inv.yml, own.yml]
+  - args: [-i, inv.yml, --vault-password-file, pw_right, hostvars.yml]

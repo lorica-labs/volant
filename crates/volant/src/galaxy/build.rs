@@ -408,7 +408,9 @@ impl Source {
                 )
                 .map_err(io)?;
             } else if entry.dir {
-                add(&entry.name, 0o755, tar::EntryType::Directory, &[], None).map_err(io)?;
+                // `tarfile` ends a directory's name with `/`.
+                let name = format!("{}/", entry.name);
+                add(&name, 0o755, tar::EntryType::Directory, &[], None).map_err(io)?;
             } else {
                 let data = std::fs::read(&source).map_err(io)?;
                 let mode = if executable(&source) { 0o755 } else { 0o644 };

@@ -108,6 +108,34 @@ fn a_galaxy_yml_without_a_required_key_is_refused() {
     );
 }
 
+/// As `tarfile` writes them, a directory's name ends with `/`, one over the header's 100 bytes
+/// too, and no other name does.
+#[test]
+fn a_directory_entry_ends_with_a_slash() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let src = dir.path().join("src");
+    tree(&src, GALAXY);
+    let long = "d".repeat(120);
+    std::fs::create_dir(src.join("plugins").join(&long)).expect("made");
+    let built = Source::read(&src)
+        .expect("a source")
+        .build(dir.path(), false, 0)
+        .expect("built");
+    let file = std::fs::File::open(built).expect("opens");
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(file));
+    let mut seen = Vec::new();
+    for entry in archive.entries().expect("entries") {
+        let entry = entry.expect("an entry");
+        let name = String::from_utf8(entry.path_bytes().into_owned()).expect("UTF-8");
+        let directory = entry.header().entry_type() == tar::EntryType::Directory;
+        assert_eq!(name.ends_with('/'), directory, "{name}");
+        seen.push(name);
+    }
+    for name in ["plugins/", "plugins/modules/", &format!("plugins/{long}/")] {
+        assert!(seen.iter().any(|n| n == name), "{name}: {seen:?}");
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn an_executable_keeps_its_bit_and_a_link_inside_stays_a_link() {

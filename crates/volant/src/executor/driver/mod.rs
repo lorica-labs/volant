@@ -522,6 +522,7 @@ pub(super) async fn drive_host(
                         pos,
                         &format!("{}|{:?}", task.name, step.role),
                         &debugger::step_label(&step.kind, &label),
+                        plan.strategy.free().then_some(name.as_str()),
                         &mut driver.stop,
                     )
                     .await
@@ -861,15 +862,15 @@ pub(super) async fn drive_host(
             let live = driver.progress.borrow().clone();
             // A module named by a template is the one it renders to for this host, from here on.
             let with_module;
-            let (step, task) =
-                match rendered::with_module(step, &name, &plan, &live, &templar, &store) {
-                    Some(copy) => {
-                        rendered.insert(pos, copy.clone());
-                        with_module = copy;
-                        (&with_module, &with_module.task)
-                    }
-                    None => (step, task),
-                };
+            let copy = rendered::with_module(step, &name, &plan, &live, &templar, &store);
+            let (step, task) = match debugger::without_edited(copy, step, pos, edited.as_ref()) {
+                Some(copy) => {
+                    rendered.insert(pos, copy.clone());
+                    with_module = copy;
+                    (&with_module, &with_module.task)
+                }
+                None => (step, task),
+            };
             // Where a registered variable lands. A `run_once` step is run by one host for the
             // whole batch, so what it registered is written for every live host of the batch:
             // measured on ansible-core 2.19.12, `register: o` under `run_once: true` on h1

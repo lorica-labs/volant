@@ -40,7 +40,7 @@ fn moved_on(c: &Compiled, pos: usize, id: usize, section: Section) -> Vec<(usize
 /// A step is stepped over when it sits in a `rescue` the host has not entered: rescue is the one
 /// section reached only by failing, and a host already working through one carries on to its end.
 /// It is stepped over as well when it sits in a section the host has left, or in an `always` the
-/// host has not come to: the steps [`super::graft`] puts in for a host that failed at their
+/// host has not come to: the steps [`super::graft()`] puts in for a host that failed at their
 /// include sit in front of the section they belong to. Everything else - a body, an `always`, a
 /// block written inside either - is on the way. Nothing here can name a step that does not exist.
 fn seek(c: &Compiled, from: usize, reached: &[(usize, Section)]) -> usize {

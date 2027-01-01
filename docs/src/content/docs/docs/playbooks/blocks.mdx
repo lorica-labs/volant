@@ -81,9 +81,9 @@ A flush point inside an `include_tasks` file runs only for the hosts whose own s
 
 ### How notify finds a handler
 
-`notify` names a handler. The name reaches the first handler whose `name` matches, and every handler that lists it under `listen`. This asymmetry comes from Ansible, and it is why a role applied three times contributes one handler rather than three.
+`notify` names a handler. The name reaches one handler whose `name` matches, and every handler that lists it under `listen`. So a role applied three times runs a named handler once, with the variables of its last use, and a handler without a name three times, as in Ansible.
 
-Handlers run in the order they are defined, not the order they were notified. A role named in `roles:` or by `import_role` puts its handlers in front of the play's own. A role brought in by `include_role` puts them behind, as in Ansible.
+Handlers run in the order they are defined, not the order they were notified: those of the `roles:` list, the play's own, those of each `import_role`, then those of each `include_role` once it has run, as in Ansible.
 
 A task notifies only when it reports `changed`. For a loop, the overall result decides, so one changed item is enough. Once a flush has run, the notifications are cleared, so a handler does not run again at the next flush unless something notifies it again.
 
@@ -91,7 +91,9 @@ A `handlers:` list may hold an `import_tasks`, in a play or in a role. The handl
 
 A handler may also be an `include_tasks`. Notified, it includes its file at the flush: `included:` shows under its `RUNNING HANDLER` banner, then the file's tasks run as handlers for the hosts that notified it. A role's handler looks for its file in the role's `tasks/` directory, as a task of the role does, and its tasks find the role's templates and files. An `include_role` written as a handler stops the run before anything runs, with exit code 4, as in Ansible.
 
-When two handlers share a name, the one in the last list defined answers, the play's own list after every role's, and within one list the first. A role's handler also answers to `<role> : <name>`. Every handler that listens for the name runs, except a second listener with the same name as one already found.
+When two handlers share a name, the one in the last list defined answers, in the order above, and within one list the first. A role's handler also answers to `<role> : <name>`. Every handler that listens for the name runs, except a second listener with the same name as one already found. The lookup happens at the flush, so a role included after the `notify` can still supply the handler.
+
+A handler of an `include_role` reads the `vars:` of that statement. They are rendered when the handler runs, so it sees the values at the flush.
 
 ### Keywords from the play
 

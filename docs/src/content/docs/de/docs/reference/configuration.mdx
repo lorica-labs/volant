@@ -1,5 +1,5 @@
 ---
-sourceHash: 71ecb2fed36e
+sourceHash: ae22ed06b482
 title: Konfiguration
 description: Die ansible.cfg-Einstellungen und Umgebungsvariablen, die Volant liest, Abschnitt für Abschnitt und mit ihren Standardwerten.
 ---
@@ -21,6 +21,8 @@ Volant liest dieselbe `ansible.cfg` wie `ansible-playbook` und hört bei der ers
 Volant überspringt `./ansible.cfg`, wenn das Arbeitsverzeichnis für andere Benutzer beschreibbar ist (Modusbit `o+w`), wie es `ansible-playbook` tut. Ein anderer lokaler Benutzer könnte die Datei dort abgelegt haben. Das Sticky-Bit und der Besitzer des Verzeichnisses ändern daran nichts. Volant gibt auf der Standardfehlerausgabe `[WARNING]: Ansible is being run in a world writable directory (...), ignoring it as an ansible.cfg source.` aus und macht mit der nächsten Datei weiter. Eine Datei, die `ANSIBLE_CONFIG` nennt, wird unabhängig vom Modus des Arbeitsverzeichnisses gelesen.
 
 Für jede Einstellung schlägt die Umgebungsvariable die Datei, und die Kommandozeilenoption schlägt beide. Schlüssel, die Volant nicht verwendet, werden ignoriert, so wie Ansible die ignoriert, die es nicht verwendet.
+
+Eine gesetzte, aber leere Variable wird wie in Ansible nicht ignoriert: Eine Zahl nimmt ihren Standardwert an, auch wenn die Datei einen anderen nennt, ein Schalter ist aus, und eine Einstellung mit fester Wortliste, etwa `gathering`, wird mit Exit-Code 5 abgelehnt. Die Ausnahme ist `ANSIBLE_HOST_KEY_CHECKING`: Ansible schaltet die Prüfung ab, wenn die Variable leer ist, Volant behält den Wert aus der Datei oder den Standardwert.
 
 Eine Datei, die existiert, sich aber nicht lesen lässt, wird übersprungen, und der Lauf geht mit den Standardwerten weiter. Volant gibt zuvor eine Warnung aus, was Ansible nicht tut: Eine Datei, die Sie geschrieben haben und die der Prozess nicht öffnen kann, verdient eine Zeile, und eine Warnung ändert den Exit-Code nicht.
 

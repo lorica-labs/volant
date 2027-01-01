@@ -1,0 +1,5 @@
+- hosts: h1
+  gather_facts: false
+  roles:
+    - {role: r, who: a}
+    - {role: r, who: b}

@@ -1,10 +1,10 @@
 ---
-sourceHash: febb1d0d573f
+sourceHash: 56185a41961c
 title: volant galaxy
-description: Las opciones de ansible-galaxy, comprobadas por el propio Volant, mientras sus subcomandos se vuelven nativos uno a uno.
+description: Los subcomandos de ansible-galaxy que Volant ejecuta por sí mismo, sin Python, y los que rechaza.
 ---
 
-`volant galaxy` acepta los subcomandos y opciones de `ansible-galaxy` de ansible-core 2.22.1, así que los scripts y trabajos de CI escritos para él conservan sus líneas de comandos. Se está reescribiendo en Volant, sin el runtime de Python. Hoy lee las opciones y hace las comprobaciones que `ansible-galaxy` hace primero, y luego rechaza el subcomando hasta que llegue su versión nativa.
+`volant galaxy` acepta los subcomandos y opciones de `ansible-galaxy` de ansible-core 2.22.1, así que los scripts y trabajos de CI escritos para él conservan sus líneas de comandos. Está escrito en Rust y no necesita el runtime de Python. Lee las opciones, hace las comprobaciones que `ansible-galaxy` hace primero y luego ejecuta el subcomando. Los subcomandos que necesitan una cuenta de Galaxy se rechazan.
 
 ```sh
 volant galaxy collection <download|init|build|publish|install|list|verify> [OPTIONS]
@@ -39,6 +39,12 @@ Las URL de tarballs, los directorios de espacio de nombres y las firmas se recha
 ## Crear una colección
 
 `collection init <namespace>.<name> [--init-path DIR] [--collection-skeleton DIR] [-e VARS] [-f]` escribe una colección nueva en `DIR/<namespace>/<name>`, `./` por defecto, e imprime `- Collection <namespace>.<name> was created successfully`. Sin esqueleto, escribe el esqueleto por defecto de ansible-core 2.22.1: `galaxy.yml`, `README.md`, `meta/runtime.yml`, `plugins/README.md` y los directorios vacíos `docs/` y `roles/`. `--collection-skeleton`, o `GALAXY_COLLECTION_SKELETON`, indica en su lugar un directorio de esqueleto que copiar. Sus archivos `.j2` se renderizan con `--extra-vars` y pierden la extensión, salvo bajo `playbooks/*/templates` y `roles/*/templates`. Sus enlaces siguen siendo enlaces, y lo que coincide con `GALAXY_COLLECTION_SKELETON_IGNORE` se omite. Un directorio de colección que ya existe es un error salvo con `-f`, que primero lo vacía. Los mensajes y los códigos de salida son los de `ansible-galaxy`.
+
+## Crear un rol
+
+`role init <name> [--init-path DIR] [--role-skeleton DIR] [--type TYPE] [-e VARS] [--offline] [-f]`, que es también lo que significa `ansible-galaxy init <name>`, escribe un rol nuevo en `DIR/<name>`, `./` por defecto, e imprime `- Role <name> was created successfully`. Sin esqueleto, escribe el esqueleto de ansible-core 2.22.1 que corresponde a `--type`: `default`, `container`, `apb` o `network`. Otro tipo falla con `[ERROR]: - the role type '<type>' has no skeleton, cannot init role (use default, container, apb or network)`. `--role-skeleton`, o `GALAXY_ROLE_SKELETON`, indica un directorio de esqueleto que se copia en su lugar. Sus archivos `.j2` se renderizan con `--extra-vars` y pierden la extensión, salvo bajo `templates/`. Sus enlaces siguen siendo enlaces, y lo que coincide con `GALAXY_ROLE_SKELETON_IGNORE` se omite. Un directorio de rol que ya existe es un error salvo con `-f`, que lo vacía antes. No se consulta ningún servidor, con `--offline` o sin él. Los mensajes y códigos de salida son los de `ansible-galaxy`.
+
+Hay un caso distinto, tanto para un rol como para una colección: cuando un esqueleto tiene un enlace con el nombre que produce un archivo `.j2`, `ansible-galaxy` escribe a través del enlace y Volant se detiene con un error.
 
 ## Construir una colección
 
@@ -93,6 +99,6 @@ El token va en `Authorization: Token <token>` y nunca se imprime. Sin token se l
 
 ## Subcomandos rechazados
 
-Un subcomando que aún no es nativo falla con `[ERROR]: volant galaxy <subcommand> is not supported yet`, salida 1. `collection publish` y `role delete`, `search`, `import`, `setup` e `info` necesitan una cuenta de Galaxy o la base de roles del servidor, y siguen rechazados: `[ERROR]: volant galaxy <subcommand> is not supported`, salida 1.
+`collection publish` y `role delete`, `search`, `import`, `setup` e `info` necesitan una cuenta de Galaxy o la base de roles del servidor, y se rechazan: `[ERROR]: volant galaxy <subcommand> is not supported`, salida 1.
 
 `volant runtime install --collections` sigue instalando colecciones con el `ansible-galaxy` del runtime.

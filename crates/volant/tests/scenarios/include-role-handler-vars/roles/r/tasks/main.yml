@@ -1,0 +1,4 @@
+- name: work
+  debug: {msg: "{{ who }}"}
+  changed_when: true
+  notify: say

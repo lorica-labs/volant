@@ -1,5 +1,5 @@
 ---
-sourceHash: 227064af1e12
+sourceHash: 589a69ce4d7c
 title: Rollen, Includes und Imports
 description: Wo Volant nach Rollen sucht, wie Abhängigkeiten, Argument-Specs und Rollenvariablen funktionieren und wie Imports und Includes andere Dateien in ein Play holen.
 ---
@@ -29,7 +29,7 @@ Eine Rolle, die niemand findet, bricht den Lauf mit Exit-Code 1 ab, und die Meld
 
 Der Name ist ein Pfad unter dem passenden Verzeichnis, mit oder ohne Endung (`install`, `install.yml`, `sub/install`). Ein Name, der dieses Verzeichnis verlässt, etwa `../../../x` oder ein absoluter Pfad außerhalb davon, bricht den Lauf mit `Failed loading ''...'' for role (name) as it is not inside the expected role path` ab. Volant folgt einem symbolischen Link innerhalb des Verzeichnisses, wohin er auch zeigt, wie ansible-core.
 
-Das Verzeichnis `handlers/` einer Rolle wird zusammen mit ihren Tasks gelesen. Bei einem Flush laufen die Handler der Rolle vor denen des Plays.
+Das Verzeichnis `handlers/` einer Rolle wird zusammen mit ihren Tasks gelesen. Bei einem Flush laufen die Handler der Liste `roles:` vor denen des Plays und die einer importierten oder eingebundenen Rolle danach.
 
 ## Abhängigkeiten
 

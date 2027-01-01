@@ -2,7 +2,7 @@
 //! The settings that choose the callbacks a run prints through: `stdout_callback`,
 //! `callbacks_enabled`, `callback_plugins` and `bin_ansible_callbacks`, and `callback_format_pretty`.
 
-use super::settings::{boolean, callback_flag, integer};
+use super::settings::{boolean, callback_flag, env_integer, integer};
 use std::path::{Path, PathBuf};
 
 use super::paths::path_list;
@@ -87,14 +87,14 @@ pub(super) fn env(callbacks: &mut Callbacks) -> anyhow::Result<()> {
     if let Ok(paths) = std::env::var("ANSIBLE_CALLBACK_PLUGINS") {
         callbacks.plugin_dirs = path_list(&paths, Path::new(""));
     }
-    if let Ok(indent) = std::env::var("ANSIBLE_JSON_INDENT") {
-        callbacks.json_indent = Some(integer("json_indent", "env: ANSIBLE_JSON_INDENT", &indent)?);
+    if let Some(indent) = env_integer("json_indent", "ANSIBLE_JSON_INDENT", 4)? {
+        callbacks.json_indent = Some(indent);
     }
     if let Ok(flag) = std::env::var("ANSIBLE_CALLBACK_FORMAT_PRETTY") {
         callbacks.pretty_results = Some(callback_flag(&flag));
     }
     if let Ok(spaces) = std::env::var("ANSIBLE_CALLBACK_RESULT_INDENTATION") {
-        callbacks.result_indentation = Some(spaces);
+        callbacks.result_indentation = Some(spaces).filter(|s| !s.is_empty());
     }
     if let Ok(width) = std::env::var("ANSIBLE_CALLBACK_YAML_LINE_WIDTH") {
         callbacks.yaml_line_width = Some(width);

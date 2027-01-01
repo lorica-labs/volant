@@ -43,7 +43,7 @@ use super::run::{
 use super::{LinkKey, RunOptions};
 use crate::shadow::replay::Seen;
 use messages::{dump_of, meta_done};
-use notified::{announce_notified, saved_lines, sits_out};
+use notified::{Notified, announce_notified, saved_lines, sits_out};
 
 mod boundaries;
 mod host;
@@ -148,9 +148,9 @@ pub(super) async fn drive_host(
         pos += grown;
     }
     let mut batch_id = super::run::first_batch_id();
-    // The handlers this host has asked for and not yet run, as indices into `compiled.handlers`.
-    // Never twice: measured, a handler notified by two tasks runs once.
-    let mut notified: Vec<usize> = Vec::new();
+    // The handlers this host has asked for and not yet run. Never twice: measured, a handler
+    // notified by two tasks runs once.
+    let mut notified = Notified::default();
     // Set while this host is walking the handler steps of one flush point. What it is for is the
     // end of that walk: measured on ansible-core 2.19.12, a handler that notifies a handler
     // **defined before it** runs nothing - neither in that flush nor in the next one - so the
@@ -433,7 +433,7 @@ pub(super) async fn drive_host(
             // 2.19.12 with two hosts and one notifying: the banner shows once, with the line of
             // the host that notified and nothing for the other, whose recap counts no `ok`.
             if let StepKind::Handler(i) = step.kind
-                && !notified.contains(&i)
+                && !notified.contains(i)
                 && step.include_kind().is_none()
             {
                 if !batch.is_empty() {
@@ -522,6 +522,7 @@ pub(super) async fn drive_host(
                         pos,
                         &format!("{}|{:?}", task.name, step.role),
                         &debugger::step_label(&step.kind, &label),
+                        plan.strategy.free().then_some(name.as_str()),
                         &mut driver.stop,
                     )
                     .await
@@ -556,7 +557,7 @@ pub(super) async fn drive_host(
             // come back at the next flush, and a handler notified by a handler defined **before**
             // it runs in neither flush.
             if in_flush && !matches!(step.kind, StepKind::Handler(_)) {
-                notified.clear();
+                notified.end_flush();
                 in_flush = false;
             }
             // A flush point. This is the one step whose successors are not known yet, so the
@@ -642,6 +643,7 @@ pub(super) async fn drive_host(
                 // Measured: a failed host's handlers run where its section ends, not at a `meta`.
                 skipped_flush |= explicit && handlers_only;
                 if !skipped_flush && !masked_out {
+                    notified.look_up(&driver, &c, &templar, &store);
                     announce_notified(&tx, &name, pos, &c, &notified).await;
                 }
                 driver.task_done(pos).await;
@@ -861,15 +863,15 @@ pub(super) async fn drive_host(
             let live = driver.progress.borrow().clone();
             // A module named by a template is the one it renders to for this host, from here on.
             let with_module;
-            let (step, task) =
-                match rendered::with_module(step, &name, &plan, &live, &templar, &store) {
-                    Some(copy) => {
-                        rendered.insert(pos, copy.clone());
-                        with_module = copy;
-                        (&with_module, &with_module.task)
-                    }
-                    None => (step, task),
-                };
+            let copy = rendered::with_module(step, &name, &plan, &live, &templar, &store);
+            let (step, task) = match debugger::without_edited(copy, step, pos, edited.as_ref()) {
+                Some(copy) => {
+                    rendered.insert(pos, copy.clone());
+                    with_module = copy;
+                    (&with_module, &with_module.task)
+                }
+                None => (step, task),
+            };
             // Where a registered variable lands. A `run_once` step is run by one host for the
             // whole batch, so what it registered is written for every live host of the batch:
             // measured on ansible-core 2.19.12, `register: o` under `run_once: true` on h1
@@ -1233,7 +1235,8 @@ pub(super) async fn drive_host(
                     }
                     drop(gate);
                     settle(task, &items, &mut results, &templar);
-                    let to_notify = match notified_handlers(&c, task, &items, &templar, &results) {
+                    let handlers = || driver.handler_names(&c, &templar, &store);
+                    let to_notify = match notified_handlers(&c, task, &items, handlers, &results) {
                         Ok((found, notes)) => {
                             for message in notes {
                                 let _ = tx
@@ -1308,7 +1311,7 @@ pub(super) async fn drive_host(
                         failed_at = Some((pos, result));
                         break;
                     }
-                    notified.extend(to_notify);
+                    notified.add(to_notify, step, &driver, &c, &templar, &store);
                     let Some(next) = driver.advance(pos).await else {
                         break 'run;
                     };
@@ -2177,7 +2180,8 @@ pub(super) async fn drive_host(
                     break;
                 }
                 settle(task, items, &mut results, &templar);
-                let to_notify = match notified_handlers(&c, task, items, &templar, &results) {
+                let handlers = || driver.handler_names(&c, &templar, &store);
+                let to_notify = match notified_handlers(&c, task, items, handlers, &results) {
                     Ok((found, notes)) => {
                         for message in notes {
                             let _ = tx
@@ -2325,7 +2329,7 @@ pub(super) async fn drive_host(
                     failed_at = Some((*index, result));
                     break;
                 }
-                notified.extend(to_notify);
+                notified.add(to_notify, &c.steps[*index], &driver, &c, &templar, &store);
                 if undecided == Some(*index) {
                     undecided_reported = true;
                 }

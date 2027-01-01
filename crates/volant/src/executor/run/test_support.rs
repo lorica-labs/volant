@@ -22,25 +22,8 @@ use volant_protocol::{BatchOutcome, Task, ToAgent};
 
 pub(super) fn local_item(args: Value) -> Item {
     Item {
-        deferred: false,
-        escalation: None,
-        deprecations: Vec::new(),
-        previous: None,
-        delegate: None,
-        element: None,
-        label: None,
         args: vars(args),
-        args_untrusted: BTreeSet::new(),
-        args_tags: crate::tags::TagMap::new(),
-        vars: HostVars::default(),
-        environment: BTreeMap::new(),
-        ignore_errors: None,
-        check_mode: None,
-        diff: None,
-        skipped: None,
-        set_fact_names: std::sync::OnceLock::new(),
-        label_error: None,
-        notify: Vec::new(),
+        ..bare_item()
     }
 }
 
@@ -355,7 +338,7 @@ pub(super) fn modules_sent(agent: &FakeAgent) -> Vec<&str> {
         .collect()
 }
 
-pub(super) fn bare_item() -> Item {
+pub(in crate::executor) fn bare_item() -> Item {
     Item {
         deferred: false,
         escalation: None,

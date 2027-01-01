@@ -1,5 +1,5 @@
 ---
-sourceHash: 5c1ab19d7160
+sourceHash: dcaf714664d1
 title: 块与 handler
 description: 失败如何在块中传递，rescue 和 always 做什么，以及 handler 何时运行。
 ---
@@ -82,9 +82,9 @@ handlers:
 
 ### notify 如何找到 handler
 
-`notify` 指定一个 handler 的名字。这个名字会命中第一个 `name` 相符的 handler，以及每个在 `listen` 下列出它的 handler。这种不对称来自 Ansible，也是为什么一个应用了三次的 role 只贡献一个 handler，而不是三个。
+`notify` 指定一个 handler 的名字。这个名字会命中一个 `name` 相符的 handler，以及每个在 `listen` 下列出它的 handler。因此，一个应用了三次的 role，有名字的 handler 只运行一次，使用最后一次应用的变量，而没有名字的 handler 运行三次，与 Ansible 一致。
 
-handler 按定义的顺序运行，而不是按被通知的顺序。`roles:` 中或由 `import_role` 引入的 role，会把它的 handler 放在 play 自己的 handler 之前。由 `include_role` 引入的 role，则把它们放在后面，与 Ansible 一致。
+handler 按定义的顺序运行，而不是按被通知的顺序：先是 `roles:` 列表的 handler，然后是 play 自己的，接着是每个 `import_role` 的，最后是每个 `include_role` 运行之后带来的，与 Ansible 一致。
 
 task 只有在报告 `changed` 时才会通知。对于循环，由整体结果决定，所以只要有一个 item 发生了变化就够了。刷新运行之后，通知会被清除，所以除非再次有东西通知它，handler 不会在下一次刷新时再运行。
 
@@ -92,7 +92,9 @@ task 只有在报告 `changed` 时才会通知。对于循环，由整体结果�
 
 handler 也可以是 `include_tasks`。被通知后，它在 flush 时包含自己的文件：`RUNNING HANDLER` 标题下显示 `included:`，然后文件中的任务作为 handler 为通知了它的主机运行。role 的 handler 会像该 role 的任务一样，在 role 的 `tasks/` 目录中查找它的文件，其中的任务也能找到该 role 的模板和文件。写成 handler 的 `include_role` 会在任何任务运行之前停止运行，退出码为 4，与 Ansible 相同。
 
-两个 handler 同名时，由最后定义的那个列表中的 handler 响应，play 自己的列表排在所有 role 的列表之后；同一个列表中则是第一个。role 的 handler 也响应 `<role> : <name>`。所有监听该名称的 handler 都会运行，但与已找到的 handler 同名的第二个监听者除外。
+两个 handler 同名时，按上述顺序由最后定义的那个列表中的 handler 响应；同一个列表中则是第一个。role 的 handler 也响应 `<role> : <name>`。所有监听该名称的 handler 都会运行，但与已找到的 handler 同名的第二个监听者除外。查找在刷新时进行，因此在 `notify` 之后才引入的 role 仍然可以提供这个 handler。
+
+`include_role` 的 handler 会读取该语句的 `vars:`。它们在 handler 运行时渲染，所以 handler 看到的是刷新时的值。
 
 ### 来自 play 的关键字
 

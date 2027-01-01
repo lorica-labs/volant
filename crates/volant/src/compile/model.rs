@@ -90,6 +90,14 @@ pub(crate) struct Handler {
     /// Where it was written: a role's handler resolves an `include_tasks` file, a template or a
     /// lookup's file in its role, wherever the flush that runs it stands.
     pub origin: Arc<Origin>,
+    /// What the statements that brought its role in handed down, see
+    /// [`IncludeParams::for_handlers`].
+    pub include_params: Option<Arc<IncludeParams>>,
+    /// Whether an `import_role` written in a role brought it in. The reference reads it with that
+    /// role, before an include around the two hands anything down: measured on ansible-core 2.22.1,
+    /// it sees the `vars:` of the `include_role` of that role under the import's own and under the
+    /// host's facts, and those of an `include_tasks` not at all.
+    pub nested: bool,
 }
 
 /// Which of a block's three lists a step came from.
@@ -163,6 +171,13 @@ impl Origin {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct IncludeParams {
     pub values: crate::tags::Tagged,
+    /// The names of `values` a `vars:` gave a template, as written. A handler renders them when it
+    /// runs: measured on ansible-core 2.22.1, `vars: {who: "{{ x }}"}` reads the `x` of the flush in
+    /// the role's handler, and each host reads its own.
+    pub written: crate::tags::Tagged,
+    /// Which statement of the play this is, or brought the step in: the same for the copies that
+    /// two hosts got of one statement. `None` for a statement the play itself holds.
+    pub place: Option<u64>,
 }
 
 impl IncludeParams {
@@ -178,7 +193,24 @@ impl IncludeParams {
         );
         Self {
             values: values.into(),
+            ..Self::default()
         }
+    }
+
+    /// Hands `name` down, over what a statement further out gave it.
+    pub fn set(&mut self, name: String, value: Value, tree: Option<crate::tags::TagTree>) {
+        self.written.remove(&name);
+        self.values.insert(name, value, tree);
+    }
+
+    /// What a handler reads: the same names, those of `written` not rendered yet.
+    pub fn for_handlers(&self) -> Self {
+        let mut out = self.clone();
+        for (name, value) in &self.written {
+            let tree = self.written.tree(name).cloned();
+            out.values.insert(name.clone(), value.clone(), tree);
+        }
+        out
     }
 
     /// These parameters inside `outer`'s: what `outer` hands down, with the parent roles these
@@ -268,16 +300,14 @@ pub(crate) struct Compiled {
     /// So this is one map per layer for the whole play, not something that accumulates as the
     /// list is walked, and a role's own values are laid over it for that role's own steps.
     pub exported: RoleVars,
-    /// Every handler the play can reach, in the order they run: each role's, in the order the
-    /// roles run, then the play's own. Measured on ansible-core 2.19.12 - handlers run in
-    /// **definition** order and not in notification order, and a role's run before the play's at
-    /// the same flush.
+    /// Every handler the play can reach, in the order they run, which is the order they are
+    /// defined in and not the one they are notified in. Measured on ansible-core 2.22.1: those of
+    /// the `roles:` list, the play's own, those of each `import_role` as the reference loads them
+    /// (written in a role, then in `pre_tasks`, `post_tasks` and `tasks`), and those of each
+    /// `include_role` once it ran. A role brought in twice has its handlers here twice.
     ///
-    /// An `include_role` appends its role's handlers **behind** the play's own rather than in
-    /// front of them, measured: a play handler and an included role's handler notified in that
-    /// order run in that order, which is the opposite of what the `roles:` list and `import_role`
-    /// give. Appending is also what keeps every index already in a host's notification list
-    /// pointing at the handler it was pointing at.
+    /// An include appends, which keeps every index already in a host's notification list pointing
+    /// at the handler it was pointing at.
     pub handlers: Vec<Handler>,
     /// The play's own keywords, the outermost layer of every task's merge. An include whose step
     /// carries no [`Origin::inherited`] of its own is compiled under it.

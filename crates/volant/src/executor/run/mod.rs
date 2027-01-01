@@ -69,8 +69,8 @@ pub(super) use record::{
     record_registered, record_unrun,
 };
 pub(super) use register::{
-    keep_item_tags, notified_handlers, registered_item, registered_summary, registered_value,
-    take_warnings,
+    handler_names, keep_item_tags, notified_handlers, registered_item, registered_summary,
+    registered_value, take_warnings,
 };
 pub(super) use replayed::Replayed;
 pub(crate) use retry::RAISED_KEY;

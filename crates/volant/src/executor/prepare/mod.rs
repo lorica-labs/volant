@@ -28,6 +28,7 @@ mod plan;
 mod play_context;
 mod plugin_vars;
 mod previous;
+pub(in crate::executor) mod undecryptable;
 pub(in crate::executor) mod undefined;
 mod vars;
 

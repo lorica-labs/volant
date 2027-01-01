@@ -156,6 +156,7 @@ pub(super) fn chained_attr(name: String) -> minijinja::Value {
                 }
                 super::missing::note_missed_read(&parent, &minijinja::Value::from(name.as_str()));
             }
+            super::context::picked(&parent, &read);
             Ok(super::unknown::censored_read(&parent, read))
         },
     )
@@ -173,6 +174,7 @@ fn chained_item(
     if read.is_undefined() {
         super::missing::note_missed_read(&parent, &key);
     }
+    super::context::picked(&parent, &read);
     Ok(super::unknown::censored_read(&parent, read))
 }
 

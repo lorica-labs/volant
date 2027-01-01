@@ -381,7 +381,7 @@ pub(super) async fn report_task(
                 censored: whole_hidden,
                 delegate: delegate.map(str::to_string),
                 error,
-                task_origin: None,
+                task_origin: task.origin.clone(),
             })
             .await;
     }

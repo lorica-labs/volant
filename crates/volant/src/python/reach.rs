@@ -30,8 +30,8 @@ mod tests;
 /// it.
 ///
 /// A collection's module is in the set as well: the controller's ansible-core resolves it before
-/// the first connection (`union_for`), and builds it into the union like a builtin when it is
-/// a module it can build.
+/// the first connection (`union_and_helper`), and builds it into the union like a builtin when it
+/// is a module it can build.
 pub fn is_python_module(module: &str) -> bool {
     use volant_protocol::modules::{
         import_module, include_module, is_builtin, is_known, short_name,
@@ -88,10 +88,10 @@ pub fn modules_to_build<'a>(
 /// under `tasks/` and `handlers/` of each role the plays use or an include names, and of its
 /// `meta/main.yml` dependencies, and every file an include or an
 /// import names by a literal path, followed down. A name that is not a module this release builds
-/// is dropped by [`modules_to_build`]. A collection's module goes in, and `union_for` leaves it
-/// out again if the controller's ansible-core cannot build it: a file for another platform naming
-/// a collection nobody installed costs nothing, and the include refuses it by name if a host ever
-/// reaches it.
+/// is dropped by [`modules_to_build`]. A collection's module goes in, and
+/// `union_and_helper` leaves it out again if the controller's ansible-core cannot build it: a file
+/// for another platform naming a collection nobody installed costs nothing, and the include refuses
+/// it by name if a host ever reaches it.
 ///
 /// A role file that cannot be read or parsed is left out: the compilation refuses it if the run
 /// reads it, and so does an include that reaches it, the way the reference does.

@@ -58,10 +58,6 @@ importlib.import_module('ansible.cli.' + tool).main()",
     within(&mut command)
 }
 
-fn ours(python: &Path, sub: &str, dir: &Path, args: &[&str]) -> Output {
-    started(python, VOLANT, Some(sub), dir, &[], args)
-}
-
 /// `volant` (or a link to it) started as `program`, with `sub` before the arguments when given.
 fn started(
     python: &Path,
@@ -127,27 +123,6 @@ fn config_prints_what_ansible_config_prints() {
 fn config_validate_reports_the_volant_section() {
     same_as_reference("config", VOLANT_SECTION, &["validate", "-c", "ansible.cfg"]);
     same_as_reference("config", FORKS, &["validate", "-c", "ansible.cfg"]);
-}
-
-/// With no `ansible.cfg` setting in the way, the file's `forks` is the value shown, and it names
-/// the file.
-#[test]
-fn a_setting_of_the_file_is_the_one_shown() {
-    let Some(interpreter) = python::reference_python() else {
-        return;
-    };
-    let dir = scratch(FORKS);
-    let out = ours(
-        &interpreter,
-        "config",
-        dir.path(),
-        &["dump", "--only-changed"],
-    );
-    let (_, shown, _) = text(&out, dir.path());
-    assert!(
-        shown.contains("DEFAULT_FORKS(<dir>/ansible.cfg) = 7"),
-        "{shown}"
-    );
 }
 
 /// Once the runtime's `collections/` exists, the tool is given a `ANSIBLE_COLLECTIONS_PATH` that

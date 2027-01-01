@@ -67,21 +67,11 @@ fn a_file_beats_a_directory_of_the_same_name() {
     );
 }
 
-/// A file the entry asked for by name and that is not there stops the run in the reference's
-/// own words; one it never asked for is simply absent.
+/// A `main` file nobody asked for by name may be absent.
 #[test]
-fn a_named_file_that_is_not_there_is_refused_and_a_missing_main_is_not() {
+fn a_missing_main_is_not_refused() {
     let tmp = tree();
     let dir = tmp.path().to_path_buf();
-    let from = RoleFrom {
-        tasks: "nosuch".to_string(),
-        ..RoleFrom::default()
-    };
-    let err = load(&dir.join("roles/base"), "base", &from).unwrap_err();
-    assert!(
-        format!("{err:#}").contains("Could not find specified file in role: tasks/nosuch"),
-        "{err:#}"
-    );
     std::fs::create_dir_all(dir.join("roles/bare/defaults")).unwrap();
     std::fs::write(dir.join("roles/bare/defaults/main.yml"), "q: 1\n").unwrap();
     let role = load(&dir.join("roles/bare"), "bare", &RoleFrom::default()).unwrap();

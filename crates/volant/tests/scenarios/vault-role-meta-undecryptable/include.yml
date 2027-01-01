@@ -1,0 +1,7 @@
+- hosts: l
+  gather_facts: false
+  tasks:
+    - include_role: {name: main}
+      ignore_errors: true
+    - include_role: {name: spec}
+      ignore_errors: true

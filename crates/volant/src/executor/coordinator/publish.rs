@@ -363,6 +363,9 @@ pub(in crate::executor) fn render_name(
         &step.origin,
         &playbook_dir,
     );
-    let (shown, errors) = crate::render::marked(&task.name, &|text| templar.render(text, &vars));
+    let (shown, errors) = crate::render::marked(&task.name, &|text| {
+        let written = |_: &str| crate::template::written_at("name", &task.name);
+        crate::template::placing(Some(text), &written, || templar.render(text, &vars))
+    });
     (shown, crate::render::name_warning(&task.name, &errors))
 }

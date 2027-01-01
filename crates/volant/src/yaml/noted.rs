@@ -11,7 +11,7 @@ use super::{Origins, is_vault};
 /// PyYAML marks it. A value inside a list has no position of its own and is left out.
 ///
 /// A plain value that holds a template is recorded too, under its key, for a failure inside that
-/// template to be placed at it.
+/// template to be placed at it, and so is a `when`, which a task of a block inherits.
 pub(crate) fn note_value_origins(docs: &[Yaml<'_>], origins: &Origins, source: &str, text: &str) {
     let path: std::sync::Arc<str> = shown_path(source).into();
     // The parser marks a block scalar where its content starts; the tag is the first `!vault` on
@@ -29,7 +29,7 @@ pub(crate) fn note_value_origins(docs: &[Yaml<'_>], origins: &Origins, source: &
             Yaml::Mapping(map) => {
                 for (key, value) in map {
                     if let (Some(key), Yaml::Value(Scalar::String(text))) = (key.as_str(), value)
-                        && (text.contains("{{") || text.contains("{%"))
+                        && (key == "when" || text.contains("{{") || text.contains("{%"))
                         && let Some((line, col)) = origins.of_value(value)
                     {
                         let origin = crate::playbook::Origin {

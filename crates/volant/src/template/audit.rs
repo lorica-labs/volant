@@ -8,6 +8,7 @@
 //! it, are not followed.
 
 use std::cell::RefCell;
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use minijinja::value::ValueKind;
@@ -91,6 +92,24 @@ pub(super) fn held<T>(
     within(text, Place::At(origin()), &|_| None, render)
 }
 
+/// Runs `render`, and says whether it read a deprecated value, which is not printed: the render is
+/// one ahead of the template that reads the variable.
+pub(super) fn ahead<T>(render: impl FnOnce() -> T) -> (T, bool) {
+    if !any_deprecated() {
+        return (render(), false);
+    }
+    let outer = AUDIT.take();
+    AUDIT.with_borrow_mut(|a| {
+        a.frames.push(Frame {
+            text: None,
+            place: Place::At(None),
+        });
+    });
+    let out = render();
+    let found = !AUDIT.replace(outer).reads.is_empty();
+    (out, found)
+}
+
 /// Runs `render`, the render of what the value being rendered holds under `step`.
 pub(super) fn step<T>(step: &dyn std::fmt::Display, render: impl FnOnce() -> T) -> T {
     if !any_deprecated() {
@@ -102,7 +121,7 @@ pub(super) fn step<T>(step: &dyn std::fmt::Display, render: impl FnOnce() -> T) 
             ..
         }) => {
             let length = path.len();
-            path.push_str(&format!("[{step}]"));
+            _ = write!(path, "[{step}]");
             Some(length)
         }
         _ => None,
@@ -145,7 +164,7 @@ fn within<T>(
             Place::Inside(path) => origin_of(path),
         };
         let text = read.text.as_deref().unwrap_or("<<container>>");
-        crate::executor::run::deprecated_read(&read.deprecated, text, origin.as_ref());
+        crate::executor::deprecated_read(&read.deprecated, text, origin.as_ref());
     }
     out
 }

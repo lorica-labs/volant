@@ -142,7 +142,8 @@ pub(in crate::executor) fn holds(
     crate::profile::count(crate::profile::Counter::RenderWhen, 1);
     let at = task.value_origins.get(key);
     let (held, read) = crate::template::watch_reads(|| {
-        crate::template::placed(at, || templar.condition(text, vars))
+        let origin_of = |_: &str| condition_at(task, key, text);
+        crate::template::placing(Some(text), &origin_of, || templar.condition(text, vars))
     });
     crate::playbook::deprecate_reads(read, text, at);
     if held.is_ok()
@@ -154,6 +155,29 @@ pub(in crate::executor) fn holds(
         crate::playbook::deprecate_conditional_template(at);
     }
     held
+}
+
+/// Where the condition `text` of `key` was written: the task's own are the last of the list, after
+/// those of its blocks.
+fn condition_at(task: &PlayTask, key: &str, text: &str) -> Option<crate::playbook::Origin> {
+    let list = match key {
+        "when" => &task.when,
+        "changed_when" => &task.changed_when,
+        "failed_when" => &task.failed_when,
+        "until" => &task.until,
+        _ => return task.value_origins.get(key).cloned(),
+    };
+    let after = list.iter().rev().position(|c| c == text)?;
+    let at = |i: usize| task.value_origins.get(&format!("{key}[{i}]"));
+    let own = (0..).take_while(|i| at(*i).is_some()).count();
+    let found = if own > 0 {
+        own.checked_sub(after + 1).and_then(at)
+    } else {
+        task.value_origins.get(key).filter(|_| after == 0)
+    };
+    found
+        .cloned()
+        .or_else(|| crate::template::written_at(key, text))
 }
 
 /// Whether every condition of the list written under `key` holds; the first that does not ends

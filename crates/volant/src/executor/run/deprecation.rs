@@ -268,13 +268,11 @@ pub(crate) fn deprecated_read(
     origin: Option<&crate::playbook::Origin>,
 ) {
     // Without a place, the message says which template read the value.
-    let msg = match origin {
-        Some(_) => found.msg.clone(),
-        None => {
-            let template = crate::playbook::python_str_repr(text);
-            format!("While processing {template}: {}", found.msg)
-        }
-    };
+    let mut msg = found.msg.clone();
+    if origin.is_none() {
+        let template = crate::playbook::python_str_repr(text);
+        msg = format!("While processing {template}: {msg}");
+    }
     let (resolved, kind) = found
         .deprecator
         .as_ref()

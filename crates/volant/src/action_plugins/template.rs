@@ -287,6 +287,7 @@ fn rendered(ctx: &Context<'_>, lookup_in: &mut Option<(PathBuf, usize)>) -> Resu
         newline_sequence: newline_sequence.into(),
         syntax,
         name: Some(src.clone()),
+        path: Some(found.clone()),
         include_path: include_path(ctx.origin, ctx.playbook_dir, found),
         ..FileRender::default()
     };

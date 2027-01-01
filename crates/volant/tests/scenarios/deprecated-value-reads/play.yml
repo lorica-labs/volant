@@ -1,0 +1,72 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - give_old:
+      register: out
+    - give_old: {help: Use `other`.}
+      register: helped
+    - debug: {msg: "{{ out.other }} {{ 'a' if true else out.old }}"}
+    - debug: {msg: "text {{ out.old }} {{ out.old }}"}
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | length }} {{ r.deprecations | default([]) }}"}
+    - debug: {msg: "{{ helped.old }}"}
+    - debug: {msg: "{{ out['old'] | length }}"}
+    - debug:
+        msg:
+          - plain
+          - {a: "{{ out.old }}"}
+    - debug: {var: out.old}
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - debug: {var: out.held}
+    - debug: {msg: "{{ [out.held] }}"}
+    - debug: {msg: "{{ out.held | to_json }}"}
+    - debug: {msg: "{{ out.held.deep | join(',') }}"}
+    - debug: {msg: "{{ out.values() | list | length }}"}
+    - debug: {msg: "{{ [out] | map(attribute='old') | list }}"}
+    - debug: {msg: "{{ [out] | map(attribute='other') | list }}"}
+    - debug: {msg: "{{ [out] | selectattr('old', 'eq', 'x') | list }}"}
+    - debug: {msg: "{{ out.old is defined }}"}
+    - debug: {msg: "{{ out | length }} {{ out.nope | default('none') }}"}
+    - debug: {msg: "{% for v in out.held.deep %}{{ v }}{% endfor %}"}
+    - debug: {msg: "{{ one }}"}
+      vars: {one: "one {{ two }}", two: "two {{ out.old }}"}
+    - debug: {msg: "{{ hostvars.h1.out.old }}"}
+    - debug: {msg: "{{ item }}"}
+      loop: ["{{ out.old }}", b]
+      loop_control: {label: l}
+    - ping:
+      loop: [a]
+      loop_control: {label: "l {{ out.old }}"}
+    - ping:
+      when: out.old != "a"
+      register: r
+    - debug: {msg: "{{ r.deprecations | default([]) | map(attribute='msg') }}"}
+    - ping:
+      when: [true, out.old != "a"]
+      changed_when: out.old == ""
+      failed_when: [out.old == "", false]
+      until: out.old != ""
+      retries: 1
+      delay: 0
+    - block:
+        - ping:
+          when: out.other == "new"
+      when: out.old != "b"
+    - assert:
+        that: [out.old == out.old, out.old | length > 0]
+        fail_msg: "{{ out.old }}"
+    - set_fact: {copied: "{{ out.old }}"}
+    - debug: {msg: "{{ copied }}"}
+    - name: name {{ out.old }}
+      ping:
+    - ping: {data: "{{ out.old }}"}
+    - debug: {msg: "{{ out.old }} {{ nope }}"}
+      ignore_errors: true
+    - debug: {msg: "{{ lookup('template', 't.j2') }}"}
+- hosts: h1
+  gather_facts: false
+  vars: {play_var: "{{ out.old }}"}
+  tasks:
+    - debug: {var: play_var}
+    - debug: {msg: "{{ play_var }}"}

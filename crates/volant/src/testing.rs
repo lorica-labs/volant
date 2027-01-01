@@ -373,5 +373,6 @@ pub(crate) fn with_context<R>(
         async_val: 0,
         action: "probe",
         module_defaults: &[],
+        resolved: &crate::collection::Resolved::default(),
     })
 }

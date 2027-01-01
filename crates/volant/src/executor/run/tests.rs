@@ -2260,6 +2260,7 @@ async fn plugin_item_on<R: Relink<FakeAgent>>(
     let mut batch_id = 0;
     let link = crate::action_plugins::LinkFacts::default();
     let ran = {
+        let resolved = crate::collection::Resolved::default();
         let mut plugin = crate::action_plugins::start(
             kind,
             crate::action_plugins::Context {
@@ -2286,6 +2287,7 @@ async fn plugin_item_on<R: Relink<FakeAgent>>(
                 async_val: 0,
                 action: "probe",
                 module_defaults: &[],
+                resolved: &resolved,
             },
         );
         run_plugin_item(
@@ -3618,6 +3620,7 @@ async fn copy_attempts<C: AgentChannel>(
         running_vars: &running,
         link: &crate::action_plugins::LinkFacts::default(),
         templar: &templar,
+        resolved: &crate::collection::Resolved::default(),
         origin: &origin,
         playbook_dir: Path::new("."),
         host_named_paths: crate::config::HostNamedPaths::default(),

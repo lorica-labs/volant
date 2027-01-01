@@ -11,7 +11,7 @@ volant galaxy collection <download|init|build|publish|install|list|verify> [OPTI
 volant galaxy role <init|remove|delete|list|search|import|setup|info|install> [OPTIONS]
 ```
 
-每个子命令都接受 `-s`/`--server`、`--token`/`--api-key`、`-c`/`--ignore-certs`、`--timeout` 和可重复的 `-v`。`collection download` 和 `collection install` 还接受 `--clear-response-cache` 和 `--no-cache`。未知选项或类型错误的值以 2 退出并打印用法。`volant galaxy --version` 打印 `ansible-galaxy` 的版本信息。
+每个子命令都接受 `-s`/`--server`、`--token`/`--api-key`、`-c`/`--ignore-certs`、`--timeout` 和可重复的 `-v`。`collection download` 和 `collection install` 还接受 `--clear-response-cache` 和 `--no-cache`。未知选项或类型错误的值以 2 退出并打印用法。`volant galaxy --version` 打印 `ansible-galaxy` 的版本信息。 `-c` 或 `[galaxy]` 下的 `ignore_certs`（`ANSIBLE_GALAXY_IGNORE`）同时会关闭角色或集合的 git 克隆的证书检查。服务器的 `validate_certs` 不影响 git。
 
 ## 最先进行的检查
 

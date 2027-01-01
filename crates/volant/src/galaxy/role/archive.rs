@@ -31,7 +31,11 @@ pub(super) fn scm_archive(role: &Role, dir: &Path, options: Options) -> Result<P
     let clone = tempfile::tempdir().map_err(io)?;
     // `--` ends the options: a `src` or a `name` that starts with `-` is a repository or a
     // directory, never an option of git's.
-    let argv = [&git, "clone", "--", &role.src, &role.name];
+    let mut argv = vec![git.as_str(), "clone"];
+    if options.ignore_certs {
+        argv.extend(["-c", "http.sslVerify=false"]);
+    }
+    argv.extend(["--", &role.src, &role.name]);
     scm_run(&argv, clone.path())?;
     let checkout = clone.path().join(&role.name);
     if let Some(version) = role.version.as_deref().filter(|v| !v.is_empty()) {

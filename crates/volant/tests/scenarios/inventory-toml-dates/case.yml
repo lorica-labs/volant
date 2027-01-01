@@ -1,0 +1,3 @@
+# The four date and time types of a TOML inventory, and a YAML timestamp with a time zone, keep their
+# type: what a template, a filter and a method make of each.
+args: [-i, inv.toml, -i, inv.yml, play.yml]

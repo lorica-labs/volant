@@ -158,6 +158,8 @@ pub struct FileRender {
     /// The name a render error gives the template: its `src` as the task wrote it. `None` is
     /// minijinja's own `<string>`.
     pub name: Option<String>,
+    /// The file, as the deprecation of a value it reads names it.
+    pub path: Option<std::path::PathBuf>,
     /// Where the file's `{% include %}` and `{% import %}` look. Empty is the playbook
     /// directory, as for any render.
     pub include_path: Vec<std::path::PathBuf>,
@@ -172,6 +174,7 @@ impl Default for FileRender {
             newline_sequence: "\n".to_string(),
             syntax: Syntax::default(),
             name: None,
+            path: None,
             include_path: Vec::new(),
         }
     }
@@ -271,11 +274,23 @@ impl Templar {
                 (inside, line, said)
             })
         };
-        let rendered = if options.include_path.is_empty() {
-            render()
-        } else {
-            super::include::with_search_path(options.include_path.clone(), render)
-        };
+        let rendered = super::audit::held(
+            Some(&normalized),
+            || {
+                options.path.as_ref().map(|path| crate::playbook::Origin {
+                    path: path.display().to_string().into(),
+                    line: 0,
+                    col: 0,
+                })
+            },
+            || {
+                if options.include_path.is_empty() {
+                    render()
+                } else {
+                    super::include::with_search_path(options.include_path.clone(), render)
+                }
+            },
+        );
         let (mut rendered, emitted) = match take_failure(&ctx) {
             Some(error) => {
                 FAILED_LINE.set(0);

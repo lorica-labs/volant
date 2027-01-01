@@ -1,0 +1,7 @@
+# A value a module marks as deprecated warns where a template reads it, placed at the innermost
+# template, once per place for the run, and the task that read it registers the deprecation. A
+# template that reads another key says nothing.
+needs: [ansible-core]
+env: {ANSIBLE_PYTHON_INTERPRETER: auto_silent}
+args: [-i, inv.ini, play.yml]
+stderr: true

@@ -1,0 +1,10 @@
+# `copy` of a directory that holds vault-encrypted files: decrypted on the way, kept with
+# `decrypt: false`, and refused by a wrong or a missing secret.
+runs:
+  - args: [-i, inv.ini, --vault-password-file, pw, play.yml]
+  - args: [-i, inv.ini, --vault-password-file, wrong, tree.yml]
+  - args: [-i, inv.ini, tree.yml]
+stderr: true
+# The reference's own Python warns on stderr about its dependencies.
+env: {PYTHONWARNINGS: ignore}
+needs: [ansible-core]

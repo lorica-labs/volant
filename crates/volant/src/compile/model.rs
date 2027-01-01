@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::value::{Map, Value};
+use crate::value::Value;
 
 use crate::playbook::PlayTask;
 use crate::roles::{RoleSearch, RoleVars};
@@ -133,7 +133,7 @@ pub(crate) struct Origin {
     pub depth: u32,
     /// For an include statement, the keywords the layers around it gave it - the play, the
     /// blocks it sits in, the role entries and imports above it - without the ones it carries
-    /// itself. What it brings in is compiled under these: the reference's included blocks skip
+    /// itself, nor a variable its own `vars:` give. What it brings in is compiled under these: the reference's included blocks skip
     /// the statement and inherit from its parent (`Block._get_parent_attribute`, "defer to the
     /// grandparent"). `None` for every other step.
     pub inherited: Option<Arc<PlayTask>>,
@@ -180,26 +180,30 @@ pub(crate) struct IncludeParams {
 }
 
 impl IncludeParams {
-    /// What an `import_role` written in the role `name` at `dir` hands the steps of the role it
-    /// brings in: measured on ansible-core 2.19.12, an import heads `ansible_parent_role_names`
-    /// and `ansible_parent_role_paths` as an include does.
-    pub fn parent_role(name: &str, dir: &Path) -> Self {
-        let mut values = Map::new();
-        values.insert(PARENT_ROLE_KEYS[0].into(), Value::from(vec![name]));
-        values.insert(
-            PARENT_ROLE_KEYS[1].into(),
-            Value::from(vec![dir.display().to_string()]),
-        );
+    /// What an `import_role` written in `role` at `dir` hands the steps of the role it brings in:
+    /// measured on ansible-core 2.22.1, the parameters of `role`, over the `vars:` of the import
+    /// and the variables of its role, and `role` at the head of `ansible_parent_role_names` and
+    /// `ansible_parent_role_paths`, as an include does.
+    pub fn parent_role(role: &RoleVars, dir: &Path) -> Self {
+        let mut values = role.params.clone();
+        let names = [role.full_name(), dir.display().to_string()];
+        for (key, name) in PARENT_ROLE_KEYS.into_iter().zip(names) {
+            values.insert(key.into(), Value::from(vec![name]), None);
+        }
         Self {
-            values: values.into(),
+            values,
             ..Self::default()
         }
     }
 
-    /// These parameters inside `outer`'s: what `outer` hands down, with the parent roles these
-    /// name in front of the ones `outer` names, which are further out.
+    /// These parameters inside `outer`'s: theirs over what `outer` hands down, with the parent
+    /// roles these name in front of the ones `outer` names, which are further out.
     pub fn under(&self, outer: &Self) -> Self {
         let mut out = outer.clone();
+        for (name, value) in &self.values {
+            let tree = self.values.tree(name).cloned();
+            out.values.insert(name.clone(), value.clone(), tree);
+        }
         for key in PARENT_ROLE_KEYS {
             let list = |p: &Self| p.values.get(key).and_then(Value::as_array).cloned();
             let mut names = list(self).unwrap_or_default();

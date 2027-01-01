@@ -136,6 +136,7 @@ where
                 return super::context::capture(state, super::context::PLUGIN_FAILED, failed);
             }
         };
+        super::audit::filtered(state, &name, &args, &answer);
         // ansible-core hands back a copy of what a filter answers, so a list changed in place
         // does not change through what a filter made of it.
         Ok(if args.iter().any(is_mutable) {

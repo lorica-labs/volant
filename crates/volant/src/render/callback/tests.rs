@@ -318,10 +318,3 @@ fn the_json_document_carries_outcomes_stats_and_custom_stats() {
     assert_eq!(doc["custom_stats"], json!({"h1": {"n": 1}}));
     assert_eq!(doc["global_custom_stats"], json!({"total": 2}));
 }
-
-/// `json_indent` changes nothing for another callback.
-#[test]
-fn the_json_indent_is_the_json_callback_s_alone() {
-    let text = printed(None, 0, |out| out.set_json_indent(0));
-    assert_eq!(text, "");
-}

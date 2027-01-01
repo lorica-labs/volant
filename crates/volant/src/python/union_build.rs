@@ -7,9 +7,9 @@ use super::types::{Natives, Resolved, Union, is_resolved_name, note_action_plugi
 
 /// One union blob for a whole run, or `None` when no task of it needs one.
 ///
-/// Built once, before the first connection, under a helper that lives no longer than the build:
-/// ansible-core caches a module's zip by name inside one process, which is what makes building
-/// five modules in one call cost one cold build and four warm ones.
+/// Built once, before the first connection, by one helper: ansible-core caches a module's zip by
+/// name inside one process, which is what makes building five modules in one call cost one cold
+/// build and four warm ones.
 ///
 /// An error here is a refusal the operator reads instead of a run that starts, connects, and
 /// then cannot run its first Python task.
@@ -26,29 +26,10 @@ use super::types::{Natives, Resolved, Union, is_resolved_name, note_action_plugi
 /// `plugin_dirs` is every playbook's directory, then every role's, in the order ansible-playbook
 /// adds them to its loaders: their `library/` and `module_utils/` are searched before anything
 /// configured, and the helper is told about them before it resolves or builds anything.
-#[cfg(test)]
-pub fn union_for(
-    modules: &std::collections::BTreeSet<String>,
-    named: &[(String, String)],
-    plugin_dirs: &[std::path::PathBuf],
-    warn: &mut dyn FnMut(String),
-) -> anyhow::Result<Option<Union>> {
-    if modules.is_empty() {
-        return Ok(None);
-    }
-    let place = crate::union_cache::Place::here(modules, &collection_names(modules), plugin_dirs);
-    let start = || {
-        let mut builder = PythonBuilder::start_installing(!gathering_only(modules))?;
-        builder.add_plugin_dirs(plugin_dirs)?;
-        Ok(builder)
-    };
-    union_from(start, modules, named, place.as_ref(), warn)
-}
-
-/// `union_for` that also hands back the helper it built, still running, when it built one.
 ///
-/// The run keeps it for the filters, tests and lookups ansible-core alone can answer
-/// ([`crate::bridge::Bridge::adopt`]) instead of paying for a second ansible-core start.
+/// The helper comes back as well, still running, when one was started. The run keeps it for the
+/// filters, tests and lookups ansible-core alone can answer ([`crate::bridge::Bridge::adopt`])
+/// instead of paying for a second ansible-core start.
 pub fn union_and_helper(
     modules: &std::collections::BTreeSet<String>,
     named: &[(String, String)],
@@ -124,8 +105,8 @@ fn collection_names(modules: &std::collections::BTreeSet<String>) -> Vec<String>
         .collect()
 }
 
-/// `union_for` with the helper's start and the cache's place handed in, so what happens when
-/// there is no helper, or a cache entry, is testable without touching the process environment.
+/// [`union_and_helper`] with the helper's start and the cache's place handed in, so what happens
+/// when there is no helper, or a cache entry, is testable without touching the process environment.
 #[cfg(test)]
 pub(super) fn union_from(
     start: impl FnOnce() -> anyhow::Result<PythonBuilder>,

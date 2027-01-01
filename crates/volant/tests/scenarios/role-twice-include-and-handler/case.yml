@@ -1,0 +1,3 @@
+# A role listed twice runs once, in full: the tasks of an `include_tasks` that ends it and the
+# handlers it notifies are part of the run, and only the second instance is left out.
+args: [play.yml]

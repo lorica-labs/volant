@@ -73,12 +73,6 @@ pub(crate) mod vault;
 pub mod wsl;
 pub mod yaml;
 
-/// Version string shown by `--version`: semver, git sha and build date.
-pub const VERSION: &str = concat!(
-    env!("CARGO_PKG_VERSION"),
-    " (",
-    env!("VOLANT_GIT_SHA"),
-    " ",
-    env!("VOLANT_BUILD_DATE"),
-    ")"
-);
+/// Version string shown by `--version`: semver, git sha and build date (`debug build` in place of
+/// the last two when the build is not a release one).
+pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("VOLANT_BUILD"), ")");

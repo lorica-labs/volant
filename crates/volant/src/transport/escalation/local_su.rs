@@ -55,7 +55,7 @@ pub(in crate::transport) async fn local_su(
     let mut su = Command::new("/bin/sh");
     su.arg("-c")
         .arg(format!(
-            "[ -x \"$(command -v {program})\" ] || {{ {program}; exit 127; }}; {}",
+            "VOLANT_LOGIN_UID=$(id -u); export VOLANT_LOGIN_UID; [ -x \"$(command -v {program})\" ] || {{ {program}; exit 127; }}; {}",
             su_command(escalation, &command, &success)
         ))
         .stdin(Stdio::from(

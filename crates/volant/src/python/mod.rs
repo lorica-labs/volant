@@ -36,8 +36,6 @@ pub use types::ModuleFacts;
 pub(crate) use types::missing;
 pub use types::{Facts, ModulePayload, Natives, Resolved, Union, is_resolved_name, payload_key};
 pub(crate) use types::{add_registered, module_facts, note_registered};
-#[cfg(test)]
-pub use union_build::union_for;
 pub(crate) use union_build::union_for_run;
 
 #[cfg(test)]

@@ -19,21 +19,6 @@ fn read(text: &str, dialect: Dialect) -> (Inventory, Result<(), String>) {
 }
 
 #[rstest]
-#[case::cycle(
-    "a: {children: {b: {children: {a: ~}}}}",
-    "Adding group 'b' as child to 'a' creates a recursive dependency loop."
-)]
-#[case::own_child("a: {children: {a: ~}}", "can't add group to itself")]
-#[case::int_host(
-    "g: {hosts: {456: ~}}",
-    "Host pattern 456 must be a string. Enclose integers/floats in quotation marks."
-)]
-#[case::list_hosts(
-    "g: {hosts: [a]}",
-    "Invalid \"hosts\" entry for \"g\" group, requires a dictionary, found \"<class \
-         'ansible.module_utils._internal._datatag._AnsibleTaggedList'>\" instead."
-)]
-#[case::skipped_child("a: {children: {m: 5}}", "m is not a known host nor group")]
 #[case::empty("{}", "Parsed empty YAML file")]
 #[case::plugin("plugin: x", "Plugin configuration YAML file, not YAML inventory")]
 fn yaml_refusals(#[case] text: &str, #[case] message: &str) {

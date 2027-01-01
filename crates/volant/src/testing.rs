@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shapes more than one module's tests build.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use crate::value::{Map, Value};
 
-use crate::compile::{Compiled, TagSelection, compile};
+use crate::action_plugins::{Context, LinkFacts};
+use crate::compile::{Compiled, Origin, TagSelection, compile};
+use crate::config::HostNamedPaths;
 use crate::playbook::{PlayTask, Playbook, parse};
 use crate::roles::RoleSearch;
 use crate::template::Templar;
@@ -52,7 +55,7 @@ pub(crate) fn from_host_names(
     store: &mut crate::vars::VarStore,
     host: &str,
     scope: &crate::vars::Scope,
-) -> std::collections::BTreeSet<String> {
+) -> BTreeSet<String> {
     let layers = store.layered_for_host(host, scope);
     let held = layers.map.iter().map(|(name, _)| name);
     let below = layers.below.keys().filter(|name| {
@@ -78,7 +81,7 @@ pub(crate) fn from_host_names(
 pub(crate) fn hosts_with_host_values(
     store: &mut crate::vars::VarStore,
     reader: &str,
-) -> std::collections::BTreeSet<String> {
+) -> BTreeSet<String> {
     let holds = |entry: &crate::vars::HostEntry| {
         let mut trees = entry.tags().values();
         trees.any(|tree| crate::tags::is_from_host(tree.own()))
@@ -332,4 +335,43 @@ pub(crate) fn hvars(v: Value) -> HostVars {
 
 pub(crate) fn vars(v: Value) -> Map<String, Value> {
     v.as_object().cloned().unwrap_or_default()
+}
+
+/// `run` on the context of an item with `args`, of which a managed host named `untrusted`, for a
+/// task written in the playbook in `dir`: a link of its own, no variables and no keyword set. A
+/// test sets what it is about with a struct update.
+pub(crate) fn with_context<R>(
+    args: &Map<String, Value>,
+    untrusted: &BTreeSet<String>,
+    dir: &Path,
+    run: impl FnOnce(Context<'_>) -> R,
+) -> R {
+    let vars = HostVars::default();
+    run(Context {
+        link: &LinkFacts::default(),
+        args,
+        args_untrusted: untrusted,
+        running_vars: &vars,
+        delegated: false,
+        escalated: false,
+        local: false,
+        item_vars: &vars,
+        templar: &Templar::new(dir.to_path_buf()),
+        origin: &Origin {
+            file_dir: dir.to_path_buf(),
+            ..Origin::default()
+        },
+        playbook_dir: dir,
+        host_named_paths: HostNamedPaths::Refuse,
+        host_named_dest_dirs: None,
+        warnings: &mut Vec::new(),
+        environment: None,
+        timeout: None,
+        check_mode: false,
+        diff: false,
+        no_log: false,
+        async_val: 0,
+        action: "probe",
+        module_defaults: &[],
+    })
 }

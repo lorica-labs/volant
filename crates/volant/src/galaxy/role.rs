@@ -15,6 +15,8 @@ use super::api::servers::Servers;
 use super::requirements::{Role as Wanted, role as parse_role};
 
 mod archive;
+#[cfg(test)]
+mod archive_tests;
 mod listing;
 
 use archive::{extract, scm_archive};

@@ -63,9 +63,7 @@ pub(in crate::executor) async fn run_local(
         summarise_exception(&mut result);
         result
     } else {
-        super::deprecation::noting_reads(|| {
-            local_result(task, item, step, templar, store, verbosity)
-        })
+        super::noted::noting(|| local_result(task, item, step, templar, store, verbosity))
     };
     // The other actions get their `exception` from `settle_failure` once `failed_when` has
     // spoken, as the reference's `maybe_raise_on_result` adds it to the final result. Measured on
@@ -93,6 +91,8 @@ async fn controller_side(
     };
     let mut warnings = Vec::new();
     let link = crate::action_plugins::LinkFacts::default();
+    // These plugins pick no module, so no `module_defaults` is looked up for one.
+    let resolved = crate::collection::Resolved::default();
     let mut plugin = start(
         kind,
         Context {
@@ -119,6 +119,7 @@ async fn controller_side(
             async_val: task.async_val,
             action: &task.module,
             module_defaults: &task.module_defaults,
+            resolved: &resolved,
         },
     );
     let mut last = None;
@@ -375,8 +376,11 @@ fn local_result(
                 }
                 crate::vault::begin_failures();
                 crate::template::take_markup();
-                let (evaluated, read) =
-                    crate::template::watch_reads(|| templar.evaluate_tagged(var, &item.vars));
+                let (evaluated, read) = crate::template::watch_reads(|| {
+                    crate::template::placed(task.value_origins.get("var"), || {
+                        templar.evaluate_tagged(var, &item.vars)
+                    })
+                });
                 let markup = crate::template::take_markup();
                 if read.play_hosts() {
                     crate::playbook::deprecate_play_hosts(task.value_origins.get("var"));

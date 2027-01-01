@@ -230,7 +230,7 @@ impl Templar {
         vars: impl Into<Vars<'a>>,
     ) -> Result<Value, TemplateError> {
         let (ctx, tainted) = context_of(self, vars.into());
-        self.render_in(text, &ctx, &tainted)
+        super::audit::template(Some(text), || self.render_in(text, &ctx, &tainted))
     }
 
     pub(super) fn render_in(
@@ -275,7 +275,9 @@ impl Templar {
     ) -> Result<(Value, bool), TemplateError> {
         let (ctx, tainted) = context_of(self, vars.into());
         let mut any = false;
-        let (out, _) = self.render_value_in(value, &ctx, &tainted, &mut any, None)?;
+        let (out, _) = super::audit::template(value.as_str(), || {
+            self.render_value_in(value, &ctx, &tainted, &mut any, None)
+        })?;
         Ok((out, any))
     }
 
@@ -288,7 +290,9 @@ impl Templar {
         let (ctx, tainted) = context_of(self, vars.into());
         let mut any = false;
         let tagging = Some(super::render_map::Tagging { origin: None });
-        let (out, tree) = self.render_value_in(value, &ctx, &tainted, &mut any, tagging)?;
+        let (out, tree) = super::audit::template(value.as_str(), || {
+            self.render_value_in(value, &ctx, &tainted, &mut any, tagging)
+        })?;
         Ok((out, any, tree))
     }
 
@@ -298,7 +302,8 @@ impl Templar {
         expr: &str,
         vars: impl Into<Vars<'a>>,
     ) -> Result<Value, TemplateError> {
-        self.evaluate_in(expr, &context_of(self, vars.into()).0)
+        let (ctx, _) = context_of(self, vars.into());
+        super::audit::template(Some(expr), || self.evaluate_in(expr, &ctx))
     }
 
     /// [`Templar::evaluate`] for an expression a keyword holds with no delimiters around it: its
@@ -328,7 +333,7 @@ impl Templar {
         vars: impl Into<Vars<'a>>,
     ) -> Result<(Value, bool), TemplateError> {
         let (ctx, tainted) = context_of(self, vars.into());
-        let value = self.evaluate_in(expr, &ctx)?;
+        let value = super::audit::template(Some(expr), || self.evaluate_in(expr, &ctx))?;
         Ok((value, tainted.load(Ordering::Relaxed)))
     }
 
@@ -339,7 +344,7 @@ impl Templar {
         vars: impl Into<Vars<'a>>,
     ) -> Result<(Value, Option<crate::tags::TagTree>), TemplateError> {
         let (ctx, _) = context_of(self, vars.into());
-        let value = self.evaluate_in(expr, &ctx)?;
+        let value = super::audit::template(Some(expr), || self.evaluate_in(expr, &ctx))?;
         Ok((value, super::tagged::take_result(&ctx)))
     }
 
@@ -410,6 +415,7 @@ impl Templar {
             value = kept;
         }
         super::tagged::set_result(ctx, Some(&value));
+        super::audit::answered(ctx, &value);
         let out = super::pymethods::bytes::to_json(&value);
         // The members of a lazy value render as the value is written out: a failure of one is
         // the expression's.
@@ -431,7 +437,12 @@ impl Templar {
         expr: &str,
         vars: impl Into<Vars<'a>>,
     ) -> Result<bool, TemplateError> {
-        let (ctx, tainted) = context_of(self, vars.into());
+        let vars = vars.into();
+        super::audit::template(Some(expr), || self.judge(expr, vars))
+    }
+
+    fn judge(&self, expr: &str, vars: Vars<'_>) -> Result<bool, TemplateError> {
+        let (ctx, tainted) = context_of(self, vars);
         let delimited = single_expression(expr);
         // Measured on ansible-core 2.19.12: a condition that starts and ends with delimiters is
         // rendered as a template, `{{ 'a' }} == {{ 'b' }}` included, and what it renders to is

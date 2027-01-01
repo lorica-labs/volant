@@ -112,7 +112,7 @@ ansible-core 2.22 在这个条目上接受的其他关键字，例如 `ignore_er
 
 ### 动态 include
 
-这条语句自己说的内容里，只有它的 `vars:` 会传入被 include 的文件。这些变量进入[优先级顺序](/zh-cn/docs/variables/precedence/)中 role 参数的那一层，高于 facts、低于 `--extra-vars`，并且会在嵌套 include 中累积。如果某个值读取了尚未定义的名字，它会按原样传下去，等下面的 task 读取它时再渲染，与 Ansible 一致。语句自己的 `tags` 到语句为止，它的 `when` 只对这条语句本身求值。
+这条语句自己说的内容里，只有它的 `vars:` 会传入被 include 的文件。这些变量进入[优先级顺序](/zh-cn/docs/variables/precedence/)中 role 参数的那一层，高于 facts、低于 `--extra-vars`，并且会在嵌套 include 中累积。它们按原样传下去，每个被 include 的 task 在运行时为自己的主机渲染它们，与 Ansible 一致。为同一个循环 item include 同一个文件或 role 的主机会一起运行其中的 task，即使某个值因主机而异。语句自己的 `tags` 到语句为止，它的 `when` 只对这条语句本身求值。
 
 语句周围各层所说的内容，确实会传到被 include 的 task：play、引入该文件的 role 条目，以及它外面的块。它们的 `tags`、`become`、`become_user`、`no_log`、`when`、`environment`、`delegate_to`、`ignore_errors`、`notify` 和 `vars` 适用于每个被 include 的 task，task 自己的值优先于继承的值。这是 ansible-core 2.22 的规则：它跳过动态加载的父级，去问祖父级。继承来的 `check_mode: true` 在被 include 的文件中会被拒绝，而不是被丢弃。
 
@@ -145,7 +145,7 @@ Volant 会在运行之前检查 include 带来的内容。到那时，主机已�
 
 使用 `public: true` 时，`include_role` 的 `defaults` 和 `vars` 对这条语句之后运行的一切可见，其他主机也能看到，因为 ansible-core 把公开 role 的列表保存在 play 里，而不是主机里。在这条语句之前运行的 task 读不到它的任何内容，`when: false` 的 include 也不会提供任何内容。
 
-使用 `allow_duplicates: false` 时，对于已经引入过相同 role 的主机，这条语句会显示它的 `included:` 行，但不运行任何东西。当两条语句指定了相同的 role、相同的文件和相同的 `vars:` 时，它们就是相同的；在循环中，还要求相同的循环变量下有相同的 item。`rolespec_validate: false` 会跳过参数规范检查。 之前对该 role 的 `import_role` 或 `include_role` 会计算在内，`roles:` 中的 role 不算，与 Ansible 一致。
+使用 `allow_duplicates: false` 时，对于已经引入过相同 role 的主机，这条语句会显示它的 `included:` 行，但不运行任何东西。当两条语句指定了相同的 role、相同的文件和写法相同的 `vars:` 时，它们就是相同的；在循环中，还要求相同的循环变量下有相同的 item。`rolespec_validate: false` 会跳过参数规范检查。 之前对该 role 的 `import_role` 或 `include_role` 会计算在内，`roles:` 中的 role 不算，与 Ansible 一致。
 
 这四条语句的每个选项，在 Volant 和 ansible-core 2.22.1 中的读法：
 

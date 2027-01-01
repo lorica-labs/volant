@@ -13,16 +13,17 @@ use serde::{Serialize, Serializer};
 use super::announce::{announce, inventory_sources};
 use crate::bridge::Bridge;
 use crate::config::Config;
-use crate::inventory::{GraphItem, Inventory, Note, VarsOf, load_sources_with, toml_dumps};
+use crate::inventory::{GraphItem, Inventory, Note, VarsOf, load_sources_with};
 use crate::render::Renderer;
 use crate::stats::error_code;
 use crate::tags::Tagged;
-use crate::template::{inventory_yaml, yaml_mapping, yaml_node};
+use crate::template::{yaml_mapping, yaml_node};
 use crate::vars::{ListedOrigin, VarStore};
 
 pub(super) mod extra;
 mod graph;
 use graph::graph;
+mod text;
 
 /// The arguments of `ansible-inventory` this release reads.
 #[derive(Args, Debug)]
@@ -194,13 +195,14 @@ fn execute(args: &InventoryArgs) -> anyhow::Result<i32> {
             eprintln!("[ERROR]: You must pass a single valid host to --host parameter");
             return Ok(5);
         };
-        if toml {
-            match toml_text(&ordered(&host.name)) {
-                Ok(text) => text,
-                Err(code) => return Ok(code),
-            }
+        let shown = if toml {
+            text::toml(&ordered(&host.name))
         } else {
             host_text(args, loaded, &host.name, &ordered)?
+        };
+        match shown {
+            Ok(text) => text,
+            Err(code) => return Ok(code),
         }
     } else {
         match list_text(args, loaded, &store, export, &ordered, &mut out)? {
@@ -265,14 +267,16 @@ fn list_text(
             }
         };
         let mut hosts = |host: &str| ordered(host).into_values();
-        return Ok(toml_text(&shown.toml_document(&mut hosts, &mut groups)));
+        return Ok(text::toml(&shown.toml_document(&mut hosts, &mut groups)));
     }
-    Ok(Ok(if args.yaml {
-        inventory_yaml(&yaml_list(shown, store, export, ordered, &group_vars))
-    } else {
-        let group_vars: &VarsOf<'_> = &group_vars;
-        to_json(&shown.dump_with(ordered, export.then_some(group_vars)))?
-    }))
+    if args.yaml {
+        let listed = yaml_list(shown, store, export, ordered, &group_vars);
+        return Ok(text::yaml(&listed));
+    }
+    let group_vars: &VarsOf<'_> = &group_vars;
+    Ok(Ok(to_json(
+        &shown.dump_with(ordered, export.then_some(group_vars)),
+    )?))
 }
 
 /// `vars` with their strings as the sources hold them, before loading doubled the backslashes of
@@ -288,35 +292,22 @@ fn sorted_vars(vars: Tagged) -> BTreeMap<String, Value> {
     vars.into_values().into_iter().collect()
 }
 
-/// What `--host` prints as JSON or YAML.
+/// What `--host` prints as JSON or YAML, or the exit code of a value YAML cannot hold.
 fn host_text(
     args: &InventoryArgs,
     loaded: &Inventory,
     host: &str,
     vars_of: &VarsOf<'_>,
-) -> anyhow::Result<String> {
+) -> anyhow::Result<Result<String, i32>> {
     if args.yaml {
-        Ok(inventory_yaml(&yaml_node(&Value::Object(
+        Ok(text::yaml(&yaml_node(&Value::Object(
             sorted_vars(vars_of(host))
                 .into_iter()
                 .collect::<crate::value::Map>()
                 .into(),
         ))))
     } else {
-        to_json(&loaded.host_dump(host, vars_of))
-    }
-}
-
-/// A TOML document as text. The reference prints nothing and exits 1 for an empty one, and
-/// exits 250 for a value TOML cannot hold.
-fn toml_text(table: &crate::value::Map<String, Value>) -> Result<String, i32> {
-    match toml_dumps(table) {
-        Ok(text) if text.is_empty() => Err(1),
-        Ok(text) => Ok(text),
-        Err(message) => {
-            eprintln!("[ERROR]: {message}");
-            Err(250)
-        }
+        Ok(Ok(to_json(&loaded.host_dump(host, vars_of))?))
     }
 }
 

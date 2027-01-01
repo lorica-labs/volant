@@ -1,0 +1,15 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_role: {name: r}
+      vars: {v: "{{ inventory_hostname }}"}
+    - include_role: {name: r, public: true}
+      vars: {v: "{{ item }}-{{ n }}"}
+      loop: [x, y]
+    - meta: flush_handlers
+    - include_role: {name: "{{ 'r' if n == 2 else 'r2' }}"}
+      vars: {v: "{{ n }}"}
+    - include_role: {name: r2, allow_duplicates: false}
+      vars: {v: a}
+    - include_role: {name: r2, allow_duplicates: false}
+      vars: {v: "{{ 'a' }}"}

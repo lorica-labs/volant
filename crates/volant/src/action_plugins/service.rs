@@ -14,6 +14,7 @@ use crate::value::TaskResult;
 use crate::value::{Map, Value};
 use volant_protocol::modules::short_name;
 
+use super::package::Chosen;
 use super::{Context, Kind, Plugin, Step, Sub, fact, gathered, lost, modules_for, setup_for};
 
 /// What `systemd` does not take and the other init modules do, each dropped with a warning:
@@ -29,6 +30,7 @@ enum State {
 pub(super) struct Service<'a> {
     args: &'a Map<String, Value>,
     running_vars: &'a crate::vars::HostVars,
+    defaults: Chosen<'a>,
     warnings: &'a mut Vec<String>,
     state: State,
 }
@@ -36,6 +38,7 @@ pub(super) struct Service<'a> {
 impl<'a> Service<'a> {
     pub(super) fn new(ctx: Context<'a>) -> Self {
         Service {
+            defaults: Chosen::of(&ctx),
             args: ctx.args,
             running_vars: ctx.running_vars,
             warnings: ctx.warnings,
@@ -62,6 +65,9 @@ impl<'a> Service<'a> {
                     ));
                 }
             }
+        }
+        if let Err(failed) = self.defaults.under(module, &mut args) {
+            return Step::Done(failed);
         }
         self.state = State::Module(module);
         Sub::run(module, args)

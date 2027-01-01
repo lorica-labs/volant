@@ -1,0 +1,6 @@
+# The warning on a handler name that cannot render comes in front of the error of the name no
+# handler answers to, and not at all when the search finds its handler first.
+runs:
+  - args: [-i, inv.ini, missing.yml]
+  - args: [-i, inv.ini, found.yml]
+stderr: true

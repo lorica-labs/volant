@@ -281,6 +281,9 @@ pub(in crate::executor) enum Shade {
     Debug,
     /// In the verbose colour, from this many `-v`s up.
     Verbose(u8),
+    /// The `default` callback's own `NOTIFIED HANDLER` line, which a callback plugin hears
+    /// whatever the verbosity.
+    Notified,
 }
 
 /// What a `meta` action asks of the batch, besides the banner it shows.

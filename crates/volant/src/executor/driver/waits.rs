@@ -251,7 +251,13 @@ impl Driver<'_> {
     /// exists for the splice to put behind it.
     pub(super) fn nothing_to_splice(&self, compiled: &Compiled, i: usize) -> bool {
         self.plan.strategy.free()
-            && matches!(compiled.steps[i].kind, StepKind::Flush { explicit: false })
+            && matches!(
+                compiled.steps[i].kind,
+                StepKind::Flush {
+                    explicit: false,
+                    ..
+                }
+            )
             && compiled.handlers.is_empty()
     }
 

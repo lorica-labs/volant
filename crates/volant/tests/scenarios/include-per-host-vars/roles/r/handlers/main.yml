@@ -1,0 +1,2 @@
+- name: say
+  debug: msg="say {{ v }}"

@@ -58,6 +58,10 @@ pub(super) fn is_collection(v: &Value) -> bool {
 /// its type is concerned (`implicit[0]`): a string that YAML 1.1 would read back as something
 /// else may not.
 pub(super) fn scalar_text(v: &Value) -> (String, bool) {
+    // A `date` or a `datetime` is a timestamp, which plain text reads back as.
+    if let Some(at) = v.downcast_object_ref::<crate::template::clock::DateTime>() {
+        return (at.python_str(), true);
+    }
     match v.kind() {
         ValueKind::Undefined | ValueKind::None => ("null".to_string(), true),
         ValueKind::Bool => (v.is_true().to_string(), true),

@@ -405,6 +405,7 @@ impl Object for Context {
             self.tainted.store(true, Ordering::Relaxed);
         }
         if let Some(value) = self.memo.lookup(key) {
+            super::audit::read_in(self, &value);
             return Some(value);
         }
         let Some((value, keep)) = self.read(key) else {
@@ -415,6 +416,7 @@ impl Object for Context {
         if keep {
             self.memo.store(key, &value);
         }
+        super::audit::read_in(self, &value);
         Some(value)
     }
 

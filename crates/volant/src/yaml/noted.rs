@@ -10,7 +10,7 @@ use super::{Origins, is_vault};
 /// `text`, the file `source`: a failure to read the value points to its tag, as PyYAML marks it.
 ///
 /// A plain value that holds a template is recorded too, under its key, for a failure inside that
-/// template to be placed at it.
+/// template to be placed at it, and so is a `when`, which a task of a block inherits.
 pub(crate) fn note_value_origins(docs: &[Yaml<'_>], origins: &Origins, source: &str, text: &str) {
     let path: std::sync::Arc<str> = shown_path(source).into();
     let rows = std::cell::LazyCell::new(|| text.lines().collect::<Vec<_>>());
@@ -64,7 +64,7 @@ pub(crate) fn note_value_origins(docs: &[Yaml<'_>], origins: &Origins, source: &
             Yaml::Mapping(map) => {
                 for (key, value) in map {
                     if let (Some(key), Yaml::Value(Scalar::String(text))) = (key.as_str(), value)
-                        && (text.contains("{{") || text.contains("{%"))
+                        && (key == "when" || text.contains("{{") || text.contains("{%"))
                         && let Some((line, col)) = origins.of_value(value)
                     {
                         let origin = crate::playbook::Origin {

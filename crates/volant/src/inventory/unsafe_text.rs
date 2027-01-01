@@ -24,13 +24,15 @@ pub(super) fn mark_unsafe(value: &mut Value, computed: &HashSet<String>) {
     }
 }
 
-/// A value as `ansible-inventory` prints it: a `!vault` value as `{"__ansible_vault": text}`, and
-/// under `--list` a string whose tags do not trust it as `{"__ansible_unsafe": text}`.
+/// A value as `ansible-inventory` prints it: a `!vault` value as `{"__ansible_vault": text}`, a
+/// date as its ISO text, and under `--list` a string whose tags do not trust it as `{"__ansible_unsafe": text}`.
 pub(super) fn show_unsafe(value: &Value, tree: Option<&TagTree>, listing: bool) -> Value {
     match value {
         Value::String(text) => {
             if let Some(cipher) = crate::yaml::vault_text(text) {
                 crate::value::json!({ "__ansible_vault": cipher })
+            } else if let Some(iso) = crate::yaml::date_text(text) {
+                Value::from(iso)
             } else if listing && tree.is_some_and(|t| !crate::tags::is_trusted(t.own())) {
                 crate::value::json!({ "__ansible_unsafe": text.as_str() })
             } else {

@@ -19,8 +19,10 @@ pub(crate) struct IncludeRequest {
     pub target: IncludeTarget,
     /// What the `included:` line names: the absolute path of the file, or the role's name.
     pub what: String,
-    /// The variables the statement hands to everything it brings in: its own `vars:`, the loop
-    /// variable of the item that asked for it and `ansible_loop_var` beside it.
+    /// The statement's arguments but the name of what it brings in, as they rendered for the host.
+    pub args: Map<String, Value>,
+    /// The variables the statement hands to everything it brings in: its own `vars:` as written,
+    /// the loop variable of the item that asked for it and `ansible_loop_var` beside it.
     pub vars: IncludeParams,
     /// The item's display label, which the `included:` line carries as `=> (item=...)`.
     pub label: Option<String>,
@@ -30,38 +32,18 @@ pub(crate) struct IncludeRequest {
 }
 
 impl IncludeRequest {
-    /// What two hosts have to agree on to be named on one `included:` line.
+    /// What two hosts have to agree on to be named on one `included:` line and to run one copy of
+    /// what the statement brings in.
     ///
-    /// Measured on ansible-core 2.19.12: two hosts including the same file share a line
-    /// (`included: /abs/inc-a.yml for h1, h2`), two hosts whose rendered name differs get one
-    /// line each, and a loop gets one line per item with its own `=> (item=)`. The variables are
-    /// part of it because two hosts handing the same file different values are two different
-    /// expansions, whatever the line would read.
+    /// Measured on ansible-core 2.22.1, `IncludedFile.__eq__`: the file or the role, the other
+    /// arguments as they rendered, and what the loop bound. The statement's `vars:` are in here as
+    /// written, so a value that renders to another one for each host keeps the hosts together.
     pub fn key(&self) -> String {
-        self.key_with(&self.vars, self.role_id.clone())
-    }
-
-    /// What two hosts agree on when they ran the same item of the same statement, whatever its
-    /// `vars:` rendered to for each: the reference includes the role once for the two of them, so
-    /// the play holds its handlers once.
-    pub fn written_key(&self) -> String {
-        let role = match &self.target {
-            IncludeTarget::Role(entry) => Some(role_identity(entry, &Map::new())),
-            IncludeTarget::File(_) => None,
-        };
-        self.key_with(&self.vars.for_handlers(), role)
-    }
-
-    fn key_with(&self, vars: &IncludeParams, role: Option<String>) -> String {
         crate::value::json!({
             "what": &self.what,
-            "vars": sorted(&vars.values),
+            "args": sorted(&self.args),
+            "vars": sorted(&self.vars.values),
             "label": &self.label,
-            "role": role,
-            "flags": match &self.target {
-                IncludeTarget::Role(entry) => [entry.public, entry.unique, entry.validate],
-                IncludeTarget::File(_) => [false; 3],
-            },
         })
         .to_string()
     }
@@ -230,12 +212,8 @@ pub(crate) fn expand_include(
 /// Lays what an `include_role` hands down under the `vars:` of the handlers its role's own imports
 /// brought in: see [`Handler::nested`].
 fn lay_under_nested(handlers: &mut [Handler], params: &IncludeParams) {
-    if handlers.is_empty() {
-        return;
-    }
-    let handed = params.for_handlers().values;
     for handler in handlers {
-        let own = std::mem::replace(&mut handler.task.vars, handed.clone());
+        let own = std::mem::replace(&mut handler.task.vars, params.values.clone());
         extend(&mut handler.task.vars, &own);
     }
 }
@@ -280,9 +258,9 @@ pub(crate) fn include_role_entry(args: &Map<String, Value>) -> anyhow::Result<Ro
 /// What makes two `include_role` statements one role instance, for the host that ran the first
 /// when the second says `allow_duplicates: false`.
 ///
-/// Measured on ansible-core 2.19.12: the role, the files it was read from, the `vars:` of the
-/// statement and what its loop bound. The same item twice is one instance, two items are two, and
-/// so are one item under two names of the loop variable.
+/// Measured on ansible-core 2.22.1: the role, the files it was read from, the `vars:` of the
+/// statement as written and what its loop bound. The same item twice is one instance, two items
+/// are two, and so are one item under two names of the loop variable.
 pub(crate) fn role_identity(entry: &RoleEntry, vars: &Map<String, Value>) -> String {
     // The format of an `import_role` the play compiled, so an include that says
     // `allow_duplicates: false` is not run again for a host that ran that import: measured on

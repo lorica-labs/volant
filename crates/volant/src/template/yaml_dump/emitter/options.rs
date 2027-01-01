@@ -37,6 +37,12 @@ pub(in crate::template::yaml_dump) fn dump(
             "to_yaml does not write bytes yet",
         ));
     }
+    if let Some(time) = crate::template::clock::time_in(value) {
+        return Err(Error::new(
+            ErrorKind::InvalidOperation,
+            format!("('cannot represent an object', {time})"),
+        ));
+    }
     let indent = kwargs
         .get::<Option<usize>>("indent")?
         .or(indent)
@@ -114,6 +120,12 @@ fn tag_of(v: &Value) -> Option<&'static str> {
         _ if crate::template::bigint::is_big(v) => "int",
         ValueKind::Number => "float",
         ValueKind::String => "str",
+        _ if v
+            .downcast_object_ref::<crate::template::clock::DateTime>()
+            .is_some() =>
+        {
+            "timestamp"
+        }
         _ => return None,
     })
 }

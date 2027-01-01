@@ -1,5 +1,5 @@
 ---
-sourceHash: dcaf714664d1
+sourceHash: 2d9dddb835f2
 title: 块与 handler
 description: 失败如何在块中传递，rescue 和 always 做什么，以及 handler 何时运行。
 ---
@@ -86,7 +86,7 @@ handlers:
 
 handler 按定义的顺序运行，而不是按被通知的顺序：先是 `roles:` 列表的 handler，然后是 play 自己的，接着是每个 `import_role` 的，最后是每个 `include_role` 运行之后带来的，与 Ansible 一致。
 
-task 只有在报告 `changed` 时才会通知。对于循环，由整体结果决定，所以只要有一个 item 发生了变化就够了。刷新运行之后，通知会被清除，所以除非再次有东西通知它，handler 不会在下一次刷新时再运行。
+task 只有在报告 `changed` 时才会通知。对于循环，由整体结果决定，所以只要有一个 item 发生了变化就够了。刷新运行之后，通知会被清除，所以除非再次有东西通知它，handler 不会在下一次刷新时再运行。如果一个 handler 被排在它后面的 handler 通知，或者通知了自己，它在这次刷新中已经轮过，会在下一次刷新时运行。
 
 `handlers:` 列表中可以写 `import_tasks`，无论在 play 中还是在 role 中。它指定的文件里的 handler 会带着它的关键字取代它的位置，可以按名称和 `listen` 通知。文件先在写这条语句的文件旁边查找。在 role 中，接着依次在 role 的 `tasks/`、role 自身的目录和 playbook 的 `handlers/` 中查找。最后才是 playbook 的目录。
 
@@ -102,7 +102,7 @@ play 的 `handlers:` 列表中的 handler，会像 task 一样、也像 role 中
 
 ### handler 失败时
 
-失败的 handler 像任何其他失败的 task 一样移除主机，并且让同一次刷新中排在它后面的 handler 停止。写在块内部的刷新属于该块，所以在那里失败的 handler 会被该块的 `rescue` 捕获。
+失败的 handler 像任何其他失败的 task 一样移除主机，并且让同一次刷新中排在它后面的 handler 停止。写在块内部的刷新属于该块，所以在那里失败的 handler 会被该块的 `rescue` 捕获。被它停止的 handler 保持已通知状态，并在下一次刷新时运行。
 
 ### force_handlers
 

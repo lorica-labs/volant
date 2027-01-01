@@ -435,6 +435,30 @@ fn a_dynamic_read_through_a_definition_is_a_boundary() {
     assert_eq!(boundaries(&c), [true]);
 }
 
+/// The `vars:` of an include render in the tasks it brings in, so one that reads another host makes
+/// a task naming it a boundary.
+#[test]
+fn a_read_through_the_vars_of_an_include_is_a_boundary() {
+    let mut include = task("include_tasks");
+    let peer = json!("{{ hostvars['h2'].x }}");
+    include.vars.insert("peer".into(), peer, None);
+    let mut c = marked(vec![task("debug")]);
+    let statement = Step {
+        kind: StepKind::Include(crate::compile::IncludeKind::Tasks),
+        ..step(include)
+    };
+    let tasks = [
+        task("debug"),
+        task("debug"),
+        with_arg("debug", "msg", "{{ peer }}"),
+    ];
+    let steps = [statement].into_iter().chain(tasks.map(step));
+    c.steps = steps.map(Arc::new).collect();
+    let none = Definitions::default();
+    mark_boundaries(&mut c, &none, Path::new("."), &mut Marks::default());
+    assert_eq!(boundaries(&c)[2..], [false, true]);
+}
+
 /// A fact still holding a template makes every step a boundary; one a host returned does not.
 #[test]
 fn a_fact_still_holding_a_template_makes_every_step_a_boundary() {

@@ -1,0 +1,3 @@
+- block:
+    - include_role: {name: shown}
+  vars: {b: block}

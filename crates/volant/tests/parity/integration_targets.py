@@ -58,7 +58,8 @@ UNMET = {
     "hidden": "runs only as a dependency of other targets",
 }
 # Targets of a deliberate difference, listed in the compatibility page's known gaps.
-DIFFERENT = ("ansiballz_debugging", "stacktrace_dump")
+DIFFERENT = ("ansiballz_debugging", "module-serialization-profiles",
+             "old_style_vars_plugins", "stacktrace_dump")
 # Targets that need another image than the default one: they do nothing on its Ubuntu, or need a
 # program it does not have (`rsync` for `apt`, `ip` for `gathering_facts`, `file` for `stat`).
 IMAGES = {"apt": "ubuntu", "gathering_facts": "ubuntu", "stat": "ubuntu", "dnf": "fedora",

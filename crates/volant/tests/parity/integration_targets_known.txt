@@ -16,9 +16,7 @@ filter_core  #2105
 handlers  #2128
 inventory  #2121
 inventory_toml  #2107
-module-serialization-profiles  #2113
 module_utils  #2115
-old_style_vars_plugins  #2122
 pause  #2112
 service  #2116
 step  #2097

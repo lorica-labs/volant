@@ -129,6 +129,9 @@ fn unreadable(err: &anyhow::Error, text: &str, source: &str) -> anyhow::Error {
 fn type_name(value: &Value) -> &'static str {
     match value {
         Value::String(text) if yaml::vault_text(text).is_some() => "EncryptedString",
+        Value::String(text) if yaml::date_text(text).is_some_and(|iso| iso.contains('T')) => {
+            "datetime"
+        }
         Value::String(text) if yaml::date_text(text).is_some() => "date",
         Value::String(text) if yaml::binary_text(text).is_some() => "bytes",
         _ => crate::template::type_name(value),

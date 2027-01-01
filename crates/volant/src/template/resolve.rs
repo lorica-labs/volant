@@ -133,7 +133,7 @@ impl Templar {
                     continue;
                 }
                 let (rendered, fresh, any, slot) =
-                    self.render_var(value, tree, &ctx, &tainted, (&pass, &nested));
+                    self.render_var((name, value), tree, &ctx, &tainted, (&pass, &nested));
                 let fresh = if any {
                     Some(crate::tags::from_host(fresh))
                 } else {
@@ -175,7 +175,7 @@ impl Templar {
     /// host sent.
     fn render_var(
         &self,
-        value: &Value,
+        (name, value): (&str, &Value),
         tree: &TagTree,
         ctx: &minijinja::Value,
         tainted: &Tainted,
@@ -203,10 +203,14 @@ impl Templar {
             return as_written();
         }
         let mut any = false;
-        let ((rendered, fresh), lazy) = super::context::passing_lazy(ctx, || {
-            self.render_value_lenient(value, Some(tree), ctx, tainted, &mut any)
+        let (((rendered, fresh), lazy), deprecated) = super::audit::ahead(|| {
+            super::context::passing_lazy(ctx, || {
+                self.render_value_lenient(value, Some(tree), ctx, tainted, &mut any)
+            })
         });
-        if lazy.is_some() {
+        // One that reads a deprecated value is left to the template that reads it, for the read to
+        // be told then. The engine reads its own variables as values.
+        if lazy.is_some() || (deprecated && !name.starts_with("ansible_")) {
             return as_written();
         }
         // A render that failed leaves the value as written: it runs again next time, where its

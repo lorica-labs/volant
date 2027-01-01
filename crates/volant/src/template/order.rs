@@ -11,7 +11,7 @@ use minijinja::value::{Tuple, ValueKind};
 use minijinja::{Environment, Error, ErrorKind, Value};
 
 use super::bigint;
-use super::clock::DateTime;
+use super::clock::{DateTime, Kind, same_awareness};
 use super::pymethods::type_of;
 
 /// The operators routed here: the operator, the global its instruction is compiled to call, and
@@ -89,8 +89,16 @@ pub(crate) fn order(a: &Value, b: &Value, op: &str) -> Result<Option<Ordering>, 
     }
     match (a.kind(), b.kind()) {
         (ValueKind::String, ValueKind::String) => Ok(Some(a.as_str().cmp(&b.as_str()))),
-        // Two `datetime` values, which order themselves.
-        _ if is_datetime(a) && is_datetime(b) => Ok(a.partial_cmp(b)),
+        // Two values of Python's `datetime` module, which order themselves; a `time` orders only
+        // against a `time`.
+        _ if let (Some(x), Some(y)) = (moment(a), moment(b))
+            && (x.kind() == Kind::Time) == (y.kind() == Kind::Time) =>
+        {
+            if x.kind() == y.kind() {
+                same_awareness(x, y, "compare")?;
+            }
+            Ok(a.partial_cmp(b))
+        }
         // Python compares the first items that differ, then the lengths; a tuple orders against
         // a tuple only, and a list against a list.
         (ValueKind::Seq, ValueKind::Seq) if a.is_tuple() == b.is_tuple() => {
@@ -113,8 +121,8 @@ pub(crate) fn order(a: &Value, b: &Value, op: &str) -> Result<Option<Ordering>, 
     }
 }
 
-fn is_datetime(value: &Value) -> bool {
-    value.downcast_object_ref::<DateTime>().is_some()
+fn moment(value: &Value) -> Option<&DateTime> {
+    value.downcast_object_ref::<DateTime>()
 }
 
 /// The items of a list or a tuple.

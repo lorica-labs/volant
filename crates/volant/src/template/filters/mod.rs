@@ -43,7 +43,8 @@ pub fn register(
             .map(super::pymethods::bytes::Bytes::value)
             .map_err(|e| invalid(format!("Failed to convert base64 data: {e}")))
     });
-    // What a YAML timestamp loads as: its ISO text, read back as a `date` or a `datetime`.
+    // What a YAML timestamp loads as: its ISO text, read back as the value
+    // it stands for.
     env.add_filter("volant_date", |text: String| {
         super::clock::from_iso(&text).ok_or_else(|| invalid(format!("not a date: {text}")))
     });
@@ -228,7 +229,9 @@ pub fn register(
         } else if super::context::is_vault(&v) {
             "VaultExceptionMarker"
         } else if let Some(at) = v.downcast_object_ref::<super::clock::DateTime>() {
-            if at.is_date() { "date" } else { "datetime" }
+            at.type_name()
+        } else if v.downcast_object_ref::<super::clock::Zone>().is_some() {
+            "timezone"
         } else if v.downcast_object_ref::<super::clock::TimeDelta>().is_some() {
             "timedelta"
         } else if v.is_tuple() {
@@ -405,6 +408,10 @@ fn string(state: &State, value: Value) -> Result<Value, Error> {
             .and_then(|json| crate::vault::unread(&json))
     {
         return Err(super::bridged::raise(failed));
+    }
+    // A list or mapping of dates is Python's `repr` of it.
+    if let Some(text) = super::clock::container_repr(&value) {
+        return Ok(Value::from(text));
     }
     minijinja::filters::string(state, &value)
 }

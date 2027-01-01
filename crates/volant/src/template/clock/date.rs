@@ -1,26 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Dates that come from outside `now()`: a YAML timestamp, a date a Python filter returns, and
 //! `template_run_date`. Each travels as the ISO text Python's `isoformat` writes, inside the
-//! loader's wrapper (`crate::yaml::date_data`), and a read turns it back into a `date` or a naive
-//! `datetime`.
+//! loader's wrapper (`crate::yaml::date_data`), and a read turns it back into a `date`, a
+//! `datetime` or a `time`.
 
 use minijinja::Value;
 
-use super::{DateTime, Timespec, days_from_civil};
+use super::{DateTime, Kind, Timespec, Zone, days_from_civil};
 
 impl DateTime {
     /// `2020-01-02` as a `date`, `2020-01-02T03:04:05` and `2020-01-02T03:04:05.000006` as a
-    /// naive `datetime`. `None` for anything else, a time zone included.
-    fn from_iso(text: &str) -> Option<Self> {
+    /// `datetime`, aware when an offset such as `+01:00` follows, and `03:04:05` as a `time`.
+    /// `None` for anything else.
+    pub(super) fn from_iso(text: &str) -> Option<Self> {
         if !text
             .bytes()
-            .all(|b| b.is_ascii_digit() || b"-T:.".contains(&b))
+            .all(|b| b.is_ascii_digit() || b"+-T:.".contains(&b))
         {
             return None;
         }
-        let (day, time) = match text.split_once('T') {
-            Some((day, time)) => (day, Some(time)),
-            None => (text, None),
+        let (day, time, kind) = match text.split_once('T') {
+            Some((day, time)) => (day, Some(time), Kind::DateTime),
+            None if text.contains(':') => ("1900-01-01", Some(text), Kind::Time),
+            None => (text, None, Kind::Date),
         };
         let mut parts = day.splitn(3, '-');
         let year: i64 = parts.next()?.parse().ok()?;
@@ -46,9 +48,14 @@ impl DateTime {
             minute: 0,
             second: 0,
             microsecond: 0,
-            date: time.is_none(),
+            kind,
+            zone: None,
         };
         if let Some(time) = time {
+            let (time, zone) = time.split_at(time.find(['+', '-']).unwrap_or(time.len()));
+            if !zone.is_empty() {
+                at.zone = Some(Zone::from_iso(zone)?);
+            }
             let (clock, fraction) = time.split_once('.').unwrap_or((time, "0"));
             let mut fields = clock.splitn(3, ':').map(str::parse::<u32>);
             at.hour = fields.next()?.ok().filter(|h| *h < 24)?;

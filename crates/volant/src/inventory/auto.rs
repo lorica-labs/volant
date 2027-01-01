@@ -56,7 +56,13 @@ impl InventoryPlugin for Auto {
             None if name.contains('.') || cx.helper().inventory_plugin_exists(name) => {
                 let answer = cx
                     .helper()
-                    .inventory(name, path, false, &cx.config.extra_vars)
+                    .inventory(
+                        name,
+                        path,
+                        false,
+                        &cx.config.extra_vars,
+                        &super::earlier::earlier(into),
+                    )
                     .map_err(|e| failed(e.to_string()))?;
                 super::collection::read(&answer, source, into, cx)
             }

@@ -425,6 +425,11 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
         stats.tally(&host, outcome, result.changed());
     }
     let shown = crate::secrets::mask_result(&result);
+    let origin = task_origin.as_ref();
+    let taken = out.include_line(&host, outcome, &shown, censored, error.as_deref(), origin);
+    if shown.0.contains_key(crate::render::OWN_KEY) {
+        return;
+    }
     out.result_heard(
         &host,
         outcome,
@@ -434,12 +439,9 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
         label.is_some(),
     );
     // `minimal` and `oneline` print every result the task hands over, a loop's aggregate too.
-    let line = show || (label.is_none() && out.shows_every_result());
-    if line {
-        out.show_include(&host);
-    }
+    let line = !taken && (show || (label.is_none() && out.shows_every_result()));
     // A failure with no line of its own can still have its block.
-    if let Some(error) = &error {
+    if let Some(error) = error.as_deref().filter(|_| !taken) {
         out.error(error);
     }
     if line {
@@ -450,7 +452,7 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
                 Outcome::Failed | Outcome::Rescued | Outcome::Ignored
             )
         {
-            out.failure_path(task_origin.as_ref());
+            out.failure_path(origin);
         }
         out.result(
             &host,
@@ -461,11 +463,9 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
             censored,
             delegate.as_deref(),
         );
-    } else {
+    } else if outcome == Outcome::Ignored {
         // A loop's aggregate prints no line of its own, but says the failure it swallowed.
-        if outcome == Outcome::Ignored {
-            out.ignoring();
-        }
+        out.ignoring();
     }
     out.hear_outcome(&host, outcome, &result, label.as_deref(), censored);
 }

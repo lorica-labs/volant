@@ -1,5 +1,5 @@
 ---
-sourceHash: ae44937894c1
+sourceHash: 9d5ec5d75fe4
 title: Rollen, Includes und Imports
 description: Wo Volant nach Rollen sucht, wie Abhängigkeiten, Argument-Specs und Rollenvariablen funktionieren und wie Imports und Includes andere Dateien in ein Play holen.
 ---
@@ -116,7 +116,7 @@ Die übrigen Keywords, die ansible-core 2.22 am Eintrag akzeptiert, etwa `ignore
 
 Von dem, was die Anweisung selbst sagt, gelangen nur ihre `vars:` in die eingebundene Datei. Diese Variablen treten auf der Ebene der Rollenparameter in die [Rangfolge](/de/docs/variables/precedence/) ein, über den Facts und unter `--extra-vars`, und sie sammeln sich über verschachtelte Includes an. Sie gehen so hinunter, wie sie geschrieben sind, und jeder eingebundene Task rendert sie bei seiner Ausführung für seinen eigenen Host, wie in Ansible. Hosts, die dieselbe Datei oder Rolle für dasselbe Schleifenelement einbinden, führen deren Tasks gemeinsam aus, auch wenn ein Wert von Host zu Host verschieden ist. Die eigenen `tags` der Anweisung enden an der Anweisung, und ihr `when` wird nur für die Anweisung ausgewertet.
 
-Was die Schichten um die Anweisung herum sagen, erreicht dagegen die eingebundenen Tasks: das Play, der Rolleneintrag, der die Datei eingebracht hat, und die Blöcke darum. Ihre `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` und `vars` gelten für jeden eingebundenen Task, und der eigene Wert eines Tasks schlägt einen geerbten. Das ist die Regel von ansible-core 2.22, die ein dynamisch geladenes Elternelement überspringt und das Großelternelement fragt. Ein geerbtes `check_mode: true` wird in der eingebundenen Datei abgelehnt statt verworfen.
+Was die Schichten um die Anweisung herum sagen, erreicht dagegen die eingebundenen Tasks: das Play, der Rolleneintrag, der die Datei eingebracht hat, und die Blöcke darum. Ihre `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` und `vars` gelten für jeden eingebundenen Task, und der eigene Wert eines Tasks schlägt einen geerbten. Ihre `vars` bleiben unter den Facts, anders als die der Anweisung selbst. Das ist die Regel von ansible-core 2.22, die ein dynamisch geladenes Elternelement überspringt und das Großelternelement fragt. Ein geerbtes `check_mode: true` wird in der eingebundenen Datei abgelehnt statt verworfen.
 
 Ein eingebundener Task landet in dem Block und Abschnitt, in dem die Anweisung geschrieben wurde, sodass ein fehlschlagendes Include im Rumpf eines Blocks vom `rescue` dieses Blocks aufgefangen wird.
 

@@ -25,6 +25,7 @@ mod facts;
 mod fetch_dest;
 mod galaxy_golden;
 mod galaxy_ignore_certs;
+mod galaxy_role_requirements;
 mod host_named_paths;
 mod inventory_cli;
 mod inventory_golden;

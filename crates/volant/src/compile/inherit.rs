@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Keyword inheritance down a block.
 
+use std::sync::Arc;
+
 use crate::playbook::PlayTask;
 use crate::roles::{OwnVars, RoleEntry, RoleVars};
 use crate::tags::Tagged;
@@ -56,6 +58,16 @@ impl Around {
             keywords.collections = Some(collections.to_vec());
         }
     }
+}
+
+/// What the layers around an include statement say, see [`super::model::Origin::inherited`], for
+/// one whose own `vars:` are `own`.
+pub(super) fn outside(around: &PlayTask, own: &Tagged) -> Arc<PlayTask> {
+    let mut outside = around.clone();
+    for name in own.keys() {
+        outside.vars.remove(name);
+    }
+    Arc::new(outside)
 }
 
 impl Builder<'_> {

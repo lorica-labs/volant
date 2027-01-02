@@ -63,7 +63,8 @@ pub(in crate::executor) async fn run_local(
         summarise_exception(&mut result);
         result
     } else {
-        super::noted::noting(|| local_result(task, item, step, templar, store, verbosity))
+        let run = || local_result(task, item, step, templar, store, verbosity);
+        super::typed::answered(task, || super::noted::noting(run))
     };
     // The other actions get their `exception` from `settle_failure` once `failed_when` has
     // spoken, as the reference's `maybe_raise_on_result` adds it to the final result. Measured on

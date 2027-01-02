@@ -54,8 +54,14 @@ impl Templar {
     /// Each value that comes out carries the tags of what it rendered to, so a result is rendered
     /// no further, and one built from what a managed host sent carries that as well: a task's own
     /// `vars:` are resolved here and read nowhere else, so its arguments learn it from these tags.
+    ///
+    /// A variable that renders to a date stays one, as a date a variable file writes does.
     pub fn resolve_vars<'a>(&self, vars: impl Into<Vars<'a>>) -> Tagged {
         let vars = vars.into();
+        super::keeping_dates(|| self.resolve_all(vars))
+    }
+
+    fn resolve_all(&self, vars: Vars<'_>) -> Tagged {
         let mut tags = vars.tags.cloned().unwrap_or_default();
         let holds = |map: &Map<String, Value>, tags: &TagMap| {
             tags.iter().any(|(name, tree)| {

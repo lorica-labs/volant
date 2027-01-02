@@ -14,6 +14,7 @@ mod callback;
 mod dump;
 mod error;
 mod excerpt;
+mod include;
 mod json_doc;
 mod junit;
 mod lines;
@@ -40,6 +41,7 @@ pub use error::{
 };
 pub(crate) use error::{censor, source_context, warn_once};
 pub(crate) use excerpt::{redact_message, redact_source, redacted_context, says_redacted};
+pub(crate) use include::{ITEMS_KEY, OWN_KEY, TOLD_KEY, every_result_shown};
 pub use junit::Junit;
 pub(crate) use lines::{print_verbose, verbose_to_stderr};
 pub(crate) use names::{marked, placed as placed_warning, warning as name_warning};
@@ -88,10 +90,8 @@ pub struct Renderer {
     /// The action of the one task `volant adhoc` runs, when the output is the `minimal`
     /// callback's rather than the default one's.
     minimal: Option<String>,
-    /// What the `minimal` callback prints for an ad hoc `include_tasks` or `include_role` in
-    /// place of `included:`: the statement's own result, once per host, and the hosts shown it.
-    minimal_include: Option<crate::value::Map<String, crate::value::Value>>,
-    include_shown: std::collections::HashSet<String>,
+    /// The files and roles an include could not load, see [`Renderer::show_unloaded`].
+    unloaded: Vec<include::Unloaded>,
     format: ResultFormat,
     /// The `json` callback's document, when it is the stdout callback.
     json: Option<Box<json_doc::JsonDoc>>,
@@ -181,8 +181,7 @@ impl Renderer {
             diffs: None,
             path_on_failure: false,
             minimal: None,
-            minimal_include: None,
-            include_shown: std::collections::HashSet::new(),
+            unloaded: Vec::new(),
             format: ResultFormat::default(),
             json: None,
             aggregates: Vec::new(),
@@ -225,8 +224,7 @@ impl Renderer {
             diffs: None,
             path_on_failure: false,
             minimal: None,
-            minimal_include: None,
-            include_shown: std::collections::HashSet::new(),
+            unloaded: Vec::new(),
             format: ResultFormat::default(),
             json: None,
             aggregates: Vec::new(),
@@ -250,12 +248,8 @@ impl Renderer {
     /// `ANSIBLE_STDOUT_CALLBACK` says: no banner, no recap, one result line per host. `action` is
     /// the module of the run's one task, which picks the command form or the JSON form of a line.
     pub fn set_minimal(&mut self, action: &str) {
+        self.show_every_result();
         self.minimal = Some(action.to_string());
-    }
-
-    /// The result an ad hoc include shows under the `minimal` callback, see `included`.
-    pub fn set_minimal_include(&mut self, result: crate::value::Map<String, crate::value::Value>) {
-        self.minimal_include = Some(result);
     }
 
     /// Prints the results as the `oneline` callback does, and the `tree` callback's files into
@@ -362,9 +356,6 @@ impl Renderer {
     pub fn included(&mut self, what: &str, hosts: &[String], label: Option<&str>) {
         self.hear_included(what, hosts, label);
         if self.minimal.is_some() {
-            for host in hosts {
-                self.show_include(host);
-            }
             return;
         }
         // The banner comes with the statement's own `ok`, which shows nothing else.
@@ -375,24 +366,6 @@ impl Renderer {
         let item = label.map(|l| format!(" => (item={l})")).unwrap_or_default();
         let line = format!("included: {what} for {}{item}", hosts.join(", "));
         let _ = writeln!(self.out, "{}", self.paint(INCLUDED, &line));
-    }
-
-    /// The ad hoc include's own result, before the first line of `host`. Measured on ansible-core
-    /// 2.22.1: `ansible h1 -m include_role -a name=r` prints `h1 | SUCCESS => {"changed": false}`
-    /// first, and still does in front of the `FAILED!` of a role nobody has.
-    pub fn show_include(&mut self, host: &str) {
-        let Some(result) = self.minimal_include.clone() else {
-            return;
-        };
-        if self.include_shown.insert(host.to_string()) {
-            let shown = if self.oneline {
-                self.oneline_dump(result, false)
-            } else {
-                self.minimal_dump(result)
-            };
-            let line = format!("{host} | SUCCESS => {shown}");
-            let _ = writeln!(self.out, "{}", self.paint(OK, &line));
-        }
     }
 
     /// What the reference prints, once from the task and once from the play, when a batch fails

@@ -85,16 +85,50 @@ thread_local! {
     static KEEP: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Whether a loop's list is rendering, which keeps a `date` or a `datetime` as one too.
-pub(crate) fn is_keeping() -> bool {
-    KEEP.get()
-}
-
 /// Runs `render` with bytes kept as such in what it hands back, see [`kept`].
 pub(crate) fn keeping<T>(render: impl FnOnce() -> T) -> T {
     let before = KEEP.replace(true);
     let out = render();
     KEEP.set(before);
+    out
+}
+
+thread_local! {
+    /// Set while the values of a `set_fact` or a `debug` render, see [`keeping_dates`].
+    static KEEP_DATES: Cell<bool> = const { Cell::new(false) };
+    /// Set while the result of such a render is written out, see [`handing_back`].
+    static HANDING_BACK: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `render` with each `date`, `datetime` and `time` kept as the wrapper it loads as, where
+/// bytes are read as their text.
+pub(crate) fn keeping_dates<T>(render: impl FnOnce() -> T) -> T {
+    let before = KEEP_DATES.replace(true);
+    let out = render();
+    KEEP_DATES.set(before);
+    out
+}
+
+/// Runs `write`, which turns the result of a template into data. Only there does
+/// [`keeping_dates`] hold: a filter that writes text on the way, as `to_json` does, reads a date
+/// as its ISO text.
+pub(super) fn handing_back<T>(write: impl FnOnce() -> T) -> T {
+    let before = HANDING_BACK.replace(KEEP_DATES.get());
+    let out = write();
+    HANDING_BACK.set(before);
+    out
+}
+
+/// Whether a date is to stay one in what is written out now.
+pub(crate) fn keeps_dates() -> bool {
+    KEEP.get() || HANDING_BACK.get()
+}
+
+/// Runs `render`, a template a value being written out reads, as no part of that writing.
+pub(crate) fn apart<T>(render: impl FnOnce() -> T) -> T {
+    let before = HANDING_BACK.replace(false);
+    let out = render();
+    HANDING_BACK.set(before);
     out
 }
 

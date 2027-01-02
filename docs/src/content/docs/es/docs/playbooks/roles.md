@@ -1,5 +1,5 @@
 ---
-sourceHash: ae44937894c1
+sourceHash: 9d5ec5d75fe4
 title: Roles, includes e imports
 description: Dónde busca Volant los roles, cómo funcionan las dependencias, las especificaciones de argumentos y las variables de un rol, y cómo los imports y los includes traen otros archivos a un play.
 ---
@@ -116,7 +116,7 @@ Las demás palabras clave que ansible-core 2.22 acepta en la entrada, como `igno
 
 De lo que dice la propia sentencia, solo sus `vars:` viajan al archivo incluido. Esas variables entran en el nivel de los parámetros de rol del [orden de precedencia](/es/docs/variables/precedence/), por encima de los facts y por debajo de `--extra-vars`, y se acumulan a través de includes anidados. Bajan tal como están escritas, y cada tarea incluida las renderiza para su propio host cuando se ejecuta, como en Ansible. Los hosts que incluyen el mismo archivo o rol para el mismo elemento del bucle ejecutan sus tareas juntos, aunque un valor cambie de un host a otro. Los `tags` de la propia sentencia se quedan en la sentencia, y su `when` se evalúa solo para ella.
 
-Lo que dicen las capas que rodean la sentencia sí llega a las tareas incluidas: el play, la entrada del rol que trajo el archivo y los bloques que lo envuelven. Sus `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` y `vars` se aplican a todas las tareas incluidas, y el valor propio de una tarea gana al heredado. Es la regla de ansible-core 2.22, que se salta un padre cargado dinámicamente y pregunta al abuelo. Un `check_mode: true` heredado se rechaza en el archivo incluido en lugar de descartarse.
+Lo que dicen las capas que rodean la sentencia sí llega a las tareas incluidas: el play, la entrada del rol que trajo el archivo y los bloques que lo envuelven. Sus `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` y `vars` se aplican a todas las tareas incluidas, y el valor propio de una tarea gana al heredado. Sus `vars` quedan por debajo de los facts, a diferencia de las de la propia sentencia. Es la regla de ansible-core 2.22, que se salta un padre cargado dinámicamente y pregunta al abuelo. Un `check_mode: true` heredado se rechaza en el archivo incluido en lugar de descartarse.
 
 Una tarea incluida cae en el bloque y la sección donde se escribió la sentencia, así que un include que falla dentro del cuerpo de un bloque lo captura el `rescue` de ese bloque.
 

@@ -55,7 +55,7 @@ impl Renderer {
         if callback == StdoutCallback::Default {
             return;
         }
-        self.minimal.get_or_insert_with(String::new);
+        self.show_every_result();
         self.oneline = callback == StdoutCallback::Oneline;
         if callback == StdoutCallback::Tree {
             self.silence();

@@ -31,6 +31,7 @@ mod register;
 pub(super) mod replayed;
 mod retry;
 mod transfer;
+mod typed;
 
 pub(super) use argspec::refusal;
 pub(super) use async_job::{AgentLook, Polled, SHOWN, announce_retry, poll_job, polls, shown};
@@ -78,6 +79,7 @@ pub(crate) use retry::RAISED_KEY;
 pub(super) use retry::{
     Attempt, ItemRetry, RetryLine, item_by_item, judge_attempt, local_timed_out, retry_plans,
 };
+pub(super) use typed::restore as restore_dates;
 
 #[cfg(test)]
 pub(super) mod test_support;

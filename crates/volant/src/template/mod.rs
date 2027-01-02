@@ -17,7 +17,9 @@ mod file;
 mod file_vars;
 mod filters;
 pub(crate) mod typed_keys;
-pub(crate) use bigint::{json_non_finite, json_text, to_template as json_to_template};
+pub(crate) use bigint::{
+    dates_as_text, json_non_finite, json_text, to_template as json_to_template,
+};
 pub(crate) use clock::{date_repr, local_now, local_now_zoned, time_in, utc_now};
 pub(crate) use file_vars::{file_vars, node_name};
 pub(crate) use filters::python_json;
@@ -41,7 +43,9 @@ mod sayings;
 pub(crate) use markup::{MARKUP_STORED, take as take_markup, take_keys as take_markup_keys};
 mod pymethods;
 mod reads;
-pub(crate) use pymethods::bytes::{keeping as keeping_bytes, kept_repr, kept_text, unstored};
+pub(crate) use pymethods::bytes::{
+    keeping as keeping_bytes, keeping_dates, kept_repr, kept_text, unstored,
+};
 mod register;
 mod render_map;
 mod resolve;

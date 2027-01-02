@@ -133,9 +133,9 @@ pub(crate) struct Origin {
     pub depth: u32,
     /// For an include statement, the keywords the layers around it gave it - the play, the
     /// blocks it sits in, the role entries and imports above it - without the ones it carries
-    /// itself, nor a variable its own `vars:` give. What it brings in is compiled under these: the reference's included blocks skip
-    /// the statement and inherit from its parent (`Block._get_parent_attribute`, "defer to the
-    /// grandparent"). `None` for every other step.
+    /// itself, nor a variable its own `vars:` give. What it brings in is compiled under these: the
+    /// reference's included blocks skip the statement and inherit from its parent
+    /// (`Block._get_parent_attribute`, "defer to the grandparent"). `None` for every other step.
     pub inherited: Option<Arc<PlayTask>>,
 }
 
@@ -160,6 +160,12 @@ impl Origin {
             .into_iter()
             .chain(self.parent_roles.iter().map(PathBuf::as_path))
             .chain([self.file_dir.as_path()])
+    }
+
+    /// Whether the layers around an include statement give `name`, and not its own `vars:`.
+    pub fn gives_around(&self, name: &str) -> bool {
+        let around = self.inherited.as_ref();
+        around.is_some_and(|layers| layers.vars.contains_key(name))
     }
 }
 

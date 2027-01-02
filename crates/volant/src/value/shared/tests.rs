@@ -148,3 +148,13 @@ fn round_trips_every_recorded_document() {
     }
     assert!(checked > 100, "only {checked} documents found");
 }
+
+/// A set finds a value it holds whatever the order of its mappings' keys, as `==` does.
+#[test]
+fn equal_values_hash_alike() {
+    let mut held = std::collections::HashSet::new();
+    assert!(held.insert(json!({"a": 1, "b": [{"c": "x", "d": null}]})));
+    assert!(!held.insert(json!({"b": [{"d": null, "c": "x"}], "a": 1})));
+    assert!(held.insert(json!({"a": "1", "b": [{"c": "x", "d": null}]})));
+    assert!(held.insert(json!([1, 2])) && held.insert(json!([2, 1])));
+}

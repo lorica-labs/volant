@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::value::{Map, Value};
+use indexmap::IndexSet;
 
 use super::decide::{ANY, MOST_PASSES, OTHER_MODULES_KEYS};
 
@@ -20,8 +21,9 @@ pub(super) struct Scan {
     pub(super) keys: BTreeSet<String>,
     /// The first construct found that can read any fact, with where it was found.
     pub(super) all: Option<String>,
-    /// Every value each variable is given anywhere the scan reads.
-    pub(super) defs: BTreeMap<String, Vec<Value>>,
+    /// Every value each variable is given anywhere the scan reads, in the order met. A variable of
+    /// an inventory can have one value per host, so a value already held is found by its hash.
+    pub(super) defs: BTreeMap<String, IndexSet<Value>>,
     /// Whether some variable is named by a template (`set_fact` with a templated key), so that
     /// no variable's values are all known.
     pub(super) defs_unknown: bool,
@@ -111,9 +113,7 @@ impl Scan {
             return;
         }
         let values = self.defs.entry(name.to_string()).or_default();
-        if !values.contains(value) {
-            values.push(value.clone());
-        }
+        values.insert(value.clone());
     }
 
     pub(super) fn define_all(&mut self, value: &Value) {
@@ -160,11 +160,11 @@ impl Scan {
     pub(super) fn settle(&mut self) {
         let pending = std::mem::take(&mut self.pending);
         for _ in 0..MOST_PASSES {
-            let before = self.defs.clone();
+            let before = self.values_held();
             for p in &pending {
                 let _ = self.resolve(p);
             }
-            if self.defs == before {
+            if self.values_held() == before {
                 for p in &pending {
                     if let Err(why) = self.resolve(p) {
                         self.dynamic(&why, &p.place);
@@ -174,6 +174,12 @@ impl Scan {
             }
         }
         self.dynamic("variables defined by the files they name", "the run");
+    }
+
+    /// How many values the definitions hold: none is ever taken out, so the same count is the
+    /// same definitions.
+    fn values_held(&self) -> usize {
+        self.defs.values().map(IndexSet::len).sum()
     }
 }
 

@@ -1,0 +1,4 @@
+- name: show
+  debug: msg="a={{ a | default('') }} b={{ b | default('') }}"
+  changed_when: true
+  notify: say

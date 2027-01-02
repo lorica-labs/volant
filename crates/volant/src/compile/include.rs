@@ -209,8 +209,7 @@ pub(crate) fn expand_include(
 }
 
 /// Lays what an `include_role` hands down under the `vars:` of the handlers its role's own imports
-/// brought in: see [`Handler::nested`]. What a block or an include around the statement says is not
-/// for them.
+/// brought in: see [`Handler::nested`]. What an include around the statement says is not for them.
 fn lay_under_nested(
     handlers: &mut [Handler],
     params: &IncludeParams,
@@ -222,12 +221,11 @@ fn lay_under_nested(
     }
     let holds =
         |vars: Option<&crate::tags::Tagged>, name: &str| vars.is_some_and(|v| v.contains_key(name));
-    let blocks = parent.origin.inherited.as_ref().map(|i| &i.vars);
     let outer = parent.include_params.as_ref().map(|p| &p.values);
     let mut handed = params.values.clone();
     handed.retain(|name, _| {
-        let further = holds(outer, name) && !parent.task.vars.contains_key(name);
-        holds(role.map(|r| &r.params), name) || !holds(blocks, name) && !further
+        let own = parent.task.vars.contains_key(name) && !parent.origin.gives_around(name);
+        own || !holds(outer, name) || holds(role.map(|r| &r.params), name)
     });
     for handler in handlers {
         let own = std::mem::replace(&mut handler.task.vars, handed.clone());

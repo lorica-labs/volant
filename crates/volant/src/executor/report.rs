@@ -454,6 +454,7 @@ pub(super) fn without_error(r: &TaskResult) -> TaskResult {
 pub(super) fn strip_error(r: &mut TaskResult) {
     r.0.shift_remove(ERROR_KEY);
     super::run::register_noted(r);
+    super::run::restore_dates(r);
     // A module's result is registered with `ansible_parsed` and shown without it: ansible-core
     // 2.22 exports the key everywhere but to the callbacks.
     if let Some(parsed) = r.0.shift_remove(crate::executor::run::PARSED_KEY) {

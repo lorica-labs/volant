@@ -406,7 +406,7 @@ pub(in crate::executor) fn record_local_facts(
     }
     let mut written = BTreeSet::new();
     for (item, (_, result)) in items.iter().zip(results) {
-        let Some(facts) = result.0.get("ansible_facts").and_then(Value::as_object) else {
+        let Some(facts) = super::typed::facts(result) else {
             continue;
         };
         let data = if set_fact {

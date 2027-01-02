@@ -254,7 +254,7 @@ impl Templar {
         // context, and a tainted field must not make the next field data too.
         tainted.store(false, Ordering::Relaxed);
         begin(ctx);
-        self.render_once(text, ctx)
+        super::pymethods::bytes::apart(|| self.render_once(text, ctx))
     }
 
     /// Templates every string inside a value. Mapping keys are left alone.

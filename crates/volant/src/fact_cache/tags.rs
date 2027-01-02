@@ -11,6 +11,9 @@ use crate::tags::{Children, TagSet, TagSetId, TagTree};
 /// tags `tree` gives it, and the type the tagging wrapper reads it back by. Booleans, `null` and
 /// floats are not taggable there.
 pub fn tag(value: &Value, tree: Option<&TagTree>) -> Value {
+    if let Some(date) = value.as_str().and_then(crate::yaml::date_text) {
+        return dated(&date, tree);
+    }
     let (kind, inner) = match value {
         Value::String(_) => ("_AnsibleTaggedStr", value.clone()),
         Value::Number(n) if !n.is_f64() => ("_AnsibleTaggedInt", value.clone()),
@@ -38,6 +41,40 @@ pub fn tag(value: &Value, tree: Option<&TagTree>) -> Value {
     };
     let tags = tree.map_or_else(Vec::new, |t| wire(t.own()));
     json!({"value": inner, "tags": tags, "__ansible_type": kind})
+}
+
+/// What ansible-core writes a `date`, a `datetime` and a `time` as, by the type it reads them back
+/// with: the class of the value, and that of the same value with tags.
+const DATES: [(&str, &str); 3] = [
+    ("AnsibleSerializableDate", "_AnsibleTaggedDate"),
+    ("AnsibleSerializableDateTime", "_AnsibleTaggedDateTime"),
+    ("AnsibleSerializableTime", "_AnsibleTaggedTime"),
+];
+
+/// The cached form of the date `iso` stands for. Only a value with a clock has a `fold`.
+fn dated(iso: &str, tree: Option<&TagTree>) -> Value {
+    let (plain, tagged) = DATES[match (iso.contains('T'), iso.contains(':')) {
+        (true, _) => 1,
+        (false, true) => 2,
+        (false, false) => 0,
+    }];
+    let mut inner = Map::new();
+    inner.insert("iso8601".into(), iso.into());
+    if iso.contains(':') {
+        inner.insert("fold".into(), json!(0));
+    }
+    inner.insert("__ansible_type".into(), plain.into());
+    let tags = tree.map_or_else(Vec::new, |t| wire(t.own()));
+    json!({"value": Value::from(inner), "tags": tags, "__ansible_type": tagged})
+}
+
+/// The wrapper of the date a cached value holds.
+fn read_date(value: &Value) -> Option<Value> {
+    let kind = value.get("__ansible_type")?.as_str()?;
+    let iso = value.get("iso8601")?.as_str()?;
+    let known = DATES.iter().any(|(plain, _)| *plain == kind);
+    let digits = |b: u8| b.is_ascii_digit() || b"+-T:.".contains(&b);
+    (known && iso.bytes().all(digits)).then(|| crate::yaml::date_data(iso).into())
 }
 
 /// The tags of a set as the cache writes them, `Origin` first.
@@ -96,6 +133,7 @@ pub fn split(value: Value) -> (Value, Option<TagTree>) {
         }
         other => (TagSetId::NONE, other),
     };
+    let value = read_date(&value).unwrap_or(value);
     match value {
         Value::Object(map) => {
             let mut kids = Vec::new();

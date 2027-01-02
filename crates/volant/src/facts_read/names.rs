@@ -213,15 +213,18 @@ impl Scan {
         Some(out.into_iter().map(|prefix| prefix + rest).collect())
     }
 
-    /// What one `{{ }}` of a file name renders to: what `e` renders to, and the literal of a
-    /// trailing `default` filter.
+    /// What one `{{ }}` of a file name renders to: what `e` renders to, and what the argument of a
+    /// trailing `default` filter stands for, a literal or a variable
+    /// (`{{ item.template | default(nginx_vhost_template) }}`, geerlingguy.nginx).
     pub(super) fn segment(&self, e: &str, task: &PlayTask, depth: usize) -> Option<Vec<String>> {
-        let (e, default) = match strip_default(e) {
-            Some((head, d)) => (head, Some(literal(d)?)),
-            None => (e, None),
+        let Some((head, default)) = strip_default(e) else {
+            return self.rendered(e, task, depth, false);
         };
-        let mut out = self.rendered(e, task, depth, default.is_some())?;
-        out.extend(default.map(str::to_string));
+        let mut out = self.rendered(head, task, depth, true)?;
+        match literal(default) {
+            Some(text) => out.push(text.to_string()),
+            None => out.extend(self.rendered(default, task, depth, false)?),
+        }
         Some(out)
     }
 

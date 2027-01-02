@@ -16,7 +16,7 @@ use crate::value::{Map, Value};
 
 use crate::bridge::{Bridge, BridgeError, PluginKind};
 use crate::compile::{Compiled, Handler, Step};
-use crate::playbook::PlayTask;
+use crate::playbook::{PlayTask, TaskOrBlock};
 use crate::roles::RoleSearch;
 
 /// `x` for `x`, `ansible.builtin.x` and `ansible.legacy.x`: the three names one key answers to.
@@ -129,6 +129,51 @@ pub(crate) fn scope(tasks: &mut [PlayTask], inherited: Option<&[String]>, search
         }
         resolve(task, search);
     }
+}
+
+/// Every task of a list, blocks and all three of their sections included, with the `collections`
+/// of the nearest block that lists some, or of `outer`. A block's own keywords (`when`, `vars`,
+/// `environment`, ...) come first, as a task that names no module: what they read is read before
+/// any task of the block runs.
+///
+/// An `include_tasks` keeps the list around it whatever its own says: measured on ansible-core
+/// 2.22.1, the file it brings in does not search the statement's.
+pub(crate) fn flatten(items: &[TaskOrBlock], outer: Option<&Vec<String>>, out: &mut Vec<PlayTask>) {
+    for item in items {
+        match item {
+            TaskOrBlock::Task(task) => {
+                let mut task = task.clone();
+                if task.collections.is_none() || includes_tasks(&task) {
+                    task.collections = outer.cloned();
+                }
+                out.push(task);
+            }
+            TaskOrBlock::Block(b) => {
+                out.push(b.keywords.clone());
+                let outer = b.keywords.collections.as_ref().or(outer);
+                for section in [&b.body, &b.rescue, &b.always] {
+                    flatten(section, outer, out);
+                }
+            }
+        }
+    }
+}
+
+/// The collections the file or the role that `step` names is searched with: for an
+/// `include_tasks`, what the layers around the statement list and not its own list.
+pub(crate) fn searched_by<'a>(step: &'a Step, play: &'a PlayTask) -> Option<&'a [String]> {
+    let around = step.origin.inherited.as_deref().unwrap_or(play);
+    let searched = if includes_tasks(&step.task) {
+        around
+    } else {
+        &step.task
+    };
+    searched.collections.as_deref()
+}
+
+/// Whether `task` is an `include_tasks`.
+fn includes_tasks(task: &PlayTask) -> bool {
+    volant_protocol::modules::include_module(&task.module) == Some(true)
 }
 
 /// [`resolve`] over every step and handler of a compiled play.

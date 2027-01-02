@@ -422,6 +422,8 @@ pub(super) fn conditional_sentence(err: &TemplateError) -> String {
         // Python's error in a condition is worded as one in an expression, measured on
         // ansible-core 2.22.1 for `changed_when: 1 / 0`.
         format!("Error rendering expression: {python}")
+    } else if err.0.starts_with(crate::vault::UNDECRYPTABLE) {
+        format!("Error rendering expression: {}", err.0)
     } else {
         format!("Error while evaluating conditional: {}", err.0)
     }
@@ -447,7 +449,9 @@ pub(super) fn expression_failed(link: &str, cause: Value) -> (String, Vec<Value>
     if let Value::Object(map) = &mut merged {
         std::sync::Arc::make_mut(map).insert("msg".into(), brief.clone().into());
     }
-    (brief, vec![merged])
+    let mut links = vec![merged];
+    crate::executor::prepare::undecryptable::behind(&mut links);
+    (brief, links)
 }
 
 /// The help the reference prints under the error of a condition, if any.

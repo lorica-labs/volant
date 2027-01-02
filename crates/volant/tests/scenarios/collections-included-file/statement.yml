@@ -1,0 +1,5 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - collections: [my.col]
+      include_tasks: plain.yml

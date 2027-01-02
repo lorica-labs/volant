@@ -94,7 +94,8 @@ impl<'a> Settings<'a> {
             .unwrap_or(60)
     }
 
-    fn ignore_certs(&self) -> bool {
+    /// `GALAXY_IGNORE_CERTS`: certificate checks off for the servers and the git clones.
+    pub fn ignore_certs(&self) -> bool {
         self.get("ANSIBLE_GALAXY_IGNORE", "galaxy", "ignore_certs")
             .and_then(|v| crate::config::switch(&v))
             .unwrap_or(false)

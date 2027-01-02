@@ -13,8 +13,8 @@ use crate::roles::{RoleEntry, RoleKind, RoleSearch, RoleVars};
 use crate::stats::Refusal;
 
 use super::compiled::{FLUSH_HANDLERS, beside_or_in_role, meta_action};
-use super::flatten::{import_options, import_role_entry};
-use super::include::{include_options, include_role_options};
+use super::flatten::{at_task, import_role_entry, unknown_options};
+use super::include::{include_options, include_role_options, role_files_are_strings};
 use super::inherit::Around;
 use super::model::{
     BlockSpan, Handler, IncludeKind, IncludeParams, Origin, Section, Step, StepKind,
@@ -270,12 +270,13 @@ impl Builder<'_> {
             // dropped while the play is already half applied.
             false => match short_name(&task.module) {
                 "include_tasks" => {
-                    include_options("include_tasks", &task.args)?;
-                    no_file_named(&task)?;
+                    include_options(&task).map_err(|err| at_task(&task, err))?;
                     StepKind::Include(IncludeKind::Tasks)
                 }
                 "include_role" => {
-                    include_role_options(&task.args)?;
+                    include_role_options(&task.module, &task.args)
+                        .map_err(|err| at_task(&task, err))?;
+                    role_files_are_strings(&task.args)?;
                     StepKind::Include(IncludeKind::Role)
                 }
                 _ => StepKind::Task,
@@ -388,7 +389,8 @@ impl Builder<'_> {
                 "You cannot use loops on 'import_tasks' statements. You should use 'include_tasks' instead."
             );
         }
-        import_options(task, "import_tasks", &task.args, &["file", "_raw_params"])?;
+        unknown_options(&task.module, &task.args, &["file", "_raw_params"])
+            .map_err(|err| at_task(task, err))?;
         let name = task
             .args
             .get("file")
@@ -469,29 +471,5 @@ impl Builder<'_> {
         self.blocks[id].rescue = rescue..always;
         self.blocks[id].always = always..end;
         Ok(())
-    }
-}
-
-/// Refuses an `include_tasks` that names no file, as the reference's loader does: measured on
-/// ansible-core 2.19.12, `No file specified for ansible.builtin.include_tasks` at the task, and
-/// in a file a dynamic include brings in, the run ends at exit 4.
-fn no_file_named(task: &PlayTask) -> anyhow::Result<()> {
-    let named = ["file", "_raw_params"]
-        .iter()
-        .any(|key| task.args.get(*key).is_some_and(Value::is_string));
-    match (&task.origin, named) {
-        (_, true) => Ok(()),
-        (Some(origin), false) => {
-            let located = crate::playbook::Located {
-                help: None,
-                message: format!("No file specified for {}", task.module),
-                origin: origin.clone(),
-            };
-            Err(anyhow::Error::new(crate::playbook::TaskFileRefused(
-                located.text(),
-                true,
-            )))
-        }
-        (None, false) => bail!("No file specified for {}", task.module),
     }
 }

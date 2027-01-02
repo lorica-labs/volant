@@ -26,6 +26,15 @@ fn result_tree(ctx: &minijinja::Value, tree: Option<&TagTree>) -> Option<TagTree
     with_origin(take_result(ctx), origin)
 }
 
+/// Whether `map` holds a trusted template a pass can render: one outside `left`.
+fn holds(map: &Map<String, Value>, tags: &TagMap, left: &HashSet<String>) -> bool {
+    tags.iter().any(|(name, tree)| {
+        map.get(name)
+            .is_some_and(|v| holds_trusted_template(v, Some(tree)))
+            && !left.contains(name)
+    })
+}
+
 impl Templar {
     /// What a template reads a variable as when the variable holds a template: a string renders
     /// like any other, and a failure comes back to the reader. A list or mapping renders string
@@ -64,13 +73,6 @@ impl Templar {
 
     fn resolve_all(&self, vars: Vars<'_>) -> Tagged {
         let mut tags = vars.tags.cloned().unwrap_or_default();
-        let holds = |map: &Map<String, Value>, tags: &TagMap, left: &HashSet<String>| {
-            tags.iter().any(|(name, tree)| {
-                map.get(name)
-                    .is_some_and(|v| holds_trusted_template(v, Some(tree)))
-                    && !left.contains(name)
-            })
-        };
         // Most maps hold no template at all: walking them once is far cheaper than the two
         // clones a pass costs.
         if !holds(vars.map, &tags, &HashSet::new()) {

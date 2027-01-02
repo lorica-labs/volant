@@ -2,6 +2,7 @@
 //! Resolving the variables that hold templates: the whole map ahead of a task, and one variable
 //! when a template reads it.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -63,15 +64,16 @@ impl Templar {
 
     fn resolve_all(&self, vars: Vars<'_>) -> Tagged {
         let mut tags = vars.tags.cloned().unwrap_or_default();
-        let holds = |map: &Map<String, Value>, tags: &TagMap| {
+        let holds = |map: &Map<String, Value>, tags: &TagMap, left: &HashSet<String>| {
             tags.iter().any(|(name, tree)| {
                 map.get(name)
                     .is_some_and(|v| holds_trusted_template(v, Some(tree)))
+                    && !left.contains(name)
             })
         };
         // Most maps hold no template at all: walking them once is far cheaper than the two
         // clones a pass costs.
-        if !holds(vars.map, &tags) {
+        if !holds(vars.map, &tags, &HashSet::new()) {
             return match vars.arc {
                 Some(values) => Tagged::shared(Arc::clone(values), tags),
                 None => Tagged::with_shared_tags(vars.map.clone(), tags),
@@ -113,8 +115,10 @@ impl Templar {
         // into shares: converting a large rendered value at every read of every task cost more
         // than the render.
         let mut kept = std::collections::HashMap::<String, memo::Slot>::new();
+        // The variables that read a connection name: no pass over this map can render them.
+        let mut left = HashSet::<String>::new();
         for _ in 0..5 {
-            if !holds(&current, &tags) {
+            if !holds(&current, &tags, &left) {
                 break;
             }
             // One context for the whole pass: every value of the map renders against the same
@@ -136,11 +140,15 @@ impl Templar {
                 let Some(value) = current.get(name) else {
                     continue;
                 };
-                if !holds_trusted_template(value, Some(tree)) {
+                if left.contains(name) || !holds_trusted_template(value, Some(tree)) {
                     continue;
                 }
                 let (rendered, fresh, any, slot) =
                     self.render_var((name, value), tree, &ctx, &tainted, (&pass, &nested));
+                if nested.reach.get().leaves(name) {
+                    left.insert(name.clone());
+                    continue;
+                }
                 let fresh = if any {
                     Some(crate::tags::from_host(fresh))
                 } else {
@@ -218,6 +226,7 @@ impl Templar {
                 })
             })
         });
+        nested.reach.set(reach);
         // One that reads a deprecated value is left to the template that reads it, for the read to
         // be told then. The engine reads its own variables as values.
         if lazy.is_some() || (deprecated && !name.starts_with("ansible_")) || reach.leaves(name) {

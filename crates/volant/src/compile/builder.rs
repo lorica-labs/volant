@@ -15,7 +15,7 @@ use crate::stats::Refusal;
 use super::compiled::{FLUSH_HANDLERS, beside_or_in_role, meta_action};
 use super::flatten::{at_task, import_role_entry, unknown_options};
 use super::include::{include_options, include_role_options, role_files_are_strings};
-use super::inherit::Around;
+use super::inherit::{Around, outside};
 use super::model::{
     BlockSpan, Handler, IncludeKind, IncludeParams, Origin, Section, Step, StepKind,
 };
@@ -284,11 +284,7 @@ impl Builder<'_> {
         };
         let mut origin = self.origin();
         if matches!(kind, StepKind::Include(_)) {
-            let mut outside = around.all.clone();
-            for name in own.keys() {
-                outside.vars.remove(name);
-            }
-            Arc::make_mut(&mut origin).inherited = Some(Arc::new(outside));
+            Arc::make_mut(&mut origin).inherited = Some(outside(&around.all, own));
         }
         self.push(Step {
             kind,

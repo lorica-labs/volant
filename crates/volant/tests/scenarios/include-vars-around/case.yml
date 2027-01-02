@@ -1,0 +1,7 @@
+# What a block, an import or a role entry around an include says stays under the facts and under an
+# include further out, and the `vars:` of the include itself do not. A role that
+# `allow_duplicates: false` leaves out still brings its handlers in.
+runs:
+  - args: [-i, inv.ini, facts.yml]
+  - args: [-i, inv.ini, includes.yml]
+  - args: [-i, inv.ini, repeated.yml]

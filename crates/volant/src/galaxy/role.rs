@@ -30,6 +30,8 @@ pub struct Options {
     pub no_deps: bool,
     pub ignore_errors: bool,
     pub keep_scm_meta: bool,
+    /// The git clone takes any certificate.
+    pub ignore_certs: bool,
     pub verbose: u8,
 }
 

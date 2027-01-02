@@ -10,6 +10,7 @@ use crate::playbook::{HandlerTask, PlayTask};
 use crate::stats::Refusal;
 
 use super::builder::{Builder, DEPTH, RECURSION};
+use super::inherit::outside;
 use super::model::Handler;
 
 impl Builder<'_> {
@@ -29,6 +30,12 @@ impl Builder<'_> {
             if short_name(&handler.task.module) != "import_tasks" {
                 let mut origin = (*self.origin()).clone();
                 origin.file_dir = dir.to_path_buf();
+                if matches!(
+                    short_name(&handler.task.module),
+                    "include_tasks" | "include_role"
+                ) {
+                    origin.inherited = Some(outside(kw, &handler.task.vars));
+                }
                 self.own_handlers.push(Handler {
                     task,
                     listen: handler.listen.clone(),

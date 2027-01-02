@@ -1,5 +1,5 @@
 ---
-sourceHash: ae44937894c1
+sourceHash: 9d5ec5d75fe4
 title: Rôles, includes et imports
 description: Où Volant cherche les rôles, comment fonctionnent les dépendances, les spécifications d'arguments et les variables de rôle, et comment les imports et les includes amènent d'autres fichiers dans un play.
 ---
@@ -116,7 +116,7 @@ Les autres mots-clés qu'ansible-core 2.22 accepte sur l'entrée, comme `ignore_
 
 De ce que dit l'instruction elle-même, seules ses `vars:` passent dans le fichier inclus. Ces variables entrent au niveau des paramètres de rôle de l'[ordre de priorité](/fr/docs/variables/precedence/), au-dessus des facts et sous `--extra-vars`, et elles s'accumulent à travers les includes imbriqués. Elles descendent telles qu'elles sont écrites, et chaque tâche incluse les rend pour son propre hôte quand elle s'exécute, comme dans Ansible. Les hôtes qui incluent le même fichier ou le même rôle pour le même élément de boucle exécutent ses tâches ensemble, même quand une valeur diffère d'un hôte à l'autre. Les `tags` de l'instruction elle-même s'arrêtent à l'instruction, et son `when` est évalué pour l'instruction seule.
 
-Ce que disent les couches autour de l'instruction atteint bien les tâches incluses : le play, l'entrée de rôle qui a amené le fichier, et les blocs autour. Leurs `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` et `vars` s'appliquent à chaque tâche incluse, et la valeur propre à une tâche l'emporte sur une valeur héritée. C'est la règle d'ansible-core 2.22, qui saute un parent chargé dynamiquement et interroge le grand-parent. Un `check_mode: true` hérité est refusé dans le fichier inclus au lieu d'être abandonné.
+Ce que disent les couches autour de l'instruction atteint bien les tâches incluses : le play, l'entrée de rôle qui a amené le fichier, et les blocs autour. Leurs `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` et `vars` s'appliquent à chaque tâche incluse, et la valeur propre à une tâche l'emporte sur une valeur héritée. Leurs `vars` restent sous les facts, contrairement à celles de l'instruction elle-même. C'est la règle d'ansible-core 2.22, qui saute un parent chargé dynamiquement et interroge le grand-parent. Un `check_mode: true` hérité est refusé dans le fichier inclus au lieu d'être abandonné.
 
 Une tâche incluse atterrit dans le bloc et la section où l'instruction a été écrite : un include en échec dans le corps d'un bloc est donc rattrapé par le `rescue` de ce bloc.
 

@@ -166,7 +166,13 @@ pub(super) fn arrivals(
                 }
                 graft(expanded, recover, recovery);
             }
-            _ => {}
+            // Every host has the role behind it. The role is in the play all the same, and its
+            // handlers are the last ones, measured on ansible-core 2.22.1.
+            _ => {
+                expanded.steps.clear();
+                expanded.blocks.clear();
+                graft(expanded, Vec::new(), None);
+            }
         }
     }
     Arrivals {

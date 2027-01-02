@@ -37,8 +37,13 @@ pub(super) fn include_request(
     // the statement gave it does descend, and travels in its origin.
     let mut vars = step.include_params.as_deref().cloned().unwrap_or_default();
     // As written: every task below renders them for its own host, see [`IncludeParams`].
+    // Those of the blocks, imports and role entries around the statement stay under the facts,
+    // measured on 2.22.1.
     let mut own = Map::new();
     for (key, value) in &task.vars {
+        if step.origin.gives_around(key) {
+            continue;
+        }
         own.insert(key.clone(), value.clone());
         let tree = task.vars.tree(key).cloned();
         vars.values.insert(key.clone(), value.clone(), tree);

@@ -1,0 +1,9 @@
+- hosts: h1
+  gather_facts: false
+  tasks:
+    - block:
+        - include_role: {name: shown}
+      vars: {a: first}
+    - block:
+        - include_role: {name: shown, allow_duplicates: false}
+      vars: {a: second}

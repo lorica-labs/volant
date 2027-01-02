@@ -1,5 +1,5 @@
 ---
-sourceHash: 7545e16dc706
+sourceHash: c0b9c87cd759
 title: Mon playbook va-t-il s'exécuter ?
 description: Vérifiez en quelques secondes un projet Ansible existant par rapport à cette version, sans toucher à un hôte.
 ---
@@ -122,6 +122,8 @@ Ces cas diffèrent d'`ansible-playbook` sans message avant l'exécution, ou avec
 | Lire une valeur qu'un résultat marque comme dépréciée | ansible-core 2.22.1 affiche un avertissement de dépréciation là où une tâche en lit une, et l'enregistre dans le résultat de cette tâche. Deux sortes de valeurs sont marquées : le `skipped_reason` d'un `debug` que sa `verbosity` saute ou d'une boucle sur une liste vide, et ce qu'un module renvoie avec `deprecate_value`. Volant n'affiche rien pour `skipped_reason`. Pour la valeur d'un module, il affiche le même avertissement au même emplacement, sauf quand le plugin d'ansible-core rend un fichier : une tâche `template` avec `--check` ou `--diff`. Les valeurs sont les mêmes dans les deux. Lisez `msg` pour un `debug` sauté et `skip_reason` pour une boucle vide : aucun des deux n'est déprécié. |
 | SIGUSR1 | Volontaire. ansible-core 2.22 écrit les piles de ses threads Python dans `~/.ansible/debug/ansible-<pid>.debug` et continue. Le contrôleur et l'agent de Volant ne sont pas en Python : ils n'écrivent aucun fichier de débogage, le signal ne change rien et l'exécution continue. |
 | `_ansible_ansiballz_pydevd_config` | Volontaire. Ignoré. ansible-core réserve ce réglage à son propre usage : il attache un débogueur au wrapper des modules. Volant exécute les modules Python avec son propre lanceur, et ses modules natifs sans Python. |
+| `_ANSIBLE_MODULE_METADATA` | Voulu. Ignoré. Avec ce réglage, ansible-core lit une chaîne `METADATA` dans un module Python et utilise le profil de sérialisation qu'elle nomme : un module `modern` reçoit et renvoie alors les dates et les heures avec leur type. ansible-core dit ce réglage expérimental et réservé à un usage interne. Volant utilise toujours le profil legacy, où ce sont des chaînes. |
+| `ANSIBLE_DEBUG` et le plugin `host_group_vars` | Voulu. Volant lit lui-même `group_vars` et `host_vars`, sa sortie de débogage n'a donc pas la ligne `Loading VarsModule 'host_group_vars'`. Les variables sont lues tout de même. |
 | Un gros résultat enregistré, comme un `find` sur des milliers de fichiers | Un peu plus de mémoire sur le contrôleur. Volant garde une copie du résultat, et une tâche qui le lit en construit une seconde pour le moteur de templates, là où Python lit l'objet lui-même. Mesuré : un `find` de 6 000 fichiers monte à 88 Mo, y compris quand une tâche suivante le lit par `hostvars`, contre 79 Mo pour ansible-core 2.22.1. |
 
 [Templating](/fr/docs/variables/templating/) liste les filtres et les arguments qui échouent. La [page de parité](/fr/docs/reference/parity/) marque un filtre `partial` quand l'un de ses arguments échoue.

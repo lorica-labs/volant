@@ -1,0 +1,10 @@
+# A variable whose template reads a connection name (`ansible_user`, `ansible_timeout`,
+# `ansible_password`) has the value the task connects with in an argument and a keyword, and the
+# value the action reads in `debug: var`, a template file, an action plugin and a loop's label,
+# wherever the variable is written. The connection password never reaches the action through it.
+needs: [ansible-core]
+env: {ANSIBLE_PYTHON_INTERPRETER: auto_silent}
+runs:
+  - args: [-i, inv.yml, play.yml]
+  - args: [-i, inv.yml, --connection-password-file, password, -u, cliuser, -T, "33", --private-key, /nokey, play.yml]
+  - args: [-i, inv.yml, -e, ansible_password=extraword, -e, ansible_user=extra, play.yml]

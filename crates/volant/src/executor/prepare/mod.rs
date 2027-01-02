@@ -62,6 +62,7 @@ use item::notify_for;
 pub(in crate::executor) use loops::extended;
 pub(in crate::executor) use loops::undefined_causes;
 use loops::{LoopOptions, loop_list, loop_options, named_undefined, with_lookup_items};
+pub(crate) use play_context::is_connection_name;
 
 #[expect(
     clippy::too_many_arguments,

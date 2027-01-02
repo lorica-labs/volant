@@ -1,0 +1,1 @@
+in_role: "{{ ansible_user | default('none') }} {{ ansible_ssh_user | default('none') }} {{ ansible_timeout | default('none') }} {{ ansible_private_key_file | default('none') }} {{ ansible_password | default('no password') }}"

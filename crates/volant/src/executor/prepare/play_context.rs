@@ -54,6 +54,11 @@ type Chosen = (
     bool,
 );
 
+/// Whether `name` is one [`update_vars`] may add.
+pub(crate) fn is_connection_name(name: &str) -> bool {
+    SETTINGS.iter().any(|(_, names)| names.contains(&name))
+}
+
 /// What the run says for the settings a task's variables leave out.
 pub(super) struct Fallbacks<'a> {
     pub defaults: &'a ConnectionDefaults,
@@ -157,7 +162,7 @@ fn shell_of(name: &str) -> Option<&'static str> {
     }
 }
 
-fn for_action(vars: &HostVars) -> HostVars {
+pub(super) fn for_action(vars: &HostVars) -> HostVars {
     let mut vars = vars.clone();
     let Some(Value::Array(added)) = vars.get(crate::template::TEMPLATES_ONLY).cloned() else {
         return vars;

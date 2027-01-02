@@ -1,0 +1,136 @@
+- hosts: h
+  gather_facts: false
+  vars:
+    in_play: "{{ ansible_user | default('none') }} {{ ansible_ssh_user | default('none') }} {{ ansible_timeout | default('none') }} {{ ansible_private_key_file | default('none') }} {{ ansible_password | default('no password') }}"
+    nested: "<{{ in_play }}>"
+    held:
+      k: ["{{ in_play }}"]
+    ansible_note: "{{ ansible_password }}"
+    after: "{{ seen.msg | default('first') }} {{ in_play }}"
+    grown: "{{ count | default(0) }} {{ in_play }}"
+  vars_files: [files.yml]
+  roles: [r]
+  tasks:
+    - name: Arguments
+      debug:
+        msg:
+          - "{{ in_play }}"
+          - "{{ nested }}"
+          - "{{ held }}"
+          - "{{ in_file }}"
+          - "{{ in_host }}"
+          - "{{ in_group }}"
+          - "{{ lookup('vars', 'in_play') }}"
+          - "{{ lookup('template', 'names.j2') }}"
+          - "{{ hostvars[inventory_hostname].in_host }}"
+    - name: Variables
+      debug:
+        var: "{{ item }}"
+      loop: [in_play, nested, held, in_file, in_host, in_group]
+    - name: A template file
+      template:
+        src: names.j2
+        dest: "{{ playbook_dir }}/out"
+      changed_when: false
+    - name: What it wrote
+      debug:
+        msg: "{{ lookup('file', 'out').splitlines() }}"
+    - name: An action plugin
+      names_seen:
+        given: "{{ nested }}"
+      register: plugin
+    - name: What it read
+      debug:
+        msg: ["{{ plugin.msg }}", "{{ plugin.given }}"]
+    - name: A condition
+      debug:
+        msg: ran
+      when: in_play is search('cliuser cliuser')
+    - name: A hidden result
+      debug:
+        msg: "{{ in_play }}"
+      no_log: "{{ nested is search('cliuser') }}"
+    - name: A condition on the result
+      debug:
+        msg: "{{ in_play }}"
+      changed_when: in_play is not search('no password')
+    - name: A loop over it
+      debug:
+        msg: "{{ item }} then {{ in_play }}"
+      loop: ["{{ in_play }}", 2]
+      loop_control:
+        label: "{{ nested }} {{ ansible_ssh_user | default('none') }}"
+    - name: An item that reads the one before
+      debug:
+        msg: "{{ after }}"
+      loop: [1, 2]
+      register: seen
+      loop_control:
+        label: "{{ nested }}"
+    - name: The variable once an item read the one before
+      assert:
+        that: in_play == given and ansible_note is undefined
+        fail_msg: "{{ in_play }}"
+        quiet: true
+      vars:
+        given: "{{ ansible_user | default('none') }} none {{ ansible_timeout }} {{ ansible_private_key_file | default('none') }} no password"
+      loop: [1, 2]
+      register: checked
+      when: checked is undefined or not checked.failed
+      ignore_errors: true
+    - name: A fact that grows
+      set_fact:
+        count: "{{ count | default(0) | int + 1 }}"
+        made: "{{ grown }}"
+      loop: [1, 2]
+    - name: The fact
+      debug:
+        msg: "{{ made }}"
+    - name: The fact as a variable
+      debug:
+        var: made
+    - name: Variables of the task
+      debug:
+        msg: "{{ in_task }}"
+      vars:
+        in_task: "{{ ansible_user | default('none') }} {{ ansible_ssh_user | default('none') }} {{ ansible_timeout | default('none') }} {{ ansible_private_key_file | default('none') }} {{ ansible_password | default('no password') }}"
+    - name: A variable of the task
+      debug:
+        var: in_task
+      vars:
+        in_task: "{{ ansible_user | default('none') }} {{ ansible_ssh_user | default('none') }} {{ ansible_timeout | default('none') }} {{ ansible_private_key_file | default('none') }} {{ ansible_password | default('no password') }}"
+    - name: Variables of the block
+      vars:
+        in_block: "{{ ansible_user | default('none') }} {{ ansible_ssh_user | default('none') }} {{ ansible_timeout | default('none') }} {{ ansible_private_key_file | default('none') }} {{ ansible_password | default('no password') }}"
+      block:
+        - name: As an argument
+          debug:
+            msg: "{{ in_block }}"
+        - name: As a variable
+          debug:
+            var: in_block
+    - name: A delegated task
+      debug:
+        msg: "{{ in_play }}"
+      delegate_to: d
+    - name: A variable of a delegated task
+      debug:
+        var: in_play
+      delegate_to: d
+    - name: The user of the task
+      debug:
+        msg: "{{ in_play }}"
+      remote_user: taskuser
+
+- hosts: h
+  gather_facts: false
+  remote_user: playuser
+  vars:
+    in_play: "{{ ansible_user | default('none') }} {{ ansible_ssh_user | default('none') }} {{ ansible_timeout | default('none') }} {{ ansible_private_key_file | default('none') }} {{ ansible_password | default('no password') }}"
+  tasks:
+    - name: The user of the play
+      debug:
+        msg: "{{ in_play }}"
+    - name: The user of the play as a variable
+      debug:
+        var: in_play

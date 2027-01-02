@@ -10,11 +10,13 @@ use crate::vars::HostVars;
 
 use super::display;
 use super::item::Item;
+use super::play_context::for_action;
 
-/// The `(item=...)` label of one item and, when its `loop_control.label` fails to render, the
-/// warning its result carries instead. Measured on ansible-core 2.22.1: the label falls back to
-/// the item, `[WARNING]: Failed to template loop_control label: ...` points at the label, the
-/// item's registered result holds the warning, and the loop goes on.
+/// The `(item=...)` label of one item, rendered over what its action reads and, when its
+/// `loop_control.label` fails to render, the warning its result carries instead. Measured on
+/// ansible-core 2.22.1: the label falls back to the item, `[WARNING]: Failed to template
+/// loop_control label: ...` points at the label, the item's registered result holds the warning,
+/// and the loop goes on.
 pub(super) fn label_for(
     task: &PlayTask,
     element: Option<&Value>,
@@ -28,10 +30,12 @@ pub(super) fn label_for(
         (Some(el), Some(template)) if reads_register(task, template, templar) => {
             (Some(display(el)), None)
         }
-        (Some(el), Some(template)) => match rendered_label(task, template, vars, templar) {
-            Ok(label) => (Some(shown(&label, el)), None),
-            Err(e) => (Some(display(el)), Some(not_templated(&e))),
-        },
+        (Some(el), Some(template)) => {
+            match rendered_label(task, template, &for_action(vars), templar) {
+                Ok(label) => (Some(shown(&label, el)), None),
+                Err(e) => (Some(display(el)), Some(not_templated(&e))),
+            }
+        }
     }
 }
 
@@ -82,7 +86,7 @@ pub(in crate::executor) fn label_after(
     if !reads_register(task, template, templar) {
         return item.label.clone();
     }
-    let mut vars = item.vars.clone();
+    let mut vars = item.action_vars().clone();
     crate::executor::run::lay_registered(&mut vars, task, Some(element), result, None);
     match rendered_label(task, template, &vars, templar) {
         Ok(label) => Some(shown(&label, element)),

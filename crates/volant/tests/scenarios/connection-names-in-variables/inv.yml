@@ -1,0 +1,10 @@
+all:
+  vars:
+    in_group: "{{ ansible_user | default('none') }} {{ ansible_ssh_user | default('none') }} {{ ansible_timeout | default('none') }} {{ ansible_private_key_file | default('none') }} {{ ansible_password | default('no password') }}"
+  hosts:
+    h:
+      ansible_connection: local
+      in_host: "{{ ansible_user | default('none') }} {{ ansible_ssh_user | default('none') }} {{ ansible_timeout | default('none') }} {{ ansible_private_key_file | default('none') }} {{ ansible_password | default('no password') }}"
+    d:
+      ansible_connection: local
+      ansible_user: deleguser

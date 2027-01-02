@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Resolving a dynamic `include_tasks`, `import_tasks` or `include_role` statement for one host.
 
-use std::sync::Arc;
 use std::sync::Mutex;
 
 use crate::value::TaskResult;
@@ -21,7 +20,8 @@ use super::prepare::{
     PlayPlan, Prepared, hide_after_failure, pause_of, prepare, render_deferred, resolve,
     warn_of_skipped,
 };
-use super::run::{break_after, classify, empty_loop_result, loops, registered_value};
+use super::report::loop_keys;
+use super::run::{break_after, classify, empty_loop_result, loops};
 
 mod group;
 mod request;
@@ -29,7 +29,7 @@ mod shown;
 pub(super) use group::IncludeGroup;
 use request::include_request;
 pub(super) use shown::NO_FAILED_VARS;
-use shown::{Shown, item_error};
+use shown::{Shown, Told, item_error};
 
 /// What one host asks for at an include step, and the lines it has to show for the items that
 /// asked for nothing.
@@ -62,7 +62,7 @@ pub(super) fn resolve_include(
     abort: &super::Abort,
 ) -> (
     Vec<IncludeGroup>,
-    Vec<Shown>,
+    Told,
     std::time::Duration,
     Option<Box<Step>>,
 ) {
@@ -99,15 +99,7 @@ pub(super) fn resolve_include(
             );
             return (
                 Vec::new(),
-                vec![Shown {
-                    element: None,
-                    label: None,
-                    result,
-                    failed: true,
-                    load_failed: false,
-                    late: false,
-                    ignored: None,
-                }],
+                Told::failed(result),
                 std::time::Duration::ZERO,
                 hide_after_failure(step, host, plan, live, templar, store, warnings),
             );
@@ -125,15 +117,8 @@ pub(super) fn resolve_include(
     warnings.extend(resolution.warnings);
     let copy = resolution.step;
     if let Some(err) = resolution.error {
-        let shown = vec![Shown {
-            element: None,
-            label: None,
-            result: TaskResult::failed_with(super::prepare::failure_text(&err)),
-            failed: true,
-            load_failed: false,
-            late: false,
-            ignored: None,
-        }];
+        let result = TaskResult::failed_with(super::prepare::failure_text(&err));
+        let shown = Told::failed(result);
         return (Vec::new(), shown, std::time::Duration::ZERO, copy);
     }
     let step = copy.as_deref().unwrap_or(step);
@@ -186,7 +171,8 @@ pub(super) fn resolve_include(
             passed += 1;
             continue;
         }
-        let entry = registered_entry();
+        let mut entry = registered_entry();
+        loop_keys(&step.task, &item, &mut entry, templar);
         let load_failed;
         let mut no_role = true;
         let result = match include_request(compiled, step, kind, &item) {
@@ -215,12 +201,9 @@ pub(super) fn resolve_include(
                 },
             ) {
                 Ok(expanded) => {
-                    let mut included = TaskResult(Map::from_iter([
-                        ("changed".to_string(), json!(false)),
-                        ("include".to_string(), json!(request.what)),
-                    ]));
+                    let mut included = entry;
                     broke = break_after(&step.task, &item, &mut included, &registered, templar);
-                    registered.push((item.element.clone(), entry.clone()));
+                    registered.push((item.element.clone(), included.clone()));
                     if included.failed() {
                         // A `break_when` that cannot be evaluated fails the item.
                         shown.push(Shown {
@@ -266,7 +249,7 @@ pub(super) fn resolve_include(
                     } else {
                         abort.raise_with(4, format!("{err:#}"));
                     }
-                    return (Vec::new(), Vec::new(), std::time::Duration::ZERO, copy);
+                    return (Vec::new(), Told::default(), std::time::Duration::ZERO, copy);
                 }
                 Err(err) => {
                     registered.push((item.element.clone(), entry.clone()));
@@ -286,7 +269,7 @@ pub(super) fn resolve_include(
         };
         if load_failed && shown::stops_the_run(kind, &item.args) {
             abort.raise_plain_with(4, shown::fatal_text(&result, no_role));
-            return (Vec::new(), Vec::new(), std::time::Duration::ZERO, copy);
+            return (Vec::new(), Told::default(), std::time::Duration::ZERO, copy);
         }
         let before = groups.last_mut().filter(|_| load_failed && is_loop);
         let late = before.is_some();
@@ -345,7 +328,13 @@ pub(super) fn resolve_include(
         &registered,
         &[],
     );
-    (groups, shown, pause.unwrap_or_default() * owed, copy)
+    let own = shown::own_result(&step.task, is_loop, &registered, &groups, &shown);
+    (
+        groups,
+        Told { own, items: shown },
+        pause.unwrap_or_default() * owed,
+        copy,
+    )
 }
 
 /// One item's entry in what `register` holds. Measured on ansible-core 2.22.1: `changed: false`
@@ -371,12 +360,16 @@ pub(super) async fn report_include(
     host: &str,
     index: usize,
     task: &PlayTask,
-    shown: &[Shown],
+    told: &Told,
     rescuable: bool,
     nothing_asked: bool,
 ) -> Option<TaskResult> {
+    let shown = &told.items;
     let is_loop = loops(task, shown.first().map(|s| &s.element));
     let censored = task.censors();
+    if let Some(own) = told.own_event(host, index, task) {
+        let _ = tx.send(own).await;
+    }
     let mut any_failed = false;
     // A failure no item's `ignore_errors` swallowed: that is what fails the host.
     let mut unignored = false;
@@ -384,7 +377,8 @@ pub(super) async fn report_include(
     for item in shown {
         let ignored = item.ignored.unwrap_or_else(|| task.ignores_errors());
         unignored |= item.failed && !ignored;
-        let (outcome, result) = item.outcome(ignored, rescuable);
+        let (outcome, mut result) = item.outcome(ignored, rescuable);
+        told.mark_unloaded(item, &mut result);
         if item.failed {
             if failure.is_none() {
                 // A file that could not load fails the host from the strategy, as for a loop
@@ -430,15 +424,7 @@ pub(super) async fn report_include(
             let mut aggregate = if empty {
                 empty_loop_result()
             } else {
-                match registered_value(task, &results) {
-                    Value::Object(mut m) => {
-                        if let Some(items) = Arc::make_mut(&mut m).swap_remove("results") {
-                            Arc::make_mut(&mut m).insert(crate::render::LOOP_RESULTS.into(), items);
-                        }
-                        TaskResult(Arc::unwrap_or_clone(m))
-                    }
-                    _ => TaskResult::default(),
-                }
+                shown::aggregate(task, &results)
             };
             // A file a loop item could not load fails the host from the strategy, not the task:
             // its items counted it, and the rescue reads no `ansible_failed_result`.
@@ -457,6 +443,7 @@ pub(super) async fn report_include(
                 classify(&aggregate, !unignored, rescuable)
             };
             let whole_hidden = shown::hide_items(task, shown, &mut aggregate);
+            told.mark_told(&mut aggregate);
             let _ = tx
                 .send(Event::Result {
                     secrets: crate::secrets::generation(),

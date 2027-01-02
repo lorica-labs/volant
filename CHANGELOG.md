@@ -6,6 +6,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.7](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.6...v0.1.0-beta.7) - 2027-01-02
+
+### Added
+
+- *(galaxy)* build a collection from its manifest directives ([#2167](https://github.com/lorica-labs/volant/pull/2167))
+- *(galaxy)* write a role skeleton with role init ([#2165](https://github.com/lorica-labs/volant/pull/2165))
+
+### Fixed
+
+- keep the type of a date in set_fact ([#2203](https://github.com/lorica-labs/volant/pull/2203))
+- refuse role dependencies that are not a list ([#2201](https://github.com/lorica-labs/volant/pull/2201))
+- keep the vars of a block around an include below facts ([#2193](https://github.com/lorica-labs/volant/pull/2193))
+- print an include's own result in minimal and oneline ([#2179](https://github.com/lorica-labs/volant/pull/2179))
+- end a directory's name with a slash in a built collection ([#2197](https://github.com/lorica-labs/volant/pull/2197))
+- pass --ignore-certs to the git clone of a role ([#2196](https://github.com/lorica-labs/volant/pull/2196))
+- refuse the keywords an include does not take ([#2178](https://github.com/lorica-labs/volant/pull/2178))
+- read past a vault value no secret opens ([#2191](https://github.com/lorica-labs/volant/pull/2191))
+- give a role imported by a role its variables ([#2172](https://github.com/lorica-labs/volant/pull/2172))
+- decrypt the vaulted files of a copied directory ([#2185](https://github.com/lorica-labs/volant/pull/2185))
+- word a vaulted role meta file that cannot be read ([#2188](https://github.com/lorica-labs/volant/pull/2188))
+- warn when a template reads a deprecated value ([#2190](https://github.com/lorica-labs/volant/pull/2190))
+- name a copy's temporary source as ansible does ([#2183](https://github.com/lorica-labs/volant/pull/2183))
+- keep TOML date types and show plugins earlier variables ([#2189](https://github.com/lorica-labs/volant/pull/2189))
+- fail and configure modules when their task runs ([#2170](https://github.com/lorica-labs/volant/pull/2170))
+- run an include once when its vars differ per host ([#2152](https://github.com/lorica-labs/volant/pull/2152))
+- run a handler notified by a later one ([#2171](https://github.com/lorica-labs/volant/pull/2171))
+- print the task path above a failed loop's summary ([#2169](https://github.com/lorica-labs/volant/pull/2169))
+- match ansible-core on secrets read by templates ([#2176](https://github.com/lorica-labs/volant/pull/2176))
+- report unreadable vault files as ansible does ([#2177](https://github.com/lorica-labs/volant/pull/2177))
+- ask --step per host under free and redo with the edited arguments ([#2166](https://github.com/lorica-labs/volant/pull/2166))
+- *(config)* read an empty environment variable as ansible-core does ([#2164](https://github.com/lorica-labs/volant/pull/2164))
+- run the last handler of a role used twice ([#2149](https://github.com/lorica-labs/volant/pull/2149))
+- let a role's handler answer to its prefixed topic ([#2124](https://github.com/lorica-labs/volant/pull/2124))
+- *(galaxy)* print the version without a subcommand ([#2157](https://github.com/lorica-labs/volant/pull/2157))
+- keep a module's temporary files under remote_tmp ([#2130](https://github.com/lorica-labs/volant/pull/2130))
+- read file=x.yml in include_tasks and import_tasks ([#2110](https://github.com/lorica-labs/volant/pull/2110))
+- check galaxy archive paths and names ([#2144](https://github.com/lorica-labs/volant/pull/2144))
+- run every unnamed handler that listens for a topic ([#2109](https://github.com/lorica-labs/volant/pull/2109))
+- give vault client scripts their vault id ([#2104](https://github.com/lorica-labs/volant/pull/2104))
+- look for ansible.cfg where ANSIBLE_CONFIG says ([#2123](https://github.com/lorica-labs/volant/pull/2123))
+- run the whole of a role used twice ([#2103](https://github.com/lorica-labs/volant/pull/2103))
+
 ## [0.1.0-beta.6](https://github.com/lorica-labs/volant/compare/v0.1.0-beta.5...v0.1.0-beta.6) - 2026-12-29
 
 This release fixes differences with ansible-core 2.22.1 that were left in 0.1.0-beta.5.

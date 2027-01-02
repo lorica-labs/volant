@@ -1,5 +1,5 @@
 ---
-sourceHash: f029cd15cfb7
+sourceHash: ce8f530bd098
 title: Tests
 description: Cómo se comprueba Volant contra ansible-core, los tipos de respuesta grabada y cómo añadir un escenario.
 ---

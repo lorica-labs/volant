@@ -1,0 +1,24 @@
+- hosts: h1
+  gather_facts: false
+  pre_tasks:
+    - name: notifies the last handler
+      debug: msg=one
+      changed_when: true
+      notify: last
+  roles: [r]
+  handlers:
+    - name: first
+      debug: msg=first
+    - name: itself
+      listen: last
+      debug: msg=itself
+      changed_when: true
+      notify: itself
+    - name: last
+      debug: msg=last
+      changed_when: true
+      notify: [first, say, "r : say", behind]
+    - name: behind
+      debug: msg=behind
+      changed_when: true
+      notify: first

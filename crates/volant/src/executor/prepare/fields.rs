@@ -318,8 +318,13 @@ fn render_args(
         std::borrow::Cow::Borrowed(&task.args)
     };
     let finalizing = |err| finalizing(task, err);
-    let (rendered, read) =
-        crate::template::watch_reads(|| render_written(task, templar, &raw, vars));
+    let (rendered, read) = crate::template::watch_reads(|| match short_name(&task.module) {
+        // What these two hand on keeps its type; the others show a date as its ISO text.
+        "set_fact" | "debug" => {
+            crate::template::keeping_dates(|| render_written(task, templar, &raw, vars))
+        }
+        _ => render_written(task, templar, &raw, vars),
+    });
     crate::playbook::deprecate_arg_reads(task, &raw, read);
     warn_embedded(task, &raw);
     let (mut map, mut untrusted, mut tags) = rendered.map_err(finalizing)?;
@@ -405,7 +410,7 @@ fn render_args(
 /// One `module_defaults` value as the mapping it stands for: a mapping with each of its values
 /// rendered, or a whole template that renders to one. The names that read something a managed
 /// host wrote go into `untrusted`, so the arguments they become are never rendered again.
-fn render_default(
+pub(crate) fn render_default(
     templar: &Templar,
     vars: &HostVars,
     key: &str,

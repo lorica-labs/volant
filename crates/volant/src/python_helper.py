@@ -212,6 +212,11 @@ class ShippedAsItself(RuntimeError):
     copies it and its arguments file to the host and runs it there."""
 
 
+class Unbuildable(RuntimeError):
+    """A module ansible-core cannot build, such as one importing a `module_utils` that is not
+    there. The reference fails the task that runs it with this sentence, so the run goes on."""
+
+
 def shipped_as_itself(name):
     """Whether the module `name` is one `ShippedAsItself` stands for."""
     try:
@@ -271,7 +276,7 @@ def build(name):
             task_vars={"ansible_python_interpreter": "/usr/bin/python3"},
         )
     except Exception as failure:
-        raise RuntimeError("building module %r: %s" % (name, failure))
+        raise Unbuildable(str(failure))
     # Measured on ansible-core 2.19.12: a `library/a.py` that only prints its JSON runs, copied
     # with its arguments file. A documentation stub runs the same way there and says nothing.
     if built.module_style in ("non_native_want_json", "binary", "old"):
@@ -339,12 +344,16 @@ def union(modules):
     entries = {}
     owners = {}
     facts_by_module = {}
+    unbuilt = {}
     for name in modules:
         try:
             with deprecations_kept() as said:
                 raw, found = build(name)
             found["deprecations"] = said
             found["registered"] = said.registered
+        except Unbuildable as failure:
+            unbuilt[name] = str(failure)
+            continue
         except ShippedAsItself:
             raise RuntimeError(
                 "module %r at %s is a script ansible-core copies to the host as it is, which "
@@ -364,7 +373,10 @@ def union(modules):
     return {
         "zip_b64": base64.b64encode(blob).decode(),
         "modules": facts_by_module,
-        "sources": sources(time.time_ns()) if mapped else None,
+        "unbuilt": unbuilt,
+        # A run that could not build a module keeps no union: the `module_utils` it lacks is no
+        # source, so nothing would say when it appears.
+        "sources": sources(time.time_ns()) if mapped and not unbuilt else None,
         # The interpreter that built this, whatever launched it: a shim or a wrapper is
         # something else, and the controller files the union only under the one that ran.
         "interpreter": os.path.realpath(sys.executable),
@@ -710,6 +722,9 @@ def resolve_one(name):
         # Run by ansible-core's `normal` action plugin, as the reference runs every module with
         # no plugin of its own.
         return {"action_plugin": "ansible.builtin.normal", "with_module": False}
+    except Unbuildable:
+        # A module like any other here: `union` keeps why, and the task that runs it says it.
+        pass
     except RuntimeError as unbuildable:
         return {"unusable": str(unbuildable)}
     owner = module.plugin_resolved_collection
@@ -916,8 +931,32 @@ EXPRESSIONS = {
 # What an undefined value travels as between the controller and this helper. Here it is
 # ansible-core's marker of one, so a lookup answers it, or reads it, as it does in the reference.
 UNDEFINED_MARK = "__volant_undefined__"
+# What a date travels to this helper as: its ISO text.
+DATE_MARK = "__volant_date__"
 # What a `PluginInfo` a lookup answers travels as: the controller has no such object.
 PLUGIN_INFO_MARK = "__volant_plugin_info__"
+
+
+def from_iso(text):
+    """The `datetime`, `date` or `time` whose `isoformat` is `text`."""
+    if "T" in text:
+        return datetime.datetime.fromisoformat(text)
+    return (datetime.time if ":" in text else datetime.date).fromisoformat(text)
+
+
+def with_dates(value):
+    """`value` from the controller, each date one again. Any other mapping with that key, which
+    only data can hold, stays as it is."""
+    if isinstance(value, dict):
+        if set(value) == {DATE_MARK}:
+            try:
+                return from_iso(value[DATE_MARK])
+            except (TypeError, ValueError):
+                return value
+        return {key: with_dates(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [with_dates(item) for item in value]
+    return value
 
 
 def with_markers(value, sent):
@@ -956,7 +995,7 @@ def without_markers(value, sent):
 def plain(value, dates=False):
     """`value` as JSON holds it: lazy containers, tuples and sets as lists and mappings, text
     subclasses (`Markup`, tagged strings) as `str`, dates as ISO text, bytes as UTF-8 text.
-    With `dates`, a date or a naive datetime goes in the wrapper the template engine reads back
+    With `dates`, a date, a datetime or a time goes in the wrapper the template engine reads back
     as the same value (`crate::yaml::date_data`)."""
     if value is None or isinstance(value, bool):
         return value
@@ -980,7 +1019,7 @@ def plain(value, dates=False):
             return bytes(value).decode("utf-8")
         except UnicodeDecodeError as failure:
             raise RuntimeError("the result holds bytes that are not UTF-8: %s" % failure)
-    if dates and isinstance(value, datetime.date) and getattr(value, "tzinfo", None) is None:
+    if dates and isinstance(value, (datetime.date, datetime.time)):
         return '{{ "%s" | volant_date }}' % value.isoformat()
     if isinstance(value, (datetime.date, datetime.time)):
         return value.isoformat()
@@ -1027,9 +1066,14 @@ def summary_shown(value):
 
 def marked(value):
     """`plain`, with each string the plugin did not trust as a template as
-    `{"__ansible_unsafe": text}`, the shape `ansible-inventory --list` prints it in."""
+    `{"__ansible_unsafe": text}`, the shape `ansible-inventory --list` prints it in, and each
+    vaulted one as its ciphertext, never as what it decrypts to."""
+    from ansible.parsing.vault import VaultHelper
     from ansible.template import is_trusted_as_template
 
+    ciphertext = VaultHelper.get_ciphertext(value, with_tags=False)
+    if ciphertext is not None:
+        return {"__volant_vault": ciphertext}
     if isinstance(value, str):
         text = plain(value)
         return text if is_trusted_as_template(value) else {"__ansible_unsafe": text}
@@ -1040,14 +1084,68 @@ def marked(value):
     return plain(value)
 
 
-def inventory(path, plugin=None, extra=None):
+def earlier_value(value):
+    """A variable of an earlier source as the reference's own loader holds it, from the form
+    `inventory/earlier.rs` sends: a mapping of one key says what the value is."""
+    from ansible.parsing.vault import EncryptedString
+    from ansible.template import trust_as_template
+
+    if isinstance(value, list):
+        return [earlier_value(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    ((kind, held),) = value.items()
+    if kind == "map":
+        return {key: earlier_value(item) for key, item in held.items()}
+    if kind == "trusted":
+        return trust_as_template(held)
+    if kind == "bytes":
+        return base64.b64decode(held)
+    if kind == "date":
+        return from_iso(held)
+    ciphertext, plaintext = held
+    encrypted = EncryptedString(ciphertext=ciphertext)
+    if plaintext is not None:
+        # Opened by the controller, which holds the secrets this process never sees.
+        object.__setattr__(encrypted, "_plaintext", plaintext)
+    return encrypted
+
+
+def earlier_inventory(data, earlier):
+    """Puts in `data`, a new `InventoryData`, the groups and hosts the sources before this one
+    made, and answers the variables each was given, by its `Group` or `Host`."""
+    for group in earlier["groups"]:
+        data.add_group(group["name"])
+        if group["priority"] is not None:
+            data.groups[group["name"]].set_priority(group["priority"])
+    for host in earlier["hosts"]:
+        data.current_source = host["source"]
+        data.add_host(host["name"])
+    for group in earlier["groups"]:
+        for child in group["children"]:
+            data.add_child(group["name"], child)
+        for member in group["hosts"]:
+            data.groups[group["name"]].add_host(data.hosts[member])
+    given = {}
+    for sent, held in ((earlier["groups"], data.groups), (earlier["hosts"], data.hosts)):
+        for entity in sent:
+            owner = held[entity["name"]]
+            for name, value in entity["vars"].items():
+                owner.set_variable(name, earlier_value(value))
+            given[owner] = dict(owner.vars)
+    return given
+
+
+def inventory(path, plugin=None, extra=None, earlier=None):
     """One collection inventory plugin reading `path`, as the reference's `auto` plugin runs it,
     inside the same `_InventoryDataWrapper` the inventory manager gives it (so a plugin's trust
     and origins are the reference's) and with its cache: the groups, children, hosts and host
     variables it made as plain JSON, and the lines it said. A failure is answered as data, so
     the warnings said before it are kept. `plugin` names an enabled plugin to run in place of
     `auto`, which answers `declined` when its `verify_file` refuses the source. `extra` is the
-    run's `-e`, which a plugin reads for its `use_extra_vars`."""
+    run's `-e`, which a plugin reads for its `use_extra_vars`, and `earlier` the inventory of
+    the sources before this one, whose variables are left out of the answer unless the plugin
+    set them again."""
     from ansible._internal._datatag._tags import Origin
     from ansible.inventory.manager import InventoryManager, _InventoryDataWrapper
     from ansible.parsing.dataloader import DataLoader
@@ -1067,6 +1165,9 @@ def inventory(path, plugin=None, extra=None):
     try:
         loader = DataLoader()
         manager = InventoryManager(loader, sources=[path], parse=False)
+        given = earlier_inventory(manager._inventory, earlier) if earlier else {}
+        # Said already, when those sources were read.
+        del warnings[:], verbose[:]
         manager._inventory.current_source = path
         target = inventory_loader.get(plugin or "auto")
         if plugin and not target.verify_file(path):
@@ -1083,11 +1184,17 @@ def inventory(path, plugin=None, extra=None):
         if hasattr(target, "update_cache_if_changed"):
             target.update_cache_if_changed()
         data = manager._inventory
+
+        def changed(owner):
+            before = given.get(owner, {})
+            return {k: v for k, v in owner.vars.items() if k not in before or before[k] is not v}
+
         # What `ansible-inventory --list` does next: the variables of each host, which is where
         # the reference warns about a variable that has a reserved name.
         variables = VariableManager(loader=loader, inventory=manager)
         for host in data.hosts.values():
-            variables.get_vars(host=host, include_hostvars=False)
+            if host not in given or changed(host):
+                variables.get_vars(host=host, include_hostvars=False)
         magic = ("inventory_file", "inventory_dir")
         return {
             "verbose": verbose,
@@ -1097,11 +1204,11 @@ def inventory(path, plugin=None, extra=None):
                     "name": g.name,
                     "hosts": [h.name for h in g.hosts],
                     "children": [c.name for c in g.child_groups],
-                    "vars": marked(g.vars),
+                    "vars": marked(changed(g)),
                 }
                 for g in data.groups.values()
             ],
-            "hosts": [{"name": h.name, "vars": marked({k: v for k, v in h.vars.items() if k not in magic})} for h in data.hosts.values()],
+            "hosts": [{"name": h.name, "vars": marked({k: v for k, v in changed(h).items() if k not in magic})} for h in data.hosts.values()],
         }
     except Exception as failure:
         return {"verbose": verbose, "warnings": warnings, "error": str(failure)}
@@ -1408,7 +1515,7 @@ def call(request):
                 if name not in lookup_loader:
                     return {"error": missing}
             return {"value": None}
-        kwargs, marks = request["kwargs"], None
+        args, kwargs, marks = with_dates(args), with_dates(request["kwargs"]), None
         if kind == "lookup":
             from ansible._internal._templating._jinja_plugins import _DirectCall
 
@@ -2420,6 +2527,40 @@ def event_fields(event):
     return fields
 
 
+def open_vaulted(ident, loader):
+    """`loader.get_real_file` for a run whose vault secrets stay with the controller: a vaulted
+    file is read through the decrypted copy the controller makes of it. Where the controller makes
+    none, ansible-core's own loader raises its error."""
+    from ansible.parsing.vault import VaultSecret, is_encrypted_file
+
+    own = loader.get_real_file
+
+    def get_real_file(file_path, decrypt=True):
+        if decrypt:
+            path = loader.path_dwim(file_path)
+            try:
+                with open(path, "rb") as stream:
+                    vaulted = is_encrypted_file(stream)
+            except OSError:
+                vaulted = False
+            if vaulted:
+                reply = ask(ident, "vaulted", path=path)
+                if "error" in reply:
+                    from ansible.errors import AnsibleError
+
+                    raise AnsibleError(str(reply["error"]))
+                copy = reply.get("value")
+                if isinstance(copy, str):
+                    return copy
+                if copy is False:
+                    # No secret of the run opens it: one that opens nothing makes the loader
+                    # say so in its own words.
+                    loader.set_vault_secrets([("default", VaultSecret(os.urandom(32)))])
+        return own(file_path, decrypt=decrypt)
+
+    return get_real_file
+
+
 def run_action(ident, request):
     """One task's action plugin, run as ansible-core's `TaskExecutor` runs it: the plugin
     `action_loader` finds for `name`, given the task, the play context and the stand-in
@@ -2512,6 +2653,7 @@ def run_action(ident, request):
             groups = task_vars.get("groups")
             names = groups.get("all", []) if isinstance(groups, dict) else []
             loader = DataLoader()
+            loader.get_real_file = open_vaulted(ident, loader)
             anchor = task_vars.get("playbook_dir")
             if isinstance(anchor, str) and anchor:
                 loader.set_basedir(anchor)

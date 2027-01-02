@@ -1,0 +1,3 @@
+# A date, a datetime with and without an offset, and a time keep their type through `set_fact`,
+# `cacheable`, `register`, `hostvars` and a loop, and a result shows each as its ISO text.
+args: [-v, -i, inv.toml, play.yml]

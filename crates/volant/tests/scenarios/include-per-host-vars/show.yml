@@ -1,0 +1,3 @@
+- debug: msg="{{ v }} on {{ inventory_hostname }}"
+- debug: msg="once {{ v }}"
+  run_once: true

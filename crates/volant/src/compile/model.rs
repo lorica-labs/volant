@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::value::{Map, Value};
+use crate::value::Value;
 
 use crate::playbook::PlayTask;
 use crate::roles::{RoleSearch, RoleVars};
@@ -26,7 +26,10 @@ pub(crate) enum StepKind {
     /// It is the one step whose *successors* are not known when the play is compiled: the
     /// coordinator inserts the handler steps behind it once every host has reported it, so a
     /// driver that has reported it waits before reading the list again.
-    Flush { explicit: bool },
+    ///
+    /// `then` is how many sections with nothing in them follow an implicit one before the next
+    /// that has a flush point of its own, see [`handler_steps`](super::handler_steps).
+    Flush { explicit: bool, then: u8 },
     /// One handler of [`Compiled::handlers`], spliced in behind a flush point. It runs for a host
     /// that notified it and reports nothing for a host that did not.
     Handler(usize),
@@ -90,8 +93,7 @@ pub(crate) struct Handler {
     /// Where it was written: a role's handler resolves an `include_tasks` file, a template or a
     /// lookup's file in its role, wherever the flush that runs it stands.
     pub origin: Arc<Origin>,
-    /// What the statements that brought its role in handed down, see
-    /// [`IncludeParams::for_handlers`].
+    /// What the statements that brought its role in handed down.
     pub include_params: Option<Arc<IncludeParams>>,
     /// Whether an `import_role` written in a role brought it in. The reference reads it with that
     /// role, before an include around the two hands anything down: measured on ansible-core 2.22.1,
@@ -131,9 +133,9 @@ pub(crate) struct Origin {
     pub depth: u32,
     /// For an include statement, the keywords the layers around it gave it - the play, the
     /// blocks it sits in, the role entries and imports above it - without the ones it carries
-    /// itself. What it brings in is compiled under these: the reference's included blocks skip
-    /// the statement and inherit from its parent (`Block._get_parent_attribute`, "defer to the
-    /// grandparent"). `None` for every other step.
+    /// itself, nor a variable its own `vars:` give. What it brings in is compiled under these: the
+    /// reference's included blocks skip the statement and inherit from its parent
+    /// (`Block._get_parent_attribute`, "defer to the grandparent"). `None` for every other step.
     pub inherited: Option<Arc<PlayTask>>,
 }
 
@@ -159,64 +161,55 @@ impl Origin {
             .chain(self.parent_roles.iter().map(PathBuf::as_path))
             .chain([self.file_dir.as_path()])
     }
+
+    /// Whether the layers around an include statement give `name`, and not its own `vars:`.
+    pub fn gives_around(&self, name: &str) -> bool {
+        let around = self.inherited.as_ref();
+        around.is_some_and(|layers| layers.vars.contains_key(name))
+    }
 }
 
 /// What an include statement hands down, with the provenance of each name beside the values.
 ///
-/// The values are rendered on the driver, against the variables of the item that asked for the
-/// include, and travel to the steps below as text. A name rendered from a managed host's output
-/// is data, and the text it holds is whatever that host wrote: without this set travelling with
-/// the values, the merged map of every step the statement brought in resolves it as if the
+/// The statement's `vars:` travel as written, and every task and handler below renders them for
+/// its own host when it runs: measured on ansible-core 2.22.1, `vars: {who: "{{ x }}"}` reads the
+/// `x` a `set_fact` between the statement and the task left. What the loop bound is a value. An
+/// item that came from a managed host's output is data, which its provenance says: without it the
+/// merged map of every step the statement brought in would resolve the item's text as if the
 /// playbook had written it.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct IncludeParams {
     pub values: crate::tags::Tagged,
-    /// The names of `values` a `vars:` gave a template, as written. A handler renders them when it
-    /// runs: measured on ansible-core 2.22.1, `vars: {who: "{{ x }}"}` reads the `x` of the flush in
-    /// the role's handler, and each host reads its own.
-    pub written: crate::tags::Tagged,
     /// Which statement of the play this is, or brought the step in: the same for the copies that
     /// two hosts got of one statement. `None` for a statement the play itself holds.
     pub place: Option<u64>,
 }
 
 impl IncludeParams {
-    /// What an `import_role` written in the role `name` at `dir` hands the steps of the role it
-    /// brings in: measured on ansible-core 2.19.12, an import heads `ansible_parent_role_names`
-    /// and `ansible_parent_role_paths` as an include does.
-    pub fn parent_role(name: &str, dir: &Path) -> Self {
-        let mut values = Map::new();
-        values.insert(PARENT_ROLE_KEYS[0].into(), Value::from(vec![name]));
-        values.insert(
-            PARENT_ROLE_KEYS[1].into(),
-            Value::from(vec![dir.display().to_string()]),
-        );
+    /// What an `import_role` written in `role` at `dir` hands the steps of the role it brings in:
+    /// measured on ansible-core 2.22.1, the parameters of `role`, over the `vars:` of the import
+    /// and the variables of its role, and `role` at the head of `ansible_parent_role_names` and
+    /// `ansible_parent_role_paths`, as an include does.
+    pub fn parent_role(role: &RoleVars, dir: &Path) -> Self {
+        let mut values = role.params.clone();
+        let names = [role.full_name(), dir.display().to_string()];
+        for (key, name) in PARENT_ROLE_KEYS.into_iter().zip(names) {
+            values.insert(key.into(), Value::from(vec![name]), None);
+        }
         Self {
-            values: values.into(),
+            values,
             ..Self::default()
         }
     }
 
-    /// Hands `name` down, over what a statement further out gave it.
-    pub fn set(&mut self, name: String, value: Value, tree: Option<crate::tags::TagTree>) {
-        self.written.remove(&name);
-        self.values.insert(name, value, tree);
-    }
-
-    /// What a handler reads: the same names, those of `written` not rendered yet.
-    pub fn for_handlers(&self) -> Self {
-        let mut out = self.clone();
-        for (name, value) in &self.written {
-            let tree = self.written.tree(name).cloned();
-            out.values.insert(name.clone(), value.clone(), tree);
-        }
-        out
-    }
-
-    /// These parameters inside `outer`'s: what `outer` hands down, with the parent roles these
-    /// name in front of the ones `outer` names, which are further out.
+    /// These parameters inside `outer`'s: theirs over what `outer` hands down, with the parent
+    /// roles these name in front of the ones `outer` names, which are further out.
     pub fn under(&self, outer: &Self) -> Self {
         let mut out = outer.clone();
+        for (name, value) in &self.values {
+            let tree = self.values.tree(name).cloned();
+            out.values.insert(name.clone(), value.clone(), tree);
+        }
         for key in PARENT_ROLE_KEYS {
             let list = |p: &Self| p.values.get(key).and_then(Value::as_array).cloned();
             let mut names = list(self).unwrap_or_default();

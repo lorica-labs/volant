@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `datetime.strftime` of a naive value, as Python on glibc prints it in the C locale: the
+//! `strftime` of a `datetime`, a `date` or a `time`, as Python on glibc prints it in the C locale: the
 //! directives of C, glibc's flags and width, and `%f` for the microseconds. `%z` and `%Z` are
-//! empty, as for a `datetime` with no zone. A directive nothing knows stays as it was written.
+//! empty for a value with no zone. A directive nothing knows stays as it was written.
 
 use super::{DateTime, days_from_civil};
 
@@ -135,7 +135,8 @@ fn piece(at: &DateTime, directive: char) -> Option<Piece> {
         'B' => Piece::Text(name(&MONTHS, at.month - 1)),
         'p' => Piece::Text(if at.hour < 12 { "AM" } else { "PM" }.into()),
         'P' => Piece::Text(if at.hour < 12 { "am" } else { "pm" }.into()),
-        'z' | 'Z' => Piece::Text(String::new()),
+        'z' => Piece::Text(at.zone.map(|zone| zone.offset("")).unwrap_or_default()),
+        'Z' => Piece::Text(at.zone.map(|zone| zone.to_string()).unwrap_or_default()),
         'n' => Piece::Text("\n".into()),
         't' => Piece::Text("\t".into()),
         '%' => Piece::Text("%".into()),

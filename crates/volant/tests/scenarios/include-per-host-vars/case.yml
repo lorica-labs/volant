@@ -1,0 +1,6 @@
+# The `vars:` of an include render to another value for each host: the hosts share one include, and
+# its tasks render the values when they run. A file, role or loop item that differs parts them.
+runs:
+  - args: [-i, inv.ini, tasks.yml]
+  - args: [-i, inv.ini, roles.yml]
+  - args: [-i, inv.ini, tasks.yml, --start-at-task, late]

@@ -1,5 +1,5 @@
 ---
-sourceHash: 589a69ce4d7c
+sourceHash: 9d5ec5d75fe4
 title: Role、include 与 import
 description: Volant 在哪里查找 role，依赖、参数规范和 role 变量如何工作，以及 import 和 include 如何把其他文件带入 play。
 ---
@@ -68,13 +68,15 @@ play 用 `validate_argspec` 检查自己的变量，这是 ansible-core 2.20 加
 写在 role 条目上的 `vars:` 不是 role 参数。它作为普通的 task 关键字传递。两种写法看起来很像，所以当 role 读到你没有预料到的值时，请检查你用的是哪一种。
 :::
 
-role 的 `defaults` 和 `vars` 对整个 play 可见，所以 `pre_tasks` 和之后的 role 可以读取它们。对于 role 自己的步骤，它的值会重新叠放在最上面。role 参数只留在 role 及其依赖的 role 内部。
+role 的 `defaults` 和 `vars` 对整个 play 可见，所以 `pre_tasks` 和之后的 role 可以读取它们。对于 role 自己的步骤，它的值会重新叠放在最上面。role 参数只留在该 role、它依赖的 role 以及它的 task 引入的 role 内部。
 
 依赖还会读取它上层各个 role 的值。它的 `vars` 位于父 role 的 `vars/main.yml` 和它自己的依赖的 `vars/main.yml` 之上，而它自己的依赖又胜过父 role。它的 `defaults` 方向相反：先是它的依赖的，然后是父 role 的，最后是它自己的。它的参数位于父 role 的参数之上，所以没有同名参数的依赖会读取最近的父 role 的参数。
 
 `public: false` 的 `import_role` 会把它们保留在自己内部，而 `include_role` 除非写了 `public: true`，否则也这样处理。见 [Role 选项](#role-选项)。 [`private_role_vars`](/zh-cn/docs/reference/configuration/#defaults-private-role-vars) 会改变这些默认行为。
 
 在一个 role 内部用 `include_role` 引入的 role，会读取该 role 的参数（优先于语句自己的 `vars:`），以及该 role 的 `vars` 和 `defaults`，不论中间隔了多少层 include。
+
+在一个 role 内部用 `import_role` 引入的 role，以同样的方式读取该 role 的参数。它的 task 还会采用那个外层 role 周围所有块和 import 的关键字与 `vars:`。它的 handler 则不会，与 Ansible 相同：handler 采用外层 role 内部的块、各语句的 `vars:`，以及 play 和 role 条目所写的内容。
 
 ## import 与 include
 
@@ -112,9 +114,9 @@ ansible-core 2.22 在这个条目上接受的其他关键字，例如 `ignore_er
 
 ### 动态 include
 
-这条语句自己说的内容里，只有它的 `vars:` 会传入被 include 的文件。这些变量进入[优先级顺序](/zh-cn/docs/variables/precedence/)中 role 参数的那一层，高于 facts、低于 `--extra-vars`，并且会在嵌套 include 中累积。如果某个值读取了尚未定义的名字，它会按原样传下去，等下面的 task 读取它时再渲染，与 Ansible 一致。语句自己的 `tags` 到语句为止，它的 `when` 只对这条语句本身求值。
+这条语句自己说的内容里，只有它的 `vars:` 会传入被 include 的文件。这些变量进入[优先级顺序](/zh-cn/docs/variables/precedence/)中 role 参数的那一层，高于 facts、低于 `--extra-vars`，并且会在嵌套 include 中累积。它们按原样传下去，每个被 include 的 task 在运行时为自己的主机渲染它们，与 Ansible 一致。为同一个循环 item include 同一个文件或 role 的主机会一起运行其中的 task，即使某个值因主机而异。语句自己的 `tags` 到语句为止，它的 `when` 只对这条语句本身求值。
 
-语句周围各层所说的内容，确实会传到被 include 的 task：play、引入该文件的 role 条目，以及它外面的块。它们的 `tags`、`become`、`become_user`、`no_log`、`when`、`environment`、`delegate_to`、`ignore_errors`、`notify` 和 `vars` 适用于每个被 include 的 task，task 自己的值优先于继承的值。这是 ansible-core 2.22 的规则：它跳过动态加载的父级，去问祖父级。继承来的 `check_mode: true` 在被 include 的文件中会被拒绝，而不是被丢弃。
+语句周围各层所说的内容，确实会传到被 include 的 task：play、引入该文件的 role 条目，以及它外面的块。它们的 `tags`、`become`、`become_user`、`no_log`、`when`、`environment`、`delegate_to`、`ignore_errors`、`notify` 和 `vars` 适用于每个被 include 的 task，task 自己的值优先于继承的值。它们的 `vars` 位于 facts 之下，这与语句自己的 `vars` 不同。这是 ansible-core 2.22 的规则：它跳过动态加载的父级，去问祖父级。继承来的 `check_mode: true` 在被 include 的文件中会被拒绝，而不是被丢弃。
 
 被 include 的 task 落在写下这条语句的那个块和那个部分里，所以块主体里失败的 include 会被该块的 `rescue` 捕获。
 
@@ -141,11 +143,15 @@ Volant 会在运行之前检查 include 带来的内容。到那时，主机已�
 
 `apply` 中有块所没有的键时，语句运行时会在它的横幅之后让运行以退出码 4 停止，与 ansible-core 一致。不是映射的 `apply` 会让加载停止。
 
+#### include 的关键字
+
+`include_tasks` 和 `include_role` 接受 `args`、`collections`、`debugger`、`ignore_errors`、`loop` 和 `with_*`、`loop_control`、`name`、`no_log`、`register`、`run_once`、`tags`、`timeout`、`vars` 和 `when`。作为 handler 时，`include_tasks` 还接受 `listen`。其他任何关键字都会以退出码 4 结束运行，并给出 ansible-core 的消息 `'delegate_to' is not a valid attribute for a TaskInclude`。要把这样的关键字用于 include 引入的 task，请写在 `apply:` 下，或写在包住该语句的 block 上。[`invalid_task_attribute_failed`](/zh-cn/docs/reference/configuration/#defaults-invalid-task-attribute-failed) 会把这种拒绝变成警告。
+
 #### Role 选项
 
 使用 `public: true` 时，`include_role` 的 `defaults` 和 `vars` 对这条语句之后运行的一切可见，其他主机也能看到，因为 ansible-core 把公开 role 的列表保存在 play 里，而不是主机里。在这条语句之前运行的 task 读不到它的任何内容，`when: false` 的 include 也不会提供任何内容。
 
-使用 `allow_duplicates: false` 时，对于已经引入过相同 role 的主机，这条语句会显示它的 `included:` 行，但不运行任何东西。当两条语句指定了相同的 role、相同的文件和相同的 `vars:` 时，它们就是相同的；在循环中，还要求相同的循环变量下有相同的 item。`rolespec_validate: false` 会跳过参数规范检查。 之前对该 role 的 `import_role` 或 `include_role` 会计算在内，`roles:` 中的 role 不算，与 Ansible 一致。
+使用 `allow_duplicates: false` 时，对于已经引入过相同 role 的主机，这条语句会显示它的 `included:` 行，但不运行任何东西。当两条语句指定了相同的 role、相同的文件和写法相同的 `vars:` 时，它们就是相同的；在循环中，还要求相同的循环变量下有相同的 item。`rolespec_validate: false` 会跳过参数规范检查。 之前对该 role 的 `import_role` 或 `include_role` 会计算在内，`roles:` 中的 role 不算，与 Ansible 一致。
 
 这四条语句的每个选项，在 Volant 和 ansible-core 2.22.1 中的读法：
 

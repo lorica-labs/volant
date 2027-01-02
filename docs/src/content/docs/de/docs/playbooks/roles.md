@@ -1,5 +1,5 @@
 ---
-sourceHash: 589a69ce4d7c
+sourceHash: 9d5ec5d75fe4
 title: Rollen, Includes und Imports
 description: Wo Volant nach Rollen sucht, wie Abhängigkeiten, Argument-Specs und Rollenvariablen funktionieren und wie Imports und Includes andere Dateien in ein Play holen.
 ---
@@ -68,13 +68,15 @@ Eine Rolle liefert drei Schichten von Variablen, die in der [Rangfolge](/de/docs
 `vars:` an einem Rolleneintrag ist kein Rollenparameter. Es wird wie ein gewöhnliches Task-Keyword weitergereicht. Die beiden Schreibweisen sehen ähnlich aus, prüfen Sie also, welche Sie verwendet haben, wenn eine Rolle einen Wert liest, den Sie nicht erwartet haben.
 :::
 
-Die `defaults` und `vars` einer Rolle sind für das ganze Play sichtbar, sodass `pre_tasks` und spätere Rollen sie lesen können. Für die eigenen Schritte der Rolle werden ihre Werte wieder obenauf gelegt. Rollenparameter bleiben innerhalb der Rolle und der Rollen, von denen sie abhängt.
+Die `defaults` und `vars` einer Rolle sind für das ganze Play sichtbar, sodass `pre_tasks` und spätere Rollen sie lesen können. Für die eigenen Schritte der Rolle werden ihre Werte wieder obenauf gelegt. Rollenparameter bleiben innerhalb der Rolle, der Rollen, von denen sie abhängt, und der Rollen, die ihre Tasks einbringen.
 
 Eine Abhängigkeit liest auch, was die Rollen über ihr halten. Ihre `vars` liegen über der `vars/main.yml` ihrer Eltern und über der `vars/main.yml` ihrer eigenen Abhängigkeiten, die gegen die der Eltern gewinnt. Ihre `defaults` laufen umgekehrt: erst die ihrer Abhängigkeiten, dann die ihrer Eltern, dann ihre eigenen. Ihre Parameter liegen über den Parametern ihrer Eltern, sodass eine Abhängigkeit ohne Parameter dieses Namens den des nächsten Elternteils liest.
 
 Ein `import_role` mit `public: false` behält sie für sich, und ein `include_role` tut das, sofern es nicht `public: true` sagt. Siehe [Rollenoptionen](#rollenoptionen). [`private_role_vars`](/de/docs/reference/configuration/#defaults-private-role-vars) ändert diese Standardwerte.
 
 Eine Rolle, die ein `include_role` aus einer anderen Rolle heraus einbringt, liest die Parameter dieser Rolle, über den `vars:` der Anweisung, sowie ihre `vars` und `defaults`, egal wie viele Includes dazwischen liegen.
+
+Eine Rolle, die ein `import_role` aus einer anderen Rolle heraus einbringt, liest die Parameter dieser Rolle auf dieselbe Weise. Ihre Tasks übernehmen auch die Schlüsselwörter und `vars:` aller Blöcke und Importe um diese andere Rolle herum. Ihre Handler tun das nicht, wie in Ansible: Sie übernehmen die Blöcke innerhalb der anderen Rolle, die `vars:` der Anweisungen und das, was das Play und die Rolleneinträge sagen.
 
 ## Imports und Includes
 
@@ -112,9 +114,9 @@ Die übrigen Keywords, die ansible-core 2.22 am Eintrag akzeptiert, etwa `ignore
 
 ### Dynamische Includes
 
-Von dem, was die Anweisung selbst sagt, gelangen nur ihre `vars:` in die eingebundene Datei. Diese Variablen treten auf der Ebene der Rollenparameter in die [Rangfolge](/de/docs/variables/precedence/) ein, über den Facts und unter `--extra-vars`, und sie sammeln sich über verschachtelte Includes an. Ein Wert, der einen noch nicht definierten Namen liest, geht so hinunter, wie er geschrieben ist, und wird gerendert, wenn ein Task darunter ihn liest, wie in Ansible. Die eigenen `tags` der Anweisung enden an der Anweisung, und ihr `when` wird nur für die Anweisung ausgewertet.
+Von dem, was die Anweisung selbst sagt, gelangen nur ihre `vars:` in die eingebundene Datei. Diese Variablen treten auf der Ebene der Rollenparameter in die [Rangfolge](/de/docs/variables/precedence/) ein, über den Facts und unter `--extra-vars`, und sie sammeln sich über verschachtelte Includes an. Sie gehen so hinunter, wie sie geschrieben sind, und jeder eingebundene Task rendert sie bei seiner Ausführung für seinen eigenen Host, wie in Ansible. Hosts, die dieselbe Datei oder Rolle für dasselbe Schleifenelement einbinden, führen deren Tasks gemeinsam aus, auch wenn ein Wert von Host zu Host verschieden ist. Die eigenen `tags` der Anweisung enden an der Anweisung, und ihr `when` wird nur für die Anweisung ausgewertet.
 
-Was die Schichten um die Anweisung herum sagen, erreicht dagegen die eingebundenen Tasks: das Play, der Rolleneintrag, der die Datei eingebracht hat, und die Blöcke darum. Ihre `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` und `vars` gelten für jeden eingebundenen Task, und der eigene Wert eines Tasks schlägt einen geerbten. Das ist die Regel von ansible-core 2.22, die ein dynamisch geladenes Elternelement überspringt und das Großelternelement fragt. Ein geerbtes `check_mode: true` wird in der eingebundenen Datei abgelehnt statt verworfen.
+Was die Schichten um die Anweisung herum sagen, erreicht dagegen die eingebundenen Tasks: das Play, der Rolleneintrag, der die Datei eingebracht hat, und die Blöcke darum. Ihre `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` und `vars` gelten für jeden eingebundenen Task, und der eigene Wert eines Tasks schlägt einen geerbten. Ihre `vars` bleiben unter den Facts, anders als die der Anweisung selbst. Das ist die Regel von ansible-core 2.22, die ein dynamisch geladenes Elternelement überspringt und das Großelternelement fragt. Ein geerbtes `check_mode: true` wird in der eingebundenen Datei abgelehnt statt verworfen.
 
 Ein eingebundener Task landet in dem Block und Abschnitt, in dem die Anweisung geschrieben wurde, sodass ein fehlschlagendes Include im Rumpf eines Blocks vom `rescue` dieses Blocks aufgefangen wird.
 
@@ -141,11 +143,15 @@ Die Tags in `apply` liegen an den eingebundenen Tasks und nicht an der Anweisung
 
 Ein Schlüssel in `apply`, den ein Block nicht hat, bricht den Lauf wie in ansible-core mit Exit-Code 4 ab, wenn die Anweisung läuft, nach ihrem Banner. Ein `apply`, das kein Mapping ist, bricht das Laden ab.
 
+#### Keywords eines Includes
+
+`include_tasks` und `include_role` nehmen `args`, `collections`, `debugger`, `ignore_errors`, `loop` und `with_*`, `loop_control`, `name`, `no_log`, `register`, `run_once`, `tags`, `timeout`, `vars` und `when` an. Als Handler nimmt `include_tasks` auch `listen` an. Jedes andere Keyword beendet den Lauf mit Exit-Code 4 und der Meldung von ansible-core, `'delegate_to' is not a valid attribute for a TaskInclude`. Soll ein solches Keyword für die eingebundenen Tasks gelten, schreiben Sie es unter `apply:` oder an einen Block um die Anweisung. [`invalid_task_attribute_failed`](/de/docs/reference/configuration/#defaults-invalid-task-attribute-failed) macht aus der Ablehnung eine Warnung.
+
 #### Rollenoptionen
 
 Mit `public: true` sind die `defaults` und `vars` eines `include_role` für alles sichtbar, was nach der Anweisung läuft, und auch für die anderen Hosts, weil ansible-core die Liste der öffentlichen Rollen im Play führt und nicht im Host. Ein Task, der vor der Anweisung lief, liest nichts davon, und ein Include mit `when: false` stellt nichts bereit.
 
-Mit `allow_duplicates: false` zeigt die Anweisung ihre Zeile `included:` und führt für einen Host nichts aus, dem bereits eine identische Rolle eingebracht wurde. Zwei Anweisungen sind identisch, wenn sie dieselbe Rolle, dieselben Dateien und dieselben `vars:` nennen, und bei einer Schleife dasselbe Element unter derselben Schleifenvariable. `rolespec_validate: false` lässt die Prüfung des Argument-Specs aus. Ein früheres `import_role` oder `include_role` dieser Rolle zählt. Eine Rolle aus `roles:` zählt nicht, wie in Ansible.
+Mit `allow_duplicates: false` zeigt die Anweisung ihre Zeile `included:` und führt für einen Host nichts aus, dem bereits eine identische Rolle eingebracht wurde. Zwei Anweisungen sind identisch, wenn sie dieselbe Rolle, dieselben Dateien und dieselben `vars:`, so wie sie geschrieben sind, nennen, und bei einer Schleife dasselbe Element unter derselben Schleifenvariable. `rolespec_validate: false` lässt die Prüfung des Argument-Specs aus. Ein früheres `import_role` oder `include_role` dieser Rolle zählt. Eine Rolle aus `roles:` zählt nicht, wie in Ansible.
 
 Jede Option der vier Anweisungen, wie Volant und ansible-core 2.22.1 sie lesen:
 

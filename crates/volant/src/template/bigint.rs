@@ -291,6 +291,9 @@ pub(crate) fn to_json(value: &Value) -> Result<crate::value::Value, serde_json::
             Ok(Json::from(map))
         }
         _ => {
+            if let Some(why) = super::context::unreadable(value) {
+                return Err(serde::ser::Error::custom(why));
+            }
             if value.is_safe() {
                 super::markup::note();
             }
@@ -321,11 +324,11 @@ pub(crate) fn json_non_finite(value: &crate::value::Value) -> Option<&str> {
 /// `value` as JSON text, a NaN or an infinity written as the bare word Python's `json.loads`
 /// reads.
 pub(crate) fn json_text(value: &crate::value::Value) -> String {
-    let text = value.to_string();
+    let mut text = value.to_string();
     // A date the YAML loader wrapped is written as the ISO text it holds, as the reference
-    // writes a `date`.
+    // writes a `date`. Once: a longer text may hold the same words.
     if text.contains(" | volant_date }}") {
-        return json_text(&dates_as_text(value));
+        text = dates_as_text(value).to_string();
     }
     // serde_json writes the prefix's NUL as `\u0000`.
     if !text.contains(r"\u0000volant:float:") {
@@ -338,7 +341,8 @@ pub(crate) fn json_text(value: &crate::value::Value) -> String {
         })
 }
 
-fn dates_as_text(value: &crate::value::Value) -> crate::value::Value {
+/// `value` with each date the loader wrapped read as its ISO text.
+pub(crate) fn dates_as_text(value: &crate::value::Value) -> crate::value::Value {
     use crate::value::Value as Json;
     match value {
         Json::String(s) => crate::yaml::date_text(s).map_or_else(|| value.clone(), Json::from),

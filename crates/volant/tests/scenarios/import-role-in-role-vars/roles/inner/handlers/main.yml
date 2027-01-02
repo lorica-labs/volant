@@ -1,0 +1,2 @@
+- name: show again
+  debug: msg="v={{ v | default('undefined') }} w={{ w | default('undefined') }}"

@@ -22,7 +22,7 @@ fn layer<'a>(result: &'a TaskResult, name: &str) -> Option<&'a Map<String, Value
 /// The facts a result gives its host: the plugin's `CACHEABLE_FACT` layer when it has one, which
 /// takes the place of the result's `ansible_facts`.
 pub(super) fn facts_of(result: &TaskResult) -> Option<&Map<String, Value>> {
-    layer(result, "CACHEABLE_FACT").or_else(|| result.0.get("ansible_facts")?.as_object())
+    layer(result, "CACHEABLE_FACT").or_else(|| super::typed::facts(result))
 }
 
 /// Lays what a result gives its host over `vars`, in the order of ansible-core 2.22.1's

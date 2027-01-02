@@ -136,16 +136,59 @@ fn isoformat_writes_the_microseconds_only_when_there_are_some() {
     );
 }
 
-/// Time order is field order, and the UTC seconds come back from the fields.
+/// The UTC seconds come back from the fields.
 #[test]
 fn moments_order_by_time() {
     let earlier = DateTime::from_utc(1_000_000_000, 999_999);
     let later = DateTime::from_utc(1_000_000_001, 0);
-    assert!(earlier < later);
+    assert!(earlier.instant() < later.instant());
     assert_eq!(earlier.utc_seconds(), 1_000_000_000);
     assert_eq!(DateTime::from_utc(-1, 0).utc_seconds(), -1);
     assert_eq!(
         DateTime::from_utc(-1, 0).isoformat('T', Timespec::Auto),
         "1969-12-31T23:59:59"
     );
+}
+
+/// What Python writes for each form of ISO text a loader keeps, and the text comes back whole.
+#[rstest::rstest]
+#[case("2020-01-02", "datetime.date(2020, 1, 2)")]
+#[case("12:42:42", "datetime.time(12, 42, 42)")]
+#[case("00:32:00.999999", "datetime.time(0, 32, 0, 999999)")]
+#[case(
+    "2020-01-01T12:42:42+00:00",
+    "datetime.datetime(2020, 1, 1, 12, 42, 42, tzinfo=datetime.timezone.utc)"
+)]
+#[case(
+    "1979-05-27T00:32:00-07:00",
+    "datetime.datetime(1979, 5, 27, 0, 32, tzinfo=datetime.timezone(datetime.timedelta(days=-1, seconds=61200)))"
+)]
+fn iso_text_is_the_value_python_reads(#[case] text: &str, #[case] repr: &str) {
+    let value = from_iso(text).expect("a date, a time or both");
+    assert_eq!(value.to_string(), text);
+    assert_eq!(
+        container_repr(&Value::from(vec![value])),
+        Some(format!("[{repr}]"))
+    );
+}
+
+#[rstest::rstest]
+#[case("2020-01-01T12:42:42Z")]
+#[case("2020-01-01T12:42:42+1:00")]
+#[case("2020-01-01T12:42:42+24:00")]
+#[case("2020-01-01T12:42:42+01:00:00:00")]
+#[case("24:00:00")]
+#[case("12:42")]
+fn other_text_is_no_date(#[case] text: &str) {
+    assert!(from_iso(text).is_none());
+}
+
+/// Two aware values are one when they name one instant, and a naive one is never an aware one.
+#[test]
+fn aware_values_compare_by_instant() {
+    let at = |text: &str| from_iso(text).expect("a datetime");
+    let noon = at("2020-01-01T12:00:00+00:00");
+    assert_eq!(noon, at("2020-01-01T14:00:00+02:00"));
+    assert!(noon < at("2020-01-01T13:00:00+00:30"));
+    assert_ne!(noon, at("2020-01-01T12:00:00"));
 }

@@ -10,8 +10,8 @@ use crate::playbook::{Apply, PlayTask, TaskFileRefused};
 use crate::roles::{RoleEntry, RoleVars};
 
 use super::builder::{Builder, sorted};
-use super::flatten::unknown_options;
-use super::inherit::{extend, merge};
+use super::flatten::{role_named, unknown_options};
+use super::inherit::{Around, extend, merge};
 use super::model::{Compiled, Handler, IncludeParams, Step};
 /// What one host asked for at an include step, for one item of its loop.
 #[derive(Debug, Clone)]
@@ -19,8 +19,10 @@ pub(crate) struct IncludeRequest {
     pub target: IncludeTarget,
     /// What the `included:` line names: the absolute path of the file, or the role's name.
     pub what: String,
-    /// The variables the statement hands to everything it brings in: its own `vars:`, the loop
-    /// variable of the item that asked for it and `ansible_loop_var` beside it.
+    /// The statement's arguments but the name of what it brings in, as they rendered for the host.
+    pub args: Map<String, Value>,
+    /// The variables the statement hands to everything it brings in: its own `vars:` as written,
+    /// the loop variable of the item that asked for it and `ansible_loop_var` beside it.
     pub vars: IncludeParams,
     /// The item's display label, which the `included:` line carries as `=> (item=...)`.
     pub label: Option<String>,
@@ -30,38 +32,18 @@ pub(crate) struct IncludeRequest {
 }
 
 impl IncludeRequest {
-    /// What two hosts have to agree on to be named on one `included:` line.
+    /// What two hosts have to agree on to be named on one `included:` line and to run one copy of
+    /// what the statement brings in.
     ///
-    /// Measured on ansible-core 2.19.12: two hosts including the same file share a line
-    /// (`included: /abs/inc-a.yml for h1, h2`), two hosts whose rendered name differs get one
-    /// line each, and a loop gets one line per item with its own `=> (item=)`. The variables are
-    /// part of it because two hosts handing the same file different values are two different
-    /// expansions, whatever the line would read.
+    /// Measured on ansible-core 2.22.1, `IncludedFile.__eq__`: the file or the role, the other
+    /// arguments as they rendered, and what the loop bound. The statement's `vars:` are in here as
+    /// written, so a value that renders to another one for each host keeps the hosts together.
     pub fn key(&self) -> String {
-        self.key_with(&self.vars, self.role_id.clone())
-    }
-
-    /// What two hosts agree on when they ran the same item of the same statement, whatever its
-    /// `vars:` rendered to for each: the reference includes the role once for the two of them, so
-    /// the play holds its handlers once.
-    pub fn written_key(&self) -> String {
-        let role = match &self.target {
-            IncludeTarget::Role(entry) => Some(role_identity(entry, &Map::new())),
-            IncludeTarget::File(_) => None,
-        };
-        self.key_with(&self.vars.for_handlers(), role)
-    }
-
-    fn key_with(&self, vars: &IncludeParams, role: Option<String>) -> String {
         crate::value::json!({
             "what": &self.what,
-            "vars": sorted(&vars.values),
+            "args": sorted(&self.args),
+            "vars": sorted(&self.vars.values),
             "label": &self.label,
-            "role": role,
-            "flags": match &self.target {
-                IncludeTarget::Role(entry) => [entry.public, entry.unique, entry.validate],
-                IncludeTarget::File(_) => [false; 3],
-            },
         })
         .to_string()
     }
@@ -127,6 +109,8 @@ pub(crate) fn expand_include(
         }
         None => {}
     }
+    let role = parent.role.and_then(|i| base.roles.get(i));
+    let around = Around::new(&inherited, &base.inherited, role);
     let mut builder = Builder {
         steps: Vec::new(),
         unselected: Vec::new(),
@@ -158,11 +142,8 @@ pub(crate) fn expand_include(
         IncludeTarget::File(path) => {
             let tasks = crate::playbook::parse_tasks_file(path)?;
             builder.file_dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
-            builder.outer_role = parent
-                .role
-                .and_then(|i| base.roles.get(i))
-                .map(RoleVars::full_name);
-            builder.items(&tasks, &inherited, None, parent.section, None)?;
+            builder.outer_role = role;
+            builder.items(&tasks, &around, None, parent.section, None)?;
         }
         IncludeTarget::Role(entry) => {
             // A fresh `seen` list, as for `import_role`: measured, an `include_role` runs its role
@@ -176,20 +157,20 @@ pub(crate) fn expand_include(
                 .chain(&parent.origin.parent_roles)
                 .cloned()
                 .collect();
-            if let Some(role) = parent.role.and_then(|i| base.roles.get(i)) {
+            if let Some(role) = role {
                 builder
                     .role_chain
                     .push(super::role_entry::ChainLink::of(role));
             }
             builder.role(
                 entry,
-                &inherited,
+                &around,
                 &mut Vec::new(),
                 None,
                 parent.section,
                 crate::roles::RoleKind::Include,
             )?;
-            lay_under_nested(&mut builder.handlers, &request.vars);
+            lay_under_nested(&mut builder.handlers, &request.vars, parent, role);
         }
     }
     let announced = std::mem::take(&mut builder.announced);
@@ -228,12 +209,24 @@ pub(crate) fn expand_include(
 }
 
 /// Lays what an `include_role` hands down under the `vars:` of the handlers its role's own imports
-/// brought in: see [`Handler::nested`].
-fn lay_under_nested(handlers: &mut [Handler], params: &IncludeParams) {
+/// brought in: see [`Handler::nested`]. What an include around the statement says is not for them.
+fn lay_under_nested(
+    handlers: &mut [Handler],
+    params: &IncludeParams,
+    parent: &Step,
+    role: Option<&RoleVars>,
+) {
     if handlers.is_empty() {
         return;
     }
-    let handed = params.for_handlers().values;
+    let holds =
+        |vars: Option<&crate::tags::Tagged>, name: &str| vars.is_some_and(|v| v.contains_key(name));
+    let outer = parent.include_params.as_ref().map(|p| &p.values);
+    let mut handed = params.values.clone();
+    handed.retain(|name, _| {
+        let own = parent.task.vars.contains_key(name) && !parent.origin.gives_around(name);
+        own || !holds(outer, name) || holds(role.map(|r| &r.params), name)
+    });
     for handler in handlers {
         let own = std::mem::replace(&mut handler.task.vars, handed.clone());
         extend(&mut handler.task.vars, &own);
@@ -243,13 +236,14 @@ fn lay_under_nested(handlers: &mut [Handler], params: &IncludeParams) {
 /// The role one `include_role` task names, read out of its arguments and whatever the item
 /// rendered for them.
 pub(crate) fn include_role_entry(args: &Map<String, Value>) -> anyhow::Result<RoleEntry> {
-    include_role_options(args)?;
+    include_role_options("include_role", args)?;
+    role_files_are_strings(args)?;
     // Read for its refusal alone: it matters once the role cannot be loaded.
     role_flag(args, "rescuable", true)?;
     let text = |key: &str| args.get(key).and_then(Value::as_str);
     let name = text("name")
         .or_else(|| text("role"))
-        .ok_or_else(|| anyhow::anyhow!("'include_role' takes a role name"))?;
+        .ok_or_else(|| anyhow::anyhow!("'name' is a required field for include_role."))?;
     let from = |key: &str, fallback: &str| text(key).unwrap_or(fallback).to_string();
     Ok(RoleEntry {
         // As for `import_role`: everything the statement says is an argument of the statement,
@@ -280,9 +274,9 @@ pub(crate) fn include_role_entry(args: &Map<String, Value>) -> anyhow::Result<Ro
 /// What makes two `include_role` statements one role instance, for the host that ran the first
 /// when the second says `allow_duplicates: false`.
 ///
-/// Measured on ansible-core 2.19.12: the role, the files it was read from, the `vars:` of the
-/// statement and what its loop bound. The same item twice is one instance, two items are two, and
-/// so are one item under two names of the loop variable.
+/// Measured on ansible-core 2.22.1: the role, the files it was read from, the `vars:` of the
+/// statement as written and what its loop bound. The same item twice is one instance, two items
+/// are two, and so are one item under two names of the loop variable.
 pub(crate) fn role_identity(entry: &RoleEntry, vars: &Map<String, Value>) -> String {
     // The format of an `import_role` the play compiled, so an include that says
     // `allow_duplicates: false` is not run again for a host that ran that import: measured on
@@ -324,9 +318,13 @@ pub(crate) fn role_flag(
 /// selectors are honoured: `apply` is read with the statement, `public` and `allow_duplicates` by
 /// the coordinator that splices the role in, `rescuable` where the role cannot be loaded, and
 /// `rolespec_validate` by the compilation of the role.
-pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<()> {
+pub(super) fn include_role_options(
+    statement: &str,
+    args: &Map<String, Value>,
+) -> anyhow::Result<()> {
+    role_named(statement, args)?;
     unknown_options(
-        "include_role",
+        statement,
         args,
         &[
             "name",
@@ -341,8 +339,11 @@ pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<
             "rescuable",
             "apply",
         ],
-        &[],
-    )?;
+    )
+}
+
+/// Refuses a file selector that is no string.
+pub(super) fn role_files_are_strings(args: &Map<String, Value>) -> anyhow::Result<()> {
     // Measured on ansible-core 2.19.12: a list given as `vars_from` stops the playbook as it
     // loads, whether or not any host runs the play, naming the tagged type the loader made.
     for key in ["tasks_from", "vars_from", "defaults_from", "handlers_from"] {
@@ -362,7 +363,15 @@ pub(super) fn include_role_options(args: &Map<String, Value>) -> anyhow::Result<
 }
 
 /// `include_tasks` takes a file name and `apply`, which the compilation of what the statement
-/// brings in reads from the task.
-pub(super) fn include_options(statement: &str, args: &Map<String, Value>) -> anyhow::Result<()> {
-    unknown_options(statement, args, &["file", "_raw_params", "apply"], &[])
+/// brings in reads from the task. Measured on ansible-core 2.22.1: without a file it is refused
+/// as it loads, naming the action as written.
+pub(super) fn include_options(task: &PlayTask) -> anyhow::Result<()> {
+    unknown_options(&task.module, &task.args, &["file", "_raw_params", "apply"])?;
+    let named = ["file", "_raw_params"]
+        .iter()
+        .any(|key| task.args.get(*key).is_some_and(Value::is_string));
+    if !named {
+        anyhow::bail!("No file specified for {}", task.module);
+    }
+    Ok(())
 }

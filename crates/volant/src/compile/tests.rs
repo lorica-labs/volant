@@ -158,7 +158,13 @@ fn a_templated_serial_is_rendered_first() {
 /// are about is where the playbook's own steps landed. The flush points have a test of their
 /// own, `each_section_ends_with_a_flush_point_that_nothing_lists`.
 fn structural(step: &Step) -> bool {
-    matches!(step.kind, StepKind::Flush { explicit: false })
+    matches!(
+        step.kind,
+        StepKind::Flush {
+            explicit: false,
+            ..
+        }
+    )
 }
 
 fn names(c: &Compiled) -> Vec<&str> {
@@ -792,6 +798,7 @@ fn expansion(dir: &Path, play: &str, sel: &TagSelection) -> Option<anyhow::Resul
         let request = IncludeRequest {
             target,
             what: String::new(),
+            args: crate::value::Map::new(),
             vars: IncludeParams::default(),
             label: None,
             role_id: None,
@@ -1017,8 +1024,8 @@ fn a_graft_puts_in_the_expansion_s_own_steps() {
     );
 }
 
-/// Two hosts whose `vars:` rendered to different values each get a copy of the tasks of one
-/// include, and the play its handlers once, with the values as written; another item brings its own.
+/// Two hosts that ask for the same item apart, under `free` say, each get a copy of its tasks, and
+/// the play its handlers once; another item brings its own.
 #[test]
 fn the_copies_of_one_include_bring_its_handlers_in_once() {
     let mut base = compiled("- hosts: all\n  tasks:\n    - debug: msg=a\n");
@@ -1026,9 +1033,8 @@ fn the_copies_of_one_include_bring_its_handlers_in_once() {
     let parent = Step::clone(&base.steps[0]);
     let copy = |host: &str, item: &str| {
         let mut params = IncludeParams::default();
-        params.set("who".into(), host.into(), None);
         params
-            .written
+            .values
             .insert("who".into(), "{{ inventory_hostname }}".into(), None);
         Grafted {
             expanded: Box::new(compiled(role)),
@@ -1082,9 +1088,9 @@ fn a_notify_takes_the_first_handler_of_that_name_and_every_listener() {
         .iter()
         .map(|h| Some(h.task.name.clone()))
         .collect();
-    assert_eq!(resolve_notify(&c, "twice", &names), [0, 2]);
-    assert_eq!(resolve_notify(&c, "listening", &names), [2]);
-    assert!(resolve_notify(&c, "nobody", &names).is_empty());
+    assert_eq!(resolve_notify(&c, "twice", &names).found, [0, 2]);
+    assert_eq!(resolve_notify(&c, "listening", &names).found, [2]);
+    assert!(resolve_notify(&c, "nobody", &names).found.is_empty());
     assert_eq!(c.steps[1].task.notify, ["h"]);
     assert_eq!(c.steps[2].task.notify, ["own"]);
 }
@@ -1251,16 +1257,17 @@ fn each_section_ends_with_a_flush_point_that_nothing_lists() {
 "#,
     );
     let kinds: Vec<StepKind> = c.steps.iter().map(|s| s.kind).collect();
+    let flush = |explicit| StepKind::Flush { explicit, then: 0 };
     assert_eq!(
         kinds,
         [
             StepKind::Task,
-            StepKind::Flush { explicit: false },
+            flush(false),
             StepKind::Task,
-            StepKind::Flush { explicit: true },
-            StepKind::Flush { explicit: false },
+            flush(true),
+            flush(false),
             StepKind::Task,
-            StepKind::Flush { explicit: false },
+            flush(false),
         ]
     );
     let listed: Vec<&str> = (0..c.steps.len())
@@ -1317,7 +1324,7 @@ fn each_section_ends_with_a_flush_point_that_nothing_lists() {
     json!({"name": "r", "rolespec_validate": [true]}),
     Err("Error processing keyword 'rolespec_validate': The value [True] could not be converted to 'bool'.")
 )]
-#[case::include_no_name("include_role", json!({"tasks_from": "a"}), Err("'include_role' takes a role name"))]
+#[case::include_no_name("include_role", json!({"tasks_from": "a"}), Err("'name' is a required field for include_role."))]
 #[case::import_defaults("import_role", json!({"name": "r"}), Ok([true, true, false]))]
 #[case::import_file_selectors(
     "import_role",
@@ -1353,6 +1360,7 @@ fn role_statement_options_are_read_like_the_reference(
         include_role_entry(&args)
     } else {
         flatten::import_role_entry(&PlayTask {
+            module: statement.to_string(),
             args: Arc::unwrap_or_clone(args),
             ..PlayTask::empty()
         })
@@ -1375,7 +1383,11 @@ fn include_tasks_takes_file_and_apply(#[case] args: Value, #[case] accepted: boo
     let Value::Object(args) = args else {
         panic!("arguments are a mapping");
     };
-    assert_eq!(include_options("include_tasks", &args).is_ok(), accepted);
+    let task = PlayTask {
+        args: Arc::unwrap_or_clone(args),
+        ..PlayTask::empty()
+    };
+    assert_eq!(include_options(&task).is_ok(), accepted);
 }
 
 /// A templatable keyword comes down as the layer nearest the task wrote it, in either form, and

@@ -1,0 +1,15 @@
+- hosts: h1
+  gather_facts: false
+  pre_tasks:
+    - set_fact: {a: fact, b: fact}
+  roles:
+    - {role: entry, vars: {a: entry}}
+    - {role: listens, vars: {a: entry}}
+  tasks:
+    - block:
+        - include_tasks: show.yml
+          vars: {b: own}
+        - include_role: {name: shown}
+          loop: [item]
+          loop_control: {loop_var: b}
+      vars: {a: block, b: block}

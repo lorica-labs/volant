@@ -1,5 +1,5 @@
 ---
-sourceHash: 589a69ce4d7c
+sourceHash: 9d5ec5d75fe4
 title: Rôles, includes et imports
 description: Où Volant cherche les rôles, comment fonctionnent les dépendances, les spécifications d'arguments et les variables de rôle, et comment les imports et les includes amènent d'autres fichiers dans un play.
 ---
@@ -68,13 +68,15 @@ Un rôle apporte trois couches de variables, qui se placent à des hauteurs diff
 Les `vars:` écrites sur une entrée de rôle ne sont pas un paramètre de rôle. Elles voyagent comme un mot-clé de tâche ordinaire. Les deux écritures se ressemblent : vérifiez laquelle vous avez utilisée quand un rôle lit une valeur que vous n'attendiez pas.
 :::
 
-Les `defaults` et `vars` d'un rôle sont visibles de tout le play : `pre_tasks` et les rôles suivants peuvent donc les lire. Pour les étapes propres au rôle, ses valeurs sont remises par-dessus. Les paramètres de rôle restent dans le rôle et dans les rôles dont il dépend.
+Les `defaults` et `vars` d'un rôle sont visibles de tout le play : `pre_tasks` et les rôles suivants peuvent donc les lire. Pour les étapes propres au rôle, ses valeurs sont remises par-dessus. Les paramètres de rôle restent dans le rôle, dans les rôles dont il dépend et dans ceux que ses tâches amènent.
 
 Une dépendance lit aussi ce que portent les rôles au-dessus d'elle. Ses `vars` se placent au-dessus du `vars/main.yml` de ses parents et de celui de ses propres dépendances, qui l'emporte sur celui des parents. Ses `defaults` vont dans l'autre sens : ceux de ses dépendances, puis ceux de ses parents, puis les siens. Ses paramètres se placent au-dessus de ceux de ses parents : une dépendance sans paramètre de ce nom lit celui du parent le plus proche.
 
 Un `import_role` avec `public: false` les garde pour lui, et un `include_role` fait de même sauf s'il dit `public: true`. Voir [Options de rôle](#options-de-rôle). [`private_role_vars`](/fr/docs/reference/configuration/#defaults-private-role-vars) change ces valeurs par défaut.
 
 Un rôle qu'un `include_role` amène depuis un autre rôle lit les paramètres de ce rôle, au-dessus des `vars:` de l'instruction, ainsi que ses `vars` et ses `defaults`, quel que soit le nombre d'includes entre les deux.
+
+Un rôle qu'un `import_role` amène depuis un autre rôle lit les paramètres de ce rôle de la même façon. Ses tâches prennent aussi les mots-clés et les `vars:` de tous les blocs et imports qui entourent cet autre rôle. Ses handlers ne les prennent pas, comme dans Ansible : ils prennent les blocs écrits dans l'autre rôle, les `vars:` des instructions, et ce que disent le play et les entrées de rôle.
 
 ## Imports et includes
 
@@ -112,9 +114,9 @@ Les autres mots-clés qu'ansible-core 2.22 accepte sur l'entrée, comme `ignore_
 
 ### Includes dynamiques
 
-De ce que dit l'instruction elle-même, seules ses `vars:` passent dans le fichier inclus. Ces variables entrent au niveau des paramètres de rôle de l'[ordre de priorité](/fr/docs/variables/precedence/), au-dessus des facts et sous `--extra-vars`, et elles s'accumulent à travers les includes imbriqués. Une valeur qui lit un nom pas encore défini descend telle qu'elle est écrite et est rendue quand une tâche en dessous la lit, comme dans Ansible. Les `tags` de l'instruction elle-même s'arrêtent à l'instruction, et son `when` est évalué pour l'instruction seule.
+De ce que dit l'instruction elle-même, seules ses `vars:` passent dans le fichier inclus. Ces variables entrent au niveau des paramètres de rôle de l'[ordre de priorité](/fr/docs/variables/precedence/), au-dessus des facts et sous `--extra-vars`, et elles s'accumulent à travers les includes imbriqués. Elles descendent telles qu'elles sont écrites, et chaque tâche incluse les rend pour son propre hôte quand elle s'exécute, comme dans Ansible. Les hôtes qui incluent le même fichier ou le même rôle pour le même élément de boucle exécutent ses tâches ensemble, même quand une valeur diffère d'un hôte à l'autre. Les `tags` de l'instruction elle-même s'arrêtent à l'instruction, et son `when` est évalué pour l'instruction seule.
 
-Ce que disent les couches autour de l'instruction atteint bien les tâches incluses : le play, l'entrée de rôle qui a amené le fichier, et les blocs autour. Leurs `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` et `vars` s'appliquent à chaque tâche incluse, et la valeur propre à une tâche l'emporte sur une valeur héritée. C'est la règle d'ansible-core 2.22, qui saute un parent chargé dynamiquement et interroge le grand-parent. Un `check_mode: true` hérité est refusé dans le fichier inclus au lieu d'être abandonné.
+Ce que disent les couches autour de l'instruction atteint bien les tâches incluses : le play, l'entrée de rôle qui a amené le fichier, et les blocs autour. Leurs `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` et `vars` s'appliquent à chaque tâche incluse, et la valeur propre à une tâche l'emporte sur une valeur héritée. Leurs `vars` restent sous les facts, contrairement à celles de l'instruction elle-même. C'est la règle d'ansible-core 2.22, qui saute un parent chargé dynamiquement et interroge le grand-parent. Un `check_mode: true` hérité est refusé dans le fichier inclus au lieu d'être abandonné.
 
 Une tâche incluse atterrit dans le bloc et la section où l'instruction a été écrite : un include en échec dans le corps d'un bloc est donc rattrapé par le `rescue` de ce bloc.
 
@@ -141,11 +143,15 @@ Les tags de `apply` sont sur les tâches incluses et non sur l'instruction. Avec
 
 Une clé d'`apply` qu'un bloc n'a pas arrête l'exécution avec le code de sortie 4 quand l'instruction s'exécute, après sa bannière, comme dans ansible-core. Un `apply` qui n'est pas un mapping arrête le chargement.
 
+#### Mots-clés d'un include
+
+`include_tasks` et `include_role` acceptent `args`, `collections`, `debugger`, `ignore_errors`, `loop` et `with_*`, `loop_control`, `name`, `no_log`, `register`, `run_once`, `tags`, `timeout`, `vars` et `when`. En handler, `include_tasks` accepte aussi `listen`. Tout autre mot-clé termine l'exécution avec le code 4 et le message d'ansible-core, `'delegate_to' is not a valid attribute for a TaskInclude`. Pour donner un tel mot-clé aux tâches qu'un include apporte, écrivez-le sous `apply:` ou sur un bloc autour de l'instruction. [`invalid_task_attribute_failed`](/fr/docs/reference/configuration/#defaults-invalid-task-attribute-failed) fait du refus un avertissement.
+
 #### Options de rôle
 
 Avec `public: true`, les `defaults` et `vars` d'un `include_role` sont visibles de tout ce qui s'exécute après l'instruction, et des autres hôtes aussi, parce qu'ansible-core garde la liste des rôles publics dans le play et non dans l'hôte. Une tâche qui s'est exécutée avant l'instruction n'en lit rien, et un include `when: false` n'apporte rien.
 
-Avec `allow_duplicates: false`, l'instruction affiche sa ligne `included:` et n'exécute rien pour un hôte qui s'est déjà vu apporter un rôle identique. Deux instructions sont identiques quand elles nomment le même rôle, les mêmes fichiers et les mêmes `vars:`, et, pour une boucle, le même élément sous la même variable de boucle. `rolespec_validate: false` omet la vérification de la spécification d'arguments. Un `import_role` ou un `include_role` antérieur de ce rôle compte. Un rôle de `roles:` ne compte pas, comme dans Ansible.
+Avec `allow_duplicates: false`, l'instruction affiche sa ligne `included:` et n'exécute rien pour un hôte qui s'est déjà vu apporter un rôle identique. Deux instructions sont identiques quand elles nomment le même rôle, les mêmes fichiers et les mêmes `vars:` telles qu'elles sont écrites, et, pour une boucle, le même élément sous la même variable de boucle. `rolespec_validate: false` omet la vérification de la spécification d'arguments. Un `import_role` ou un `include_role` antérieur de ce rôle compte. Un rôle de `roles:` ne compte pas, comme dans Ansible.
 
 Chaque option des quatre instructions, telle que Volant et ansible-core 2.22.1 la lisent :
 

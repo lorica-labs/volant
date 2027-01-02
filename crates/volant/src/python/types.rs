@@ -271,6 +271,26 @@ pub(crate) fn missing(module: &str) -> Option<Option<String>> {
     MISSING.lock().expect("missing lock").get(module).cloned()
 }
 
+/// The modules ansible-core could not build for this run, by [`payload_key`], with its sentence:
+/// the task that runs one fails with it ([`unbuilt`]).
+static UNBUILT: std::sync::Mutex<BTreeMap<String, String>> = std::sync::Mutex::new(BTreeMap::new());
+
+pub(crate) fn note_unbuilt(module: &str, why: &str) {
+    UNBUILT
+        .lock()
+        .expect("unbuilt lock")
+        .insert(payload_key(module).to_string(), why.to_string());
+}
+
+/// Why `module` has no payload, when ansible-core could not build it.
+pub(crate) fn unbuilt(module: &str) -> Option<String> {
+    UNBUILT
+        .lock()
+        .expect("unbuilt lock")
+        .get(payload_key(module))
+        .cloned()
+}
+
 /// Tells the action plugin dispatch which of the names ansible-core resolved are collection
 /// action plugins, which run in the helper rather than as a module, and [`missing`] which
 /// resolved to nothing.

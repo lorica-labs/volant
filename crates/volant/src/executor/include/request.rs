@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use crate::compile::{Compiled, IncludeKind, IncludeParams, IncludeRequest, IncludeTarget, Step};
 use crate::playbook::PlayTask;
-use crate::template::Templar;
 
 use crate::executor::prepare::Item;
 
@@ -17,7 +16,6 @@ pub(super) fn include_request(
     step: &Step,
     kind: IncludeKind,
     item: &Item,
-    templar: &Templar,
 ) -> Result<IncludeRequest, TaskResult> {
     let task = &step.task;
     // A file that includes itself, or a ring of them, otherwise grows the step list for as long
@@ -38,14 +36,18 @@ pub(super) fn include_request(
     // behind it, `become` and `environment` are refused at load time. What the layers around
     // the statement gave it does descend, and travels in its origin.
     let mut vars = step.include_params.as_deref().cloned().unwrap_or_default();
-    // Rendered from what the statement wrote, not read back out of the host's merged scope: the
-    // scope resolves a name the host also carries a fact for to the **fact**, and the whole point
-    // of the measurement above is that an include's own value wins there.
-    //
-    // A render that read a name from a managed host hands back that host's text: the name goes
-    // down with the value, so the steps below treat it as the data it is.
+    // As written: every task below renders them for its own host, see [`IncludeParams`].
+    // Those of the blocks, imports and role entries around the statement stay under the facts,
+    // measured on 2.22.1.
     let mut own = Map::new();
-    own_vars(task, item, templar, &mut vars, &mut own)?;
+    for (key, value) in &task.vars {
+        if step.origin.gives_around(key) {
+            continue;
+        }
+        own.insert(key.clone(), value.clone());
+        let tree = task.vars.tree(key).cloned();
+        vars.values.insert(key.clone(), value.clone(), tree);
+    }
     if item.element.is_some() {
         bind_loop(task, item, &mut vars, &mut own);
     }
@@ -115,7 +117,7 @@ pub(super) fn include_request(
                 // statement says `vars: {p: statement}` reads `param` there.
                 for (key, value) in &parent.params {
                     let tree = parent.params.tree(key).cloned();
-                    vars.set(key.clone(), value.clone(), tree);
+                    vars.values.insert(key.clone(), value.clone(), tree);
                 }
                 prepend(
                     &mut vars,
@@ -133,48 +135,18 @@ pub(super) fn include_request(
             (IncludeTarget::Role(Box::new(entry)), what)
         }
     };
+    let mut args = item.args.clone();
+    for name in ["file", "_raw_params", "name", "role"] {
+        args.shift_remove(name);
+    }
     Ok(IncludeRequest {
         target,
         what,
+        args,
         vars,
         label: item.label.clone(),
         role_id,
     })
-}
-
-/// The statement's own `vars:` rendered into what goes down, and into `own`.
-fn own_vars(
-    task: &PlayTask,
-    item: &Item,
-    templar: &Templar,
-    vars: &mut IncludeParams,
-    own: &mut Map<String, Value>,
-) -> Result<(), TaskResult> {
-    for (key, raw) in &task.vars {
-        match templar.render_value_tainted(raw, &item.vars) {
-            Ok((value, tainted)) => {
-                own.insert(key.clone(), value.clone());
-                let tree = tainted.then(|| crate::tags::from_host(None));
-                let written = value != *raw;
-                vars.set(key.clone(), value, tree);
-                if written {
-                    let tree = task.vars.tree(key).cloned();
-                    vars.written.insert(key.clone(), raw.clone(), tree);
-                }
-            }
-            // Measured on ansible-core 2.19.12: a value that reads a name not defined yet goes
-            // down as written, and renders when a task below reads it.
-            Err(err) if err.is_undefined() => {
-                own.insert(key.clone(), raw.clone());
-                let tree = task.vars.tree(key).cloned();
-                vars.set(key.clone(), raw.clone(), tree);
-            }
-            Err(err) => {
-                return Err(TaskResult::failed_with(format!("Task failed: {}", err.0)));
-            }
-        }
-    }
-    Ok(())
 }
 
 /// `value` put in front of the list `name` holds in `vars`, the engine's own and so trusted.
@@ -205,7 +177,7 @@ fn bind_loop(task: &PlayTask, item: &Item, vars: &mut IncludeParams, own: &mut M
     for name in bound {
         if let Some(value) = item.vars.get_whole(name) {
             let tree = item.vars.tree(name).cloned();
-            vars.set(name.to_string(), value.clone(), tree);
+            vars.values.insert(name.to_string(), value.clone(), tree);
             own.insert(name.to_string(), value);
         }
     }

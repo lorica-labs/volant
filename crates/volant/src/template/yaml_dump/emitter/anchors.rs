@@ -92,7 +92,7 @@ impl Emitter {
 
     /// `AnsibleDumper.get_node_from_ciphertext`: the ciphertext under the `!vault` tag, asked
     /// for as a literal block, which libyaml double-quotes where a block cannot stand.
-    fn vault(&mut self, cipher: &str, simple_key: bool) {
+    pub(super) fn vault(&mut self, cipher: &str, simple_key: bool) {
         let chars: Vec<char> = cipher.chars().collect();
         let a = analyze(&chars);
         // `yaml_emitter_write_tag_handle`: a space unless one is there, then the tag.

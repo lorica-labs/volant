@@ -618,9 +618,9 @@ pub(super) async fn run_batch(
                 next.splice(index + 1, steps);
             } else {
                 // The requests of every host, grouped so two hosts that asked for the same thing
-                // share one `included:` line and one copy of the steps behind it. First
-                // appearance decides the order, walked in the play's host order and then in each
-                // host's item order, which is the order the reference prints them in.
+                // share one `included:` line and one copy of the steps behind it, in the order
+                // the reference prints them: the play's hosts, then each host's items.
+                out.show_unloaded();
                 let arrived = includes.remove(&index).unwrap_or_default();
                 let Arrivals {
                     mut asking,
@@ -635,9 +635,8 @@ pub(super) async fn run_batch(
                 crate::compile::graft(&mut next, index + 1, &step, expansions);
                 for line in lines {
                     let first = line.hosts.first().map(String::as_str).unwrap_or_default();
-                    // The banner goes in front of the first line this step shows, and for an
-                    // include that is often this one: every host resolved its file, so none
-                    // of them printed a result.
+                    // The banner goes in front of the first line this step shows, often this
+                    // one: every host resolved its file, so none of them printed a result.
                     if free {
                         switch_header(
                             &mut last_banner,
@@ -831,6 +830,7 @@ pub(super) async fn run_batch(
             state.failed_hosts.insert(host);
         }
     }
+    out.show_unloaded();
     if coordinator.aborted_at.is_some() {
         out.no_more_hosts();
     }

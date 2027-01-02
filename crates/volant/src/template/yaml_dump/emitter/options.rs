@@ -5,18 +5,23 @@
 use std::fmt::Write as _;
 
 use minijinja::value::{Kwargs, ValueKind};
-use minijinja::{Error, ErrorKind, Value};
+use minijinja::{Error, ErrorKind, State, Value};
 
 use super::super::scalar::{analyze, scalar_text};
+use super::super::vaulted::{self, Behavior, ciphertext};
 use super::{Emitter, emitter, run};
 
 pub(in crate::template::yaml_dump) fn dump(
-    value: &Value,
+    state: &State,
+    filter: &str,
+    value: Value,
     indent: Option<usize>,
     kwargs: Kwargs,
     default_indent: usize,
     default_flow: Option<bool>,
 ) -> Result<String, Error> {
+    let behavior = Behavior::read(&kwargs)?;
+    let value = &vaulted::written(state, filter, value, behavior)?;
     if crate::template::holds_undefined(value) {
         return Err(Error::from(ErrorKind::UndefinedError));
     }
@@ -30,6 +35,12 @@ pub(in crate::template::yaml_dump) fn dump(
         return Err(Error::new(
             ErrorKind::InvalidOperation,
             "to_yaml does not write bytes yet",
+        ));
+    }
+    if let Some(time) = crate::template::clock::time_in(value) {
+        return Err(Error::new(
+            ErrorKind::InvalidOperation,
+            format!("('cannot represent an object', {time})"),
         ));
     }
     let indent = kwargs
@@ -109,6 +120,12 @@ fn tag_of(v: &Value) -> Option<&'static str> {
         _ if crate::template::bigint::is_big(v) => "int",
         ValueKind::Number => "float",
         ValueKind::String => "str",
+        _ if v
+            .downcast_object_ref::<crate::template::clock::DateTime>()
+            .is_some() =>
+        {
+            "timestamp"
+        }
         _ => return None,
     })
 }
@@ -153,6 +170,10 @@ fn write_canonical(out: &mut String, v: &Value, indent: usize, sort_keys: bool) 
                 out.push_str(",\n");
             }
             let _ = write!(out, "{outer}]");
+        }
+        _ if ciphertext(v).is_some() => {
+            let text = ciphertext(v).unwrap_or_default();
+            let _ = write!(out, "!vault \"{}\"", escaped(text));
         }
         _ => {
             let (text, _) = scalar_text(v);

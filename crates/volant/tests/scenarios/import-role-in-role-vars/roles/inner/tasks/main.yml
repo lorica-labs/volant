@@ -1,0 +1,4 @@
+- name: show
+  debug: msg="v={{ v | default('undefined') }} w={{ w | default('undefined') }}"
+  changed_when: true
+  notify: show again

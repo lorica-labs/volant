@@ -1,0 +1,29 @@
+- hosts: l
+  gather_facts: false
+  vars:
+    unit: volant-no-such-unit
+  tasks:
+    - service:
+      check_mode: true
+      module_defaults:
+        systemd: {name: "{{ unit }}", enabled: true}
+      ignore_errors: true
+    - service:
+        state: started
+      check_mode: true
+      module_defaults:
+        ansible.builtin.systemd: {name: "{{ unit }}", state: stopped}
+      ignore_errors: true
+    - service:
+        use: systemd
+      check_mode: true
+      module_defaults:
+        service: {name: volant-from-service}
+        systemd: {name: volant-from-systemd, state: started}
+      ignore_errors: true
+    - package:
+        use: apt
+      check_mode: true
+      module_defaults:
+        apt: {name: volant-no-such-package}
+      ignore_errors: true

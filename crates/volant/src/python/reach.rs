@@ -7,6 +7,7 @@ use anyhow::{Context, bail};
 use volant_protocol::modules::short_name;
 
 use super::types::{is_resolved_name, payload_key};
+use crate::collection::{flatten, scope, searched_by};
 #[cfg(all(test, target_os = "linux"))]
 mod tests;
 
@@ -257,6 +258,7 @@ impl Reach {
             let origin = &step.origin;
             self.statement(
                 &step.task,
+                searched_by(step, &play.inherited),
                 &origin.file_dir,
                 origin.role_dir.as_deref(),
                 &play.search,
@@ -271,7 +273,13 @@ impl Reach {
             let file_dir = role_dir
                 .as_ref()
                 .map_or_else(|| dir.to_path_buf(), |role| role.join("handlers"));
-            self.statement(&handler.task, &file_dir, role_dir.as_deref(), &play.search)?;
+            self.statement(
+                &handler.task,
+                handler.task.collections.as_deref(),
+                &file_dir,
+                role_dir.as_deref(),
+                &play.search,
+            )?;
         }
         Ok(())
     }
@@ -301,7 +309,7 @@ impl Reach {
                 let parsed = if sub == "tasks" {
                     crate::playbook::parse_tasks_file(&path).map(|items| {
                         let mut tasks = Vec::new();
-                        flatten(&items, &mut tasks);
+                        flatten(&items, None, &mut tasks);
                         tasks
                     })
                 } else {
@@ -312,7 +320,7 @@ impl Reach {
                     continue;
                 };
                 // A role searches the collections its own `meta/main.yml` lists, and nobody's else.
-                crate::collection::scope(&mut tasks, Some(&collections), search);
+                scope(&mut tasks, Some(&collections), search);
                 self.tasks(
                     &tasks,
                     &path,
@@ -337,7 +345,13 @@ impl Reach {
             if !task.module.is_empty() {
                 self.named(&task.module);
             }
-            self.statement(task, file_dir, role_dir, search)?;
+            self.statement(
+                task,
+                task.collections.as_deref(),
+                file_dir,
+                role_dir,
+                search,
+            )?;
             let origin = crate::compile::Origin {
                 file_dir: file_dir.to_path_buf(),
                 role_dir: role_dir.map(std::path::Path::to_path_buf),
@@ -349,10 +363,12 @@ impl Reach {
     }
 
     /// Follows what an include or an import names by a literal path. A templated name is read as
-    /// it is written, names no file and no role, and is left to the include.
+    /// it is written, names no file and no role, and is left to the include. `collections` is what
+    /// the statement searches.
     fn statement(
         &mut self,
         task: &crate::playbook::PlayTask,
+        collections: Option<&[String]>,
         file_dir: &std::path::Path,
         role_dir: Option<&std::path::Path>,
         search: &crate::roles::RoleSearch,
@@ -380,9 +396,9 @@ impl Reach {
                     return Ok(());
                 };
                 let mut tasks = Vec::new();
-                flatten(&items, &mut tasks);
+                flatten(&items, None, &mut tasks);
                 // What the statement searches, its play's or its role's, is what the file does.
-                crate::collection::scope(&mut tasks, task.collections.as_deref(), search);
+                scope(&mut tasks, collections, search);
                 self.tasks(
                     &tasks,
                     &path,
@@ -394,7 +410,7 @@ impl Reach {
             "include_role" | "import_role" => {
                 let name = literal("name").or_else(|| literal("role"));
                 self.unfollowed |= name.is_some_and(crate::template::Templar::is_template);
-                let collections = task.collections.as_deref().unwrap_or_default();
+                let collections = collections.unwrap_or_default();
                 let found = name.map(|name| search.locate_in(name, role_dir, collections));
                 if let Some(Ok(dir)) = found {
                     let read = self.role(&dir, search);
@@ -454,23 +470,6 @@ pub(crate) fn check_plugin_order(reach: &Reach) -> anyhow::Result<()> {
 fn holds(dir: &std::path::Path, name: &str) -> bool {
     let library = dir.join("library");
     library.join(format!("{name}.py")).is_file() || library.join(name).is_file()
-}
-
-/// Every task of a list, blocks and all three of their sections included. A block's own keywords
-/// (`when`, `vars`, `environment`, ...) come first, as a task that names no module: what they
-/// read is read before any task of the block runs.
-fn flatten(items: &[crate::playbook::TaskOrBlock], out: &mut Vec<crate::playbook::PlayTask>) {
-    for item in items {
-        match item {
-            crate::playbook::TaskOrBlock::Task(task) => out.push(task.clone()),
-            crate::playbook::TaskOrBlock::Block(b) => {
-                out.push(b.keywords.clone());
-                for section in [&b.body, &b.rescue, &b.always] {
-                    flatten(section, out);
-                }
-            }
-        }
-    }
 }
 
 /// The `.yml` and `.yaml` files under `dir`, at any depth, in a stable order. A directory that is

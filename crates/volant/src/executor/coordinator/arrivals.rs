@@ -91,14 +91,11 @@ pub(super) fn arrivals(
         // A host that asks for the same include twice, a loop over `[foo, foo]` say, joins a
         // second group: measured on ansible-core 2.19.12, the file is included once per item.
         let mut seen: HashMap<String, usize> = HashMap::new();
-        let mut written: HashMap<String, usize> = HashMap::new();
         for mut group in groups {
             let refused = std::mem::take(&mut group.refused);
             let nth = seen.entry(group.key.clone()).or_default();
             let key = format!("{}\0{nth}", group.key);
-            *nth += 1;
-            let same = written.entry(group.written.clone()).or_default();
-            let before = std::mem::replace(same, *same + 1);
+            let before = std::mem::replace(nth, *nth + 1);
             let runs = match &group.role_id {
                 Some(id) => {
                     let ran = completion.completed(&host, id);
@@ -135,10 +132,12 @@ pub(super) fn arrivals(
         });
         let mut expanded = group.expanded;
         // The included role completes under the statement's identity, which a later
-        // `include_role` of it that says `allow_duplicates: false` is compared with.
+        // `include_role` of it that says `allow_duplicates: false` is compared with. That one may
+        // stand beside it, brought in by the same loop, so it compares again at each step.
         for role in &mut expanded.roles {
             if role.kind == RoleKind::Include {
                 role.dedup.clone_from(&group.role_id);
+                role.unique = group.unique;
             }
         }
         let mut graft = |expanded, hosts: Vec<String>, section| {
@@ -147,7 +146,7 @@ pub(super) fn arrivals(
                 params: group.params.clone(),
                 hosts: hosts.into(),
                 section,
-                item: (group.written.clone(), before),
+                item: (group.key.clone(), before),
             });
         };
         // One copy of the steps unless the hosts run them in two places.
@@ -161,7 +160,13 @@ pub(super) fn arrivals(
                 }
                 graft(expanded, recover, recovery);
             }
-            _ => {}
+            // Every host has the role behind it. The role is in the play all the same, and its
+            // handlers are the last ones, measured on ansible-core 2.22.1.
+            _ => {
+                expanded.steps.clear();
+                expanded.blocks.clear();
+                graft(expanded, Vec::new(), None);
+            }
         }
     }
     Arrivals {

@@ -96,6 +96,10 @@ pub(in crate::executor) fn registered_item(
     crate::executor::report::strip_error(&mut r);
     if let Some(el) = element {
         crate::executor::report::item_keys(task, &mut r.0, el);
+        // Shown as its text, registered as the date it is.
+        if super::typed::holds_date(el) {
+            r.0.insert(task.loop_var.clone(), el.clone());
+        }
     }
     super::export_order(&mut r.0, Some(task));
     Value::from(r.0)
@@ -156,8 +160,17 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
     Value::from(agg)
 }
 
-/// The names one finished task notifies, if it changed anything and did not fail, and the
-/// warnings looking them up gave. Which handlers they stand for is settled at the flush, see
+/// What one finished task notifies, see [`notified_handlers`].
+#[derive(Default)]
+pub(in crate::executor) struct Notices {
+    pub names: Vec<String>,
+    /// What looking the names up warned of.
+    pub warnings: Vec<String>,
+    /// Why the run ends: a name no handler answers to.
+    pub missing: Option<String>,
+}
+
+/// The names one finished task notifies, if it changed anything and did not fail. Which handlers they stand for is settled at the flush, see
 /// `Notified` in the driver.
 ///
 /// Measured on ansible-core 2.19.12 and each half worth stating: a task that came back `ok`
@@ -171,52 +184,62 @@ fn registered(task: &PlayTask, results: &[(Option<Value>, TaskResult)], items: b
 ///
 /// The names come from [`Item::notify`], rendered before the task ran, and are looked up among
 /// `names`, what [`handler_names`] gives. What a host's variables render to is only ever compared
-/// with the handler names, never templated again. A name no handler answers to is the `Err`: the
-/// reference raises it from its strategy (`ERROR_ON_MISSING_HANDLER`, on by default), so it ends
+/// with the handler names, never templated again. A name no handler answers to is `missing`:
+/// the reference raises it from its strategy (`ERROR_ON_MISSING_HANDLER`, on by default), so it ends
 /// the run rather than failing the task - no `ignore_errors` and no `rescue` can take it, and it is
-/// measured to come after the notifying task's banner and before its result line.
+/// measured to come after the notifying task's banner and before its result line. A handler whose
+/// name does not render is warned of when the search gets to it, so in front of that error too,
+/// and not at all when the handler looked for comes first.
 pub(in crate::executor) fn notified_handlers(
     compiled: &Compiled,
     task: &PlayTask,
     items: &[Item],
-    names: impl FnOnce() -> (Vec<Option<String>>, Vec<String>),
+    names: impl FnOnce() -> (Vec<Option<String>>, Vec<(usize, String)>),
     results: &[(Option<Value>, TaskResult)],
-) -> Result<(Vec<String>, Vec<String>), String> {
+) -> Notices {
+    let mut out = Notices::default();
     if task.notify.is_empty() || task_fails(results) || !results.iter().any(|(_, r)| r.changed()) {
-        return Ok((Vec::new(), Vec::new()));
+        return out;
     }
-    let (names, mut warnings) = names();
-    let mut notified = Vec::new();
+    let (names, mut unusable) = names();
     for name in items.iter().flat_map(|i| &i.notify) {
-        if crate::compile::resolve_notify(compiled, name, &names).is_empty() {
+        let searched = crate::compile::resolve_notify(compiled, name, &names);
+        for handler in searched.passed {
+            if let Some(at) = unusable.iter().position(|(i, _)| *i == handler) {
+                out.warnings.push(unusable.remove(at).1);
+            }
+        }
+        if searched.found.is_empty() {
             let missing = format!(
                 "The requested handler '{name}' was not found in either the main handlers list nor in the listening handlers list"
             );
             if crate::config::run().error_on_missing_handler {
-                return Err(missing);
+                out.missing = Some(missing);
+                break;
             }
-            warnings.push(missing);
-        } else if !notified.contains(name) {
-            notified.push(name.clone());
+            out.warnings.push(missing);
+        } else if !out.names.contains(name) {
+            out.names.push(name.clone());
         }
     }
-    Ok((notified, warnings))
+    out
 }
 
 /// What the name of each handler renders to, with the variables `vars` gives for the handler, and
-/// the warnings of those that do not render. A handler's `name` may be a template; `listen` never
+/// the warnings of those that do not render, each with its handler. A handler's `name` may be a template; `listen` never
 /// is. One that does not render answers to nothing by name and warns, as the reference does,
 /// unless it listens for a topic.
 pub(in crate::executor) fn handler_names(
     compiled: &Compiled,
     templar: &Templar,
     vars: impl Fn(&Handler) -> HostVars,
-) -> (Vec<Option<String>>, Vec<String>) {
+) -> (Vec<Option<String>>, Vec<(usize, String)>) {
     let mut warnings = Vec::new();
     let names = compiled
         .handlers
         .iter()
-        .map(|h| {
+        .enumerate()
+        .map(|(i, h)| {
             // A handler written without a name answers to its topics alone.
             if !h.task.named {
                 return None;
@@ -230,10 +253,10 @@ pub(in crate::executor) fn handler_names(
                 Ok(other) => Some(display(&other)),
                 Err(e) => {
                     if h.listen.is_empty() {
-                        warnings.push(format!(
+                        warnings.push((i, format!(
                             "Handler '{name}' is unusable because it has no listen topics and the name could not be templated (host-specific variables are not supported in handler names). The error: {}",
                             e.0
-                        ));
+                        )));
                     }
                     None
                 }

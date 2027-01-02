@@ -1,0 +1,6 @@
+# The `minimal` stdout callback prints an include's own result for each host, before the files and roles
+# that could not be loaded and the tasks of the others. The message of a missing role joins the
+# directories with `:`, which is `;` on Windows.
+env: {"ANSIBLE_STDOUT_CALLBACK": "minimal"}
+args: [-i, inv.ini, play.yml]
+needs: [unix-controller]

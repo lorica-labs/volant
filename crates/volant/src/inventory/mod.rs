@@ -7,6 +7,7 @@ mod adjacent;
 mod auto;
 mod collection;
 mod constructed;
+mod earlier;
 mod generator;
 mod graph;
 mod host_list;

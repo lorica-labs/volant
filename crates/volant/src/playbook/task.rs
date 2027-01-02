@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Parsing a block and a task.
 
-use std::sync::Arc;
-
 use crate::value::{Map, Value};
 use anyhow::{Context, anyhow, bail};
 use saphyr::{Scalar, Yaml};
@@ -17,11 +15,12 @@ use super::fields::{
     condition, conditions, debugger, loop_label as label_of, mapping, names, tags, task_args,
     throttle, timeout,
 };
+use super::include::{apply_of, refuse_keywords};
 use super::keywords::{META, connect_keywords, delegation, escalation, flag, kv_args};
 use super::load::task_list;
-use super::model::{Apply, Block, PlayTask};
+use super::model::{Block, PlayTask};
 use super::origin::{
-    entry_origins, key_origin, located, located_at_key, task_origin, value_origin,
+    entry_origins, key_origin, list_origins, located, located_at_key, task_origin, value_origin,
 };
 use super::play::{collections, environment, module_defaults};
 /// A block, with its three sections parsed recursively and its inherited keywords read into a
@@ -50,7 +49,7 @@ pub(super) fn parse_block(yaml: &Yaml) -> anyhow::Result<Block> {
 
 /// The keywords a block's tasks inherit, read into a module-less [`PlayTask`], with every key
 /// checked against the reference's own Block attribute list.
-fn block_keywords(yaml: &Yaml, name: &str) -> anyhow::Result<PlayTask> {
+pub(super) fn block_keywords(yaml: &Yaml, name: &str) -> anyhow::Result<PlayTask> {
     let map = yaml
         .as_mapping()
         .ok_or_else(|| anyhow!("a block must be a mapping"))?;
@@ -103,40 +102,6 @@ fn block_keywords(yaml: &Yaml, name: &str) -> anyhow::Result<PlayTask> {
     })
 }
 
-/// The `apply:` of an `include_tasks` or `include_role` statement.
-///
-/// Measured on ansible-core 2.19.12: the reference loads it as a block, so it takes every block
-/// keyword and nothing else, and an empty mapping is the same as none. A value that is not a
-/// mapping stops the load at exit 4. A key that is not a block keyword stops the run at exit 4
-/// when the statement runs, which is why it is kept as a sentence in [`Apply::Refused`].
-fn apply_of(module: &str, value: &Yaml, yaml: &Yaml) -> anyhow::Result<Option<Apply>> {
-    if !matches!(short_name(module), "include_tasks" | "include_role") {
-        return Ok(None);
-    }
-    let node =
-        field(value, "apply").or_else(|| field(yaml, "args").and_then(|a| field(a, "apply")));
-    let Some(node) = node else {
-        return Ok(None);
-    };
-    let Yaml::Mapping(map) = node else {
-        let kind = match node {
-            Yaml::Sequence(_) => "a list",
-            Yaml::Value(Scalar::String(_)) => "a string",
-            Yaml::Value(Scalar::Null) => "null",
-            Yaml::Value(Scalar::Boolean(_)) => "a boolean",
-            _ => "a number",
-        };
-        bail!("Expected a dict for apply but got {kind} instead");
-    };
-    if map.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(match block_keywords(node, "apply") {
-        Ok(keywords) => Apply::Keywords(Arc::new(keywords)),
-        Err(err) => Apply::Refused(format!("{err:#}").into()),
-    }))
-}
-
 /// Arguments that do not split stop the load at the task, in the reference's words.
 fn split_refusal(err: anyhow::Error, map: &saphyr::Mapping<'_>) -> anyhow::Error {
     let message = err.to_string();
@@ -166,7 +131,8 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
         let key = key
             .as_str()
             .ok_or_else(|| anyhow!("task '{label}': keys must be strings"))?;
-        if handler && handler_keyword(key).is_some() {
+        // On a task it is refused below, once the action is known.
+        if handler_keyword(key).is_some() {
             continue;
         }
         match task_keyword(key) {
@@ -268,6 +234,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
     let Some((module, value)) = module else {
         bail!("no module/action detected in task.");
     };
+    refuse_keywords(map, &module, handler)?;
     // Arguments are read only for a module this release can run. The reference resolves the
     // action before it looks at what was handed to it, so a name it cannot resolve is refused
     // for its name and never for the shape of arguments nobody promised to read; the pre-flight
@@ -408,6 +375,7 @@ pub(super) fn parse_task(yaml: &Yaml, handler: bool) -> anyhow::Result<PlayTask>
             value_origins.insert(key.to_string(), origin);
         }
     }
+    list_origins(yaml, loop_node, &mut value_origins);
     if let Some(origin) = key_origin(source.unwrap_or(value)) {
         value_origins.insert("action".to_string(), origin);
     }

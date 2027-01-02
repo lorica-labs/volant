@@ -119,8 +119,15 @@ where
     };
     move |state: &mut State, args: Rest<ValueOrKwargs>| {
         let args = args.into_values();
-        if any_undefined(&args[..checked.min(args.len())]) {
+        let looked_at = &args[..checked.min(args.len())];
+        if any_undefined(looked_at) {
             return Ok(minijinja::Value::UNDEFINED);
+        }
+        // Measured on ansible-core 2.22.1: `enc | upper` is the undecryptable `enc` itself.
+        if name != "unvault"
+            && let Some(vault) = looked_at.iter().find(|v| super::context::is_vault(v))
+        {
+            return Ok(vault.clone());
         }
         let answer = match f.call(state, &args) {
             Ok(answer) => answer,
@@ -129,6 +136,10 @@ where
                 return super::context::capture(state, super::context::PLUGIN_FAILED, failed);
             }
         };
+        if let ("first" | "last", Some(list)) = (name.as_str(), args.first()) {
+            super::context::picked(list, &answer);
+        }
+        super::audit::filtered(state, &name, &args, &answer);
         // ansible-core hands back a copy of what a filter answers, so a list changed in place
         // does not change through what a filter made of it.
         Ok(if args.iter().any(is_mutable) {
@@ -149,11 +160,15 @@ where
 {
     let f = minijinja::Value::from_function(f);
     let sees_undefined = ["defined", "undefined"].contains(&name);
+    let sees_vault = name == "vault_encrypted";
     let owned = name.to_owned();
     let test = move |state: &mut State, args: Rest<ValueOrKwargs>| {
         let args = args.into_values();
         if !sees_undefined && any_undefined(&args) {
             return Err(Error::from(ErrorKind::UndefinedError));
+        }
+        if !sees_vault {
+            super::context::trip_vault(&args);
         }
         f.call(state, &args)
             .map_err(|e| plugin_failure("test", &owned, e))

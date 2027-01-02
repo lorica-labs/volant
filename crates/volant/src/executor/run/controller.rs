@@ -14,7 +14,7 @@ use crate::preflight::PROMPT_REFUSED;
 use crate::tags::TagTree;
 use crate::template::{Templar, TemplateError};
 
-use super::argspec::{mistyped, unchanged_failure, unsupported};
+use super::argspec::{bool_argument, mistyped, unchanged_failure, unsupported};
 use super::output::python_falsy;
 use super::retry::{PYTIME_OUT_OF_RANGE, conditional_error};
 
@@ -164,13 +164,10 @@ fn that_key(item: Option<usize>) -> String {
 /// Measured on ansible-core 2.19.12: a condition of `that` that cannot be evaluated is raised,
 /// with a cause at the `that` value, the item of it when it is written as a list.
 fn condition_raised(task: &PlayTask, err: &TemplateError, item: Option<usize>) -> TaskResult {
-    super::retry::raised(
-        &conditional_error(err),
-        vec![super::retry::conditional_cause(
-            err,
-            task.value_origins.get(&that_key(item)),
-        )],
-    )
+    let at = task.value_origins.get(&that_key(item));
+    let mut chain = vec![super::retry::conditional_cause(err, at)];
+    crate::executor::prepare::undecryptable::behind(&mut chain);
+    super::retry::raised(&conditional_error(err), chain)
 }
 
 /// What `int()` makes of a value, or the message Python raises.
@@ -203,6 +200,10 @@ fn pause_duration(module: &str, item: &Item) -> Result<Option<(i64, &'static str
         (Some(v), None) => ("minutes", v, 60),
         (None, seconds) => ("seconds", seconds.unwrap_or(&Value::Null), 1),
     };
+    // The reference's spec checks `echo` before either duration.
+    if let Some(echo) = item.args.get("echo") {
+        bool_argument("echo", echo).map_err(unchanged_failure)?;
+    }
     let asked = match value {
         Value::Null => None,
         v => match python_int(v) {

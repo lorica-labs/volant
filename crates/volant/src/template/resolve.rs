@@ -53,8 +53,14 @@ impl Templar {
     /// Each value that comes out carries the tags of what it rendered to, so a result is rendered
     /// no further, and one built from what a managed host sent carries that as well: a task's own
     /// `vars:` are resolved here and read nowhere else, so its arguments learn it from these tags.
+    ///
+    /// A variable that renders to a date stays one, as a date a variable file writes does.
     pub fn resolve_vars<'a>(&self, vars: impl Into<Vars<'a>>) -> Tagged {
         let vars = vars.into();
+        super::keeping_dates(|| self.resolve_all(vars))
+    }
+
+    fn resolve_all(&self, vars: Vars<'_>) -> Tagged {
         let mut tags = vars.tags.cloned().unwrap_or_default();
         let holds = |map: &Map<String, Value>, tags: &TagMap| {
             tags.iter().any(|(name, tree)| {
@@ -133,7 +139,7 @@ impl Templar {
                     continue;
                 }
                 let (rendered, fresh, any, slot) =
-                    self.render_var(value, tree, &ctx, &tainted, (&pass, &nested));
+                    self.render_var((name, value), tree, &ctx, &tainted, (&pass, &nested));
                 let fresh = if any {
                     Some(crate::tags::from_host(fresh))
                 } else {
@@ -175,7 +181,7 @@ impl Templar {
     /// host sent.
     fn render_var(
         &self,
-        value: &Value,
+        (name, value): (&str, &Value),
         tree: &TagTree,
         ctx: &minijinja::Value,
         tainted: &Tainted,
@@ -203,10 +209,14 @@ impl Templar {
             return as_written();
         }
         let mut any = false;
-        let ((rendered, fresh), lazy) = super::context::passing_lazy(ctx, || {
-            self.render_value_lenient(value, Some(tree), ctx, tainted, &mut any)
+        let (((rendered, fresh), lazy), deprecated) = super::audit::ahead(|| {
+            super::context::passing_lazy(ctx, || {
+                self.render_value_lenient(value, Some(tree), ctx, tainted, &mut any)
+            })
         });
-        if lazy.is_some() {
+        // One that reads a deprecated value is left to the template that reads it, for the read to
+        // be told then. The engine reads its own variables as values.
+        if lazy.is_some() || (deprecated && !name.starts_with("ansible_")) {
             return as_written();
         }
         // A render that failed leaves the value as written: it runs again next time, where its

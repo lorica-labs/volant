@@ -1,9 +1,96 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Keyword inheritance down a block.
 
+use std::sync::Arc;
+
 use crate::playbook::PlayTask;
-use crate::roles::{OwnVars, RoleVars};
+use crate::roles::{OwnVars, RoleEntry, RoleVars};
 use crate::tags::Tagged;
+
+use super::builder::Builder;
+
+/// The keywords around what is being read.
+///
+/// Measured on ansible-core 2.22.1: a role's tasks take the keywords and `vars:` of everything
+/// around the statement that brings the role in, and so do its handlers, unless that statement is an
+/// `import_role` written in a role. The reference reads that one with the role it is written in,
+/// before anything around that role is in place, so its handlers take the blocks inside the role
+/// and what the play and the role entries say.
+pub(super) struct Around {
+    /// What a task takes.
+    pub all: PlayTask,
+    /// What the handlers of an `import_role` written here take.
+    pub handlers: PlayTask,
+    /// What the play and the role entries say, without the blocks and the imports: of an
+    /// `import_role`, its `vars:` alone.
+    pub roles: PlayTask,
+    /// The parameters of the roles around it, outermost first.
+    pub params: Tagged,
+}
+
+impl Around {
+    /// Inside a play under `all`, or inside what an include written in `role` brought in.
+    pub fn new(all: &PlayTask, play: &PlayTask, role: Option<&RoleVars>) -> Self {
+        let roles = role.and_then(|role| role.keywords.as_deref());
+        Self {
+            all: all.clone(),
+            handlers: all.clone(),
+            roles: roles.unwrap_or(play).clone(),
+            params: role.map(|role| role.params.clone()).unwrap_or_default(),
+        }
+    }
+
+    /// The same inside one role entry.
+    pub fn entry(&self, entry: &RoleEntry) -> Self {
+        let mut params = self.params.clone();
+        extend(&mut params, &entry.params);
+        Self {
+            all: merge(&self.all, &entry.keywords),
+            handlers: merge(&self.handlers, &entry.keywords),
+            roles: merge(&self.roles, &entry.keywords),
+            params,
+        }
+    }
+
+    /// The collections a role's own list names.
+    pub fn search_in(&mut self, collections: &[String]) {
+        for keywords in [&mut self.all, &mut self.handlers, &mut self.roles] {
+            keywords.collections = Some(collections.to_vec());
+        }
+    }
+}
+
+/// What the layers around an include statement say, see [`super::model::Origin::inherited`], for
+/// one whose own `vars:` are `own`.
+pub(super) fn outside(around: &PlayTask, own: &Tagged) -> Arc<PlayTask> {
+    let mut outside = around.clone();
+    for name in own.keys() {
+        outside.vars.remove(name);
+    }
+    Arc::new(outside)
+}
+
+impl Builder<'_> {
+    /// What is around the tasks of a block or of an import that says `inner`.
+    pub(super) fn inside(&self, around: &Around, inner: &PlayTask) -> Around {
+        Around {
+            all: self.merged(&around.all, inner),
+            handlers: self.merged(&around.handlers, inner),
+            roles: around.roles.clone(),
+            params: around.params.clone(),
+        }
+    }
+
+    /// [`merge`], with the playbook's collection in front of a list `inner` writes.
+    pub(super) fn merged(&self, outer: &PlayTask, inner: &PlayTask) -> PlayTask {
+        let mut task = merge(outer, inner);
+        if inner.collections.is_some() {
+            self.search
+                .prefer_default(task.collections.get_or_insert_default());
+        }
+        task
+    }
+}
 
 pub(super) fn extend(target: &mut Tagged, source: &Tagged) {
     target.extend(source);

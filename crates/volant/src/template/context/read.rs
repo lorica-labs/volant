@@ -85,7 +85,7 @@ impl Context {
             .cloned()
     }
 
-    fn fail(&self, error: TemplateError) {
+    pub(super) fn fail(&self, error: TemplateError) {
         self.failure
             .lock()
             .expect("template failure")
@@ -161,9 +161,12 @@ impl Context {
         let mut from_host = false;
         // A variable that is another one holding a lazy value is that value, still lazy.
         let (rendered, passed) = super::lazy::passing(&ctx, || {
-            crate::template::vm::apart(|| {
-                self.templar
-                    .render_read(raw, tree, &ctx, &self.tainted, &mut from_host)
+            let written = || self.written(key, raw, tree);
+            crate::template::audit::held(raw.as_str(), written, || {
+                crate::template::vm::apart(|| {
+                    self.templar
+                        .render_read(raw, tree, &ctx, &self.tainted, &mut from_host)
+                })
             })
         });
         from_host |= self.tainted.load(Ordering::Relaxed);
@@ -203,9 +206,11 @@ impl Context {
                 (minijinja::Value::UNDEFINED, false)
             }
             // A `!vault` the run cannot open is handed on, for `unvault` to open with its own
-            // secret; any other use fails the render.
+            // secret; any other use fails the render. So is a template that reads one.
             Err(error) if error.0.starts_with(crate::vault::UNDECRYPTABLE) => {
-                if let Some(ciphertext) = raw.as_str().and_then(crate::yaml::vault_text) {
+                let read = self.unopened.lock().expect("template unopened").take();
+                let own = raw.as_str().and_then(crate::yaml::vault_text);
+                if let Some(ciphertext) = own.or(read) {
                     (self.undecryptable(ciphertext, error), false)
                 } else {
                     self.fail(error);
@@ -233,6 +238,26 @@ impl Context {
                 self.fail(error);
                 (minijinja::Value::UNDEFINED, false)
             }
+        }
+    }
+
+    /// Where the template `raw` the variable `key` holds was written.
+    fn written(
+        &self,
+        key: &str,
+        raw: &Value,
+        tree: Option<&TagTree>,
+    ) -> Option<crate::playbook::Origin> {
+        let tagged = tree
+            .and_then(|tree| crate::tags::get(tree.own()).origin)
+            .and_then(crate::tags::origin_place);
+        match tagged {
+            Some((path, line, col)) => Some(crate::playbook::Origin {
+                path,
+                line: line as usize,
+                col: col as usize,
+            }),
+            None => crate::template::written::written_at(key, raw.as_str()?),
         }
     }
 
@@ -280,6 +305,7 @@ impl Context {
                 tainted: Arc::clone(&self.tainted),
                 memo: Memo::default(),
                 templar: self.templar.clone(),
+                reader: Arc::downgrade(self),
             });
             return Some((view, true));
         }

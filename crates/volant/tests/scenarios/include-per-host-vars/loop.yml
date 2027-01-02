@@ -1,0 +1,3 @@
+- debug: msg="{{ v }}"
+- debug: msg="{{ v }}"
+  loop: [i, j]

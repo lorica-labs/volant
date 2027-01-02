@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use crate::value::{Map, Value};
 use minijinja::value::{Enumerator, Object};
@@ -83,7 +83,10 @@ impl Object for LoopView {
 }
 
 pub(super) use current::CurrentTask;
-pub(super) use held::{PLUGIN_FAILED, capture, start_capturing, take as take_vault, take_error};
+pub(super) use held::{
+    PLUGIN_FAILED, any_vault_held, capture, is_vault, picked, set_aside, start_capturing,
+    take as take_vault, take_error, trip as trip_vault, unreadable,
+};
 pub(super) use hostvars::Hostvars;
 pub(super) use lazy::{materialized, pass as pass_lazy, passing as passing_lazy};
 pub(super) use read::{forgiving, take_failure};
@@ -198,9 +201,10 @@ impl Memo {
 #[derive(Debug)]
 pub(super) struct Context {
     pub(super) vars: Arc<Map<String, Value>>,
-    /// The tags of `vars` by name. `registry` holds those of the values the render read.
+    /// The tags of `vars` by name. `registry` holds those of the values the render read,
+    /// through `hostvars` too: each host's context shares its reader's.
     pub(super) tags: Option<Arc<crate::tags::TagMap>>,
-    pub(super) registry: super::tagged::TagRegistry,
+    pub(super) registry: Arc<super::tagged::TagRegistry>,
     /// The value of the last expression, whose tags `registry` answers if something asks.
     pub(super) result: Mutex<Option<minijinja::Value>>,
     pub(super) base: Option<crate::tags::Stack>,
@@ -235,6 +239,10 @@ pub(super) struct Context {
     /// The undecryptable `!vault` values and captured errors so far, whose failure is the
     /// render's unless something took them: see `held`.
     held: Mutex<Vec<Arc<held::Held>>>,
+    /// The ciphertext of the undecryptable value the last failure came from.
+    unopened: Mutex<Option<String>>,
+    /// For a host read through `hostvars`, the render that reads it.
+    outer: Weak<Context>,
     /// Whether an error becomes a marker for the expression to carry, see `held`.
     capturing: AtomicBool,
 }
@@ -397,6 +405,7 @@ impl Object for Context {
             self.tainted.store(true, Ordering::Relaxed);
         }
         if let Some(value) = self.memo.lookup(key) {
+            super::audit::read_in(self, &value);
             return Some(value);
         }
         let Some((value, keep)) = self.read(key) else {
@@ -407,6 +416,7 @@ impl Object for Context {
         if keep {
             self.memo.store(key, &value);
         }
+        super::audit::read_in(self, &value);
         Some(value)
     }
 
@@ -445,14 +455,16 @@ impl Object for Context {
 
 pub(super) fn context_of(templar: &Templar, vars: Vars<'_>) -> (minijinja::Value, Tainted) {
     let converted = vars.converted.cloned();
-    context_converting(templar, vars, converted)
+    context_converting(templar, vars, converted, Weak::new())
 }
 
-/// [`context_of`], keeping the values of `vars` in `converted` once converted.
+/// [`context_of`], keeping the values of `vars` in `converted` once converted, read through
+/// `hostvars` by the render `outer` if that is alive.
 pub(super) fn context_converting(
     templar: &Templar,
     vars: Vars<'_>,
     converted: Option<Arc<crate::vars::Converted>>,
+    outer: Weak<Context>,
 ) -> (minijinja::Value, Tainted) {
     let tainted: Tainted = Arc::new(AtomicBool::new(false));
     let ctx = minijinja::Value::from_object(Context {
@@ -460,7 +472,7 @@ pub(super) fn context_converting(
             .arc
             .map_or_else(|| Arc::new(vars.map.clone()), Arc::clone),
         tags: vars.tags.cloned(),
-        registry: super::tagged::TagRegistry::default(),
+        registry: (outer.upgrade()).map_or_else(Arc::default, |o| Arc::clone(&o.registry)),
         result: Mutex::new(None),
         base: vars.base.cloned(),
         hostvars: vars.hostvars.cloned(),
@@ -480,6 +492,8 @@ pub(super) fn context_converting(
         undefined_in: Mutex::default(),
         failed: AtomicBool::new(false),
         held: Mutex::default(),
+        unopened: Mutex::default(),
+        outer,
         capturing: AtomicBool::new(false),
     });
     (ctx, tainted)

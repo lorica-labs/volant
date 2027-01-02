@@ -1,0 +1,4 @@
+[all.vars]
+clock = 10:11:12
+[all.hosts.h]
+ansible_connection = "local"

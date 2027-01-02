@@ -22,7 +22,7 @@ use super::limits::check;
 mod methods;
 mod ops;
 pub(in crate::template::pymethods) use methods::{THROUGH_STR, through_str};
-pub(crate) use ops::{add, is_keeping, keeping, slice};
+pub(crate) use ops::{add, apart, keeping, keeping_dates, keeps_dates, slice};
 
 /// Set when a template first made a bytes value. A result is walked for bytes only after that,
 /// so a run that never calls `encode` pays nothing.
@@ -373,11 +373,13 @@ pub(crate) fn to_json(value: &Value) -> Result<crate::value::Value, String> {
         UNSTORED.with(|u| *u.borrow_mut() = Some((said.clone(), repr)));
         return Err(said);
     }
-    let json = if holds(value) {
-        super::super::bigint::to_json(&settle(value)?)
-    } else {
-        super::super::bigint::to_json(value)
-    };
+    let json = ops::handing_back(|| {
+        Ok::<_, String>(if holds(value) {
+            super::super::bigint::to_json(&settle(value)?)
+        } else {
+            super::super::bigint::to_json(value)
+        })
+    })?;
     json.map_err(|e| e.to_string())
 }
 

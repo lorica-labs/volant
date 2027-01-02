@@ -1,0 +1,7 @@
+all:
+  hosts:
+    h1:
+      yaml_aware: 2020-01-01T12:42:42Z
+      yaml_offset: 1979-05-27 00:32:00.999999 -07:00
+      yaml_naive: 2020-01-01T12:42:42
+      yaml_day: 2020-01-01

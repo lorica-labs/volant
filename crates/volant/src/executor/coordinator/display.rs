@@ -219,7 +219,15 @@ pub(super) fn hear_section(
     plan: &PlayPlan,
     out: &mut Renderer,
 ) {
-    let implicit = |step: &Step| matches!(step.kind, StepKind::Flush { explicit: false });
+    let implicit = |step: &Step| {
+        matches!(
+            step.kind,
+            StepKind::Flush {
+                explicit: false,
+                ..
+            }
+        )
+    };
     if !out.hears_python() || !(implicit(step) || index == 0) {
         return;
     }
@@ -297,19 +305,15 @@ pub(super) fn arrived(event: Event, stats: &mut Stats) -> Event {
     event
 }
 
-/// A line a step printed as it ran. The lines under no banner are the `default` callback's own
-/// `NOTIFIED HANDLER` lines.
-fn display(line: &str, shade: Shade, banner: bool, out: &mut Renderer) {
-    if !banner {
-        out.hear_notified(line);
-        if !out.verbose_at(2) {
-            return;
-        }
-    }
-    if !banner && out.shows_every_result() {
-        return;
-    }
+/// A line a step printed as it ran.
+fn display(line: &str, shade: Shade, out: &mut Renderer) {
     match shade {
+        Shade::Notified => {
+            out.hear_notified(line);
+            if out.verbose_at(2) && !out.shows_every_result() {
+                out.display(line);
+            }
+        }
         Shade::Plain => out.display(line),
         Shade::Debug => out.debug(line),
         Shade::Verbose(level) => out.verbose(level, line),
@@ -367,14 +371,8 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
         }
         return;
     }
-    if let Event::Display {
-        line,
-        shade,
-        banner,
-        ..
-    } = &event
-    {
-        display(line, *shade, *banner, out);
+    if let Event::Display { line, shade, .. } = &event {
+        display(line, *shade, out);
         return;
     }
     if let Event::UnreachableIgnored {
@@ -427,6 +425,11 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
         stats.tally(&host, outcome, result.changed());
     }
     let shown = crate::secrets::mask_result(&result);
+    let origin = task_origin.as_ref();
+    let taken = out.include_line(&host, outcome, &shown, censored, error.as_deref(), origin);
+    if shown.0.contains_key(crate::render::OWN_KEY) {
+        return;
+    }
     out.result_heard(
         &host,
         outcome,
@@ -436,12 +439,9 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
         label.is_some(),
     );
     // `minimal` and `oneline` print every result the task hands over, a loop's aggregate too.
-    let line = show || (label.is_none() && out.shows_every_result());
-    if line {
-        out.show_include(&host);
-    }
+    let line = !taken && (show || (label.is_none() && out.shows_every_result()));
     // A failure with no line of its own can still have its block.
-    if let Some(error) = &error {
+    if let Some(error) = error.as_deref().filter(|_| !taken) {
         out.error(error);
     }
     if line {
@@ -452,7 +452,7 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
                 Outcome::Failed | Outcome::Rescued | Outcome::Ignored
             )
         {
-            out.failure_path(task_origin.as_ref());
+            out.failure_path(origin);
         }
         out.result(
             &host,
@@ -463,11 +463,9 @@ fn shown(event: Event, stats: &mut Stats, out: &mut Renderer) {
             censored,
             delegate.as_deref(),
         );
-    } else {
+    } else if outcome == Outcome::Ignored {
         // A loop's aggregate prints no line of its own, but says the failure it swallowed.
-        if outcome == Outcome::Ignored {
-            out.ignoring();
-        }
+        out.ignoring();
     }
     out.hear_outcome(&host, outcome, &result, label.as_deref(), censored);
 }

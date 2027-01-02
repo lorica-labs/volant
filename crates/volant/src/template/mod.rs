@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+mod audit;
 mod bigint;
 mod bridged;
 mod clock;
@@ -15,8 +16,10 @@ mod file;
 mod file_vars;
 mod filters;
 pub(crate) mod typed_keys;
-pub(crate) use bigint::{json_non_finite, json_text, to_template as json_to_template};
-pub(crate) use clock::{local_now, local_now_zoned, utc_now};
+pub(crate) use bigint::{
+    dates_as_text, json_non_finite, json_text, to_template as json_to_template,
+};
+pub(crate) use clock::{date_repr, local_now, local_now_zoned, time_in, utc_now};
 pub(crate) use file_vars::{file_vars, node_name};
 pub(crate) use filters::python_json;
 pub(crate) use filters::surrogates::warn_replaced;
@@ -39,7 +42,9 @@ mod sayings;
 pub(crate) use markup::{MARKUP_STORED, take as take_markup, take_keys as take_markup_keys};
 mod pymethods;
 mod reads;
-pub(crate) use pymethods::bytes::{keeping as keeping_bytes, kept_repr, kept_text, unstored};
+pub(crate) use pymethods::bytes::{
+    keeping as keeping_bytes, keeping_dates, kept_repr, kept_text, unstored,
+};
 mod register;
 mod render_map;
 mod resolve;
@@ -50,7 +55,7 @@ pub(crate) mod unknown;
 mod version;
 mod vm;
 mod written;
-pub(crate) use tagged::take_deprecated_reads;
+pub(crate) use audit::{placed, resolving as placing};
 pub(crate) use written::{inner_origin, nested_path, note as note_written, written_at};
 mod yaml_dump;
 pub(crate) use pymethods::format::float::repr as python_float_repr;

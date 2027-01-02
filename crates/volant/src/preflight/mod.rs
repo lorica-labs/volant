@@ -34,7 +34,7 @@ mod resolved;
 pub(crate) use refusals::PROMPT_REFUSED;
 use refusals::{
     check_arguments, check_end_role, check_end_role_handler, check_include_role_handler,
-    check_pause, refuse_retries,
+    check_pause,
 };
 use resolved::unresolved;
 pub(crate) use resolved::{
@@ -246,22 +246,7 @@ pub fn check_task(task: &PlayTask) -> anyhow::Result<()> {
     // the second pass to walk. What can be checked before the first connection is their
     // arguments, and the compiler checks those where it turns the statement into a step.
     if include_module(&task.module).is_some() {
-        // `until`, `retries` and `delay` never reach a retry on a statement this engine expands:
-        // the step loop resolves an include and splices behind it well before `prepare`, which is
-        // where the retry plan is built. Accepted here they would be read and dropped, which is
-        // the family this pre-flight exists to close.
-        //
-        // The reference refuses them too. Measured on ansible-core 2.19.12:
-        // `'until' is not a valid attribute for a TaskInclude` at exit 4 for `include_tasks`, the
-        // same sentence naming `IncludeRole` for `include_role`, because `VALID_INCLUDE_KEYWORDS`
-        // holds sixteen names and none of these three. Same refusal, one moment earlier, which is
-        // this pre-flight's usual divergence.
-        //
-        // `include_vars` is not one of these statements, there or here: it is an ordinary
-        // controller-side module on both sides, and both honour the three. Measured on the
-        // reference and on this engine, the same shape each time - two `FAILED - RETRYING` lines
-        // and `attempts: 2`.
-        return refuse_retries(task);
+        return Ok(());
     }
     // A plugin this release runs. `until`, `retries` and `delay` run on it: each attempt replays
     // the plugin's whole sequence of sub-tasks and `until` reads the result it ended with, as a

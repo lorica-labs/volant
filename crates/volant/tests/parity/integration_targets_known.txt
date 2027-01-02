@@ -2,8 +2,7 @@
 # each with the issue that tracks it. A line is `<target>  #<issue>`; the recipe fails on any other
 # target that differs, and an entry goes away with the fix of its issue.
 ansiballz_python  #2095
-ansible-galaxy  #2156
-ansible-galaxy-collection-cli  #2098
+ansible-galaxy  #2198
 ansible-inventory  #2096
 ansible-pull  #2127
 ansible-vault  #2114
@@ -16,9 +15,7 @@ filter_core  #2105
 handlers  #2128
 inventory  #2121
 inventory_toml  #2107
-module-serialization-profiles  #2113
 module_utils  #2115
-old_style_vars_plugins  #2122
 pause  #2112
 service  #2116
 step  #2097

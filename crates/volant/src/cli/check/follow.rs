@@ -53,6 +53,7 @@ fn expand_steps(
         let request = IncludeRequest {
             target,
             what: String::new(),
+            args: crate::value::Map::new(),
             vars: IncludeParams::default(),
             label: None,
             role_id: None,

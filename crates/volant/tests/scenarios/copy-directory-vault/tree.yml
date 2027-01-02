@@ -1,0 +1,4 @@
+- hosts: l
+  gather_facts: false
+  tasks:
+    - copy: {src: tree/, dest: "{{ playbook_dir }}/refused-out/"}

@@ -19,8 +19,8 @@ pub(crate) struct Grafted {
     /// The section of the statement's block its steps run in, when that is not the statement's
     /// own. See [`super::recovery`].
     pub section: Option<Section>,
-    /// Which item of the statement it is, see [`super::IncludeRequest::written_key`], and how
-    /// many equal ones the host asked for in front of it.
+    /// Which item of the statement it is, see [`super::IncludeRequest::key`], and how many equal
+    /// ones the host asked for in front of it.
     pub item: (String, usize),
 }
 
@@ -65,7 +65,6 @@ pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<G
         let step_offset = at + steps.len();
         let place = place_in(statement, item);
         params.place = Some(place);
-        let for_handlers = Arc::new(params.for_handlers());
         let params = Arc::new(params);
         for (nth, mut shared) in sub.steps.into_iter().enumerate() {
             let step = Arc::make_mut(&mut shared);
@@ -123,8 +122,8 @@ pub(crate) fn graft(base: &mut Compiled, at: usize, parent: &Step, groups: Vec<G
                         place: Some(place),
                         ..own.as_deref().cloned().unwrap_or_default()
                     }),
-                    Some(own) => Arc::new(own.under(&for_handlers)),
-                    None => Arc::clone(&for_handlers),
+                    Some(own) => Arc::new(own.under(&params)),
+                    None => Arc::clone(&params),
                 });
                 handler
             }));

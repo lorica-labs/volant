@@ -9,6 +9,7 @@ mod deferred;
 mod deprecations;
 mod fields;
 mod import;
+mod include;
 mod keywords;
 mod load;
 mod model;
@@ -27,13 +28,15 @@ pub use deferred::{BOOLEAN_KEYWORDS, Deferred};
 pub(crate) use deprecations::{
     deprecate_arg_reads, deprecate_conditional_template, deprecate_ignore_string,
     deprecate_injected_fact, deprecate_once, deprecate_play_hosts, deprecate_reads, deprecate_vars,
-    deprecation_header, deprecation_header_once, note_header_said, note_shown_deprecations,
-    print_deprecation, print_deprecation_line, set_deprecation_warnings, shown_by,
+    deprecation_header, deprecation_header_once, note_header_said, note_shown_deprecation,
+    note_shown_deprecations, print_deprecation, print_deprecation_line, set_deprecation_warnings,
+    shown_by,
 };
 pub use fields::Debugger;
 pub(crate) use fields::{
     MUST_BE_STRINGS, MUST_BE_STRINGS_HELP, NOT_A_CONDITION, broken_condition, invalid_variable_name,
 };
+pub(crate) use include::set_invalid_attribute_failed;
 pub use keywords::{BECOME_METHODS, Flag, META, is_meta};
 pub(crate) use keywords::{
     names_no_action, possibly_all_template, python_repr, python_str_repr, stray_raw_params,

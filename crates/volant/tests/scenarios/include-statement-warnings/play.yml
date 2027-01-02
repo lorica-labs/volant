@@ -1,0 +1,7 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_tasks: more.yml
+      delegate_to: h1
+    - debug: {msg: last}
+      listen: topic

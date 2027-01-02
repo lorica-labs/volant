@@ -10,6 +10,7 @@ mod audit;
 mod bigint;
 mod bridged;
 mod clock;
+mod connection;
 mod context;
 mod env;
 mod file;

@@ -1,0 +1,6 @@
+- name: A role default
+  debug:
+    msg: "{{ in_role }}"
+- name: The role default as a variable
+  debug:
+    var: in_role

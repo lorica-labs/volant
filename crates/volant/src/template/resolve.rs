@@ -7,6 +7,7 @@ use std::sync::atomic::Ordering;
 
 use crate::value::{Map, Value};
 
+use super::connection::Reach;
 use super::context::{Vars, context_of};
 use super::tagged::{take_result, with_origin};
 use super::templar::Templar;
@@ -181,6 +182,7 @@ impl Templar {
         tainted: &Tainted,
         (pass, nested): (&Vars<'_>, &memo::Nested<'_>),
     ) -> (Value, Option<TagTree>, bool, Option<memo::Slot>) {
+        nested.reach.set(Reach::None);
         let key = match value {
             Value::String(text) => self
                 .reads(text)
@@ -199,18 +201,20 @@ impl Templar {
         // A list or mapping is read lazily, a member when something reads it, and so is a
         // variable that is one: rendering them here would render every member, read or not.
         let as_written = || (value.clone(), Some(tree.clone()), false, None);
-        if value.is_array() || value.is_object() {
+        if value.is_array() || value.is_object() || nested.reach.get().leaves(name) {
             return as_written();
         }
         let mut any = false;
-        let (((rendered, fresh), lazy), deprecated) = super::audit::ahead(|| {
-            super::context::passing_lazy(ctx, || {
-                self.render_value_lenient(value, Some(tree), ctx, tainted, &mut any)
+        let ((((rendered, fresh), lazy), deprecated), reach) = super::connection::ahead(|| {
+            super::audit::ahead(|| {
+                super::context::passing_lazy(ctx, || {
+                    self.render_value_lenient(value, Some(tree), ctx, tainted, &mut any)
+                })
             })
         });
         // One that reads a deprecated value is left to the template that reads it, for the read to
         // be told then. The engine reads its own variables as values.
-        if lazy.is_some() || (deprecated && !name.starts_with("ansible_")) {
+        if lazy.is_some() || (deprecated && !name.starts_with("ansible_")) || reach.leaves(name) {
             return as_written();
         }
         // A render that failed leaves the value as written: it runs again next time, where its

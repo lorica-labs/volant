@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::value::Value;
 
+use super::super::connection::{Reach, reach_in};
 use super::super::context::Vars;
 use super::super::vm::{TemplateReads, holds_trusted_template};
 use crate::tags::{Children, TagTree, Tagged};
@@ -176,6 +177,12 @@ impl Memo {
             {
                 return None;
             }
+            // The value is not the same for every template that reads it: see `connection`.
+            let reach = reach_in(vars, name);
+            if reach != Reach::None {
+                nested.reach.set(nested.reach.get().max(reach));
+                return None;
+            }
             // The layers in the order a render reads them.
             let (layer, value, tree) = if let Some(value) = vars.shared.and_then(|s| s.get(name)) {
                 let listed = vars.data_lists.is_some_and(|d| d.contains(name));
@@ -233,11 +240,16 @@ impl Memo {
         nested: &Nested<'_>,
         depth: usize,
     ) -> Option<Nest> {
-        if let Some(known) = nested.hashes.borrow().get(name) {
+        if let Some((known, reach)) = nested.hashes.borrow().get(name) {
+            nested.reach.set(nested.reach.get().max(*reach));
             return known.clone();
         }
         // Marked first: a variable that reads itself, through others or not, is rendered.
-        nested.hashes.borrow_mut().insert(name.to_string(), None);
+        nested
+            .hashes
+            .borrow_mut()
+            .insert(name.to_string(), (None, Reach::None));
+        let before = nested.reach.replace(Reach::None);
         let found = match value {
             Value::String(text) if depth < MAX_DEPTH => (nested.reads_of)(text).and_then(|reads| {
                 let h = &mut Keyed(blake3::Hasher::new_keyed(&self.key));
@@ -258,7 +270,8 @@ impl Memo {
         nested
             .hashes
             .borrow_mut()
-            .insert(name.to_string(), found.clone());
+            .insert(name.to_string(), (found.clone(), nested.reach.get()));
+        nested.reach.set(nested.reach.get().max(before));
         found
     }
 }
@@ -270,7 +283,9 @@ const MAX_DEPTH: usize = 64;
 /// reads, and the hash of each variable a key followed into.
 pub(super) struct Nested<'a> {
     pub(super) reads_of: &'a dyn Fn(&str) -> Option<Arc<TemplateReads>>,
-    hashes: std::cell::RefCell<HashMap<String, Option<Nest>>>,
+    hashes: std::cell::RefCell<HashMap<String, (Option<Nest>, Reach)>>,
+    /// What the key being made reached of the connection names, which leaves it without a hash.
+    pub(super) reach: std::cell::Cell<Reach>,
 }
 
 impl<'a> Nested<'a> {
@@ -278,6 +293,7 @@ impl<'a> Nested<'a> {
         Self {
             reads_of,
             hashes: std::cell::RefCell::default(),
+            reach: std::cell::Cell::default(),
         }
     }
 }

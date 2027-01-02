@@ -277,7 +277,7 @@ impl Context {
         } else {
             (self.registry.keeping(raw, tree), true)
         };
-        if keep {
+        if keep && !crate::template::connection::reached() {
             self.memo.store(name, &value);
         }
         value
@@ -291,7 +291,14 @@ impl Context {
             && self.shared.as_ref().is_none_or(|s| s.get(key).is_none())
     }
 
+    /// The value of `key`, and whether the render may keep it for its next read of the name.
     pub(super) fn read(self: &Arc<Self>, key: &str) -> Option<(minijinja::Value, bool)> {
+        crate::template::connection::note(self, key);
+        let (value, keep) = self.read_layers(key)?;
+        Some((value, keep && !crate::template::connection::reached()))
+    }
+
+    fn read_layers(self: &Arc<Self>, key: &str) -> Option<(minijinja::Value, bool)> {
         // A map that carries a `hostvars` key of its own - a fixture, a recorded scope -
         // keeps being read from the map when no view came with it, so the two sources never
         // disagree about which one answers.

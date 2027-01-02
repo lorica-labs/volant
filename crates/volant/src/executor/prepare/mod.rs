@@ -336,6 +336,7 @@ pub(super) fn prepare(
             ignore_errors: fields.ignore_errors,
             check_mode: fields.check_mode,
             diff: fields.diff,
+            action_vars: std::sync::OnceLock::new(),
             set_fact_names: std::sync::OnceLock::new(),
             notify,
             label_error,

@@ -74,6 +74,16 @@ pub(super) struct Bridged {
     remote_addr: String,
 }
 
+/// What the plugin reads as `task_vars`, without an `ansible_shell_type` no variable sets: the
+/// helper names the shell the connection loaded when there is none.
+pub(crate) fn task_vars_of(vars: &crate::vars::HostVars) -> Map<String, Value> {
+    let mut flat = vars.flat();
+    if crate::vars::host_setting(vars, "ansible_shell_type").is_none() {
+        flat.shift_remove("ansible_shell_type");
+    }
+    flat
+}
+
 /// The fields of ansible-core's `PlayContext` a plugin reads off the link its module runs over.
 /// `running` is that host's own variables. What a plugin that runs `rsync -e ssh` from the
 /// controller reads is here too: the key, and the escalation it asks the other end for. A field
@@ -92,6 +102,16 @@ fn play_context_of(ctx: &Context<'_>, running: &Map<String, Value>) -> Value {
         "check_mode": ctx.check_mode,
         "diff": ctx.diff,
     });
+    // The shell a variable of the host the module runs on sets, as
+    // `PlayContext.set_task_and_variable_override` reads it. Without one the connection picks.
+    let host = if ctx.delegated {
+        ctx.running_vars
+    } else {
+        ctx.item_vars
+    };
+    if let Some(shell) = crate::vars::host_setting(host, "ansible_shell_type") {
+        play_context["shell"] = shell.clone();
+    }
     if let Some(key) = &ctx.link.private_key {
         play_context["private_key_file"] = json!(key);
     }
@@ -294,18 +314,15 @@ pub(super) fn start(
     // there is one. What the plugin reads as `task_vars` is the task's own host, and the delegate's
     // variables are in `ansible_delegated_vars`, as the reference hands them over.
     let running = ctx.running_vars.flat();
-    let mut task_vars = if ctx.delegated {
-        let mut own = ctx.item_vars.flat();
+    let mut task_vars = task_vars_of(ctx.item_vars);
+    if ctx.delegated {
         // Under the delegate's name, as `VariableManager._get_delegated_vars` files them.
         let delegate = ctx.link.delegate.clone().unwrap_or_default();
-        own.insert(
+        task_vars.insert(
             "ansible_delegated_vars".into(),
             json!({ delegate: Value::from(running.clone()) }),
         );
-        own
-    } else {
-        running.clone()
-    };
+    }
     // An interpreter setting that rendered to `omit` is not set: `_get_shebang` keeps the module's
     // own line, or discovers for Python.
     task_vars.retain(|name, value| {
@@ -337,12 +354,7 @@ pub(super) fn start(
         .as_str()
         .unwrap_or_default()
         .to_string();
-    let from = if ctx.delegated {
-        ctx.item_vars
-    } else {
-        ctx.running_vars
-    };
-    let templated = crate::python::crossing::templates_in(&mut task_vars, from);
+    let templated = crate::python::crossing::templates_in(&mut task_vars, ctx.item_vars);
     if !templated.is_empty() {
         task_vars.insert("_volant_templated".into(), json!(templated));
     }

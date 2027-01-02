@@ -116,6 +116,78 @@ pub(super) fn update_vars(vars: &mut HostVars, delegate: Option<&str>, run: &Fal
     }
 }
 
+/// The names of [`SETTINGS`] an action plugin still reads: `C.COMMON_CONNECTION_VARS` without the
+/// password, which ansible-core keeps out.
+const IN_ACTION: [&str; 10] = [
+    "ansible_connection",
+    "ansible_host",
+    "ansible_module_compression",
+    "ansible_pipelining",
+    "ansible_port",
+    "ansible_private_key_file",
+    "ansible_shell_executable",
+    "ansible_shell_type",
+    "ansible_timeout",
+    "ansible_user",
+];
+
+impl super::Item {
+    /// The variables the item's action reads, which are not those its arguments and keywords were
+    /// rendered with: a file `template` renders, `debug: var`, `assert`, and the conditions on the
+    /// result. Measured on ansible-core 2.22.1, the names [`update_vars`] added are not among
+    /// them: the connection adds its own (`ConnectionBase.update_vars`), which are [`IN_ACTION`].
+    /// A name the user set stays.
+    pub(in crate::executor) fn action_vars(&self) -> &HostVars {
+        self.action_vars.get_or_init(|| for_action(&self.vars))
+    }
+}
+
+/// The shell ansible-core's own connection `name` loads. `None` for any other, a collection's for
+/// one: its plugin picks the shell, so the helper names it once it loaded the connection.
+fn shell_of(name: &str) -> Option<&'static str> {
+    let short = name
+        .strip_prefix("ansible.builtin.")
+        .or_else(|| name.strip_prefix("ansible.legacy."))
+        .unwrap_or(name);
+    match short {
+        "ssh" | "local" | "paramiko_ssh" => Some("sh"),
+        "winrm" => Some("cmd"),
+        "psrp" => Some("powershell"),
+        _ => None,
+    }
+}
+
+fn for_action(vars: &HostVars) -> HostVars {
+    let mut vars = vars.clone();
+    let Some(Value::Array(added)) = vars.get(crate::template::TEMPLATES_ONLY).cloned() else {
+        return vars;
+    };
+    for name in added.iter().filter_map(Value::as_str) {
+        if !IN_ACTION.contains(&name) {
+            vars.map.remove(name);
+        }
+    }
+    // A setting of the host, else what `update_vars` put there for the play or the delegate.
+    let put = |name: &str| {
+        let ours = added.iter().any(|n| n.as_str() == Some(name));
+        ours.then(|| vars.get(name)).flatten()
+    };
+    let shell = crate::vars::host_setting(&vars, "ansible_shell_type");
+    if shell.or_else(|| put("ansible_shell_type")).is_none() {
+        let connection = crate::vars::host_setting(&vars, "ansible_connection")
+            .or_else(|| put("ansible_connection"))
+            .and_then(Value::as_str);
+        let Some(shell) = connection.and_then(shell_of) else {
+            return vars;
+        };
+        vars.insert("ansible_shell_type".into(), Value::from(shell));
+        super::vars::apart_from_vars(&mut vars, "ansible_shell_type");
+        let list = crate::template::TEMPLATES_ONLY;
+        super::vars::listed_under(&mut vars, list, "ansible_shell_type");
+    }
+    vars
+}
+
 /// A setting's value when no variable sets it: the task's keyword, the command line,
 /// `ansible.cfg`, ansible-core's default. A delegate with no address of its own is reached at its
 /// name, and with no user of its own as the task's user.
@@ -183,6 +255,40 @@ mod tests {
     use crate::transport::{ConnectionKeywords, Transport};
     use crate::value::Value;
     use crate::vars::HostVars;
+
+    /// The shell each connection of ansible-core loads, by every name of it, and none for a
+    /// connection that picks its own. A shell the user set stays.
+    #[rstest::rstest]
+    #[case::short("winrm", None, Some("cmd"))]
+    #[case::builtin("ansible.builtin.winrm", None, Some("cmd"))]
+    #[case::legacy("ansible.legacy.psrp", None, Some("powershell"))]
+    #[case::ssh("ansible.builtin.ssh", None, Some("sh"))]
+    #[case::collection("acme.tools.winrm", None, None)]
+    #[case::set("acme.tools.winrm", Some("cmd"), Some("cmd"))]
+    fn an_action_reads_the_shell_its_connection_loads(
+        #[case] connection: &str,
+        #[case] set: Option<&str>,
+        #[case] read: Option<&str>,
+    ) {
+        let mut vars = HostVars::default();
+        vars.insert("ansible_connection".into(), Value::from(connection));
+        if let Some(shell) = set {
+            vars.insert("ansible_shell_type".into(), Value::from(shell));
+        }
+        let run = super::Fallbacks {
+            defaults: &crate::testing::defaults(),
+            keywords: &ConnectionKeywords::default(),
+            pipelining: false,
+        };
+        super::update_vars(&mut vars, None, &run);
+        let seen = super::for_action(&vars);
+        let shell = seen.get("ansible_shell_type").and_then(Value::as_str);
+        assert_eq!(shell, read);
+        // Only the user's is sent: the helper names the one its connection loaded.
+        let sent = crate::action_plugins::bridged::task_vars_of(&seen);
+        let sent = sent.get("ansible_shell_type").and_then(Value::as_str);
+        assert_eq!(sent, set);
+    }
 
     /// Measured on ansible-core 2.19.12: `[paramiko_connection] timeout = 2` keeps a paramiko
     /// connection's timeout at 2 although the task's templates read `ansible_ssh_timeout` as 10.

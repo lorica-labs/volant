@@ -1,0 +1,7 @@
+- hosts: h
+  gather_facts: false
+  remote_user: keyword
+  vars: {ansible_password: playword, ansible_port: 77}
+  tasks:
+    - template: {src: names.j2, dest: "{{ playbook_dir }}/out"}
+    - debug: {msg: "{{ lookup('file', 'out').splitlines() }}"}

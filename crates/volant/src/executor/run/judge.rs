@@ -163,7 +163,7 @@ pub(in crate::executor) fn break_after(
     if task.break_when.is_empty() {
         return false;
     }
-    let mut vars = item.vars.clone();
+    let mut vars = item.action_vars().clone();
     // The reference evaluates `break_when` against the variables the other conditions read.
     lay_returned(&mut vars, task, item, result, templar);
     let before = reads_loop(task).then_some(before);
@@ -239,7 +239,7 @@ pub(super) fn condition_vars(
     templar: &Templar,
     conditions: &[&[String]],
 ) -> HostVars {
-    let mut vars = item.vars.clone();
+    let mut vars = item.action_vars().clone();
     lay_returned(&mut vars, task, item, result, templar);
     // A result can hold megabytes of output: it is copied in only for a condition that may read
     // it, which `changed_when: false` never does.

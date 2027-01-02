@@ -65,7 +65,7 @@ impl PluginStart<'_> {
             delegated: self.link.delegate.is_some(),
             escalated: self.link.escalation.is_some(),
             local: self.link.local,
-            item_vars: &item.vars,
+            item_vars: item.action_vars(),
             templar: self.templar,
             origin: self.origin,
             playbook_dir: self.playbook_dir,

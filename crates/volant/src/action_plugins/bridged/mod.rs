@@ -75,8 +75,7 @@ pub(super) struct Bridged {
 }
 
 /// What the plugin reads as `task_vars`, without an `ansible_shell_type` no variable sets: the
-/// helper hands the one it finds to the play context, which forces it on the connection, and names
-/// the shell the connection loaded when there is none.
+/// helper names the shell the connection loaded when there is none.
 pub(crate) fn task_vars_of(vars: &crate::vars::HostVars) -> Map<String, Value> {
     let mut flat = vars.flat();
     if crate::vars::host_setting(vars, "ansible_shell_type").is_none() {
@@ -103,6 +102,16 @@ fn play_context_of(ctx: &Context<'_>, running: &Map<String, Value>) -> Value {
         "check_mode": ctx.check_mode,
         "diff": ctx.diff,
     });
+    // The shell a variable of the host the module runs on sets, as
+    // `PlayContext.set_task_and_variable_override` reads it. Without one the connection picks.
+    let host = if ctx.delegated {
+        ctx.running_vars
+    } else {
+        ctx.item_vars
+    };
+    if let Some(shell) = crate::vars::host_setting(host, "ansible_shell_type") {
+        play_context["shell"] = shell.clone();
+    }
     if let Some(key) = &ctx.link.private_key {
         play_context["private_key_file"] = json!(key);
     }

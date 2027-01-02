@@ -167,8 +167,16 @@ fn for_action(vars: &HostVars) -> HostVars {
             vars.map.remove(name);
         }
     }
-    if vars.get("ansible_shell_type").is_none() {
-        let connection = vars.get("ansible_connection").and_then(Value::as_str);
+    // A setting of the host, else what `update_vars` put there for the play or the delegate.
+    let put = |name: &str| {
+        let ours = added.iter().any(|n| n.as_str() == Some(name));
+        ours.then(|| vars.get(name)).flatten()
+    };
+    let shell = crate::vars::host_setting(&vars, "ansible_shell_type");
+    if shell.or_else(|| put("ansible_shell_type")).is_none() {
+        let connection = crate::vars::host_setting(&vars, "ansible_connection")
+            .or_else(|| put("ansible_connection"))
+            .and_then(Value::as_str);
         let Some(shell) = connection.and_then(shell_of) else {
             return vars;
         };
@@ -276,7 +284,7 @@ mod tests {
         let seen = super::for_action(&vars);
         let shell = seen.get("ansible_shell_type").and_then(Value::as_str);
         assert_eq!(shell, read);
-        // Only the user's reaches the play context, which would force it on the connection.
+        // Only the user's is sent: the helper names the one its connection loaded.
         let sent = crate::action_plugins::bridged::task_vars_of(&seen);
         let sent = sent.get("ansible_shell_type").and_then(Value::as_str);
         assert_eq!(sent, set);

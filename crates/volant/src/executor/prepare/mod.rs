@@ -30,12 +30,13 @@ mod plugin_vars;
 mod previous;
 pub(in crate::executor) mod undecryptable;
 pub(in crate::executor) mod undefined;
+mod unrun;
 mod vars;
 
 pub(in crate::executor) use escalation::retry_name;
 pub(in crate::executor) use item::{
     FINALIZING, Item, NOTIFY_FAILED, Prepared, failed_result, failure_text, pause_of,
-    undefined_name, unrun_result,
+    undefined_name,
 };
 pub(crate) use keyword::command_line_modes;
 pub(in crate::executor) use keyword::strict_boolean;
@@ -47,6 +48,7 @@ pub(in crate::executor) use late::{
 pub(in crate::executor) use plan::{Gate, Kept, PlayPlan, Strategy};
 pub(in crate::executor) use plugin_vars::{before_batch, hear_vars};
 pub(in crate::executor) use previous::{Previous, lay_before, lay_received, results_of};
+pub(in crate::executor) use unrun::unrun_result;
 pub(in crate::executor) use vars::host_vars;
 use vars::{Named, delegate_host_vars, merged_vars, resolved};
 

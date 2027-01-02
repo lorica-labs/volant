@@ -666,3 +666,42 @@ fn a_template_from_a_loop_item_attribute_is_followed() {
         FactsRead::All(_)
     ));
 }
+
+/// A `default` that names a variable (geerlingguy.nginx's vhost template) stands for every value
+/// that variable is given; a variable the scan cannot pin down reads every fact.
+#[test]
+fn a_template_defaulting_to_a_variable_is_followed() {
+    let role = |given: &str| {
+        let tree = Tree::new();
+        tree.file("site.yml", "- hosts: all\n  roles:\n    - nginx\n")
+            .file(
+                "roles/nginx/defaults/main.yml",
+                "nginx_vhost_template: vhost.j2\nnginx_vhosts: []\n",
+            )
+            .file(
+                "group_vars/all.yml",
+                &format!("nginx_vhosts:\n  - server_name: a\n  - template: own.j2\n{given}"),
+            )
+            .file(
+                "roles/nginx/tasks/main.yml",
+                "- template:\n    src: \"{{ item.template|default(nginx_vhost_template) }}\"\n    dest: /etc/x\n  with_items: \"{{ nginx_vhosts }}\"\n",
+            )
+            .file("roles/nginx/templates/vhost.j2", "x\n")
+            .file("templates/own.j2", "{{ ansible_lsb }}\n")
+            .file("templates/site.j2", "{{ ansible_mounts }}\n");
+        tree.read("h1\n")
+    };
+    assert_eq!(keys(&role("")), &set(&["lsb"]));
+    assert_eq!(
+        keys(&role("nginx_vhost_template: site.j2\n")),
+        &set(&["lsb", "mounts"])
+    );
+    assert!(matches!(
+        role("nginx_vhost_template: \"{{ playbook_dir }}/site.j2\"\n"),
+        FactsRead::All(_)
+    ));
+    assert!(matches!(
+        role("other: 1\nnginx_vhost_template: 3\n"),
+        FactsRead::All(_)
+    ));
+}

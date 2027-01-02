@@ -35,7 +35,7 @@ This page answers how to repeat a task over a list of items with `loop` and `wit
 
 A builtin lookup is also accepted as `with_ansible.builtin.<name>` and `with_ansible.legacy.<name>`.
 
-The controller's ansible-core says whether a name is a lookup, before the first connection. A `with_` name that is none fails the playbook with `'with_xyz' is not a valid attribute for a Task`, as in Ansible. A task with two loops fails with `duplicate loop in task: <name>`, and a `with_` key with no value with `you must specify a value when using with_<name>`.
+The controller's ansible-core says whether a name is a lookup, before the first connection. A `with_` name that is none fails the playbook with `'with_xyz' is not a valid attribute for a Task`, as in Ansible. A `loop_var` or an `index_var` that names a variable the host already has is a warning, and the loop runs. A task with two loops fails with `duplicate loop in task: <name>`, and a `with_` key with no value with `you must specify a value when using with_<name>`.
 
 A lookup that raises fails the task with the plugin's own sentence. A lookup that Volant runs itself, in Rust (`file`, `unvault`, `vars`, `pipe`, `template` and `first_found`) fails with `The lookup plugin '<name>' failed: <reason>` and ansible-core's chain, also in a `when:` and in a template file. `vars` words it `No variable named '<name>' was found.`, with no plugin part. A loop value that is one template reading an undefined variable fails with `'name' is undefined`. A list whose element reads an undefined variable fails with the engine's sentence for it, without the chain that Ansible prints.
 

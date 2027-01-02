@@ -1,0 +1,9 @@
+# An include whose arguments, loop or `break_when` cannot be rendered fails as any other task: the
+# `[ERROR]` block, `ignore_errors` for the whole loop, and what a rescue reads. A templated
+# `ignore_errors` is read before the arguments and after the `when`.
+stderr: true
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-i, inv.ini, items.yml]
+  - args: [-i, inv.ini, when.yml]
+  - args: [-i, inv.ini, keyword.yml]

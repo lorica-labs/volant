@@ -1,0 +1,37 @@
+[
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'with_nosuch' is not a valid attribute for a Task\nThis error can be suppressed as a warning using the \"invalid_task_attribute_failed\" configuration\nOrigin: <golden-tmp>/task.yml:5:7\n\n3   tasks:\n4     - debug: {msg: a}\n5       with_nosuch: [1]\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'with_other' is not a valid attribute for a Handler\nThis error can be suppressed as a warning using the \"invalid_task_attribute_failed\" configuration\nOrigin: <golden-tmp>/handler.yml:9:7\n\n7     - name: h\n8       debug: {msg: c}\n9       with_other: [1]\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'with_nosuch' is not a valid attribute for a TaskInclude\nOrigin: <golden-tmp>/include.yml:5:7\n\n3   tasks:\n4     - debug: {msg: a}\n5     - include_tasks: more.yml\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'with_nosuch' is not a valid attribute for a IncludeRole\nOrigin: <golden-tmp>/role.yml:5:7\n\n3   tasks:\n4     - debug: {msg: a}\n5     - include_role: {name: r}\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'with_nosuch' is not a valid attribute for a HandlerTaskInclude\nOrigin: <golden-tmp>/include-handler.yml:6:7\n\n4     - debug: {msg: a}\n5   handlers:\n6     - name: h\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'with_nosuch' is not a valid attribute for a Task\nThis error can be suppressed as a warning using the \"invalid_task_attribute_failed\" configuration\nOrigin: <golden-tmp>/bad.yml:3:3\n\n1 - debug: {msg: a}\n2 - debug: {msg: b}\n3   with_nosuch: [1]\n    ^ column 3\n\n",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"a\"\n}\nok: [h2] => {\n    \"msg\": \"a\"\n}\n\nTASK [include_tasks] ***********************************************************\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Using 'include_role' as a handler is not supported.\nOrigin: <golden-tmp>/role-handler.yml:6:7\n\n4     - debug: {msg: a}\n5   handlers:\n6     - name: h\n        ^ column 7\n\n",
+    "stdout": ""
+  }
+]

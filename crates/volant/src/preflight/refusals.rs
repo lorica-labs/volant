@@ -128,7 +128,7 @@ pub(super) fn check_include_role_handler(handler: &crate::compile::Handler) -> a
     }
     let mut message = "Using 'include_role' as a handler is not supported.".to_string();
     if let Some(origin) = &handler.task.origin {
-        message = format!("{message}\n{}", crate::render::source_context(origin));
+        message = format!("{message}\n{}\n", crate::render::source_context(origin));
     }
     Err(Refusal::plain(CODE, message))
 }

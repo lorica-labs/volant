@@ -8,14 +8,14 @@ use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use volant_protocol::modules::short_name;
 
-use crate::playbook::{Flag, PlayTask};
+use crate::playbook::PlayTask;
 use crate::tags::TagTree;
 use crate::template::{RenderedArgs, Templar, TemplateError};
 use crate::vars::HostVars;
 
 use super::escalation::remove_omit;
 use super::item::{FINALIZING, check_gather_subset, environment_for, item_failure};
-use super::keyword::{flag_for, ignore_errors_for};
+use super::keyword::{flag_for, ignored_after, ignored_by};
 use super::plan::PlayPlan;
 
 /// What one item renders before it runs.
@@ -146,6 +146,9 @@ pub(super) fn render_rest(
             "Using a template for task args is unsafe in some situations (see https://docs.ansible.com/ansible/devel/reference_appendices/faq.html#argsplat-unsafe).{place}"
         ));
     }
+    // Per item, against the item's own variables: the reference evaluates the conditional
+    // before it renders the task's keywords, and this one before the arguments.
+    let ignore_errors = ignored_by(task, vars, templar)?;
     crate::template::take_markup_keys();
     let (mut args, args_untrusted, args_tags) = render_args(task, plan, templar, vars)?;
     // Sorted by name, as the reference's `ChainTemplar` hands them to a module or an action:
@@ -156,14 +159,6 @@ pub(super) fn render_rest(
             task.value_origins.get(&format!("args.{key}")),
         ));
     }
-    // Per item, against the item's own variables: the reference evaluates the conditional
-    // before it renders the task's keywords.
-    let ignore_errors = match &task.ignore_errors {
-        // An `omit` leaves the keyword unset, measured.
-        Some(Flag::Template(raw)) if super::keyword::omitted(raw, vars, templar) => None,
-        Some(Flag::Template(raw)) => Some(ignore_errors_for(raw, vars, templar)?),
-        _ => None,
-    };
     let check_mode = flag_for("check_mode", task.check_mode.as_ref(), vars, templar, false)?;
     let diff = flag_for("diff", task.diff.as_ref(), vars, templar, false)?;
     Ok(Fields {
@@ -453,8 +448,14 @@ fn splat_failure(task: &PlayTask, why: &str) -> TemplateError {
 }
 
 /// What an item whose fields failed to render runs with: nothing, and its failure.
-pub(super) fn failed_fields(task: &PlayTask, err: &TemplateError) -> Fields {
+pub(super) fn failed_fields(
+    task: &PlayTask,
+    err: &TemplateError,
+    vars: &HostVars,
+    templar: &Templar,
+) -> Fields {
     let mut failed = Fields::failed(item_failure(task, err));
+    failed.ignore_errors = ignored_after(task, err, vars, templar);
     // Measured on ansible-core 2.22.1: an item whose `ignore_errors` failed to render does not
     // ignore its failure (an invalid value is false since 2.21).
     if err

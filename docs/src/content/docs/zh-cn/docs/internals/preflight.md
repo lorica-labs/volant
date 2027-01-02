@@ -1,5 +1,5 @@
 ---
-sourceHash: f20c6fdcfaf2
+sourceHash: 51c792b0df2d
 title: 预检
 description: 预检如何指出这个版本尚不支持的内容，它在何时运行，以及它与 ansible-core 有何不同。
 ---
@@ -51,6 +51,6 @@ flowchart TB
 ## 与 Ansible 的差异
 
 - `tags` 和 `timeout` 在检查它们的值之前就被检查，所以 `tags: 3` 得不到 Ansible 的类型错误。
-- 不是控制节点的 ansible-core 中任何 lookup plugin 的 `with_<name>`，会以 ansible-core 的原话被拒绝：`'with_xyz' is not a valid attribute for a Task`。在 play 运行期间由 `include_tasks` 或 `include_role` 读取的文件里，是运行到它的主机的 include 失败，play 不会以退出码 4 停止。
+- 不是控制节点的 ansible-core 中任何 lookup plugin 的 `with_<name>`，会以 ansible-core 的原话被拒绝：`'with_xyz' is not a valid attribute for a Task`。对于 handler 或 include，这句话里的 `Task` 会换成 ansible-core 使用的名称。在 play 运行期间由 `include_tasks` 或 `include_role` 读取的文件同样会让运行以退出码 4 停止，此前的 task 已经执行。关闭 `invalid_task_attribute_failed` 时，只给出警告 `Ignoring invalid attribute: with_xyz`，task 不带循环运行。
 - 对于这个版本尚不支持的模块，参数不会被解析，所以错误是关于模块的，而不是关于下一行的某个 `key=value`。
 - `gather_facts`、`ignore_errors` 和 `become` 写成 true 或 false 以外的值时，会在 playbook 加载时被拒绝，比 Ansible 拒绝它们早一步，信息和退出码与 ansible-core 一致。模板不会被拒绝：`ignore_errors: "{{ ... }}"` 在 task 运行时渲染，对每个循环项分别渲染，而[可使用模板的关键字](/zh-cn/docs/playbooks/how-a-play-runs/#可使用模板的关键字)会在同一时刻为每台主机渲染。play 的 `gather_facts` 和 `force_handlers` 在 play 开始时渲染。它们全都按 ansible-core 的规则读取，取不了的值会让 task 失败，对后两者则是让 play 停止，信息与 ansible-core 一致。

@@ -1,0 +1,30 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - debug: {msg: a}
+      loop: [1]
+      loop_control: {loop_var: n, index_var: hostvars}
+    - debug: {msg: a}
+      loop: [1]
+      loop_control: {loop_var: same, index_var: same, label: a}
+    - debug: {msg: a}
+      loop: [1]
+      loop_control: {loop_var: ansible_timeout, index_var: port}
+    - debug: {msg: a}
+      loop: []
+      loop_control: {loop_var: n}
+    - include_tasks: inner.yml
+      loop: [1, 2]
+    - include_tasks: more.yml
+      loop: [1, 2]
+      loop_control: {loop_var: port, index_var: name}
+    - include_role: {name: r}
+      loop: [1]
+      loop_control: {loop_var: environment}
+    - include_tasks: empty.yml
+      loop: [1]
+      loop_control: {loop_var: tags}
+    - include_tasks: more.yml
+      loop: [1]
+      loop_control: {loop_var: hosts}
+      when: false

@@ -148,6 +148,7 @@ pub(super) fn loop_list(
     vars: &HostVars,
 ) -> Result<(LoopItems, bool), TemplateError> {
     crate::profile::count(crate::profile::Counter::RenderLoop, 1);
+    crate::template::forget_path();
     // A bytes item stays bytes, as the reference's loop item does.
     let (rendered, tainted, tree) = crate::template::keeping_bytes(|| {
         let origin_of = |path: &str| task.value_origins.get(&format!("loop{path}")).cloned();
@@ -275,11 +276,11 @@ pub(super) fn with_lookup_items(
     Ok((list.into_iter().map(|item| (item, None)).collect(), tainted))
 }
 
-/// `err`, a loop whose value is a template that read a missing name, worded as the reference
+/// `err`, a loop whose value, or an item of it, is a template that read a missing name, worded as the reference
 /// words it: `Task failed: 'name' is undefined`. An error that does not name what was missing
 /// keeps the engine's sentence.
 pub(super) fn named_undefined(raw: &Value, err: TemplateError) -> TemplateError {
-    if raw.is_string() && is_named(&err.0) {
+    if (raw.is_string() || raw.is_array()) && is_named(&err.0) {
         TemplateError(format!("Task failed: {}", err.0))
     } else {
         err
@@ -291,17 +292,65 @@ fn is_named(text: &str) -> bool {
     !text.starts_with(UNDEFINED) && TemplateError(text.to_string()).is_undefined()
 }
 
+/// The names `C.COMMON_CONNECTION_VARS` and the loop itself keep.
+const KEPT_NAMES: [&str; 14] = [
+    "ansible_index_var",
+    "ansible_loop",
+    "ansible_loop_var",
+    "ansible_connection",
+    "ansible_host",
+    "ansible_user",
+    "ansible_shell_executable",
+    "ansible_port",
+    "ansible_pipelining",
+    "ansible_password",
+    "ansible_timeout",
+    "ansible_shell_type",
+    "ansible_module_compression",
+    "ansible_private_key_file",
+];
+
+/// Warns when `loop_var` or the task's `index_var` names a variable the host has already, a name
+/// of [`KEPT_NAMES`], or the same name twice. Measured on ansible-core 2.22.1
+/// (`TaskExecutor._check_loop_control`): at the name, once per place, and never for a loop over
+/// nothing.
+pub(super) fn warn_of_taken_names(task: &PlayTask, loop_var: &str, vars: &HostVars) {
+    let index_var = task.index_var.as_deref();
+    for (key, name) in [("loop_var", Some(loop_var)), ("index_var", index_var)] {
+        let Some(name) = name else { continue };
+        let known = ["vars", "hostvars"].contains(&name) || vars.get(name).is_some();
+        let conflict = if known && name != "omit" {
+            "already in use"
+        } else if KEPT_NAMES.contains(&name) {
+            "reserved"
+        } else if index_var == Some(loop_var) {
+            "used more than once"
+        } else {
+            continue;
+        };
+        let at = task.value_origins.get(&format!("loop_control.{key}"));
+        let place = at.map_or_else(
+            || format!("Origin: <unknown>\n\n{name}"),
+            crate::render::source_context,
+        );
+        crate::render::warn_once(&format!(
+            "[WARNING]: The variable {} is {conflict}.\n{place}\n\nYou should set the `{key}` value in the `loop_control` option for the task to something else to avoid variable collisions and unexpected behavior.\n\n",
+            crate::playbook::python_str_repr(name)
+        ));
+    }
+}
+
 /// The chain of a failed loop whose value was named undefined by [`named_undefined`]: the task,
 /// then the value at where it was written.
 pub(in crate::executor) fn undefined_causes(task: &PlayTask, message: &str) -> Option<Value> {
     let sentence = message.strip_prefix("Task failed: ")?;
-    task.loop_items.as_ref()?.as_str()?;
+    let at = match task.loop_items.as_ref()? {
+        Value::String(_) => "loop".to_string(),
+        _ => format!("loop{}", crate::template::nested_path(sentence)?),
+    };
     is_named(sentence).then(|| {
-        crate::value::json!([crate::render::cause(
-            sentence,
-            task.value_origins.get("loop"),
-            None
-        )])
+        let at = task.value_origins.get(&at);
+        crate::value::json!([crate::render::cause(sentence, at, None)])
     })
 }
 

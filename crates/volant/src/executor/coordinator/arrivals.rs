@@ -25,6 +25,8 @@ pub(super) struct Line {
     pub announced: Vec<String>,
     /// The `[ERROR]` blocks behind it, see [`IncludeGroup::refused`].
     pub refused: Vec<crate::render::ErrorBlock>,
+    /// The warnings behind it, see [`IncludeGroup::reserved`].
+    pub reserved: Vec<String>,
 }
 
 impl Line {
@@ -40,6 +42,9 @@ impl Line {
             out.included(&self.what, those, self.label.as_deref());
         }
         self.refused.iter().for_each(|error| out.error(error));
+        for warning in &self.reserved {
+            crate::render::warn_once(warning);
+        }
         for host in &self.hosts {
             stats.record(host, Outcome::Ok, false);
         }
@@ -129,6 +134,7 @@ pub(super) fn arrivals(
             label: group.label,
             announced,
             refused: group.refused,
+            reserved: group.reserved,
         });
         let mut expanded = group.expanded;
         // The included role completes under the statement's identity, which a later

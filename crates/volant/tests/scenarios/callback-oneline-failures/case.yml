@@ -1,0 +1,9 @@
+# The `oneline` stdout callback prints the loop's result and no `[ERROR]` block for an item of it, and
+# its deprecation once the playbook has loaded.
+stderr: true
+needs: [ansible-core]
+env: {"ANSIBLE_STDOUT_CALLBACK": "oneline"}
+runs:
+  - args: [-i, inv.ini, play.yml]
+  - args: [-i, inv.ini, refused.yml]
+  - args: [-i, inv.ini, play.yml, --list-tasks]

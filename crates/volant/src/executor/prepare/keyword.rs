@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::value::Value;
 
-use crate::playbook::{Flag, python_repr};
+use crate::playbook::{Flag, PlayTask, python_repr};
 use crate::template::{Templar, TemplateError};
 use crate::vars::HostVars;
 
@@ -15,12 +15,36 @@ use super::item::undefined_name;
 /// reads a boolean keyword ([`strict_boolean`]). Measured on ansible-core 2.19.12, the reference
 /// renders it when the task runs, and a value that is not a boolean fails the task with the
 /// sentence the loader refuses a literal with.
-pub(super) fn ignore_errors_for(
-    raw: &str,
+fn ignore_errors_for(raw: &str, vars: &HostVars, templar: &Templar) -> Result<bool, TemplateError> {
+    boolean_keyword("ignore_errors", raw, vars, templar)
+}
+
+/// The task's templated `ignore_errors` under `vars`, `None` without one. An `omit` leaves the
+/// keyword unset, measured.
+pub(super) fn ignored_by(
+    task: &PlayTask,
     vars: &HostVars,
     templar: &Templar,
-) -> Result<bool, TemplateError> {
-    boolean_keyword("ignore_errors", raw, vars, templar)
+) -> Result<Option<bool>, TemplateError> {
+    match &task.ignore_errors {
+        Some(Flag::Template(raw)) if !omitted(raw, vars, templar) => {
+            ignore_errors_for(raw, vars, templar).map(Some)
+        }
+        _ => Ok(None),
+    }
+}
+
+/// What the task's templated `ignore_errors` says of `err`, raised before the task ran. Measured
+/// on ansible-core 2.22.1: it covers arguments that do not render, which come after it, and
+/// neither a `when` nor a loop that does not.
+pub(super) fn ignored_after(
+    task: &PlayTask,
+    err: &TemplateError,
+    vars: &HostVars,
+    templar: &Templar,
+) -> Option<bool> {
+    let read = err.0.contains(super::FINALIZING);
+    read.then(|| ignored_by(task, vars, templar).ok().flatten())?
 }
 
 /// A task's `check_mode` or `diff` for one item: a literal as written, a template rendered

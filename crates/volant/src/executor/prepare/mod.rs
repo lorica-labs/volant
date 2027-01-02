@@ -30,6 +30,7 @@ mod plugin_vars;
 mod previous;
 pub(in crate::executor) mod undecryptable;
 pub(in crate::executor) mod undefined;
+mod unrun;
 mod vars;
 
 pub(in crate::executor) use escalation::retry_name;
@@ -47,6 +48,7 @@ pub(in crate::executor) use late::{
 pub(in crate::executor) use plan::{Gate, Kept, PlayPlan, Strategy};
 pub(in crate::executor) use plugin_vars::{before_batch, hear_vars};
 pub(in crate::executor) use previous::{Previous, lay_before, lay_received, results_of};
+pub(in crate::executor) use unrun::unrun_result;
 pub(in crate::executor) use vars::host_vars;
 use vars::{Named, delegate_host_vars, merged_vars, resolved};
 
@@ -126,10 +128,9 @@ pub(super) fn prepare(
     // playbook wrote binds author content; one over `{{ r.stdout_lines }}` binds data, and the
     // items of such a loop are never rendered again.
     let mut items_from_host = false;
-    // The groups and keys of `module_defaults`, and the lookups of a `with_` loop, that an include
-    // brought in while the play runs have not been asked about yet. A loop over a lookup nothing
-    // answers to is refused before its terms are read.
-    if !task.module_defaults.is_empty() || task.loop_with.is_some() {
+    // The groups and keys of `module_defaults` that an include brought in while the play runs have
+    // not been asked about yet.
+    if !task.module_defaults.is_empty() {
         plan.steps()
             .resolved
             .ensure([task], templar.bridge().map(|bridge| &**bridge))
@@ -183,6 +184,9 @@ pub(super) fn prepare(
             loop_var: task.loop_var.clone(),
         }
     };
+    if elements.iter().any(Option::is_some) {
+        loops::warn_of_taken_names(task, &options.loop_var, &base);
+    }
     let list: Vec<&Value> = if options.extended {
         elements.iter().flatten().collect()
     } else {
@@ -301,7 +305,7 @@ pub(super) fn prepare(
         };
         let fields = match rendered {
             Ok(fields) => fields,
-            Err(err) if element.is_some() => failed_fields(task, &err),
+            Err(err) if element.is_some() => failed_fields(task, &err, &vars, templar),
             Err(err) => return Err(err),
         };
         // As `environment`: a keyword the reference renders before the module runs, so an

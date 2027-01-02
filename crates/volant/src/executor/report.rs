@@ -225,6 +225,9 @@ pub(super) async fn report_task(
         }
     };
     let mut first_failure: Option<TaskResult> = None;
+    // Measured on ansible-core 2.22.1: a callback that prints the loop's result alone prints no
+    // block for an item of it.
+    let hushed = is_loop && crate::render::every_result_shown();
     // A loop's items go into its aggregate once their lines are out. Each line carries a copy,
     // which the coordinator drops once printed: the aggregate built first would hold every
     // item twice for as long as the loop's lines take.
@@ -263,7 +266,8 @@ pub(super) async fn report_task(
             first_failure = Some(r.clone());
         }
         let label = labels.get(i).cloned().flatten();
-        let error = (r.failed() && !r.0.contains_key(crate::render::NO_BLOCK_KEY)).then(|| {
+        let blocked = !(hushed || r.0.contains_key(crate::render::NO_BLOCK_KEY));
+        let error = (r.failed() && blocked).then(|| {
             let origin = task.origin.as_ref().filter(|_| !task.implicit);
             let mut block = ErrorBlock::of(&r, origin, censored);
             if origin.is_none() && !censored {

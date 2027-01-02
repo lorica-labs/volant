@@ -302,7 +302,10 @@ pub fn concat_message(left: &str, right: &str) -> String {
 pub(crate) fn warn_once(text: &str) {
     static SAID: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
         std::sync::LazyLock::new(Default::default);
-    if SAID.lock().expect("said lock").insert(text.to_string()) {
+    // Held while the text is written: a host that finds it said may warn of something else next,
+    // and that has to come behind it.
+    let mut said = SAID.lock().expect("said lock");
+    if said.insert(text.to_string()) {
         super::log::say(text);
     }
 }

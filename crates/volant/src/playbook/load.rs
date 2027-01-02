@@ -309,12 +309,20 @@ pub(crate) fn parse_tasks_file(path: &Path) -> anyhow::Result<Vec<TaskOrBlock>> 
         let plain = |r: &crate::stats::Refusal| r.code == 1;
         if err.downcast_ref::<NotATaskList>().is_some() || err.downcast_ref().is_some_and(plain) {
             err
-        } else if let Some(located) = err.downcast_ref::<super::Located>() {
-            anyhow::Error::new(TaskFileRefused(located.text(), true))
+        } else if err.is::<super::Located>() {
+            refused_in_file(err)
         } else {
             anyhow::Error::new(TaskFileRefused(format!("{err:#}"), false))
         }
     })
+}
+
+/// An error at a place of a task file, as the refusal of that file; any other error as it is.
+pub(crate) fn refused_in_file(err: anyhow::Error) -> anyhow::Error {
+    match err.downcast_ref::<super::Located>() {
+        Some(located) => anyhow::Error::new(TaskFileRefused(located.text(), true)),
+        None => err,
+    }
 }
 
 /// A task file the reference refuses while it loads it: a YAML error, a task it cannot parse.

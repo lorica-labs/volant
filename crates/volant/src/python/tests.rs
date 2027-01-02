@@ -1481,7 +1481,7 @@ fn a_module_registers_the_deprecations_its_finding_raised() {
         refused: BTreeMap::new(),
         natives: Natives::default(),
     };
-    note_registered(&union);
+    note_registered(&union, true);
     let mut result = TaskResult(
         json!({"deprecations": [{"msg": "own"}]})
             .as_object()

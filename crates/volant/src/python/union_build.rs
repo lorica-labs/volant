@@ -66,8 +66,12 @@ pub(crate) fn union_for_run(
     if built.is_err() && every.len() > plays.len() {
         built = union_and_helper(&plays, named, &reach.plugin_dirs, warn);
     }
-    if let Ok((Some(union), _)) = &built {
-        super::note_registered(union);
+    if let Ok((Some(union), helper)) = &built {
+        let deprecated = |(_, module): &(String, String)| {
+            let facts = union.modules.get(super::payload_key(module));
+            facts.is_some_and(|facts| !facts.deprecations.is_empty())
+        };
+        super::note_registered(union, helper.is_some() && named.iter().any(deprecated));
     }
     built
 }

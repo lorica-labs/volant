@@ -1,0 +1,6 @@
+# With `invalid_task_attribute_failed` off, a `with_<name>` that names no lookup is a warning, and
+# the task runs without the loop.
+stderr: true
+needs: [ansible-core]
+env: {"ANSIBLE_INVALID_TASK_ATTRIBUTE_FAILED": "false"}
+args: [-i, inv.ini, play.yml]

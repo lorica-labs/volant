@@ -1,0 +1,17 @@
+[
+  {
+    "code": 2,
+    "stderr": "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.\n[DEPRECATION WARNING]: oneline has been deprecated. Use another callback plugin, or vendor and/or move the oneline callback to a collection. This feature will be removed from ansible-core version 2.23.\nOrigin: <Config env: ANSIBLE_STDOUT_CALLBACK>\n\noneline\n\n",
+    "stdout": "h1 | CHANGED => {    \"changed\": true,    \"changed_when_result\": true,    \"msg\": \"a\"}\nh1 | CHANGED => {\"ansible_facts\": {\"a\": 1},\"changed\": true,\"changed_when_result\": true}\nh1 | FAILED! => {\"changed\": false,\"msg\": \"One or more items failed\",\"results\": [{\"ansible_loop_var\": \"item\",\"changed\": false,\"item\": 0,\"msg\": 1},{\"ansible_loop_var\": \"item\",\"changed\": false,\"exception\": \"(traceback unavailable)\",\"item\": 1,\"msg\": \"Task failed: Finalization of task args for 'ansible.builtin.debug' failed: Error while resolving value for 'msg': 'nosuch' is undefined\"}]}\nh1 | FAILED! => {\"changed\": false,\"msg\": \"One or more items failed\",\"results\": [{\"ansible_loop_var\": \"item\",\"changed\": false,\"item\": 0},{\"ansible_loop_var\": \"item\",\"changed\": false,\"exception\": \"(traceback unavailable)\",\"item\": 1,\"msg\": \"Task failed: Finalization of task args for 'ansible.builtin.include_tasks' failed: Error while resolving value for '_raw_params': 'nosuch' is undefined\"}]}\nh1 | SUCCESS => {    \"changed\": false,    \"msg\": \"more\"}\nh1 | FAILED! => {\"changed\": false,\"msg\": \"One or more items failed\",\"results\": [{\"ansible_loop_var\": \"item\",\"break_when_result\": \"Error while evaluating conditional: 'nosuch' is undefined\",\"changed\": false,\"exception\": \"(traceback unavailable)\",\"item\": 1}]}\nAn exception occurred during task execution. To see the full traceback, use -vvv. The error was: (traceback unavailable)\nh1 | FAILED! => {\"changed\": false,\"msg\": \"Task failed: Finalization of task args for 'ansible.builtin.include_tasks' failed: Error while resolving value for '_raw_params': 'nosuch' is undefined\"}\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'with_nosuch' is not a valid attribute for a Task\nThis error can be suppressed as a warning using the \"invalid_task_attribute_failed\" configuration\nOrigin: <golden-tmp>/refused.yml:5:7\n\n3   tasks:\n4     - debug: {msg: a}\n5       with_nosuch: [1]\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 0,
+    "stderr": "",
+    "stdout": "\nplaybook: play.yml\n\n  play #1 (h1): h1\tTAGS: []\n    tasks:\n      debug\tTAGS: []\n      set_fact\tTAGS: []\n      debug\tTAGS: []\n      include_tasks\tTAGS: []\n      include_role\tTAGS: []\n      include_tasks\tTAGS: []\n"
+  }
+]

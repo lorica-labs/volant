@@ -14,6 +14,7 @@ mod serial;
 mod tests;
 
 use std::fmt;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -264,6 +265,29 @@ impl<I: Index> std::ops::Index<I> for Value {
 impl<I: Index> std::ops::IndexMut<I> for Value {
     fn index_mut(&mut self, index: I) -> &mut Value {
         index.entry(self)
+    }
+}
+
+/// Equal values hash alike: two mappings are equal whatever the order of their keys, so a
+/// mapping's entries are hashed each on its own and added up.
+impl Hash for Value {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Null => {}
+            Self::Bool(b) => b.hash(state),
+            Self::Number(n) => n.hash(state),
+            Self::String(s) => s.hash(state),
+            Self::Array(items) => items.hash(state),
+            Self::Object(map) => {
+                let entries = map.iter().fold(0u64, |sum, entry| {
+                    let mut hasher = DefaultHasher::new();
+                    entry.hash(&mut hasher);
+                    sum.wrapping_add(hasher.finish())
+                });
+                (map.len(), entries).hash(state);
+            }
+        }
     }
 }
 

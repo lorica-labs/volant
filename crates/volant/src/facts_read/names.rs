@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use crate::value::Value;
+use indexmap::IndexSet;
 
 use volant_protocol::modules::short_name;
 
@@ -285,7 +286,7 @@ impl Scan {
     }
 
     /// Every value the variable `name` is given, when all of them are known.
-    pub(super) fn values(&self, name: &str) -> Option<&Vec<Value>> {
+    pub(super) fn values(&self, name: &str) -> Option<&IndexSet<Value>> {
         let word = !name.is_empty() && name.bytes().all(is_word);
         if word && !self.defs_unknown {
             self.defs.get(name)

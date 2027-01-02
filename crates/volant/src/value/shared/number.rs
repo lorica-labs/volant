@@ -9,10 +9,10 @@ use std::sync::Arc;
 /// Two numbers are equal when their texts are, as `serde_json` compares them with
 /// `arbitrary_precision`: an `i64`'s usual text is never held as `Text`, so the derived
 /// comparison is that one.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Number(Repr);
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 enum Repr {
     Int(i64),
     Text(Arc<String>),

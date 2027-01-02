@@ -70,7 +70,7 @@ tar 包 URL、命名空间目录和签名在原生实现之前都会被拒绝：
 
 ## 安装和管理角色
 
-`role install NAME... [-p PATH] [-r FILE]` 把每个角色安装到第一个角色路径：`-p`，或配置中的第一个。名称写作 `owner.role[,version[,name]]`，通过第一个服务器的 API v1 查找；不指定版本时取服务器列出的最高版本，其次是仓库的分支，再次是 `master`。tar 包路径、URL 和 `git+` 源同样可以安装；tar 包或 git 源的角色名取自该行的第三个字段，该字段为空时取自路径。归档的顶层目录会被去掉，`meta/.galaxy_install_info` 记录版本和安装日期。已安装且版本相同的角色会被跳过；版本不同时给出警告并保留，除非 `--force` 替换它。随后安装 `meta/main.yml` 和 `meta/requirements.yml` 中的依赖，带 `-n` 时不安装；`--force-with-deps` 会替换已安装的依赖。安装失败的角色给出警告，命令以 1 退出，除非 `-i` 让它继续。`-g` 保留 git 角色的 `.git` 目录。
+`role install NAME... [-p PATH] [-r FILE]` 把每个角色安装到第一个角色路径：`-p`，或配置中的第一个。名称写作 `owner.role[,version[,name]]`，通过第一个服务器的 API v1 查找；不指定版本时取服务器列出的最高版本，其次是仓库的分支，再次是 `master`。tar 包路径、URL 和 `git+` 源同样可以安装；tar 包或 git 源的角色名取自该行的第三个字段，该字段为空时取自路径。归档的顶层目录会被去掉，`meta/.galaxy_install_info` 记录版本和安装日期。已安装且版本相同的角色会被跳过；版本不同时给出警告并保留，除非 `--force` 替换它。随后安装 `meta/main.yml` 和 `meta/requirements.yml` 中的依赖，带 `-n` 时不安装；`--force-with-deps` 会替换已安装的依赖。如果这样的列表是其他内容，例如映射或空的 `meta/requirements.yml`，命令会像 `ansible-galaxy` 一样以退出码 4 结束，即使指定了 `-i`。安装失败的角色给出警告，命令以 1 退出，除非 `-i` 让它继续。`-g` 保留 git 角色的 `.git` 目录。
 
 `role list [NAME] [-p PATH]` 以 `# <path>` 打印每个角色路径，再对其中每个角色打印 `- <role>, <version>`，角色没有安装信息时版本为 `(unknown version)`。`role remove NAME... [-p PATH]` 从第一个角色路径删除每个角色，目录中没有角色时打印 `- <role> is not installed, skipping.`。
 

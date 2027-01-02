@@ -1,5 +1,5 @@
 ---
-sourceHash: 1be1f0b47623
+sourceHash: 9d5ec5d75fe4
 title: Role、include 与 import
 description: Volant 在哪里查找 role，依赖、参数规范和 role 变量如何工作，以及 import 和 include 如何把其他文件带入 play。
 ---
@@ -116,7 +116,7 @@ ansible-core 2.22 在这个条目上接受的其他关键字，例如 `ignore_er
 
 这条语句自己说的内容里，只有它的 `vars:` 会传入被 include 的文件。这些变量进入[优先级顺序](/zh-cn/docs/variables/precedence/)中 role 参数的那一层，高于 facts、低于 `--extra-vars`，并且会在嵌套 include 中累积。它们按原样传下去，每个被 include 的 task 在运行时为自己的主机渲染它们，与 Ansible 一致。为同一个循环 item include 同一个文件或 role 的主机会一起运行其中的 task，即使某个值因主机而异。语句自己的 `tags` 到语句为止，它的 `when` 只对这条语句本身求值。
 
-语句周围各层所说的内容，确实会传到被 include 的 task：play、引入该文件的 role 条目，以及它外面的块。它们的 `tags`、`become`、`become_user`、`no_log`、`when`、`environment`、`delegate_to`、`ignore_errors`、`notify` 和 `vars` 适用于每个被 include 的 task，task 自己的值优先于继承的值。这是 ansible-core 2.22 的规则：它跳过动态加载的父级，去问祖父级。继承来的 `check_mode: true` 在被 include 的文件中会被拒绝，而不是被丢弃。
+语句周围各层所说的内容，确实会传到被 include 的 task：play、引入该文件的 role 条目，以及它外面的块。它们的 `tags`、`become`、`become_user`、`no_log`、`when`、`environment`、`delegate_to`、`ignore_errors`、`notify` 和 `vars` 适用于每个被 include 的 task，task 自己的值优先于继承的值。它们的 `vars` 位于 facts 之下，这与语句自己的 `vars` 不同。这是 ansible-core 2.22 的规则：它跳过动态加载的父级，去问祖父级。继承来的 `check_mode: true` 在被 include 的文件中会被拒绝，而不是被丢弃。
 
 被 include 的 task 落在写下这条语句的那个块和那个部分里，所以块主体里失败的 include 会被该块的 `rescue` 捕获。
 
@@ -142,6 +142,10 @@ Volant 会在运行之前检查 include 带来的内容。到那时，主机已�
 `apply` 中的 tag 作用于被 include 的 task，而不是这条语句。使用 `--tags install` 时，只有这条语句带有被选择保留的 tag（这里是 `always`），它才会运行，随后被 include 的 task 才会运行。`apply` 中的 `when` 对每个被 include 的 task 检查，语句上的 `when` 只检查一次。`apply` 中的 `vars` 是块变量，所以语句自己的 `vars:` 优先于它们。
 
 `apply` 中有块所没有的键时，语句运行时会在它的横幅之后让运行以退出码 4 停止，与 ansible-core 一致。不是映射的 `apply` 会让加载停止。
+
+#### include 的关键字
+
+`include_tasks` 和 `include_role` 接受 `args`、`collections`、`debugger`、`ignore_errors`、`loop` 和 `with_*`、`loop_control`、`name`、`no_log`、`register`、`run_once`、`tags`、`timeout`、`vars` 和 `when`。作为 handler 时，`include_tasks` 还接受 `listen`。其他任何关键字都会以退出码 4 结束运行，并给出 ansible-core 的消息 `'delegate_to' is not a valid attribute for a TaskInclude`。要把这样的关键字用于 include 引入的 task，请写在 `apply:` 下，或写在包住该语句的 block 上。[`invalid_task_attribute_failed`](/zh-cn/docs/reference/configuration/#defaults-invalid-task-attribute-failed) 会把这种拒绝变成警告。
 
 #### Role 选项
 

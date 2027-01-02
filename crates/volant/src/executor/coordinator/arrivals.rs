@@ -132,10 +132,12 @@ pub(super) fn arrivals(
         });
         let mut expanded = group.expanded;
         // The included role completes under the statement's identity, which a later
-        // `include_role` of it that says `allow_duplicates: false` is compared with.
+        // `include_role` of it that says `allow_duplicates: false` is compared with. That one may
+        // stand beside it, brought in by the same loop, so it compares again at each step.
         for role in &mut expanded.roles {
             if role.kind == RoleKind::Include {
                 role.dedup.clone_from(&group.role_id);
+                role.unique = group.unique;
             }
         }
         let mut graft = |expanded, hosts: Vec<String>, section| {
@@ -158,7 +160,13 @@ pub(super) fn arrivals(
                 }
                 graft(expanded, recover, recovery);
             }
-            _ => {}
+            // Every host has the role behind it. The role is in the play all the same, and its
+            // handlers are the last ones, measured on ansible-core 2.22.1.
+            _ => {
+                expanded.steps.clear();
+                expanded.blocks.clear();
+                graft(expanded, Vec::new(), None);
+            }
         }
     }
     Arrivals {

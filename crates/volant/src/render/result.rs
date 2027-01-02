@@ -56,7 +56,13 @@ impl Renderer {
             .get(super::LOOP_RESULTS)
             .filter(|_| self.minimal.is_some());
         body.retain(|k, _| !k.starts_with("_ansible_") && !k.starts_with("_volant_"));
-        if let Some(items) = items.filter(|_| !censored) {
+        if let Some(crate::value::Value::Array(items)) = items.filter(|_| censored) {
+            // Measured on ansible-core 2.22.1: a hidden loop still shows how many items it had.
+            let items = items.iter().filter_map(crate::value::Value::as_object);
+            let hidden = items.map(|item| censored_body(&TaskResult(item.clone())).into());
+            let hidden: Vec<crate::value::Value> = hidden.collect();
+            body.insert("results".into(), crate::value::Value::Array(hidden.into()));
+        } else if let Some(items) = items {
             body.insert("results".into(), super::json_doc::callback_items(items));
         }
         // The reference's callback never shows `failed` or `skipped`: its `TaskResult` drops both
@@ -335,7 +341,6 @@ impl Renderer {
         dump: Dump,
         censored: bool,
     ) {
-        self.show_include(host);
         let succeeded = matches!(outcome, Outcome::Ok | Outcome::Changed);
         let body = self.shown_body(result, if succeeded { dump } else { Dump::No }, censored);
         let command = self

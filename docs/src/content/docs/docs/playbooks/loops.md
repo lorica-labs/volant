@@ -99,7 +99,7 @@ Three retries at the default delay spend fifteen seconds waiting between the fou
 
 A looping task retries each item on its own and finishes one item's attempts before starting the next.
 
-`until`, `retries` and `delay` are rejected on `include_tasks` and `include_role`, before the first connection. Ansible rejects them there too, when it loads the playbook. `include_vars` is an ordinary module and retries like any other task.
+`until`, `retries` and `delay` are rejected on `include_tasks` and `include_role`, before the first connection, as in Ansible. See [Keywords of an include](/docs/playbooks/roles/#keywords-of-an-include). `include_vars` is an ordinary module and retries like any other task.
 
 ## Differences from Ansible
 

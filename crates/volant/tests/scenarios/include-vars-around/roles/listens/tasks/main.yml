@@ -1,0 +1,3 @@
+- debug: msg=notify
+  changed_when: true
+  notify: includes

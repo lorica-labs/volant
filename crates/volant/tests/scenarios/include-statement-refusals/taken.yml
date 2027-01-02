@@ -1,0 +1,18 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - include_tasks: file=more.yml
+      name: every keyword
+      args: {apply: {tags: [x]}}
+      collections: [a.b]
+      debugger: never
+      ignore_errors: true
+      loop: [1]
+      loop_control: {label: one}
+      no_log: false
+      register: out
+      run_once: true
+      tags: x
+      timeout: 5
+      vars: {a: 1}
+      when: true

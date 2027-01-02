@@ -1,5 +1,5 @@
 ---
-sourceHash: f029cd15cfb7
+sourceHash: ce8f530bd098
 title: Tests
 description: Wie Volant gegen ansible-core geprüft wird, die Arten aufgezeichneter Antworten und wie Sie ein Szenario hinzufügen.
 ---

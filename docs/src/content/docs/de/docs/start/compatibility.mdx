@@ -1,5 +1,5 @@
 ---
-sourceHash: caea68454260
+sourceHash: c0b9c87cd759
 title: Läuft mein Playbook?
 description: Prüfen Sie ein bestehendes Ansible-Projekt in wenigen Sekunden gegen dieses Release, ohne einen Host anzufassen.
 ---
@@ -90,7 +90,6 @@ Die Vorabprüfung bricht den Lauf vor der ersten Verbindung ab, vor jedem Banner
 | Was | Form der Meldung | Exit-Code |
 |---|---|---|
 | Eine `strategy` außer `linear`, `free`, `host_pinned` und `debug`, aus dem Play oder aus `ANSIBLE_STRATEGY`, es sei denn, ihr Plugin leitet von einer davon ab und fügt nichts hinzu | die Deprecation-Warnung von ansible-core für Strategie-Plugins außerhalb von `ansible.builtin`, dann `strategy 'x' is not supported yet` | 4 |
-| `until`, `retries` oder `delay` bei `include_tasks` oder `include_role` | `keyword 'until' is not supported yet on 'include_tasks'` | 4 |
 | Ein `pause` mit `prompt` und `seconds` oder `minutes`, wenn die Standardeingabe ein Terminal ist | `pause cannot wait for a prompt and a duration together on a terminal ...` | 4 |
 | Ein Modulargument, das ansible-core hat und das dieses Release nicht umsetzt | `argument 'x' is not supported yet on 'module'`, mit ` with 'v'`, wenn nur dieser Wert abgelehnt wird | 4 |
 | `end_role` außerhalb einer Rolle | `Cannot execute 'end_role' from outside of a role` | 4 |
@@ -123,6 +122,8 @@ Diese Punkte weichen von `ansible-playbook` ab, ohne eine Meldung vor dem Lauf o
 | Das Lesen eines Werts, den ein Ergebnis als veraltet markiert | ansible-core 2.22.1 gibt dort, wo eine Task einen solchen Wert liest, eine Deprecation-Warnung aus und registriert sie im Ergebnis dieser Task. Zwei Arten von Werten sind markiert: der `skipped_reason` eines `debug`, das seine `verbosity` überspringt, oder einer Schleife über eine leere Liste, und das, was ein Modul über `deprecate_value` zurückgibt. Volant gibt für `skipped_reason` nichts aus. Für den Wert eines Moduls gibt es dieselbe Warnung an derselben Stelle aus, außer wenn das Plugin von ansible-core eine Datei rendert: bei einer `template`-Task unter `--check` oder `--diff`. Die Werte sind in beiden gleich. Lesen Sie `msg` bei einem übersprungenen `debug` und `skip_reason` bei einer leeren Schleife: keiner von beiden ist veraltet. |
 | SIGUSR1 | Absicht. ansible-core 2.22 schreibt die Stacks seiner Python-Threads nach `~/.ansible/debug/ansible-<pid>.debug` und läuft weiter. Controller und Agent von Volant sind kein Python und schreiben daher keine Debug-Datei: Das Signal ändert nichts, und der Lauf geht weiter. |
 | `_ansible_ansiballz_pydevd_config` | Absicht. Wird ignoriert. ansible-core behält diese Einstellung dem eigenen Gebrauch vor: Sie hängt einen Debugger an den Modul-Wrapper. Volant führt Python-Module mit einem eigenen Runner aus und seine nativen Module ohne Python. |
+| `_ANSIBLE_MODULE_METADATA` | Absicht. Wird ignoriert. Damit liest ansible-core eine Zeichenkette `METADATA` in einem Python-Modul und verwendet das dort genannte Serialisierungsprofil, sodass ein `modern`-Modul Datums- und Zeitwerte mit ihrem Typ bekommt und zurückgibt. ansible-core bezeichnet die Einstellung als experimentell und nur für den internen Gebrauch. Volant verwendet immer das Legacy-Profil, in dem sie Zeichenketten sind. |
+| `ANSIBLE_DEBUG` und das Plugin `host_group_vars` | Absicht. Volant liest `group_vars` und `host_vars` selbst, daher fehlt in seiner Debug-Ausgabe die Zeile `Loading VarsModule 'host_group_vars'`. Die Variablen werden trotzdem gelesen. |
 | Ein großes registriertes Ergebnis, etwa ein `find` über Tausende Dateien | Etwas mehr Speicher auf dem Controller. Volant hält eine Kopie des Ergebnisses, und ein Task, der es liest, baut eine zweite für die Template-Engine, wo Python das Objekt selbst liest. Gemessen: ein `find` über 6.000 Dateien erreicht 88 MB, auch wenn ein späterer Task es über `hostvars` liest, gegenüber 79 MB bei ansible-core 2.22.1. |
 
 [Templating](/de/docs/variables/templating/) listet die Filter und Argumente auf, die fehlschlagen. Die [Paritätsseite](/de/docs/reference/parity/) markiert einen Filter als `partial`, wenn eines seiner Argumente fehlschlägt.

@@ -708,13 +708,11 @@ pub(super) async fn drive_host(
                         break 'run;
                     }
                     if options.abort.reason().is_some() {
-                        // The statement's banner is the last line the reference prints.
-                        let _ = tx
-                            .send(Event::Banner {
-                                host: name.clone(),
-                                index: pos,
-                            })
-                            .await;
+                        // The statement's banner is the last line the reference prints, once.
+                        if options.abort.first_told() {
+                            let (host, index) = (name.clone(), pos);
+                            let _ = tx.send(Event::Banner { host, index }).await;
+                        }
                         break 'run;
                     }
                     if !warnings.is_empty() {

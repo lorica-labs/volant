@@ -115,7 +115,7 @@ The other keywords that ansible-core 2.22 accepts on the entry, such as `ignore_
 
 Of what the statement itself says, only its `vars:` travel into the included file. Those variables enter at the role-parameter level of the [precedence order](/docs/variables/precedence/), above facts and below `--extra-vars`, and they accumulate through nested includes. They go down as written, and each included task renders them for its own host when it runs, as in Ansible. Hosts that include the same file or role for the same loop item run its tasks together, even when a value differs from host to host. The statement's own `tags` stop at the statement, and its `when` is evaluated for the statement alone.
 
-What the layers around the statement say does reach the included tasks: the play, the role entry that brought the file in, and the blocks around it. Their `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` and `vars` apply to every included task, and a task's own value wins over an inherited one. This is ansible-core 2.22's rule, which skips a dynamically loaded parent and asks the grandparent. An inherited `check_mode: true` is refused in the included file rather than dropped.
+What the layers around the statement say does reach the included tasks: the play, the role entry that brought the file in, and the blocks around it. Their `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` and `vars` apply to every included task, and a task's own value wins over an inherited one. Their `vars` stay below the facts, unlike those of the statement itself. This is ansible-core 2.22's rule, which skips a dynamically loaded parent and asks the grandparent. An inherited `check_mode: true` is refused in the included file rather than dropped.
 
 An included task lands in the block and section where the statement was written, so a failing include inside a block body is caught by that block's `rescue`.
 
@@ -141,6 +141,10 @@ A `notify` in an included file that names no handler ends the run with exit code
 The tags in `apply` are on the included tasks and not on the statement. With `--tags install`, the statement runs only if it carries a tag that the selection keeps, here `always`, and then the included tasks run. A `when` in `apply` is checked for each included task, and a `when` on the statement is checked once. The `vars` in `apply` are block variables, so the statement's own `vars:` win over them.
 
 A key of `apply` that a block does not have stops the run with exit code 4 when the statement runs, after its banner, as in ansible-core. An `apply` that is not a mapping stops the load.
+
+#### Keywords of an include
+
+`include_tasks` and `include_role` take `args`, `collections`, `debugger`, `ignore_errors`, `loop` and `with_*`, `loop_control`, `name`, `no_log`, `register`, `run_once`, `tags`, `timeout`, `vars` and `when`. As a handler, `include_tasks` takes `listen` too. Any other keyword ends the run at exit 4 with ansible-core's message, `'delegate_to' is not a valid attribute for a TaskInclude`. To give such a keyword to the tasks an include brings in, write it under `apply:` or on a block around the statement. [`invalid_task_attribute_failed`](/docs/reference/configuration/#defaults-invalid-task-attribute-failed) turns the refusal into a warning.
 
 #### Role options
 

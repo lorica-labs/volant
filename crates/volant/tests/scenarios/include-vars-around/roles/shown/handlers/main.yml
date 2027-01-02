@@ -1,0 +1,2 @@
+- name: say
+  debug: msg="a={{ a | default('') }} b={{ b | default('') }}"

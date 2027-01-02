@@ -1,0 +1,57 @@
+[
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'delegate_to' is not a valid attribute for a TaskInclude\nOrigin: <golden-tmp>/tasks.yml:5:7\n\n3   tasks:\n4     - debug: {msg: first}\n5     - include_tasks: more.yml\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'until' is not a valid attribute for a TaskInclude\nOrigin: <golden-tmp>/null.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - include_tasks: more.yml\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'become' is not a valid attribute for a IncludeRole\nOrigin: <golden-tmp>/role.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - ansible.builtin.include_role: {name: r}\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'notify' is not a valid attribute for a HandlerTaskInclude\nOrigin: <golden-tmp>/handler.yml:6:7\n\n4     - debug: {msg: first}\n5   handlers:\n6     - name: h\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'delegate_to' is not a valid attribute for a TaskInclude\nOrigin: <golden-tmp>/local.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - local_action: include_tasks more.yml\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'listen' is not a valid attribute for a Task\nThis error can be suppressed as a warning using the \"invalid_task_attribute_failed\" configuration\nOrigin: <golden-tmp>/listen.yml:5:7\n\n3   tasks:\n4     - debug: {msg: first}\n5       listen: topic\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'retries' is not a valid attribute for a TaskInclude\nOrigin: <golden-tmp>/bad.yml:1:3\n\n1 - include_tasks: more.yml\n    ^ column 3\n\n",
+    "stdout": "\nPLAY [h1] **********************************************************************\n\nTASK [include_tasks] ***********************************************************\n"
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Invalid options for include_tasks: a{{ 1 if n|int\nOrigin: <golden-tmp>/template.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - include_tasks: a{{ 1 if n|int == 2 else 2 }}.yml\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: Invalid options for import_tasks: a\nOrigin: <golden-tmp>/option.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - import_tasks: more.yml a=1\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 4,
+    "stderr": "[ERROR]: 'name' is a required field for include_role.\nOrigin: <golden-tmp>/name.yml:4:7\n\n2   gather_facts: false\n3   tasks:\n4     - include_role: {tasks_from: main, other: 1}\n        ^ column 7\n\n",
+    "stdout": ""
+  },
+  {
+    "code": 0,
+    "stderr": "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.\n[DEPRECATION WARNING]: Merging legacy k=v args ('file') into task args. This feature will be removed from ansible-core version 2.23.\nOrigin: <golden-tmp>/taken.yml:4:22\n\n2   gather_facts: false\n3   tasks:\n4     - include_tasks: file=more.yml\n                       ^ column 22\n\nInclude all task args in the task `args` mapping.\n\n",
+    "stdout": "\nPLAY [all] *********************************************************************\n\nTASK [every keyword] ***********************************************************\nincluded: <golden-tmp>/more.yml for h1 => (item=one)\n\nTASK [debug] *******************************************************************\nok: [h1] => {\n    \"msg\": \"more\"\n}\n\nPLAY RECAP *********************************************************************\nh1                         : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n\n"
+  }
+]

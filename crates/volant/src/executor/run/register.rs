@@ -96,6 +96,10 @@ pub(in crate::executor) fn registered_item(
     crate::executor::report::strip_error(&mut r);
     if let Some(el) = element {
         crate::executor::report::item_keys(task, &mut r.0, el);
+        // Shown as its text, registered as the date it is.
+        if super::typed::holds_date(el) {
+            r.0.insert(task.loop_var.clone(), el.clone());
+        }
     }
     super::export_order(&mut r.0, Some(task));
     Value::from(r.0)

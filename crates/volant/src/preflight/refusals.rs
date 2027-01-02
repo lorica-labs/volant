@@ -64,27 +64,6 @@ pub(super) fn runs_whatever_happens(
     }
 }
 
-/// Refuses `until`, `retries` and `delay` on a task that has nowhere to retry them, naming the
-/// first one written and the module.
-pub(super) fn refuse_retries(task: &PlayTask) -> anyhow::Result<()> {
-    if let Some(kw) = [
-        (!task.until.is_empty()).then_some("until"),
-        task.retries.is_some().then_some("retries"),
-        task.delay.is_some().then_some("delay"),
-    ]
-    .into_iter()
-    .flatten()
-    .next()
-    {
-        bail!(
-            "task '{}': keyword '{kw}' is not supported yet on '{}'",
-            task.name,
-            task.module
-        );
-    }
-    Ok(())
-}
-
 /// One task's arguments against the registry of the module it names.
 ///
 /// Only an argument the reference **has** and this release does not act on is refused here. A

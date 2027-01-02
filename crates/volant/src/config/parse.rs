@@ -307,6 +307,9 @@ pub(super) fn parse(text: &str, base: &Path, origin: &str) -> anyhow::Result<Con
             "module_strict_utf8_response" => {
                 STRICT_UTF8.store(callback_flag(value), std::sync::atomic::Ordering::Relaxed);
             }
+            "invalid_task_attribute_failed" => {
+                crate::playbook::set_invalid_attribute_failed(callback_flag(value));
+            }
             "display_traceback" => {
                 let mut names = TRACEBACKS
                     .lock()

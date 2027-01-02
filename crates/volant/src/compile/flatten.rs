@@ -95,20 +95,15 @@ fn play_validation(gather: &PlayTask, spec: Option<&crate::playbook::PlaySpec>) 
     }
 }
 
-/// Refuses an argument the statement does not take, and one it takes but this release cannot
-/// honour.
+/// Refuses an argument the statement does not take.
 ///
-/// Measured on ansible-core 2.19.12: `import_role: { name: x, typo: v }` is refused with
+/// Measured on ansible-core 2.22.1: `import_role: { name: x, typo: v }` is refused with
 /// `Invalid options for import_role: typo`, exit 4, and `import_tasks` with `apply:` the same
-/// way. An argument read and dropped is the failure family this engine is written against - the
-/// run would report success having done something other than what was asked - so the ones the
-/// reference accepts and this release has nothing to do with are refused by their own names
-/// rather than ignored.
+/// way.
 pub(super) fn unknown_options(
     statement: &str,
     args: &Map<String, Value>,
     known: &[&str],
-    unsupported: &[&str],
 ) -> anyhow::Result<()> {
     let mut invalid: Vec<&str> = args
         .keys()
@@ -117,29 +112,33 @@ pub(super) fn unknown_options(
         .collect();
     invalid.sort_unstable();
     if !invalid.is_empty() {
-        bail!("Invalid options for {statement}: {}", invalid.join(", "));
-    }
-    if let Some(key) = unsupported.iter().find(|key| args.contains_key(**key)) {
-        bail!("'{statement}' option '{key}' is not supported yet");
+        bail!("Invalid options for {statement}: {}", invalid.join(","));
     }
     Ok(())
 }
 
-/// An import's refusal of an argument it does not take, placed at its task.
-pub(super) fn import_options(
-    task: &PlayTask,
-    statement: &str,
-    args: &Map<String, Value>,
-    known: &[&str],
-) -> anyhow::Result<()> {
-    unknown_options(statement, args, known, &[]).map_err(|err| match &task.origin {
-        Some(origin) => anyhow::Error::new(crate::playbook::Located {
-            help: None,
-            message: err.to_string(),
-            origin: origin.clone(),
-        }),
-        None => err,
-    })
+/// Refuses an `import_role` or `include_role` that names no role, which the reference does
+/// before it looks at the other options.
+pub(super) fn role_named(statement: &str, args: &Map<String, Value>) -> anyhow::Result<()> {
+    let name = args.get("name").or_else(|| args.get("role"));
+    if name.is_none_or(Value::is_null) {
+        bail!("'name' is a required field for {statement}.");
+    }
+    Ok(())
+}
+
+/// A refusal of a statement's arguments, placed at its task. In a file a dynamic include brings
+/// in it ends the run at exit 4, as the reference's loader does.
+pub(super) fn at_task(task: &PlayTask, err: anyhow::Error) -> anyhow::Error {
+    let Some(origin) = &task.origin else {
+        return err;
+    };
+    let located = crate::playbook::Located {
+        help: None,
+        message: err.to_string(),
+        origin: origin.clone(),
+    };
+    anyhow::Error::new(crate::playbook::TaskFileRefused(located.text(), true))
 }
 
 /// The role one `import_role` task names, read out of its arguments.
@@ -150,26 +149,28 @@ pub(super) fn import_role_entry(task: &PlayTask) -> anyhow::Result<RoleEntry> {
     if args.get("rescuable").and_then(Value::as_bool) == Some(false) {
         args.swap_remove("rescuable");
     }
-    import_options(
-        task,
-        "import_role",
-        &args,
-        &[
-            "name",
-            "role",
-            "tasks_from",
-            "vars_from",
-            "defaults_from",
-            "handlers_from",
-            "public",
-            "allow_duplicates",
-            "rolespec_validate",
-        ],
-    )?;
+    let options = role_named(&task.module, &args).and_then(|()| {
+        unknown_options(
+            &task.module,
+            &args,
+            &[
+                "name",
+                "role",
+                "tasks_from",
+                "vars_from",
+                "defaults_from",
+                "handlers_from",
+                "public",
+                "allow_duplicates",
+                "rolespec_validate",
+            ],
+        )
+    });
+    options.map_err(|err| at_task(task, err))?;
     let text = |key: &str| task.args.get(key).and_then(Value::as_str);
     let name = text("name")
         .or_else(|| text("role"))
-        .ok_or_else(|| anyhow::anyhow!("'import_role' takes a role name"))?;
+        .ok_or_else(|| anyhow::anyhow!("'name' is a required field for import_role."))?;
     let from = |key: &str, fallback: &str| text(key).unwrap_or(fallback).to_string();
     Ok(RoleEntry {
         // An `import_role` takes no free keys: everything it says is an argument of the

@@ -30,6 +30,8 @@ pub struct Options {
     pub no_deps: bool,
     pub ignore_errors: bool,
     pub keep_scm_meta: bool,
+    /// The git clone takes any certificate.
+    pub ignore_certs: bool,
     pub verbose: u8,
 }
 
@@ -227,20 +229,9 @@ fn dependencies(
     let mut listed = match &meta["dependencies"] {
         Value::Array(items) => Vec::clone(items),
         other if !is_true(other) => Arc::unwrap_or_clone(Arc::new(Vec::new())),
-        other => {
-            return Err(Failure::error(format!(
-                "Expected role dependencies to be a list. Role {} has meta/main.yml with dependencies {}",
-                role.shown(),
-                python_repr(other)
-            )));
-        }
+        other => return Err(not_a_list(role, "meta/main.yml with dependencies", other)),
     };
-    for file in ["meta/requirements.yml", "meta/requirements.yaml"] {
-        if let Ok(text) = std::fs::read_to_string(role.path.join(file)) {
-            listed.extend(load_yaml(&text).as_array().cloned().unwrap_or_default());
-            break;
-        }
-    }
+    listed.extend(requirements_of(role)?);
     for dep in listed {
         let dep_role = Role::new(&parse_role(&dep)?, roles_path);
         if !dep_role.name.contains('.') && !dep_role.src.contains('.') && dep_role.scm.is_none() {
@@ -288,6 +279,46 @@ fn dependencies(
         }
     }
     Ok(())
+}
+
+/// The list of `meta/requirements.yml`, or of `.yaml` without it. A file that does not load as
+/// one YAML document names nothing; one that loads as anything but a list, nothing included, is
+/// refused.
+fn requirements_of(role: &Role) -> Result<Vec<Value>, Failure> {
+    let Some(path) = ["meta/requirements.yml", "meta/requirements.yaml"]
+        .iter()
+        .map(|file| role.path.join(file))
+        .find(|path| path.is_file())
+    else {
+        return Ok(Vec::new());
+    };
+    let document = std::fs::read_to_string(path).ok().and_then(|text| {
+        let docs = crate::yaml::load(&text, "role").ok()?;
+        match docs.as_slice() {
+            [] => Some(Value::Null),
+            [doc] => crate::yaml::to_data_json(doc).ok(),
+            _ => None,
+        }
+    });
+    match document {
+        None => Ok(Vec::new()),
+        Some(Value::Array(items)) => Ok(Vec::clone(&items)),
+        // The reference names the `.yml` file whichever of the two it read.
+        Some(other) => Err(not_a_list(role, "meta/requirements.yml", &other)),
+    }
+}
+
+/// An `AnsibleParserError` of the reference, exit 4, which `--ignore-errors` does not pass.
+fn not_a_list(role: &Role, what: &str, value: &Value) -> Failure {
+    Failure {
+        message: format!(
+            "Expected role dependencies to be a list. Role {} has {what} {}",
+            role.shown(),
+            python_str(value)
+        ),
+        code: 4,
+        cause: None,
+    }
 }
 
 /// Fetches the role's archive and extracts it (`GalaxyRole.install`): `false` when the download

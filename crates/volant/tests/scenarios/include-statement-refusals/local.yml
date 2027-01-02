@@ -1,0 +1,4 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - local_action: include_tasks more.yml

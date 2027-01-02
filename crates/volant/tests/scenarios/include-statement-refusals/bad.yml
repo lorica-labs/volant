@@ -1,0 +1,2 @@
+- include_tasks: more.yml
+  retries: 2

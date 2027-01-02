@@ -1,5 +1,5 @@
 ---
-sourceHash: 1be1f0b47623
+sourceHash: 9d5ec5d75fe4
 title: Rollen, Includes und Imports
 description: Wo Volant nach Rollen sucht, wie Abhängigkeiten, Argument-Specs und Rollenvariablen funktionieren und wie Imports und Includes andere Dateien in ein Play holen.
 ---
@@ -116,7 +116,7 @@ Die übrigen Keywords, die ansible-core 2.22 am Eintrag akzeptiert, etwa `ignore
 
 Von dem, was die Anweisung selbst sagt, gelangen nur ihre `vars:` in die eingebundene Datei. Diese Variablen treten auf der Ebene der Rollenparameter in die [Rangfolge](/de/docs/variables/precedence/) ein, über den Facts und unter `--extra-vars`, und sie sammeln sich über verschachtelte Includes an. Sie gehen so hinunter, wie sie geschrieben sind, und jeder eingebundene Task rendert sie bei seiner Ausführung für seinen eigenen Host, wie in Ansible. Hosts, die dieselbe Datei oder Rolle für dasselbe Schleifenelement einbinden, führen deren Tasks gemeinsam aus, auch wenn ein Wert von Host zu Host verschieden ist. Die eigenen `tags` der Anweisung enden an der Anweisung, und ihr `when` wird nur für die Anweisung ausgewertet.
 
-Was die Schichten um die Anweisung herum sagen, erreicht dagegen die eingebundenen Tasks: das Play, der Rolleneintrag, der die Datei eingebracht hat, und die Blöcke darum. Ihre `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` und `vars` gelten für jeden eingebundenen Task, und der eigene Wert eines Tasks schlägt einen geerbten. Das ist die Regel von ansible-core 2.22, die ein dynamisch geladenes Elternelement überspringt und das Großelternelement fragt. Ein geerbtes `check_mode: true` wird in der eingebundenen Datei abgelehnt statt verworfen.
+Was die Schichten um die Anweisung herum sagen, erreicht dagegen die eingebundenen Tasks: das Play, der Rolleneintrag, der die Datei eingebracht hat, und die Blöcke darum. Ihre `tags`, `become`, `become_user`, `no_log`, `when`, `environment`, `delegate_to`, `ignore_errors`, `notify` und `vars` gelten für jeden eingebundenen Task, und der eigene Wert eines Tasks schlägt einen geerbten. Ihre `vars` bleiben unter den Facts, anders als die der Anweisung selbst. Das ist die Regel von ansible-core 2.22, die ein dynamisch geladenes Elternelement überspringt und das Großelternelement fragt. Ein geerbtes `check_mode: true` wird in der eingebundenen Datei abgelehnt statt verworfen.
 
 Ein eingebundener Task landet in dem Block und Abschnitt, in dem die Anweisung geschrieben wurde, sodass ein fehlschlagendes Include im Rumpf eines Blocks vom `rescue` dieses Blocks aufgefangen wird.
 
@@ -142,6 +142,10 @@ Ein `notify` in einer eingebundenen Datei, das keinen Handler nennt, beendet den
 Die Tags in `apply` liegen an den eingebundenen Tasks und nicht an der Anweisung. Mit `--tags install` läuft die Anweisung nur, wenn sie einen Tag trägt, den die Auswahl behält, hier `always`, und dann laufen die eingebundenen Tasks. Ein `when` in `apply` wird für jeden eingebundenen Task geprüft, ein `when` an der Anweisung einmal. Die `vars` in `apply` sind Block-Variablen, daher schlagen die eigenen `vars:` der Anweisung sie.
 
 Ein Schlüssel in `apply`, den ein Block nicht hat, bricht den Lauf wie in ansible-core mit Exit-Code 4 ab, wenn die Anweisung läuft, nach ihrem Banner. Ein `apply`, das kein Mapping ist, bricht das Laden ab.
+
+#### Keywords eines Includes
+
+`include_tasks` und `include_role` nehmen `args`, `collections`, `debugger`, `ignore_errors`, `loop` und `with_*`, `loop_control`, `name`, `no_log`, `register`, `run_once`, `tags`, `timeout`, `vars` und `when` an. Als Handler nimmt `include_tasks` auch `listen` an. Jedes andere Keyword beendet den Lauf mit Exit-Code 4 und der Meldung von ansible-core, `'delegate_to' is not a valid attribute for a TaskInclude`. Soll ein solches Keyword für die eingebundenen Tasks gelten, schreiben Sie es unter `apply:` oder an einen Block um die Anweisung. [`invalid_task_attribute_failed`](/de/docs/reference/configuration/#defaults-invalid-task-attribute-failed) macht aus der Ablehnung eine Warnung.
 
 #### Rollenoptionen
 

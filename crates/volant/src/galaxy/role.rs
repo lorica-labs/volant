@@ -292,14 +292,14 @@ fn requirements_of(role: &Role) -> Result<Vec<Value>, Failure> {
     else {
         return Ok(Vec::new());
     };
-    let document = std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| crate::yaml::load(&text, "role").ok())
-        .filter(|docs| docs.len() < 2)
-        .and_then(|docs| match docs.first() {
-            Some(doc) => crate::yaml::to_data_json(doc).ok(),
-            None => Some(Value::Null),
-        });
+    let document = std::fs::read_to_string(path).ok().and_then(|text| {
+        let docs = crate::yaml::load(&text, "role").ok()?;
+        match docs.as_slice() {
+            [] => Some(Value::Null),
+            [doc] => crate::yaml::to_data_json(doc).ok(),
+            _ => None,
+        }
+    });
     match document {
         None => Ok(Vec::new()),
         Some(Value::Array(items)) => Ok(Vec::clone(&items)),

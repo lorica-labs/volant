@@ -1,0 +1,20 @@
+- hosts: h
+  gather_facts: false
+  ignore_errors: true
+  tasks:
+    - template: {src: names.j2, dest: "{{ playbook_dir }}/out"}
+    - debug: {msg: "{{ lookup('file', 'out').splitlines() }}"}
+    - name: the lookup, rendered with the arguments
+      debug: {msg: "{{ lookup('template', 'names.j2').splitlines() | reject('search', 'pass') }}"}
+    - debug: {var: ansible_ssh_timeout}
+    - debug: {var: ansible_shell_type}
+    - assert: {that: ansible_password is defined}
+    - ping:
+      changed_when: ansible_ssh_timeout is defined
+      failed_when: ansible_shell_type is not defined
+    - ping:
+      loop: [1]
+      loop_control: {break_when: ansible_ssh_timeout is defined}
+    - name: a keyword is rendered with the arguments
+      debug: {msg: hidden}
+      no_log: "{{ ansible_ssh_timeout is defined }}"

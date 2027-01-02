@@ -77,7 +77,7 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
         Value::Array(list) => Vec::clone(list),
         Value::String(s) if Templar::is_template(s) => match written_conditions(task, s) {
             Some(list) => list,
-            None => match templar.render_value_tagged(that, &item.vars) {
+            None => match templar.render_value_tagged(that, item.action_vars()) {
                 Ok((rendered @ Value::Array(_), _, tree)) => {
                     if !strings_trusted(&rendered, tree.as_ref()) {
                         return untrusted_that();
@@ -112,7 +112,7 @@ pub(super) fn assert_module(task: &PlayTask, item: &Item, templar: &Templar) -> 
             other => other.to_string(),
         };
         let key = that_key(listed.then_some(i));
-        match super::holds(task, &key, &text, &item.vars, templar) {
+        match super::holds(task, &key, &text, item.action_vars(), templar) {
             Err(e) => return condition_raised(task, &e, listed.then_some(i)),
             Ok(true) => {}
             Ok(false) => {

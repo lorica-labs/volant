@@ -356,6 +356,7 @@ pub(in crate::executor) fn bare_item() -> Item {
         check_mode: None,
         diff: None,
         skipped: None,
+        action_vars: std::sync::OnceLock::new(),
         set_fact_names: std::sync::OnceLock::new(),
         label_error: None,
         notify: Vec::new(),

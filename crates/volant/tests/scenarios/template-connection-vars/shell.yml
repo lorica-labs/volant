@@ -1,0 +1,12 @@
+- hosts: h
+  gather_facts: false
+  tasks:
+    - shell_seen:
+      register: plain
+    - shell_seen:
+      vars: {ansible_connection: own_shell}
+      register: own
+    - shell_seen:
+      vars: {ansible_connection: own_shell, ansible_shell_type: sh}
+      register: named
+    - debug: {msg: ["{{ plain }}", "{{ own }}", "{{ named }}"]}

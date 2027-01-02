@@ -100,11 +100,11 @@ async fn controller_side(
             link: &link,
             args: &item.args,
             args_untrusted: &item.args_untrusted,
-            running_vars: &item.vars,
+            running_vars: item.action_vars(),
             delegated: false,
             escalated: false,
             local: true,
-            item_vars: &item.vars,
+            item_vars: item.action_vars(),
             templar,
             origin: &step.origin,
             playbook_dir: std::path::Path::new("."),
@@ -355,8 +355,8 @@ fn local_result(
                     .get("var")
                     .and_then(Value::as_str)
                     .is_some_and(literal_only);
+                let at = task.value_origins.get("var");
                 if written_unsafe || item.args_untrusted.contains("var") {
-                    let at = task.value_origins.get("var");
                     let mut refused = TaskResult::failed_with(UNTRUSTED_VAR);
                     refused.0.insert(
                         crate::render::CHAIN_KEY.into(),
@@ -378,21 +378,19 @@ fn local_result(
                 crate::vault::begin_failures();
                 crate::template::take_markup();
                 let (evaluated, read) = crate::template::watch_reads(|| {
-                    crate::template::placed(task.value_origins.get("var"), || {
-                        templar.evaluate_tagged(var, &item.vars)
-                    })
+                    crate::template::placed(at, || templar.evaluate_tagged(var, item.action_vars()))
                 });
                 let markup = crate::template::take_markup();
                 if read.play_hosts() {
-                    crate::playbook::deprecate_play_hosts(task.value_origins.get("var"));
+                    crate::playbook::deprecate_play_hosts(at);
                 }
                 if read.injected_fact() {
-                    crate::playbook::deprecate_injected_fact(task.value_origins.get("var"));
+                    crate::playbook::deprecate_injected_fact(at);
                 }
                 if read.vars() {
-                    crate::playbook::deprecate_vars(task.value_origins.get("var"));
+                    crate::playbook::deprecate_vars(at);
                 }
-                let render = |text: &str| templar.render(text, &item.vars);
+                let render = |text: &str| templar.render(text, item.action_vars());
                 let evaluated = evaluated.and_then(|(v, tree)| match crate::vault::unread(&v) {
                     Some(failed) => Err(crate::template::TemplateError(failed)),
                     None => undecryptable_in(&v, tree.as_ref(), &render).map_or(Ok((v, tree)), Err),
@@ -402,13 +400,11 @@ fn local_result(
                     Ok((mut v, tree)) => {
                         let mut warned = Vec::new();
                         if markup {
-                            let at = task.value_origins.get("var");
                             warned.push(placed_warning(crate::template::MARKUP_STORED, at));
                         }
                         mark_failed(&mut v, tree.as_ref(), None, &render, &mut 0, &mut warned);
                         if v.as_str() == Some(crate::vars::omit_token()) {
                             v = json!("<<Omit>>");
-                            let at = task.value_origins.get("var");
                             warned.push(placed_warning(OMITTED, at));
                         }
                         if !warned.is_empty() {
@@ -426,11 +422,7 @@ fn local_result(
                         failed.0.insert(
                             crate::render::CHAIN_KEY.into(),
                             json!([
-                                crate::render::cause(
-                                    &format!("{head}."),
-                                    task.value_origins.get("var"),
-                                    None
-                                ),
+                                crate::render::cause(&format!("{head}."), at, None),
                                 crate::render::cause(
                                     &e.0,
                                     crate::vault::failure_origin(&e.0).as_ref(),
@@ -447,24 +439,21 @@ fn local_result(
                         let mut failed = TaskResult::failed_with(format!("Task failed: {said}"));
                         failed.0.insert(
                             crate::render::CHAIN_KEY.into(),
-                            json!([crate::render::cause(
-                                &said,
-                                task.value_origins.get("var"),
-                                None
-                            )]),
+                            json!([crate::render::cause(&said, at, None)]),
                         );
                         return failed;
                     }
                     Err(e) => {
                         // A list or mapping keeps its undefined items, each marked.
-                        let (shown, said) =
-                            templar.evaluate_marked(var, &item.vars).unwrap_or_else(|| {
+                        let (shown, said) = templar
+                            .evaluate_marked(var, item.action_vars())
+                            .unwrap_or_else(|| {
                                 let marker = format!("<< error 1 - {} >>", e.0);
                                 (Value::from(marker), vec![e.0.clone()])
                             });
                         // A failure inside a variable's template is placed at that template.
                         let inner = crate::template::inner_origin(&e.0).flatten();
-                        let at = inner.as_ref().or(task.value_origins.get("var"));
+                        let at = inner.as_ref().or(at);
                         r.insert(
                             "warnings".into(),
                             json!([placed_warning(&encountered(&said), at)]),

@@ -163,8 +163,10 @@ pub(in crate::executor) struct Item {
     pub(in crate::executor) args_untrusted: BTreeSet<String>,
     /// The tags of what each argument rendered to, kept for a `set_fact` only.
     pub(in crate::executor) args_tags: crate::tags::TagMap,
-    /// Variables in force for this item, for `changed_when`, `failed_when` and local modules.
+    /// Variables in force for this item, which its arguments and keywords render with.
     pub(in crate::executor) vars: HostVars,
+    /// What its action reads instead, built when it does: see [`Item::action_vars`].
+    pub(in crate::executor) action_vars: std::sync::OnceLock<HostVars>,
     /// The variables the module runs with, this item's layers merged and rendered. Per item
     /// rather than per task because a layer's values are templates and may name the loop
     /// variable.

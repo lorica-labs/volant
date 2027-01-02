@@ -12,10 +12,11 @@ use super::display;
 use super::item::Item;
 use super::play_context::for_action;
 
-/// The `(item=...)` label of one item, rendered over what its action reads and, when its `loop_control.label` fails to render, the
-/// warning its result carries instead. Measured on ansible-core 2.22.1: the label falls back to
-/// the item, `[WARNING]: Failed to template loop_control label: ...` points at the label, the
-/// item's registered result holds the warning, and the loop goes on.
+/// The `(item=...)` label of one item, rendered over what its action reads and, when its
+/// `loop_control.label` fails to render, the warning its result carries instead. Measured on
+/// ansible-core 2.22.1: the label falls back to the item, `[WARNING]: Failed to template
+/// loop_control label: ...` points at the label, the item's registered result holds the warning,
+/// and the loop goes on.
 pub(super) fn label_for(
     task: &PlayTask,
     element: Option<&Value>,

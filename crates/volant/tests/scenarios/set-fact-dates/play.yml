@@ -1,0 +1,48 @@
+- hosts: all
+  gather_facts: false
+  vars:
+    d: 2024-03-02
+    naive: 2024-03-02 10:11:12
+    aware: 2024-03-02 10:11:12+02:00
+    e: "{{ d }}"
+    types: "{{ fd | type_debug }} {{ fn | type_debug }} {{ fa | type_debug }} {{ ft | type_debug }}"
+  tasks:
+    - set_fact: {fd: "{{ d }}", fn: "{{ naive }}", fa: "{{ aware }}", ft: "{{ clock }}"}
+      register: r
+    - debug: {msg: "{{ types }}"}
+    - debug: {msg: "{{ fd }} | {{ fn }} | {{ fa }} | {{ ft }} | {{ [fd, fn, fa, ft] }}"}
+    - debug: {msg: ["{{ fd }}", "{{ fn }}", "{{ fa }}", "{{ ft }}"]}
+    - debug: {msg: "{{ fn.year }} {{ fn.strftime('%d/%m') }} {{ fd.isoformat() }} {{ fd.month }}"}
+    - debug: {var: fa}
+    - debug: {msg: "{{ fd | to_json }} {{ fn | to_yaml }} {{ fd == d }} {{ (fn - naive) }}"}
+    - debug: {var: r}
+    - debug: {msg: "{{ r.ansible_facts.fd | type_debug }} {{ r.ansible_facts.fa | type_debug }} {{ hostvars[inventory_hostname].fd | type_debug }} {{ hostvars[inventory_hostname].ft | type_debug }}"}
+    - debug: {var: "hostvars[inventory_hostname].fn"}
+    - set_fact: {lit: 2024-03-02, nest: {a: 2024-03-02 10:11:12, b: [2024-03-02]}}
+    - debug: {msg: "{{ lit | type_debug }} {{ nest.a | type_debug }} {{ nest.b[0] | type_debug }} {{ nest }}"}
+    - set_fact: {cd: "{{ d }}", cn: "{{ naive }}", ca: "{{ aware }}", cacheable: true}
+    - debug: {msg: "{{ cd | type_debug }} {{ cn | type_debug }} {{ ca | type_debug }} {{ ansible_facts.cd | type_debug }} {{ cd }} {{ ca }}"}
+    - set_fact: {ld: "{{ item }}"}
+      loop: ["{{ d }}", "{{ naive }}"]
+      register: l
+    - debug: {msg: "{{ ld | type_debug }} {{ l.results[0].item | type_debug }} {{ l.results[0].ansible_facts.ld | type_debug }}"}
+    - debug: {msg: "{{ d }}"}
+      register: m
+    - debug: {msg: "{{ m.msg | type_debug }}"}
+    - set_fact: {again: "{{ fd }}", str: "{{ fd }}x", p: "{{ fn + (fn - fn) }}"}
+    - debug: {msg: "{{ again | type_debug }} {{ str }} {{ p | type_debug }}"}
+    - set_fact: {fe: "{{ e }}", fl: "{{ [d, {'k': naive}] }}"}
+      failed_when: fe is not defined or fl[0] | type_debug != 'date'
+    - debug: {msg: "{{ e | type_debug }} {{ fe | type_debug }} {{ fl }}"}
+    - debug: {var: fl}
+      register: dv
+    - debug: {msg: "{{ dv.fl[1].k | type_debug }} {{ x }}"}
+      vars: {x: "{{ fd }}"}
+    - include_vars: {file: vars.yml}
+      register: iv
+    - debug: {msg: "{{ included | type_debug }} {{ iv.ansible_facts.included | type_debug }}"}
+    - debug: {var: iv.ansible_facts}
+- hosts: all
+  gather_facts: false
+  tasks:
+    - debug: {msg: "{{ fd | type_debug }} {{ fa }} {{ cd | default('none') | type_debug }}"}

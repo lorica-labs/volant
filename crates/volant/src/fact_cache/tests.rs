@@ -230,3 +230,33 @@ fn a_deep_file_is_read_or_ignored(#[case] levels: usize, #[case] read: bool) {
     assert_eq!(back.is_some(), read);
     assert!(dir.path().join("pfx_s1_h").exists());
 }
+
+/// The form ansible-core 2.22.1 caches a date in, with the type it reads it back by, and back.
+#[rstest]
+#[case::date("2024-03-02", "AnsibleSerializableDate", "_AnsibleTaggedDate", false)]
+#[case::aware(
+    "2024-03-02T10:11:12+02:00",
+    "AnsibleSerializableDateTime",
+    "_AnsibleTaggedDateTime",
+    true
+)]
+#[case::time("10:11:12", "AnsibleSerializableTime", "_AnsibleTaggedTime", true)]
+fn a_cached_date_keeps_its_type(
+    #[case] iso: &str,
+    #[case] plain: &str,
+    #[case] tagged: &str,
+    #[case] fold: bool,
+) {
+    let date = Value::from(crate::yaml::date_data(iso));
+    let cached = tag(&date, None);
+    let mut inner = json!({"iso8601": iso, "__ansible_type": plain});
+    if fold {
+        inner["fold"] = json!(0);
+    }
+    assert_eq!(
+        cached,
+        json!({"value": inner, "tags": [], "__ansible_type": tagged})
+    );
+    assert_eq!(split(cached), (date, None));
+    assert_eq!(split(inner).0, Value::from(crate::yaml::date_data(iso)));
+}

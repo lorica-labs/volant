@@ -51,7 +51,8 @@ pub(in crate::executor) fn restore(result: &mut TaskResult) {
     }
 }
 
-fn holds_date(value: &Value) -> bool {
+/// Whether `value` is or holds a date, as the wrapper it loads as.
+pub(super) fn holds_date(value: &Value) -> bool {
     match value {
         Value::String(text) => crate::yaml::date_text(text).is_some(),
         Value::Array(items) => items.iter().any(holds_date),

@@ -8,14 +8,14 @@ use crate::value::TaskResult;
 use crate::value::{Map, Value, json};
 use volant_protocol::modules::short_name;
 
-use crate::playbook::{Flag, PlayTask};
+use crate::playbook::PlayTask;
 use crate::tags::TagTree;
 use crate::template::{RenderedArgs, Templar, TemplateError};
 use crate::vars::HostVars;
 
 use super::escalation::remove_omit;
 use super::item::{FINALIZING, check_gather_subset, environment_for, item_failure};
-use super::keyword::{flag_for, ignore_errors_for};
+use super::keyword::{flag_for, ignored_after, ignored_by};
 use super::plan::PlayPlan;
 
 /// What one item renders before it runs.
@@ -445,34 +445,6 @@ fn splat_failure(task: &PlayTask, why: &str) -> TemplateError {
         "{FINALIZING}'{}' failed: {why}",
         crate::executor::run::action_fqcn(&task.module)
     ))
-}
-
-/// The task's templated `ignore_errors` under `vars`, `None` without one. An `omit` leaves the
-/// keyword unset, measured.
-fn ignored_by(
-    task: &PlayTask,
-    vars: &HostVars,
-    templar: &Templar,
-) -> Result<Option<bool>, TemplateError> {
-    match &task.ignore_errors {
-        Some(Flag::Template(raw)) if !super::keyword::omitted(raw, vars, templar) => {
-            ignore_errors_for(raw, vars, templar).map(Some)
-        }
-        _ => Ok(None),
-    }
-}
-
-/// What the task's templated `ignore_errors` says of `err`, raised before the task ran. Measured
-/// on ansible-core 2.22.1: it covers arguments that do not render, which come after it, and
-/// neither a `when` nor a loop that does not.
-pub(super) fn ignored_after(
-    task: &PlayTask,
-    err: &TemplateError,
-    vars: &HostVars,
-    templar: &Templar,
-) -> Option<bool> {
-    let read = err.0.contains(FINALIZING);
-    read.then(|| ignored_by(task, vars, templar).ok().flatten())?
 }
 
 /// What an item whose fields failed to render runs with: nothing, and its failure.

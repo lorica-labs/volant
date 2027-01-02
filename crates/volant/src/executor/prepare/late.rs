@@ -93,7 +93,7 @@ pub(super) fn check_become(
 /// The step of a task whose preparation failed, with a templated `no_log` read first: a failed
 /// task hides its result as a task that ran does. The keyword is rendered with the variables the
 /// host has, and a value that cannot be read, or is no boolean, hides the result. A templated
-/// `ignore_errors` is read for `err` with it: see [`super::fields::ignored_after`]. `None` when the
+/// `ignore_errors` is read for `err` with it: see [`super::keyword::ignored_after`]. `None` when the
 /// task wrote neither template. `warnings` takes what the reference says of a value it cannot read.
 pub(in crate::executor) fn hide_after_failure(
     (step, err): (&Step, Option<&TemplateError>),
@@ -130,7 +130,7 @@ pub(in crate::executor) fn hide_after_failure(
         copy.task.no_log = no_log_or_warn(&step.task, &vars, templar, warnings);
     }
     if let Some(ignored) =
-        err.and_then(|err| super::fields::ignored_after(&step.task, err, &vars, templar))
+        err.and_then(|err| super::keyword::ignored_after(&step.task, err, &vars, templar))
     {
         copy.task.ignore_errors = Some(Flag::Fixed(ignored));
     }
